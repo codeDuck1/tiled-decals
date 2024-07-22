@@ -75,13 +75,11 @@ static CpuInfo     gCpu;
 static OSInfo      gOsInfo = {};
 
 // UI
-static UIComponent* pAPISwitchingComponent = NULL;
+static UIComponent* pGPUSwitchingComponent = NULL;
 static UIComponent* pToggleVSyncComponent = NULL;
 
 static UIWidget* pSwitchComponentLabelWidget = NULL;
-static UIWidget* pSelectApUIWidget = NULL;
 static UIWidget* pSelectGraphicCardWidget = NULL;
-static uint32_t  gSelectedApiIndex = 0;
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
 static UIComponent* pReloadShaderComponent = NULL;
@@ -89,7 +87,6 @@ static UIComponent* pReloadShaderComponent = NULL;
 
 // PickRenderingAPI.cpp
 extern PlatformParameters gPlatformParameters;
-extern bool               gD3D11Unsupported;
 
 // WindowsWindow.cpp
 extern IApp*        pWindowAppRef;
@@ -258,8 +255,6 @@ void exitBaseSubsystems()
 // Must be called after Graphics::initRenderer()
 void setupPlatformUI(const IApp::Settings* pSettings)
 {
-    gSelectedApiIndex = gPlatformParameters.mSelectedRendererApi;
-
 #ifdef ENABLE_FORGE_UI
 
     // WINDOW AND RESOLUTION CONTROL
@@ -288,10 +283,10 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     platformReloadClientAddReloadShadersButton(pReloadShaderComponent);
 #endif
 
-    // API SWITCHING
+    // GPU SWITCHING
     uiDesc = {};
     uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.6f, pSettings->mHeight * 0.01f);
-    uiCreateComponent("API Switching", &uiDesc, &pAPISwitchingComponent);
+    uiCreateComponent("GPU Switching", &uiDesc, &pGPUSwitchingComponent);
 
     static const char* pApiNames[] = {
 #if defined(DIRECT3D12)
@@ -305,30 +300,6 @@ void setupPlatformUI(const IApp::Settings* pSettings)
 #endif
     };
 
-    // Select Api
-    DropdownWidget selectApUIWidget = {};
-    selectApUIWidget.pData = &gSelectedApiIndex;
-
-    uint32_t apiCount = RENDERER_API_COUNT;
-#ifdef DIRECT3D11
-    if (gD3D11Unsupported)
-    {
-        --apiCount;
-    }
-#endif
-    ASSERT(apiCount != 0 && "No supported Graphics API available!");
-    selectApUIWidget.pNames = pApiNames;
-    selectApUIWidget.mCount = apiCount;
-
-    pSelectApUIWidget = uiCreateComponentWidget(pAPISwitchingComponent, "Select API", &selectApUIWidget, WIDGET_TYPE_DROPDOWN);
-    pSelectApUIWidget->pOnEdited = [](void* pUserData)
-    {
-        UNREF_PARAM(pUserData);
-        ResetDesc resetDescriptor{ RESET_TYPE_API_SWITCH };
-        requestReset(&resetDescriptor);
-    };
-    REGISTER_LUA_WIDGET(pSelectApUIWidget);
-
     static const char* gpuNames[] = { gPlatformParameters.ppAvailableGpuNames[0], gPlatformParameters.ppAvailableGpuNames[1],
                                       gPlatformParameters.ppAvailableGpuNames[2], gPlatformParameters.ppAvailableGpuNames[3] };
 
@@ -338,7 +309,7 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     selectGraphicCardUIWidget.mCount = gPlatformParameters.mAvailableGpuCount;
 
     pSelectGraphicCardWidget =
-        uiCreateComponentWidget(pAPISwitchingComponent, "Select Graphic Card", &selectGraphicCardUIWidget, WIDGET_TYPE_DROPDOWN);
+        uiCreateComponentWidget(pGPUSwitchingComponent, "Select Graphic Card", &selectGraphicCardUIWidget, WIDGET_TYPE_DROPDOWN);
     pSelectGraphicCardWidget->pOnEdited = [](void* pUserData)
     {
         UNREF_PARAM(pUserData);
@@ -370,7 +341,7 @@ void togglePlatformUI()
     platformToggleWindowSystemUI(gShowPlatformUI);
 
     uiSetComponentActive(pToggleVSyncComponent, gShowPlatformUI);
-    uiSetComponentActive(pAPISwitchingComponent, gShowPlatformUI);
+    uiSetComponentActive(pGPUSwitchingComponent, gShowPlatformUI);
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
     uiSetComponentActive(pReloadShaderComponent, gShowPlatformUI);
 #endif
@@ -522,7 +493,6 @@ int WindowsMain(int argc, char** argv, IApp* app)
                 ASSERT(false);
                 return -1;
             }
-            gPlatformParameters.mSelectedRendererApi = RENDERER_API_D3D11;
             paramRenderingAPIFound = true;
         }
 #endif
@@ -535,7 +505,6 @@ int WindowsMain(int argc, char** argv, IApp* app)
                 ASSERT(false);
                 return -1;
             }
-            gPlatformParameters.mSelectedRendererApi = RENDERER_API_D3D12;
             paramRenderingAPIFound = true;
         }
 #endif
@@ -548,7 +517,6 @@ int WindowsMain(int argc, char** argv, IApp* app)
                 ASSERT(false);
                 return -1;
             }
-            gPlatformParameters.mSelectedRendererApi = RENDERER_API_VULKAN;
             paramRenderingAPIFound = true;
         }
 #endif
@@ -563,12 +531,6 @@ int WindowsMain(int argc, char** argv, IApp* app)
         initTimer(&t);
         if (!pApp->Init())
         {
-            const char* pRendererReason;
-            if (hasRendererInitializationError(&pRendererReason))
-            {
-                pApp->ShowUnsupportedMessage(pRendererReason);
-            }
-
             if (pApp->mUnsupported)
             {
                 errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "",
@@ -647,7 +609,6 @@ int WindowsMain(int argc, char** argv, IApp* app)
             pApp->Unload(&gReloadDescriptor);
             pApp->Exit();
 
-            gPlatformParameters.mSelectedRendererApi = (RendererApi)gSelectedApiIndex;
             pSettings->mInitialized = false;
 
             closeWindow(app->pWindow);

@@ -397,10 +397,15 @@ public:
         RendererDesc settings;
         memset(&settings, 0, sizeof(settings));
         settings.pExtendedSettings = &extendedSettings;
+        initGPUConfiguration(settings.pExtendedSettings);
         initRenderer(GetName(), &settings, &pRenderer);
         // check for init success
-        if (pRenderer == NULL)
+        if (!pRenderer)
+        {
+            ShowUnsupportedMessage("Failed To Initialize renderer!");
             return false;
+        }
+        setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
 
         if (!gGpuSettings.mBindlessSupported)
         {
@@ -798,6 +803,7 @@ public:
 
         exitResourceLoaderInterface(pRenderer);
         exitRenderer(pRenderer);
+        exitGPUConfiguration();
         pRenderer = NULL;
         bdestroy(&gParticlesCountText);
         gFrameCount = 0;
@@ -2046,12 +2052,9 @@ public:
         vbPassAlpha.mStages[0].pFileName = "visibilityBuffer_pass_alpha.vert";
         vbPassAlpha.mStages[1].pFileName = "visibilityBuffer_pass_alpha.frag";
 
-#if defined(VULKAN)
         // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
-        bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough && pRenderer->mRendererApi == RENDERER_API_VULKAN;
-#else
-        bool addGeometryPassThrough = false;
-#endif
+        bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
+
         // No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 #if defined(ORBIS) || defined(PROSPERO)
         addGeometryPassThrough = true;

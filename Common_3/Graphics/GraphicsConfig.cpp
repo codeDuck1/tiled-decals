@@ -156,8 +156,6 @@ struct GPUModelDefinition
     char           mModelName[MAX_GPU_VENDOR_STRING_LENGTH];
 };
 
-static GPUModelDefinition* gGPUModels = NULL;
-
 /* ------------------------ gpu.cfg ------------------------ */
 struct ConfigurationRule
 {
@@ -249,23 +247,35 @@ typedef enum ConfigParsingStatus
     CONFIG_PARSE_USER_EXTENDED_SETTINGS,
 } ConfigParsingStatus;
 
+/************************************************************************/
+// Internal initialization settings
+/************************************************************************/
+// < ------------------------------------------ > */
+PlatformParameters gPlatformParameters;
+
 // ------ gpu.data
-static GPUVendorDefinition  gGPUVendorDefinitions[MAX_GPU_VENDOR_COUNT] = {};
-static uint32_t             gGPUVendorCount = 0;
-// ------ gpu.cfg
-static GPUComparisonChoice  gGPUComparisonChoices[MAXIMUM_GPU_COMPARISON_CHOICES] = {};
-static ConfigurationSetting gConfigurationSettings[MAXIMUM_GPU_SETTINGS];
-static UserSetting          gUserSettings[MAXIMUM_GPU_SETTINGS];
-// gDriverRejectionRules[MAXIMUM_GPU_COMPARISON_CHOICES]; 72776 bytes moves it on the heap instead
-static DriverRejectionRule* gDriverRejectionRules = NULL;
-static uint32_t             gGPUComparisonChoiceCount = 0;
-static uint32_t             gDriverRejectionRulesCount = 0;
-static uint32_t             gConfigurationSettingsCount = 0;
-static uint32_t             gUserExtendedSettingsCount = 0;
+static GPUVendorDefinition gGPUVendorDefinitions[MAX_GPU_VENDOR_COUNT] = {};
+static uint32_t            gGPUVendorCount = 0;
+
+struct GraphicsConfigRules
+{
+    GPUModelDefinition*  mGPUModels = NULL;
+    // ------ gpu.cfg
+    GPUComparisonChoice  mGPUComparisonChoices[MAXIMUM_GPU_COMPARISON_CHOICES] = {};
+    ConfigurationSetting mConfigurationSettings[MAXIMUM_GPU_SETTINGS];
+    UserSetting          mUserSettings[MAXIMUM_GPU_SETTINGS];
+    // gDriverRejectionRules[MAXIMUM_GPU_COMPARISON_CHOICES]; 72776 bytes moves it on the heap instead
+    DriverRejectionRule* mDriverRejectionRules = NULL;
+    uint32_t             mGPUComparisonChoiceCount = 0;
+    uint32_t             mDriverRejectionRulesCount = 0;
+    uint32_t             mConfigurationSettingsCount = 0;
+    uint32_t             mUserExtendedSettingsCount = 0;
+};
+
+static GraphicsConfigRules gGraphicsConfigRules;
 
 void addGPUConfigurationRules(ExtendedSettings* pExtendedSettings)
 {
-    fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
     parseGPUDataFile();
     parseGPUConfigFile(pExtendedSettings);
 }
@@ -430,11 +440,11 @@ void parseGPUConfigFile(ExtendedSettings* pExtendedSettings)
     }
     ConfigParsingStatus parsingStatus = ConfigParsingStatus::CONFIG_PARSE_NONE;
     char                currentLineStr[1024] = {};
-    gDriverRejectionRules = (DriverRejectionRule*)tf_malloc(MAXIMUM_GPU_SETTINGS * sizeof(DriverRejectionRule));
-    gConfigurationSettingsCount = 0;
-    gDriverRejectionRulesCount = 0;
-    gGPUComparisonChoiceCount = 0;
-    gUserExtendedSettingsCount = 0;
+    gGraphicsConfigRules.mDriverRejectionRules = (DriverRejectionRule*)tf_malloc(MAXIMUM_GPU_SETTINGS * sizeof(DriverRejectionRule));
+    gGraphicsConfigRules.mConfigurationSettingsCount = 0;
+    gGraphicsConfigRules.mDriverRejectionRulesCount = 0;
+    gGraphicsConfigRules.mGPUComparisonChoiceCount = 0;
+    gGraphicsConfigRules.mUserExtendedSettingsCount = 0;
 
     size_t fileSize = fsGetStreamFileSize(&fh);
     char*  fileBuffer = (char*)tf_malloc(fileSize * sizeof(char));
@@ -522,19 +532,19 @@ void parseGPUConfigFile(ExtendedSettings* pExtendedSettings)
 
     // log configuration rules and settings
     LOGF(eINFO, "GPU selection settings:");
-    for (uint32_t choiceIndex = 0; choiceIndex < gGPUComparisonChoiceCount; choiceIndex++)
+    for (uint32_t choiceIndex = 0; choiceIndex < gGraphicsConfigRules.mGPUComparisonChoiceCount; choiceIndex++)
     {
         char                 choiceStr[1024] = { '\0' };
-        GPUComparisonChoice* currentGPUChoice = &gGPUComparisonChoices[choiceIndex];
+        GPUComparisonChoice* currentGPUChoice = &gGraphicsConfigRules.mGPUComparisonChoices[choiceIndex];
         printConfigureRules(currentGPUChoice->pGpuComparisonRules, currentGPUChoice->comparisonRulesCount, choiceStr);
         LOGF(eINFO, "    Rule: %s", choiceStr);
     }
     // log driver rejection rules
     LOGF(eINFO, "Driver rejections:");
-    for (uint32_t driverIndex = 0; driverIndex < gDriverRejectionRulesCount; driverIndex++)
+    for (uint32_t driverIndex = 0; driverIndex < gGraphicsConfigRules.mDriverRejectionRulesCount; driverIndex++)
     {
         char                 ruleStr[1024] = {};
-        DriverRejectionRule* currentRule = &gDriverRejectionRules[driverIndex];
+        DriverRejectionRule* currentRule = &gGraphicsConfigRules.mDriverRejectionRules[driverIndex];
         snprintf(ruleStr, 1024, "%s: DriverVersion %s ", getGPUVendorName(currentRule->vendorId), currentRule->comparator);
         const char* separator = "";
         for (uint32_t numberIndex = 0; numberIndex < currentRule->driverComparisonValue.versionNumbersCount; numberIndex++)
@@ -549,11 +559,11 @@ void parseGPUConfigFile(ExtendedSettings* pExtendedSettings)
         LOGF(eINFO, "    %s", ruleStr);
     }
     LOGF(eINFO, "GPU configuration settings:");
-    for (uint32_t settingIndex = 0; settingIndex < gConfigurationSettingsCount; settingIndex++)
+    for (uint32_t settingIndex = 0; settingIndex < gGraphicsConfigRules.mConfigurationSettingsCount; settingIndex++)
     {
         char                  settingStr[1024] = {};
         char                  assignmentValueStr[32] = {};
-        ConfigurationSetting* currentConfigurationSetting = &gConfigurationSettings[settingIndex];
+        ConfigurationSetting* currentConfigurationSetting = &gGraphicsConfigRules.mConfigurationSettings[settingIndex];
         snprintf(settingStr, 1024, "%s: ", currentConfigurationSetting->pUpdateProperty->name);
         printConfigureRules(currentConfigurationSetting->pConfigurationRules, currentConfigurationSetting->comparisonRulesCount,
                             settingStr);
@@ -562,11 +572,11 @@ void parseGPUConfigFile(ExtendedSettings* pExtendedSettings)
         LOGF(eINFO, "    %s", settingStr);
     }
     LOGF(eINFO, "User settings:");
-    for (uint32_t settingIndex = 0; settingIndex < gUserExtendedSettingsCount; settingIndex++)
+    for (uint32_t settingIndex = 0; settingIndex < gGraphicsConfigRules.mUserExtendedSettingsCount; settingIndex++)
     {
         char         settingStr[1024] = {};
         char         assignmentValueStr[32] = {};
-        UserSetting* currentUserSetting = &gUserSettings[settingIndex];
+        UserSetting* currentUserSetting = &gGraphicsConfigRules.mUserSettings[settingIndex];
         snprintf(settingStr, 1024, "%s: ", currentUserSetting->name);
         printConfigureRules(currentUserSetting->pConfigurationRules, currentUserSetting->comparisonRulesCount, settingStr);
         snprintf(assignmentValueStr, 32, ": %u", currentUserSetting->assignmentValue);
@@ -580,28 +590,28 @@ void parseGPUConfigFile(ExtendedSettings* pExtendedSettings)
 
 void removeGPUConfigurationRules()
 {
-    tf_free(gDriverRejectionRules);
-    arrfree(gGPUModels);
-    gDriverRejectionRules = NULL;
+    tf_free(gGraphicsConfigRules.mDriverRejectionRules);
+    arrfree(gGraphicsConfigRules.mGPUModels);
+    gGraphicsConfigRules.mDriverRejectionRules = NULL;
 
-    for (uint32_t i = 0; i < gGPUComparisonChoiceCount; i++)
+    for (uint32_t i = 0; i < gGraphicsConfigRules.mGPUComparisonChoiceCount; i++)
     {
-        tf_free(gGPUComparisonChoices[i].pGpuComparisonRules);
+        tf_free(gGraphicsConfigRules.mGPUComparisonChoices[i].pGpuComparisonRules);
     }
 
-    for (uint32_t i = 0; i < gConfigurationSettingsCount; i++)
+    for (uint32_t i = 0; i < gGraphicsConfigRules.mConfigurationSettingsCount; i++)
     {
-        tf_free(gConfigurationSettings[i].pConfigurationRules);
+        tf_free(gGraphicsConfigRules.mConfigurationSettings[i].pConfigurationRules);
     }
 
-    for (uint32_t i = 0; i < gUserExtendedSettingsCount; i++)
+    for (uint32_t i = 0; i < gGraphicsConfigRules.mUserExtendedSettingsCount; i++)
     {
-        tf_free(gUserSettings[i].pConfigurationRules);
+        tf_free(gGraphicsConfigRules.mUserSettings[i].pConfigurationRules);
     }
-    gGPUComparisonChoiceCount = 0;
-    gDriverRejectionRulesCount = 0;
-    gConfigurationSettingsCount = 0;
-    gUserExtendedSettingsCount = 0;
+    gGraphicsConfigRules.mGPUComparisonChoiceCount = 0;
+    gGraphicsConfigRules.mDriverRejectionRulesCount = 0;
+    gGraphicsConfigRules.mConfigurationSettingsCount = 0;
+    gGraphicsConfigRules.mUserExtendedSettingsCount = 0;
 }
 
 void parseDefaultDataConfigurationLine(char* currentLine)
@@ -701,7 +711,7 @@ void parseGPUModelLine(char* pCurrentLine, const char* pLineEnd)
     }
     if (model.mVendorId && model.mDeviceId)
     {
-        arrpush(gGPUModels, model);
+        arrpush(gGraphicsConfigRules.mGPUModels, model);
     }
 }
 
@@ -711,7 +721,7 @@ void parseGPUSelectionLine(char* currentLine)
     char                 ruleParameters[MAX_GPU_VENDOR_STRING_LENGTH] = {};
     size_t               ruleLength = strcspn(currentLine, "#");
     const char*          pLineEnd = currentLine + ruleLength;
-    GPUComparisonChoice* currentChoice = &gGPUComparisonChoices[gGPUComparisonChoiceCount];
+    GPUComparisonChoice* currentChoice = &gGraphicsConfigRules.mGPUComparisonChoices[gGraphicsConfigRules.mGPUComparisonChoiceCount];
     *currentChoice = {};
     char* tokens[] = { ruleParameters };
     tokenizeLine(currentLine, pLineEnd, ";", MAX_GPU_VENDOR_STRING_LENGTH, TF_ARRAY_COUNT(tokens), tokens);
@@ -724,7 +734,7 @@ void parseGPUSelectionLine(char* currentLine)
     }
     else
     {
-        gGPUComparisonChoiceCount++;
+        gGraphicsConfigRules.mGPUComparisonChoiceCount++;
     }
 }
 
@@ -743,7 +753,7 @@ void parseDriverRejectionLine(char* currentLine)
     stringToInteger(vendorStr, &vendorId, 16);
     if (isValidGPUVendorId(vendorId))
     {
-        DriverRejectionRule* currentRule = &gDriverRejectionRules[gDriverRejectionRulesCount];
+        DriverRejectionRule* currentRule = &gGraphicsConfigRules.mDriverRejectionRules[gGraphicsConfigRules.mDriverRejectionRulesCount];
         *currentRule = {};
         DriverVersion* currentVersion = &currentRule->driverComparisonValue;
         currentRule->vendorId = vendorId;
@@ -765,7 +775,7 @@ void parseDriverRejectionLine(char* currentLine)
             if (validConversion)
             {
                 strncpy(currentRule->reasonStr, reasonStr, MAX_GPU_VENDOR_STRING_LENGTH);
-                gDriverRejectionRulesCount++;
+                gGraphicsConfigRules.mDriverRejectionRulesCount++;
             }
             else
             {
@@ -792,7 +802,7 @@ void parseConfigurationSettingLine(char* currentLine)
     // parse selection rule
     size_t                ruleLength = strcspn(currentLine, "#");
     const char*           pLineEnd = currentLine + ruleLength;
-    ConfigurationSetting* currentSettings = &gConfigurationSettings[gConfigurationSettingsCount];
+    ConfigurationSetting* currentSettings = &gGraphicsConfigRules.mConfigurationSettings[gGraphicsConfigRules.mConfigurationSettingsCount];
     *currentSettings = {};
     char* tokens[] = { propertyName, ruleParameters, assignmentValue };
     tokenizeLine(currentLine, pLineEnd, ";", MAX_GPU_VENDOR_STRING_LENGTH, TF_ARRAY_COUNT(tokens), tokens);
@@ -821,7 +831,7 @@ void parseConfigurationSettingLine(char* currentLine)
         }
         else
         {
-            gConfigurationSettingsCount++;
+            gGraphicsConfigRules.mConfigurationSettingsCount++;
         }
     }
     else
@@ -847,7 +857,7 @@ void parseUserExtendedSettingLine(char* currentLine, ExtendedSettings* pExtended
     if (settingIndex != INVALID_OPTION)
     {
         char*        rulesBegin = ruleParameters;
-        UserSetting* currentSetting = &gUserSettings[gUserExtendedSettingsCount];
+        UserSetting* currentSetting = &gGraphicsConfigRules.mUserSettings[gGraphicsConfigRules.mUserExtendedSettingsCount];
         *currentSetting = {};
         currentSetting->name = pExtendedSettings->ppSettingNames[settingIndex];
         currentSetting->pSettingValue = &pExtendedSettings->pSettings[settingIndex];
@@ -860,7 +870,7 @@ void parseUserExtendedSettingLine(char* currentLine, ExtendedSettings* pExtended
         }
         else
         {
-            gUserExtendedSettingsCount++;
+            gGraphicsConfigRules.mUserExtendedSettingsCount++;
         }
     }
     else
@@ -1036,14 +1046,15 @@ uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount)
     // perform gpu selection based on gpu.cfg rules
     for (uint32_t i = 1; i < gpuCount; ++i)
     {
-        if (isDeviceBetterThan(&availableSettings[i], &availableSettings[gpuIndex], gGPUComparisonChoices, gGPUComparisonChoiceCount))
+        if (isDeviceBetterThan(&availableSettings[i], &availableSettings[gpuIndex], gGraphicsConfigRules.mGPUComparisonChoices,
+                               gGraphicsConfigRules.mGPUComparisonChoiceCount))
         {
             gpuIndex = i;
         }
     }
 
     // if there are no rules, we select the preffered gpu
-    if (gGPUComparisonChoiceCount == 0)
+    if (gGraphicsConfigRules.mGPUComparisonChoiceCount == 0)
     {
         for (uint32_t i = 0; i < gpuCount; ++i)
         {
@@ -1067,9 +1078,9 @@ uint32_t util_select_best_gpu(GPUSettings* availableSettings, uint32_t gpuCount)
 void applyGPUConfigurationRules(GPUSettings* pGpuSettings, GPUCapBits* pCapBits)
 {
     UNREF_PARAM(pCapBits);
-    for (uint32_t i = 0; i < gConfigurationSettingsCount; i++)
+    for (uint32_t i = 0; i < gGraphicsConfigRules.mConfigurationSettingsCount; i++)
     {
-        ConfigurationSetting* currentSetting = &gConfigurationSettings[i];
+        ConfigurationSetting* currentSetting = &gGraphicsConfigRules.mConfigurationSettings[i];
         bool                  hasValidatedComparisonRules = true;
         for (uint32_t j = 0; j < currentSetting->comparisonRulesCount; j++)
         {
@@ -1094,14 +1105,14 @@ void applyGPUConfigurationRules(GPUSettings* pGpuSettings, GPUCapBits* pCapBits)
     }
 }
 
-void setupExtendedSettings(ExtendedSettings* pExtendedSettings, const GPUSettings* pGpuSettings)
+void setupGPUConfigurationExtendedSettings(ExtendedSettings* pExtendedSettings, const GPUSettings* pGpuSettings)
 {
     ASSERT(pExtendedSettings && pExtendedSettings->pSettings);
 
     // apply rules to ExtendedSettings
-    for (uint32_t i = 0; i < gUserExtendedSettingsCount; i++)
+    for (uint32_t i = 0; i < gGraphicsConfigRules.mUserExtendedSettingsCount; i++)
     {
-        UserSetting* currentSetting = &gUserSettings[i];
+        UserSetting* currentSetting = &gGraphicsConfigRules.mUserSettings[i];
         bool         hasValidatedComparisonRules = true;
         for (uint32_t j = 0; j < currentSetting->comparisonRulesCount; j++)
         {
@@ -1131,15 +1142,15 @@ FORGE_API bool checkDriverRejectionSettings(const GPUSettings* pGpuSettings)
     bool          hasValidDriverStr = parseDriverVersion(pGpuSettings->mGpuVendorPreset.mGpuDriverVersion, &driverVersion);
     if (hasValidDriverStr)
     {
-        for (uint32_t i = 0; i < gDriverRejectionRulesCount; i++)
+        for (uint32_t i = 0; i < gGraphicsConfigRules.mDriverRejectionRulesCount; i++)
         {
-            if (pGpuSettings->mGpuVendorPreset.mVendorId == gDriverRejectionRules[i].vendorId)
+            if (pGpuSettings->mGpuVendorPreset.mVendorId == gGraphicsConfigRules.mDriverRejectionRules[i].vendorId)
             {
-                DriverVersion* comparisonVersion = &gDriverRejectionRules[i].driverComparisonValue;
+                DriverVersion* comparisonVersion = &gGraphicsConfigRules.mDriverRejectionRules[i].driverComparisonValue;
                 uint32_t       tokenLength = TF_MAX(comparisonVersion->versionNumbersCount, driverVersion.versionNumbersCount);
-                bool           shouldCheckEqualityFirst = strcmp(gDriverRejectionRules[i].comparator, "<=") == 0 ||
-                                                strcmp(gDriverRejectionRules[i].comparator, ">=") == 0 ||
-                                                strcmp(gDriverRejectionRules[i].comparator, "==") == 0;
+                bool           shouldCheckEqualityFirst = strcmp(gGraphicsConfigRules.mDriverRejectionRules[i].comparator, "<=") == 0 ||
+                                                strcmp(gGraphicsConfigRules.mDriverRejectionRules[i].comparator, ">=") == 0 ||
+                                                strcmp(gGraphicsConfigRules.mDriverRejectionRules[i].comparator, "==") == 0;
                 // first check for equality 30.0.12 <= 30.0.12.0
                 if (shouldCheckEqualityFirst)
                 {
@@ -1152,10 +1163,10 @@ FORGE_API bool checkDriverRejectionSettings(const GPUSettings* pGpuSettings)
                     if (isEqual)
                     {
                         LOGF(eINFO, "Driver rejection: %s %s %u.%u.%u.%u", pGpuSettings->mGpuVendorPreset.mGpuDriverVersion,
-                             gDriverRejectionRules[i].comparator, comparisonVersion->versionNumbers[0],
+                             gGraphicsConfigRules.mDriverRejectionRules[i].comparator, comparisonVersion->versionNumbers[0],
                              comparisonVersion->versionNumbers[1], comparisonVersion->versionNumbers[2],
                              comparisonVersion->versionNumbers[3]);
-                        LOGF(eINFO, "Driver rejection reason: %s ", gDriverRejectionRules[i].reasonStr);
+                        LOGF(eINFO, "Driver rejection reason: %s ", gGraphicsConfigRules.mDriverRejectionRules[i].reasonStr);
                         return false;
                     }
                 }
@@ -1165,15 +1176,15 @@ FORGE_API bool checkDriverRejectionSettings(const GPUSettings* pGpuSettings)
                 {
                     if (driverVersion.versionNumbers[j] != comparisonVersion->versionNumbers[j])
                     {
-                        bool shouldBeRejected = compare(gDriverRejectionRules[i].comparator, driverVersion.versionNumbers[j],
-                                                        comparisonVersion->versionNumbers[j]);
+                        bool shouldBeRejected = compare(gGraphicsConfigRules.mDriverRejectionRules[i].comparator,
+                                                        driverVersion.versionNumbers[j], comparisonVersion->versionNumbers[j]);
                         if (shouldBeRejected)
                         {
                             LOGF(eINFO, "Driver rejection: %s %s %u.%u.%u.%u", pGpuSettings->mGpuVendorPreset.mGpuDriverVersion,
-                                 gDriverRejectionRules[i].comparator, comparisonVersion->versionNumbers[0],
+                                 gGraphicsConfigRules.mDriverRejectionRules[i].comparator, comparisonVersion->versionNumbers[0],
                                  comparisonVersion->versionNumbers[1], comparisonVersion->versionNumbers[2],
                                  comparisonVersion->versionNumbers[3]);
-                            LOGF(eINFO, "Driver rejection reason: %s ", gDriverRejectionRules[i].reasonStr);
+                            LOGF(eINFO, "Driver rejection reason: %s ", gGraphicsConfigRules.mDriverRejectionRules[i].reasonStr);
                             return false;
                         }
                         break;
@@ -1193,11 +1204,11 @@ GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, const char
     UNREF_PARAM(modelName);
     GPUPresetLevel presetLevel = GPU_PRESET_NONE;
 
-    if (arrlenu(gGPUModels))
+    if (arrlenu(gGraphicsConfigRules.mGPUModels))
     {
-        for (uint32_t gpuModelIndex = 0; gpuModelIndex < arrlenu(gGPUModels); ++gpuModelIndex)
+        for (uint32_t gpuModelIndex = 0; gpuModelIndex < arrlenu(gGraphicsConfigRules.mGPUModels); ++gpuModelIndex)
         {
-            GPUModelDefinition model = gGPUModels[gpuModelIndex];
+            GPUModelDefinition model = gGraphicsConfigRules.mGPUModels[gpuModelIndex];
             if (model.mVendorId == vendorId && model.mDeviceId == modelId && model.mDeviceId)
             {
                 presetLevel = model.mPreset;
@@ -1339,9 +1350,9 @@ bool gpuVendorEquals(uint32_t vendorId, const char* vendorName)
 #if defined(__APPLE__)
 uint32_t getGPUModelID(const char* modelName)
 {
-    for (uint32_t i = 0; i < arrlenu(gGPUModels); ++i)
+    for (uint32_t i = 0; i < arrlenu(gGraphicsConfigRules.mGPUModels); ++i)
     {
-        GPUModelDefinition* model = &gGPUModels[i];
+        GPUModelDefinition* model = &gGraphicsConfigRules.mGPUModels[i];
         if (!strncmp(modelName, model->mModelName, TF_ARRAY_COUNT(model->mModelName)))
         {
             return model->mDeviceId;
@@ -1467,3 +1478,42 @@ bool stringToLargeInteger(char* str, uint64_t* pOutResult, uint32_t base)
 }
 
 bool contains(char* str, const char* substr) { return strstr(str, substr) != nullptr; }
+
+void initGPUConfiguration(ExtendedSettings* pExtendedSettings) { addGPUConfigurationRules(pExtendedSettings); }
+
+void exitGPUConfiguration()
+{
+    removeGPUConfigurationRules();
+    gPlatformParameters.mAvailableGpuCount = 0;
+    gPlatformParameters.mSelectedGpuIndex = 0;
+}
+
+/************************************************************************/
+// Internal initialization functions
+/************************************************************************/
+void setupGPUConfigurationPlatformParameters(Renderer* pRenderer, ExtendedSettings* pExtendedSettings)
+{
+    gPlatformParameters.mAvailableGpuCount = 0;
+    gPlatformParameters.mSelectedGpuIndex = 0;
+
+    // update available gpus and renderer api
+    if (pRenderer != NULL)
+    {
+        uint32_t gpuCount = pRenderer->pContext->mGpuCount;
+        ASSERT(gpuCount <= MAX_MULTIPLE_GPUS);
+        gPlatformParameters.mAvailableGpuCount = gpuCount;
+        gPlatformParameters.mSelectedGpuIndex = (uint32_t)(pRenderer->pGpu - pRenderer->pContext->mGpus);
+        for (uint32_t i = 0; i < gpuCount; ++i)
+        {
+            GPUSettings& gpuSettings = pRenderer->pContext->mGpus[i].mSettings;
+            strncpy(gPlatformParameters.ppAvailableGpuNames[i], gpuSettings.mGpuVendorPreset.mGpuName, MAX_GPU_VENDOR_STRING_LENGTH);
+            gPlatformParameters.pAvailableGpuIds[i] = gpuSettings.mGpuVendorPreset.mModelId;
+        }
+
+        // configure the user's settings using the newly created device
+        if (pExtendedSettings)
+        {
+            setupGPUConfigurationExtendedSettings(pExtendedSettings, &pRenderer->pGpu->mSettings);
+        }
+    }
+}

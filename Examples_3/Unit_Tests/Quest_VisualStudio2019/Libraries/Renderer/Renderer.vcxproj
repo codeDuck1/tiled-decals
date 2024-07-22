@@ -13,7 +13,6 @@
   <ItemGroup>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\CommonShaderReflection.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\GraphicsConfig.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\PickRenderingApi.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Quest\VrApiHooks.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp" />

@@ -7,14 +7,8 @@
     <Filter Include="Common_3">
       <UniqueIdentifier>{02836ffa-08ed-4060-b6da-afa224a05f54}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Common_3\Graphics\Direct3D11">
-      <UniqueIdentifier>{b9f356cc-589d-4d98-8256-43c6b6731178}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Common_3\Graphics\Direct3D12">
       <UniqueIdentifier>{b52ed74a-46b2-4ea9-a8fd-0a220e76214f}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Common_3\Graphics\Vulkan">
-      <UniqueIdentifier>{c750f33a-47bb-4888-a2f5-3f032325bae5}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Renderer\ParticleSystem">
       <UniqueIdentifier>{253b0c0e-261b-4c06-9ed4-31a87889bc21}</UniqueIdentifier>
@@ -84,12 +78,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\CommonShaderReflection.cpp">
       <Filter>Common_3\Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11.cpp">
-      <Filter>Common_3\Graphics\Direct3D11</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11ShaderReflection.cpp">
-      <Filter>Common_3\Graphics\Direct3D11</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12.cpp">
       <Filter>Common_3\Graphics\Direct3D12</Filter>
     </ClCompile>
@@ -104,18 +92,6 @@
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\GraphicsConfig.cpp">
       <Filter>Common_3\Graphics</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\PickRenderingApi.cpp">
-      <Filter>Common_3\Graphics</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.cpp">
-      <Filter>Common_3\Graphics\Vulkan</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp">
-      <Filter>Common_3\Graphics\Vulkan</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp">
-      <Filter>Common_3\Graphics\Vulkan</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\ParticleSystem.cpp">
       <Filter>Common_3\Renderer\ParticleSystem</Filter>
@@ -132,12 +108,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Tools\ReloadServer\ReloadClient.cpp">
       <Filter>Common_3\Tools\ReloadServer</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11CapBuilder.h">
-      <Filter>Common_3\Graphics\Direct3D11</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11Config.h">
-      <Filter>Common_3\Graphics\Direct3D11</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12CapBuilder.h">
       <Filter>Common_3\Graphics\Direct3D12</Filter>
     </ClInclude>
@@ -167,12 +137,6 @@
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ThirdParty\OpenSource\VulkanMemoryAllocator\VulkanMemoryAllocator.h">
       <Filter>Common_3\Graphics\ThirdParty\OpenSource\VulkanMemoryAllocator</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h">
-      <Filter>Common_3\Graphics\Vulkan</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanConfig.h">
-      <Filter>Common_3\Graphics\Vulkan</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Renderer\Interfaces\IParticleSystem.h">
       <Filter>Common_3\Renderer\Interfaces</Filter>

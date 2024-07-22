@@ -425,10 +425,7 @@ static void materialLoadBinaryShader(Renderer* pRenderer, const MaterialDesc* pM
 #if !defined(GFX_DRIVER_MANAGED_VIDEO_MEMORY) || defined(NX64)
 static bool gUma = true;
 #elif defined(ANDROID)
-#if defined(USE_MULTIPLE_RENDER_APIS)
-// Cant determine at compile time since we can be running GLES or VK. Not using UMA path for non VK
-static bool gUma = false;
-#elif defined(VULKAN)
+#if defined(VULKAN)
 static bool gUma = true;
 #else
 static bool gUma = false;
@@ -446,55 +443,41 @@ bool isUma() { return gUma; }
 // Can only issue certain resource state barriers on particular queue type
 static inline FORGE_CONSTEXPR bool StrictQueueTypeBarriers()
 {
-#if defined(STRICT_QUEUE_TYPE_BARRIERS)
-    if (RENDERER_API_D3D12 == gPlatformParameters.mSelectedRendererApi)
-    {
-        return true;
-    }
-#endif
+#if defined(STRICT_QUEUE_TYPE_BARRIERS) && defined(DIRECT3D12)
+    return true;
+#else
     return false;
+#endif
 }
 
 // Need to issue barriers when doing texture copy operations
 static inline bool IssueTextureCopyBarriers()
 {
-#if defined(DIRECT3D12)
-    if (RENDERER_API_D3D12 == gPlatformParameters.mSelectedRendererApi)
-    {
-        return true;
-    }
-#endif
-#if defined(VULKAN)
-    if (RENDERER_API_VULKAN == gPlatformParameters.mSelectedRendererApi)
-    {
-        return true;
-    }
-#endif
+#if defined(DIRECT3D12) || defined(VULKAN)
+    return true;
+#else
     return false;
+#endif
 }
 
 // Need to issue barriers when doing buffer copy operations
 static inline FORGE_CONSTEXPR bool IssueBufferCopyBarriers() //-V524
 {
 #if defined(DIRECT3D12)
-    if (RENDERER_API_D3D12 == gPlatformParameters.mSelectedRendererApi)
-    {
-        return true;
-    }
-#endif
+    return true;
+#else
     return false;
+#endif
 }
 
 // All Vulkan resources are created in undefined state. Need to transition to desired layout manually unlike DX12 ResourceStartState
 static inline bool IssueExplicitInitialStateBarrier()
 {
 #if defined(VULKAN)
-    if (RENDERER_API_VULKAN == gPlatformParameters.mSelectedRendererApi)
-    {
-        return true;
-    }
-#endif
+    return true;
+#else
     return false;
+#endif
 }
 
 ResourceLoaderDesc          gDefaultResourceLoaderDesc = { 8ull * TF_MB, 2, false };
@@ -808,30 +791,26 @@ static MappedMemoryRange allocateUploadMemory(Renderer* pRenderer, uint64_t memo
 {
     Buffer* buffer;
 #if defined(DIRECT3D11)
-    if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D11)
-    {
-        // There is no such thing as staging buffer in D3D11
-        // To keep code paths unified in update functions, we allocate space for a dummy buffer and the system memory for pCpuMappedAddress
-        buffer = (Buffer*)tf_memalign(alignof(Buffer), sizeof(Buffer) + (size_t)memoryRequirement);
-        *buffer = {};
-        buffer->pCpuMappedAddress = buffer + 1;
-        buffer->mSize = memoryRequirement;
-    }
-    else
+    // There is no such thing as staging buffer in D3D11
+    // To keep code paths unified in update functions, we allocate space for a dummy buffer and the system memory for pCpuMappedAddress
+    buffer = (Buffer*)tf_memalign(alignof(Buffer), sizeof(Buffer) + (size_t)memoryRequirement);
+    *buffer = {};
+    buffer->pCpuMappedAddress = buffer + 1;
+    buffer->mSize = memoryRequirement;
+#else
+
+    // LOGF(LogLevel::eINFO, "Allocating temporary staging buffer. Required allocation size of %llu is larger than the staging buffer
+    // capacity of %llu", memoryRequirement, size);
+    buffer = {};
+    BufferDesc bufferDesc = {};
+    bufferDesc.mSize = memoryRequirement;
+    bufferDesc.mAlignment = alignment;
+    bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_ONLY;
+    bufferDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+    bufferDesc.mNodeIndex = pRenderer->mUnlinkedRendererIndex;
+    bufferDesc.pName = "temporary staging buffer";
+    addBuffer(pRenderer, &bufferDesc, &buffer);
 #endif
-    {
-        // LOGF(LogLevel::eINFO, "Allocating temporary staging buffer. Required allocation size of %llu is larger than the staging buffer
-        // capacity of %llu", memoryRequirement, size);
-        buffer = {};
-        BufferDesc bufferDesc = {};
-        bufferDesc.mSize = memoryRequirement;
-        bufferDesc.mAlignment = alignment;
-        bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_ONLY;
-        bufferDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-        bufferDesc.mNodeIndex = pRenderer->mUnlinkedRendererIndex;
-        bufferDesc.pName = "temporary staging buffer";
-        addBuffer(pRenderer, &bufferDesc, &buffer);
-    }
     return { (uint8_t*)buffer->pCpuMappedAddress, buffer, 0, memoryRequirement, MAPPED_RANGE_FLAG_TEMP_BUFFER };
 }
 
@@ -849,10 +828,9 @@ static void setupCopyEngine(Renderer* pRenderer, CopyEngineDesc* pDesc, CopyEngi
         tf_placement_new<CopyResourceSet>(pCopyEngine->resourceSets + i);
 
         CopyResourceSet& resourceSet = pCopyEngine->resourceSets[i];
-#if defined(DIRECT3D11)
-        if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11)
+#if !defined(DIRECT3D11)
+        addFence(pRenderer, &resourceSet.pFence);
 #endif
-            addFence(pRenderer, &resourceSet.pFence);
 
         CmdPoolDesc cmdPoolDesc = {};
         cmdPoolDesc.pQueue = pCopyEngine->pQueue;
@@ -891,12 +869,9 @@ static void cleanupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine)
 
         removeCmd(pRenderer, resourceSet.pCmd);
         removeCmdPool(pRenderer, resourceSet.pCmdPool);
-#if defined(DIRECT3D11)
-        if (gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11)
+#if !defined(DIRECT3D11)
+        removeFence(pRenderer, resourceSet.pFence);
 #endif
-        {
-            removeFence(pRenderer, resourceSet.pFence);
-        }
 
         for (ptrdiff_t j = 0; j < arrlen(resourceSet.mTempBuffers); ++j)
         {
@@ -923,10 +898,7 @@ static void cleanupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine)
 static void waitCopyEngineSet(Renderer* pRenderer, CopyEngine* pCopyEngine)
 {
 #if defined(DIRECT3D11)
-    if (RENDERER_API_D3D11 == gPlatformParameters.mSelectedRendererApi)
-    {
-        return;
-    }
+    return;
 #endif
 
     ASSERT(!pCopyEngine->isRecording);
@@ -2178,7 +2150,7 @@ static void streamerThreadFunc(void* pThreadData)
     {
         streamerFlush(&pLoader->pCopyEngines[nodeIndex]);
 #if defined(DIRECT3D11)
-        const bool wait = gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11;
+        const bool wait = false;
 #else
         const bool wait = true;
 #endif
@@ -2308,12 +2280,7 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
 #endif
 
 #if defined(DIRECT3D11)
-    if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_D3D11)
-        pLoader->mDesc.mSingleThreaded = true;
-#endif
-
-#if defined(ANDROID) && defined(USE_MULTIPLE_RENDER_APIS)
-    gUma = gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN;
+    pLoader->mDesc.mSingleThreaded = true;
 #endif
 
     // Create dedicated resource loader thread.
@@ -2342,7 +2309,7 @@ static void exitResourceLoader(ResourceLoader* pLoader)
     for (uint32_t nodeIndex = 0; nodeIndex < pLoader->mGpuCount; ++nodeIndex)
     {
 #if defined(DIRECT3D11)
-        const bool wait = gPlatformParameters.mSelectedRendererApi != RENDERER_API_D3D11;
+        const bool wait = false;
 #else
         const bool wait = true;
 #endif
@@ -4010,12 +3977,9 @@ static bool load_shader_stage_byte_code(Renderer* pRenderer, const char* name, S
         uint64_t derivativeHash = 0;
 
 #if defined(VULKAN)
-        if (gPlatformParameters.mSelectedRendererApi == RENDERER_API_VULKAN)
-        {
-            // Needs to match with the way we set the derivatives in FSL scripts (vulkan.py, compilers.py)
-            derivativeHash = (uint64_t)pRenderer->pGpu->mVk.mShaderSampledImageArrayDynamicIndexingSupported |
-                             (uint64_t)pRenderer->pGpu->mVk.mDescriptorIndexingExtension << 1;
-        }
+        // Needs to match with the way we set the derivatives in FSL scripts (vulkan.py, compilers.py)
+        derivativeHash = (uint64_t)pRenderer->pGpu->mVk.mShaderSampledImageArrayDynamicIndexingSupported |
+                         (uint64_t)pRenderer->pGpu->mVk.mDescriptorIndexingExtension << 1;
 #endif
 
         for (uint32_t i = 0; i < header.mDerivativeCount; ++i)
@@ -4051,74 +4015,42 @@ static bool load_shader_stage_byte_code(Renderer* pRenderer, const char* name, S
 
 const char* getShaderPlatformName()
 {
-    switch (gPlatformParameters.mSelectedRendererApi)
-    {
 #if defined(DIRECT3D12)
 #if defined(SCARLETT)
-    case RENDERER_API_D3D12:
-        return "SCARLETT";
-        break;
+    return "SCARLETT";
 #elif defined(XBOX)
-    case RENDERER_API_D3D12:
-        return "XBOX";
-        break;
+    return "XBOX";
 #else
-    case RENDERER_API_D3D12:
-        return "DIRECT3D12";
-        break;
+    return "DIRECT3D12";
 #endif
 #endif
 #if defined(DIRECT3D11)
-    case RENDERER_API_D3D11:
-        return "DIRECT3D11";
-        break;
+    return "DIRECT3D11";
 #endif
 #if defined(VULKAN)
 #if defined(QUEST_VR)
-    case RENDERER_API_VULKAN:
-        return "QUEST";
-        break;
+    return "QUEST";
 #elif defined(__ANDROID__)
-    case RENDERER_API_VULKAN:
-        return "ANDROID_VULKAN";
-        break;
+    return "ANDROID_VULKAN";
 #elif defined(NX64)
-    case RENDERER_API_VULKAN:
-        return "SWITCH";
-        break;
+    return "SWITCH";
 #else
-    case RENDERER_API_VULKAN:
-        return "VULKAN";
-        break;
+    return "VULKAN";
 #endif
 #endif
 #if defined(METAL)
 #if defined(TARGET_IOS)
-    case RENDERER_API_METAL:
-        return "IOS";
-        break;
+    return "IOS";
 #else
-    case RENDERER_API_METAL:
-        return "MACOS";
-        break;
+    return "MACOS";
 #endif
 #endif
 #if defined(ORBIS)
-    case RENDERER_API_ORBIS:
-        return "ORBIS";
-        break;
+    return "ORBIS";
 #endif
 #if defined(PROSPERO)
-    case RENDERER_API_PROSPERO:
-        return "PROSPERO";
-        break;
+    return "PROSPERO";
 #endif
-    default:
-        break;
-    }
-
-    ASSERT(false && "Renderer API name not defined");
-    return "";
 }
 
 static bool find_shader_stage(const char* extension, BinaryShaderDesc* pBinaryDesc, BinaryShaderStageDesc** pOutStage, ShaderStage* pStage)
@@ -4284,23 +4216,6 @@ void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, 
 #if defined(DIRECT3D12) || defined(VULKAN)
 
     char rendererApi[FS_MAX_PATH] = {};
-#if defined(USE_MULTIPLE_RENDER_APIS)
-    switch (gPlatformParameters.mSelectedRendererApi)
-    {
-#if defined(DIRECT3D12)
-    case RENDERER_API_D3D12:
-        strcat(rendererApi, "DIRECT3D12/");
-        break;
-#endif
-#if defined(VULKAN)
-    case RENDERER_API_VULKAN:
-        strcat(rendererApi, "VULKAN/");
-        break;
-#endif
-    default:
-        break;
-    }
-#endif
 
     ASSERT(strlen(rendererApi) + strlen(pDesc->pFileName) < sizeof(rendererApi));
     strcat(rendererApi, pDesc->pFileName);
@@ -4333,6 +4248,13 @@ void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, 
         tf_free(data);
     }
 #endif
+#if defined(DIRECT3D11)
+
+    UNREF_PARAM(pRenderer);
+    UNREF_PARAM(pDesc);
+    UNREF_PARAM(ppPipelineCache);
+
+#endif
 }
 
 void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, PipelineCacheSaveDesc* pDesc)
@@ -4340,23 +4262,6 @@ void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, Pipel
 #if defined(DIRECT3D12) || defined(VULKAN)
 
     char rendererApi[FS_MAX_PATH] = {};
-#if defined(USE_MULTIPLE_RENDER_APIS)
-    switch (gPlatformParameters.mSelectedRendererApi)
-    {
-#if defined(DIRECT3D12)
-    case RENDERER_API_D3D12:
-        strcat(rendererApi, "DIRECT3D12/");
-        break;
-#endif
-#if defined(VULKAN)
-    case RENDERER_API_VULKAN:
-        strcat(rendererApi, "VULKAN/");
-        break;
-#endif
-    default:
-        break;
-    }
-#endif
 
     ASSERT(strlen(rendererApi) + strlen(pDesc->pFileName) < sizeof(rendererApi));
     strcat(rendererApi, pDesc->pFileName);
@@ -4376,6 +4281,14 @@ void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, Pipel
 
         fsCloseStream(&stream);
     }
+#endif
+
+#if defined(DIRECT3D11)
+
+    UNREF_PARAM(pRenderer);
+    UNREF_PARAM(pDesc);
+    UNREF_PARAM(pPipelineCache);
+
 #endif
 }
 /************************************************************************/

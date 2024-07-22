@@ -205,6 +205,7 @@ public:
 
         // FILE PATHS
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
+        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
@@ -325,6 +326,8 @@ public:
 
         RendererContextDesc contextSettings;
         memset(&contextSettings, 0, sizeof(contextSettings));
+        ExtendedSettings* extendedSettings = NULL;
+        addGPUConfigurationRules(extendedSettings);
         initRendererContext(GetName(), &contextSettings, &pContext);
         if (!pContext || pContext->mGpuCount < 1)
         {
@@ -334,11 +337,15 @@ public:
             memset(&settings, 0, sizeof(settings));
             settings.mGpuMode = GPU_MODE_SINGLE;
 
+            initGPUConfiguration(settings.pExtendedSettings);
             initRenderer(GetName(), &settings, &pRenderer[0]);
             // check for init success
             if (!pRenderer[0])
+            {
+                ShowUnsupportedMessage("Failed To Initialize renderer!");
                 return false;
-
+            }
+            setupGPUConfigurationPlatformParameters(pRenderer[0], settings.pExtendedSettings);
             for (uint32_t i = 1; i < gViewCount; ++i)
                 pRenderer[i] = pRenderer[0];
 
@@ -372,7 +379,11 @@ public:
                     initRenderer(GetName(), &settings, &pRenderer[i]);
                     // check for init success
                     if (!pRenderer[i])
+                    {
+                        ShowUnsupportedMessage("Failed To Initialize renderer!");
                         return false;
+                    }
+                    setupGPUConfigurationPlatformParameters(pRenderer[i], settings.pExtendedSettings);
                 }
             }
         }
@@ -767,14 +778,13 @@ public:
         removeSemaphore(pRenderer[0], pImageAcquiredSemaphore);
 
         exitResourceLoaderInterface(pRenderer, rendererCount);
-
         for (uint32_t view = 0; view < gViewCount; ++view)
         {
             if (view < rendererCount)
                 exitRenderer(pRenderer[view]);
             pRenderer[view] = NULL;
         }
-
+        removeGPUConfigurationRules();
         if (pContext)
         {
             exitRendererContext(pContext);

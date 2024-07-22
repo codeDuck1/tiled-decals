@@ -290,8 +290,6 @@
 		E967DF16233B30AA0032E4BA /* CocoaFileSystem.mm in Sources */ = {isa = PBXBuildFile; fileRef = E967DE3E233B0A520032E4BA /* CocoaFileSystem.mm */; };
 		E98584E72334397C00692529 /* SystemRun.c in Sources */ = {isa = PBXBuildFile; fileRef = E98584E52334397C00692529 /* SystemRun.c */; };
 		E9FECF7723333E3F00BA3DFB /* RingBuffer.h in Headers */ = {isa = PBXBuildFile; fileRef = D205E2831F9F9EC600040CCE /* RingBuffer.h */; };
-		ED2C4D3D2875743600D3CD40 /* PickRenderingApi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED2C4D3C2875743600D3CD40 /* PickRenderingApi.cpp */; };
-		ED2C4D3E2875743600D3CD40 /* PickRenderingApi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED2C4D3C2875743600D3CD40 /* PickRenderingApi.cpp */; };
 		ED2C4D402875744200D3CD40 /* IGraphics.h in Headers */ = {isa = PBXBuildFile; fileRef = ED2C4D3F2875744200D3CD40 /* IGraphics.h */; };
 		EDD52FA3291D2E5300FA33CA /* IVisibilityBuffer.h in Headers */ = {isa = PBXBuildFile; fileRef = EDD52FA2291D2E5300FA33CA /* IVisibilityBuffer.h */; };
 		EDD52FA5291D2E5D00FA33CA /* VisibilityBuffer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EDD52FA4291D2E5D00FA33CA /* VisibilityBuffer.cpp */; };
@@ -522,7 +520,6 @@
 		EA463CE61EF81FC5005AC8C7 /* Log.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = Log.c; path = ../../../../Common_3/Utilities/Log/Log.c; sourceTree = SOURCE_ROOT; };
 		EA463CE71EF81FC5005AC8C7 /* Log.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Log.h; path = ../../../../Common_3/Utilities/Log/Log.h; sourceTree = SOURCE_ROOT; };
 		EA463CEA1EF81FC5005AC8C7 /* Timer.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = Timer.c; path = ../../../../Common_3/Utilities/Timer.c; sourceTree = SOURCE_ROOT; };
-		ED2C4D3C2875743600D3CD40 /* PickRenderingApi.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = PickRenderingApi.cpp; sourceTree = "<group>"; };
 		ED2C4D3F2875744200D3CD40 /* IGraphics.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IGraphics.h; path = Interfaces/IGraphics.h; sourceTree = "<group>"; };
 		ED9F93062913E0550031E7CA /* clear_buffers.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = clear_buffers.h.fsl; sourceTree = "<group>"; };
 		ED9F93072913E0550031E7CA /* vb_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = vb_resources.h.fsl; sourceTree = "<group>"; };
@@ -1070,7 +1067,6 @@
 				EDD52FA2291D2E5300FA33CA /* IVisibilityBuffer.h */,
 				ED9F93032913E0550031E7CA /* VisibilityBuffer */,
 				ED2C4D3F2875744200D3CD40 /* IGraphics.h */,
-				ED2C4D3C2875743600D3CD40 /* PickRenderingApi.cpp */,
 				5CED8127247C65AE00266BCD /* MetalAvailabilityMacros.h */,
 				65F9793621EDFA44008EC741 /* IRay.h */,
 				65F9793121ED9F9A008EC741 /* MetalRaytracing.mm */,
@@ -1410,7 +1406,6 @@
 				5C172FE721414CC60074EE71 /* MathTypes.h in Sources */,
 				B2D8BF8C26963A6D009EE13D /* LuaManager.cpp in Sources */,
 				B2D8BF3526963988009EE13D /* lapi.c in Sources */,
-				ED2C4D3E2875743600D3CD40 /* PickRenderingApi.cpp in Sources */,
 				654D97BD21E92F9300113964 /* SkeletonBatcher.cpp in Sources */,
 				B2D8BF0D26963987009EE13D /* lstring.c in Sources */,
 				B231A24F23F40207006D7450 /* ProfilerBase.cpp in Sources */,
@@ -1494,7 +1489,6 @@
 				550F7A672800777E007F29D2 /* Algorithms.c in Sources */,
 				B2D8BF3626963988009EE13D /* lauxlib.c in Sources */,
 				B2B33AE4297FD6C000A5D377 /* huf_decompress.c in Sources */,
-				ED2C4D3D2875743600D3CD40 /* PickRenderingApi.cpp in Sources */,
 				5C172F55214148840074EE71 /* MetalShaderReflection.mm in Sources */,
 				B2D8BF9926963A8F009EE13D /* FontSystem.cpp in Sources */,
 				B2244DDF27B853DC00F19A33 /* impl_x86_macos.c in Sources */,
