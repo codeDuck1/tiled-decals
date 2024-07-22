@@ -80,7 +80,6 @@
 		81856F0F229D729000F3A92B /* (null) in Sources */ = {isa = PBXBuildFile; };
 		995021942824EB5F009266F5 /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = 995021932824EB5F009266F5 /* impl_aarch64_iOS.c */; };
 		995021952824EB64009266F5 /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = 995021932824EB5F009266F5 /* impl_aarch64_iOS.c */; };
-		997C838128A217B60080C097 /* PickRenderingApi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED2C4D3328756F9D00D3CD40 /* PickRenderingApi.cpp */; };
 		B20011FC28770F7F00193A34 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B20011FB28770F7F00193A34 /* imgui_tables.cpp */; };
 		B20011FD28770F7F00193A34 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B20011FB28770F7F00193A34 /* imgui_tables.cpp */; };
 		B21B9D4523F561A9003EBFAC /* ProfilerBase.h in Headers */ = {isa = PBXBuildFile; fileRef = B21B9D3D23F561A9003EBFAC /* ProfilerBase.h */; };
@@ -287,7 +286,6 @@
 		E9ABCE0A23612D26002B8F5B /* ParallelPrimitives.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E9ABCE0723612D26002B8F5B /* ParallelPrimitives.cpp */; };
 		E9FECF7723333E3F00BA3DFB /* RingBuffer.h in Headers */ = {isa = PBXBuildFile; fileRef = D205E2831F9F9EC600040CCE /* RingBuffer.h */; };
 		ED2C4D3028756EF100D3CD40 /* CPUConfig.h in Headers */ = {isa = PBXBuildFile; fileRef = ED2C4D2F28756EF100D3CD40 /* CPUConfig.h */; };
-		ED2C4D3428756F9D00D3CD40 /* PickRenderingApi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED2C4D3328756F9D00D3CD40 /* PickRenderingApi.cpp */; };
 		ED2C4D3628756FA800D3CD40 /* IGraphics.h in Headers */ = {isa = PBXBuildFile; fileRef = ED2C4D3528756FA800D3CD40 /* IGraphics.h */; };
 		EDF77C0F287593F1003A3168 /* GraphicsConfig.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EDF77C0E287593F1003A3168 /* GraphicsConfig.cpp */; };
 		EDF77C10287593F1003A3168 /* GraphicsConfig.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EDF77C0E287593F1003A3168 /* GraphicsConfig.cpp */; };
@@ -506,7 +504,6 @@
 		EA463CE71EF81FC5005AC8C7 /* Log.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Log.h; path = ../../../../Common_3/Utilities/Log/Log.h; sourceTree = SOURCE_ROOT; };
 		EA463CEA1EF81FC5005AC8C7 /* Timer.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = Timer.c; path = ../../../../Common_3/Utilities/Timer.c; sourceTree = SOURCE_ROOT; };
 		ED2C4D2F28756EF100D3CD40 /* CPUConfig.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = CPUConfig.h; path = ../OS/CPUConfig.h; sourceTree = "<group>"; };
-		ED2C4D3328756F9D00D3CD40 /* PickRenderingApi.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = PickRenderingApi.cpp; sourceTree = "<group>"; };
 		ED2C4D3528756FA800D3CD40 /* IGraphics.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IGraphics.h; path = Interfaces/IGraphics.h; sourceTree = "<group>"; };
 		EDF77C0E287593F1003A3168 /* GraphicsConfig.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = GraphicsConfig.cpp; sourceTree = "<group>"; };
 		EDF77C1128759414003A3168 /* CPUConfig.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = CPUConfig.cpp; path = ../OS/CPUConfig.cpp; sourceTree = "<group>"; };
@@ -1044,7 +1041,6 @@
 			children = (
 				EDF77C0E287593F1003A3168 /* GraphicsConfig.cpp */,
 				ED2C4D3528756FA800D3CD40 /* IGraphics.h */,
-				ED2C4D3328756F9D00D3CD40 /* PickRenderingApi.cpp */,
 				65F9793621EDFA44008EC741 /* IRay.h */,
 				65F9793121ED9F9A008EC741 /* MetalRaytracing.mm */,
 				5C172F49214148830074EE71 /* CommonShaderReflection.cpp */,
@@ -1328,7 +1324,6 @@
 				E6716E222C36876600B04D52 /* DarwinInput.mm in Sources */,
 				B26D70762696322E00E24E41 /* lobject.c in Sources */,
 				B2B33B35297FD79300A5D377 /* FileSystem.c in Sources */,
-				997C838128A217B60080C097 /* PickRenderingApi.cpp in Sources */,
 				654D97BA21E92F8A00113964 /* ClipController.cpp in Sources */,
 				5C172FE421414CC60074EE71 /* MemoryTracking.c in Sources */,
 				B2B33B89297FD7D400A5D377 /* error_private.c in Sources */,
@@ -1494,7 +1489,6 @@
 				5C55830C21413D550019960B /* Log.h in Sources */,
 				654D979D21E922F400113964 /* Rig.cpp in Sources */,
 				5C172F54214148840074EE71 /* MetalRenderer.mm in Sources */,
-				ED2C4D3428756F9D00D3CD40 /* PickRenderingApi.cpp in Sources */,
 				E967DE3A233B0A2C0032E4BA /* DarwinThread.c in Sources */,
 				B26D709A2696322E00E24E41 /* lbaselib.c in Sources */,
 				E967DE3C233B0A2C0032E4BA /* DarwinLog.c in Sources */,

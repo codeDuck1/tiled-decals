@@ -137,8 +137,6 @@
 		9901BBB728173F900024D01D /* impl_aarch64_iOS.c in Sources */ = {isa = PBXBuildFile; fileRef = B274E48627DE563100670028 /* impl_aarch64_iOS.c */; };
 		B21B0D942876E2B700C0DB69 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B21B0D912876E2B700C0DB69 /* imgui_tables.cpp */; };
 		B21B0D952876E2B700C0DB69 /* imgui_tables.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B21B0D912876E2B700C0DB69 /* imgui_tables.cpp */; };
-		B22CEE9225D682460062036A /* PickRenderingApi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B22CEE9125D682460062036A /* PickRenderingApi.cpp */; };
-		B22CEE9325D682460062036A /* PickRenderingApi.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B22CEE9125D682460062036A /* PickRenderingApi.cpp */; };
 		B22CEEDA25D686980062036A /* CPUConfig.h in Headers */ = {isa = PBXBuildFile; fileRef = B22CEED925D686980062036A /* CPUConfig.h */; };
 		B22CEF6A25D68BA30062036A /* IResourceLoader.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C172F44214148830074EE71 /* IResourceLoader.h */; };
 		B231A24823F40207006D7450 /* ProfilerBase.h in Headers */ = {isa = PBXBuildFile; fileRef = B231A24023F40207006D7450 /* ProfilerBase.h */; };
@@ -411,7 +409,6 @@
 		997EE4D52A37F34600FB75C1 /* GameKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameKit.framework; path = System/Library/Frameworks/GameKit.framework; sourceTree = SDKROOT; };
 		997EE4DC2A37F38500FB75C1 /* GameController.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameController.framework; path = System/Library/Frameworks/GameController.framework; sourceTree = SDKROOT; };
 		B21B0D912876E2B700C0DB69 /* imgui_tables.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = imgui_tables.cpp; path = ../../../../Common_3/Application/ThirdParty/OpenSource/imgui/imgui_tables.cpp; sourceTree = "<group>"; };
-		B22CEE9125D682460062036A /* PickRenderingApi.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = PickRenderingApi.cpp; path = ../Graphics/PickRenderingApi.cpp; sourceTree = "<group>"; };
 		B22CEED925D686980062036A /* CPUConfig.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = CPUConfig.h; path = OS/CPUConfig.h; sourceTree = "<group>"; };
 		B231A24023F40207006D7450 /* ProfilerBase.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ProfilerBase.h; sourceTree = "<group>"; };
 		B231A24223F40207006D7450 /* GpuProfiler.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = GpuProfiler.cpp; sourceTree = "<group>"; };
@@ -1164,7 +1161,6 @@
 				B243250F287480BC00B1A081 /* GraphicsConfig.cpp */,
 				55EF1A5926E0E99100880C04 /* GraphicsConfig.h */,
 				55EF1A6126E0EA9800880C04 /* MetalConfig.h */,
-				B22CEE9125D682460062036A /* PickRenderingApi.cpp */,
 				5CED8127247C65AE00266BCD /* MetalAvailabilityMacros.h */,
 				65F9793621EDFA44008EC741 /* IRay.h */,
 				65F9793121ED9F9A008EC741 /* MetalRaytracing.mm */,
@@ -1503,7 +1499,6 @@
 				B234988B2693B83600504010 /* loslib.c in Sources */,
 				B234989B2693B83600504010 /* lparser.c in Sources */,
 				B234989D2693B83600504010 /* lapi.c in Sources */,
-				B22CEE9325D682460062036A /* PickRenderingApi.cpp in Sources */,
 				B234984C2693B77E00504010 /* imgui_widgets.cpp in Sources */,
 				B234988F2693B83600504010 /* lundump.c in Sources */,
 				B23498912693B83600504010 /* lutf8lib.c in Sources */,
@@ -1617,7 +1612,6 @@
 				654D979D21E922F400113964 /* Rig.cpp in Sources */,
 				B234983A2693B74100504010 /* LuaManagerImpl.cpp in Sources */,
 				B23498BA2693B83600504010 /* lctype.c in Sources */,
-				B22CEE9225D682460062036A /* PickRenderingApi.cpp in Sources */,
 				5C172F54214148840074EE71 /* MetalRenderer.mm in Sources */,
 				26E0A3012983B40400FAFF50 /* ThreadSystem.c in Sources */,
 				9901BBB728173F900024D01D /* impl_aarch64_iOS.c in Sources */,

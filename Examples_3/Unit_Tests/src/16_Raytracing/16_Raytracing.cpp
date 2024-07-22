@@ -151,6 +151,7 @@ public:
     {
         // FILE PATHS
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
+        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_TEXTURES, "Textures");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_MESHES, "Meshes");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_FONTS, "Fonts");
@@ -166,8 +167,15 @@ public:
 #if defined(SHADER_STATS_AVAILABLE)
         settings.mEnableShaderStats = true;
 #endif
+        initGPUConfiguration(settings.pExtendedSettings);
         initRenderer(GetName(), &settings, &pRenderer);
-
+        // check for init success
+        if (!pRenderer)
+        {
+            ShowUnsupportedMessage("Failed To Initialize renderer!");
+            return false;
+        }
+        setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
         gRaytracingTechniqueSupported[RAY_QUERY] = pRenderer->pGpu->mSettings.mRayQuerySupported;
 
         if (!gRaytracingTechniqueSupported[RAY_QUERY])
@@ -522,6 +530,7 @@ public:
         removeQueue(pRenderer, pQueue);
         exitResourceLoaderInterface(pRenderer);
         exitRenderer(pRenderer);
+        exitGPUConfiguration();
         pRenderer = NULL;
     }
 
@@ -1170,7 +1179,6 @@ public:
             addPipeline(pRenderer, &rtPipelineDesc, &pPipeline[RAY_QUERY]);
 
 #if defined(SHADER_STATS_AVAILABLE)
-            if (addPipelineStats)
             {
                 PipelineStats pipelineStats = {};
                 addPipelineStats(pRenderer, pPipeline[RAY_QUERY], false, &pipelineStats);

@@ -73,16 +73,13 @@ static CpuInfo gCpu;
 static OSInfo  gOsInfo = {};
 
 /// UI
-static UIComponent* pAPISwitchingWindow = NULL;
 static UIComponent* pToggleVSyncWindow = NULL;
 UIWidget*           pSwitchWindowLabel = NULL;
-UIWidget*           pSelectApUIWidget = NULL;
 UIWidget*           pSelectGraphicCardWidget = NULL;
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
 static UIComponent* pReloadShaderComponent = NULL;
 #endif
 
-uint32_t    gSelectedApiIndex = 0;
 RendererApi gRendererApis[RENDERER_API_COUNT] = {};
 
 static const uint32_t MAX_REFRESH_RATE_COUNT = 32;
@@ -453,28 +450,6 @@ void setupPlatformUI(int32_t width, int32_t height)
     ++apiNameCount;
 #endif
 
-    gSelectedApiIndex = apiIndex[gPlatformParameters.mSelectedRendererApi];
-
-    if (apiNameCount > 1)
-    {
-        UIComponentDesc.mStartPosition = vec2(width * 0.4f, height * 0.01f);
-        uiCreateComponent("API Switching", &UIComponentDesc, &pAPISwitchingWindow);
-
-        // Select Api
-        DropdownWidget selectApUIWidget;
-        selectApUIWidget.pData = &gSelectedApiIndex;
-        selectApUIWidget.pNames = apiNames;
-        selectApUIWidget.mCount = apiNameCount;
-
-        pSelectApUIWidget = uiCreateComponentWidget(pAPISwitchingWindow, "Select API", &selectApUIWidget, WIDGET_TYPE_DROPDOWN);
-        pSelectApUIWidget->pOnEdited = [](void* pUserData)
-        {
-            ResetDesc resetDesc;
-            resetDesc.mType = RESET_TYPE_API_SWITCH;
-            requestReset(&resetDesc);
-        };
-    }
-
 #if defined(ENABLE_FORGE_SCRIPTING) && defined(AUTOMATED_TESTING)
     // Tests below are executed last, after tests registered in IApp::Init have executed
     const char*    sLastTestScripts[] = { "Test_API_Switching.lua" };
@@ -710,12 +685,6 @@ int AndroidMain(void* param, IApp* app)
 
     if (!pApp->Init())
     {
-        const char* pRendererReason;
-        if (hasRendererInitializationError(&pRendererReason))
-        {
-            pApp->ShowUnsupportedMessage(pRendererReason);
-        }
-
         if (pApp->mUnsupported)
         {
             android_app->onAppCmd = NULL;
@@ -822,8 +791,6 @@ int AndroidMain(void* param, IApp* app)
             pApp->Exit();
 
             exitBaseSubsystems();
-
-            gPlatformParameters.mSelectedRendererApi = gRendererApis[gSelectedApiIndex];
 
             if (gResetDescriptor.mType & RESET_TYPE_GRAPHIC_CARD_SWITCH)
             {

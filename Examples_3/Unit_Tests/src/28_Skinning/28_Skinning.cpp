@@ -289,9 +289,15 @@ public:
         RendererDesc settings;
         memset(&settings, 0, sizeof(settings));
         settings.mD3D11Supported = true;
+        initGPUConfiguration(settings.pExtendedSettings);
         initRenderer(GetName(), &settings, &pRenderer);
-        if (!pRenderer) // check for init success
+        // check for init success
+        if (!pRenderer)
+        {
+            ShowUnsupportedMessage("Failed To Initialize renderer!");
             return false;
+        }
+        setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
 
         // CREATE COMMAND LIST AND GRAPHICS/COMPUTE QUEUES
         //
@@ -700,6 +706,7 @@ public:
         exitResourceLoaderInterface(pRenderer);
         removeQueue(pRenderer, pGraphicsQueue);
         exitRenderer(pRenderer);
+        exitGPUConfiguration();
         pRenderer = NULL;
     }
 

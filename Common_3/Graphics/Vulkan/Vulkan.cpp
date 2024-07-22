@@ -44,6 +44,7 @@
 #include "../../Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"
 
 #include "../../Utilities/Interfaces/ILog.h"
+
 #include "../Interfaces/IGraphics.h"
 
 #include "../../Utilities/Math/MathTypes.h"
@@ -3519,7 +3520,6 @@ static bool SelectBestGpu(Renderer* pRenderer)
     bool     driverValid = checkDriverRejectionSettings(&gpuSettings[gpuIndex]);
     if (!driverValid)
     {
-        setRendererInitializationError("Driver rejection return invalid result.\nPlease, update your driver to the latest version.");
         return false;
     }
 
@@ -3999,7 +3999,7 @@ uint64_t get_vk_device_memory_offset(Renderer* pRenderer, Buffer* pBuffer)
 /************************************************************************/
 static uint32_t gRendererCount = 0;
 
-void vk_initRendererContext(const char* appName, const RendererContextDesc* pDesc, RendererContext** ppContext)
+void initRendererContext(const char* appName, const RendererContextDesc* pDesc, RendererContext** ppContext)
 {
     ASSERT(appName);
     ASSERT(pDesc);
@@ -4125,7 +4125,7 @@ void vk_initRendererContext(const char* appName, const RendererContextDesc* pDes
     *ppContext = pContext;
 }
 
-void vk_exitRendererContext(RendererContext* pContext)
+void exitRendererContext(RendererContext* pContext)
 {
     ASSERT(gRendererCount == 0);
 
@@ -4150,7 +4150,7 @@ void vk_exitRendererContext(RendererContext* pContext)
 /************************************************************************/
 // Renderer Init Remove
 /************************************************************************/
-void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppRenderer)
+void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppRenderer)
 {
     ASSERT(appName);
     ASSERT(pDesc);
@@ -4218,7 +4218,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
 #endif
             COMPILE_ASSERT(sizeof(contextDesc.mVk) == sizeof(pDesc->mVk));
             memcpy(&contextDesc.mVk, &pDesc->mVk, sizeof(pDesc->mVk));
-            vk_initRendererContext(appName, &contextDesc, &pRenderer->pContext);
+            initRendererContext(appName, &contextDesc, &pRenderer->pContext);
             pRenderer->mOwnsContext = true;
             if (!pRenderer->pContext)
             {
@@ -4231,7 +4231,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
         {
             if (pRenderer->mOwnsContext)
             {
-                vk_exitRendererContext(pRenderer->pContext);
+                exitRendererContext(pRenderer->pContext);
             }
             SAFE_FREE(pRenderer);
             return;
@@ -4245,7 +4245,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
             RemoveDevice(pRenderer);
             if (pRenderer->mOwnsContext)
             {
-                vk_exitRendererContext(pRenderer->pContext);
+                exitRendererContext(pRenderer->pContext);
             }
             SAFE_FREE(pRenderer);
             LOGF(LogLevel::eERROR, "Selected GPU has an Office Preset in gpu.cfg.");
@@ -4387,7 +4387,7 @@ void vk_initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** 
     *ppRenderer = pRenderer;
 }
 
-void vk_exitRenderer(Renderer* pRenderer)
+void exitRenderer(Renderer* pRenderer)
 {
     ASSERT(pRenderer);
     --gRendererCount;
@@ -4442,7 +4442,7 @@ void vk_exitRenderer(Renderer* pRenderer)
 #endif
     if (pRenderer->mOwnsContext)
     {
-        vk_exitRendererContext(pRenderer->pContext);
+        exitRendererContext(pRenderer->pContext);
     }
 
     for (uint32_t i = 0; i < pRenderer->mLinkedNodeCount; ++i)
@@ -4459,7 +4459,7 @@ void vk_exitRenderer(Renderer* pRenderer)
 /************************************************************************/
 // Resource Creation Functions
 /************************************************************************/
-void vk_addFence(Renderer* pRenderer, Fence** ppFence)
+void addFence(Renderer* pRenderer, Fence** ppFence)
 {
     ASSERT(pRenderer);
     ASSERT(ppFence);
@@ -4477,7 +4477,7 @@ void vk_addFence(Renderer* pRenderer, Fence** ppFence)
     *ppFence = pFence;
 }
 
-void vk_removeFence(Renderer* pRenderer, Fence* pFence)
+void removeFence(Renderer* pRenderer, Fence* pFence)
 {
     ASSERT(pRenderer);
     ASSERT(pFence);
@@ -4489,7 +4489,7 @@ void vk_removeFence(Renderer* pRenderer, Fence* pFence)
     SAFE_FREE(pFence);
 }
 
-void vk_addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
+void addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
 {
     ASSERT(pRenderer);
     ASSERT(ppSemaphore);
@@ -4510,7 +4510,7 @@ void vk_addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
     *ppSemaphore = pSemaphore;
 }
 
-void vk_removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
+void removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
 {
     ASSERT(pRenderer);
     ASSERT(pSemaphore);
@@ -4522,7 +4522,7 @@ void vk_removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
     SAFE_FREE(pSemaphore);
 }
 
-void vk_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
+void addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 {
     ASSERT(pDesc != NULL);
 
@@ -4587,7 +4587,7 @@ void vk_addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 #endif
 }
 
-void vk_removeQueue(Renderer* pRenderer, Queue* pQueue)
+void removeQueue(Renderer* pRenderer, Queue* pQueue)
 {
 #if defined(QUEST_VR)
     extern Queue* pSynchronisationQueue;
@@ -4604,7 +4604,7 @@ void vk_removeQueue(Renderer* pRenderer, Queue* pQueue)
     SAFE_FREE(pQueue);
 }
 
-void vk_addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPool)
+void addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPool)
 {
     ASSERT(pRenderer);
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
@@ -4631,7 +4631,7 @@ void vk_addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCm
     *ppCmdPool = pCmdPool;
 }
 
-void vk_removeCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
+void removeCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
 {
     ASSERT(pRenderer);
     ASSERT(pCmdPool);
@@ -4643,7 +4643,7 @@ void vk_removeCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
     SAFE_FREE(pCmdPool);
 }
 
-void vk_addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
+void addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
 {
     ASSERT(pRenderer);
     ASSERT(VK_NULL_HANDLE != pDesc->pPool);
@@ -4669,7 +4669,7 @@ void vk_addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
     *ppCmd = pCmd;
 }
 
-void vk_removeCmd(Renderer* pRenderer, Cmd* pCmd)
+void removeCmd(Renderer* pRenderer, Cmd* pCmd)
 {
     ASSERT(pRenderer);
     ASSERT(pCmd);
@@ -4681,7 +4681,7 @@ void vk_removeCmd(Renderer* pRenderer, Cmd* pCmd)
     SAFE_FREE(pCmd);
 }
 
-void vk_addCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd*** pppCmd)
+void addCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd*** pppCmd)
 {
     // verify that ***cmd is valid
     ASSERT(pRenderer);
@@ -4701,7 +4701,7 @@ void vk_addCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, C
     *pppCmd = ppCmds;
 }
 
-void vk_removeCmd_n(Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds)
+void removeCmd_n(Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds)
 {
     // verify that given command list is valid
     ASSERT(ppCmds);
@@ -4715,7 +4715,7 @@ void vk_removeCmd_n(Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds)
     SAFE_FREE(ppCmds);
 }
 
-void vk_toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
+void toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 {
     SwapChain* pSwapChain = *ppSwapChain;
 
@@ -4820,7 +4820,7 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
     }
 }
 
-void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain)
+void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -5129,7 +5129,7 @@ void vk_addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain*
     *ppSwapChain = pSwapChain;
 }
 
-void vk_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
+void removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 {
     ASSERT(pRenderer);
     ASSERT(pSwapChain);
@@ -5157,7 +5157,7 @@ void vk_removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
     SAFE_FREE(pSwapChain);
 }
 
-void vk_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, ResourceHeap** ppHeap)
+void addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, ResourceHeap** ppHeap)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -5188,14 +5188,14 @@ void vk_addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, Reso
     *ppHeap = pHeap;
 }
 
-void vk_removeResourceHeap(Renderer* pRenderer, ResourceHeap* pHeap)
+void removeResourceHeap(Renderer* pRenderer, ResourceHeap* pHeap)
 {
     vmaFreeMemory(pRenderer->mVk.pVmaAllocator, pHeap->mVk.pAllocation);
 
     tf_free(pHeap);
 }
 
-void vk_getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut)
+void getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut)
 {
     UNREF_PARAM(pRenderer);
     ASSERT(pRenderer);
@@ -5217,7 +5217,7 @@ void vk_getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, Resourc
     pOut->mAlignment = vkMemReq.alignment;
 }
 
-void vk_getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut)
+void getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut)
 {
     UNREF_PARAM(pRenderer);
     ASSERT(pRenderer);
@@ -5240,7 +5240,7 @@ void vk_getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, Resou
     pOut->mAlignment = vkMemReq.alignment;
 }
 
-void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
+void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -5405,7 +5405,7 @@ void vk_addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffe
     *ppBuffer = pBuffer;
 }
 
-void vk_removeBuffer(Renderer* pRenderer, Buffer* pBuffer)
+void removeBuffer(Renderer* pRenderer, Buffer* pBuffer)
 {
     ASSERT(pRenderer);
     ASSERT(pBuffer);
@@ -5434,7 +5434,7 @@ void vk_removeBuffer(Renderer* pRenderer, Buffer* pBuffer)
     SAFE_FREE(pBuffer);
 }
 
-void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture)
+void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc && pDesc->mWidth && pDesc->mHeight && (pDesc->mDepth || pDesc->mArraySize));
@@ -5651,7 +5651,7 @@ void vk_addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTe
     *ppTexture = pTexture;
 }
 
-void vk_removeTexture(Renderer* pRenderer, Texture* pTexture)
+void removeTexture(Renderer* pRenderer, Texture* pTexture)
 {
     ASSERT(pRenderer);
     ASSERT(pTexture);
@@ -5690,7 +5690,7 @@ void vk_removeTexture(Renderer* pRenderer, Texture* pTexture)
     SAFE_FREE(pTexture);
 }
 
-void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderTarget** ppRenderTarget)
+void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderTarget** ppRenderTarget)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -5877,7 +5877,7 @@ void vk_addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, Rend
     *ppRenderTarget = pRenderTarget;
 }
 
-void vk_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
+void removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 {
     ::removeTexture(pRenderer, pRenderTarget->pTexture);
 
@@ -5909,7 +5909,7 @@ void vk_removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
     SAFE_FREE(pRenderTarget);
 }
 
-void vk_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSampler)
+void addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSampler)
 {
     ASSERT(pRenderer);
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
@@ -6001,7 +6001,7 @@ void vk_addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSa
     *ppSampler = pSampler;
 }
 
-void vk_removeSampler(Renderer* pRenderer, Sampler* pSampler)
+void removeSampler(Renderer* pRenderer, Sampler* pSampler)
 {
     ASSERT(pRenderer);
     ASSERT(pSampler);
@@ -6022,7 +6022,7 @@ void vk_removeSampler(Renderer* pRenderer, Sampler* pSampler)
 /************************************************************************/
 // Buffer Functions
 /************************************************************************/
-void vk_mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
+void mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
 {
     ASSERT(pBuffer->mMemoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY && "Trying to map non-cpu accessible resource");
 
@@ -6034,7 +6034,7 @@ void vk_mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
     }
 }
 
-void vk_unmapBuffer(Renderer* pRenderer, Buffer* pBuffer)
+void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer)
 {
     ASSERT(pBuffer->mMemoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY && "Trying to unmap non-cpu accessible resource");
 
@@ -6044,7 +6044,7 @@ void vk_unmapBuffer(Renderer* pRenderer, Buffer* pBuffer)
 /************************************************************************/
 // Descriptor Set Functions
 /************************************************************************/
-void vk_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, DescriptorSet** ppDescriptorSet)
+void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, DescriptorSet** ppDescriptorSet)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -6205,7 +6205,7 @@ void vk_addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, De
     *ppDescriptorSet = pDescriptorSet;
 }
 
-void vk_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
+void removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 {
     ASSERT(pRenderer);
     ASSERT(pDescriptorSet);
@@ -6225,8 +6225,7 @@ void vk_removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 #define VALIDATE_DESCRIPTOR(descriptor, ...)
 #endif
 
-void vk_updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count,
-                            const DescriptorData* pParams)
+void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count, const DescriptorData* pParams)
 {
     ASSERT(pRenderer);
     ASSERT(pDescriptorSet);
@@ -6537,7 +6536,7 @@ void vk_updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* 
 
 static const uint32_t VK_MAX_ROOT_DESCRIPTORS = 32;
 
-void vk_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet)
+void cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet)
 {
     ASSERT(pCmd);
     ASSERT(pDescriptorSet);
@@ -6570,7 +6569,7 @@ void vk_cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescript
                             pDescriptorSet->mVk.mDynamicOffsetCount, offsets);
 }
 
-void vk_cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32_t paramIndex, const void* pConstants)
+void cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32_t paramIndex, const void* pConstants)
 {
     ASSERT(pCmd);
     ASSERT(pConstants);
@@ -6584,8 +6583,8 @@ void vk_cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32_t 
     vkCmdPushConstants(pCmd->mVk.pCmdBuf, pRootSignature->mVk.pPipelineLayout, pDesc->mVk.mStages, 0, pDesc->mSize, pConstants);
 }
 
-void vk_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count,
-                                         const DescriptorData* pParams)
+void cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count,
+                                      const DescriptorData* pParams)
 {
     ASSERT(pCmd);
     ASSERT(pDescriptorSet);
@@ -6656,7 +6655,7 @@ void vk_cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSe
 /************************************************************************/
 // Shader Functions
 /************************************************************************/
-void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader** ppShaderProgram)
+void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader** ppShaderProgram)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -6894,7 +6893,7 @@ void vk_addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shad
     *ppShaderProgram = pShaderProgram;
 }
 
-void vk_removeShader(Renderer* pRenderer, Shader* pShaderProgram)
+void removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 {
     ASSERT(pRenderer);
 
@@ -6982,7 +6981,7 @@ DEFINE_QUICK_SORT_FUNCTION(static, sortVkDescriptorSetLayoutBinding, VkDescripto
 DEFINE_SIMPLE_SORT_FUNCTION(static, simpleSortPDescriptorInfo, PDescriptorInfo, comparePDescriptorInfo)
 DEFINE_INSERTION_SORT_FUNCTION(static, stableSortPDescriptorInfo, PDescriptorInfo, comparePDescriptorInfo, simpleSortPDescriptorInfo)
 
-void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSignatureDesc, RootSignature** ppRootSignature)
+void addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSignatureDesc, RootSignature** ppRootSignature)
 {
     ASSERT(pRenderer);
     ASSERT(pRootSignatureDesc);
@@ -7372,7 +7371,7 @@ void vk_addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSign
     shfree(staticSamplerMap);
 }
 
-void vk_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
+void removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
 {
     for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
     {
@@ -7396,7 +7395,7 @@ void vk_removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
     SAFE_FREE(pRootSignature);
 }
 
-uint32_t vk_getDescriptorIndexFromName(const RootSignature* pRootSignature, const char* pName)
+uint32_t getDescriptorIndexFromName(const RootSignature* pRootSignature, const char* pName)
 {
     for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
     {
@@ -7799,7 +7798,7 @@ static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDes
     *ppPipeline = pPipeline;
 }
 
-void vk_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** ppPipeline)
+void addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** ppPipeline)
 {
     switch (pDesc->mType)
     {
@@ -7831,7 +7830,7 @@ void vk_addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** p
     }
 }
 
-void vk_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
+void removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
 {
     ASSERT(pRenderer);
     ASSERT(pPipeline);
@@ -7843,7 +7842,7 @@ void vk_removePipeline(Renderer* pRenderer, Pipeline* pPipeline)
     SAFE_FREE(pPipeline);
 }
 
-void vk_addPipelineCache(Renderer* pRenderer, const PipelineCacheDesc* pDesc, PipelineCache** ppPipelineCache)
+void addPipelineCache(Renderer* pRenderer, const PipelineCacheDesc* pDesc, PipelineCache** ppPipelineCache)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -7862,7 +7861,7 @@ void vk_addPipelineCache(Renderer* pRenderer, const PipelineCacheDesc* pDesc, Pi
     *ppPipelineCache = pPipelineCache;
 }
 
-void vk_removePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache)
+void removePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache)
 {
     ASSERT(pRenderer);
     ASSERT(pPipelineCache);
@@ -7875,7 +7874,7 @@ void vk_removePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache)
     SAFE_FREE(pPipelineCache);
 }
 
-void vk_getPipelineCacheData(Renderer* pRenderer, PipelineCache* pPipelineCache, size_t* pSize, void* pData)
+void getPipelineCacheData(Renderer* pRenderer, PipelineCache* pPipelineCache, size_t* pSize, void* pData)
 {
     ASSERT(pRenderer);
     ASSERT(pPipelineCache);
@@ -7888,7 +7887,7 @@ void vk_getPipelineCacheData(Renderer* pRenderer, PipelineCache* pPipelineCache,
 }
 
 #if defined(SHADER_STATS_AVAILABLE)
-void vk_addPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generateDisassembly, PipelineStats* pOutStats)
+void addPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generateDisassembly, PipelineStats* pOutStats)
 {
     *pOutStats = {};
     if (!pRenderer->pGpu->mVk.mAMDShaderInfoExtension)
@@ -7942,7 +7941,7 @@ void vk_addPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generate
     }
 }
 
-void vk_removePipelineStats(Renderer* pRenderer, PipelineStats* pStats)
+void removePipelineStats(Renderer* pRenderer, PipelineStats* pStats)
 {
     if (!pRenderer->pGpu->mVk.mAMDShaderInfoExtension)
     {
@@ -7961,7 +7960,7 @@ void vk_removePipelineStats(Renderer* pRenderer, PipelineStats* pStats)
 /************************************************************************/
 // Command buffer functions
 /************************************************************************/
-void vk_resetCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
+void resetCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
 {
     ASSERT(pRenderer);
     ASSERT(pCmdPool);
@@ -7969,7 +7968,7 @@ void vk_resetCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
     CHECK_VKRESULT(vkResetCommandPool(pRenderer->mVk.pDevice, pCmdPool->pCmdPool, 0));
 }
 
-void vk_beginCmd(Cmd* pCmd)
+void beginCmd(Cmd* pCmd)
 {
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -7995,7 +7994,7 @@ void vk_beginCmd(Cmd* pCmd)
     pCmd->mVk.pBoundPipelineLayout = NULL;
 }
 
-void vk_endCmd(Cmd* pCmd)
+void endCmd(Cmd* pCmd)
 {
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -8015,7 +8014,7 @@ void vk_endCmd(Cmd* pCmd)
     CHECK_VKRESULT(vkEndCommandBuffer(pCmd->mVk.pCmdBuf));
 }
 
-void vk_cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
+void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 {
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -8279,8 +8278,12 @@ void vk_cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDes
     pCmd->mVk.mIsRendering = true;
 }
 
-void vk_cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
+void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 {
+    if (pCmd->pRenderer && pCmd->pRenderer->pGpu->mSettings.mDynamicRenderingSupported)
+    {
+        return cmdBindRenderTargetsDynamic(pCmd, pDesc);
+    }
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
@@ -8482,7 +8485,7 @@ void vk_cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     pCmd->mVk.pActiveRenderPass = pRenderPass->pRenderPass;
 }
 
-void vk_cmdSetSampleLocations(Cmd* pCmd, SampleCount samples_count, uint32_t grid_size_x, uint32_t grid_size_y, SampleLocations* locations)
+void cmdSetSampleLocations(Cmd* pCmd, SampleCount samples_count, uint32_t grid_size_x, uint32_t grid_size_y, SampleLocations* locations)
 {
     uint32_t sampleLocationsCount = samples_count * grid_size_x * grid_size_y;
     ASSERT(sampleLocationsCount <= 16);
@@ -8501,7 +8504,7 @@ void vk_cmdSetSampleLocations(Cmd* pCmd, SampleCount samples_count, uint32_t gri
     vkCmdSetSampleLocationsEXT(pCmd->mVk.pCmdBuf, &sampleLocationsInfo);
 }
 
-void vk_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
+void cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
 {
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -8516,7 +8519,7 @@ void vk_cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, f
     vkCmdSetViewport(pCmd->mVk.pCmdBuf, 0, 1, &viewport);
 }
 
-void vk_cmdSetScissor(Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+void cmdSetScissor(Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint32_t height)
 {
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -8529,14 +8532,14 @@ void vk_cmdSetScissor(Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint32_
     vkCmdSetScissor(pCmd->mVk.pCmdBuf, 0, 1, &rect);
 }
 
-void vk_cmdSetStencilReferenceValue(Cmd* pCmd, uint32_t val)
+void cmdSetStencilReferenceValue(Cmd* pCmd, uint32_t val)
 {
     ASSERT(pCmd);
 
     vkCmdSetStencilReference(pCmd->mVk.pCmdBuf, VK_STENCIL_FRONT_AND_BACK, val);
 }
 
-void vk_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
+void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 {
     ASSERT(pCmd);
     ASSERT(pPipeline);
@@ -8546,7 +8549,7 @@ void vk_cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
     vkCmdBindPipeline(pCmd->mVk.pCmdBuf, pipeline_bind_point, pPipeline->mVk.pPipeline);
 }
 
-void vk_cmdBindIndexBuffer(Cmd* pCmd, Buffer* pBuffer, uint32_t indexType, uint64_t offset)
+void cmdBindIndexBuffer(Cmd* pCmd, Buffer* pBuffer, uint32_t indexType, uint64_t offset)
 {
     ASSERT(pCmd);
     ASSERT(pBuffer);
@@ -8556,7 +8559,7 @@ void vk_cmdBindIndexBuffer(Cmd* pCmd, Buffer* pBuffer, uint32_t indexType, uint6
     vkCmdBindIndexBuffer(pCmd->mVk.pCmdBuf, pBuffer->mVk.pBuffer, offset, vk_index_type);
 }
 
-void vk_cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers, const uint32_t* pStrides, const uint64_t* pOffsets)
+void cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers, const uint32_t* pStrides, const uint64_t* pOffsets)
 {
     UNREF_PARAM(pStrides);
 
@@ -8584,7 +8587,7 @@ void vk_cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers,
     vkCmdBindVertexBuffers(pCmd->mVk.pCmdBuf, 0, capped_buffer_count, buffers, offsets);
 }
 
-void vk_cmdDraw(Cmd* pCmd, uint32_t vertex_count, uint32_t first_vertex)
+void cmdDraw(Cmd* pCmd, uint32_t vertex_count, uint32_t first_vertex)
 {
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -8592,7 +8595,7 @@ void vk_cmdDraw(Cmd* pCmd, uint32_t vertex_count, uint32_t first_vertex)
     vkCmdDraw(pCmd->mVk.pCmdBuf, vertex_count, 1, first_vertex, 0);
 }
 
-void vk_cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex, uint32_t instanceCount, uint32_t firstInstance)
+void cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex, uint32_t instanceCount, uint32_t firstInstance)
 {
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -8600,7 +8603,7 @@ void vk_cmdDrawInstanced(Cmd* pCmd, uint32_t vertexCount, uint32_t firstVertex, 
     vkCmdDraw(pCmd->mVk.pCmdBuf, vertexCount, instanceCount, firstVertex, firstInstance);
 }
 
-void vk_cmdDrawIndexed(Cmd* pCmd, uint32_t index_count, uint32_t first_index, uint32_t first_vertex)
+void cmdDrawIndexed(Cmd* pCmd, uint32_t index_count, uint32_t first_index, uint32_t first_vertex)
 {
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -8608,8 +8611,8 @@ void vk_cmdDrawIndexed(Cmd* pCmd, uint32_t index_count, uint32_t first_index, ui
     vkCmdDrawIndexed(pCmd->mVk.pCmdBuf, index_count, 1, first_index, first_vertex, 0);
 }
 
-void vk_cmdDrawIndexedInstanced(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uint32_t instanceCount, uint32_t firstVertex,
-                                uint32_t firstInstance)
+void cmdDrawIndexedInstanced(Cmd* pCmd, uint32_t indexCount, uint32_t firstIndex, uint32_t instanceCount, uint32_t firstVertex,
+                             uint32_t firstInstance)
 {
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -8617,7 +8620,7 @@ void vk_cmdDrawIndexedInstanced(Cmd* pCmd, uint32_t indexCount, uint32_t firstIn
     vkCmdDrawIndexed(pCmd->mVk.pCmdBuf, indexCount, instanceCount, firstIndex, firstVertex, firstInstance);
 }
 
-void vk_cmdDispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ)
+void cmdDispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint32_t groupCountZ)
 {
     ASSERT(pCmd);
     ASSERT(pCmd->mVk.pCmdBuf != VK_NULL_HANDLE);
@@ -8625,8 +8628,8 @@ void vk_cmdDispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint3
     vkCmdDispatch(pCmd->mVk.pCmdBuf, groupCountX, groupCountY, groupCountZ);
 }
 
-void vk_cmdResourceBarrier(Cmd* pCmd, uint32_t numBufferBarriers, BufferBarrier* pBufferBarriers, uint32_t numTextureBarriers,
-                           TextureBarrier* pTextureBarriers, uint32_t numRtBarriers, RenderTargetBarrier* pRtBarriers)
+void cmdResourceBarrier(Cmd* pCmd, uint32_t numBufferBarriers, BufferBarrier* pBufferBarriers, uint32_t numTextureBarriers,
+                        TextureBarrier* pTextureBarriers, uint32_t numRtBarriers, RenderTargetBarrier* pRtBarriers)
 {
     VkImageMemoryBarrier* imageBarriers =
         (numTextureBarriers + numRtBarriers)
@@ -8794,7 +8797,7 @@ void vk_cmdResourceBarrier(Cmd* pCmd, uint32_t numBufferBarriers, BufferBarrier*
     }
 }
 
-void vk_cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size)
+void cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size)
 {
     ASSERT(pCmd);
     ASSERT(pSrcBuffer);
@@ -8820,7 +8823,7 @@ typedef struct SubresourceDataDesc
     uint32_t mSlicePitch;
 } SubresourceDataDesc;
 
-void vk_cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const SubresourceDataDesc* pSubresourceDesc)
+void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const SubresourceDataDesc* pSubresourceDesc)
 {
     const TinyImageFormat fmt = (TinyImageFormat)pTexture->mFormat;
     const bool            isSinglePlane = TinyImageFormat_IsSinglePlane(fmt);
@@ -8885,7 +8888,7 @@ void vk_cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, c
     }
 }
 
-void vk_cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const SubresourceDataDesc* pSubresourceDesc)
+void cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const SubresourceDataDesc* pSubresourceDesc)
 {
     const TinyImageFormat fmt = (TinyImageFormat)pTexture->mFormat;
     const bool            isSinglePlane = TinyImageFormat_IsSinglePlane(fmt);
@@ -8952,7 +8955,7 @@ void vk_cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, con
 /************************************************************************/
 // Queue Fence Semaphore Functions
 /************************************************************************/
-void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSignalSemaphore, Fence* pFence, uint32_t* pImageIndex)
+void acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSignalSemaphore, Fence* pFence, uint32_t* pImageIndex)
 {
     ASSERT(pRenderer);
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
@@ -9014,7 +9017,7 @@ void vk_acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* 
     }
 }
 
-void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
+void queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 {
     ASSERT(pQueue);
     ASSERT(pDesc);
@@ -9134,7 +9137,7 @@ void vk_queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
     CHECK_VKRESULT(vkQueueSubmit(pQueue->mVk.pQueue, 1, &submit_info, pFence ? pFence->mVk.pFence : VK_NULL_HANDLE));
 }
 
-void vk_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
+void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 {
     ASSERT(pQueue);
     ASSERT(pDesc);
@@ -9225,7 +9228,7 @@ void vk_queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
     }
 }
 
-void vk_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences)
+void waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences)
 {
     ASSERT(pRenderer);
     ASSERT(fenceCount);
@@ -9259,7 +9262,7 @@ void vk_waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences
     }
 }
 
-void vk_waitQueueIdle(Queue* pQueue)
+void waitQueueIdle(Queue* pQueue)
 {
     MutexLock lock(*pQueue->mVk.pSubmitMutex);
 
@@ -9275,7 +9278,7 @@ void vk_waitQueueIdle(Queue* pQueue)
 #endif
 }
 
-void vk_getFenceStatus(Renderer* pRenderer, Fence* pFence, FenceStatus* pFenceStatus)
+void getFenceStatus(Renderer* pRenderer, Fence* pFence, FenceStatus* pFenceStatus)
 {
     VkResult vkRes = vkGetFenceStatus(pRenderer->mVk.pDevice, pFence->mVk.pFence);
     *pFenceStatus = vkRes == VK_SUCCESS ? FENCE_STATUS_COMPLETE : FENCE_STATUS_INCOMPLETE;
@@ -9320,7 +9323,7 @@ ColorSpace util_from_vk_colorspace(VkColorSpaceKHR colorSpace)
     return COLOR_SPACE_SDR_LINEAR;
 }
 
-TinyImageFormat vk_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
+TinyImageFormat getSupportedSwapchainFormat(Renderer* pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
 {
     // TODO: figure out this properly. BGRA not supported on android
 #if !defined(VK_USE_PLATFORM_ANDROID_KHR) && !defined(VK_USE_PLATFORM_VI_NN)
@@ -9362,7 +9365,7 @@ TinyImageFormat vk_getSupportedSwapchainFormat(Renderer* pRenderer, const SwapCh
     return format;
 }
 
-uint32_t vk_getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHandle* hwnd)
+uint32_t getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHandle* hwnd)
 {
 #if defined(NX64) || defined(ANDROID)
     UNREF_PARAM(pRenderer);
@@ -9382,7 +9385,7 @@ uint32_t vk_getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowH
 /************************************************************************/
 // Indirect draw functions
 /************************************************************************/
-void vk_addIndirectCommandSignature(Renderer* pRenderer, const CommandSignatureDesc* pDesc, CommandSignature** ppCommandSignature)
+void addIndirectCommandSignature(Renderer* pRenderer, const CommandSignatureDesc* pDesc, CommandSignature** ppCommandSignature)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -9417,14 +9420,14 @@ void vk_addIndirectCommandSignature(Renderer* pRenderer, const CommandSignatureD
     *ppCommandSignature = pCommandSignature;
 }
 
-void vk_removeIndirectCommandSignature(Renderer* pRenderer, CommandSignature* pCommandSignature)
+void removeIndirectCommandSignature(Renderer* pRenderer, CommandSignature* pCommandSignature)
 {
     ASSERT(pRenderer);
     SAFE_FREE(pCommandSignature);
 }
 
-void vk_cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint maxCommandCount, Buffer* pIndirectBuffer,
-                           uint64_t bufferOffset, Buffer* pCounterBuffer, uint64_t counterBufferOffset)
+void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint maxCommandCount, Buffer* pIndirectBuffer,
+                        uint64_t bufferOffset, Buffer* pCounterBuffer, uint64_t counterBufferOffset)
 {
     PFN_vkCmdDrawIndirect drawIndirect = (pCommandSignature->mDrawType == INDIRECT_DRAW) ? vkCmdDrawIndirect : vkCmdDrawIndexedIndirect;
     decltype(pfnVkCmdDrawIndirectCountKHR) drawIndirectCount =
@@ -9500,7 +9503,7 @@ static inline FORGE_CONSTEXPR uint32_t ToQueryWidth(QueryType type)
     }
 }
 
-void vk_getTimestampFrequency(Queue* pQueue, double* pFrequency)
+void getTimestampFrequency(Queue* pQueue, double* pFrequency)
 {
     ASSERT(pQueue);
     ASSERT(pFrequency);
@@ -9512,7 +9515,7 @@ void vk_getTimestampFrequency(Queue* pQueue, double* pFrequency)
                 * 1e-9);                             // convert to ticks/sec (DX12 standard)
 }
 
-void vk_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** ppQueryPool)
+void addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** ppQueryPool)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -9552,7 +9555,7 @@ void vk_addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool*
     *ppQueryPool = pQueryPool;
 }
 
-void vk_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
+void removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 {
     ASSERT(pRenderer);
     ASSERT(pQueryPool);
@@ -9561,7 +9564,7 @@ void vk_removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
     SAFE_FREE(pQueryPool);
 }
 
-void vk_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
+void cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
     const VkQueryType type = pQueryPool->mVk.mType;
     switch (type)
@@ -9584,7 +9587,7 @@ void vk_cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
     }
 }
 
-void vk_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
+void cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 {
     const VkQueryType type = pQueryPool->mVk.mType;
     switch (type)
@@ -9607,7 +9610,7 @@ void vk_cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
     }
 }
 
-void vk_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
+void cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
 {
     UNREF_PARAM(pCmd);
     UNREF_PARAM(pQueryPool);
@@ -9615,7 +9618,7 @@ void vk_cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, u
     UNREF_PARAM(queryCount);
 }
 
-void vk_cmdResetQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
+void cmdResetQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount)
 {
     ASSERT(pCmd);
     ASSERT(pQueryPool);
@@ -9625,7 +9628,7 @@ void vk_cmdResetQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uin
     vkCmdResetQueryPool(pCmd->mVk.pCmdBuf, pQueryPool->mVk.pQueryPool, startQuery * pairQueryCount, queryCount * pairQueryCount);
 }
 
-void vk_getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryIndex, QueryData* pOutData)
+void getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryIndex, QueryData* pOutData)
 {
     ASSERT(pRenderer);
     ASSERT(pQueryPool);
@@ -9671,11 +9674,11 @@ void vk_getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryI
 /************************************************************************/
 // Memory Stats Implementation
 /************************************************************************/
-void vk_calculateMemoryStats(Renderer* pRenderer, char** stats) { vmaBuildStatsString(pRenderer->mVk.pVmaAllocator, stats, VK_TRUE); }
+void calculateMemoryStats(Renderer* pRenderer, char** stats) { vmaBuildStatsString(pRenderer->mVk.pVmaAllocator, stats, VK_TRUE); }
 
-void vk_freeMemoryStats(Renderer* pRenderer, char* stats) { vmaFreeStatsString(pRenderer->mVk.pVmaAllocator, stats); }
+void freeMemoryStats(Renderer* pRenderer, char* stats) { vmaFreeStatsString(pRenderer->mVk.pVmaAllocator, stats); }
 
-void vk_calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* totalAllocatedBytes)
+void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* totalAllocatedBytes)
 {
     VmaTotalStatistics stats = {};
     vmaCalculateStatistics(pRenderer->mVk.pVmaAllocator, &stats);
@@ -9685,7 +9688,7 @@ void vk_calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* t
 /************************************************************************/
 // Debug Marker Implementation
 /************************************************************************/
-void vk_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
+void cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
     if (pCmd->pRenderer->pContext->mVk.mDebugUtilsExtension)
     {
@@ -9711,7 +9714,7 @@ void vk_cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pN
     }
 }
 
-void vk_cmdEndDebugMarker(Cmd* pCmd)
+void cmdEndDebugMarker(Cmd* pCmd)
 {
     if (pCmd->pRenderer->pContext->mVk.mDebugUtilsExtension)
     {
@@ -9723,7 +9726,7 @@ void vk_cmdEndDebugMarker(Cmd* pCmd)
     }
 }
 
-void vk_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
+void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
     if (pCmd->pRenderer->pContext->mVk.mDebugUtilsExtension)
     {
@@ -9756,7 +9759,7 @@ void vk_cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pNam
 #endif
 }
 
-void vk_cmdWriteMarker(Cmd* pCmd, const MarkerDesc* pDesc)
+void cmdWriteMarker(Cmd* pCmd, const MarkerDesc* pDesc)
 {
     ASSERT(pCmd);
     ASSERT(pDesc);
@@ -9821,7 +9824,7 @@ static void SetVkObjectName(Renderer* pRenderer, uint64_t handle, VkObjectType t
 #endif
 }
 
-void vk_setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName)
+void setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName)
 {
     ASSERT(pRenderer);
     ASSERT(pBuffer);
@@ -9829,7 +9832,7 @@ void vk_setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName)
     SetVkObjectName(pRenderer, (uint64_t)pBuffer->mVk.pBuffer, VK_OBJECT_TYPE_BUFFER, VK_DEBUG_REPORT_OBJECT_TYPE_BUFFER_EXT, pName);
 }
 
-void vk_setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pName)
+void setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pName)
 {
     ASSERT(pRenderer);
     ASSERT(pTexture);
@@ -9855,7 +9858,7 @@ void vk_setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pName
     }
 }
 
-void vk_setRenderTargetName(Renderer* pRenderer, RenderTarget* pRenderTarget, const char* pName)
+void setRenderTargetName(Renderer* pRenderer, RenderTarget* pRenderTarget, const char* pName)
 {
     ASSERT(pRenderer);
     ASSERT(pRenderTarget);
@@ -9876,178 +9879,13 @@ void vk_setRenderTargetName(Renderer* pRenderer, RenderTarget* pRenderTarget, co
     }
 }
 
-void vk_setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char* pName)
+void setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char* pName)
 {
     ASSERT(pRenderer);
     ASSERT(pPipeline);
     ASSERT(pName);
     SetVkObjectName(pRenderer, (uint64_t)pPipeline->mVk.pPipeline, VK_OBJECT_TYPE_PIPELINE, VK_DEBUG_REPORT_OBJECT_TYPE_PIPELINE_EXT,
                     pName);
-}
-
-void initVulkanRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer)
-{
-    // API functions
-    addFence = vk_addFence;
-    removeFence = vk_removeFence;
-    addSemaphore = vk_addSemaphore;
-    removeSemaphore = vk_removeSemaphore;
-    addQueue = vk_addQueue;
-    removeQueue = vk_removeQueue;
-    addSwapChain = vk_addSwapChain;
-    removeSwapChain = vk_removeSwapChain;
-
-    // command pool functions
-    addCmdPool = vk_addCmdPool;
-    removeCmdPool = vk_removeCmdPool;
-    addCmd = vk_addCmd;
-    removeCmd = vk_removeCmd;
-    addCmd_n = vk_addCmd_n;
-    removeCmd_n = vk_removeCmd_n;
-
-    addRenderTarget = vk_addRenderTarget;
-    removeRenderTarget = vk_removeRenderTarget;
-    addSampler = vk_addSampler;
-    removeSampler = vk_removeSampler;
-
-    // Resource Load functions
-    addResourceHeap = vk_addResourceHeap;
-    removeResourceHeap = vk_removeResourceHeap;
-    getBufferSizeAlign = vk_getBufferSizeAlign;
-    getTextureSizeAlign = vk_getTextureSizeAlign;
-    addBuffer = vk_addBuffer;
-    removeBuffer = vk_removeBuffer;
-    mapBuffer = vk_mapBuffer;
-    unmapBuffer = vk_unmapBuffer;
-    cmdUpdateBuffer = vk_cmdUpdateBuffer;
-    cmdUpdateSubresource = vk_cmdUpdateSubresource;
-    cmdCopySubresource = vk_cmdCopySubresource;
-    addTexture = vk_addTexture;
-    removeTexture = vk_removeTexture;
-
-    // shader functions
-    addShaderBinary = vk_addShaderBinary;
-    removeShader = vk_removeShader;
-
-    addRootSignature = vk_addRootSignature;
-    removeRootSignature = vk_removeRootSignature;
-    getDescriptorIndexFromName = vk_getDescriptorIndexFromName;
-
-    // pipeline functions
-    addPipeline = vk_addPipeline;
-    removePipeline = vk_removePipeline;
-    addPipelineCache = vk_addPipelineCache;
-    getPipelineCacheData = vk_getPipelineCacheData;
-    removePipelineCache = vk_removePipelineCache;
-#if defined(SHADER_STATS_AVAILABLE)
-    addPipelineStats = vk_addPipelineStats;
-    removePipelineStats = vk_removePipelineStats;
-#endif
-
-    // Descriptor Set functions
-    addDescriptorSet = vk_addDescriptorSet;
-    removeDescriptorSet = vk_removeDescriptorSet;
-    updateDescriptorSet = vk_updateDescriptorSet;
-
-    // command buffer functions
-    resetCmdPool = vk_resetCmdPool;
-    beginCmd = vk_beginCmd;
-    endCmd = vk_endCmd;
-    cmdBindRenderTargets = vk_cmdBindRenderTargets;
-    cmdSetSampleLocations = vk_cmdSetSampleLocations;
-    cmdSetViewport = vk_cmdSetViewport;
-    cmdSetScissor = vk_cmdSetScissor;
-    cmdSetStencilReferenceValue = vk_cmdSetStencilReferenceValue;
-    cmdBindPipeline = vk_cmdBindPipeline;
-    cmdBindDescriptorSet = vk_cmdBindDescriptorSet;
-    cmdBindPushConstants = vk_cmdBindPushConstants;
-    cmdBindDescriptorSetWithRootCbvs = vk_cmdBindDescriptorSetWithRootCbvs;
-    cmdBindIndexBuffer = vk_cmdBindIndexBuffer;
-    cmdBindVertexBuffer = vk_cmdBindVertexBuffer;
-    cmdDraw = vk_cmdDraw;
-    cmdDrawInstanced = vk_cmdDrawInstanced;
-    cmdDrawIndexed = vk_cmdDrawIndexed;
-    cmdDrawIndexedInstanced = vk_cmdDrawIndexedInstanced;
-    cmdDispatch = vk_cmdDispatch;
-
-    // Transition Commands
-    cmdResourceBarrier = vk_cmdResourceBarrier;
-
-    // queue/fence/swapchain functions
-    acquireNextImage = vk_acquireNextImage;
-    queueSubmit = vk_queueSubmit;
-    queuePresent = vk_queuePresent;
-    waitQueueIdle = vk_waitQueueIdle;
-    getFenceStatus = vk_getFenceStatus;
-    waitForFences = vk_waitForFences;
-    toggleVSync = vk_toggleVSync;
-
-    getSupportedSwapchainFormat = vk_getSupportedSwapchainFormat;
-    getRecommendedSwapchainImageCount = vk_getRecommendedSwapchainImageCount;
-
-    // indirect Draw functions
-    addIndirectCommandSignature = vk_addIndirectCommandSignature;
-    removeIndirectCommandSignature = vk_removeIndirectCommandSignature;
-    cmdExecuteIndirect = vk_cmdExecuteIndirect;
-
-    /************************************************************************/
-    // GPU Query Interface
-    /************************************************************************/
-    getTimestampFrequency = vk_getTimestampFrequency;
-    addQueryPool = vk_addQueryPool;
-    removeQueryPool = vk_removeQueryPool;
-    cmdBeginQuery = vk_cmdBeginQuery;
-    cmdEndQuery = vk_cmdEndQuery;
-    cmdResolveQuery = vk_cmdResolveQuery;
-    cmdResetQuery = vk_cmdResetQuery;
-    getQueryData = vk_getQueryData;
-    /************************************************************************/
-    // Stats Info Interface
-    /************************************************************************/
-    calculateMemoryStats = vk_calculateMemoryStats;
-    calculateMemoryUse = vk_calculateMemoryUse;
-    freeMemoryStats = vk_freeMemoryStats;
-    /************************************************************************/
-    // Debug Marker Interface
-    /************************************************************************/
-    cmdBeginDebugMarker = vk_cmdBeginDebugMarker;
-    cmdEndDebugMarker = vk_cmdEndDebugMarker;
-    cmdAddDebugMarker = vk_cmdAddDebugMarker;
-    cmdWriteMarker = vk_cmdWriteMarker;
-    /************************************************************************/
-    // Resource Debug Naming Interface
-    /************************************************************************/
-    setBufferName = vk_setBufferName;
-    setTextureName = vk_setTextureName;
-    setRenderTargetName = vk_setRenderTargetName;
-    setPipelineName = vk_setPipelineName;
-
-    vk_initRenderer(appName, pSettings, ppRenderer);
-
-    if ((*ppRenderer) && (*ppRenderer)->pGpu->mSettings.mDynamicRenderingSupported)
-    {
-        cmdBindRenderTargets = vk_cmdBindRenderTargetsDynamic;
-    }
-}
-
-void exitVulkanRenderer(Renderer* pRenderer)
-{
-    ASSERT(pRenderer);
-
-    vk_exitRenderer(pRenderer);
-}
-
-void initVulkanRendererContext(const char* appName, const RendererContextDesc* pSettings, RendererContext** ppContext)
-{
-    // No need to initialize API function pointers, initRenderer MUST be called before using anything else anyway.
-    vk_initRendererContext(appName, pSettings, ppContext);
-}
-
-void exitVulkanRendererContext(RendererContext* pContext)
-{
-    ASSERT(pContext);
-
-    vk_exitRendererContext(pContext);
 }
 
 #include "../ThirdParty/OpenSource/volk/volk.c"

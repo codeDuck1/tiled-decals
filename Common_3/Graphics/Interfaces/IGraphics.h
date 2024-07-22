@@ -204,15 +204,13 @@ typedef enum ResourceMemoryUsage
 
 typedef struct PlatformParameters
 {
-    // RendererAPI
-    RendererApi mSelectedRendererApi;
     // Available GPU capabilities
-    char        ppAvailableGpuNames[MAX_MULTIPLE_GPUS][MAX_GPU_VENDOR_STRING_LENGTH];
-    uint32_t    pAvailableGpuIds[MAX_MULTIPLE_GPUS];
-    uint32_t    mAvailableGpuCount;
-    uint32_t    mSelectedGpuIndex;
+    char     ppAvailableGpuNames[MAX_MULTIPLE_GPUS][MAX_GPU_VENDOR_STRING_LENGTH];
+    uint32_t pAvailableGpuIds[MAX_MULTIPLE_GPUS];
+    uint32_t mAvailableGpuCount;
+    uint32_t mSelectedGpuIndex;
     // Could add swap chain size, render target format, ...
-    uint32_t    mPreferedGpuId;
+    uint32_t mPreferedGpuId;
 } PlatformParameters;
 
 // Forward declarations
@@ -3201,22 +3199,9 @@ typedef struct BindRenderTargetsDesc
     uint32_t             mExtent[2];
 } BindRenderTargetsDesc;
 
-#ifdef __INTELLISENSE__
-// IntelliSense is the code completion engine in Visual Studio. When it parses the source files, __INTELLISENSE__ macro is defined.
-// Here we trick IntelliSense into thinking that the renderer functions are not function pointers, but just regular functions.
-// What this achieves is filtering out duplicated function names from code completion results and improving the code completion for function
-// parameters. This dramatically improves the quality of life for Visual Studio users.
 #define DECLARE_RENDERER_FUNCTION(ret, name, ...) ret name(__VA_ARGS__);
-#else
-#define DECLARE_RENDERER_FUNCTION(ret, name, ...)       \
-    typedef ret(FORGE_CALLCONV* name##Fn)(__VA_ARGS__); \
-    FORGE_RENDERER_API extern name##Fn name;
-#endif
 
 // clang-format off
-// Utilities functions
-FORGE_RENDERER_API void setRendererInitializationError(const char* reason);
-FORGE_RENDERER_API bool hasRendererInitializationError(const char** outReason);
 
 // API functions
 
