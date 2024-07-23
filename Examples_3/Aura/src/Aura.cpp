@@ -72,14 +72,6 @@ struct ConfigSettings
 
 #define TEST_RSM    0
 
-typedef enum LightingMode
-{
-    LIGHTING_PHONG = 0,
-    LIGHTING_PBR = 1,
-
-    LIGHTINGMODE_COUNT = 2
-} LightingMode;
-
 struct UniformShadingData
 {
     float4 lightColor;
@@ -97,57 +89,55 @@ float gTotalElpasedTime;
 // GUI CONTROLS
 /************************************************************************/
 typedef struct AppSettings
-{ //-V802
-    LightingMode mLightingMode = LIGHTING_PBR;
-
-    // Set this variable to true to bypass triangle filtering calculations, holding and representing the last filtered data.
-    // This is useful for inspecting filtered geometry for debugging purposes.
-    bool mHoldFilteredResults = false;
-
-    bool mAsyncCompute = true;
-    // toggle rendering of local point lights
-    bool mRenderLocalLights = false;
-
-    bool mDrawDebugTargets = false;
-    bool mDrawShadowTargets = false;
-#if TEST_RSM
-    bool mDrawRSMTargets = false;
-#endif
-
+{
     float mEsmControl = 300.0f;
 
     float nearPlane = 0.1f;
     float farPlane = 1000.0f;
 
-    float4 mLightColor = { 1.0f, 0.8627f, 0.78f, 2.5f };
-
-    DynamicUIWidgets mDynamicUIWidgetsGR;
-
-    DynamicUIWidgets mLinearScale;
     float            LinearScale = 140.0f;
+    DynamicUIWidgets mLinearScale;
 
     // HDR10
     DynamicUIWidgets mDisplaySetting;
 
+    DynamicUIWidgets mDynamicUIWidgetsGR;
+
+    float4 mLightColor = { 1.0f, 0.8627f, 0.78f, 2.5f };
+
+    // Set this variable to true to bypass triangle filtering calculations, holding and representing the last filtered data.
+    // This is useful for inspecting filtered geometry for debugging purposes.
+    bool mHoldFilteredResults = false;
+    bool mAsyncCompute = true;
+    // toggle rendering of local point lights
+    bool mRenderLocalLights = false;
+    bool mDrawDebugTargets = false;
+
+    bool mDrawShadowTargets = false;
+#if TEST_RSM
+    bool mDrawRSMTargets = false;
+#endif
+
+    bool  useColorMaps = false;
+    bool  useSpecular = false;
     // Camera Walking
     bool  cameraWalking = false;
     float cameraWalkingSpeed = 1.0f;
 
     // Aura settings
-    bool  useCPUPropagation = false;
-    bool  useAdvancedDirectionsCPU = false;
-    bool  useAdvancedDirectionsGPU = true;
-    bool  useCPUPropagationDecoupled = false;
-    bool  useMultipleReflections = false;
-    bool  alternateGPUUpdates = false;
+    bool useCPUPropagation = false;
+    bool useAdvancedDirectionsCPU = false;
+    bool useAdvancedDirectionsGPU = true;
+    bool useCPUPropagationDecoupled = false;
+    bool useMultipleReflections = false;
+    bool alternateGPUUpdates = false;
+    bool enableSun = false;
+    bool useLPV = false;
+    uint propagationValueIndex = 0;
+    uint specularQuality = 0;
+
     float propagationScale = 0.0f;
     float giStrength = 0.0f;
-    uint  propagationValueIndex = 0;
-    uint  specularQuality = 0;
-    bool  useLPV = false;
-    bool  enableSun = false;
-    bool  useColorMaps = false;
-    bool  useSpecular = false;
 
     float lightScale0 = 0.0f;
     float lightScale1 = 0.0f;
@@ -155,7 +145,6 @@ typedef struct AppSettings
     float specPow = 0.0f;
     float specScale = 0.0f;
     float specFresnel = 0.0f;
-
 } AppSettings;
 
 /************************************************************************/
@@ -2415,11 +2404,12 @@ public:
         // Lighting buffers
         /************************************************************************/
         // Setup lights uniform buffer
+        // It should cover the courtyard area with tree...
         for (uint32_t i = 0; i < LIGHT_COUNT; i++)
         {
-            gLightData[i].position.setX(randomFloat(-200.f, 200.0f));
-            gLightData[i].position.setY(20);
-            gLightData[i].position.setZ(randomFloat(-200.f, 200.0f));
+            gLightData[i].position.setX(randomFloat(-90.0f, 55.0f));
+            gLightData[i].position.setY(40.0f);
+            gLightData[i].position.setZ(randomFloat(-15.0f, 120.0f));
             gLightData[i].color.setX(randomFloat01());
             gLightData[i].color.setY(randomFloat01());
             gLightData[i].color.setZ(randomFloat01());
@@ -2593,7 +2583,6 @@ public:
         // Shading data
         /************************************************************************/
         currentFrame->gPerFrameUniformData.lightColor = gAppSettings.mLightColor;
-        currentFrame->gPerFrameUniformData.lightingMode = (uint)gAppSettings.mLightingMode;
         currentFrame->gPerFrameUniformData.CameraPlane = { gAppSettings.nearPlane, gAppSettings.farPlane };
         /************************************************************************/
         // Skybox

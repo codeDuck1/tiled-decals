@@ -23,7 +23,7 @@
 */
 
 #include "Shader_Defs.h.fsl"
-#include "shading.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shading_utilities.h.fsl"
 
 STRUCT(Light)
@@ -210,6 +210,7 @@ PsOut PS_MAIN( PsIn In )
 		specularColor = SampleGradTex2D(specularMaps[materialID], defaultSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
+	// reconstruct encoded normals...
 	float3 reconstructedNormalMap;
 	reconstructedNormalMap.xy = normalMapRG.ga * 2.f - 1.f;
 	reconstructedNormalMap.z = sqrt(saturate(1.f - dot(reconstructedNormalMap.xy, reconstructedNormalMap.xy)));
@@ -246,19 +247,18 @@ PsOut PS_MAIN( PsIn In )
 	float3 camPos = cbExtendCamera.cameraWorldPos.xyz;
 
 	float3 V = normalize(camPos.xyz - WorldPos.xyz);
+	float NoV = dot(normal, V);
 
 	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && (meshConstantsBuffer[materialID].twoSided == 1);
-	bool isBackFace = false;
-
-	if(isTwoSided && dot(normal, V) < 0.0)
+	if(isTwoSided && NoV < 0.0)
 	{
 		//flip normal
 		normal = -normal;
-		isBackFace = true;
+		NoV = dot(normal, V);
 	}
 
 	float3 Lo = f3(0.0f);
-	float NoV = saturate(dot(normal, V));
+	NoV = saturate(NoV);
 	float3 R = reflect(-V, normal);
 	
 	// calculate color contribution from specular lighting
@@ -281,23 +281,10 @@ PsOut PS_MAIN( PsIn In )
 		// Deal with two faced materials
 		NoL = (isTwoSided ? abs(NoL) : saturate(NoL));
 
-		float3 shadedColor = calculateIllumination(
-			normal,
-			V,
-			H,
-			NoL,
-			NoV,
-			camPos.xyz,
-			L.xyz,
-			WorldPos,
-			DiffuseColor,
-			SpecularColor,
-			Roughness,
-			Metallic,
-			isBackFace,
-			true,
-			1.0f
-		);
+		float3 shadedColor = PBR(
+					NoL, NoV, 
+					V, H, normal, 
+					DiffuseColor, SpecularColor, Roughness, Metallic);
 
 		Lo += shadedColor * radiance * NoL;
 	}
@@ -305,47 +292,12 @@ PsOut PS_MAIN( PsIn In )
 	//Point Lights
 	for(int pl_i = 0; pl_i < cbLights.currAmountOflights; ++pl_i)
 	{
-		 // Vec from world pos to light pos
-		float3 L = normalize(cbLights.lights[pl_i].pos.xyz - WorldPos);
-
-		// halfway vec
-		float3 H = normalize(V + L);
-		
-		// get distance
-		float distance = length(cbLights.lights[pl_i].pos.xyz - WorldPos);
-
-		// Distance attenuation from Epic Games' paper 
-		float distanceByRadius = 1.0f - pow((distance / cbLights.lights[pl_i].radius), 4);
-		float clamped = pow(clamp(distanceByRadius, 0.0f, 1.0f), 2.0f);
-		float attenuation = clamped / (distance * distance + 1.0f);
-
-		//float attenuation = 1.0f;
-		// Radiance is color mul with attenuation mul intensity 
-		float3 radiance = cbLights.lights[pl_i].col.rgb * attenuation * cbLights.lights[pl_i].intensity;
-
-		float NoL = dot(normal, L);	
-		// Deal with two faced materials
-		NoL = (isTwoSided ? abs(NoL) : saturate(NoL));
-
-		float3 shadedColor = calculateIllumination(
-			normal,
-			V,
-			H,
-			NoL,
-			NoV,
-			camPos.xyz,
-			L.xyz,
-			WorldPos,
-			DiffuseColor,
-			SpecularColor,
-			Roughness,
-			Metallic,
-			isBackFace,
-			true,
-			1.0f
-		);
-
-		Lo += shadedColor * radiance * NoL;
+		float3 shadedColor = calcPointLightShade(
+						NoV, 
+						V, normal,
+						DiffuseColor, SpecularColor, Roughness, Metallic,
+						WorldPos, cbLights.lights[pl_i].pos.xyz, cbLights.lights[pl_i].col.rgb, cbLights.lights[pl_i].radius, isTwoSided);
+		Lo += shadedColor * cbLights.lights[pl_i].intensity;
 	}
 
 	float3 F = FresnelSchlickRoughness(NoV, F0, Roughness);

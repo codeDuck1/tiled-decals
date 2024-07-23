@@ -95,22 +95,6 @@ typedef enum OutputMode
     OUTPUT_MODE_COUNT
 } OutputMode;
 
-typedef enum LightingMode
-{
-    LIGHTING_PHONG = 0,
-    LIGHTING_PBR = 1,
-
-    LIGHTINGMODE_COUNT = 2
-} LightingMode;
-
-struct UniformShadingData
-{
-    float4 lightColor;
-    uint   lightingMode;
-    uint   outputMode;
-    float4 CameraPlane; // x : near, y : far
-};
-
 struct SCurveInfo
 {
     float C1;
@@ -222,8 +206,6 @@ float gTotalElpasedTime;
 typedef struct AppSettings
 {
     OutputMode mOutputMode = OUTPUT_MODE_SDR;
-
-    LightingMode mLightingMode = LIGHTING_PBR;
 
     bool mSmallScaleRaster = true;
 
@@ -1013,14 +995,6 @@ public:
             outputMode.mCount = sizeof(outputModeNames) / sizeof(outputModeNames[0]);
             luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Output Mode", &outputMode, WIDGET_TYPE_DROPDOWN));
         }
-
-        static const char* lightingModeNames[] = { "Phong", "Physically Based Rendering" };
-
-        DropdownWidget lightingMode;
-        lightingMode.pData = (uint32_t*)&gAppSettings.mLightingMode;
-        lightingMode.pNames = lightingModeNames;
-        lightingMode.mCount = sizeof(lightingModeNames) / sizeof(lightingModeNames[0]);
-        luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Lighting Mode", &lightingMode, WIDGET_TYPE_DROPDOWN));
 
         checkbox.pData = &gAppSettings.cameraWalking;
         luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Cinematic Camera walking", &checkbox, WIDGET_TYPE_CHECKBOX));
@@ -2896,11 +2870,12 @@ public:
         // Lighting buffers
         /************************************************************************/
         // Setup lights uniform buffer
+        // It should cover the courtyard area with tree...
         for (uint32_t i = 0; i < LIGHT_COUNT; i++)
         {
-            gLightData[i].position.setX(randomFloat(-1000.f, 1000.0f));
-            gLightData[i].position.setY(100);
-            gLightData[i].position.setZ(randomFloat(-1000.f, 1000.0f));
+            gLightData[i].position.setX(randomFloat(-90.0f, 55.0f));
+            gLightData[i].position.setY(40.0f);
+            gLightData[i].position.setZ(randomFloat(-15.0f, 120.0f));
             gLightData[i].color.setX(randomFloat01());
             gLightData[i].color.setY(randomFloat01());
             gLightData[i].color.setZ(randomFloat01());
@@ -3084,7 +3059,6 @@ public:
         // Shading data
         /************************************************************************/
         currentFrame->gPerFrameUniformData.lightColor = gAppSettings.mLightColor;
-        currentFrame->gPerFrameUniformData.lightingMode = (uint)gAppSettings.mLightingMode;
         currentFrame->gPerFrameUniformData.outputMode = (uint)gAppSettings.mOutputMode;
         currentFrame->gPerFrameUniformData.CameraPlane = { gAppSettings.nearPlane, gAppSettings.farPlane };
         currentFrame->gPerFrameUniformData.aoQuality = gAppSettings.mEnableAO ? gAppSettings.mAOQuality : 0;

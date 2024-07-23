@@ -47,7 +47,6 @@
 		B2FCC3B72C1836C600E9457B /* compute_depth_clusters.comp.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2FCC39B2C1836C500E9457B /* compute_depth_clusters.comp.fsl */; };
 		B2FCC3B82C1836C600E9457B /* shadow_pass_alpha.vert.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2FCC39C2C1836C500E9457B /* shadow_pass_alpha.vert.fsl */; };
 		B2FCC3B92C1836C600E9457B /* shader_defs.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2FCC39D2C1836C600E9457B /* shader_defs.h.fsl */; };
-		B2FCC3BA2C1836C600E9457B /* shading.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2FCC39E2C1836C600E9457B /* shading.h.fsl */; };
 		B2FCC3BB2C1836C600E9457B /* batch_compaction.comp.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2FCC39F2C1836C600E9457B /* batch_compaction.comp.fsl */; };
 		B2FCC3BC2C1836C600E9457B /* clear_buffers.comp.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2FCC3A02C1836C600E9457B /* clear_buffers.comp.fsl */; };
 		B2FCC3BD2C1836C600E9457B /* ShaderList.fsl in Resources */ = {isa = PBXBuildFile; fileRef = B2FCC3A12C1836C600E9457B /* ShaderList.fsl */; };
@@ -147,7 +146,6 @@
 		B2FCC39B2C1836C500E9457B /* compute_depth_clusters.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = compute_depth_clusters.comp.fsl; path = ../../39_ParticleSystem/Shaders/FSL/compute_depth_clusters.comp.fsl; sourceTree = "<group>"; };
 		B2FCC39C2C1836C500E9457B /* shadow_pass_alpha.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shadow_pass_alpha.vert.fsl; path = ../../39_ParticleSystem/Shaders/FSL/shadow_pass_alpha.vert.fsl; sourceTree = "<group>"; };
 		B2FCC39D2C1836C600E9457B /* shader_defs.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shader_defs.h.fsl; path = ../../39_ParticleSystem/Shaders/FSL/shader_defs.h.fsl; sourceTree = "<group>"; };
-		B2FCC39E2C1836C600E9457B /* shading.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shading.h.fsl; path = ../../39_ParticleSystem/Shaders/FSL/shading.h.fsl; sourceTree = "<group>"; };
 		B2FCC39F2C1836C600E9457B /* batch_compaction.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = batch_compaction.comp.fsl; path = ../../39_ParticleSystem/Shaders/FSL/batch_compaction.comp.fsl; sourceTree = "<group>"; };
 		B2FCC3A02C1836C600E9457B /* clear_buffers.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = clear_buffers.comp.fsl; path = ../../39_ParticleSystem/Shaders/FSL/clear_buffers.comp.fsl; sourceTree = "<group>"; };
 		B2FCC3A12C1836C600E9457B /* ShaderList.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = ShaderList.fsl; path = ../../39_ParticleSystem/Shaders/FSL/ShaderList.fsl; sourceTree = "<group>"; };
@@ -223,7 +221,6 @@
 				B2FCC38B2C1836C500E9457B /* resolve.frag.fsl */,
 				B2FCC39D2C1836C600E9457B /* shader_defs.h.fsl */,
 				B2FCC3A12C1836C600E9457B /* ShaderList.fsl */,
-				B2FCC39E2C1836C600E9457B /* shading.h.fsl */,
 				B2FCC3992C1836C500E9457B /* shadow_filtering.comp.fsl */,
 				B2FCC3932C1836C500E9457B /* shadow_pass_alpha.frag.fsl */,
 				B2FCC39C2C1836C500E9457B /* shadow_pass_alpha.vert.fsl */,
@@ -463,7 +460,6 @@
 				B2FCC3AF2C1836C600E9457B /* shadow_pass_alpha.frag.fsl in Resources */,
 				B2FCC3AC2C1836C600E9457B /* visibilityBuffer_pass.frag.fsl in Resources */,
 				B2FCC3C02C1836C600E9457B /* shadow_pass.vert.fsl in Resources */,
-				B2FCC3BA2C1836C600E9457B /* shading.h.fsl in Resources */,
 				B2FCC3AE2C1836C600E9457B /* downsample_depth.frag.fsl in Resources */,
 				E65C74072B195DFE00505416 /* Assets.xcassets in Resources */,
 				B2FCC3B52C1836C600E9457B /* shadow_filtering.comp.fsl in Resources */,

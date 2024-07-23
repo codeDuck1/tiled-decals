@@ -2624,7 +2624,6 @@ public:
         // Shading data
         /************************************************************************/
         currentFrame->gPerFrameUniformData.lightColor = float4(1.0f, 1.0f, 0.9f, 1.0f);
-        currentFrame->gPerFrameUniformData.lightingMode = 1;
         currentFrame->gPerFrameUniformData.outputMode = 0;
         currentFrame->gPerFrameUniformData.CameraPlane = { CAMERA_NEAR, CAMERA_FAR };
 

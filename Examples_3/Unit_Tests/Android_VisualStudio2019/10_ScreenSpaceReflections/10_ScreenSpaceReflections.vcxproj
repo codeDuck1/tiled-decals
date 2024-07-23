@@ -36,7 +36,6 @@
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\PPR_Reflection.vert.fsl" />
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\ShaderList.fsl" />
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\Shader_Defs.h.fsl" />
-    <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\shading.h.fsl" />
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\skybox.frag.fsl" />
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\skybox.vert.fsl" />
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_ClassifyTiles.comp.fsl" />

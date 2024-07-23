@@ -28,8 +28,9 @@
 // gradients instead of screen-space projected triangles method.
 #define USE_RAY_DIFFERENTIALS
 
-#include "shading.h.fsl"
+#include "shader_defs.h.fsl"
 #include "vrs_resources.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shading_utilities.h.fsl"
 
 // This shader loads draw / triangle Id per pixel and reconstruct interpolated vertex data.
@@ -225,6 +226,7 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 		}
 	}
 
+	// reconstruct encoded normals...
 	float3 reconstructedNormalMap;
 	reconstructedNormalMap.xy = normalMapRG.ga * 2.0f - 1.0f;
 	reconstructedNormalMap.z = sqrt(saturate(1.0f - dot(reconstructedNormalMap.xy, reconstructedNormalMap.xy)));
@@ -249,9 +251,6 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 	DerivativesOutput wPosDer = Cal3DDeriv(derivativesOut, wPositions);
 	DerivativesOutput uvDer = { float3(results.dx, 0.0),  float3(results.dy, 0.0) };
 	normal = perturb_normal(reconstructedNormalMap, normal, wPosDer, uvDer);
-
-	// Sample Diffuse color
-	float4 posLS = mul(PerFrameVBConstants.transform[VIEW_SHADOW].vp.mat, float4(position, 1.0f));
 	
 	float Roughness = clamp(specularColor.a, 0.05f, 0.99f);
 	float Metallic = specularColor.b;
@@ -259,60 +258,43 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 	float ao = 1.0f;
 
 	bool isTwoSided = (geomSet != GEOMSET_OPAQUE) && bool(((meshConstant.materialID_flags >> FLAG_LOW_BIT) & FLAG_MASK) & MESH_CONSTANT_FLAG_TWO_SIDED);
-	bool isBackFace = false;
 
 	float3 ViewVec = normalize(PerFrameConstants.camPos.xyz - position.xyz);
+	float NoV = dot(normal, ViewVec);
 	
 	//if it is backface
 	//this should be < 0 but our mesh's edge normals are smoothed, badly
-	if (isTwoSided && dot(normal, ViewVec) < 0.0f)
+	if (isTwoSided && NoV < 0.0f)
 	{
 		//flip normal
 		normal = -normal;
-		isBackFace = true;
+		NoV = dot(normal, ViewVec);
 	}
 
 	float3 HalfVec = normalize(ViewVec - PerFrameConstants.lightDir.xyz);
-	float3 ReflectVec = reflect(-ViewVec, normal);
-	float NoV = saturate(dot(normal, ViewVec));
+	NoV = saturate(NoV);
 
 	float NoL = dot(normal, -PerFrameConstants.lightDir.xyz);	
 
 	// Deal with two faced materials
 	NoL = (isTwoSided ? abs(NoL) : saturate(NoL));
 
-	float3 shadedColor = f3(0.0f);
-
 	// calculate color contribution from specular lighting
 	float3 F0 = f3(0.08); // 0.08 is the index of refraction
 	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
 	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
-
 	float alpha = diffuseColor.a;
-	float fLightingMode = saturate(float(PerFrameConstants.lightingMode));
 
-	shadedColor = calculateIllumination(
-		    normal,
-		    ViewVec,
-			HalfVec,
-			ReflectVec,
-			NoL,
-			NoV,
-			PerFrameConstants.camPos.xyz,
-			PerFrameConstants.esmControl,
-			PerFrameConstants.lightDir.xyz,
-			posLS,
-			position,
-			shadowMap,
-			DiffuseColor,
-			SpecularColor,
-			Roughness,
-			Metallic,			
-			depthSampler,
-			isBackFace,
-			fLightingMode);
-			
-	shadedColor = shadedColor * PerFrameConstants.lightColor.rgb * PerFrameConstants.lightColor.a * NoL;
+	// Calculate Shadow Factor
+	float4 posLS = mul(PerFrameVBConstants.transform[VIEW_SHADOW].vp.mat, float4(position, 1.0f));
+	float shadowFactor = calcESMShadowFactor(posLS, shadowMap, depthSampler, PerFrameConstants.esmControl);
+
+	// Calculate Sun Illumation
+	float3 shadedColor = PBR_shadowFactor(
+					NoL, NoV, 
+					ViewVec, HalfVec, normal, 
+					DiffuseColor, SpecularColor, Roughness, Metallic, shadowFactor);
+	shadedColor *= PerFrameConstants.lightColor.rgb * PerFrameConstants.lightColor.a * NoL * shadowFactor;
 	
 	// point lights
 	// Find the light cluster for the current pixel
@@ -324,26 +306,11 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 	for (uint j = 0; j < numLightsInCluster; ++j)
 	{
 		uint lightId = lightClusters[LIGHT_CLUSTER_DATA_POS(j, clusterCoords.x, clusterCoords.y)];
-
-		shadedColor += pointLightShade(
-		normal,
-		ViewVec,
-		HalfVec,
-		ReflectVec,
-		NoL,
-		NoV,
-		lights[lightId].position.xyz,
-		lights[lightId].color.xyz,
-		PerFrameConstants.camPos.xyz,
-		PerFrameConstants.lightDir.xyz,
-		posLS,
-		position,
-		DiffuseColor,
-		SpecularColor,
-		Roughness,
-		Metallic,		
-		isBackFace,
-		fLightingMode);
+		shadedColor += calcPointLightShade(
+						NoV, 
+						ViewVec, normal,
+						DiffuseColor, SpecularColor, Roughness, Metallic,
+						position, lights[lightId].position.xyz, lights[lightId].color.xyz, LIGHT_SIZE, isTwoSided);
 	}
 
 	float ambientIntencity = 0.05f * ao;

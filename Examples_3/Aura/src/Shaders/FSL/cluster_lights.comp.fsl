@@ -12,7 +12,8 @@
  * You may not use the material for commercial purposes.
 */
 
-#include "shading.h.fsl"
+#include "shader_defs.h.fsl"
+#include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "light_cull_resources.h.fsl"
 
 // This compute shader determines if a light of index groupId overlaps

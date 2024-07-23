@@ -201,9 +201,6 @@
     <ClInclude Include="..\src\Shaders\FSL\shader_defs.h.fsl">
       <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
     </ClInclude>
-    <ClInclude Include="..\src\Shaders\FSL\shading.h.fsl">
-      <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
-    </ClInclude>
     <ClInclude Include="..\src\Shaders\FSL\vb_rsm_resources.h.fsl">
       <Filter>The-Forge\Examples_3\Aura\src\Shaders\FSL</Filter>
     </ClInclude>
