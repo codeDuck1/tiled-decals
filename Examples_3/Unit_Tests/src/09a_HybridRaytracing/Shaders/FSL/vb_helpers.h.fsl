@@ -101,11 +101,7 @@ void CalcDerivsAndInterpolate(float4 pos0, float4 pos1, float4 pos2, uint3 indic
 	float4 wPos1 = mul(cameraUniformBlock.InvViewProject,pos1);
 	float4 wPos2 = mul(cameraUniformBlock.InvViewProject,pos2);
 
-	float3 positionDX = mul(cameraUniformBlock.InvViewProject, float4((screenPos+two_over_windowsize.x/2) * interpolatedW, zVal, interpolatedW)).xyz;
-	float3 positionDY = mul(cameraUniformBlock.InvViewProject, float4((screenPos+two_over_windowsize.y/2) * interpolatedW, zVal, interpolatedW)).xyz;
-
-	derivativesOut = CalcRayBary(wPos0.xyz,wPos1.xyz,wPos2.xyz,WorldPos,positionDX,positionDY,
-												mCameraPos.xyz);
+	derivativesOut = CalcRayBary(wPos0.xyz, wPos1.xyz, wPos2.xyz, screenPos, cameraUniformBlock.mCameraPos.xyz, cameraUniformBlock.InvView, cameraUniformBlock.InvProj, two_over_windowsize);
 #endif
 
 	// Interpolate texture coordinates and calculate the gradients for 
