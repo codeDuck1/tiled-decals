@@ -25,7 +25,7 @@
 // USERMACRO: SAMPLE_COUNT [1,2,4]
 // Uncomment this definition to use ray differentials method for calculating
 // gradients instead of screen-space projected triangles method.
-//#define USE_RAY_DIFFERENTIALS
+// #define USE_RAY_DIFFERENTIALS
 
 #include "shading.h.fsl"
 #include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/vb_shading_utilities.h.fsl"
@@ -129,7 +129,13 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 	// Compute partial derivatives and baycentric coordinates.
 	// This is necessary to interpolate triangle attributes per pixel.
-	BarycentricDeriv derivativesOut = CalcFullBary(pos0,pos1,pos2,In.screenPos, two_over_windowsize);
+#if defined(USE_RAY_DIFFERENTIALS)
+	float4x4 projInv = InverseProjectionMatrixPerspectiveReverseZ(PerFrameVBConstants.transform[VIEW_CAMERA].projection);
+	float4x4 viewInv = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP, PerFrameVBConstants.transform[VIEW_CAMERA].projection);
+	BarycentricDeriv derivativesOut = CalcRayBary(wPos0.xyz, wPos1.xyz, wPos2.xyz, In.screenPos, PerFrameConstants.camPos.xyz, viewInv, projInv, two_over_windowsize);
+#else
+	BarycentricDeriv derivativesOut = CalcFullBary(pos0, pos1, pos2, In.screenPos, two_over_windowsize);
+#endif /*USE_RAY_DIFFERENTIALS*/
 
 	f3x2 texCoords = make_f3x2_cols(
 			unpack2Floats(LoadByte(vertexTexCoord, index0 << 2)) ,
@@ -150,13 +156,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	// Then, multiplying the perspective projected coordinates by the inverse view-projection matrix (invVP) produces world coordinates
 	float3 position = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP, float4(In.screenPos * w, z, w)).xyz;
 
-#if defined(USE_RAY_DIFFERENTIALS)
-	float3 positionDX = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP, float4((In.screenPos+two_over_windowsize.x/2) * w, z, w)).xyz;
-	float3 positionDY = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP, float4((In.screenPos+two_over_windowsize.y/2) * w, z, w)).xyz;
-
-	derivativesOut = CalcRayBary(wPos0.xyz,wPos1.xyz,wPos2.xyz,position,positionDX,positionDY,
-												camPos.xyz);
-#endif
 	// Get the material id from the per batch indirection data buffer. 
 	uint materialID = meshConstantsBuffer[batchID].materialID;
 	// uint batchData = indirectFilteredBatches[BATCH_DISPATCH_ARGUMENTS_OFFSET + batchID];

@@ -24,7 +24,7 @@
 
 // Uncomment this definition to use ray differentials method for calculating
 // gradients instead of screen-space projected triangles method.
-#define USE_RAY_DIFFERENTIALS
+// #define USE_RAY_DIFFERENTIALS
 
 #ifndef SAMPLE_COUNT
 #define SAMPLE_COUNT 4
@@ -608,7 +608,11 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	float2 two_over_windowsize = cameraUniformBlock.mTwoOverRes;
 
 	//Compute partial derivatives. This is necessary to interpolate triangle attributes per pixel.
-	BarycentricDeriv derivativesOut = CalcFullBary(pos0,pos1,pos2,In.ScreenPos,two_over_windowsize);
+#if defined(USE_RAY_DIFFERENTIALS)
+	BarycentricDeriv derivativesOut = CalcRayBary(wPos0.xyz, wPos1.xyz, wPos2.xyz, In.ScreenPos, cameraUniformBlock.mCameraPos.xyz, cameraUniformBlock.InvView, cameraUniformBlock.InvProj, two_over_windowsize);
+#else
+	BarycentricDeriv derivativesOut = CalcFullBary(pos0, pos1, pos2, In.ScreenPos, two_over_windowsize);
+#endif /*USE_RAY_DIFFERENTIALS*/
 	
 	//interpoalte the 1/w (oneOverW) for all 3 vertices of the triangle
 	//using the barycentric coordinates and the delta vector
@@ -628,14 +632,6 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 			unpack2Floats(LoadByte(vertexTexCoord, index1 << 2)) ,
 			unpack2Floats(LoadByte(vertexTexCoord, index2 << 2)) 
 	);
-
-#if defined(USE_RAY_DIFFERENTIALS)
-	float3 positionDX = mul(cameraUniformBlock.InvViewProject, float4((In.ScreenPos+two_over_windowsize.x/2) * interpolatedW, zVal, interpolatedW)).xyz;
-	float3 positionDY = mul(cameraUniformBlock.InvViewProject, float4((In.ScreenPos+two_over_windowsize.y/2) * interpolatedW, zVal, interpolatedW)).xyz;
-
-	derivativesOut = CalcRayBary(wPos0.xyz,wPos1.xyz,wPos2.xyz,WorldPos,positionDX,positionDY,
-		cameraUniformBlock.mCameraPos.xyz);
-#endif
 
 	/////////////LOAD///////////////////////////////
 	uint materialID = indirectDataBuffer[index0];

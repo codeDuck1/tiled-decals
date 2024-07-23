@@ -119,7 +119,13 @@ float4 PS_MAIN(PsIn In)
 
 	float2 two_over_windowsize = PerFrameConstants.twoOverRes;
 	// Compute partial derivatives. This is necessary to interpolate triangle attributes per pixel.
-	BarycentricDeriv derivativesOut = CalcFullBary(pos0,pos1,pos2,In.screenPos, two_over_windowsize);
+#if defined(USE_RAY_DIFFERENTIALS)
+	float4x4 projInv = InverseProjectionMatrixPerspectiveReverseZ(PerFrameVBConstants.transform[VIEW_CAMERA].projection.mat);
+	float4x4 viewInv = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, PerFrameVBConstants.transform[VIEW_CAMERA].projection.mat);
+	BarycentricDeriv derivativesOut = CalcRayBary(wPos0.xyz, wPos1.xyz, wPos2.xyz, In.screenPos, PerFrameConstants.camPos.xyz, viewInv, projInv, two_over_windowsize);
+#else
+	BarycentricDeriv derivativesOut = CalcFullBary(pos0, pos1, pos2, In.screenPos, two_over_windowsize);
+#endif /*USE_RAY_DIFFERENTIALS*/
 	
 	// Interpolate the 1/w (one_over_w) for all three vertices of the triangle
 	// using the barycentric coordinates and the delta vector
@@ -140,13 +146,6 @@ float4 PS_MAIN(PsIn In)
 			unpack2Floats(LoadByte(vertexTexCoord, index1 << 2)) ,
 			unpack2Floats(LoadByte(vertexTexCoord, index2 << 2)) 
 	);
-#if defined(USE_RAY_DIFFERENTIALS)
-	float3 positionDX = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, float4((In.screenPos+two_over_windowsize.x/2) * w, z, w)).xyz;
-	float3 positionDY = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, float4((In.screenPos+two_over_windowsize.y/2) * w, z, w)).xyz;
-
-	derivativesOut = CalcRayBary(wPos0.xyz,wPos1.xyz,wPos2.xyz,position,positionDX,positionDY,
-												camPos.xyz);
-#endif
 
 	// Interpolate texture coordinates and calculate the gradients for texture sampling with mipmapping support
 	GradientInterpolationResults results = Interpolate2DWithDeriv(derivativesOut,texCoords);

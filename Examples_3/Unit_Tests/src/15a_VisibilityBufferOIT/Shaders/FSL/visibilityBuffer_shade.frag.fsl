@@ -26,7 +26,7 @@
 // USERMACRO: USE_AMBIENT_OCCLUSION [0,1]
 // Uncomment this definition to use ray differentials method for calculating
 // gradients instead of screen-space projected triangles method.
-#define USE_RAY_DIFFERENTIALS
+// #define USE_RAY_DIFFERENTIALS
 
 #include "shader_defs.h.fsl"
 #include "vrs_resources.h.fsl"
@@ -151,10 +151,20 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 	float4 pos1 = mul(mvp, float4(v1pos, 1.0f));
 	float4 pos2 = mul(mvp, float4(v2pos, 1.0f));
 
+	float4 wPos0 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, pos0);
+	float4 wPos1 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, pos1);
+	float4 wPos2 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, pos2);
+
 	float2 two_over_windowsize = PerFrameConstants.twoOverRes;
 
 	// Compute partial derivatives. This is necessary to interpolate triangle attributes per pixel.
-	BarycentricDeriv derivativesOut = CalcFullBary(pos0,pos1,pos2,screenPos, two_over_windowsize);
+#if defined(USE_RAY_DIFFERENTIALS)
+	float4x4 projInv = InverseProjectionMatrixPerspectiveReverseZ(PerFrameVBConstants.transform[VIEW_CAMERA].projection.mat);
+	float4x4 viewInv = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, PerFrameVBConstants.transform[VIEW_CAMERA].projection.mat);
+	BarycentricDeriv derivativesOut = CalcRayBary(wPos0.xyz, wPos1.xyz, wPos2.xyz, screenPos, PerFrameConstants.camPos.xyz, viewInv, projInv, two_over_windowsize);
+#else
+	BarycentricDeriv derivativesOut = CalcFullBary(pos0, pos1, pos2, screenPos, two_over_windowsize);
+#endif /*USE_RAY_DIFFERENTIALS*/
 
 	// Interpolate the 1/w (one_over_w) for all three vertices of the triangle
 	// using the barycentric coordinates and the delta vector
@@ -175,18 +185,6 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 			unpack2Floats(LoadByte(vertexTexCoord, animIndex1 << 2)) ,
 			unpack2Floats(LoadByte(vertexTexCoord, animIndex2 << 2)) 
 	);
-
-	float4 wPos0 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, pos0);
-	float4 wPos1 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, pos1);
-	float4 wPos2 = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, pos2);
-
-#if defined(USE_RAY_DIFFERENTIALS)
-	float3 positionDX = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, float4((screenPos+two_over_windowsize.x) * w, z, w)).xyz;
-	float3 positionDY = mul(PerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat, float4((screenPos+two_over_windowsize.y) * w, z, w)).xyz;
-
-	derivativesOut = CalcRayBary(wPos0.xyz,wPos1.xyz,wPos2.xyz,position,positionDX,positionDY,
-				PerFrameConstants.camPos.xyz);
-#endif
 
 	// potential results for geomSetBaseSlot + drawID are
 	// 0 - 299 - shadow alpha
