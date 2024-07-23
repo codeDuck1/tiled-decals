@@ -55,7 +55,6 @@
     <ClInclude Include="..\src\Shaders\FSL\lpvLightApply.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\lpvSHMaths_example.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\shader_defs.h.fsl" />
-    <ClInclude Include="..\src\Shaders\FSL\shading.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\vb_rsm_resources.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\wind.h.fsl" />
     <ClInclude Include="..\src\Shadows.hpp" />

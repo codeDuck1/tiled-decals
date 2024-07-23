@@ -30,9 +30,9 @@
 #define SAMPLE_COUNT 4
 #endif
 
-#include "Shader_Defs.h.fsl"
-#include "shading.h.fsl"
 #include "ASMShader_Defs.h.fsl"
+#include "Shader_Defs.h.fsl"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shading_utilities.h.fsl"
 
 #define SHADOW_TYPE_ESM				0
@@ -660,6 +660,7 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 		specularColor = SampleGradTex2D(specularMaps[materialID], textureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
+	// reconstruct encoded normals...
 	float3 reconstructedNormalMap;
 	reconstructedNormalMap.xy = normalMapRG.ga * 2.f - 1.f;
 	reconstructedNormalMap.z = sqrt(saturate(1.f - dot(reconstructedNormalMap.xy, reconstructedNormalMap.xy)));
@@ -692,10 +693,6 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	else if(renderSettingUniformBlock.ShadowType == SHADOW_TYPE_ESM)
 	{
 		float4 posLS = mul(lightUniformBlock.mLightViewProj, float4(WorldPos.xyz, 1.0));
-		posLS /= posLS.w;
-		posLS.y *= -1;
-		posLS.xy = posLS.xy * 0.5 + f2(0.5);
-
 		shadowFactor = calcESMShadowFactor(posLS, ESMShadowTexture, clampMiplessLinearSampler, ESMInputConstants.mEsmControl);
 	}
 	else if(renderSettingUniformBlock.ShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
@@ -710,22 +707,20 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 		shadowFactor = calcMSMShadowFactor(WorldPos);
 	}
 
-
 	float Roughness = clamp(specularColor.a, 0.05f, 0.99f);
 	float Metallic = specularColor.b;
 
 	float3 camPos = cameraUniformBlock.mCameraPos.xyz;
 
 	float3 ViewVec = normalize(camPos.xyz - WorldPos.xyz);
+	float NoV = dot(normal, ViewVec);
 
 	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && (meshConstantsBuffer[materialID].twoSided == 1);
-	bool isBackFace = false;
-
-	if(isTwoSided && dot(normal, ViewVec) < 0.0)
+	if(isTwoSided && NoV < 0.0)
 	{
 		//flip normal
 		normal = -normal;
-		isBackFace = true;
+		NoV = dot(normal, ViewVec);
 	}
 
 	float3 lightDir = -lightUniformBlock.mLightDir;
@@ -738,38 +733,24 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	}
 
 	float3 HalfVec = normalize(ViewVec + lightDir);
-	float NoV = saturate(dot(normal, ViewVec));
+	NoV = saturate(NoV);
 
 	float NoL = dot(normal, lightDir);	
 
 	// Deal with two faced materials
 	NoL = (isTwoSided ? abs(NoL) : saturate(NoL));
 
-	float3 shadedColor;
-
 	// calculate color contribution from specular lighting
 	float3 F0 = f3(0.08); // 0.08 is the index of refraction
 	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
 	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
 
-	shadedColor = calculateIllumination(
-		    normal,
-		    ViewVec,
-			HalfVec,
-			NoL,
-			NoV,
-			camPos.xyz,
-			lightDir.xyz,
-			WorldPos,
-			DiffuseColor,
-			SpecularColor,
-			Roughness,
-			Metallic,
-			isBackFace,
-			true,
-			shadowFactor);
-
-	shadedColor = shadedColor * lightUniformBlock.lightColor.rgb * lightUniformBlock.lightColor.a * NoL;
+	// Calculate Sun Illumation
+	float3 shadedColor = PBR_shadowFactor(
+					NoL, NoV, 
+					ViewVec, HalfVec, normal, 
+					DiffuseColor, SpecularColor, Roughness, Metallic, shadowFactor);
+	shadedColor *= lightUniformBlock.lightColor.rgb * lightUniformBlock.lightColor.a * NoL * shadowFactor;
 
 	float ambientIntencity = 0.05f;
     float3 ambient = diffuseColor.rgb * ambientIntencity;

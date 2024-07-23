@@ -96,7 +96,6 @@
 		97E942D925BF4C91009F2F2B /* visibilityBuffer_shade.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_shade.frag.fsl; path = ../src/Shaders/FSL/visibilityBuffer_shade.frag.fsl; sourceTree = "<group>"; };
 		97E942DC25BF4C91009F2F2B /* shadow_pass.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shadow_pass.vert.fsl; path = ../src/Shaders/FSL/shadow_pass.vert.fsl; sourceTree = "<group>"; };
 		97E942DE25BF4C91009F2F2B /* visibilityBuffer_pass.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_pass.frag.fsl; path = ../src/Shaders/FSL/visibilityBuffer_pass.frag.fsl; sourceTree = "<group>"; };
-		97E942DF25BF4C91009F2F2B /* CurveConversion.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = CurveConversion.frag.fsl; path = ../src/Shaders/FSL/CurveConversion.frag.fsl; sourceTree = "<group>"; };
 		97E942E025BF4C91009F2F2B /* godray.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = godray.frag.fsl; path = ../src/Shaders/FSL/godray.frag.fsl; sourceTree = "<group>"; };
 		97E942E125BF4C91009F2F2B /* visibilityBuffer_shade.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBuffer_shade.vert.fsl; path = ../src/Shaders/FSL/visibilityBuffer_shade.vert.fsl; sourceTree = "<group>"; };
 		97E942E525BF4C91009F2F2B /* visibilitybuffer_pass_alpha.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilitybuffer_pass_alpha.vert.fsl; path = ../src/Shaders/FSL/visibilitybuffer_pass_alpha.vert.fsl; sourceTree = "<group>"; };
@@ -223,7 +222,6 @@
 				97E942F725BF4C92009F2F2B /* clear_buffers.comp.fsl */,
 				97E942F825BF4C92009F2F2B /* clear_light_clusters.comp.fsl */,
 				97E942EC25BF4C91009F2F2B /* cluster_lights.comp.fsl */,
-				97E942DF25BF4C91009F2F2B /* CurveConversion.frag.fsl */,
 				97E942D425BF4C90009F2F2B /* display.frag.fsl */,
 				97E942D525BF4C90009F2F2B /* display.vert.fsl */,
 				97E942E025BF4C91009F2F2B /* godray.frag.fsl */,

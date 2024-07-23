@@ -58,8 +58,8 @@ STRUCT(PerFrameConstantsData)
 	DATA(float4, lightColor, None);
 	//========================================
 	DATA(float2, CameraPlane, None); //x : near, y : far
-	DATA(uint, lightingMode, None);
 	DATA(uint, outputMode, None);
+	DATA(uint, _pad0, None);
 	//========================================
 	DATA(float2, twoOverRes, None);
 	DATA(float, esmControl, None);

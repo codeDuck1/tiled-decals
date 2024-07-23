@@ -132,7 +132,6 @@
 		E65C74772B195E4A00505416 /* skybox.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = skybox.vert.fsl; path = FSL/skybox.vert.fsl; sourceTree = "<group>"; };
 		E65C74782B195E4A00505416 /* triangleFiltering.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = triangleFiltering.comp.fsl; path = FSL/triangleFiltering.comp.fsl; sourceTree = "<group>"; };
 		E65C74792B195E4A00505416 /* upsampleSDFShadow.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = upsampleSDFShadow.frag.fsl; path = FSL/upsampleSDFShadow.frag.fsl; sourceTree = "<group>"; };
-		E65C747A2B195E4A00505416 /* shading.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = shading.h.fsl; path = FSL/shading.h.fsl; sourceTree = "<group>"; };
 		E65C747B2B195E4A00505416 /* SDF_Constant.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = SDF_Constant.h.fsl; path = FSL/SDF_Constant.h.fsl; sourceTree = "<group>"; };
 		E65C747C2B195E4A00505416 /* vb_resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = vb_resources.h.fsl; path = FSL/vb_resources.h.fsl; sourceTree = "<group>"; };
 		E65C747D2B195E4A00505416 /* visibilityBufferShade.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = visibilityBufferShade.vert.fsl; path = FSL/visibilityBufferShade.vert.fsl; sourceTree = "<group>"; };
@@ -228,7 +227,6 @@
 				E65C747B2B195E4A00505416 /* SDF_Constant.h.fsl */,
 				E65C74622B195E4900505416 /* Shader_Defs.h.fsl */,
 				E65C747E2B195E4A00505416 /* ShaderList.fsl */,
-				E65C747A2B195E4A00505416 /* shading.h.fsl */,
 				E65C74632B195E4900505416 /* skybox.frag.fsl */,
 				E65C74772B195E4A00505416 /* skybox.vert.fsl */,
 				E65C74782B195E4A00505416 /* triangleFiltering.comp.fsl */,

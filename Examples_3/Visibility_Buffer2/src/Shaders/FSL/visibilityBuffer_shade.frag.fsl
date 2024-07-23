@@ -206,9 +206,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	DerivativesOutput wPosDer = Cal3DDeriv(derivativesOut, wPositions);
 	DerivativesOutput uvDer = { float3(results.dx, 0.0),  float3(results.dy, 0.0) };
 	normal = perturb_normal(reconstructedNormalMap, normal, wPosDer, uvDer);
-
-	// Sample Diffuse color
-	float4 posLS = mul(PerFrameVBConstants.transform[VIEW_SHADOW].vp, float4(position, 1.0f));
 	
 	float Roughness = clamp(specularColor.a, 0.05f, 0.99f);
 	float Metallic = specularColor.b;
@@ -225,92 +222,59 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		depthSampler);
 
 	bool isTwoSided = (alpha1_opaque0 == 1) && bool(meshConstantsBuffer[materialID].twoSided);
-	bool isBackFace = false;
-
 	float3 ViewVec = normalize(PerFrameConstants.camPos.xyz - position.xyz);
+	float NoV = dot(normal, ViewVec);
 	
-	//if it is backface
-	//this should be < 0 but our mesh's edge normals are smoothed, badly
-	if (isTwoSided && dot(normal, ViewVec) < 0.0f)
+	// if it is backface NoV should be < 0.0f 
+	if (isTwoSided && NoV < 0.0f)
 	{
 		//flip normal
 		normal = -normal;
-		isBackFace = true;
+		NoV = dot(normal, ViewVec);
 	}
 
 	float3 HalfVec = normalize(ViewVec - PerFrameConstants.lightDir.xyz);
-	float3 ReflectVec = reflect(-ViewVec, normal);
-	float NoV = saturate(dot(normal, ViewVec));
+	NoV = saturate(NoV);
 
 	float NoL = dot(normal, -PerFrameConstants.lightDir.xyz);	
 
 	// Deal with two faced materials
 	NoL = (isTwoSided ? abs(NoL) : saturate(NoL));
 
-	float3 shadedColor = f3(0.0f);
-
 	// calculate color contribution from specular lighting
 	float3 F0 = f3(0.08); // 0.08 is the index of refraction
 	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
 	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
 
-	float fLightingMode = saturate(float(PerFrameConstants.lightingMode));
+	// Calculate Shadow Factor
+	float4 posLS = mul(PerFrameVBConstants.transform[VIEW_SHADOW].vp, float4(position, 1.0f));
+	float shadowFactor = calcESMShadowFactor(posLS, shadowMap, depthSampler, PerFrameConstants.esmControl);
 
-	shadedColor = calculateIllumination(
-		    normal,
-		    ViewVec,
-			HalfVec,
-			ReflectVec,
-			NoL,
-			NoV,
-			PerFrameConstants.camPos.xyz,
-			PerFrameConstants.esmControl,
-			PerFrameConstants.lightDir.xyz,
-			posLS,
-			position,
-			shadowMap,
-			DiffuseColor,
-			SpecularColor,
-			Roughness,
-			Metallic,
-			depthSampler,
-			isBackFace,
-			fLightingMode);
-	
-	shadedColor = shadedColor * PerFrameConstants.lightColor.rgb * PerFrameConstants.lightColor.a * NoL;
+	// Calculate Sun Illumation
+	float3 shadedColor = PBR_shadowFactor(
+					NoL, NoV, 
+					ViewVec, HalfVec, normal, 
+					DiffuseColor, SpecularColor, Roughness, Metallic, shadowFactor);
+	shadedColor *= PerFrameConstants.lightColor.rgb * PerFrameConstants.lightColor.a * NoL * shadowFactor;
+
 	if (PerFrameConstants.visualizeAo > 0)
 		shadedColor = f3(ao);
 	
 	// point lights
 	// Find the light cluster for the current pixel
 	uint2 clusterCoords = uint2(floor((In.screenPos * 0.5f + 0.5f) * float2(LIGHT_CLUSTER_WIDTH, LIGHT_CLUSTER_HEIGHT)));
-
 	uint numLightsInCluster = LoadByte(lightClustersCount, LIGHT_CLUSTER_COUNT_POS(clusterCoords.x, clusterCoords.y) << 2);
 
 	// Accumulate light contributions
 	for (uint j = 0; j < numLightsInCluster; ++j)
 	{
 		uint lightId = LoadByte(lightClusters, LIGHT_CLUSTER_DATA_POS(j, clusterCoords.x, clusterCoords.y) << 2);
-
-		shadedColor += pointLightShade(
-		normal,
-		ViewVec,
-		HalfVec,
-		ReflectVec,
-		NoL,
-		NoV,
-		lights[lightId].position.xyz,
-		lights[lightId].color.xyz,
-		PerFrameConstants.camPos.xyz,
-		PerFrameConstants.lightDir.xyz,
-		posLS,
-		position,
-		DiffuseColor,
-		SpecularColor,
-		Roughness,
-		Metallic,		
-		isBackFace,
-		fLightingMode);
+		shadedColor += calcPointLightShade(
+						NoV, 
+						ViewVec, normal,
+						DiffuseColor, SpecularColor, Roughness, Metallic,
+						position, lights[lightId].position.xyz, lights[lightId].color.xyz, LIGHT_SIZE,
+						isTwoSided);
 	}
 
 	float ambientIntencity = 0.05f * ao;

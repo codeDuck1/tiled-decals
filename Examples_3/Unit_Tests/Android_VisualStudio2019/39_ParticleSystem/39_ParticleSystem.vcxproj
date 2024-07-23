@@ -51,7 +51,6 @@
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\resolve.frag.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\ShaderList.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\shader_defs.h.fsl" />
-    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\shading.h.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\shadow_filtering.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\shadow_pass.frag.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\shadow_pass.vert.fsl" />

@@ -131,7 +131,6 @@
 		D00A0D8120DB6B6A00895D71 /* 10_ScreenSpaceReflections.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; indentWidth = 2; name = 10_ScreenSpaceReflections.cpp; path = ../../../src/10_ScreenSpaceReflections/10_ScreenSpaceReflections.cpp; sourceTree = "<group>"; tabWidth = 2; usesTabs = 1; };
 		D2E631E01F3472DF005BFBA7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		E6390D6F2AF0460200482DC0 /* visibilityBufferShade.frag.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = visibilityBufferShade.frag.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/visibilityBufferShade.frag.fsl; sourceTree = "<group>"; };
-		E6390D702AF0460200482DC0 /* shading.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = shading.h.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/shading.h.fsl; sourceTree = "<group>"; };
 		E6390D712AF0460200482DC0 /* visibilityBufferPass.vert.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = visibilityBufferPass.vert.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/visibilityBufferPass.vert.fsl; sourceTree = "<group>"; };
 		E6390D722AF0460200482DC0 /* batchCompaction.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = batchCompaction.comp.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/batchCompaction.comp.fsl; sourceTree = "<group>"; };
 		E6390D732AF0460200482DC0 /* visibilityBufferPass.frag.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = visibilityBufferPass.frag.fsl; path = ../../../src/10_ScreenSpaceReflections/Shaders/FSL/visibilityBufferPass.frag.fsl; sourceTree = "<group>"; };
@@ -189,7 +188,6 @@
 				E6390D722AF0460200482DC0 /* batchCompaction.comp.fsl */,
 				E6390D742AF0460200482DC0 /* clearVisibilityBuffers.comp.fsl */,
 				E6390D792AF0460200482DC0 /* Shader_Defs.h.fsl */,
-				E6390D702AF0460200482DC0 /* shading.h.fsl */,
 				E6390D772AF0460200482DC0 /* triangleFiltering.comp.fsl */,
 				E6390D752AF0460200482DC0 /* vb_resources.h.fsl */,
 				E6390D732AF0460200482DC0 /* visibilityBufferPass.frag.fsl */,
