@@ -39,9 +39,6 @@
          location = "group:14_WaveIntrinsincs/14_WaveIntrinsics.xcodeproj">
       </FileRef>
       <FileRef
-         location = "group:15_Transparency/15_Transparency.xcodeproj">
-      </FileRef>
-      <FileRef
          location = "group:15a_VisibilityBufferOIT/15a_VisibilityBufferOIT.xcodeproj">
       </FileRef>
       <FileRef

@@ -11,7 +11,6 @@
   <Project Name="10_ScreenSpaceReflections" Path="10_ScreenSpaceReflections/10_ScreenSpaceReflections.project" Active="No"/>
   <Project Name="12_ZipFileSystem" Path="12_ZipFileSystem/12_ZipFileSystem.project" Active="No"/>
   <Project Name="14_WaveIntrinsics" Path="14_WaveIntrinsics/14_WaveIntrinsics.project" Active="No"/>
-  <Project Name="15_Transparency" Path="15_Transparency/15_Transparency.project" Active="No"/>
   <Project Name="16_Raytracing" Path="16_Raytracing/16_Raytracing.project" Active="No"/>
   <Project Name="17_EntityComponentSystem" Path="17_EntityComponentSystem/17_EntityComponentSystem.project" Active="No"/>
   <Project Name="19_CodeHotReload_Main" Path="19_CodeHotReload/19_CodeHotReload_Main.project" Active="No"/>
@@ -40,7 +39,6 @@
       <Project Name="10_ScreenSpaceReflections" ConfigName="Debug"/>
       <Project Name="12_ZipFileSystem" ConfigName="Debug"/>
       <Project Name="14_WaveIntrinsics" ConfigName="Debug"/>
-      <Project Name="15_Transparency" ConfigName="Debug"/>
       <Project Name="16_Raytracing" ConfigName="Debug"/>
       <Project Name="17_EntityComponentSystem" ConfigName="Debug"/>
       <Project Name="21_Playback" ConfigName="Debug"/>
@@ -81,7 +79,6 @@
       <Project Name="21_Playback" ConfigName="Release"/>
       <Project Name="17_EntityComponentSystem" ConfigName="Release"/>
       <Project Name="16_Raytracing" ConfigName="Release"/>
-      <Project Name="15_Transparency" ConfigName="Release"/>
       <Project Name="14_WaveIntrinsics" ConfigName="Release"/>
       <Project Name="12_ZipFileSystem" ConfigName="Release"/>
       <Project Name="10_ScreenSpaceReflections" ConfigName="Release"/>
