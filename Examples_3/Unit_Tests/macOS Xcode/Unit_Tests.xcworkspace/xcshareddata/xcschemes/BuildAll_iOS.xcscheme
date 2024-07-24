@@ -112,20 +112,6 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "5CB55CA0246C128800BAE550"
-               BuildableName = "15_Transparency_iOS.app"
-               BlueprintName = "15_Transparency_iOS"
-               ReferencedContainer = "container:15_Transparency/15_Transparency.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
                BlueprintIdentifier = "64E7CB552BA315F7001228C4"
                BuildableName = "15a_VisibilityBufferOIT_iOS.app"
                BlueprintName = "15a_VisibilityBufferOIT_iOS"

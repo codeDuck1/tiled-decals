@@ -179,8 +179,6 @@ def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
 		psnrThreshold = 40.0  # Switch has a few random pixels
 	if utName.lower() == "06_materialplayground" and arguments.xbox == True:
 		psnrThreshold = 20.0
-	if utName.lower() == "15_transparency" and arguments.prospero == True:
-		psnrThreshold = 50.0
 	if utName.lower() == "15a_visibilitybufferoit" and (arguments.macos or systemOS == "linux" or systemOS == "linux2" or systemOS == "windows"):
 		psnrThreshold = 20.0
 	if utName.lower() == "10_screenspacereflections":
