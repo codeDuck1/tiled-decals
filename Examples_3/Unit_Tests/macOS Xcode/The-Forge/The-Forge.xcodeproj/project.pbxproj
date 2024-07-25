@@ -94,9 +94,6 @@
 		5C17301421414D8C0074EE71 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C17301321414D8C0074EE71 /* Metal.framework */; };
 		5C17301621414D900074EE71 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C17301521414D900074EE71 /* MetalKit.framework */; };
 		5C17301821414D940074EE71 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C17301721414D940074EE71 /* MetalPerformanceShaders.framework */; };
-		5C32AEDF246453F40066E921 /* ParallelPrimitives.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5C32AEDD246453F40066E921 /* ParallelPrimitives.cpp */; };
-		5C32AEE0246453F40066E921 /* ParallelPrimitives.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5C32AEDD246453F40066E921 /* ParallelPrimitives.cpp */; };
-		5C32AEE1246453F40066E921 /* ParallelPrimitives.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C32AEDE246453F40066E921 /* ParallelPrimitives.h */; };
 		5C3EDDB8247873A3003C9434 /* MetalRaytracing.mm in Sources */ = {isa = PBXBuildFile; fileRef = 65F9793121ED9F9A008EC741 /* MetalRaytracing.mm */; };
 		5C5582F621413D550019960B /* MemoryTracking.c in Sources */ = {isa = PBXBuildFile; fileRef = C91D461A1FD9974F00564C8B /* MemoryTracking.c */; };
 		5C5582F721413D550019960B /* CameraController.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D20D92111F3879C4004B3A42 /* CameraController.cpp */; };
@@ -363,8 +360,6 @@
 		5C17301321414D8C0074EE71 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS11.4.sdk/System/Library/Frameworks/Metal.framework; sourceTree = DEVELOPER_DIR; };
 		5C17301521414D900074EE71 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS11.4.sdk/System/Library/Frameworks/MetalKit.framework; sourceTree = DEVELOPER_DIR; };
 		5C17301721414D940074EE71 /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS11.4.sdk/System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = DEVELOPER_DIR; };
-		5C32AEDD246453F40066E921 /* ParallelPrimitives.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp.preprocessed; fileEncoding = 4; name = ParallelPrimitives.cpp; path = ../../../../Middleware_3/ParallelPrimitives/ParallelPrimitives.cpp; sourceTree = "<group>"; };
-		5C32AEDE246453F40066E921 /* ParallelPrimitives.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = ParallelPrimitives.h; path = ../../../../Middleware_3/ParallelPrimitives/ParallelPrimitives.h; sourceTree = "<group>"; };
 		5C5582E021413D180019960B /* libThe-Forge.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libThe-Forge.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5C6B574E2C10A248003F8514 /* TouchInput.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = TouchInput.h; path = Input/TouchInput.h; sourceTree = "<group>"; };
 		5C6B574F2C10A248003F8514 /* InputCommon.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = InputCommon.h; path = Input/InputCommon.h; sourceTree = "<group>"; };
@@ -654,15 +649,6 @@
 				5C172F1F214145410074EE71 /* Metal.framework */,
 			);
 			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		5C32AEDC246453E50066E921 /* ParallelPrimitives */ = {
-			isa = PBXGroup;
-			children = (
-				5C32AEDD246453F40066E921 /* ParallelPrimitives.cpp */,
-				5C32AEDE246453F40066E921 /* ParallelPrimitives.h */,
-			);
-			name = ParallelPrimitives;
 			sourceTree = "<group>";
 		};
 		641F524D2AE66809005B8EC1 /* ParticleSystem */ = {
@@ -1298,7 +1284,6 @@
 				ED609563286F36D500331537 /* Atomics.h in Headers */,
 				2683446929783D5E00F4F318 /* bits.h in Headers */,
 				B243251F2874829800B1A081 /* ICameraController.h in Headers */,
-				5C32AEE1246453F40066E921 /* ParallelPrimitives.h in Headers */,
 				DD3ABA962B69576300DA53AE /* Network.h in Headers */,
 				B24325202874829800B1A081 /* IUI.h in Headers */,
 				EDA02B88291D01570067A459 /* IVisibilityBuffer.h in Headers */,
@@ -1481,7 +1466,6 @@
 				2683449B29783D9B00F4F318 /* zstd_decompress_block.c in Sources */,
 				B23498562693B79000504010 /* LuaManagerImpl.cpp in Sources */,
 				B23498C12693B83600504010 /* lauxlib.c in Sources */,
-				5C32AEE0246453F40066E921 /* ParallelPrimitives.cpp in Sources */,
 				B2432511287480BC00B1A081 /* GraphicsConfig.cpp in Sources */,
 				5C172FEF21414CC60074EE71 /* IShaderReflection.h in Sources */,
 				2683447D29783D5E00F4F318 /* zstd_common.c in Sources */,
@@ -1599,7 +1583,6 @@
 				B274E48527DE560600670028 /* impl_x86_macos.c in Sources */,
 				B234989E2693B83600504010 /* linit.c in Sources */,
 				B23498472693B77E00504010 /* imgui_demo.cpp in Sources */,
-				5C32AEDF246453F40066E921 /* ParallelPrimitives.cpp in Sources */,
 				2683446C29783D5E00F4F318 /* fse_decompress.c in Sources */,
 				5C55830B21413D550019960B /* Log.c in Sources */,
 				5CA018192BFF4C970035F62C /* DarwinInput.mm in Sources */,

@@ -282,8 +282,6 @@
 		E967DE49233B0DE50032E4BA /* iOSBase.mm in Sources */ = {isa = PBXBuildFile; fileRef = E9E601C7233B098900B21FD6 /* iOSBase.mm */; };
 		E967DE4A233B0DEB0032E4BA /* macOSBase.mm in Sources */ = {isa = PBXBuildFile; fileRef = E9E601C9233B098900B21FD6 /* macOSBase.mm */; };
 		E967DF16233B30AA0032E4BA /* CocoaFileSystem.mm in Sources */ = {isa = PBXBuildFile; fileRef = E967DE3E233B0A520032E4BA /* CocoaFileSystem.mm */; };
-		E9ABCE0923612D26002B8F5B /* ParallelPrimitives.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E9ABCE0723612D26002B8F5B /* ParallelPrimitives.cpp */; };
-		E9ABCE0A23612D26002B8F5B /* ParallelPrimitives.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E9ABCE0723612D26002B8F5B /* ParallelPrimitives.cpp */; };
 		E9FECF7723333E3F00BA3DFB /* RingBuffer.h in Headers */ = {isa = PBXBuildFile; fileRef = D205E2831F9F9EC600040CCE /* RingBuffer.h */; };
 		ED2C4D3028756EF100D3CD40 /* CPUConfig.h in Headers */ = {isa = PBXBuildFile; fileRef = ED2C4D2F28756EF100D3CD40 /* CPUConfig.h */; };
 		ED2C4D3628756FA800D3CD40 /* IGraphics.h in Headers */ = {isa = PBXBuildFile; fileRef = ED2C4D3528756FA800D3CD40 /* IGraphics.h */; };
@@ -490,8 +488,6 @@
 		E967DE38233B0A2C0032E4BA /* DarwinThread.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = DarwinThread.c; sourceTree = "<group>"; };
 		E967DE39233B0A2C0032E4BA /* DarwinLog.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = DarwinLog.c; sourceTree = "<group>"; };
 		E967DE3E233B0A520032E4BA /* CocoaFileSystem.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = CocoaFileSystem.mm; sourceTree = "<group>"; };
-		E9ABCE0723612D26002B8F5B /* ParallelPrimitives.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; path = ParallelPrimitives.cpp; sourceTree = "<group>"; };
-		E9ABCE4923625D6F002B8F5B /* ParallelPrimitives.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ParallelPrimitives.h; sourceTree = "<group>"; };
 		E9E601BD233AFB0700B21FD6 /* libbz2.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libbz2.tbd; path = usr/lib/libbz2.tbd; sourceTree = SDKROOT; };
 		E9E601C5233B098900B21FD6 /* iOSAppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = iOSAppDelegate.m; sourceTree = "<group>"; };
 		E9E601C6233B098900B21FD6 /* macOSAppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = macOSAppDelegate.m; sourceTree = "<group>"; };
@@ -936,16 +932,6 @@
 			name = Network;
 			sourceTree = "<group>";
 		};
-		E952EB092370F5E50093E1BA /* ParallelPrimitives */ = {
-			isa = PBXGroup;
-			children = (
-				E9ABCE4923625D6F002B8F5B /* ParallelPrimitives.h */,
-				E9ABCE0723612D26002B8F5B /* ParallelPrimitives.cpp */,
-			);
-			name = ParallelPrimitives;
-			path = ../../../../Middleware_3/ParallelPrimitives;
-			sourceTree = "<group>";
-		};
 		E9E601C3233B098900B21FD6 /* Darwin */ = {
 			isa = PBXGroup;
 			children = (
@@ -1353,7 +1339,6 @@
 				B2B33B47297FD7C400A5D377 /* huf_decompress_amd64.S in Sources */,
 				E967DE49233B0DE50032E4BA /* iOSBase.mm in Sources */,
 				654D97B721E92F8100113964 /* AnimatedObject.cpp in Sources */,
-				E9ABCE0A23612D26002B8F5B /* ParallelPrimitives.cpp in Sources */,
 				B26D70442696322D00E24E41 /* lstrlib.c in Sources */,
 				B260BAFF299D8439005C6CAC /* UnixFileSystem.c in Sources */,
 				EDF77C10287593F1003A3168 /* GraphicsConfig.cpp in Sources */,
@@ -1461,7 +1446,6 @@
 				EDF77C0F287593F1003A3168 /* GraphicsConfig.cpp in Sources */,
 				B2B33B92297FD7E500A5D377 /* lz4.c in Sources */,
 				654D979B21E922F400113964 /* Animation.cpp in Sources */,
-				E9ABCE0923612D26002B8F5B /* ParallelPrimitives.cpp in Sources */,
 				B26D706E2696322E00E24E41 /* lstate.c in Sources */,
 				B26D6FFB2696320400E24E41 /* LuaManager.cpp in Sources */,
 				B2B33B6F297FD7D400A5D377 /* pool.c in Sources */,
