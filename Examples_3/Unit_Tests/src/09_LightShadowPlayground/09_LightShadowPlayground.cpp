@@ -8442,54 +8442,58 @@ public:
     void addShaders()
     {
         ShaderLoadDesc skyboxShaderDesc = {};
-        skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
-        skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
+        skyboxShaderDesc.mVert.pFileName = "skybox.vert";
+        skyboxShaderDesc.mFrag.pFileName = "skybox.frag";
 
         addShader(pRenderer, &skyboxShaderDesc, &pShaderSkybox);
 
         ShaderLoadDesc indirectDepthPassShaderDesc = {};
-        indirectDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPass.vert";
+        indirectDepthPassShaderDesc.mVert.pFileName = "meshDepthPass.vert";
 
         ShaderLoadDesc indirectAlphaDepthPassShaderDesc = {};
-        indirectAlphaDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPassAlpha.vert";
-        indirectAlphaDepthPassShaderDesc.mStages[1].pFileName = "meshDepthPassAlpha.frag";
+        indirectAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
+        indirectAlphaDepthPassShaderDesc.mFrag.pFileName = "meshDepthPassAlpha.frag";
 
         ShaderLoadDesc indirectVSMDepthPassShaderDesc = {};
-        indirectVSMDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPass.vert";
-        indirectVSMDepthPassShaderDesc.mStages[1].pFileName =
+        indirectVSMDepthPassShaderDesc.mVert.pFileName = "meshDepthPass.vert";
+        indirectVSMDepthPassShaderDesc.mFrag.pFileName =
             gFloat2RWTextureSupported ? "meshVSMDepthPass.frag" : "meshVSMDepthPass_F4_VSM.frag";
 
         ShaderLoadDesc indirectMSMDepthPassShaderDesc = {};
-        indirectMSMDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPass.vert";
-        indirectMSMDepthPassShaderDesc.mStages[1].pFileName = "meshMSMDepthPass.frag";
+        indirectMSMDepthPassShaderDesc.mVert.pFileName = "meshDepthPass.vert";
+        indirectMSMDepthPassShaderDesc.mFrag.pFileName = "meshMSMDepthPass.frag";
 
         ShaderLoadDesc indirectVSMAlphaDepthPassShaderDesc = {};
-        indirectVSMAlphaDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPassAlpha.vert";
-        indirectVSMAlphaDepthPassShaderDesc.mStages[1].pFileName =
+        indirectVSMAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
+        indirectVSMAlphaDepthPassShaderDesc.mFrag.pFileName =
             gFloat2RWTextureSupported ? "meshVSMDepthPassAlpha.frag" : "meshVSMDepthPassAlpha_F4_VSM.frag";
 
         ShaderLoadDesc indirectMSMAlphaDepthPassShaderDesc = {};
-        indirectMSMAlphaDepthPassShaderDesc.mStages[0].pFileName = "meshDepthPassAlpha.vert";
-        indirectMSMAlphaDepthPassShaderDesc.mStages[1].pFileName = "meshMSMDepthPassAlpha.frag";
+        indirectMSMAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
+        indirectMSMAlphaDepthPassShaderDesc.mFrag.pFileName = "meshMSMDepthPassAlpha.frag";
 
         ShaderLoadDesc ASMCopyDepthQuadsShaderDesc = {};
-        ASMCopyDepthQuadsShaderDesc.mStages[0].pFileName = "copyDepthQuads.vert";
-        ASMCopyDepthQuadsShaderDesc.mStages[1].pFileName = "copyDepthQuads.frag";
+        ASMCopyDepthQuadsShaderDesc.mVert.pFileName = "copyDepthQuads.vert";
+        ASMCopyDepthQuadsShaderDesc.mFrag.pFileName = "copyDepthQuads.frag";
 
         ShaderLoadDesc ASMFillIndirectionShaderDesc = {};
-        ASMFillIndirectionShaderDesc.mStages[0].pFileName = "fill_Indirection.vert";
-        ASMFillIndirectionShaderDesc.mStages[1].pFileName = "fill_Indirection.frag";
+        ASMFillIndirectionShaderDesc.mVert.pFileName = "fill_Indirection.vert";
+        ASMFillIndirectionShaderDesc.mFrag.pFileName = "fill_Indirection.frag";
 
         ShaderLoadDesc ASMCopyDEMQuadsShaderDesc = {};
-        ASMCopyDEMQuadsShaderDesc.mStages[0].pFileName = "copyDEMQuads.vert";
-        ASMCopyDEMQuadsShaderDesc.mStages[1].pFileName = "copyDEMQuads.frag";
+        ASMCopyDEMQuadsShaderDesc.mVert.pFileName = "copyDEMQuads.vert";
+        ASMCopyDEMQuadsShaderDesc.mFrag.pFileName = "copyDEMQuads.frag";
 
         addShader(pRenderer, &ASMCopyDEMQuadsShaderDesc, &pShaderASMCopyDEM);
 
         ShaderLoadDesc ASMGenerateDEMShaderDesc = {};
-        ASMGenerateDEMShaderDesc.mStages[0].pFileName = "generateAsmDEM.vert";
-        ASMGenerateDEMShaderDesc.mStages[1].pFileName = "generateAsmDEM.frag";
+        ASMGenerateDEMShaderDesc.mVert.pFileName = "generateAsmDEM.vert";
+        ASMGenerateDEMShaderDesc.mFrag.pFileName = "generateAsmDEM.frag";
         addShader(pRenderer, &ASMGenerateDEMShaderDesc, &pShaderASMGenerateDEM);
+
+        ShaderLoadDesc visibilityBufferPassShaderDesc = {};
+        visibilityBufferPassShaderDesc.mVert.pFileName = "visibilityBufferPass.vert";
+        visibilityBufferPassShaderDesc.mFrag.pFileName = "visibilityBufferPass.frag";
 
         // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
         bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
@@ -8497,42 +8501,41 @@ public:
 #if defined(ORBIS) || defined(PROSPERO)
         addGeometryPassThrough = true;
 #endif
-
-        ShaderLoadDesc visibilityBufferPassShaderDesc = {};
-        visibilityBufferPassShaderDesc.mStages[0].pFileName = "visibilityBufferPass.vert";
-        visibilityBufferPassShaderDesc.mStages[1].pFileName = "visibilityBufferPass.frag";
         if (addGeometryPassThrough)
         {
             // a passthrough gs
-            visibilityBufferPassShaderDesc.mStages[2].pFileName = "visibilityBufferPass.geom";
+            visibilityBufferPassShaderDesc.mGeom.pFileName = "visibilityBufferPass.geom";
         }
+
         addShader(pRenderer, &visibilityBufferPassShaderDesc, &pShaderVBBufferPass[GEOMSET_OPAQUE]);
 
         ShaderLoadDesc visibilityBufferPassAlphaShaderDesc = {};
-        visibilityBufferPassAlphaShaderDesc.mStages[0].pFileName = "visibilityBufferPassAlpha.vert";
-        visibilityBufferPassAlphaShaderDesc.mStages[1].pFileName = "visibilityBufferPassAlpha.frag";
+        visibilityBufferPassAlphaShaderDesc.mVert.pFileName = "visibilityBufferPassAlpha.vert";
+        visibilityBufferPassAlphaShaderDesc.mFrag.pFileName = "visibilityBufferPassAlpha.frag";
+
         if (addGeometryPassThrough)
         {
             // a passthrough gs
-            visibilityBufferPassAlphaShaderDesc.mStages[2].pFileName = "visibilityBufferPassAlpha.geom";
+            visibilityBufferPassAlphaShaderDesc.mGeom.pFileName = "visibilityBufferPassAlpha.geom";
         }
+
         addShader(pRenderer, &visibilityBufferPassAlphaShaderDesc, &pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
 
         ShaderLoadDesc clearBuffersShaderDesc = {};
-        clearBuffersShaderDesc.mStages[0].pFileName = "clearVisibilityBuffers.comp";
+        clearBuffersShaderDesc.mComp.pFileName = "clearVisibilityBuffers.comp";
         addShader(pRenderer, &clearBuffersShaderDesc, &pShaderClearBuffers);
 
         ShaderLoadDesc triangleFilteringShaderDesc = {};
-        triangleFilteringShaderDesc.mStages[0].pFileName = "triangleFiltering.comp";
+        triangleFilteringShaderDesc.mComp.pFileName = "triangleFiltering.comp";
         addShader(pRenderer, &triangleFilteringShaderDesc, &pShaderTriangleFiltering);
 
         ShaderLoadDesc BlurCompShaderDesc = {};
 
-        BlurCompShaderDesc.mStages[0].pFileName = "gaussianBlur.comp";
+        BlurCompShaderDesc.mComp.pFileName = "gaussianBlur.comp";
         addShader(pRenderer, &BlurCompShaderDesc, &pShaderBlurComp);
 
         ShaderLoadDesc updateSDFVolumeTextureAtlasShaderDesc = {};
-        updateSDFVolumeTextureAtlasShaderDesc.mStages[0].pFileName = "updateRegion3DTexture.comp";
+        updateSDFVolumeTextureAtlasShaderDesc.mComp.pFileName = "updateRegion3DTexture.comp";
 
         addShader(pRenderer, &updateSDFVolumeTextureAtlasShaderDesc, &pShaderUpdateSDFVolumeTextureAtlas);
 
@@ -8578,42 +8581,42 @@ public:
         for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
         {
             ShaderLoadDesc meshSDFVisualizationShaderDesc = {};
-            meshSDFVisualizationShaderDesc.mStages[0].pFileName = visualizeSDFMesh[i];
+            meshSDFVisualizationShaderDesc.mComp.pFileName = visualizeSDFMesh[i];
             addShader(pRenderer, &meshSDFVisualizationShaderDesc, &pShaderSDFMeshVisualization[i]);
 
             ShaderLoadDesc sdfShadowMeshShaderDesc = {};
-            sdfShadowMeshShaderDesc.mStages[0].pFileName = bakedSDFMeshShadow[i];
+            sdfShadowMeshShaderDesc.mComp.pFileName = bakedSDFMeshShadow[i];
             addShader(pRenderer, &sdfShadowMeshShaderDesc, &pShaderSDFMeshShadow[i]);
 
             ShaderLoadDesc upSampleSDFShadowShaderDesc = {};
-            upSampleSDFShadowShaderDesc.mStages[0].pFileName = "upsampleSDFShadow.vert";
-            upSampleSDFShadowShaderDesc.mStages[1].pFileName = upsampleSDFShadow[i];
+            upSampleSDFShadowShaderDesc.mVert.pFileName = "upsampleSDFShadow.vert";
+            upSampleSDFShadowShaderDesc.mFrag.pFileName = upsampleSDFShadow[i];
             addShader(pRenderer, &upSampleSDFShadowShaderDesc, &pShaderUpsampleSDFShadow[i]);
 
             ShaderLoadDesc visibilityBufferShadeShaderDesc = {};
-            visibilityBufferShadeShaderDesc.mStages[0].pFileName = "visibilityBufferShade.vert";
-            visibilityBufferShadeShaderDesc.mStages[1].pFileName =
+            visibilityBufferShadeShaderDesc.mVert.pFileName = "visibilityBufferShade.vert";
+            visibilityBufferShadeShaderDesc.mFrag.pFileName =
                 gFloat2RWTextureSupported ? visibilityBufferShade[i] : visibilityBufferShadeUseFloat4Vsm[i];
             addShader(pRenderer, &visibilityBufferShadeShaderDesc, &pShaderVBShade[i]);
 
             // Resolve shader
             ShaderLoadDesc resolvePass = {};
-            resolvePass.mStages[0].pFileName = "resolve.vert";
-            resolvePass.mStages[1].pFileName = resolve[i];
+            resolvePass.mVert.pFileName = "resolve.vert";
+            resolvePass.mFrag.pFileName = resolve[i];
             addShader(pRenderer, &resolvePass, &pShaderResolve[i]);
 
             ShaderLoadDesc screenSpaceShadowsShaderDesc = {};
-            screenSpaceShadowsShaderDesc.mStages[0].pFileName = ScreenSpaceShadows[i];
+            screenSpaceShadowsShaderDesc.mComp.pFileName = ScreenSpaceShadows[i];
             addShader(pRenderer, &screenSpaceShadowsShaderDesc, &pShaderSSS[i]);
         }
 
         ShaderLoadDesc screenSpaceShadowsShaderDesc = {};
-        screenSpaceShadowsShaderDesc.mStages[0].pFileName = "clearScreenSpaceShadows.comp";
+        screenSpaceShadowsShaderDesc.mComp.pFileName = "clearScreenSpaceShadows.comp";
         addShader(pRenderer, &screenSpaceShadowsShaderDesc, &pShaderSSSClear);
 
         ShaderLoadDesc presentShaderDesc = {};
-        presentShaderDesc.mStages[0].pFileName = "display.vert";
-        presentShaderDesc.mStages[1].pFileName = "display.frag";
+        presentShaderDesc.mVert.pFileName = "display.vert";
+        presentShaderDesc.mFrag.pFileName = "display.frag";
         addShader(pRenderer, &presentShaderDesc, &pShaderPresentPass);
 
         /************************************************************************/
@@ -8631,7 +8634,7 @@ public:
         addShader(pRenderer, &ASMCopyDepthQuadsShaderDesc, &pShaderASMCopyDepthQuadPass);
         addShader(pRenderer, &ASMFillIndirectionShaderDesc, &pShaderASMFillIndirection);
 #if defined(ORBIS) || defined(PROSPERO)
-        ASMFillIndirectionShaderDesc.mStages[1].pFileName = "fill_Indirection_fp16.frag";
+        ASMFillIndirectionShaderDesc.mFrag.pFileName = "fill_Indirection_fp16.frag";
         addShader(pRenderer, &ASMFillIndirectionShaderDesc, &pShaderASMFillIndirectionFP16);
 #endif
     }

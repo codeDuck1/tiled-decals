@@ -339,11 +339,11 @@ void loadFontSystem(const FontSystemLoadDesc* pDesc)
         if (pDesc->mLoadType & RELOAD_TYPE_SHADER)
         {
             ShaderLoadDesc text2DShaderDesc = {};
-            text2DShaderDesc.mStages[0] = { "fontstash2D.vert" };
-            text2DShaderDesc.mStages[1] = { "fontstash.frag" };
+            text2DShaderDesc.mVert = { "fontstash2D.vert" };
+            text2DShaderDesc.mFrag = { "fontstash.frag" };
             ShaderLoadDesc text3DShaderDesc = {};
-            text3DShaderDesc.mStages[0] = { "fontstash3D.vert" };
-            text3DShaderDesc.mStages[1] = { "fontstash.frag" };
+            text3DShaderDesc.mVert = { "fontstash3D.vert" };
+            text3DShaderDesc.mFrag = { "fontstash.frag" };
 
             addShader(gFontstash.pRenderer, &text2DShaderDesc, &gFontstash.pShaders[0]);
             addShader(gFontstash.pRenderer, &text3DShaderDesc, &gFontstash.pShaders[1]);

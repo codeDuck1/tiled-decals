@@ -2455,50 +2455,50 @@ public:
         for (uint32_t j = 0; j < 2; ++j)
         {
             uint32_t index = j;
-            vbShade[index].mStages[0].pFileName = "visibilityBuffer_shade.vert";
-            vbShade[index].mStages[1].pFileName = visibilityBufferShadeShaders[index];
+            vbShade[index].mVert.pFileName = "visibilityBuffer_shade.vert";
+            vbShade[index].mFrag.pFileName = visibilityBufferShadeShaders[index];
         }
 
         // Triangle culling compute shader
-        triangleCulling.mStages[0].pFileName = "triangle_filtering.comp";
+        triangleCulling.mComp.pFileName = "triangle_filtering.comp";
         if (gAppSettings.mLargeBinRasterGroups)
         {
-            triangleCulling.mStages[0].pFileName = "triangle_filtering_LG.comp";
+            triangleCulling.mComp.pFileName = "triangle_filtering_LG.comp";
         }
         // Clear buffers compute shader
-        clearBuffer.mStages[0].pFileName = "clear_buffers.comp";
+        clearBuffer.mComp.pFileName = "clear_buffers.comp";
         // Clear light clusters compute shader
-        clearLights.mStages[0].pFileName = "clear_light_clusters.comp";
+        clearLights.mComp.pFileName = "clear_light_clusters.comp";
         // Cluster lights compute shader
-        clusterLights.mStages[0].pFileName = "cluster_lights.comp";
+        clusterLights.mComp.pFileName = "cluster_lights.comp";
 
-        vbDepthRasterize.mStages[0].pFileName = "bin_rasterizer.comp";
-        clearRenderTarget.mStages[0].pFileName = "clear_render_target.comp";
+        vbDepthRasterize.mComp.pFileName = "bin_rasterizer.comp";
+        clearRenderTarget.mComp.pFileName = "clear_render_target.comp";
 
-        blitDepth.mStages[0].pFileName = "visibilityBuffer_shade.vert";
-        blitDepth.mStages[1].pFileName = "visibilityBuffer_blitDepth.frag";
+        blitDepth.mVert.pFileName = "visibilityBuffer_shade.vert";
+        blitDepth.mFrag.pFileName = "visibilityBuffer_blitDepth.frag";
 
         ShaderLoadDesc godrayShaderDesc = {};
-        godrayShaderDesc.mStages[0].pFileName = "display.vert";
-        godrayShaderDesc.mStages[1].pFileName = "godray.frag";
+        godrayShaderDesc.mVert.pFileName = "display.vert";
+        godrayShaderDesc.mFrag.pFileName = "godray.frag";
         addShader(pRenderer, &godrayShaderDesc, &pGodRayPass);
 
         ShaderLoadDesc godrayBlurShaderDesc = {};
-        godrayBlurShaderDesc.mStages[0].pFileName = "godray_blur.comp";
+        godrayBlurShaderDesc.mComp.pFileName = "godray_blur.comp";
         addShader(pRenderer, &godrayBlurShaderDesc, &pShaderGodRayBlurPass);
 
         ShaderLoadDesc CurveConversionShaderDesc = {};
-        CurveConversionShaderDesc.mStages[0].pFileName = "display.vert";
-        CurveConversionShaderDesc.mStages[1].pFileName = "CurveConversion.frag";
+        CurveConversionShaderDesc.mVert.pFileName = "display.vert";
+        CurveConversionShaderDesc.mFrag.pFileName = "CurveConversion.frag";
         addShader(pRenderer, &CurveConversionShaderDesc, &pShaderCurveConversion);
 
         ShaderLoadDesc presentShaderDesc = {};
-        presentShaderDesc.mStages[0].pFileName = "display.vert";
-        presentShaderDesc.mStages[1].pFileName = "display.frag";
+        presentShaderDesc.mVert.pFileName = "display.vert";
+        presentShaderDesc.mFrag.pFileName = "display.frag";
 
         ShaderLoadDesc skyboxShaderDesc = {};
-        skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
-        skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
+        skyboxShaderDesc.mVert.pFileName = "skybox.vert";
+        skyboxShaderDesc.mFrag.pFileName = "skybox.frag";
 
         addShader(pRenderer, &clearRenderTarget, &pShaderClearRenderTarget);
         addShader(pRenderer, &triangleCulling, &pShaderTriangleFiltering);

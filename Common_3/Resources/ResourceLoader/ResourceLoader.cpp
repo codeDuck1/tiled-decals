@@ -64,13 +64,6 @@
 #define LOADER_LOGF(...)
 #endif
 
-extern "C"
-{
-    void fsGetParentPath(const char* path, char* output);
-    void fsGetPathExtension(const char* path, char* output);
-    bool fsMergeDirAndFileName(const char* dir, const char* path, char separator, size_t dstSize, char* dst);
-}
-
 #define MIP_REDUCE(s, mip) (max(1u, (uint32_t)((s) >> (mip))))
 
 #define SAFE_FREE(x)  \
@@ -4053,48 +4046,6 @@ const char* getShaderPlatformName()
 #endif
 }
 
-static bool find_shader_stage(const char* extension, BinaryShaderDesc* pBinaryDesc, BinaryShaderStageDesc** pOutStage, ShaderStage* pStage)
-{
-    if (stricmp(extension, "vert") == 0)
-    {
-        *pOutStage = &pBinaryDesc->mVert;
-        *pStage = SHADER_STAGE_VERT;
-    }
-    else if (stricmp(extension, "frag") == 0)
-    {
-        *pOutStage = &pBinaryDesc->mFrag;
-        *pStage = SHADER_STAGE_FRAG;
-    }
-#ifndef METAL
-    else if (stricmp(extension, "tesc") == 0)
-    {
-        *pOutStage = &pBinaryDesc->mHull;
-        *pStage = SHADER_STAGE_HULL;
-    }
-    else if (stricmp(extension, "tese") == 0)
-    {
-        *pOutStage = &pBinaryDesc->mDomain;
-        *pStage = SHADER_STAGE_DOMN;
-    }
-    else if (stricmp(extension, "geom") == 0)
-    {
-        *pOutStage = &pBinaryDesc->mGeom;
-        *pStage = SHADER_STAGE_GEOM;
-    }
-#endif
-    else if (stricmp(extension, "comp") == 0)
-    {
-        *pOutStage = &pBinaryDesc->mComp;
-        *pStage = SHADER_STAGE_COMP;
-    }
-    else
-    {
-        return false;
-    }
-
-    return true;
-}
-
 void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShader)
 {
     BinaryShaderDesc binaryDesc = {};
@@ -4108,44 +4059,65 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 #if defined(METAL)
     bool bIsICBCompatible = true;
 #endif
+#define SHADER_STAGE_INDEX_VERT 0
+#define SHADER_STAGE_INDEX_TESC 1
+#define SHADER_STAGE_INDEX_TESE 2
+#define SHADER_STAGE_INDEX_GEOM 3
+#define SHADER_STAGE_INDEX_FRAG 4
+#define SHADER_STAGE_INDEX_COMP 5
+    const ShaderStageLoadDesc* stages[] = { &pDesc->mVert, &pDesc->mHull, &pDesc->mDomain, &pDesc->mGeom, &pDesc->mFrag, &pDesc->mComp };
 
-    ShaderStage stages = SHADER_STAGE_NONE;
-    for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
+    for (uint32_t i = 0; i < TF_ARRAY_COUNT(stages); ++i)
     {
-        if (pDesc->mStages[i].pFileName && pDesc->mStages[i].pFileName[0] != 0)
-        {
-            ShaderStage            stage;
-            BinaryShaderStageDesc* pStage = NULL;
-            char                   ext[FS_MAX_PATH] = { 0 };
-            fsGetPathExtension(pDesc->mStages[i].pFileName, ext);
-            if (find_shader_stage(ext, &binaryDesc, &pStage, &stage))
-                stages |= stage;
-        }
-    }
-    for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
-    {
-        const char* fileName = pDesc->mStages[i].pFileName;
+        const char* fileName = stages[i]->pFileName;
         if (!fileName || !*fileName)
-            continue;
-
-        ShaderStage            stage;
-        BinaryShaderStageDesc* pStage = NULL;
         {
-            char ext[FS_MAX_PATH];
-            fsGetPathExtension(fileName, ext);
-            if (!find_shader_stage(ext, &binaryDesc, &pStage, &stage))
-                continue;
+            continue;
         }
+
+        BinaryShaderStageDesc* pBinaryStageDesc = NULL;
+        ShaderStage            stage = SHADER_STAGE_NONE;
+        switch (i)
+        {
+        case SHADER_STAGE_INDEX_VERT:
+            stage = SHADER_STAGE_VERT;
+            pBinaryStageDesc = &binaryDesc.mVert;
+            break;
+        case SHADER_STAGE_INDEX_FRAG:
+            stage = SHADER_STAGE_FRAG;
+            pBinaryStageDesc = &binaryDesc.mFrag;
+            break;
+        case SHADER_STAGE_INDEX_COMP:
+            stage = SHADER_STAGE_COMP;
+            pBinaryStageDesc = &binaryDesc.mComp;
+            break;
+        case SHADER_STAGE_INDEX_TESC:
+            stage = SHADER_STAGE_TESC;
+            pBinaryStageDesc = &binaryDesc.mHull;
+            break;
+        case SHADER_STAGE_INDEX_TESE:
+            stage = SHADER_STAGE_TESE;
+            pBinaryStageDesc = &binaryDesc.mDomain;
+            break;
+        case SHADER_STAGE_INDEX_GEOM:
+            stage = SHADER_STAGE_GEOM;
+            pBinaryStageDesc = &binaryDesc.mGeom;
+            break;
+        default:
+            ASSERTMSG(false, "Unkown shader stage.");
+            break;
+        }
+
+        binaryDesc.mStages |= stage;
+        pBinaryStageDesc->pName = fileName;
 
         FSLMetadata metadata = {};
-        if (!load_shader_stage_byte_code(pRenderer, fileName, stage, pStage, &shaderByteCodeBuffer, &metadata))
+        if (!load_shader_stage_byte_code(pRenderer, fileName, stage, pBinaryStageDesc, &shaderByteCodeBuffer, &metadata))
         {
             freeShaderByteCode(&shaderByteCodeBuffer, &binaryDesc);
             return;
         }
 
-        binaryDesc.mStages |= stage;
-        pStage->pName = fileName;
 #if defined(QUEST_VR)
         binaryDesc.mIsMultiviewVR |= metadata.mUseMultiView;
 #endif
@@ -4155,25 +4127,31 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 #endif
 
 #if defined(METAL)
-        if (pDesc->mStages[i].pEntryPointName)
-            pStage->pEntryPoint = pDesc->mStages[i].pEntryPointName;
+        if (stages[i]->pEntryPointName)
+        {
+            pBinaryStageDesc->pEntryPoint = stages[i]->pEntryPointName;
+        }
 
         if (SHADER_STAGE_COMP == stage)
         {
-            pStage->mNumThreadsPerGroup[0] = metadata.mNumThreadsPerGroup[0];
-            pStage->mNumThreadsPerGroup[1] = metadata.mNumThreadsPerGroup[1];
-            pStage->mNumThreadsPerGroup[2] = metadata.mNumThreadsPerGroup[2];
+            pBinaryStageDesc->mNumThreadsPerGroup[0] = metadata.mNumThreadsPerGroup[0];
+            pBinaryStageDesc->mNumThreadsPerGroup[1] = metadata.mNumThreadsPerGroup[1];
+            pBinaryStageDesc->mNumThreadsPerGroup[2] = metadata.mNumThreadsPerGroup[2];
         }
         else if (SHADER_STAGE_FRAG == stage)
         {
-            pStage->mOutputRenderTargetTypesMask = metadata.mOutputRenderTargetTypesMask;
+            pBinaryStageDesc->mOutputRenderTargetTypesMask = metadata.mOutputRenderTargetTypesMask;
         }
 
 #elif !defined(ORBIS) && !defined(PROSPERO)
-        if (pDesc->mStages[i].pEntryPointName)
-            pStage->pEntryPoint = pDesc->mStages[i].pEntryPointName;
+        if (stages[i]->pEntryPointName)
+        {
+            pBinaryStageDesc->pEntryPoint = stages[i]->pEntryPointName;
+        }
         else
-            pStage->pEntryPoint = "main";
+        {
+            pBinaryStageDesc->pEntryPoint = "main";
+        }
 #endif
     }
 

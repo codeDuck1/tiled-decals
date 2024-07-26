@@ -1157,8 +1157,8 @@ public:
     {
         // TODO: rename to sprite
         ShaderLoadDesc spriteShader = {};
-        spriteShader.mStages[0].pFileName = "basic.vert";
-        spriteShader.mStages[1].pFileName = "basic.frag";
+        spriteShader.mVert.pFileName = "basic.vert";
+        spriteShader.mFrag.pFileName = "basic.frag";
 
         addShader(pRenderer, &spriteShader, &pSpriteShader);
     }

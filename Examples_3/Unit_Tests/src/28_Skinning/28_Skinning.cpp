@@ -1156,11 +1156,11 @@ public:
     void addShaders()
     {
         ShaderLoadDesc planeShader = {};
-        planeShader.mStages[0].pFileName = "plane.vert";
-        planeShader.mStages[1].pFileName = "plane.frag";
+        planeShader.mVert.pFileName = "plane.vert";
+        planeShader.mFrag.pFileName = "plane.frag";
         ShaderLoadDesc skinningShader = {};
-        skinningShader.mStages[0].pFileName = "skinning.vert";
-        skinningShader.mStages[1].pFileName = "skinning.frag";
+        skinningShader.mVert.pFileName = "skinning.vert";
+        skinningShader.mFrag.pFileName = "skinning.frag";
 
         addShader(pRenderer, &planeShader, &pPlaneDrawShader);
         addShader(pRenderer, &skinningShader, &pShaderSkinning);

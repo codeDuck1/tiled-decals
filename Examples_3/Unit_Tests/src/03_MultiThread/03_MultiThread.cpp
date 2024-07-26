@@ -1036,16 +1036,16 @@ public:
     void addShaders()
     {
         ShaderLoadDesc graphShader = {};
-        graphShader.mStages[0].pFileName = "Graph.vert";
-        graphShader.mStages[1].pFileName = "Graph.frag";
+        graphShader.mVert.pFileName = "Graph.vert";
+        graphShader.mFrag.pFileName = "Graph.frag";
 
         ShaderLoadDesc particleShader = {};
-        particleShader.mStages[0].pFileName = "Particle.vert";
-        particleShader.mStages[1].pFileName = "Particle.frag";
+        particleShader.mVert.pFileName = "Particle.vert";
+        particleShader.mFrag.pFileName = "Particle.frag";
 
         ShaderLoadDesc skyShader = {};
-        skyShader.mStages[0].pFileName = "Skybox.vert";
-        skyShader.mStages[1].pFileName = "Skybox.frag";
+        skyShader.mVert.pFileName = "Skybox.vert";
+        skyShader.mFrag.pFileName = "Skybox.frag";
 
         addShader(pRenderer, &particleShader, &pShader);
         addShader(pRenderer, &skyShader, &pSkyBoxDrawShader);

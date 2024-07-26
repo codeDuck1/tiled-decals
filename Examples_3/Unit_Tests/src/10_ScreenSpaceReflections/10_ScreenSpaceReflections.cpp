@@ -1559,13 +1559,13 @@ public:
         };
 
         ShaderLoadDesc brdfIntegrationShaderDesc = {};
-        brdfIntegrationShaderDesc.mStages[0].pFileName = brdfIntegrationShaders[presetLevel];
+        brdfIntegrationShaderDesc.mComp.pFileName = brdfIntegrationShaders[presetLevel];
 
         ShaderLoadDesc irradianceShaderDesc = {};
-        irradianceShaderDesc.mStages[0].pFileName = irradianceShaders[presetLevel];
+        irradianceShaderDesc.mComp.pFileName = irradianceShaders[presetLevel];
 
         ShaderLoadDesc specularShaderDesc = {};
-        specularShaderDesc.mStages[0].pFileName = specularShaders[presetLevel];
+        specularShaderDesc.mComp.pFileName = specularShaders[presetLevel];
 
         addShader(pRenderer, &irradianceShaderDesc, &pIrradianceShader);
         addShader(pRenderer, &specularShaderDesc, &pSpecularShader);
@@ -3195,113 +3195,115 @@ public:
     {
         // Load shaders for Vis Buffer
         ShaderLoadDesc clearBuffersShaderDesc = {};
-        clearBuffersShaderDesc.mStages[0].pFileName = "clearVisibilityBuffers.comp";
+        clearBuffersShaderDesc.mComp.pFileName = "clearVisibilityBuffers.comp";
         addShader(pRenderer, &clearBuffersShaderDesc, &pShaderClearBuffers);
 
         ShaderLoadDesc triangleFilteringShaderDesc = {};
-        triangleFilteringShaderDesc.mStages[0].pFileName = "triangleFiltering.comp";
+        triangleFilteringShaderDesc.mComp.pFileName = "triangleFiltering.comp";
         addShader(pRenderer, &triangleFilteringShaderDesc, &pShaderTriangleFiltering);
+
+        ShaderLoadDesc shaderVBrepass = {};
+        shaderVBrepass.mVert.pFileName = "visibilityBufferPass.vert";
+        shaderVBrepass.mFrag.pFileName = "visibilityBufferPass.frag";
 
         // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
         bool addGeometryPassThrough = gSettings.mAddGeometryPassThrough;
-
         // No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 #if defined(ORBIS) || defined(PROSPERO)
         addGeometryPassThrough = true;
 #endif
-
-        ShaderLoadDesc shaderVBrepass = {};
-        shaderVBrepass.mStages[0].pFileName = "visibilityBufferPass.vert";
-        shaderVBrepass.mStages[1].pFileName = "visibilityBufferPass.frag";
         if (addGeometryPassThrough)
         {
             // a passthrough gs
-            shaderVBrepass.mStages[2].pFileName = "visibilityBufferPass.geom";
+            shaderVBrepass.mGeom.pFileName = "visibilityBufferPass.geom";
         }
+
         addShader(pRenderer, &shaderVBrepass, &pShaderVBBufferPass[GEOMSET_OPAQUE]);
 
         ShaderLoadDesc visibilityBufferPassAlphaShaderDesc = {};
-        visibilityBufferPassAlphaShaderDesc.mStages[0].pFileName = "visibilityBufferPassAlpha.vert";
-        visibilityBufferPassAlphaShaderDesc.mStages[1].pFileName = "visibilityBufferPassAlpha.frag";
+        visibilityBufferPassAlphaShaderDesc.mVert.pFileName = "visibilityBufferPassAlpha.vert";
+        visibilityBufferPassAlphaShaderDesc.mFrag.pFileName = "visibilityBufferPassAlpha.frag";
+
         if (addGeometryPassThrough)
         {
             // a passthrough gs
-            visibilityBufferPassAlphaShaderDesc.mStages[2].pFileName = "visibilityBufferPassAlpha.geom";
+            visibilityBufferPassAlphaShaderDesc.mGeom.pFileName = "visibilityBufferPassAlpha.geom";
         }
+
         addShader(pRenderer, &visibilityBufferPassAlphaShaderDesc, &pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
 
         ShaderLoadDesc visibilityBufferShadeShaderDesc = {};
-        visibilityBufferShadeShaderDesc.mStages[0].pFileName = "visibilityBufferShade.vert";
-        visibilityBufferShadeShaderDesc.mStages[1].pFileName = "visibilityBufferShade.frag";
+        visibilityBufferShadeShaderDesc.mVert.pFileName = "visibilityBufferShade.vert";
+        visibilityBufferShadeShaderDesc.mFrag.pFileName = "visibilityBufferShade.frag";
         addShader(pRenderer, &visibilityBufferShadeShaderDesc, &pShaderVBShade);
 
         ShaderLoadDesc skyboxShaderDesc = {};
-        skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
-        skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
+        skyboxShaderDesc.mVert.pFileName = "skybox.vert";
+        skyboxShaderDesc.mFrag.pFileName = "skybox.frag";
         addShader(pRenderer, &skyboxShaderDesc, &pSkyboxShader);
 
         // PPR_Projection
         ShaderLoadDesc PPR_ProjectionShaderDesc = {};
-        PPR_ProjectionShaderDesc.mStages[0].pFileName = "PPR_Projection.comp";
+        PPR_ProjectionShaderDesc.mComp.pFileName = "PPR_Projection.comp";
         addShader(pRenderer, &PPR_ProjectionShaderDesc, &pPPR_ProjectionShader);
 
         // PPR_Reflection
         ShaderLoadDesc PPR_ReflectionShaderDesc = {};
-        PPR_ReflectionShaderDesc.mStages[0].pFileName = "PPR_Reflection.vert";
-        PPR_ReflectionShaderDesc.mStages[1].pFileName = "PPR_Reflection.frag";
+        PPR_ReflectionShaderDesc.mVert.pFileName = "PPR_Reflection.vert";
+        PPR_ReflectionShaderDesc.mFrag.pFileName = "PPR_Reflection.frag";
         addShader(pRenderer, &PPR_ReflectionShaderDesc, &pPPR_ReflectionShader);
 
         // PPR_HolePatching
         ShaderLoadDesc PPR_HolePatchingShaderDesc = {};
-        PPR_HolePatchingShaderDesc.mStages[0].pFileName = "PPR_Holepatching.vert";
-        PPR_HolePatchingShaderDesc.mStages[1].pFileName = "PPR_Holepatching.frag";
+        PPR_HolePatchingShaderDesc.mVert.pFileName = "PPR_Holepatching.vert";
+        PPR_HolePatchingShaderDesc.mFrag.pFileName = "PPR_Holepatching.frag";
         addShader(pRenderer, &PPR_HolePatchingShaderDesc, &pPPR_HolePatchingShader);
 
         if (gSSSRSupported)
         {
             ShaderLoadDesc SPDDesc = {};
-            SPDDesc.mStages[0].pFileName = "DepthDownsample.comp";
+            SPDDesc.mComp.pFileName = "DepthDownsample.comp";
             addShader(pRenderer, &SPDDesc, &pSPDShader);
 
             ShaderLoadDesc CopyDepthShaderDesc = {};
-            CopyDepthShaderDesc.mStages[0].pFileName = "copyDepth.comp";
+            CopyDepthShaderDesc.mComp.pFileName = "copyDepth.comp";
             addShader(pRenderer, &CopyDepthShaderDesc, &pCopyDepthShader);
 
             ShaderLoadDesc GenerateMipShaderDesc = {};
-            GenerateMipShaderDesc.mStages[0].pFileName = "generateMips.comp";
+            GenerateMipShaderDesc.mComp.pFileName = "generateMips.comp";
             addShader(pRenderer, &GenerateMipShaderDesc, &pGenerateMipShader);
 
             // SSSR
             ShaderLoadDesc SSSR_ClassifyTilesShaderDesc = {};
-            SSSR_ClassifyTilesShaderDesc.mStages[0].pFileName = "SSSR_ClassifyTiles.comp";
+            SSSR_ClassifyTilesShaderDesc.mComp.pFileName = "SSSR_ClassifyTiles.comp";
             addShader(pRenderer, &SSSR_ClassifyTilesShaderDesc, &pSSSR_ClassifyTilesShader);
 
             ShaderLoadDesc SSSR_PrepareIndirectArgsShaderDesc = {};
-            SSSR_PrepareIndirectArgsShaderDesc.mStages[0].pFileName = "SSSR_PrepareIndirectArgs.comp";
+            SSSR_PrepareIndirectArgsShaderDesc.mComp.pFileName = "SSSR_PrepareIndirectArgs.comp";
             addShader(pRenderer, &SSSR_PrepareIndirectArgsShaderDesc, &pSSSR_PrepareIndirectArgsShader);
 
             ShaderLoadDesc SSSR_IntersectShaderDesc = {};
-            SSSR_IntersectShaderDesc.mStages[0].pFileName = "SSSR_Intersect.comp";
+            SSSR_IntersectShaderDesc.mComp.pFileName = "SSSR_Intersect.comp";
             addShader(pRenderer, &SSSR_IntersectShaderDesc, &pSSSR_IntersectShader);
 
             ShaderLoadDesc SSSR_ResolveSpatialShaderDesc = {};
-            SSSR_ResolveSpatialShaderDesc.mStages[0].pFileName = "SSSR_ResolveSpatial.comp";
+            SSSR_ResolveSpatialShaderDesc.mComp.pFileName = "SSSR_ResolveSpatial.comp";
             addShader(pRenderer, &SSSR_ResolveSpatialShaderDesc, &pSSSR_ResolveSpatialShader);
 
             ShaderLoadDesc SSSR_ResolveTemporalShaderDesc = {};
-            SSSR_ResolveTemporalShaderDesc.mStages[0].pFileName = "SSSR_ResolveTemporal.comp";
+            SSSR_ResolveTemporalShaderDesc.mComp.pFileName = "SSSR_ResolveTemporal.comp";
             addShader(pRenderer, &SSSR_ResolveTemporalShaderDesc, &pSSSR_ResolveTemporalShader);
 
             ShaderLoadDesc SSSR_ResolveEAWShaderDesc = {};
-            SSSR_ResolveEAWShaderDesc.mStages[0].pFileName = "SSSR_ResolveEaw.comp";
+            SSSR_ResolveEAWShaderDesc.mComp.pFileName = "SSSR_ResolveEaw.comp";
             addShader(pRenderer, &SSSR_ResolveEAWShaderDesc, &pSSSR_ResolveEAWShader);
 
             ShaderLoadDesc SSSR_ResolveEAWStride2ShaderDesc = {};
-            SSSR_ResolveEAWStride2ShaderDesc.mStages[0].pFileName = "SSSR_ResolveEawStride_2.comp";
+            SSSR_ResolveEAWStride2ShaderDesc.mComp.pFileName = "SSSR_ResolveEawStride_2.comp";
             addShader(pRenderer, &SSSR_ResolveEAWStride2ShaderDesc, &pSSSR_ResolveEAWStride2Shader);
 
             ShaderLoadDesc SSSR_ResolveEAWStride4ShaderDesc = {};
-            SSSR_ResolveEAWStride4ShaderDesc.mStages[0].pFileName = "SSSR_ResolveEawStride_4.comp";
+            SSSR_ResolveEAWStride4ShaderDesc.mComp.pFileName = "SSSR_ResolveEawStride_4.comp";
             addShader(pRenderer, &SSSR_ResolveEAWStride4ShaderDesc, &pSSSR_ResolveEAWStride4Shader);
         }
     }

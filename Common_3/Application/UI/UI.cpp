@@ -3051,8 +3051,8 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat)
             // Shader
             /************************************************************************/
             ShaderLoadDesc texturedShaderDesc = {};
-            texturedShaderDesc.mStages[0].pFileName = "textured_mesh.vert";
-            texturedShaderDesc.mStages[1].pFileName = "textured_mesh.frag";
+            texturedShaderDesc.mVert.pFileName = "textured_mesh.vert";
+            texturedShaderDesc.mFrag.pFileName = "textured_mesh.frag";
             addShader(pRenderer, &texturedShaderDesc, &pUserInterface->pVJShader);
 
             const char*       pStaticSamplerNames[] = { "uSampler" };
@@ -3238,10 +3238,10 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
                 "imgui_SAMPLE_COUNT_8.frag", "imgui_SAMPLE_COUNT_16.frag",
             };
             ShaderLoadDesc texturedShaderDesc = {};
-            texturedShaderDesc.mStages[0] = { "imgui.vert" };
+            texturedShaderDesc.mVert = { "imgui.vert" };
             for (uint32_t s = 0; s < TF_ARRAY_COUNT(imguiFrag); ++s)
             {
-                texturedShaderDesc.mStages[1] = { imguiFrag[s] };
+                texturedShaderDesc.mFrag = { imguiFrag[s] };
                 addShader(pUserInterface->pRenderer, &texturedShaderDesc, &pUserInterface->pShaderTextured[s]);
             }
 

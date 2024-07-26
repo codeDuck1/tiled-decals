@@ -2343,50 +2343,52 @@ public:
     {
         // Load shaders for Vis Buffer
         ShaderLoadDesc clearBuffersShaderDesc = {};
-        clearBuffersShaderDesc.mStages[0].pFileName = "clearVisibilityBuffers.comp";
+        clearBuffersShaderDesc.mComp.pFileName = "clearVisibilityBuffers.comp";
         addShader(pRenderer, &clearBuffersShaderDesc, &pShaderClearBuffers);
 
         ShaderLoadDesc triangleFilteringShaderDesc = {};
-        triangleFilteringShaderDesc.mStages[0].pFileName = "triangleFiltering.comp";
+        triangleFilteringShaderDesc.mComp.pFileName = "triangleFiltering.comp";
         addShader(pRenderer, &triangleFilteringShaderDesc, &pShaderTriangleFiltering);
+
+        ShaderLoadDesc shaderVBrepass = {};
+        shaderVBrepass.mVert.pFileName = "visibilityBufferPass.vert";
+        shaderVBrepass.mFrag.pFileName = "visibilityBufferPass.frag";
 
         // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
         bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
-
         // No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 #if defined(ORBIS) || defined(PROSPERO)
         addGeometryPassThrough = true;
 #endif
-
-        ShaderLoadDesc shaderVBrepass = {};
-        shaderVBrepass.mStages[0].pFileName = "visibilityBufferPass.vert";
-        shaderVBrepass.mStages[1].pFileName = "visibilityBufferPass.frag";
         if (addGeometryPassThrough)
         {
             // a passthrough gs
-            shaderVBrepass.mStages[2].pFileName = "visibilityBufferPass.geom";
+            shaderVBrepass.mGeom.pFileName = "visibilityBufferPass.geom";
         }
+
         addShader(pRenderer, &shaderVBrepass, &pShaderVBBufferPass[GEOMSET_OPAQUE]);
 
         ShaderLoadDesc visibilityBufferPassAlphaShaderDesc = {};
-        visibilityBufferPassAlphaShaderDesc.mStages[0].pFileName = "visibilityBufferPassAlpha.vert";
-        visibilityBufferPassAlphaShaderDesc.mStages[1].pFileName = "visibilityBufferPassAlpha.frag";
+        visibilityBufferPassAlphaShaderDesc.mVert.pFileName = "visibilityBufferPassAlpha.vert";
+        visibilityBufferPassAlphaShaderDesc.mFrag.pFileName = "visibilityBufferPassAlpha.frag";
+
         if (addGeometryPassThrough)
         {
             // a passthrough gs
-            visibilityBufferPassAlphaShaderDesc.mStages[2].pFileName = "visibilityBufferPassAlpha.geom";
+            visibilityBufferPassAlphaShaderDesc.mGeom.pFileName = "visibilityBufferPassAlpha.geom";
         }
+
         addShader(pRenderer, &visibilityBufferPassAlphaShaderDesc, &pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
 
         ShaderLoadDesc vbCrashDesc = shaderVBrepass;
-        vbCrashDesc.mStages[0].pFileName = "visibilityBufferPassCrash.vert";
+        vbCrashDesc.mVert.pFileName = "visibilityBufferPassCrash.vert";
         addShader(pRenderer, &vbCrashDesc, &pShaderVBBufferPass[gNumGeomSets]);
 
         // shader for Shadow pass
         ShaderLoadDesc shadowsShader = {};
-        shadowsShader.mStages[0].pFileName = "raytracedShadowsPass.comp";
+        shadowsShader.mComp.pFileName = "raytracedShadowsPass.comp";
         addShader(pRenderer, &shadowsShader, &pShader[RaytracedShadows]);
-        shadowsShader.mStages[0].pFileName = "raytracedShadowsPassCrash.comp";
+        shadowsShader.mComp.pFileName = "raytracedShadowsPassCrash.comp";
         addShader(pRenderer, &shadowsShader, &pShader[RaytracedShadowsCrash]);
 
 #ifdef ENABLE_RAYTRACING
@@ -2394,24 +2396,24 @@ public:
         {
             // shader for ray query shadow pass
             ShaderLoadDesc rayqueryShadowsShader = {};
-            rayqueryShadowsShader.mStages[0].pFileName = "rayqueryShadowsPass.comp";
+            rayqueryShadowsShader.mComp.pFileName = "rayqueryShadowsPass.comp";
             addShader(pRenderer, &rayqueryShadowsShader, &pShader[RayqueryShadows]);
-            rayqueryShadowsShader.mStages[0].pFileName = "rayqueryShadowsPassCrash.comp";
+            rayqueryShadowsShader.mComp.pFileName = "rayqueryShadowsPassCrash.comp";
             addShader(pRenderer, &rayqueryShadowsShader, &pShader[RayqueryShadowsCrash]);
         }
 #endif
 
         // shader for Composite pass
         ShaderLoadDesc compositeShader = {};
-        compositeShader.mStages[0].pFileName = "compositePass.comp";
+        compositeShader.mComp.pFileName = "compositePass.comp";
         addShader(pRenderer, &compositeShader, &pShader[Composite]);
-        compositeShader.mStages[0].pFileName = "compositePassCrash.comp";
+        compositeShader.mComp.pFileName = "compositePassCrash.comp";
         addShader(pRenderer, &compositeShader, &pShader[CompositeCrash]);
 
         // Load shaders for copy to backbufferpass
         ShaderLoadDesc copyShader = {};
-        copyShader.mStages[0].pFileName = "display.vert";
-        copyShader.mStages[1].pFileName = "display.frag";
+        copyShader.mVert.pFileName = "display.vert";
+        copyShader.mFrag.pFileName = "display.frag";
         addShader(pRenderer, &copyShader, &pShader[CopyToBackbuffer]);
     }
 

@@ -3054,12 +3054,12 @@ public:
     void addShaders()
     {
         ShaderLoadDesc planeShader = {};
-        planeShader.mStages[0].pFileName = "plane.vert";
-        planeShader.mStages[1].pFileName = "plane.frag";
+        planeShader.mVert.pFileName = "plane.vert";
+        planeShader.mFrag.pFileName = "plane.frag";
 
         ShaderLoadDesc cubeShader = {};
-        cubeShader.mStages[0].pFileName = "cube.vert";
-        cubeShader.mStages[1].pFileName = "cube.frag";
+        cubeShader.mVert.pFileName = "cube.vert";
+        cubeShader.mFrag.pFileName = "cube.frag";
 
         addShader(pRenderer, &planeShader, &pPlaneDrawShader);
         addShader(pRenderer, &cubeShader, &pCubeShader);
