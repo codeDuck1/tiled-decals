@@ -681,36 +681,36 @@ public:
     void addShaders()
     {
         ShaderLoadDesc waveShader = {};
-        waveShader.mStages[0].pFileName = "wave.vert";
+        waveShader.mVert.pFileName = "wave.vert";
         auto waveFlags = pRenderer->pGpu->mSettings.mWaveOpsSupportFlags;
 
         if ((waveFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT) &&
             (waveFlags & WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_QUAD_BIT))
         {
-            waveShader.mStages[1].pFileName = "wave_all.frag";
+            waveShader.mFrag.pFileName = "wave_all.frag";
         }
         else if ((waveFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT) &&
                  (waveFlags & WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT))
         {
-            waveShader.mStages[1].pFileName = "wave_basic_ballot_arithmetic.frag";
+            waveShader.mFrag.pFileName = "wave_basic_ballot_arithmetic.frag";
         }
         else if ((waveFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT))
         {
-            waveShader.mStages[1].pFileName = "wave_basic_ballot.frag";
+            waveShader.mFrag.pFileName = "wave_basic_ballot.frag";
         }
         else if ((waveFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT))
         {
-            waveShader.mStages[1].pFileName = "wave_basic_arithmetic.frag";
+            waveShader.mFrag.pFileName = "wave_basic_arithmetic.frag";
         }
         else
         {
-            waveShader.mStages[1].pFileName = "wave_basic.frag";
+            waveShader.mFrag.pFileName = "wave_basic.frag";
         }
         addShader(pRenderer, &waveShader, &pShaderWave);
 
         ShaderLoadDesc magnifyShader = {};
-        magnifyShader.mStages[0].pFileName = "magnify.vert";
-        magnifyShader.mStages[1].pFileName = "magnify.frag";
+        magnifyShader.mVert.pFileName = "magnify.vert";
+        magnifyShader.mFrag.pFileName = "magnify.frag";
         addShader(pRenderer, &magnifyShader, &pShaderMagnify);
     }
 

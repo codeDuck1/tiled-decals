@@ -1977,27 +1977,25 @@ public:
         ShaderLoadDesc fillRSM = {};
         ShaderLoadDesc fillRSMAlpha = {};
 
+        shadowPass.mVert.pFileName = "shadow_pass.vert";
+        shadowPassAlpha.mVert.pFileName = "shadow_pass_alpha.vert";
+        shadowPassAlpha.mFrag.pFileName = "shadow_pass_alpha.frag";
+
+        vbPass.mVert.pFileName = "visibilityBuffer_pass.vert";
+        vbPass.mFrag.pFileName = "visibilityBuffer_pass.frag";
+        vbPassAlpha.mVert.pFileName = "visibilityBuffer_pass_alpha.vert";
+        vbPassAlpha.mFrag.pFileName = "visibilityBuffer_pass_alpha.frag";
+
         // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
         bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
-
         // No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 #if defined(ORBIS) || defined(PROSPERO)
         addGeometryPassThrough = true;
 #endif
-
-        shadowPass.mStages[0].pFileName = "shadow_pass.vert";
-        shadowPassAlpha.mStages[0].pFileName = "shadow_pass_alpha.vert";
-        shadowPassAlpha.mStages[1].pFileName = "shadow_pass_alpha.frag";
-
-        vbPass.mStages[0].pFileName = "visibilityBuffer_pass.vert";
-        vbPass.mStages[1].pFileName = "visibilityBuffer_pass.frag";
-        vbPassAlpha.mStages[0].pFileName = "visibilityBuffer_pass_alpha.vert";
-        vbPassAlpha.mStages[1].pFileName = "visibilityBuffer_pass_alpha.frag";
-
         if (addGeometryPassThrough)
         {
-            vbPass.mStages[2].pFileName = "visibilityBuffer_pass.geom";
-            vbPassAlpha.mStages[2].pFileName = "visibilityBuffer_pass_alpha.geom";
+            vbPass.mGeom.pFileName = "visibilityBuffer_pass.geom";
+            vbPassAlpha.mGeom.pFileName = "visibilityBuffer_pass_alpha.geom";
         }
 
         const char* vbShadeShaderNames[] = {
@@ -2013,28 +2011,28 @@ public:
             {
                 int configIndex = 2 * i + j;
 
-                vbShade[configIndex].mStages[0].pFileName = "visibilityBuffer_shade.vert";
-                vbShade[configIndex].mStages[1].pFileName = vbShadeShaderNames[configIndex];
+                vbShade[configIndex].mVert.pFileName = "visibilityBuffer_shade.vert";
+                vbShade[configIndex].mFrag.pFileName = vbShadeShaderNames[configIndex];
             }
         }
         // Triangle culling compute shader
-        triangleCulling.mStages[0].pFileName = "triangle_filtering.comp";
+        triangleCulling.mComp.pFileName = "triangle_filtering.comp";
         // Clear buffers compute shader
-        clearBuffer.mStages[0].pFileName = "clear_buffers.comp";
+        clearBuffer.mComp.pFileName = "clear_buffers.comp";
         // Clear light clusters compute shader
-        clearLights.mStages[0].pFileName = "clear_light_clusters.comp";
+        clearLights.mComp.pFileName = "clear_light_clusters.comp";
         // Cluster lights compute shader
-        clusterLights.mStages[0].pFileName = "cluster_lights.comp";
+        clusterLights.mComp.pFileName = "cluster_lights.comp";
 
         ShaderLoadDesc skyboxShaderDesc = {};
-        skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
-        skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
+        skyboxShaderDesc.mVert.pFileName = "skybox.vert";
+        skyboxShaderDesc.mFrag.pFileName = "skybox.frag";
 
         // Fill RSM shader
-        fillRSM.mStages[0].pFileName = "fill_rsm.vert";
-        fillRSM.mStages[1].pFileName = "fill_rsm.frag";
-        fillRSMAlpha.mStages[0].pFileName = "fill_rsm_alpha.vert";
-        fillRSMAlpha.mStages[1].pFileName = "fill_rsm_alpha.frag";
+        fillRSM.mVert.pFileName = "fill_rsm.vert";
+        fillRSM.mFrag.pFileName = "fill_rsm.frag";
+        fillRSMAlpha.mVert.pFileName = "fill_rsm_alpha.vert";
+        fillRSMAlpha.mFrag.pFileName = "fill_rsm_alpha.frag";
 
         addShader(pRenderer, &shadowPass, &pShaderShadowPass[GEOMSET_OPAQUE]);
         addShader(pRenderer, &shadowPassAlpha, &pShaderShadowPass[GEOMSET_ALPHA_CUTOUT]);

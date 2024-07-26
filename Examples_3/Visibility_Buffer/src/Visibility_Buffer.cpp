@@ -2417,26 +2417,25 @@ public:
         ShaderLoadDesc clearLights = {};
         ShaderLoadDesc clusterLights = {};
 
-        shadowPass.mStages[0].pFileName = "shadow_pass.vert";
-        shadowPassAlpha.mStages[0].pFileName = "shadow_pass_alpha.vert";
-        shadowPassAlpha.mStages[1].pFileName = "shadow_pass_alpha.frag";
+        shadowPass.mVert.pFileName = "shadow_pass.vert";
+        shadowPassAlpha.mVert.pFileName = "shadow_pass_alpha.vert";
+        shadowPassAlpha.mFrag.pFileName = "shadow_pass_alpha.frag";
 
-        vbPass.mStages[0].pFileName = "visibilityBuffer_pass.vert";
-        vbPass.mStages[1].pFileName = "visibilityBuffer_pass.frag";
-        vbPassAlpha.mStages[0].pFileName = "visibilityBuffer_pass_alpha.vert";
-        vbPassAlpha.mStages[1].pFileName = "visibilityBuffer_pass_alpha.frag";
+        vbPass.mVert.pFileName = "visibilityBuffer_pass.vert";
+        vbPass.mFrag.pFileName = "visibilityBuffer_pass.frag";
+        vbPassAlpha.mVert.pFileName = "visibilityBuffer_pass_alpha.vert";
+        vbPassAlpha.mFrag.pFileName = "visibilityBuffer_pass_alpha.frag";
 
         // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
         bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
-
         // No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 #if defined(ORBIS) || defined(PROSPERO)
         addGeometryPassThrough = true;
 #endif
         if (addGeometryPassThrough)
         {
-            vbPass.mStages[2].pFileName = "visibilityBuffer_pass.geom";
-            vbPassAlpha.mStages[2].pFileName = "visibilityBuffer_pass_alpha.geom";
+            vbPass.mGeom.pFileName = "visibilityBuffer_pass.geom";
+            vbPassAlpha.mGeom.pFileName = "visibilityBuffer_pass_alpha.geom";
         }
 
         const char* visibilityBufferShadeShaders[kNumVisBufShaderVariants] = {
@@ -2463,49 +2462,48 @@ public:
 
         for (uint32_t i = 0; i < kNumVisBufShaderVariants; ++i)
         {
-            vbShade[i].mStages[0].pFileName = "visibilityBuffer_shade.vert";
-            vbShade[i].mStages[1].pFileName = visibilityBufferShadeShaders[i];
+            vbShade[i].mVert.pFileName = "visibilityBuffer_shade.vert";
+            vbShade[i].mFrag.pFileName = visibilityBufferShadeShaders[i];
         }
 
         for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
         {
             // Resolve shader
-            resolvePass[i].mStages[0].pFileName = "resolve.vert";
-            resolvePass[i].mStages[1].pFileName = resolveShaders[i];
+            resolvePass[i].mVert.pFileName = "resolve.vert";
+            resolvePass[i].mFrag.pFileName = resolveShaders[i];
         }
 
         // Triangle culling compute shader
-        triangleCulling.mStages[0].pFileName = "triangle_filtering.comp";
+        triangleCulling.mComp.pFileName = "triangle_filtering.comp";
         // Clear buffers compute shader
-        clearBuffer.mStages[0].pFileName = "clear_buffers.comp";
+        clearBuffer.mComp.pFileName = "clear_buffers.comp";
         // Clear light clusters compute shader
-        clearLights.mStages[0].pFileName = "clear_light_clusters.comp";
+        clearLights.mComp.pFileName = "clear_light_clusters.comp";
         // Cluster lights compute shader
-        clusterLights.mStages[0].pFileName = "cluster_lights.comp";
+        clusterLights.mComp.pFileName = "cluster_lights.comp";
 
         const char* godrayShaderFileName[] = { "godray_SAMPLE_COUNT_1.frag", "godray_SAMPLE_COUNT_2.frag", "godray_SAMPLE_COUNT_4.frag" };
         for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
         {
             ShaderLoadDesc godrayShaderDesc = {};
-            godrayShaderDesc.mStages[0].pFileName = "display.vert";
-            godrayShaderDesc.mStages[1].pFileName = godrayShaderFileName[i];
+            godrayShaderDesc.mVert.pFileName = "display.vert";
+            godrayShaderDesc.mFrag.pFileName = godrayShaderFileName[i];
             addShader(pRenderer, &godrayShaderDesc, &pGodRayPass[i]);
         }
 
         ShaderLoadDesc godrayBlurShaderDesc = {};
-        godrayBlurShaderDesc.mStages[0].pFileName = "godray_blur.comp";
+        godrayBlurShaderDesc.mComp.pFileName = "godray_blur.comp";
         addShader(pRenderer, &godrayBlurShaderDesc, &pShaderGodRayBlurPass);
 
         ShaderLoadDesc presentShaderDesc = {};
-        presentShaderDesc.mStages[0].pFileName = "display.vert";
-        presentShaderDesc.mStages[1].pFileName = "display.frag";
+        presentShaderDesc.mVert.pFileName = "display.vert";
+        presentShaderDesc.mFrag.pFileName = "display.frag";
 
         ShaderLoadDesc skyboxShaderDesc = {};
-        skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
-        skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
+        skyboxShaderDesc.mVert.pFileName = "skybox.vert";
+        skyboxShaderDesc.mFrag.pFileName = "skybox.frag";
 
         addShader(pRenderer, &presentShaderDesc, &pShaderPresentPass);
-
         addShader(pRenderer, &shadowPass, &pShaderShadowPass[GEOMSET_OPAQUE]);
         addShader(pRenderer, &shadowPassAlpha, &pShaderShadowPass[GEOMSET_ALPHA_CUTOUT]);
         addShader(pRenderer, &vbPass, &pShaderVisibilityBufferPass[GEOMSET_OPAQUE]);

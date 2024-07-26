@@ -1057,8 +1057,8 @@ public:
     void addShaders()
     {
         ShaderLoadDesc basicShader = {};
-        basicShader.mStages[0].pFileName = "basic.vert";
-        basicShader.mStages[1].pFileName = "basic.frag";
+        basicShader.mVert.pFileName = "basic.vert";
+        basicShader.mFrag.pFileName = "basic.frag";
         addShader(pRenderer, &basicShader, &pBasicShader);
     }
 

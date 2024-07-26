@@ -2358,73 +2358,73 @@ public:
     void addShaders()
     {
         ShaderLoadDesc skyboxShaderDesc = {};
-        skyboxShaderDesc.mStages[0].pFileName = "skybox.vert";
+        skyboxShaderDesc.mVert.pFileName = "skybox.vert";
 
-        skyboxShaderDesc.mStages[1].pFileName = "skybox.frag";
+        skyboxShaderDesc.mFrag.pFileName = "skybox.frag";
         addShader(pRenderer, &skyboxShaderDesc, &pShaderSkybox);
 
         ShaderLoadDesc shadowPassShaderDesc = {};
-        shadowPassShaderDesc.mStages[0].pFileName = "renderSceneShadows.vert";
-        shadowPassShaderDesc.mStages[1].pFileName = "renderSceneShadows.frag";
+        shadowPassShaderDesc.mVert.pFileName = "renderSceneShadows.vert";
+        shadowPassShaderDesc.mFrag.pFileName = "renderSceneShadows.frag";
         addShader(pRenderer, &shadowPassShaderDesc, &pShaderShadowPass);
 
         ShaderLoadDesc hairClearShaderDesc = {};
-        hairClearShaderDesc.mStages[0].pFileName = "fullscreen.vert";
-        hairClearShaderDesc.mStages[1].pFileName = "hair_short_cut_clear.frag";
+        hairClearShaderDesc.mVert.pFileName = "fullscreen.vert";
+        hairClearShaderDesc.mFrag.pFileName = "hair_short_cut_clear.frag";
         addShader(pRenderer, &hairClearShaderDesc, &pShaderHairClear);
 
         ShaderLoadDesc hairDepthPeelingShaderDesc = {};
-        hairDepthPeelingShaderDesc.mStages[0].pFileName = "hair.vert";
-        hairDepthPeelingShaderDesc.mStages[1].pFileName = "hair_short_cut_depth_peeling.frag";
+        hairDepthPeelingShaderDesc.mVert.pFileName = "hair.vert";
+        hairDepthPeelingShaderDesc.mFrag.pFileName = "hair_short_cut_depth_peeling.frag";
         addShader(pRenderer, &hairDepthPeelingShaderDesc, &pShaderHairDepthPeeling);
 
         ShaderLoadDesc hairDepthResolveShaderDesc = {};
-        hairDepthResolveShaderDesc.mStages[0].pFileName = "fullscreen.vert";
-        hairDepthResolveShaderDesc.mStages[1].pFileName = "hair_short_cut_resolve_depth.frag";
+        hairDepthResolveShaderDesc.mVert.pFileName = "fullscreen.vert";
+        hairDepthResolveShaderDesc.mFrag.pFileName = "hair_short_cut_resolve_depth.frag";
         addShader(pRenderer, &hairDepthResolveShaderDesc, &pShaderHairDepthResolve);
 
         ShaderLoadDesc hairFillColorShaderDesc = {};
-        hairFillColorShaderDesc.mStages[0].pFileName = "hair.vert";
-        hairFillColorShaderDesc.mStages[1].pFileName = "hair_short_cut_fill_color.frag";
+        hairFillColorShaderDesc.mVert.pFileName = "hair.vert";
+        hairFillColorShaderDesc.mFrag.pFileName = "hair_short_cut_fill_color.frag";
         addShader(pRenderer, &hairFillColorShaderDesc, &pShaderHairFillColors);
 
         ShaderLoadDesc hairColorResolveShaderDesc = {};
-        hairColorResolveShaderDesc.mStages[0].pFileName = "fullscreen.vert";
-        hairColorResolveShaderDesc.mStages[1].pFileName = "hair_short_cut_resolve_color.frag";
+        hairColorResolveShaderDesc.mVert.pFileName = "fullscreen.vert";
+        hairColorResolveShaderDesc.mFrag.pFileName = "hair_short_cut_resolve_color.frag";
         addShader(pRenderer, &hairColorResolveShaderDesc, &pShaderHairResolveColor);
 
         ShaderLoadDesc hairShadowShaderDesc = {};
-        hairShadowShaderDesc.mStages[0].pFileName = "hair_shadow.vert";
-        hairShadowShaderDesc.mStages[1].pFileName = "hair_shadow.frag";
+        hairShadowShaderDesc.mVert.pFileName = "hair_shadow.vert";
+        hairShadowShaderDesc.mFrag.pFileName = "hair_shadow.frag";
         addShader(pRenderer, &hairShadowShaderDesc, &pShaderHairShadow);
 
         ShaderLoadDesc hairIntegrateShaderDesc = {};
-        hairIntegrateShaderDesc.mStages[0].pFileName = "hair_integrate.comp";
+        hairIntegrateShaderDesc.mComp.pFileName = "hair_integrate.comp";
         addShader(pRenderer, &hairIntegrateShaderDesc, &pShaderHairIntegrate);
 
         ShaderLoadDesc hairShockPropagationShaderDesc = {};
-        hairShockPropagationShaderDesc.mStages[0].pFileName = "hair_shock_propagation.comp";
+        hairShockPropagationShaderDesc.mComp.pFileName = "hair_shock_propagation.comp";
         addShader(pRenderer, &hairShockPropagationShaderDesc, &pShaderHairShockPropagation);
 
         ShaderLoadDesc hairLocalConstraintsShaderDesc = {};
-        hairLocalConstraintsShaderDesc.mStages[0].pFileName = "hair_local_constraints.comp";
+        hairLocalConstraintsShaderDesc.mComp.pFileName = "hair_local_constraints.comp";
         addShader(pRenderer, &hairLocalConstraintsShaderDesc, &pShaderHairLocalConstraints);
 
         ShaderLoadDesc hairLengthConstraintsShaderDesc = {};
-        hairLengthConstraintsShaderDesc.mStages[0].pFileName = "hair_length_constraints.comp";
+        hairLengthConstraintsShaderDesc.mComp.pFileName = "hair_length_constraints.comp";
         addShader(pRenderer, &hairLengthConstraintsShaderDesc, &pShaderHairLengthConstraints);
 
         ShaderLoadDesc hairUpdateFollowHairsShaderDesc = {};
-        hairUpdateFollowHairsShaderDesc.mStages[0].pFileName = "hair_update_follow_hairs.comp";
+        hairUpdateFollowHairsShaderDesc.mComp.pFileName = "hair_update_follow_hairs.comp";
         addShader(pRenderer, &hairUpdateFollowHairsShaderDesc, &pShaderHairUpdateFollowHairs);
 
         ShaderLoadDesc hairPreWarmShaderDesc = {};
-        hairPreWarmShaderDesc.mStages[0].pFileName = "hair_pre_warm.comp";
+        hairPreWarmShaderDesc.mComp.pFileName = "hair_pre_warm.comp";
         addShader(pRenderer, &hairPreWarmShaderDesc, &pShaderHairPreWarm);
 
         ShaderLoadDesc showCapsulesShaderDesc = {};
-        showCapsulesShaderDesc.mStages[0].pFileName = "showCapsules.vert";
-        showCapsulesShaderDesc.mStages[1].pFileName = "showCapsules.frag";
+        showCapsulesShaderDesc.mVert.pFileName = "showCapsules.vert";
+        showCapsulesShaderDesc.mFrag.pFileName = "showCapsules.frag";
         addShader(pRenderer, &showCapsulesShaderDesc, &pShaderShowCapsules);
     }
 
@@ -3293,13 +3293,13 @@ public:
         };
 
         ShaderLoadDesc brdfIntegrationShaderDesc = {};
-        brdfIntegrationShaderDesc.mStages[0].pFileName = brdfIntegrationShaders[presetLevel];
+        brdfIntegrationShaderDesc.mComp.pFileName = brdfIntegrationShaders[presetLevel];
 
         ShaderLoadDesc irradianceShaderDesc = {};
-        irradianceShaderDesc.mStages[0].pFileName = irradianceShaders[presetLevel];
+        irradianceShaderDesc.mComp.pFileName = irradianceShaders[presetLevel];
 
         ShaderLoadDesc specularShaderDesc = {};
-        specularShaderDesc.mStages[0].pFileName = specularShaders[presetLevel];
+        specularShaderDesc.mComp.pFileName = specularShaders[presetLevel];
 
         addShader(pRenderer, &irradianceShaderDesc, &pIrradianceShader);
         addShader(pRenderer, &specularShaderDesc, &pSpecularShader);

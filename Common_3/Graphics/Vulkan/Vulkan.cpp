@@ -7910,7 +7910,31 @@ void addPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generateDis
         {
             continue;
         }
-        ShaderStats* stats = &pOutStats->mStats[i];
+        ShaderStats* stats = NULL;
+        switch (stage)
+        {
+        case VK_SHADER_STAGE_VERTEX_BIT:
+            stats = &pOutStats->mVert;
+            break;
+        case VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT:
+            stats = &pOutStats->mHull;
+            break;
+        case VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT:
+            stats = &pOutStats->mDomain;
+            break;
+        case VK_SHADER_STAGE_GEOMETRY_BIT:
+            stats = &pOutStats->mGeom;
+            break;
+        case VK_SHADER_STAGE_FRAGMENT_BIT:
+            stats = &pOutStats->mFrag;
+            break;
+        case VK_SHADER_STAGE_COMPUTE_BIT:
+            stats = &pOutStats->mComp;
+            break;
+        default:
+            break;
+        }
+
         stats->mValid = true;
         stats->mUsedVgprs = statsAMD.resourceUsage.numUsedVgprs;
         stats->mUsedSgprs = statsAMD.resourceUsage.numUsedSgprs;
@@ -7933,10 +7957,10 @@ void addPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generateDis
             {
                 continue;
             }
-            pOutStats->mStats[i].mVk.mDisassemblySize = (uint32_t)dataSize;
-            pOutStats->mStats[i].mVk.pDisassemblyAMD = tf_malloc(dataSize);
+            stats->mVk.mDisassemblySize = (uint32_t)dataSize;
+            stats->mVk.pDisassemblyAMD = tf_malloc(dataSize);
             vkGetShaderInfoAMD(pRenderer->mVk.pDevice, pPipeline->mVk.pPipeline, stage, VK_SHADER_INFO_TYPE_DISASSEMBLY_AMD, &dataSize,
-                               pOutStats->mStats[i].mVk.pDisassemblyAMD);
+                               stats->mVk.pDisassemblyAMD);
         }
     }
 }
@@ -7948,12 +7972,12 @@ void removePipelineStats(Renderer* pRenderer, PipelineStats* pStats)
         return;
     }
 
-    for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
+    ShaderStats* stats[] = {
+        &pStats->mVert, &pStats->mHull, &pStats->mDomain, &pStats->mGeom, &pStats->mFrag, &pStats->mComp,
+    };
+    for (uint32_t i = 0; i < TF_ARRAY_COUNT(stats); ++i)
     {
-        if (!pStats->mStats[i].mVk.pDisassemblyAMD)
-        {
-            tf_free(pStats->mStats[i].mVk.pDisassemblyAMD);
-        }
+        SAFE_FREE(stats[i]->mVk.pDisassemblyAMD);
     }
 }
 #endif

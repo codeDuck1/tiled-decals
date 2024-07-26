@@ -1126,15 +1126,15 @@ public:
         if (gRaytracingTechniqueSupported[RAY_QUERY])
         {
             ShaderLoadDesc desc = {};
-            desc.mStages[0].pFileName = USE_DENOISER ? (gUseUavRwFallback ? "RayQuery_denoise_rw_fallback.comp" : "RayQuery_denoise.comp")
-                                                     : (gUseUavRwFallback ? "RayQuery_rw_fallback.comp" : "RayQuery.comp");
+            desc.mComp.pFileName = USE_DENOISER ? (gUseUavRwFallback ? "RayQuery_denoise_rw_fallback.comp" : "RayQuery_denoise.comp")
+                                                : (gUseUavRwFallback ? "RayQuery_rw_fallback.comp" : "RayQuery.comp");
             addShader(pRenderer, &desc, &pShaderRayQuery);
         }
 
 #if USE_DENOISER
         ShaderLoadDesc denoiserShader = {};
-        denoiserShader.mStages[0].pFileName = "DenoiserInputsPass.vert";
-        denoiserShader.mStages[1].pFileName = "DenoiserInputsPass.frag";
+        denoiserShader.mVert.pFileName = "DenoiserInputsPass.vert";
+        denoiserShader.mFrag.pFileName = "DenoiserInputsPass.frag";
         addShader(pRenderer, &denoiserShader, &pDenoiserInputsShader);
 #endif
 
@@ -1146,8 +1146,8 @@ public:
         const char* displayTextureFragShader[2] = { "DisplayTexture.frag", "DisplayTexture_USE_DENOISER.frag" };
 
         ShaderLoadDesc displayShader = {};
-        displayShader.mStages[0].pFileName = displayTextureVertShader[USE_DENOISER];
-        displayShader.mStages[1].pFileName = displayTextureFragShader[USE_DENOISER];
+        displayShader.mVert.pFileName = displayTextureVertShader[USE_DENOISER];
+        displayShader.mFrag.pFileName = displayTextureFragShader[USE_DENOISER];
         addShader(pRenderer, &displayShader, &pDisplayTextureShader);
     }
 
@@ -1182,7 +1182,7 @@ public:
             {
                 PipelineStats pipelineStats = {};
                 addPipelineStats(pRenderer, pPipeline[RAY_QUERY], false, &pipelineStats);
-                ShaderStats& stats = pipelineStats.mStats[SHADER_STAGE_INDEX_COMP];
+                ShaderStats& stats = pipelineStats.mComp;
                 if (stats.mValid)
                 {
                     LOGF(eINFO,

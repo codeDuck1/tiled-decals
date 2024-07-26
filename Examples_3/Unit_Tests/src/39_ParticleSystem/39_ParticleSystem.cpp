@@ -2042,58 +2042,57 @@ public:
         ShaderLoadDesc downsampleDepth = {};
         ShaderLoadDesc present = {};
 
-        shadowPass.mStages[0].pFileName = "shadow_pass.vert";
-        shadowPass.mStages[1].pFileName = "shadow_pass.frag";
-        shadowPassAlpha.mStages[0].pFileName = "shadow_pass_alpha.vert";
-        shadowPassAlpha.mStages[1].pFileName = "shadow_pass_alpha.frag";
+        shadowPass.mVert.pFileName = "shadow_pass.vert";
+        shadowPass.mFrag.pFileName = "shadow_pass.frag";
+        shadowPassAlpha.mVert.pFileName = "shadow_pass_alpha.vert";
+        shadowPassAlpha.mFrag.pFileName = "shadow_pass_alpha.frag";
 
-        vbPass.mStages[0].pFileName = "visibilityBuffer_pass.vert";
-        vbPass.mStages[1].pFileName = "visibilityBuffer_pass.frag";
-        vbPassAlpha.mStages[0].pFileName = "visibilityBuffer_pass_alpha.vert";
-        vbPassAlpha.mStages[1].pFileName = "visibilityBuffer_pass_alpha.frag";
+        vbPass.mVert.pFileName = "visibilityBuffer_pass.vert";
+        vbPass.mFrag.pFileName = "visibilityBuffer_pass.frag";
+        vbPassAlpha.mVert.pFileName = "visibilityBuffer_pass_alpha.vert";
+        vbPassAlpha.mFrag.pFileName = "visibilityBuffer_pass_alpha.frag";
 
         // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
         bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
-
         // No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
 #if defined(ORBIS) || defined(PROSPERO)
         addGeometryPassThrough = true;
 #endif
         if (addGeometryPassThrough)
         {
-            vbPass.mStages[2].pFileName = "visibilityBuffer_pass.geom";
-            vbPassAlpha.mStages[2].pFileName = "visibilityBuffer_pass_alpha.geom";
+            vbPass.mGeom.pFileName = "visibilityBuffer_pass.geom";
+            vbPassAlpha.mGeom.pFileName = "visibilityBuffer_pass_alpha.geom";
         }
 
-        vbShade.mStages[0].pFileName = "visibilityBuffer_shade.vert";
-        vbShade.mStages[1].pFileName = "visibilityBuffer_shade_SAMPLE_1.frag";
+        vbShade.mVert.pFileName = "visibilityBuffer_shade.vert";
+        vbShade.mFrag.pFileName = "visibilityBuffer_shade_SAMPLE_1.frag";
 
         // Triangle culling compute shader
-        triangleCulling.mStages[0].pFileName = "triangle_filtering.comp";
+        triangleCulling.mComp.pFileName = "triangle_filtering.comp";
         // Clear buffers compute shader
-        clearBuffer.mStages[0].pFileName = "clear_buffers.comp";
+        clearBuffer.mComp.pFileName = "clear_buffers.comp";
         // Clear light clusters compute shader
-        clearLights.mStages[0].pFileName = "clear_light_clusters.comp";
+        clearLights.mComp.pFileName = "clear_light_clusters.comp";
         // Cluster lights compute shader
-        clusterLights.mStages[0].pFileName = "cluster_lights.comp";
+        clusterLights.mComp.pFileName = "cluster_lights.comp";
         // Shadow filtering compute shader
-        filterShadows.mStages[0].pFileName = "shadow_filtering.comp";
+        filterShadows.mComp.pFileName = "shadow_filtering.comp";
         // Texture clearing shader
-        clearTexture.mStages[0].pFileName = "clear_texture.comp";
+        clearTexture.mComp.pFileName = "clear_texture.comp";
         // Depth bounds shader
-        depthBounds.mStages[0].pFileName = "compute_depth_bounds.comp";
+        depthBounds.mComp.pFileName = "compute_depth_bounds.comp";
         // Depth clusters shader
-        depthClusters.mStages[0].pFileName = "compute_depth_clusters.comp";
+        depthClusters.mComp.pFileName = "compute_depth_clusters.comp";
         // Downsample depth shader
-        downsampleDepth.mStages[0].pFileName = "fsq.vert";
-        downsampleDepth.mStages[1].pFileName = "downsample_depth.frag";
+        downsampleDepth.mVert.pFileName = "fsq.vert";
+        downsampleDepth.mFrag.pFileName = "downsample_depth.frag";
 
         // Present shader
-        present.mStages[0].pFileName = "fsq.vert";
+        present.mVert.pFileName = "fsq.vert";
 #if defined(AUTOMATED_TESTING)
-        present.mStages[1].pFileName = "fsq_hq.frag";
+        present.mFrag.pFileName = "fsq_hq.frag";
 #else
-        present.mStages[1].pFileName = "fsq.frag";
+        present.mFrag.pFileName = "fsq.frag";
 #endif
 
         addShader(pRenderer, &shadowPass, &pShaderShadowPass[GEOMSET_OPAQUE]);

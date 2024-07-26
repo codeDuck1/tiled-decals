@@ -333,52 +333,21 @@ typedef enum SampleCount
     SAMPLE_COUNT_COUNT = 5,
 } SampleCount;
 
-#ifdef METAL
 typedef enum ShaderStage
 {
     SHADER_STAGE_NONE = 0,
-    SHADER_STAGE_VERT = 0X00000001,
-    SHADER_STAGE_FRAG = 0X00000002,
-    SHADER_STAGE_COMP = 0X00000004,
-    SHADER_STAGE_ALL_GRAPHICS = ((uint32_t)SHADER_STAGE_VERT | (uint32_t)SHADER_STAGE_FRAG),
-    SHADER_STAGE_COUNT = 3,
-} ShaderStage;
-
-typedef enum ShaderStageIndex
-{
-    SHADER_STAGE_INDEX_VERT = 0,
-    SHADER_STAGE_INDEX_FRAG,
-    SHADER_STAGE_INDEX_COMP,
-} ShaderStageIndex;
-#else
-typedef enum ShaderStage
-{
-    SHADER_STAGE_NONE = 0,
-    SHADER_STAGE_VERT = 0X00000001,
-    SHADER_STAGE_TESC = 0X00000002,
-    SHADER_STAGE_TESE = 0X00000004,
-    SHADER_STAGE_GEOM = 0X00000008,
-    SHADER_STAGE_FRAG = 0X00000010,
-    SHADER_STAGE_COMP = 0X00000020,
+    SHADER_STAGE_VERT = 0x1,
+    SHADER_STAGE_FRAG = 0x2,
+    SHADER_STAGE_COMP = 0x4,
+    SHADER_STAGE_GEOM = 0x8,
+    SHADER_STAGE_TESC = 0x10,
+    SHADER_STAGE_TESE = 0x20,
     SHADER_STAGE_ALL_GRAPHICS = ((uint32_t)SHADER_STAGE_VERT | (uint32_t)SHADER_STAGE_TESC | (uint32_t)SHADER_STAGE_TESE |
                                  (uint32_t)SHADER_STAGE_GEOM | (uint32_t)SHADER_STAGE_FRAG),
     SHADER_STAGE_HULL = SHADER_STAGE_TESC,
     SHADER_STAGE_DOMN = SHADER_STAGE_TESE,
     SHADER_STAGE_COUNT = 6,
 } ShaderStage;
-
-typedef enum ShaderStageIndex
-{
-    SHADER_STAGE_INDEX_VERT = 0,
-    SHADER_STAGE_INDEX_TESC,
-    SHADER_STAGE_INDEX_TESE,
-    SHADER_STAGE_INDEX_GEOM,
-    SHADER_STAGE_INDEX_FRAG,
-    SHADER_STAGE_INDEX_COMP,
-    SHADER_STAGE_INDEX_HULL = SHADER_STAGE_INDEX_TESC,
-    SHADER_STAGE_INDEX_DOMN = SHADER_STAGE_INDEX_TESE,
-} ShaderStageIndex;
-#endif
 MAKE_ENUM_FLAG(uint32_t, ShaderStage)
 
 // This include is placed here because it uses data types defined previously in this file
@@ -2490,7 +2459,12 @@ typedef struct ShaderStats
 
 typedef struct PipelineStats
 {
-    ShaderStats mStats[SHADER_STAGE_COUNT];
+    ShaderStats mVert;
+    ShaderStats mHull;
+    ShaderStats mDomain;
+    ShaderStats mGeom;
+    ShaderStats mFrag;
+    ShaderStats mComp;
 } PipelineStats;
 #endif
 
