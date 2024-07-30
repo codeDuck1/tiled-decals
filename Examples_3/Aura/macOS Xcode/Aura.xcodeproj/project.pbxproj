@@ -697,13 +697,7 @@
 			baseConfigurationReference = 7F6E019B2A940D6F00981E7B /* Debug_MacOS.xcconfig */;
 			buildSettings = {
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
-				HEADER_SEARCH_PATHS = (
-					../../Common_3,
-					../../,
-					../,
-					"$(PROJECT_DIR)/../../../",
-					"$(PROJECT_DIR)/../../../Common_3/Utilities/ThirdParty/OpenSource/TaskScheduler/Scheduler/Include/",
-				);
+				HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/../../../Common_3/Utilities/ThirdParty/OpenSource/TaskScheduler/Scheduler/Include/");
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -720,13 +714,7 @@
 			buildSettings = {
 				DEVELOPMENT_TEAM = BT67ZY58A8;
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
-				HEADER_SEARCH_PATHS = (
-					../../Common_3,
-					../../,
-					../,
-					"$(PROJECT_DIR)/../../../",
-					"$(PROJECT_DIR)/../../../Common_3/Utilities/ThirdParty/OpenSource/TaskScheduler/Scheduler/Include/",
-				);
+				HEADER_SEARCH_PATHS = ("$(PROJECT_DIR)/../../../Common_3/Utilities/ThirdParty/OpenSource/TaskScheduler/Scheduler/Include/");
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

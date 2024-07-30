@@ -226,12 +226,6 @@
       <File Name="../../../../Common_3/OS/ThirdParty/OpenSource/cpu_features/src/impl_x86_linux_or_android.c"/>
       <File Name="../../../../Common_3/OS/ThirdParty/OpenSource/cpu_features/src/impl_aarch64_linux_or_android.c"/>
     </VirtualDirectory>
-    <VirtualDirectory Name="TaskScheduler">
-      <File Name="../../../../Common_3/Utilities/ThirdParty/OpenSource/TaskScheduler/Scheduler/Source/MTDefaultAppInterop.cpp"/>
-      <File Name="../../../../Common_3/Utilities/ThirdParty/OpenSource/TaskScheduler/Scheduler/Source/MTFiberContext.cpp"/>
-      <File Name="../../../../Common_3/Utilities/ThirdParty/OpenSource/TaskScheduler/Scheduler/Source/MTScheduler.cpp"/>
-      <File Name="../../../../Common_3/Utilities/ThirdParty/OpenSource/TaskScheduler/Scheduler/Source/MTThreadContext.cpp"/>
-    </VirtualDirectory>
   </VirtualDirectory>
   <VirtualDirectory Name="FileSystem">
     <File Name="../../../../Common_3/Utilities/FileSystem/FileSystem.c"/>
@@ -282,7 +276,6 @@
     <GlobalSettings>
       <Compiler Options="$(shell pkg-config --cflags gtk+-3.0)" C_Options="" Assembler="">
         <IncludePath Value="."/>
-        <IncludePath Value="../../../../Common_3/Utilities/ThirdParty/OpenSource/TaskScheduler/Scheduler/Include"/>
       </Compiler>
       <Linker Options="$(shell pkg-config --libs gtk+-3.0)"/>
       <ResourceCompiler Options=""/>

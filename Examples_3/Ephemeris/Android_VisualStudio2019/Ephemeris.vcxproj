@@ -147,7 +147,6 @@
       <SuppressStartupBanner>true</SuppressStartupBanner>
       <StandardLib>
       </StandardLib>
-      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
@@ -215,7 +214,6 @@
       <SuppressStartupBanner>true</SuppressStartupBanner>
       <StandardLib>
       </StandardLib>
-      <AdditionalIncludeDirectories>%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
