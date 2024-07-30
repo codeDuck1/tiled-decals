@@ -531,7 +531,7 @@ static void requestRecompileThreadFunc(void* userdata)
 // If ReloadClient.cpp is ever moved, this needs to be updated.
 #define THE_FORGE_ROOT_DIR        __FILE__ "/../../../.."
 
-#define THE_FORGE_PYTHON_PATH     "Tools/python-3.6.0-embed-amd64/python.exe"
+#define THE_FORGE_PYTHON_PATH     "Data/Tools/python-3.6.0-embed-amd64/python.exe"
 #define RELOAD_SERVER_SCRIPT_PATH "Common_3/Tools/ReloadServer/ReloadServer.py"
 
 typedef enum ReloadServerAction
