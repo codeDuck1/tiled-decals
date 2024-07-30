@@ -617,7 +617,7 @@
 				);
 				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				GCC_WARN_UNUSED_FUNCTION = NO;
-				HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/../../../Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/include";
+				HEADER_SEARCH_PATHS = "";
 				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				NA = "$(PROJECT_DIR)/../Bin/$(CONFIGURATION)/";
 				OTHER_LDFLAGS = (
@@ -641,7 +641,7 @@
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				GCC_WARN_UNUSED_FUNCTION = NO;
-				HEADER_SEARCH_PATHS = "$(PROJECT_DIR)/../../../Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/include";
+				HEADER_SEARCH_PATHS = "";
 				MACOSX_DEPLOYMENT_TARGET = 10.15;
 				NA = "$(PROJECT_DIR)/../Bin/$(CONFIGURATION)/";
 				OTHER_LDFLAGS = (
