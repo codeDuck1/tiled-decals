@@ -1042,7 +1042,7 @@ public:
         GuiController::AddGui();
 
         AddCustomInputBindings();
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         gFrameIndex = 0;
 
         return true;
@@ -1050,6 +1050,7 @@ public:
 
     void Exit() override
     {
+        exitScreenshotInterface();
         exitAnimations();
 
         gLuaManager.Exit();
@@ -1161,8 +1162,6 @@ public:
 
         gSkeletonBatcher.Load(&skeletonLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -1196,8 +1195,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime) override

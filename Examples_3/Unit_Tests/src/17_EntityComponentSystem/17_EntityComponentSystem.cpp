@@ -512,7 +512,7 @@ public:
         extern bool gVirtualJoystickEnable;
         gVirtualJoystickEnable = false;
         AddCustomInputBindings();
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         gFrameIndex = 0;
         waitForAllResourceLoads();
 
@@ -521,6 +521,7 @@ public:
 
     void Exit()
     {
+        exitScreenshotInterface();
         ecs_query_fini(gECSAvoidQuery);
         ecs_query_fini(gECSSpriteQuery);
         ecs_fini(gECSWorld);
@@ -587,8 +588,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -615,8 +614,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

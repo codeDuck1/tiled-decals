@@ -2423,12 +2423,13 @@ public:
         tf_free(pJointPoints);
         tf_free(pBonePoints);
         tf_free(pCuboidPoints);
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         return true;
     }
 
     void Exit() override
     {
+        exitScreenshotInterface();
         threadSystemWaitIdle(gThreadSystem);
 
         exitCameraController(pCameraController);
@@ -2545,8 +2546,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -2577,8 +2576,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime) override

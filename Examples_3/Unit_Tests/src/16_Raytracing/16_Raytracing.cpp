@@ -176,6 +176,11 @@ public:
             return false;
         }
         setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
+
+        /************************************************************************/
+        // Raytracing setup
+        /************************************************************************/
+        initRaytracing(pRenderer, &pRaytracing);
         gRaytracingTechniqueSupported[RAY_QUERY] = pRenderer->pGpu->mSettings.mRayQuerySupported;
 
         if (!gRaytracingTechniqueSupported[RAY_QUERY])
@@ -357,11 +362,6 @@ public:
             waitForAllResourceLoads();
 
             /************************************************************************/
-            // Raytracing setup
-            /************************************************************************/
-            addRaytracing(pRenderer, &pRaytracing);
-
-            /************************************************************************/
             // 02 Creation Acceleration Structure
             /************************************************************************/
             AccelerationStructureDesc         asDesc = {};
@@ -469,7 +469,7 @@ public:
 
         // App Actions
         AddCustomInputBindings();
-
+        initScreenshotInterface(pRenderer, pQueue);
         mFrameIdx = 0;
 
         waitForAllResourceLoads();
@@ -479,6 +479,7 @@ public:
 
     void Exit()
     {
+        exitScreenshotInterface();
         uiDestroyDynamicWidgets(&mDynamicWidgets[0]);
         uiDestroyDynamicWidgets(&mDynamicWidgets[1]);
 
@@ -518,7 +519,6 @@ public:
 
             removeAccelerationStructure(pRaytracing, pSanMiguelAS);
             removeAccelerationStructure(pRaytracing, pSanMiguelBottomAS);
-            removeRaytracing(pRenderer, pRaytracing);
             removeResource(SanMiguelProp.pGeom);
             removeResource(SanMiguelProp.pIndexBufferOffsetStream);
 
@@ -529,6 +529,7 @@ public:
         removeGpuCmdRing(pRenderer, &mCmdRing);
         removeQueue(pRenderer, pQueue);
         exitResourceLoaderInterface(pRenderer);
+        exitRaytracing(pRenderer, pRaytracing);
         exitRenderer(pRenderer);
         exitGPUConfiguration();
         pRenderer = NULL;
@@ -629,8 +630,6 @@ public:
 
         updateUIVisibility();
 
-        initScreenshotInterface(pRenderer, pQueue);
-
         return true;
     }
 
@@ -678,8 +677,6 @@ public:
                 removeShaders();
             }
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

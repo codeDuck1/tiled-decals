@@ -340,7 +340,7 @@ public:
 #endif
 
         AddCustomInputBindings();
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         gFrameIndex = 0;
         waitForAllResourceLoads();
 
@@ -349,6 +349,7 @@ public:
 
     void Exit()
     {
+        exitScreenshotInterface();
         exitProfiler();
 
         exitUserInterface();
@@ -419,8 +420,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         gMovePosition = float2(mSettings.mWidth * 0.5f, mSettings.mHeight * 0.5f);
 
         return true;
@@ -450,8 +449,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

@@ -730,6 +730,15 @@ public:
             return false;
         }
         setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
+#ifdef ENABLE_RAYTRACING
+        if (gGpuSettings.mRayquerySupported)
+        {
+            /************************************************************************/
+            // Raytracing setup
+            /************************************************************************/
+            initRaytracing(pRenderer, &pRaytracing);
+        }
+#endif
         initResourceLoaderInterface(pRenderer);
 
         if (!gGpuSettings.mRayquerySupported)
@@ -1085,11 +1094,6 @@ public:
         if (gGpuSettings.mRayquerySupported)
         {
             /************************************************************************/
-            // Raytracing setup
-            /************************************************************************/
-            addRaytracing(pRenderer, &pRaytracing);
-
-            /************************************************************************/
             // 02 Creation Acceleration Structure
             /************************************************************************/
             AccelerationStructureDesc         asDesc = {};
@@ -1221,7 +1225,7 @@ public:
 
         // App Actions
         AddCustomInputBindings();
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         gFrameIndex = 0;
 
         return true;
@@ -1229,6 +1233,7 @@ public:
 
     void Exit()
     {
+        exitScreenshotInterface();
         exitCameraController(pCameraController);
 
         exitProfiler();
@@ -1275,7 +1280,6 @@ public:
         {
             removeAccelerationStructure(pRaytracing, pSanMiguelAS);
             removeAccelerationStructure(pRaytracing, pSanMiguelBottomAS);
-            removeRaytracing(pRenderer, pRaytracing);
         }
 #endif
 
@@ -1297,6 +1301,12 @@ public:
 
         exitResourceLoaderInterface(pRenderer);
         removeQueue(pRenderer, pGraphicsQueue);
+#ifdef ENABLE_RAYTRACING
+        if (gGpuSettings.mRayquerySupported)
+        {
+            exitRaytracing(pRenderer, pRaytracing);
+        }
+#endif
         exitRenderer(pRenderer);
         exitGPUConfiguration();
 
@@ -1497,8 +1507,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -1526,8 +1534,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

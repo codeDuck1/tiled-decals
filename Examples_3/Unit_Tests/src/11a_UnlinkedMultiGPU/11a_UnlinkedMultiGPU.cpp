@@ -721,7 +721,7 @@ public:
         pCameraController->setMotionParameters(cmp);
 
         AddCustomInputBindings();
-
+        initScreenshotInterface(pRenderer[0], pGraphicsQueue[0]);
         gFrameIndex = 0;
         gMultiGPURestart = false;
 
@@ -736,6 +736,7 @@ public:
         // In case if SwapRenderer, this decides what scripts get executed...
         gNumResetsFromTestScripts++;
 #endif
+        exitScreenshotInterface();
         const uint32_t rendererCount = gMultiGPUCurrent ? gViewCount : 1;
 
         exitCameraController(pCameraController);
@@ -853,8 +854,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer[0], pGraphicsQueue[0]);
-
         memset(gReadbackSyncTokens, 0, sizeof(gReadbackSyncTokens));
         gFrameIndex = 0;
 
@@ -905,8 +904,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

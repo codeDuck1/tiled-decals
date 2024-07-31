@@ -1269,11 +1269,13 @@ public:
         // App Actions
         AddCustomInputBindings();
 
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         return true;
     }
 
     void Exit()
     {
+        exitScreenshotInterface();
         threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
 
         exitCameraController(pCameraController);
@@ -1412,8 +1414,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -1450,8 +1450,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

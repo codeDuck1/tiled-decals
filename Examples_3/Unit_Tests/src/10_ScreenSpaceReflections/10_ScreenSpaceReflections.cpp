@@ -1328,12 +1328,13 @@ public:
         waitForToken(&token);
 
         tf_free(meshConstants);
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         return true;
     }
 
     void Exit()
     {
+        exitScreenshotInterface();
         exitCameraController(pCameraController);
         tf_free(gInitializeVal);
         gInitializeVal = NULL;
@@ -1758,8 +1759,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         gFrameIndex = 0;
         gFrameCount = 0;
 
@@ -1799,8 +1798,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

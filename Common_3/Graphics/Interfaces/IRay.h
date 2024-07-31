@@ -144,8 +144,8 @@ typedef struct RaytracingBuildASDesc
     bool                   mIssueRWBarrier;
 } RaytracingBuildASDesc;
 
-bool addRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing);
-void removeRaytracing(Renderer* pRenderer, Raytracing* pRaytracing);
+bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing);
+void exitRaytracing(Renderer* pRenderer, Raytracing* pRaytracing);
 
 /// pScratchBufferSize - Holds the size of scratch buffer to be passed to cmdBuildAccelerationStructure
 void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructureDesc* pDesc,
