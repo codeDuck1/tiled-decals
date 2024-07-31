@@ -8497,10 +8497,6 @@ public:
 
         // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
         bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
-        // No SV_PrimitiveID in pixel shader on ORBIS. Only available in gs stage so we need
-#if defined(ORBIS) || defined(PROSPERO)
-        addGeometryPassThrough = true;
-#endif
         if (addGeometryPassThrough)
         {
             // a passthrough gs

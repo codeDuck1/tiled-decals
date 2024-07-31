@@ -55,8 +55,8 @@
 // check if WindowsSDK is used which supports raytracing
 #ifdef D3D12_RAYTRACING_AVAILABLE
 
-DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
-DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
+void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
+void removeBuffer(Renderer* pRenderer, Buffer* pBuffer);
 
 // Enable experimental features and return if they are supported.
 // To test them being supported we need to check both their enablement as well as device creation afterwards.
@@ -129,7 +129,7 @@ struct RaytracingShaderTable
     uint64_t                    mHitGroupRecordSize;
 };
 
-bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
+bool addRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
     ASSERT(pRenderer);
     ASSERT(ppRaytracing);
@@ -492,7 +492,7 @@ void fillRaytracingDescriptorHandle(AccelerationStructure* pAccelerationStructur
 }
 #else
 
-bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
+bool addRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
     UNREF_PARAM(pRenderer);
     UNREF_PARAM(ppRaytracing);

@@ -374,6 +374,71 @@ static inline bool bufferedGetLine(char* lineStrOut, char** bufferCursorInOut, c
     }
 }
 
+static inline bool stringToInteger(char* str, uint32_t* pOutResult, uint32_t base)
+{
+    char* endConversionPtr = NULL;
+    // return end of string or index of the first space encountered
+    char* endStr = str + strcspn(str, " ");
+    *pOutResult = (uint32_t)strtoll(str, &endConversionPtr, base);
+    // check emptiness
+    bool validConversion = str != endStr;
+    // check if successfully parsed the full string
+    validConversion &= endStr == endConversionPtr;
+    return validConversion;
+}
+
+static inline bool stringToLargeInteger(char* str, uint64_t* pOutResult, uint32_t base)
+{
+    char* endConversionPtr = NULL;
+    // return end of string or index of the first space encountered
+    char* endStr = str + strcspn(str, " ");
+    *pOutResult = strtoll(str, &endConversionPtr, base);
+    // check emptiness
+    bool validConversion = str != endStr;
+    // check if successfully parsed the full string
+    validConversion &= endStr == endConversionPtr;
+    return validConversion;
+}
+
+static inline bool tokenCompare(const char* cmp, uint64_t a, uint64_t b)
+{
+    if (strcmp(cmp, "<=") == 0)
+    {
+        return a <= b;
+    }
+    if (strcmp(cmp, "<") == 0)
+    {
+        return a < b;
+    }
+    if (strcmp(cmp, ">=") == 0)
+    {
+        return a >= b;
+    }
+    if (strcmp(cmp, ">") == 0)
+    {
+        return a > b;
+    }
+    if (strcmp(cmp, "==") == 0)
+    {
+        return a == b;
+    }
+    if (strcmp(cmp, "!=") == 0)
+    {
+        return a != b;
+    }
+
+    return false;
+}
+
+static inline char* stringToLower(char* str)
+{
+    for (char* p = str; *p != '\0'; ++p)
+        *p = (char)tolower(*p);
+    return str;
+}
+
+
+
 #ifdef __cplusplus
 }
 #endif

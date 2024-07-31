@@ -55,8 +55,8 @@ void         removeGpuProfiler(ProfileToken nProfileToken) {}
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
-DECLARE_RENDERER_FUNCTION(void, mapBuffer, Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
-DECLARE_RENDERER_FUNCTION(void, unmapBuffer, Renderer* pRenderer, Buffer* pBuffer)
+void mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange);
+void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer);
 
 GpuProfilerContainer* gGpuProfilerContainer = NULL;
 

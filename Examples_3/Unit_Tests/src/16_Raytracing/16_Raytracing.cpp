@@ -359,7 +359,7 @@ public:
             /************************************************************************/
             // Raytracing setup
             /************************************************************************/
-            initRaytracing(pRenderer, &pRaytracing);
+            addRaytracing(pRenderer, &pRaytracing);
 
             /************************************************************************/
             // 02 Creation Acceleration Structure

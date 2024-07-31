@@ -56,7 +56,6 @@
 #include "../../../Data/Libraries/nvapi/NvApiHelper.h"
 #include "../ThirdParty/OpenSource/renderdoc/renderdoc_app.h"
 
-#include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
 
 #include "../../Utilities/Math/AlgorithmsImpl.h"
@@ -106,20 +105,17 @@ extern void fillRaytracingDescriptorHandle(AccelerationStructure* pAccelerationS
 #define USE_DRED 1
 #endif
 
-DECLARE_RENDERER_FUNCTION(void, getBufferSizeAlign, Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
-DECLARE_RENDERER_FUNCTION(void, getTextureSizeAlign, Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
-DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
-DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
-DECLARE_RENDERER_FUNCTION(void, mapBuffer, Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
-DECLARE_RENDERER_FUNCTION(void, unmapBuffer, Renderer* pRenderer, Buffer* pBuffer)
-DECLARE_RENDERER_FUNCTION(void, cmdUpdateBuffer, Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset,
-                          uint64_t size)
-DECLARE_RENDERER_FUNCTION(void, cmdUpdateSubresource, Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer,
-                          const struct SubresourceDataDesc* pSubresourceDesc)
-DECLARE_RENDERER_FUNCTION(void, cmdCopySubresource, Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture,
-                          const struct SubresourceDataDesc* pSubresourceDesc)
-DECLARE_RENDERER_FUNCTION(void, addTexture, Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture)
-DECLARE_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Texture* pTexture)
+void getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
+void getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
+void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
+void removeBuffer(Renderer* pRenderer, Buffer* pBuffer);
+void mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange);
+void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer);
+void cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size);
+void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const struct SubresourceDataDesc* pSubresourceDesc);
+void cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const struct SubresourceDataDesc* pSubresourceDesc);
+void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture);
+void removeTexture(Renderer* pRenderer, Texture* pTexture);
 
 static void SetObjectName(ID3D12Object* pObject, const char* pName)
 {
@@ -1980,6 +1976,7 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
     gpuSettings.mUploadBufferTextureRowAlignment = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
     gpuSettings.mMultiDrawIndirect = true;
     gpuSettings.mMultiDrawIndirectCount = true;
+    gpuSettings.mPrimitiveIdPsSupported = true;
     gpuSettings.mMaxVertexInputBindings = 32U;
 
     // assign device ID
@@ -2011,6 +2008,9 @@ void QueryGPUSettings(ID3D12Device* pDevice, const GpuDesc* pGpuDesc, GPUSetting
     gpuSettings.mWaveOpsSupportedStageFlags = SHADER_STAGE_ALL_GRAPHICS | SHADER_STAGE_COMP;
 #endif
 
+#if defined(XBOX)
+    gpuSettings.mUnifiedMemorySupported = true;
+#endif
     gpuSettings.mGpuMarkers = true;
     gpuSettings.mHDRSupported = true;
     gpuSettings.mRootConstant = true;
@@ -2319,7 +2319,6 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
     {
         gpuSettings[i] = pContext->mGpus[i].mSettings;
     }
-
     uint32_t gpuIndex = util_select_best_gpu(gpuSettings, pContext->mGpuCount);
     ASSERT(gpuIndex < pContext->mGpuCount);
 
@@ -2708,7 +2707,6 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
         {
             RendererContextDesc contextDesc = {};
             contextDesc.mEnableGpuBasedValidation = pDesc->mEnableGpuBasedValidation;
-            contextDesc.mD3D11Supported = pDesc->mD3D11Supported;
             contextDesc.mDx.mFeatureLevel = pDesc->mDx.mFeatureLevel;
             pRenderer->mOwnsContext = true;
             initRendererContext(appName, &contextDesc, &pRenderer->pContext);
@@ -7168,7 +7166,7 @@ void getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryInde
 /************************************************************************/
 // Memory Stats Implementation
 /************************************************************************/
-void calculateMemoryStats(Renderer* pRenderer, char** stats)
+void addMemoryStats(Renderer* pRenderer, char** stats)
 {
     WCHAR* wstats = NULL;
     pRenderer->mDx.pResourceAllocator->BuildStatsString(&wstats, TRUE);
@@ -7185,7 +7183,7 @@ void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* tota
     *totalAllocatedBytes = stats.Total.Stats.AllocationBytes;
 }
 
-void freeMemoryStats(Renderer* pRenderer, char* stats)
+void removeMemoryStats(Renderer* pRenderer, char* stats)
 {
     UNREF_PARAM(pRenderer);
     tf_free(stats);

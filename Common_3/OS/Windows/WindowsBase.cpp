@@ -85,9 +85,7 @@ static UIWidget* pSelectGraphicCardWidget = NULL;
 static UIComponent* pReloadShaderComponent = NULL;
 #endif
 
-// PickRenderingAPI.cpp
-extern PlatformParameters gPlatformParameters;
-
+extern GPUSelection gGpuSelection;
 // WindowsWindow.cpp
 extern IApp*        pWindowAppRef;
 extern WindowDesc*  gWindow;
@@ -288,28 +286,16 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.6f, pSettings->mHeight * 0.01f);
     uiCreateComponent("GPU Switching", &uiDesc, &pGPUSwitchingComponent);
 
-    static const char* pApiNames[] = {
-#if defined(DIRECT3D12)
-        "D3D12",
-#endif
-#if defined(VULKAN)
-        "Vulkan",
-#endif
-#if defined(DIRECT3D11)
-        "D3D11",
-#endif
-    };
-
-    static const char* gpuNames[] = { gPlatformParameters.ppAvailableGpuNames[0], gPlatformParameters.ppAvailableGpuNames[1],
-                                      gPlatformParameters.ppAvailableGpuNames[2], gPlatformParameters.ppAvailableGpuNames[3] };
+    static const char* gpuNames[] = { gGpuSelection.ppAvailableGpuNames[0], gGpuSelection.ppAvailableGpuNames[1],
+                                      gGpuSelection.ppAvailableGpuNames[2], gGpuSelection.ppAvailableGpuNames[3] };
 
     DropdownWidget selectGraphicCardUIWidget = {};
-    selectGraphicCardUIWidget.pData = &gPlatformParameters.mSelectedGpuIndex;
+    selectGraphicCardUIWidget.pData = &gGpuSelection.mSelectedGpuIndex;
     selectGraphicCardUIWidget.pNames = gpuNames;
-    selectGraphicCardUIWidget.mCount = gPlatformParameters.mAvailableGpuCount;
+    selectGraphicCardUIWidget.mCount = gGpuSelection.mAvailableGpuCount;
 
     pSelectGraphicCardWidget =
-        uiCreateComponentWidget(pGPUSwitchingComponent, "Select Graphic Card", &selectGraphicCardUIWidget, WIDGET_TYPE_DROPDOWN);
+        uiCreateComponentWidget(pGPUSwitchingComponent, "Select Graphics Card", &selectGraphicCardUIWidget, WIDGET_TYPE_DROPDOWN);
     pSelectGraphicCardWidget->pOnEdited = [](void* pUserData)
     {
         UNREF_PARAM(pUserData);
@@ -601,8 +587,8 @@ int WindowsMain(int argc, char** argv, IApp* app)
 
             if (gResetDescriptor.mType & RESET_TYPE_GRAPHIC_CARD_SWITCH)
             {
-                ASSERT(gPlatformParameters.mSelectedGpuIndex < gPlatformParameters.mAvailableGpuCount);
-                gPlatformParameters.mPreferedGpuId = gPlatformParameters.pAvailableGpuIds[gPlatformParameters.mSelectedGpuIndex];
+                ASSERT(gGpuSelection.mSelectedGpuIndex < gGpuSelection.mAvailableGpuCount);
+                gGpuSelection.mPreferedGpuId = gGpuSelection.pAvailableGpuIds[gGpuSelection.mSelectedGpuIndex];
             }
 
             gReloadDescriptor.mType = RELOAD_TYPE_ALL;

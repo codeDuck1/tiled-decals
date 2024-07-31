@@ -65,8 +65,8 @@ struct AccelerationStructure
     VkAccelerationStructureTypeKHR       mType;
 };
 
-DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
-DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
+void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
+void removeBuffer(Renderer* pRenderer, Buffer* pBuffer);
 
 extern VkDeviceMemory get_vk_device_memory(Renderer* pRenderer, Buffer* pBuffer);
 extern VkDeviceSize   get_vk_device_memory_offset(Renderer* pRenderer, Buffer* pBuffer);
@@ -133,7 +133,7 @@ VkGeometryInstanceFlagsKHR util_to_vk_instance_flags(AccelerationStructureInstan
     return ret;
 }
 
-bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
+bool addRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
     ASSERT(pRenderer);
     ASSERT(ppRaytracing);

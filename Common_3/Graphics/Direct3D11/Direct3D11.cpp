@@ -39,7 +39,6 @@
 #include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 #include "../../Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"
 
-#include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../Interfaces/IGraphics.h"
 
@@ -733,14 +732,14 @@ static void add_dsv(Renderer* pRenderer, ID3D11Resource* pResource, DXGI_FORMAT 
 // Functions not exposed in IRenderer but still need to be exported in dll
 /************************************************************************/
 // clang-format off
-DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
-DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
-DECLARE_RENDERER_FUNCTION(void, mapBuffer, Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
-DECLARE_RENDERER_FUNCTION(void, unmapBuffer, Renderer* pRenderer, Buffer* pBuffer)
-DECLARE_RENDERER_FUNCTION(void, cmdUpdateBuffer, Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size)
-DECLARE_RENDERER_FUNCTION(void, cmdUpdateSubresource, Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const struct SubresourceDataDesc* pSubresourceDesc)
-DECLARE_RENDERER_FUNCTION(void, addTexture, Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture)
-DECLARE_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Texture* pTexture)
+void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
+void removeBuffer(Renderer* pRenderer, Buffer* pBuffer);
+void mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange);
+void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer);
+void cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size);
+void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const struct SubresourceDataDesc* pSubresourceDesc);
+void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture);
+void removeTexture(Renderer* pRenderer, Texture* pTexture);
 
 static void SetResourceName(ID3D11DeviceChild* pResource, const char* pName);
 
@@ -1315,12 +1314,6 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
 
                     ++gpuCount;
                     SAFE_RELEASE(device);
-
-                    // Default GPU is the first GPU received in EnumAdapters
-                    if (pDesc->mDx11.mUseDefaultGpu)
-                    {
-                        break;
-                    }
                 }
             }
         }
@@ -1345,6 +1338,7 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
         gpu->mSettings.mUploadBufferTextureRowAlignment = 1;
         gpu->mSettings.mMultiDrawIndirect = false;      // no such thing
         gpu->mSettings.mMultiDrawIndirectCount = false; // no such thing
+        gpu->mSettings.mPrimitiveIdPsSupported = true;
         gpu->mSettings.mMaxVertexInputBindings = 32U;
         gpu->mSettings.mMaxBoundTextures = 128;
         gpu->mSettings.mRootConstant = false;
@@ -1447,7 +1441,6 @@ void initRenderer(const char* appName, const RendererDesc* settings, Renderer** 
     {
         RendererContextDesc contextDesc = {};
         contextDesc.mEnableGpuBasedValidation = settings->mEnableGpuBasedValidation;
-        contextDesc.mD3D11Supported = settings->mD3D11Supported;
         COMPILE_ASSERT(sizeof(contextDesc.mDx11) == sizeof(settings->mDx11));
         memcpy(&contextDesc.mDx11, &settings->mDx11, sizeof(settings->mDx11));
         initRendererContext(appName, &contextDesc, &pRenderer->pContext);
@@ -4479,7 +4472,7 @@ void getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryInde
 /************************************************************************/
 // Memory Stats Implementation
 /************************************************************************/
-void calculateMemoryStats(Renderer* pRenderer, char** stats)
+void addMemoryStats(Renderer* pRenderer, char** stats)
 {
     UNREF_PARAM(pRenderer);
     UNREF_PARAM(stats);
@@ -4492,7 +4485,7 @@ void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* tota
     UNREF_PARAM(totalAllocatedBytes);
 }
 
-void freeMemoryStats(Renderer* pRenderer, char* stats)
+void removeMemoryStats(Renderer* pRenderer, char* stats)
 {
     UNREF_PARAM(pRenderer);
     UNREF_PARAM(stats);
