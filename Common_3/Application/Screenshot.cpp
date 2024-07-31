@@ -48,10 +48,9 @@
 #define STBIW_ASSERT  ASSERT
 #include "../Utilities/ThirdParty/OpenSource/Nothings/stb_image_write.h"
 
-static Cmd*               gCmd = 0;
-static CmdPool*           pCmdPool = 0;
-static Renderer*          pRendererRef = 0;
-extern PlatformParameters gPlatformParameters;
+static Cmd*      gCmd = 0;
+static CmdPool*  pCmdPool = 0;
+static Renderer* pRendererRef = 0;
 
 bool gCaptureFlag = false;
 char gScreenshotName[FS_MAX_PATH] = "";
@@ -99,8 +98,8 @@ void mapRenderTarget(Renderer* pRenderer, Queue* pQueue, Cmd* pCmd, RenderTarget
     ASSERT(pRenderer);
 
 #if defined(VULKAN)
-    DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
-    DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
+    void addBuffer(Renderer * pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
+    void removeBuffer(Renderer * pRenderer, Buffer * pBuffer);
 
     // Add a staging buffer.
     uint16_t   formatByteWidth = (uint16_t)TinyImageFormat_BitSizeOfBlock(pRenderTarget->mFormat) / 8;
@@ -205,8 +204,8 @@ void mapRenderTarget(Renderer* pRenderer, Queue* pQueue, Cmd* pCmd, RenderTarget
     pNewTexture->Release();
 #endif
 #if defined(DIRECT3D12)
-    DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
-    DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
+    void addBuffer(Renderer * pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
+    void removeBuffer(Renderer * pRenderer, Buffer * pBuffer);
 
     // Calculate the size of buffer required for copying the src texture.
     D3D12_RESOURCE_DESC                resourceDesc = pRenderTarget->pTexture->mDx.pResource->GetDesc();
@@ -279,10 +278,10 @@ void mapRenderTarget(Renderer* pRenderer, Queue* pQueue, Cmd* pCmd, RenderTarget
     removeBuffer(pRenderer, buffer);
 #endif
 #if defined(METAL)
-    DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
-    DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
-    DECLARE_RENDERER_FUNCTION(void, mapBuffer, Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
-    DECLARE_RENDERER_FUNCTION(void, unmapBuffer, Renderer* pRenderer, Buffer* pBuffer)
+    void addBuffer(Renderer * pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
+    void removeBuffer(Renderer * pRenderer, Buffer * pBuffer);
+    void mapBuffer(Renderer * pRenderer, Buffer * pBuffer, ReadRange * pRange);
+    void unmapBuffer(Renderer * pRenderer, Buffer * pBuffer);
 
     // Add a staging buffer.
     uint16_t   formatByteWidth = TinyImageFormat_BitSizeOfBlock(pRenderTarget->mFormat) / 8;

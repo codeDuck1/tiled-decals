@@ -743,7 +743,7 @@ void OnVkDeviceLost(Renderer* pRenderer)
     ASSERT(pRenderer);
     ASSERT(pRenderer->mVk.pDevice);
 
-    if (!pRenderer->pGpu->mVk.mDeviceFaultSupported)
+    if (!pRenderer->pGpu->mSettings.mDeviceFaultSupported)
     {
         return;
     }
@@ -819,20 +819,17 @@ VkSampleCountFlagBits util_to_vk_sample_count(SampleCount sampleCount);
 VkColorSpaceKHR util_to_vk_colorspace(ColorSpace colorSpace);
 ColorSpace      util_from_vk_colorspace(VkColorSpaceKHR colorSpace);
 
-DECLARE_RENDERER_FUNCTION(void, getBufferSizeAlign, Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
-DECLARE_RENDERER_FUNCTION(void, getTextureSizeAlign, Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
-DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
-DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
-DECLARE_RENDERER_FUNCTION(void, mapBuffer, Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
-DECLARE_RENDERER_FUNCTION(void, unmapBuffer, Renderer* pRenderer, Buffer* pBuffer)
-DECLARE_RENDERER_FUNCTION(void, cmdUpdateBuffer, Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset,
-                          uint64_t size)
-DECLARE_RENDERER_FUNCTION(void, cmdUpdateSubresource, Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer,
-                          const struct SubresourceDataDesc* pSubresourceDesc)
-DECLARE_RENDERER_FUNCTION(void, cmdCopySubresource, Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture,
-                          const struct SubresourceDataDesc* pSubresourceDesc)
-DECLARE_RENDERER_FUNCTION(void, addTexture, Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture)
-DECLARE_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Texture* pTexture)
+void        getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
+void        getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
+void        addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
+void        removeBuffer(Renderer* pRenderer, Buffer* pBuffer);
+void        mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange);
+void        unmapBuffer(Renderer* pRenderer, Buffer* pBuffer);
+void        cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size);
+void        cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const struct SubresourceDataDesc* pSubresourceDesc);
+void        cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const struct SubresourceDataDesc* pSubresourceDesc);
+void        addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture);
+void        removeTexture(Renderer* pRenderer, Texture* pTexture);
 /************************************************************************/
 // Descriptor Pool Functions
 /************************************************************************/
@@ -1627,7 +1624,7 @@ static inline VkPipelineRasterizationStateCreateInfo util_to_rasterizer_desc(Ren
     rs.depthClampEnable = pDesc->mDepthClampEnable ? VK_TRUE : VK_FALSE;
     rs.rasterizerDiscardEnable = VK_FALSE;
     rs.polygonMode = gVkFillModeTranslator[pDesc->mFillMode];
-    if (!pRenderer->pGpu->mVk.mFillModeNonSolid && VK_POLYGON_MODE_FILL != rs.polygonMode)
+    if (!pRenderer->pGpu->mSettings.mFillModeNonSolid && VK_POLYGON_MODE_FILL != rs.polygonMode)
     {
         LOGF(eWARNING,
              "VkPolygonMode %i not supported on this device. VK_POLYGON_MODE_FILL is the only supported polygon mode. Falling back to that",
@@ -2627,7 +2624,7 @@ void util_calculate_device_indices(Renderer* pRenderer, uint32_t nodeIndex, uint
         pIndices[pSharedNodeIndices[i]] = nodeIndex;
 }
 
-static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* pContext, GpuInfo* pGpu)
+static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pContext, GpuInfo* pGpu)
 {
     ASSERT(VK_NULL_HANDLE != pContext->mVk.pInstance);
 
@@ -2692,72 +2689,72 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
                     if (strcmp(wantedDeviceExtensions[k], properties[j].extensionName) == 0)
                     {
                         if (strcmp(wantedDeviceExtensions[k], VK_AMD_BUFFER_MARKER_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mAMDBufferMarkerExtension = true;
+                            pGpu->mSettings.mAMDBufferMarkerExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mAMDDeviceCoherentMemoryExtension = true;
+                            pGpu->mSettings.mAMDDeviceCoherentMemoryExtension = true;
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
                         if (strcmp(wantedDeviceExtensions[k], VK_EXT_DEVICE_MEMORY_REPORT_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mDeviceMemoryReportExtension = gEnableDeviceMemoryTracking;
+                            pGpu->mSettings.mDeviceMemoryReportExtension = gEnableDeviceMemoryTracking;
 #endif
                         if (strcmp(wantedDeviceExtensions[k], VK_EXT_ASTC_DECODE_MODE_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mASTCDecodeModeExtension = true;
+                            pGpu->mSettings.mASTCDecodeModeExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_EXT_DEBUG_MARKER_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mDebugMarkerExtension = true;
+                            pGpu->mSettings.mDebugMarkerExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_DEDICATED_ALLOCATION_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mDedicatedAllocationExtension = true;
+                            pGpu->mSettings.mDedicatedAllocationExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_GET_MEMORY_REQUIREMENTS_2_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mMemoryReq2Extension = true;
+                            pGpu->mSettings.mMemoryReq2Extension = true;
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mExternalMemoryExtension = true;
+                            pGpu->mSettings.mExternalMemoryExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mExternalMemoryWin32Extension = true;
+                            pGpu->mSettings.mExternalMemoryWin32Extension = true;
 #endif
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mDrawIndirectCountExtension = true;
+                            pGpu->mSettings.mDrawIndirectCountExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_AMD_DRAW_INDIRECT_COUNT_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mAMDDrawIndirectCountExtension = true;
+                            pGpu->mSettings.mAMDDrawIndirectCountExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_AMD_GCN_SHADER_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mAMDGCNShaderExtension = true;
+                            pGpu->mSettings.mAMDGCNShaderExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_AMD_SHADER_INFO_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mAMDShaderInfoExtension = true;
+                            pGpu->mSettings.mAMDShaderInfoExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_EXT_DESCRIPTOR_INDEXING_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mDescriptorIndexingExtension = true;
+                            pGpu->mSettings.mDescriptorIndexingExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mBufferDeviceAddressExtension = true;
+                            pGpu->mSettings.mBufferDeviceAddressExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mShaderFloatControlsExtension = true;
+                            pGpu->mSettings.mShaderFloatControlsExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mDeferredHostOperationsExtension = true;
+                            pGpu->mSettings.mDeferredHostOperationsExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mAccelerationStructureExtension = true;
+                            pGpu->mSettings.mAccelerationStructureExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_SPIRV_1_4_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mSpirv14Extension = true;
+                            pGpu->mSettings.mSpirv14Extension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mShaderAtomicInt64Extension = true;
+                            pGpu->mSettings.mShaderAtomicInt64Extension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mRayTracingPipelineExtension = true;
+                            pGpu->mSettings.mRayTracingPipelineExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_RAY_QUERY_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mRayQueryExtension = true;
+                            pGpu->mSettings.mRayQueryExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_SAMPLER_YCBCR_CONVERSION_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mYCbCrExtension = true;
+                            pGpu->mSettings.mYCbCrExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mFragmentShaderInterlockExtension = true;
+                            pGpu->mSettings.mFragmentShaderInterlockExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mDynamicRenderingExtension = true;
+                            pGpu->mSettings.mDynamicRenderingExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_EXT_SAMPLE_LOCATIONS_EXTENSION_NAME) == 0)
                             pGpu->mSettings.mSoftwareVRSSupported = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_EXT_DEVICE_FAULT_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mDeviceFaultExtension = true;
+                            pGpu->mSettings.mDeviceFaultExtension = true;
 #if defined(QUEST_VR)
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_MULTIVIEW_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mMultiviewExtension = true;
+                            pGpu->mSettings.mMultiviewExtension = true;
 #endif
 #if defined(ENABLE_NSIGHT_AFTERMATH)
                         if (strcmp(wantedDeviceExtensions[k], VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mNVDeviceDiagnosticsCheckpointExtension = true;
+                            pGpu->mSettings.mNVDeviceDiagnosticsCheckpointExtension = true;
                         if (strcmp(wantedDeviceExtensions[k], VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME) == 0)
-                            pGpu->mVk.mNVDeviceDiagnosticsConfigExtension = true;
+                            pGpu->mSettings.mNVDeviceDiagnosticsConfigExtension = true;
 #endif
                         break;
                     }
@@ -2783,27 +2780,27 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT fragmentShaderInterlockFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT
     };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mFragmentShaderInterlockExtension, fragmentShaderInterlockFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mFragmentShaderInterlockExtension, fragmentShaderInterlockFeatures);
     VkPhysicalDeviceDescriptorIndexingFeaturesEXT descriptorIndexingFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES_EXT
     };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mDescriptorIndexingExtension, descriptorIndexingFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mDescriptorIndexingExtension, descriptorIndexingFeatures);
     VkPhysicalDeviceSamplerYcbcrConversionFeatures ycbcrFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mYCbCrExtension, ycbcrFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mYCbCrExtension, ycbcrFeatures);
 #if defined(QUEST_VR)
     VkPhysicalDeviceMultiviewFeatures multiviewFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mMultiviewExtension, multiviewFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mMultiviewExtension, multiviewFeatures);
 #endif
 
     VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR
     };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mDynamicRenderingExtension, dynamicRenderingFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mDynamicRenderingExtension, dynamicRenderingFeatures);
 
     VkPhysicalDeviceShaderAtomicInt64Features shaderAtomicInt64Features = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES_KHR
     };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mShaderAtomicInt64Extension, shaderAtomicInt64Features);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mShaderAtomicInt64Extension, shaderAtomicInt64Features);
 
     VkPhysicalDeviceBufferDeviceAddressFeatures bufferDeviceAddressFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES
@@ -2815,21 +2812,21 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR
     };
     VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mBufferDeviceAddressExtension, bufferDeviceAddressFeatures);
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mRayTracingPipelineExtension, rayTracingPipelineFeatures);
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mAccelerationStructureExtension, accelerationStructureFeatures);
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mRayQueryExtension, rayQueryFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mBufferDeviceAddressExtension, bufferDeviceAddressFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mRayTracingPipelineExtension, rayTracingPipelineFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mAccelerationStructureExtension, accelerationStructureFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mRayQueryExtension, rayQueryFeatures);
 
     VkPhysicalDeviceFaultFeaturesEXT deviceFaultFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceFaultExtension, deviceFaultFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mDeviceFaultExtension, deviceFaultFeatures);
 
     VkPhysicalDeviceDeviceMemoryReportFeaturesEXT memoryReportFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEVICE_MEMORY_REPORT_FEATURES_EXT
     };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceMemoryReportExtension, memoryReportFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mDeviceMemoryReportExtension, memoryReportFeatures);
 
     VkPhysicalDeviceCoherentMemoryFeaturesAMD deviceCoherentFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COHERENT_MEMORY_FEATURES_AMD };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mAMDDeviceCoherentMemoryExtension, deviceCoherentFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mAMDDeviceCoherentMemoryExtension, deviceCoherentFeatures);
 
     vkGetPhysicalDeviceFeatures2KHR(pGpu->mVk.pGpu, &gpuFeatures2);
 
@@ -2843,12 +2840,12 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     vkGetPhysicalDeviceProperties2KHR(pGpu->mVk.pGpu, &gpuProperties);
 
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
-    gEnableDeviceMemoryTracking &= pGpu->mVk.mDeviceMemoryReportExtension;
+    gEnableDeviceMemoryTracking &= pGpu->mSettings.mDeviceMemoryReportExtension;
 #endif
     pGpu->mSettings.mDynamicRenderingSupported = dynamicRenderingFeatures.dynamicRendering;
 
     const bool bufferDeviceAddressFeature = bufferDeviceAddressFeatures.bufferDeviceAddress;
-    pGpu->mVk.mBufferDeviceAddressSupported = bufferDeviceAddressFeature;
+    pGpu->mSettings.mBufferDeviceAddressSupported = bufferDeviceAddressFeature;
 
     pGpu->mSettings.m64BitAtomicsSupported = shaderAtomicInt64Features.shaderBufferInt64Atomics;
 
@@ -2857,22 +2854,24 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     const bool rayQueryFeature = rayQueryFeatures.rayQuery;
 
     pGpu->mSettings.mRayPipelineSupported = bufferDeviceAddressFeature && rayTracingPipelineFeature &&
-                                            pGpu->mVk.mShaderFloatControlsExtension && pGpu->mVk.mSpirv14Extension &&
-                                            accelerationStructureFeature && pGpu->mVk.mDeferredHostOperationsExtension;
-    pGpu->mSettings.mRayQuerySupported = rayQueryFeature && accelerationStructureFeature && pGpu->mVk.mDeferredHostOperationsExtension;
+                                            pGpu->mSettings.mShaderFloatControlsExtension && pGpu->mSettings.mSpirv14Extension &&
+                                            accelerationStructureFeature && pGpu->mSettings.mDeferredHostOperationsExtension;
+    pGpu->mSettings.mRayQuerySupported =
+        rayQueryFeature && accelerationStructureFeature && pGpu->mSettings.mDeferredHostOperationsExtension;
     pGpu->mSettings.mRaytracingSupported = pGpu->mSettings.mRayPipelineSupported || pGpu->mSettings.mRayQuerySupported;
 
-    pGpu->mVk.mDedicatedAllocationExtension = pGpu->mVk.mDedicatedAllocationExtension && pGpu->mVk.mMemoryReq2Extension;
+    pGpu->mSettings.mDedicatedAllocationExtension = pGpu->mSettings.mDedicatedAllocationExtension && pGpu->mSettings.mMemoryReq2Extension;
 
     const bool deviceFaultSupported = deviceFaultFeatures.deviceFault;
-    pGpu->mVk.mDeviceFaultSupported = deviceFaultSupported;
+    pGpu->mSettings.mDeviceFaultSupported = deviceFaultSupported;
 
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
-    pGpu->mVk.mExternalMemoryExtension = pGpu->mVk.mExternalMemoryExtension && pGpu->mVk.mExternalMemoryWin32Extension;
+    pGpu->mSettings.mExternalMemoryExtension = pGpu->mSettings.mExternalMemoryExtension && pGpu->mSettings.mExternalMemoryWin32Extension;
 #endif
 
 #if defined(ENABLE_NSIGHT_AFTERMATH)
-    pGpu->mVk.mAftermathSupport = pGpu->mVk.mNVDeviceDiagnosticsCheckpointExtension && pGpu->mVk.mNVDeviceDiagnosticsConfigExtension;
+    pGpu->mSettings.mAftermathSupport =
+        pGpu->mSettings.mNVDeviceDiagnosticsCheckpointExtension && pGpu->mSettings.mNVDeviceDiagnosticsConfigExtension;
 #endif
 
     pGpu->mSettings.mUniformBufferAlignment = (uint32_t)gpuProperties.properties.limits.minUniformBufferOffsetAlignment;
@@ -2881,9 +2880,10 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     pGpu->mSettings.mUploadBufferTextureRowAlignment = (uint32_t)gpuProperties.properties.limits.optimalBufferCopyRowPitchAlignment;
     pGpu->mSettings.mMaxVertexInputBindings = gpuProperties.properties.limits.maxVertexInputBindings;
     pGpu->mSettings.mMultiDrawIndirect = gpuFeatures2.features.multiDrawIndirect;
-    pGpu->mSettings.mMultiDrawIndirectCount = pGpu->mVk.mDrawIndirectCountExtension || pGpu->mVk.mAMDDrawIndirectCountExtension;
+    pGpu->mSettings.mMultiDrawIndirectCount = pGpu->mSettings.mDrawIndirectCountExtension || pGpu->mSettings.mAMDDrawIndirectCountExtension;
     pGpu->mSettings.mMaxBoundTextures = gpuProperties.properties.limits.maxPerStageDescriptorSampledImages;
     pGpu->mSettings.mMaxTotalComputeThreads = gpuProperties.properties.limits.maxComputeWorkGroupInvocations;
+    pGpu->mSettings.mPrimitiveIdPsSupported = true;
     COMPILE_ASSERT(sizeof(pGpu->mSettings.mMaxComputeThreads) == sizeof(gpuProperties.properties.limits.maxComputeWorkGroupSize));
     memcpy(pGpu->mSettings.mMaxComputeThreads, gpuProperties.properties.limits.maxComputeWorkGroupSize,
            sizeof(gpuProperties.properties.limits.maxComputeWorkGroupSize));
@@ -2898,7 +2898,7 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     pGpu->mSettings.mHDRSupported = true;
 #endif
     pGpu->mSettings.mGpuMarkers = true;
-    pGpu->mVk.mAMDDeviceCoherentMemorySupported = deviceCoherentFeatures.deviceCoherentMemory;
+    pGpu->mSettings.mAMDDeviceCoherentMemorySupported = deviceCoherentFeatures.deviceCoherentMemory;
     /************************************************************************/
     // To find VRAM in Vulkan, loop through all the heaps and find if the
     // heap has the DEVICE_LOCAL_BIT flag set
@@ -2951,12 +2951,14 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     pGpu->mSettings.mTessellationSupported = gpuFeatures2.features.tessellationShader;
     pGpu->mSettings.mGeometryShaderSupported = gpuFeatures2.features.geometryShader;
     pGpu->mSettings.mSamplerAnisotropySupported = gpuFeatures2.features.samplerAnisotropy;
-    pGpu->mVk.mShaderSampledImageArrayDynamicIndexingSupported = gpuFeatures2.features.shaderSampledImageArrayDynamicIndexing;
-    pGpu->mVk.mFillModeNonSolid = gpuFeatures2.features.fillModeNonSolid;
+    pGpu->mSettings.mShaderSampledImageArrayDynamicIndexingSupported = gpuFeatures2.features.shaderSampledImageArrayDynamicIndexing;
+    pGpu->mSettings.mFillModeNonSolid = gpuFeatures2.features.fillModeNonSolid;
 #if defined(AMDAGS)
     pGpu->mSettings.mAmdAsicFamily = agsGetAsicFamily(gpuProperties.properties.deviceID);
 #endif
-
+#if defined(ANDROID) || defined(NX64)
+    pGpu->mSettings.mUnifiedMemorySupported = true;
+#endif
     // save vendor and model Id as string
     pGpu->mSettings.mGpuVendorPreset.mModelId = gpuProperties.properties.deviceID;
     pGpu->mSettings.mGpuVendorPreset.mVendorId = gpuProperties.properties.vendorID;
@@ -2965,7 +2967,7 @@ static bool QueryGpuSettings(const RendererContextDesc* pDesc, RendererContext* 
     // Disable memory device report on Xclipse GPUs since it can cause crashes
     if (gpuVendorEquals(pGpu->mSettings.mGpuVendorPreset.mVendorId, "samsung"))
     {
-        pGpu->mVk.mDeviceMemoryReportExtension = 0;
+        pGpu->mSettings.mDeviceMemoryReportExtension = 0;
     }
 
     // TODO: Fix once vulkan adds support for revision ID
@@ -3154,7 +3156,7 @@ void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, Vk
     mem_reqs.usage = (VmaMemoryUsage)VMA_MEMORY_USAGE_GPU_ONLY;
 
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
-    if (pRenderer->pGpu->mVk.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_IMPORT_BIT)
+    if (pRenderer->pGpu->mSettings.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_IMPORT_BIT)
     {
         struct ImportHandleInfo
         {
@@ -3176,7 +3178,7 @@ void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, Vk
         // Memory Allocator
         mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
     }
-    else if (pRenderer->pGpu->mVk.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_EXPORT_BIT)
+    else if (pRenderer->pGpu->mSettings.mExternalMemoryExtension && pDesc->mFlags & TEXTURE_CREATION_FLAG_EXPORT_BIT)
     {
         pExtras->mExportMemoryInfo.sType = VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO_KHR;
         pExtras->mExportMemoryInfo.pNext = NULL;
@@ -3514,7 +3516,6 @@ static bool SelectBestGpu(Renderer* pRenderer)
     {
         gpuSettings[i] = pRenderer->pContext->mGpus[i].mSettings;
     }
-
     uint32_t gpuIndex = util_select_best_gpu(gpuSettings, pRenderer->pContext->mGpuCount);
     //  driver rejection rules from gpu.cfg
     bool     driverValid = checkDriverRejectionSettings(&gpuSettings[gpuIndex]);
@@ -3730,26 +3731,26 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT fragmentShaderInterlockFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT
     };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mFragmentShaderInterlockExtension, fragmentShaderInterlockFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mFragmentShaderInterlockExtension, fragmentShaderInterlockFeatures);
     VkPhysicalDeviceDescriptorIndexingFeaturesEXT descriptorIndexingFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES_EXT
     };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mDescriptorIndexingExtension, descriptorIndexingFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mDescriptorIndexingExtension, descriptorIndexingFeatures);
     VkPhysicalDeviceSamplerYcbcrConversionFeatures ycbcrFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mYCbCrExtension, ycbcrFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mYCbCrExtension, ycbcrFeatures);
 #if defined(QUEST_VR)
     VkPhysicalDeviceMultiviewFeatures multiviewFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mMultiviewExtension, multiviewFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mMultiviewExtension, multiviewFeatures);
 #endif
     VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR
     };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mDynamicRenderingExtension, dynamicRenderingFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mDynamicRenderingExtension, dynamicRenderingFeatures);
 
     VkPhysicalDeviceShaderAtomicInt64Features shaderAtomicInt64Features = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES_KHR
     };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mShaderAtomicInt64Extension, shaderAtomicInt64Features);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mShaderAtomicInt64Extension, shaderAtomicInt64Features);
 
     VkPhysicalDeviceBufferDeviceAddressFeatures bufferDeviceAddressFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES
@@ -3762,21 +3763,21 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     };
     VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR };
 
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mBufferDeviceAddressExtension, bufferDeviceAddressFeatures);
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mRayTracingPipelineExtension, rayTracingPipelineFeatures);
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mAccelerationStructureExtension, accelerationStructureFeatures);
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mRayQueryExtension, rayQueryFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mBufferDeviceAddressExtension, bufferDeviceAddressFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mRayTracingPipelineExtension, rayTracingPipelineFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mAccelerationStructureExtension, accelerationStructureFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mRayQueryExtension, rayQueryFeatures);
 
     VkPhysicalDeviceFaultFeaturesEXT deviceFaultFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceFaultExtension, deviceFaultFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mDeviceFaultExtension, deviceFaultFeatures);
 
     VkPhysicalDeviceDeviceMemoryReportFeaturesEXT memoryReportFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEVICE_MEMORY_REPORT_FEATURES_EXT
     };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mDeviceMemoryReportExtension, memoryReportFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mDeviceMemoryReportExtension, memoryReportFeatures);
 
     VkPhysicalDeviceCoherentMemoryFeaturesAMD deviceCoherentFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COHERENT_MEMORY_FEATURES_AMD };
-    ADD_TO_NEXT_CHAIN(pGpu->mVk.mAMDDeviceCoherentMemoryExtension, deviceCoherentFeatures);
+    ADD_TO_NEXT_CHAIN(pGpu->mSettings.mAMDDeviceCoherentMemoryExtension, deviceCoherentFeatures);
 
     vkGetPhysicalDeviceFeatures2KHR(pRenderer->pGpu->mVk.pGpu, &gpuFeatures2);
 
@@ -3888,42 +3889,42 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     }
 #endif
 
-    if (pGpu->mVk.mDedicatedAllocationExtension)
+    if (pGpu->mSettings.mDedicatedAllocationExtension)
     {
         LOGF(LogLevel::eINFO, "Successfully loaded Dedicated Allocation extension");
     }
 
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
-    if (pGpu->mVk.mExternalMemoryExtension)
+    if (pGpu->mSettings.mExternalMemoryExtension)
     {
         LOGF(LogLevel::eINFO, "Successfully loaded External Memory extension");
     }
 #endif
 
-    if (pGpu->mVk.mDrawIndirectCountExtension)
+    if (pGpu->mSettings.mDrawIndirectCountExtension)
     {
         pfnVkCmdDrawIndirectCountKHR = vkCmdDrawIndirectCountKHR;
         pfnVkCmdDrawIndexedIndirectCountKHR = vkCmdDrawIndexedIndirectCountKHR;
         LOGF(LogLevel::eINFO, "Successfully loaded Draw Indirect extension");
     }
-    else if (pGpu->mVk.mAMDDrawIndirectCountExtension)
+    else if (pGpu->mSettings.mAMDDrawIndirectCountExtension)
     {
         pfnVkCmdDrawIndirectCountKHR = vkCmdDrawIndirectCountAMD;
         pfnVkCmdDrawIndexedIndirectCountKHR = vkCmdDrawIndexedIndirectCountAMD;
         LOGF(LogLevel::eINFO, "Successfully loaded AMD Draw Indirect extension");
     }
 
-    if (pGpu->mVk.mAMDGCNShaderExtension)
+    if (pGpu->mSettings.mAMDGCNShaderExtension)
     {
         LOGF(LogLevel::eINFO, "Successfully loaded AMD GCN Shader extension");
     }
 
-    if (pGpu->mVk.mAMDShaderInfoExtension)
+    if (pGpu->mSettings.mAMDShaderInfoExtension)
     {
         LOGF(LogLevel::eINFO, "Successfully loaded AMD Shader Info extension");
     }
 
-    if (pGpu->mVk.mDescriptorIndexingExtension)
+    if (pGpu->mSettings.mDescriptorIndexingExtension)
     {
         LOGF(LogLevel::eINFO, "Successfully loaded Descriptor Indexing extension");
     }
@@ -3948,7 +3949,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
         LOGF(LogLevel::eINFO, "Successfully loaded Dynamic Rendering extension");
     }
 
-    if (pGpu->mVk.mDeviceFaultExtension)
+    if (pGpu->mSettings.mDeviceFaultExtension)
     {
         LOGF(LogLevel::eINFO, "Successfully loaded Device Fault extension");
     }
@@ -4107,7 +4108,7 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
         }
 
         pContext->mGpus[realGpu].mVk.pGpu = gpus[i];
-        QueryGpuSettings(pDesc, pContext, &pContext->mGpus[realGpu]);
+        QueryGpuInfo(pDesc, pContext, &pContext->mGpus[realGpu]);
         vkCapsBuilder(&pContext->mGpus[realGpu]);
         applyGPUConfigurationRules(&pContext->mGpus[i].mSettings, &pContext->mGpus[i].mCapBits);
 
@@ -4212,10 +4213,6 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
 #if defined(SHADER_STATS_AVAILABLE)
             contextDesc.mEnableShaderStats = pDesc->mEnableShaderStats;
 #endif
-            contextDesc.mD3D11Supported = pDesc->mD3D11Supported;
-#if defined(ANDROID)
-            contextDesc.mPreferVulkan = pDesc->mPreferVulkan;
-#endif
             COMPILE_ASSERT(sizeof(contextDesc.mVk) == sizeof(pDesc->mVk));
             memcpy(&contextDesc.mVk, &pDesc->mVk, sizeof(pDesc->mVk));
             initRendererContext(appName, &contextDesc, &pRenderer->pContext);
@@ -4267,17 +4264,17 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
         createInfo.physicalDevice = pRenderer->pGpu->mVk.pGpu;
         createInfo.instance = pRenderer->pContext->mVk.pInstance;
 
-        if (pRenderer->pGpu->mVk.mDedicatedAllocationExtension)
+        if (pRenderer->pGpu->mSettings.mDedicatedAllocationExtension)
         {
             createInfo.flags |= VMA_ALLOCATOR_CREATE_KHR_DEDICATED_ALLOCATION_BIT;
         }
 
-        if (pRenderer->pGpu->mVk.mBufferDeviceAddressSupported)
+        if (pRenderer->pGpu->mSettings.mBufferDeviceAddressSupported)
         {
             createInfo.flags |= VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
         }
 
-        if (pRenderer->pGpu->mVk.mAMDDeviceCoherentMemorySupported)
+        if (pRenderer->pGpu->mSettings.mAMDDeviceCoherentMemorySupported)
         {
             createInfo.flags |= VMA_ALLOCATOR_CREATE_AMD_DEVICE_COHERENT_MEMORY_BIT;
         }
@@ -4352,7 +4349,7 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
     VkPhysicalDeviceFeatures2KHR gpuFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2_KHR };
     vkGetPhysicalDeviceFeatures2KHR(pRenderer->pGpu->mVk.pGpu, &gpuFeatures);
 
-    if (pRenderer->pGpu->mVk.mShaderSampledImageArrayDynamicIndexingSupported)
+    if (pRenderer->pGpu->mSettings.mShaderSampledImageArrayDynamicIndexingSupported)
     {
         LOGF(LogLevel::eINFO, "GPU supports texture array dynamic indexing");
     }
@@ -5268,9 +5265,9 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
         vma_mem_reqs.requiredFlags |= VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
     if (pDesc->mFlags & BUFFER_CREATION_FLAG_HOST_COHERENT)
         vma_mem_reqs.requiredFlags |= VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    if (pRenderer->pGpu->mVk.mAMDDeviceCoherentMemorySupported && (pDesc->mFlags & BUFFER_CREATION_FLAG_MARKER))
+    if (pRenderer->pGpu->mSettings.mAMDDeviceCoherentMemorySupported && (pDesc->mFlags & BUFFER_CREATION_FLAG_MARKER))
         vma_mem_reqs.preferredFlags |= VK_MEMORY_PROPERTY_DEVICE_COHERENT_BIT_AMD | VK_MEMORY_PROPERTY_DEVICE_UNCACHED_BIT_AMD;
-    if (!pRenderer->pGpu->mVk.mAMDDeviceCoherentMemorySupported && (pDesc->mFlags & BUFFER_CREATION_FLAG_MARKER))
+    if (!pRenderer->pGpu->mSettings.mAMDDeviceCoherentMemorySupported && (pDesc->mFlags & BUFFER_CREATION_FLAG_MARKER))
         vma_mem_reqs.preferredFlags |= VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
 
 #if defined(ANDROID) || defined(NX64)
@@ -5608,7 +5605,7 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
     // ASTC decode mode extension
     VkImageViewASTCDecodeModeEXT astcDecodeMode = { VK_STRUCTURE_TYPE_IMAGE_VIEW_ASTC_DECODE_MODE_EXT };
     astcDecodeMode.decodeMode = VK_FORMAT_R8G8B8A8_UNORM;
-    if (pRenderer->pGpu->mVk.mASTCDecodeModeExtension && TinyImageFormat_IsCompressedASTC(pDesc->mFormat))
+    if (pRenderer->pGpu->mSettings.mASTCDecodeModeExtension && TinyImageFormat_IsCompressedASTC(pDesc->mFormat))
     {
         srvDesc.pNext = &astcDecodeMode;
     }
@@ -5958,7 +5955,7 @@ void addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSampl
 
         // Check format props
         {
-            ASSERT((uint32_t)pRenderer->pGpu->mVk.mYCbCrExtension);
+            ASSERT((uint32_t)pRenderer->pGpu->mSettings.mYCbCrExtension);
 
             DECLARE_ZERO(VkFormatProperties, format_props);
             vkGetPhysicalDeviceFormatProperties(pRenderer->pGpu->mVk.pGpu, format, &format_props);
@@ -7890,7 +7887,7 @@ void getPipelineCacheData(Renderer* pRenderer, PipelineCache* pPipelineCache, si
 void addPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generateDisassembly, PipelineStats* pOutStats)
 {
     *pOutStats = {};
-    if (!pRenderer->pGpu->mVk.mAMDShaderInfoExtension)
+    if (!pRenderer->pGpu->mSettings.mAMDShaderInfoExtension)
     {
         return;
     }
@@ -7967,7 +7964,7 @@ void addPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generateDis
 
 void removePipelineStats(Renderer* pRenderer, PipelineStats* pStats)
 {
-    if (!pRenderer->pGpu->mVk.mAMDShaderInfoExtension)
+    if (!pRenderer->pGpu->mSettings.mAMDShaderInfoExtension)
     {
         return;
     }
@@ -9698,9 +9695,9 @@ void getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryInde
 /************************************************************************/
 // Memory Stats Implementation
 /************************************************************************/
-void calculateMemoryStats(Renderer* pRenderer, char** stats) { vmaBuildStatsString(pRenderer->mVk.pVmaAllocator, stats, VK_TRUE); }
+void addMemoryStats(Renderer* pRenderer, char** stats) { vmaBuildStatsString(pRenderer->mVk.pVmaAllocator, stats, VK_TRUE); }
 
-void freeMemoryStats(Renderer* pRenderer, char* stats) { vmaFreeStatsString(pRenderer->mVk.pVmaAllocator, stats); }
+void removeMemoryStats(Renderer* pRenderer, char* stats) { vmaFreeStatsString(pRenderer->mVk.pVmaAllocator, stats); }
 
 void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* totalAllocatedBytes)
 {
@@ -9725,7 +9722,7 @@ void cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName
         markerInfo.pLabelName = pName;
         vkCmdBeginDebugUtilsLabelEXT(pCmd->mVk.pCmdBuf, &markerInfo);
     }
-    else if (pCmd->pRenderer->pGpu->mVk.mDebugMarkerExtension)
+    else if (pCmd->pRenderer->pGpu->mSettings.mDebugMarkerExtension)
     {
         VkDebugMarkerMarkerInfoEXT markerInfo = {};
         markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_MARKER_INFO_EXT;
@@ -9744,7 +9741,7 @@ void cmdEndDebugMarker(Cmd* pCmd)
     {
         vkCmdEndDebugUtilsLabelEXT(pCmd->mVk.pCmdBuf);
     }
-    else if (pCmd->pRenderer->pGpu->mVk.mDebugMarkerExtension)
+    else if (pCmd->pRenderer->pGpu->mSettings.mDebugMarkerExtension)
     {
         vkCmdDebugMarkerEndEXT(pCmd->mVk.pCmdBuf);
     }
@@ -9763,7 +9760,7 @@ void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
         markerInfo.pLabelName = pName;
         vkCmdInsertDebugUtilsLabelEXT(pCmd->mVk.pCmdBuf, &markerInfo);
     }
-    else if (pCmd->pRenderer->pGpu->mVk.mDebugMarkerExtension)
+    else if (pCmd->pRenderer->pGpu->mSettings.mDebugMarkerExtension)
     {
         VkDebugMarkerMarkerInfoEXT markerInfo = {};
         markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_MARKER_INFO_EXT;
@@ -9789,7 +9786,7 @@ void cmdWriteMarker(Cmd* pCmd, const MarkerDesc* pDesc)
     ASSERT(pDesc);
     ASSERT(pDesc->pBuffer);
 
-    if (pCmd->pRenderer->pGpu->mVk.mAMDBufferMarkerExtension)
+    if (pCmd->pRenderer->pGpu->mSettings.mAMDBufferMarkerExtension)
     {
         VkPipelineStageFlagBits pipeStage = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
         if (pDesc->mFlags & MARKER_FLAG_WAIT_FOR_WRITE)
@@ -9836,7 +9833,7 @@ static void SetVkObjectName(Renderer* pRenderer, uint64_t handle, VkObjectType t
         nameInfo.pObjectName = pName;
         vkSetDebugUtilsObjectNameEXT(pRenderer->mVk.pDevice, &nameInfo);
     }
-    else if (pRenderer->pGpu->mVk.mDebugMarkerExtension)
+    else if (pRenderer->pGpu->mSettings.mDebugMarkerExtension)
     {
         VkDebugMarkerObjectNameInfoEXT nameInfo = {};
         nameInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_OBJECT_NAME_INFO_EXT;

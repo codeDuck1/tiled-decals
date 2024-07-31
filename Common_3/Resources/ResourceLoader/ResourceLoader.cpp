@@ -92,22 +92,17 @@ enum
     MAPPED_RANGE_FLAG_TEMP_BUFFER = (1 << 1),
 };
 
-DECLARE_RENDERER_FUNCTION(void, getBufferSizeAlign, Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
-DECLARE_RENDERER_FUNCTION(void, getTextureSizeAlign, Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
-DECLARE_RENDERER_FUNCTION(void, addBuffer, Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer)
-DECLARE_RENDERER_FUNCTION(void, removeBuffer, Renderer* pRenderer, Buffer* pBuffer)
-DECLARE_RENDERER_FUNCTION(void, mapBuffer, Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange)
-DECLARE_RENDERER_FUNCTION(void, unmapBuffer, Renderer* pRenderer, Buffer* pBuffer)
-DECLARE_RENDERER_FUNCTION(void, cmdUpdateBuffer, Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset,
-                          uint64_t size)
-DECLARE_RENDERER_FUNCTION(void, cmdUpdateSubresource, Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer,
-                          const struct SubresourceDataDesc* pSubresourceDesc)
-DECLARE_RENDERER_FUNCTION(void, cmdCopySubresource, Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture,
-                          const struct SubresourceDataDesc* pSubresourceDesc)
-DECLARE_RENDERER_FUNCTION(void, addTexture, Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture)
-DECLARE_RENDERER_FUNCTION(void, removeTexture, Renderer* pRenderer, Texture* pTexture)
-
-extern PlatformParameters gPlatformParameters;
+void getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
+void getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
+void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
+void removeBuffer(Renderer* pRenderer, Buffer* pBuffer);
+void mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange);
+void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer);
+void cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size);
+void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const struct SubresourceDataDesc* pSubresourceDesc);
+void cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const struct SubresourceDataDesc* pSubresourceDesc);
+void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture);
+void removeTexture(Renderer* pRenderer, Texture* pTexture);
 
 struct ShaderByteCodeBuffer
 {
@@ -415,17 +410,8 @@ static void materialLoadBinaryShader(Renderer* pRenderer, const MaterialDesc* pM
 // Xbox, Orbis, Prospero, iOS have unified memory
 // so we dont need a command buffer to upload linear data
 // A simple memcpy suffices since the GPU memory is marked as CPU write combine
-#if !defined(GFX_DRIVER_MANAGED_VIDEO_MEMORY) || defined(NX64)
-static bool gUma = true;
-#elif defined(ANDROID)
-#if defined(VULKAN)
-static bool gUma = true;
-#else
+// Will be filled from Graphics Config
 static bool gUma = false;
-#endif
-#else
-static bool gUma = false;
-#endif
 
 bool isUma() { return gUma; }
 
@@ -2201,6 +2187,7 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
         ASSERT(rendererCount == 1 || ppRenderers[i]->mGpuMode == GPU_MODE_UNLINKED);
         // Replicate single renderer in linked mode, for uniform handling of linked and unlinked multi gpu.
         pLoader->ppRenderers[i] = (rendererCount > 1) ? ppRenderers[i] : ppRenderers[0];
+        gUma = ppRenderers[i]->pGpu->mSettings.mUnifiedMemorySupported;
     }
 
     pLoader->mRun = true; //-V601
@@ -3971,8 +3958,8 @@ static bool load_shader_stage_byte_code(Renderer* pRenderer, const char* name, S
 
 #if defined(VULKAN)
         // Needs to match with the way we set the derivatives in FSL scripts (vulkan.py, compilers.py)
-        derivativeHash = (uint64_t)pRenderer->pGpu->mVk.mShaderSampledImageArrayDynamicIndexingSupported |
-                         (uint64_t)pRenderer->pGpu->mVk.mDescriptorIndexingExtension << 1;
+        derivativeHash = (uint64_t)pRenderer->pGpu->mSettings.mShaderSampledImageArrayDynamicIndexingSupported |
+                         (uint64_t)pRenderer->pGpu->mSettings.mDescriptorIndexingExtension << 1;
 #endif
 
         for (uint32_t i = 0; i < header.mDerivativeCount; ++i)

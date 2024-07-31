@@ -11,7 +11,6 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-
     <ProjectReference Include="Libraries\OS\OS.vcxproj">
       <Project>{30dd3d57-0026-48c8-bfd1-6392f319e23a}</Project>
     </ProjectReference>
@@ -124,7 +123,7 @@
       <OutDir>$(OutDir)/Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
       <Compile>true</Compile>
-      <Language>VULKAN DIRECT3D12</Language>
+      <Language>DIRECT3D12</Language>
     </FSLShader>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -187,7 +186,7 @@
       <OutDir>$(OutDir)/Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
       <Compile>true</Compile>
-      <Language>VULKAN DIRECT3D12</Language>
+      <Language>DIRECT3D12</Language>
     </FSLShader>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

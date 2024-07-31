@@ -208,7 +208,7 @@
       </Outputs>
     </CustomBuildStep>
     <FSLShader>
-      <Language>VULKAN DIRECT3D12</Language>
+      <Language>DIRECT3D12</Language>
       <OutDir>$(OutDir)/Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
     </FSLShader>
@@ -278,7 +278,7 @@
       </Outputs>
     </CustomBuildStep>
     <FSLShader>
-      <Language>VULKAN DIRECT3D12</Language>
+      <Language>DIRECT3D12</Language>
       <OutDir>$(OutDir)/Shaders</OutDir>
       <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
     </FSLShader>

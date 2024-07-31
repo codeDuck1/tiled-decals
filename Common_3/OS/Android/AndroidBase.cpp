@@ -88,10 +88,6 @@ uint32_t              gSelectedRefreshRateIndex = 0;
 uint32_t              gSupportedRefreshRatesCount;
 float                 gSupportedRefreshRates[MAX_REFRESH_RATE_COUNT] = {};
 
-// PickRenderingAPI.cpp
-extern PlatformParameters gPlatformParameters;
-extern bool               gGLESUnsupported;
-
 // AndroidWindow.cpp
 extern IApp* pWindowAppRef;
 extern bool  windowReady;
@@ -791,13 +787,6 @@ int AndroidMain(void* param, IApp* app)
             pApp->Exit();
 
             exitBaseSubsystems();
-
-            if (gResetDescriptor.mType & RESET_TYPE_GRAPHIC_CARD_SWITCH)
-            {
-                ASSERT(gPlatformParameters.mSelectedGpuIndex < gPlatformParameters.mAvailableGpuCount);
-                gPlatformParameters.mPreferedGpuId = gPlatformParameters.pAvailableGpuIds[gPlatformParameters.mSelectedGpuIndex];
-            }
-
             pSettings->mInitialized = false;
 
             {
