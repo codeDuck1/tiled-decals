@@ -3090,6 +3090,8 @@ typedef struct CommandSignatureDesc
     uint32_t                    mIndirectArgCount;
     /// Set to true if indirect argument struct should not be aligned to 16 bytes
     bool                        mPacked;
+    /// Set to true if run with async compute
+    bool                        mAsync;
 } CommandSignatureDesc;
 
 typedef struct CommandSignature

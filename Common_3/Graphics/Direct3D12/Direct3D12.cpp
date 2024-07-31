@@ -6897,7 +6897,7 @@ void addIndirectCommandSignature(Renderer* pRenderer, const CommandSignatureDesc
             drawType = INDIRECT_DRAW_INDEX;
             break;
         case INDIRECT_DISPATCH:
-            argumentDescs[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH;
+            hook_fill_dispatch_indirect_argument_desc(&argumentDescs[i], pDesc->mAsync);
             commandStride += sizeof(IndirectDispatchArguments);
             ASSERT(INDIRECT_ARG_INVALID == drawType);
             drawType = INDIRECT_DISPATCH;
@@ -7046,9 +7046,8 @@ void cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
     case D3D12_QUERY_TYPE_OCCLUSION:
     {
 #if defined(XBOX)
-        extern void SetOcclusionQueryControl(Cmd * pCmd, uint32_t sampleCount);
         ASSERT(pCmd->mDx.mSampleCount != 0);
-        SetOcclusionQueryControl(pCmd, pCmd->mDx.mSampleCount);
+        hook_fill_occlusion_query(pCmd, pCmd->mDx.mSampleCount);
 #endif
         const uint32_t index = pQuery->mIndex;
         pCmd->mDx.pCmdList->BeginQuery(pQueryPool->mDx.pQueryHeap, type, index);
@@ -7079,10 +7078,8 @@ void cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
     }
     case D3D12_QUERY_TYPE_OCCLUSION:
     {
-#if defined(XBOX)
-        extern void SetOcclusionQueryControl(Cmd * pCmd, uint32_t sampleCount);
-        SetOcclusionQueryControl(pCmd, 0);
-#endif
+        hook_fill_occlusion_query(pCmd, 0);
+
         index = pQuery->mIndex;
         pCmd->mDx.pCmdList->EndQuery(pQueryPool->mDx.pQueryHeap, type, index);
         break;
