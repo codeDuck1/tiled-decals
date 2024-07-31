@@ -924,7 +924,7 @@ public:
         gDebugCamera.pCameraController = pDebugCameraController;
 
         AddCustomInputBindings();
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         gFrameCount = 0;
 
         return true;
@@ -932,6 +932,7 @@ public:
 
     void Exit()
     {
+        exitScreenshotInterface();
         removeResource(pSkybox);
 
         removeTriangleFilteringBuffers();
@@ -1075,8 +1076,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -1130,8 +1129,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

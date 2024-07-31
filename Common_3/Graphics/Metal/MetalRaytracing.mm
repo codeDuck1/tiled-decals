@@ -75,7 +75,7 @@ struct IOS17_API AccelerationStructure
 };
 
 IOS17_API
-bool addRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
+bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
     ASSERT(pRenderer);
     ASSERT(ppRaytracing);
@@ -90,7 +90,7 @@ bool addRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 }
 
 IOS17_API
-void removeRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
+void exitRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
 {
     ASSERT(pRenderer);
     ASSERT(pRaytracing);

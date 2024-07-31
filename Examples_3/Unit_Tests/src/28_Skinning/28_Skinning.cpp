@@ -650,7 +650,7 @@ public:
 
         // App Actions
         AddCustomInputBindings();
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         gFrameIndex = 0;
         waitForAllResourceLoads();
 
@@ -667,7 +667,7 @@ public:
         gClip.Exit();
         gAnimation.Exit();
         gStickFigureAnimObject.Exit();
-
+        exitScreenshotInterface();
         exitCameraController(pCameraController);
 
         exitProfiler();
@@ -757,8 +757,6 @@ public:
 
         gSkeletonBatcher.Load(&skeletonLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -787,8 +785,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

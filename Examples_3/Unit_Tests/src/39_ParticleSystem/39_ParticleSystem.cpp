@@ -686,7 +686,7 @@ public:
 
         // App Actions
         AddCustomInputBindings();
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         return true;
     }
 
@@ -742,6 +742,7 @@ public:
 
     void Exit()
     {
+        exitScreenshotInterface();
         exitCameraController(pCameraController);
 
         removeTriangleFilteringBuffers();
@@ -963,8 +964,6 @@ public:
         runDesc.pWaitCondition = &gParticlesLoaded;
         luaQueueScriptToRun(&runDesc);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -1003,8 +1002,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

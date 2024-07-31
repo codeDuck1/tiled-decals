@@ -129,7 +129,7 @@ struct RaytracingShaderTable
     uint64_t                    mHitGroupRecordSize;
 };
 
-bool addRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
+bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
     ASSERT(pRenderer);
     ASSERT(ppRaytracing);
@@ -154,7 +154,7 @@ bool addRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
     return true;
 }
 
-void removeRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
+void exitRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
 {
     ASSERT(pRenderer);
     ASSERT(pRaytracing);
@@ -492,14 +492,14 @@ void fillRaytracingDescriptorHandle(AccelerationStructure* pAccelerationStructur
 }
 #else
 
-bool addRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
+bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
     UNREF_PARAM(pRenderer);
     UNREF_PARAM(ppRaytracing);
     return false;
 }
 
-void removeRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
+void exitRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
 {
     UNREF_PARAM(pRenderer);
     UNREF_PARAM(pRaytracing);

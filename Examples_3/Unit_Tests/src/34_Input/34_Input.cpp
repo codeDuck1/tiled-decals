@@ -738,11 +738,13 @@ public:
     x = inputGetCustomBindingEnum(#x);
         DECL_INPUTS(BINDING_ACTION)
 
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         return true;
     }
 
     void Exit()
     {
+        exitScreenshotInterface();
         waitQueueIdle(pGraphicsQueue);
 
         exitUserInterface();
@@ -810,8 +812,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -838,8 +838,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

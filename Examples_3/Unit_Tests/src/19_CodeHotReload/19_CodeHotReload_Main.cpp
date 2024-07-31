@@ -824,7 +824,7 @@ public:
         extern bool gVirtualJoystickEnable;
         gVirtualJoystickEnable = false;
         AddCustomInputBindings();
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         gFrameIndex = 0;
         waitForAllResourceLoads();
 
@@ -833,6 +833,7 @@ public:
 
     void Exit()
     {
+        exitScreenshotInterface();
 #if FORGE_CODE_HOT_RELOAD
         cr_plugin_close(gCrGamePlugin);
 #else
@@ -911,8 +912,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -939,8 +938,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime)

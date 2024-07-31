@@ -5529,7 +5529,7 @@ public:
         waitForAllResourceLoads();
 
         tf_free(meshConstants);
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         gFrameIndex = 0;
 
         return true;
@@ -5654,6 +5654,7 @@ public:
 
     void Exit() override
     {
+        exitScreenshotInterface();
         threadSystemWaitIdle(gThreadSystem);
 
         threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
@@ -5863,8 +5864,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -5905,8 +5904,6 @@ public:
         {
             sShouldExitSDFGeneration = true;
         }
-
-        exitScreenshotInterface();
     }
 
     void UpdateQuadData() { gQuadUniformData.mModelMat = mat4::translation(vec3(-0.5, -0.5, 0.0)) * mat4::scale(vec3(0.25f)); }

@@ -133,7 +133,7 @@ VkGeometryInstanceFlagsKHR util_to_vk_instance_flags(AccelerationStructureInstan
     return ret;
 }
 
-bool addRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
+bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
     ASSERT(pRenderer);
     ASSERT(ppRaytracing);
@@ -161,7 +161,7 @@ bool addRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
     return true;
 }
 
-void removeRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
+void exitRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
 {
     UNREF_PARAM(pRenderer);
     // Do nothing here because in case of Vulkan struct Raytracing contains

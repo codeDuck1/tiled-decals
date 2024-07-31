@@ -539,7 +539,7 @@ public:
         pCameraController->setMotionParameters(cmp);
 
         AddCustomInputBindings();
-
+        initScreenshotInterface(pRenderer, pGraphicsQueue);
         gFrameIndex = 0;
 
         return true;
@@ -547,6 +547,7 @@ public:
 
     void Exit() override
     {
+        exitScreenshotInterface();
         threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
         exitCameraController(pCameraController);
 
@@ -636,8 +637,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
-
         return true;
     }
 
@@ -664,8 +663,6 @@ public:
             removeRootSignatures();
             removeShaders();
         }
-
-        exitScreenshotInterface();
     }
 
     void Update(float deltaTime) override
