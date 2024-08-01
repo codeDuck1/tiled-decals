@@ -49,6 +49,16 @@
 #include <unistd.h>
 #endif
 
+#if defined(_WINDOWS)
+static const char* GetErrorMessage(DWORD err)
+{
+    static __declspec(thread) char errorBuf[1024];
+    FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS | FORMAT_MESSAGE_MAX_WIDTH_MASK, NULL, err,
+                   MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), errorBuf, sizeof(errorBuf), NULL);
+    return errorBuf;
+}
+#endif
+
 int systemRun(const char* command, const char** arguments, size_t argumentCount, const char* stdOutFile)
 {
     UNREF_PARAM(command);
@@ -98,6 +108,14 @@ int systemRun(const char* command, const char** arguments, size_t argumentCount,
                         &processInfo))
     {
         bdestroy(&commandLine);
+        DWORD err = GetLastError();
+        LOGF(eERROR, "Error when creating process: (%d) %s", (int)err, GetErrorMessage(err));
+        LOGF(eERROR, "COMMAND:");
+        LOGF(eERROR, "    %s", command);
+        for (size_t i = 0; i < argumentCount; ++i)
+        {
+            LOGF(eERROR, "    %s", arguments[i]);
+        }
         return -1;
     }
 

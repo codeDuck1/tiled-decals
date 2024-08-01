@@ -588,6 +588,11 @@ void platformStartStopReloadServerOnHost(ReloadServerAction action)
             LOGF(eERROR, "Error %s the ReloadServer process:\n%s\n", actionStr, output);
             tf_free(output);
         }
+        else
+        {
+            LOGF(eERROR, "Failed to auto-start ReloadServer process and the output of `systemRun` was never written to file - this is "
+                         "likely an internal error.");
+        }
     }
     else if (!kill)
     {
