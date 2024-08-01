@@ -4242,24 +4242,11 @@ uint32_t getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHand
 /************************************************************************/
 // Indirect Draw functions
 /************************************************************************/
-void addIndirectCommandSignature(Renderer* pRenderer, const CommandSignatureDesc* pDesc, CommandSignature** ppCommandSignature)
-{
-    UNREF_PARAM(pRenderer);
-    UNREF_PARAM(pDesc);
-    UNREF_PARAM(ppCommandSignature);
-}
-
-void removeIndirectCommandSignature(Renderer* pRenderer, CommandSignature* pCommandSignature)
-{
-    UNREF_PARAM(pRenderer);
-    UNREF_PARAM(pCommandSignature);
-}
-
-void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint maxCommandCount, Buffer* pIndirectBuffer,
-                        uint64_t bufferOffset, Buffer* pCounterBuffer, uint64_t counterBufferOffset)
+void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, uint maxCommandCount, Buffer* pIndirectBuffer, uint64_t bufferOffset,
+                        Buffer* pCounterBuffer, uint64_t counterBufferOffset)
 {
     UNREF_PARAM(pCmd);
-    UNREF_PARAM(pCommandSignature);
+    UNREF_PARAM(type);
     UNREF_PARAM(maxCommandCount);
     UNREF_PARAM(pIndirectBuffer);
     UNREF_PARAM(bufferOffset);

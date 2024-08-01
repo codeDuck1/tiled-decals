@@ -254,7 +254,6 @@ Pipeline*         pPipelineShadowPass[NUM_GEOMETRY_SETS] = { NULL };
 Shader*           pShaderVisibilityBufferPass[NUM_GEOMETRY_SETS] = {};
 Pipeline*         pPipelineVisibilityBufferPass[NUM_GEOMETRY_SETS] = {};
 RootSignature*    pRootSignatureVBPass = NULL;
-CommandSignature* pCmdSignatureVBPass = NULL;
 DescriptorSet*    pDescriptorSetVBPass[2] = { NULL };
 /************************************************************************/
 // VB shade pipeline
@@ -1991,11 +1990,6 @@ public:
         RootSignatureDesc downsampleRootDesc = { pDownsampleShaders, 1 };
         addRootSignature(pRenderer, &downsampleRootDesc, &pRootSignatureDownsampleDepth);
 
-        IndirectArgumentDescriptor indirectArg = {};
-        indirectArg.mType = INDIRECT_DRAW_INDEX;
-        CommandSignatureDesc vbPassDesc = { pRootSignatureVBPass, &indirectArg, 1 };
-        addIndirectCommandSignature(pRenderer, &vbPassDesc, &pCmdSignatureVBPass);
-
         gPresentPushConstantsIndex = getDescriptorIndexFromName(pRootSignaturePresent, "fsqRootConstants");
         gShadowPushConstsIndex = getDescriptorIndexFromName(pRootSignatureVBPass, "ShadowRootConstants");
         gShadowFilteringPushConstsIndex = getDescriptorIndexFromName(pRootSignatureFilterShadows, "RootConstant");
@@ -2013,9 +2007,6 @@ public:
         removeRootSignature(pRenderer, pRootSignatureDownsampleDepth);
         removeRootSignature(pRenderer, pRootSignatureFilterShadows);
         removeRootSignature(pRenderer, pRootSignatureCleanTexture);
-
-        // Remove indirect command signatures
-        removeIndirectCommandSignature(pRenderer, pCmdSignatureVBPass);
     }
 
     void addShaders()
@@ -2654,7 +2645,7 @@ public:
         uint32_t view = cubeIndex == 0 ? VIEW_SHADOW : VIEW_POINT_SHADOW + particleIndex;
         uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(view, geomSets[resourceIndex], 0) * sizeof(uint32_t);
         Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
-        cmdExecuteIndirect(cmd, pCmdSignatureVBPass, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+        cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
     }
 
     /************************************************************************/
@@ -2754,7 +2745,7 @@ public:
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
-            cmdExecuteIndirect(cmd, pCmdSignatureVBPass, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+            cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
         }
         cmdBindRenderTargets(cmd, NULL);
     }

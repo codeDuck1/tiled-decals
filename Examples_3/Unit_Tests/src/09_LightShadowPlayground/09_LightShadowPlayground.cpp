@@ -838,104 +838,103 @@ Pipeline*      pPipelineASMFillIndirection = NULL;
 #if defined(ORBIS) || defined(PROSPERO)
 Shader* pShaderASMFillIndirectionFP16 = NULL;
 #endif
-RootSignature*    pRootSignatureASMFillIndirection = NULL;
-DescriptorSet*    pDescriptorSetASMFillIndirection[3] = { NULL };
+RootSignature* pRootSignatureASMFillIndirection = NULL;
+DescriptorSet* pDescriptorSetASMFillIndirection[3] = { NULL };
 /************************************************************************/
 // ASM fill lod clamp Pack
 /************************************************************************/
 // Reuse pShaderASMFillIndirection since they pretty much has the same shader
-Pipeline*         pPipelineASMFillLodClamp = NULL;
-RootSignature*    pRootSignatureASMFillLodClamp = NULL;
-DescriptorSet*    pDescriptorSetASMFillLodClamp = NULL;
+Pipeline*      pPipelineASMFillLodClamp = NULL;
+RootSignature* pRootSignatureASMFillLodClamp = NULL;
+DescriptorSet* pDescriptorSetASMFillLodClamp = NULL;
 /************************************************************************/
 // ASM Copy DEM Shader Pack
 /************************************************************************/
-Shader*           pShaderASMCopyDEM = NULL;
-Pipeline*         pPipelineASMCopyDEM = NULL;
-RootSignature*    pRootSignatureASMCopyDEM = NULL;
-DescriptorSet*    pDescriptorSetASMCopyDEM[2] = { NULL };
+Shader*        pShaderASMCopyDEM = NULL;
+Pipeline*      pPipelineASMCopyDEM = NULL;
+RootSignature* pRootSignatureASMCopyDEM = NULL;
+DescriptorSet* pDescriptorSetASMCopyDEM[2] = { NULL };
 /************************************************************************/
 // ASM generate DEM Shader Pack
 /************************************************************************/
-Shader*           pShaderASMGenerateDEM = NULL;
-Pipeline*         pPipelineASMDEMAtlasToColor = NULL;
-Pipeline*         pPipelineASMDEMColorToAtlas = NULL;
-RootSignature*    pRootSignatureASMDEMAtlasToColor = NULL;
-DescriptorSet*    pDescriptorSetASMDEMAtlasToColor[2] = { NULL };
-RootSignature*    pRootSignatureASMDEMColorToAtlas = NULL;
-DescriptorSet*    pDescriptorSetASMDEMColorToAtlas[2] = { NULL };
+Shader*        pShaderASMGenerateDEM = NULL;
+Pipeline*      pPipelineASMDEMAtlasToColor = NULL;
+Pipeline*      pPipelineASMDEMColorToAtlas = NULL;
+RootSignature* pRootSignatureASMDEMAtlasToColor = NULL;
+DescriptorSet* pDescriptorSetASMDEMAtlasToColor[2] = { NULL };
+RootSignature* pRootSignatureASMDEMColorToAtlas = NULL;
+DescriptorSet* pDescriptorSetASMDEMColorToAtlas[2] = { NULL };
 /************************************************************************/
 // VB pass pipeline
 /************************************************************************/
-Shader*           pShaderVBBufferPass[gNumGeomSets] = {};
-Pipeline*         pPipelineVBBufferPass[gNumGeomSets] = {};
-RootSignature*    pRootSignatureVBPass = NULL;
-DescriptorSet*    pDescriptorSetVBPass[3] = { NULL };
-CommandSignature* pCmdSignatureVBPass = NULL;
+Shader*        pShaderVBBufferPass[gNumGeomSets] = {};
+Pipeline*      pPipelineVBBufferPass[gNumGeomSets] = {};
+RootSignature* pRootSignatureVBPass = NULL;
+DescriptorSet* pDescriptorSetVBPass[3] = { NULL };
 /************************************************************************/
 // VB shade pipeline
 /************************************************************************/
-Shader*           pShaderVBShade[MSAA_LEVELS_COUNT] = { NULL };
-Pipeline*         pPipelineVBShadeSrgb = NULL;
-RootSignature*    pRootSignatureVBShade = NULL;
-DescriptorSet*    pDescriptorSetVBShade[2] = { NULL };
+Shader*        pShaderVBShade[MSAA_LEVELS_COUNT] = { NULL };
+Pipeline*      pPipelineVBShadeSrgb = NULL;
+RootSignature* pRootSignatureVBShade = NULL;
+DescriptorSet* pDescriptorSetVBShade[2] = { NULL };
 /************************************************************************/
 // SDF draw update volume texture atlas pipeline
 /************************************************************************/
-Shader*           pShaderUpdateSDFVolumeTextureAtlas = NULL;
-Pipeline*         pPipelineUpdateSDFVolumeTextureAtlas = NULL;
-RootSignature*    pRootSignatureUpdateSDFVolumeTextureAtlas = NULL;
-DescriptorSet*    pDescriptorSetUpdateSDFVolumeTextureAtlas[2] = { NULL };
+Shader*        pShaderUpdateSDFVolumeTextureAtlas = NULL;
+Pipeline*      pPipelineUpdateSDFVolumeTextureAtlas = NULL;
+RootSignature* pRootSignatureUpdateSDFVolumeTextureAtlas = NULL;
+DescriptorSet* pDescriptorSetUpdateSDFVolumeTextureAtlas[2] = { NULL };
 /************************************************************************/
 // SDF mesh visualization pipeline
 /************************************************************************/
-Shader*           pShaderSDFMeshVisualization[MSAA_LEVELS_COUNT] = { NULL };
-Pipeline*         pPipelineSDFMeshVisualization = NULL;
-RootSignature*    pRootSignatureSDFMeshVisualization = NULL;
-DescriptorSet*    pDescriptorSetSDFMeshVisualization[2] = { NULL };
+Shader*        pShaderSDFMeshVisualization[MSAA_LEVELS_COUNT] = { NULL };
+Pipeline*      pPipelineSDFMeshVisualization = NULL;
+RootSignature* pRootSignatureSDFMeshVisualization = NULL;
+DescriptorSet* pDescriptorSetSDFMeshVisualization[2] = { NULL };
 /************************************************************************/
 // SDF baked mesh shadow pipeline
 /************************************************************************/
-Shader*           pShaderSDFMeshShadow[MSAA_LEVELS_COUNT] = { NULL };
-Pipeline*         pPipelineSDFMeshShadow = NULL;
-RootSignature*    pRootSignatureSDFMeshShadow = NULL;
-DescriptorSet*    pDescriptorSetSDFMeshShadow[2] = { NULL };
+Shader*        pShaderSDFMeshShadow[MSAA_LEVELS_COUNT] = { NULL };
+Pipeline*      pPipelineSDFMeshShadow = NULL;
+RootSignature* pRootSignatureSDFMeshShadow = NULL;
+DescriptorSet* pDescriptorSetSDFMeshShadow[2] = { NULL };
 /************************************************************************/
 // SDF upsample shadow texture pipeline
 /************************************************************************/
-Shader*           pShaderUpsampleSDFShadow[MSAA_LEVELS_COUNT] = { NULL };
-Pipeline*         pPipelineUpsampleSDFShadow = NULL;
-RootSignature*    pRootSignatureUpsampleSDFShadow = NULL;
-DescriptorSet*    pDescriptorSetUpsampleSDFShadow[2] = { NULL };
+Shader*        pShaderUpsampleSDFShadow[MSAA_LEVELS_COUNT] = { NULL };
+Pipeline*      pPipelineUpsampleSDFShadow = NULL;
+RootSignature* pRootSignatureUpsampleSDFShadow = NULL;
+DescriptorSet* pDescriptorSetUpsampleSDFShadow[2] = { NULL };
 /************************************************************************/
 // Resolve pipeline
 /************************************************************************/
-Shader*           pShaderResolve[MSAA_LEVELS_COUNT] = { NULL };
-Pipeline*         pPipelineResolve = nullptr;
-RootSignature*    pRootSignatureResolve = nullptr;
-DescriptorSet*    pDescriptorSetResolve = { NULL };
+Shader*        pShaderResolve[MSAA_LEVELS_COUNT] = { NULL };
+Pipeline*      pPipelineResolve = nullptr;
+RootSignature* pRootSignatureResolve = nullptr;
+DescriptorSet* pDescriptorSetResolve = { NULL };
 /************************************************************************/
 // Present pipeline
 /************************************************************************/
-Shader*           pShaderPresentPass = NULL;
-Pipeline*         pPipelinePresentPass = NULL;
-RootSignature*    pRootSignaturePresentPass = NULL;
-DescriptorSet*    pDescriptorSetPresentPass = NULL;
+Shader*        pShaderPresentPass = NULL;
+Pipeline*      pPipelinePresentPass = NULL;
+RootSignature* pRootSignaturePresentPass = NULL;
+DescriptorSet* pDescriptorSetPresentPass = NULL;
 /************************************************************************/
 // Samplers
 /************************************************************************/
-Sampler*          pSamplerMiplessSampler = NULL;
-Sampler*          pSamplerTrilinearAniso = NULL;
-Sampler*          pSamplerMiplessNear = NULL;
-Sampler*          pSamplerMiplessLinear = NULL;
-Sampler*          pSamplerComparisonShadow = NULL;
-Sampler*          pSamplerMiplessClampToBorderNear = NULL;
-Sampler*          pSamplerLinearRepeat = NULL;
+Sampler*       pSamplerMiplessSampler = NULL;
+Sampler*       pSamplerTrilinearAniso = NULL;
+Sampler*       pSamplerMiplessNear = NULL;
+Sampler*       pSamplerMiplessLinear = NULL;
+Sampler*       pSamplerComparisonShadow = NULL;
+Sampler*       pSamplerMiplessClampToBorderNear = NULL;
+Sampler*       pSamplerLinearRepeat = NULL;
 /************************************************************************/
 // Constant buffers
 /************************************************************************/
-Buffer*           pBufferMeshTransforms[MESH_COUNT][gDataBufferCount] = { { NULL } };
-Buffer*           pBufferMeshShadowProjectionTransforms[MESH_COUNT][ASM_MAX_TILES_PER_PASS][gDataBufferCount] = { { { NULL } } };
+Buffer*        pBufferMeshTransforms[MESH_COUNT][gDataBufferCount] = { { NULL } };
+Buffer*        pBufferMeshShadowProjectionTransforms[MESH_COUNT][ASM_MAX_TILES_PER_PASS][gDataBufferCount] = { { { NULL } } };
 
 Buffer* pBufferLightUniform[gDataBufferCount] = { NULL };
 Buffer* pBufferESMUniform[gDataBufferCount] = { NULL };
@@ -2975,7 +2974,7 @@ public:
 
         uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW + tileIndex, geomSet, 0) * sizeof(uint32_t);
         Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
-        cmdExecuteIndirect(pCurCmd, pCmdSignatureVBPass, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+        cmdExecuteIndirect(pCurCmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
     }
 
     bool NothingToRender() const { return m_renderBatch.empty(); }
@@ -6184,7 +6183,7 @@ public:
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
-            cmdExecuteIndirect(cmd, pCmdSignatureVBPass, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+            cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
         }
 
         cmdBindRenderTargets(cmd, NULL);
@@ -6595,7 +6594,7 @@ public:
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
-            cmdExecuteIndirect(cmd, pCmdSignatureVBPass, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+            cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
 
             cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
         }
@@ -8398,11 +8397,6 @@ public:
 
         addRootSignature(pRenderer, &SSSRootDesc, &pRootSignatureSSS);
         gSSSRootConstantIndex = getDescriptorIndexFromName(pRootSignatureSSS, "DispatchRootConstants");
-
-        IndirectArgumentDescriptor indirectArg = {};
-        indirectArg.mType = INDIRECT_DRAW_INDEX;
-        CommandSignatureDesc vbPassDesc = { pRootSignatureVBPass, &indirectArg, 1 };
-        addIndirectCommandSignature(pRenderer, &vbPassDesc, &pCmdSignatureVBPass);
     }
 
     void removeRootSignatures()
@@ -8433,7 +8427,6 @@ public:
 
         removeRootSignature(pRenderer, pRootSignatureVBShade);
         removeRootSignature(pRenderer, pRootSignatureSSS);
-        removeIndirectCommandSignature(pRenderer, pCmdSignatureVBPass);
     }
 
     void addShaders()

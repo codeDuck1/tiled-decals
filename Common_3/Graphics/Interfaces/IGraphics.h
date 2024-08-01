@@ -264,16 +264,9 @@ typedef struct IndirectDispatchArguments
 
 typedef enum IndirectArgumentType
 {
-    INDIRECT_ARG_INVALID,
     INDIRECT_DRAW,
     INDIRECT_DRAW_INDEX,
     INDIRECT_DISPATCH,
-    INDIRECT_VERTEX_BUFFER,
-    INDIRECT_INDEX_BUFFER,
-    INDIRECT_CONSTANT,
-    INDIRECT_CONSTANT_BUFFER_VIEW,   // only for dx
-    INDIRECT_SHADER_RESOURCE_VIEW,   // only for dx
-    INDIRECT_UNORDERED_ACCESS_VIEW,  // only for dx
     INDIRECT_COMMAND_BUFFER,         // metal ICB
     INDIRECT_COMMAND_BUFFER_RESET,   // metal ICB reset
     INDIRECT_COMMAND_BUFFER_OPTIMIZE // metal ICB optimization
@@ -3069,40 +3062,6 @@ typedef struct RendererContext
     uint32_t mGpuCount;
 } RendererContext;
 
-// Indirect command structure define
-typedef struct IndirectArgument
-{
-    IndirectArgumentType mType;
-    uint32_t             mOffset;
-} IndirectArgument;
-
-typedef struct IndirectArgumentDescriptor
-{
-    IndirectArgumentType mType;
-    uint32_t             mIndex;
-    uint32_t             mByteSize;
-} IndirectArgumentDescriptor;
-
-typedef struct CommandSignatureDesc
-{
-    RootSignature*              pRootSignature;
-    IndirectArgumentDescriptor* pArgDescs;
-    uint32_t                    mIndirectArgCount;
-    /// Set to true if indirect argument struct should not be aligned to 16 bytes
-    bool                        mPacked;
-    /// Set to true if run with async compute
-    bool                        mAsync;
-} CommandSignatureDesc;
-
-typedef struct CommandSignature
-{
-#if defined(DIRECT3D12)
-    ID3D12CommandSignature* pHandle;
-#endif
-    IndirectArgumentType mDrawType;
-    uint32_t             mStride;
-} CommandSignature;
-
 typedef struct DescriptorSetDesc
 {
     RootSignature*            pRootSignature;
@@ -3279,13 +3238,11 @@ void toggleVSync(Renderer* pRenderer, SwapChain** ppSwapchain);
 //If false is passed or the platform does not support HDR a non HDR format is returned.
 //If true is passed for the hintSrgb parameter, it will return format that is will do gamma correction automatically
 //If false is passed for the hintSrgb parameter the gamma correction should be done as a postprocess step before submitting image to swapchain
-TinyImageFormat getSupportedSwapchainFormat(Renderer *pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace);
+TinyImageFormat getSupportedSwapchainFormat(Renderer* pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace);
 uint32_t getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHandle* hwnd);
 
 //indirect Draw functions
-void addIndirectCommandSignature(Renderer* pRenderer, const CommandSignatureDesc* pDesc, CommandSignature** ppCommandSignature);
-void removeIndirectCommandSignature(Renderer* pRenderer, CommandSignature* pCommandSignature);
-void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, unsigned int maxCommandCount, Buffer* pIndirectBuffer, uint64_t bufferOffset, Buffer* pCounterBuffer, uint64_t counterBufferOffset);
+void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, unsigned int maxCommandCount, Buffer* pIndirectBuffer, uint64_t bufferOffset, Buffer* pCounterBuffer, uint64_t counterBufferOffset);
 
 /************************************************************************/
 // GPU Query Interface

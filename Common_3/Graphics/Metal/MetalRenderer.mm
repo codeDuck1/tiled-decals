@@ -3918,52 +3918,6 @@ void addPipelineCache(Renderer*, const PipelineCacheDesc*, PipelineCache**) {}
 void removePipelineCache(Renderer*, PipelineCache*) {}
 
 void getPipelineCacheData(Renderer*, PipelineCache*, size_t*, void*) {}
-
-void addIndirectCommandSignature(Renderer* pRenderer, const CommandSignatureDesc* pDesc, CommandSignature** ppCommandSignature)
-{
-    ASSERT(pRenderer != nil);
-    ASSERT(pDesc != nil);
-    ASSERT(pDesc->mIndirectArgCount == 1);
-
-    CommandSignature* pCommandSignature =
-        (CommandSignature*)tf_calloc(1, sizeof(CommandSignature) + sizeof(IndirectArgument) * pDesc->mIndirectArgCount);
-    ASSERT(pCommandSignature);
-
-    pCommandSignature->mDrawType = pDesc->pArgDescs[0].mType;
-    switch (pDesc->pArgDescs[0].mType)
-    {
-    case INDIRECT_DRAW:
-        pCommandSignature->mStride += sizeof(IndirectDrawArguments);
-        break;
-    case INDIRECT_DRAW_INDEX:
-        pCommandSignature->mStride += sizeof(IndirectDrawIndexArguments);
-        break;
-    case INDIRECT_DISPATCH:
-        pCommandSignature->mStride += sizeof(IndirectDispatchArguments);
-        break;
-    case INDIRECT_COMMAND_BUFFER:
-    case INDIRECT_COMMAND_BUFFER_RESET:
-    case INDIRECT_COMMAND_BUFFER_OPTIMIZE:
-        pCommandSignature->mStride = 1;
-        break;
-    default:
-        ASSERT(false);
-        break;
-    }
-
-    if (!pDesc->mPacked)
-    {
-        pCommandSignature->mStride = round_up(pCommandSignature->mStride, 16);
-    }
-
-    *ppCommandSignature = pCommandSignature;
-}
-
-void removeIndirectCommandSignature(Renderer* pRenderer, CommandSignature* pCommandSignature)
-{
-    ASSERT(pCommandSignature);
-    SAFE_FREE(pCommandSignature);
-}
 // -------------------------------------------------------------------------------------------------
 // Buffer functions
 // -------------------------------------------------------------------------------------------------
@@ -4734,21 +4688,18 @@ void cmdDispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint32_t
     [pCmd->pComputeEncoder dispatchThreadgroups:threadgroupCount threadsPerThreadgroup:pCmd->pBoundPipeline->mNumThreadsPerGroup];
 }
 
-void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint maxCommandCount, Buffer* pIndirectBuffer,
-                        uint64_t bufferOffset, Buffer* pCounterBuffer, uint64_t counterBufferOffset)
+void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, uint maxCommandCount, Buffer* pIndirectBuffer, uint64_t bufferOffset,
+                        Buffer* pCounterBuffer, uint64_t counterBufferOffset)
 {
     ASSERT(pCmd);
 
     RebindState(pCmd);
 
-    const IndirectArgumentType drawType = pCommandSignature->mDrawType;
-
     if (pCmd->pRenderer->pGpu->mSettings.mIndirectCommandBuffer)
     {
-        ASSERT(pCommandSignature->mStride);
-        uint64_t rangeOffset = bufferOffset / pCommandSignature->mStride;
+        uint64_t rangeOffset = bufferOffset;
 
-        if (drawType == INDIRECT_COMMAND_BUFFER_OPTIMIZE && maxCommandCount)
+        if (type == INDIRECT_COMMAND_BUFFER_OPTIMIZE && maxCommandCount)
         {
             if (!pCmd->pBlitEncoder)
             {
@@ -4762,7 +4713,7 @@ void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint max
                                                     withRange:NSMakeRange(rangeOffset, maxCommandCount)];
             return;
         }
-        else if (drawType == INDIRECT_COMMAND_BUFFER_RESET && maxCommandCount)
+        else if (type == INDIRECT_COMMAND_BUFFER_RESET && maxCommandCount)
         {
             if (!pCmd->pBlitEncoder)
             {
@@ -4775,7 +4726,7 @@ void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint max
                                             withRange:NSMakeRange(rangeOffset, maxCommandCount)];
             return;
         }
-        else if ((pIndirectBuffer->pIndirectCommandBuffer || drawType == INDIRECT_COMMAND_BUFFER) && maxCommandCount)
+        else if ((pIndirectBuffer->pIndirectCommandBuffer || type == INDIRECT_COMMAND_BUFFER) && maxCommandCount)
         {
             [pCmd->pRenderEncoder executeCommandsInBuffer:pIndirectBuffer->pIndirectCommandBuffer
                                                 withRange:NSMakeRange(rangeOffset, maxCommandCount)];
@@ -4783,13 +4734,20 @@ void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint max
         }
     }
 
-    if (drawType == INDIRECT_DRAW)
+    static const uint32_t cmdStrides[3] = {
+        sizeof(IndirectDrawArguments),
+        sizeof(IndirectDrawIndexArguments),
+        sizeof(IndirectDispatchArguments),
+    };
+    const uint32_t stride = cmdStrides[type];
+
+    if (type == INDIRECT_DRAW)
     {
         if (!pCmd->pBoundPipeline->mTessellation)
         {
             for (uint32_t i = 0; i < maxCommandCount; i++)
             {
-                uint64_t indirectBufferOffset = bufferOffset + pCommandSignature->mStride * i;
+                uint64_t indirectBufferOffset = bufferOffset + stride * i;
                 [pCmd->pRenderEncoder drawPrimitives:(MTLPrimitiveType)pCmd->mSelectedPrimitiveType
                                       indirectBuffer:pIndirectBuffer->pBuffer
                                 indirectBufferOffset:indirectBufferOffset];
@@ -4800,7 +4758,7 @@ void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint max
             ASSERT((bool)pCmd->pRenderer->pGpu->mSettings.mTessellationIndirectDrawSupported);
             for (uint32_t i = 0; i < maxCommandCount; i++)
             {
-                uint64_t indirectBufferOffset = bufferOffset + pCommandSignature->mStride * i;
+                uint64_t indirectBufferOffset = bufferOffset + stride * i;
                 [pCmd->pRenderEncoder drawPatches:pCmd->pBoundPipeline->mPatchControlPointCount
                                  patchIndexBuffer:nil
                            patchIndexBufferOffset:0
@@ -4809,7 +4767,7 @@ void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint max
             }
         }
     }
-    else if (drawType == INDIRECT_DRAW_INDEX)
+    else if (type == INDIRECT_DRAW_INDEX)
     {
         if (!pCmd->pBoundPipeline->mTessellation)
         {
@@ -4817,7 +4775,7 @@ void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint max
             {
                 id           indexBuffer = pCmd->mBoundIndexBuffer;
                 MTLIndexType indexType = (MTLIndexType)pCmd->mIndexType;
-                uint64_t     indirectBufferOffset = bufferOffset + pCommandSignature->mStride * i;
+                uint64_t     indirectBufferOffset = bufferOffset + stride * i;
 
                 [pCmd->pRenderEncoder drawIndexedPrimitives:(MTLPrimitiveType)pCmd->mSelectedPrimitiveType
                                                   indexType:indexType
@@ -4833,7 +4791,7 @@ void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint max
             for (uint32_t i = 0; i < maxCommandCount; ++i)
             {
                 id       indexBuffer = pCmd->mBoundIndexBuffer;
-                uint64_t indirectBufferOffset = bufferOffset + pCommandSignature->mStride * i;
+                uint64_t indirectBufferOffset = bufferOffset + stride * i;
                 [pCmd->pRenderEncoder drawPatches:pCmd->pBoundPipeline->mPatchControlPointCount
                                  patchIndexBuffer:indexBuffer
                            patchIndexBufferOffset:0
@@ -4842,7 +4800,7 @@ void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint max
             }
         }
     }
-    else if (drawType == INDIRECT_DISPATCH)
+    else if (type == INDIRECT_DISPATCH)
     {
         // There might have been a barrier inserted since last dispatch call
         // This only applies to dispatch since you can issue barriers inside compute pass but this is not possible inside render pass
@@ -4852,7 +4810,7 @@ void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint max
         for (uint32_t i = 0; i < maxCommandCount; ++i)
         {
             [pCmd->pComputeEncoder dispatchThreadgroupsWithIndirectBuffer:pIndirectBuffer->pBuffer
-                                                     indirectBufferOffset:bufferOffset + pCommandSignature->mStride * i
+                                                     indirectBufferOffset:bufferOffset + stride * i
                                                     threadsPerThreadgroup:pCmd->pBoundPipeline->mNumThreadsPerGroup];
         }
     }

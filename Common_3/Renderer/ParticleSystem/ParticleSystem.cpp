@@ -63,9 +63,8 @@ struct ParticleSystemSettings
     Shader* pParticleSimulateShader = NULL;
     Shader* pResetSortingShader = NULL;
 
-    RootSignature*    pParticleRenderRootSignature = NULL;
-    RootSignature*    pParticleSimulateRootSignature = NULL;
-    CommandSignature* pCmdSignatureRenderParticles = NULL;
+    RootSignature* pParticleRenderRootSignature = NULL;
+    RootSignature* pParticleSimulateRootSignature = NULL;
 
     Pipeline* pParticleRenderPipeline = NULL;
     Pipeline* pParticleSimulatePipeline = NULL;
@@ -219,11 +218,6 @@ bool particleSystemInit(const ParticleSystemInitDesc* pDesc)
         rootDesc.ppStaticSamplers = pStaticSamplers;
         rootDesc.mStaticSamplerCount = 2;
         addRootSignature(gPSSettings.pRenderer, &rootDesc, &gPSSettings.pParticleSimulateRootSignature);
-
-        IndirectArgumentDescriptor indirectArg = {};
-        indirectArg.mType = INDIRECT_DRAW;
-        CommandSignatureDesc cmdSigRender = { gPSSettings.pParticleRenderRootSignature, &indirectArg, 1 };
-        addIndirectCommandSignature(gPSSettings.pRenderer, &cmdSigRender, &gPSSettings.pCmdSignatureRenderParticles);
     }
 
     // pipeline
@@ -345,7 +339,6 @@ void particleSystemExit()
 
     removeRootSignature(gPSSettings.pRenderer, gPSSettings.pParticleRenderRootSignature);
     removeRootSignature(gPSSettings.pRenderer, gPSSettings.pParticleSimulateRootSignature);
-    removeIndirectCommandSignature(gPSSettings.pRenderer, gPSSettings.pCmdSignatureRenderParticles);
 
     removePipeline(gPSSettings.pRenderer, gPSSettings.pParticleRenderPipeline);
     removePipeline(gPSSettings.pRenderer, gPSSettings.pParticleSimulatePipeline);
@@ -427,8 +420,7 @@ void particleSystemCmdRender(Cmd* pCmd, uint32_t frameIndex)
     cmdBindPipeline(pCmd, gPSSettings.pParticleRenderPipeline);
     cmdBindDescriptorSet(pCmd, frameIndex, gPSSettings.pParticleRenderDescriptorSet_PerFrame);
     cmdBindDescriptorSet(pCmd, 0, gPSSettings.pParticleRenderDescriptorSet_None);
-    cmdExecuteIndirect(pCmd, gPSSettings.pCmdSignatureRenderParticles, 1, gPSSettings.pBufferParticleRenderIndirectData[frameIndex], 0,
-                       NULL, 0);
+    cmdExecuteIndirect(pCmd, INDIRECT_DRAW, 1, gPSSettings.pBufferParticleRenderIndirectData[frameIndex], 0, NULL, 0);
     cmdBindRenderTargets(pCmd, NULL);
 
     BufferBarrier barrier = { gPSSettings.pBufferParticleRenderIndirectData[frameIndex],
