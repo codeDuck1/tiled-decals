@@ -46,7 +46,7 @@ float2 gRetinaScale = { 1.0f, 1.0f };
 int    gDeviceWidth;
 int    gDeviceHeight;
 
-MonitorDesc* gMonitors = NULL;
+MonitorDesc gMonitor = {};
 
 //------------------------------------------------------------------------
 // STATIC STRUCTS
@@ -112,8 +112,6 @@ MonitorDesc* gMonitors = NULL;
     // update globals to match newest scale factor.
     gRetinaScale[0] = scaleFactor;
     gRetinaScale[1] = scaleFactor;
-    gDeviceWidth = (int)newSize.width;
-    gDeviceHeight = (int)newSize.height;
     ((CAMetalLayer*)(self.layer)).drawableSize = newSize;
     ((CAMetalLayer*)(self.layer)).contentsScale = scaleFactor;
     self.contentScaleFactor = scaleFactor;
@@ -356,20 +354,42 @@ void captureCursor(WindowDesc* winDesc, bool bEnable)
 // MONITOR AND RESOLUTION HANDLING INTERFACE FUNCTIONS
 //------------------------------------------------------------------------
 
+void addMonitorInfo()
+{
+    strcpy(gMonitor.publicDisplayName, "iOS screen");
+    uint32_t resCount = (uint32_t)((gRetinaScale.x - 0.5f) / 0.25f) + 1;
+    arrsetlen(gMonitor.resolutions, resCount);
+
+    gMonitor.dpi[0] = gRetinaScale.x;
+    gMonitor.dpi[1] = gRetinaScale.y;
+    gMonitor.defaultResolution = { (uint32_t)gDeviceWidth, (uint32_t)gDeviceHeight };
+    gMonitor.physicalSize[0] = ((float)gDeviceWidth / gMonitor.dpi[0]) * 25.4f;
+    gMonitor.physicalSize[1] = ((float)gDeviceHeight / gMonitor.dpi[1]) * 25.4f;
+
+    float currScale = gRetinaScale.x;
+    for (uint32_t i = 0; i < resCount; i++)
+    {
+        gMonitor.resolutions[i] = { (uint32_t)(gDeviceWidth * currScale), (uint32_t)(gDeviceHeight * currScale) };
+        currScale -= 0.25;
+    }
+}
+
+void removeMonitorInfo() { arrfree(gMonitor.resolutions); }
+
 MonitorDesc* getMonitor(uint32_t index)
 {
-    ASSERT(arrlenu(gMonitors) > index);
-    return &gMonitors[index];
+    UNREF_PARAM(index);
+    return &gMonitor;
 }
 
 uint32_t getMonitorCount(void) { return 1; }
 
 uint32_t getActiveMonitorIdx(void) { return 0; }
 
-void getDpiScale(float array[2])
+void getDpiScale(float dpi[2])
 {
-    array[0] = gRetinaScale.x;
-    array[1] = gRetinaScale.y;
+    dpi[0] = gRetinaScale.x;
+    dpi[1] = gRetinaScale.y;
 }
 
 void getMonitorDpiScale(uint32_t monitorIndex, float dpiScale[2])
@@ -380,12 +400,33 @@ void getMonitorDpiScale(uint32_t monitorIndex, float dpiScale[2])
 
 void getRecommendedResolution(RectDesc* rect) { *rect = RectDesc{ 0, 0, gDeviceWidth, gDeviceHeight }; }
 
-void setResolution(const MonitorDesc* pMonitor, const Resolution* pRes)
+void getNativeResolution(Resolution* pRes)
 {
-    // No-op
+    pRes->mWidth = gDeviceWidth;
+    pRes->mHeight = gDeviceHeight;
 }
 
-bool getResolutionSupport(const MonitorDesc* pMonitor, const Resolution* pRes) { return false; }
+void setResolution(const MonitorDesc* pMonitor, const Resolution* pRes)
+{
+    ASSERT(getResolutionSupport(pMonitor, pRes));
+
+    float     scaleFactor = round(((float)pRes->mWidth / (float)gDeviceWidth) / 0.25f) * 0.25f;
+    UIWindow* Window = (UIWindow*)CFBridgingRelease(pWindowAppRef->pWindow->handle.window);
+    [Window setContentScaleFactor:scaleFactor];
+
+    ForgeMTLViewController* controller = (ForgeMTLViewController*)[UIApplication sharedApplication].keyWindow.rootViewController;
+    [(ForgeMTLView*)controller.view resizeDrawable:scaleFactor];
+}
+
+bool getResolutionSupport(const MonitorDesc* pMonitor, const Resolution* pRes)
+{
+    for (uint32_t i = 0; i < arrlen(pMonitor->resolutions); i++)
+    {
+        if (pMonitor->resolutions[i].mWidth == pRes->mWidth && pMonitor->resolutions[i].mHeight == pRes->mHeight)
+            return true;
+    }
+    return false;
+}
 
 //------------------------------------------------------------------------
 // MONITOR AND RESOLUTION HANDLING INTERFACE FUNCTIONS

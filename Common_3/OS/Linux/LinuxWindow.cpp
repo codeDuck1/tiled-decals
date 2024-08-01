@@ -105,7 +105,6 @@ uint32_t     gMonitorCount;
 Atom wmState;
 Atom wmStateHidden;
 Atom wmStateFocused;
-Atom wmStateMaximized;
 
 // LinuxMain.cpp
 
@@ -206,7 +205,7 @@ static RROutput getPrimaryOutput(Display* display, Window rootWindow, XRRScreenR
     return output;
 }
 
-void collectMonitorInfo()
+void addMonitorInfo()
 {
     gMonitorCount = XScreenCount(gDefaultDisplay);
     if (gMonitorCount == 0)
@@ -315,7 +314,7 @@ void collectMonitorInfo()
     }
 }
 
-void destroyMonitorInfo()
+void removeMonitorInfo()
 {
     for (uint32_t i = 0; i < gMonitorCount; ++i)
         arrfree(gMonitors[i].resolutions);
@@ -356,21 +355,10 @@ static void onResize(WindowDesc* wnd, int32_t newSizeX, int32_t newSizeY)
 {
     pWindowAppRef->mSettings.mWidth = newSizeX;
     pWindowAppRef->mSettings.mHeight = newSizeY;
-    pWindowAppRef->mSettings.mFullScreen = wnd->fullScreen;
 
     ReloadDesc reloadDesc;
     reloadDesc.mType = RELOAD_TYPE_RESIZE;
     requestReload(&reloadDesc);
-}
-
-static void onFocusChanged(bool focused)
-{
-    if (pWindowAppRef == nullptr || !pWindowAppRef->mSettings.mInitialized)
-    {
-        return;
-    }
-
-    pWindowAppRef->mSettings.mFocused = focused;
 }
 
 void linuxUnmaximizeWindow(WindowDesc* winDesc)
@@ -384,13 +372,25 @@ void linuxUnmaximizeWindow(WindowDesc* winDesc)
     xev.xclient.window = winDesc->handle.window;
     xev.xclient.message_type = wmState;
     xev.xclient.format = 32;
-    xev.xclient.data.l[0] = _NET_WM_STATE_REMOVE;
+    xev.xclient.data.l[0] = _NET_WM_STATE_TOGGLE;
     xev.xclient.data.l[1] = maxHorz;
     xev.xclient.data.l[2] = maxVert;
+    xev.xconfigure.x = winDesc->mWndX;
+    xev.xconfigure.y = winDesc->mWndY;
+    xev.xconfigure.width = winDesc->mWndW;
+    xev.xconfigure.height = winDesc->mWndH;
 
     XSendEvent(winDesc->handle.display, DefaultRootWindow(winDesc->handle.display), False, SubstructureNotifyMask, &xev);
+}
 
-    winDesc->maximized = false;
+static void onFocusChanged(bool focused)
+{
+    if (pWindowAppRef == nullptr || !pWindowAppRef->mSettings.mInitialized)
+    {
+        return;
+    }
+
+    pWindowAppRef->mSettings.mFocused = focused;
 }
 
 //------------------------------------------------------------------------
@@ -481,16 +481,17 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
     wmState = XInternAtom(winDesc->handle.display, "_NET_WM_STATE", False);
     wmStateHidden = XInternAtom(winDesc->handle.display, "_NET_WM_STATE_HIDDEN", False);
     wmStateFocused = XInternAtom(winDesc->handle.display, "_NET_WM_STATE_FOCUSED", False);
-    wmStateMaximized = XInternAtom(winDesc->handle.display, "_NET_WM_STATE_MAXIMIZED_VERT", False);
 
-    Atom atoms[] = { wmState, wmStateHidden, wmStateFocused, wmStateMaximized, winDesc->handle.xlib_wm_delete_window };
-    XSetWMProtocols(winDesc->handle.display, winDesc->handle.window, atoms, 5);
+    Atom atoms[] = { wmState, wmStateHidden, wmStateFocused, winDesc->handle.xlib_wm_delete_window };
+    XSetWMProtocols(winDesc->handle.display, winDesc->handle.window, atoms, 4);
 
     // Restrict window min size
     XSizeHints* size_hints = XAllocSizeHints();
-    size_hints->flags = PMinSize;
-    size_hints->min_width = 128;
-    size_hints->min_height = 128;
+    size_hints->flags = PMinSize | PMaxSize;
+    size_hints->min_width = winDesc->mWndW;
+    size_hints->min_height = winDesc->mWndH;
+    size_hints->max_width = winDesc->mWndW;
+    size_hints->max_height = winDesc->mWndH;
     XSetWMNormalHints(winDesc->handle.display, winDesc->handle.window, size_hints);
     XFree(size_hints);
 
@@ -548,6 +549,16 @@ void setWindowSize(WindowDesc* winDesc, unsigned width, unsigned height)
     RectDesc& currentRect = winDesc->fullScreen ? winDesc->fullscreenRect : winDesc->windowedRect;
     currentRect.right = currentRect.left + width;
     currentRect.bottom = currentRect.top + height;
+
+    // Restrict window min size
+    XSizeHints* size_hints = XAllocSizeHints();
+    size_hints->flags = PMinSize | PMaxSize;
+    size_hints->min_width = width;
+    size_hints->min_height = height;
+    size_hints->max_width = width;
+    size_hints->max_height = height;
+    XSetWMNormalHints(winDesc->handle.display, winDesc->handle.window, size_hints);
+    XFree(size_hints);
 
     XResizeWindow(winDesc->handle.display, winDesc->handle.window, width, height);
     XFlush(winDesc->handle.display);
@@ -616,8 +627,6 @@ void toggleFullscreen(WindowDesc* winDesc)
 
 void setWindowed(WindowDesc* winDesc, unsigned width, unsigned height)
 {
-    winDesc->maximized = false;
-
     if (winDesc->fullScreen)
     {
         toggleFullscreen(winDesc);
@@ -668,31 +677,9 @@ void hideWindow(WindowDesc* winDesc)
     XUnmapWindow(winDesc->handle.display, winDesc->handle.window);
 }
 
-void maximizeWindow(WindowDesc* winDesc)
-{
-    Atom wmState = XInternAtom(winDesc->handle.display, "_NET_WM_STATE", False);
-    Atom maxHorz = XInternAtom(winDesc->handle.display, "_NET_WM_STATE_MAXIMIZED_HORZ", False);
-    Atom maxVert = XInternAtom(winDesc->handle.display, "_NET_WM_STATE_MAXIMIZED_VERT", False);
-
-    XEvent xev = {};
-    xev.type = ClientMessage;
-    xev.xclient.window = winDesc->handle.window;
-    xev.xclient.message_type = wmState;
-    xev.xclient.format = 32;
-    xev.xclient.data.l[0] = _NET_WM_STATE_ADD;
-    xev.xclient.data.l[1] = maxHorz;
-    xev.xclient.data.l[2] = maxVert;
-
-    XSendEvent(winDesc->handle.display, DefaultRootWindow(winDesc->handle.display), False, SubstructureNotifyMask, &xev);
-
-    winDesc->minimized = false;
-    winDesc->maximized = true;
-}
-
 void minimizeWindow(WindowDesc* winDesc)
 {
     linuxUnmaximizeWindow(winDesc);
-
     /* Get screen number */
     XWindowAttributes attr;
     XGetWindowAttributes(winDesc->handle.display, winDesc->handle.window, &attr);
@@ -815,13 +802,27 @@ void getRecommendedResolution(RectDesc* rect)
 {
     Screen* screen = XDefaultScreenOfDisplay(gDefaultDisplay);
 
+    // Don't break screenshot testing
+#if defined(AUTOMATED_TESTING)
     *rect = { 0, 0, min(1920, (int)(WidthOfScreen(screen) * 0.75)), min(1080, (int)(HeightOfScreen(screen) * 0.75)) };
+#else
+    *rect = { 0, 0, min(1920, (int)(WidthOfScreen(screen))), min(1080, (int)(HeightOfScreen(screen))) };
+#endif
+}
+
+// Temporary implementation until we have resolution management for this platform
+void getNativeResolution(Resolution* res)
+{
+    res->mWidth = gWindow.mWndW;
+    res->mHeight = gWindow.mWndH;
 }
 
 void getRecommendedWindowRect(WindowDesc*, RectDesc* rect) { getRecommendedResolution(rect); }
 
 void setResolution(const MonitorDesc* pMonitor, const Resolution* pRes)
 {
+    if (!getResolutionSupport(pMonitor, pRes))
+        return;
     if (!requireXRandrVersion(1, 2))
         return;
 
@@ -881,6 +882,9 @@ void setResolution(const MonitorDesc* pMonitor, const Resolution* pRes)
     XRRFreeCrtcInfo(crtcInfo);
     XRRFreeOutputInfo(outputInfo);
     XRRFreeScreenResources(screenRes);
+
+    setWindowSize(&gWindow, pRes->mWidth, pRes->mHeight);
+    onResize(&gWindow, pRes->mWidth, pRes->mHeight);
 }
 
 bool getResolutionSupport(const MonitorDesc* pMonitor, const Resolution* pRes)
@@ -981,11 +985,6 @@ bool handleMessages(WindowDesc* winDesc)
                         onFocusChanged(true);
                         break;
                     }
-                    else if (atoms[i] == wmStateMaximized)
-                    {
-                        winDesc->maximized = true;
-                        winDesc->minimized = false;
-                    }
                 }
 
                 XFree(atoms);
@@ -1019,6 +1018,10 @@ bool handleMessages(WindowDesc* winDesc)
             RectDesc rect = { 0 };
             rect = { (int)event.xconfigure.x, (int)event.xconfigure.y, (int)event.xconfigure.width + (int)event.xconfigure.x,
                      (int)event.xconfigure.height + (int)event.xconfigure.y };
+
+            Resolution res = { (uint32_t)(rect.right - rect.left), (uint32_t)(rect.bottom - rect.top) };
+            if (!getResolutionSupport(getMonitor(getActiveMonitorIdx()), &res))
+                break;
 
             if (!winDesc->fullScreen)
             {

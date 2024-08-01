@@ -26,8 +26,8 @@
 #include <android/log.h>
 #include <android/looper.h>
 #include <android/native_activity.h>
-#include <ctime>
-#include <unistd.h>
+
+#include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
 #include "../../Application/Interfaces/IApp.h"
 #include "../../Utilities/Interfaces/ILog.h"
@@ -40,12 +40,31 @@
 // NOTE: We have to define all functions so that their refernces in
 // WindowSystem are properly resolved.
 
-IApp*      pWindowAppRef = NULL;
-WindowDesc gWindow;
+IApp*       pWindowAppRef = NULL;
+WindowDesc  gWindow;
+// Android can only support one screen
+MonitorDesc gMonitor;
+
+// Physical size
+// DPI
 
 bool windowReady = false;
 bool isActive = false;
 bool isLoaded = false;
+
+uint32_t gCommonResolutionVerticalComponents[COMMON_RESOLUTIONS_COUNT] = {
+    4320, // 8K
+    2880, // 5K
+    2160, // 4K
+    1800, // QHD+
+    1440, // 1440p
+    1080, // 1080p
+    900,  // HD+
+    768,  // FWXGA
+    720,  // HD
+    576,  // WSVGA
+    540   // qHD
+};
 
 // AndroidBase.cpp
 extern CustomMessageProcessor sCustomProc;
@@ -58,6 +77,7 @@ struct DisplayMetrics
 {
     uint32_t widthPixels;
     uint32_t heightPixels;
+
     float    density;
     uint32_t densityDpi;
     float    scaledDensity;
@@ -277,16 +297,69 @@ void setMousePositionAbsolute(int32_t x, int32_t y)
 // MONITOR AND RESOLUTION HANDLING INTERFACE FUNCTIONS
 //------------------------------------------------------------------------
 
-MonitorDesc* getMonitor(uint32_t index) { return NULL; }
+void addMonitorInfo()
+{
+    uint32_t supportedResolutionCount = 0;
+    uint32_t additionalResolutionsCount = 0;
+    uint32_t currResIdx = 0;
+    uint32_t firstResIdx = COMMON_RESOLUTIONS_COUNT;
+
+    strcpy(gMonitor.publicDisplayName, "Android screen");
+    gMonitor.dpi[0] = metrics.xdpi;
+    gMonitor.dpi[1] = metrics.ydpi;
+    gMonitor.defaultResolution = { metrics.widthPixels, metrics.heightPixels };
+    gMonitor.physicalSize[0] = ((float)metrics.widthPixels / gMonitor.dpi[0]) * 25.4f;
+    gMonitor.physicalSize[1] = ((float)metrics.heightPixels / gMonitor.dpi[1]) * 25.4f;
+
+    bool  hasNativeResolution = false;
+    bool  hasHalfResolution = false;
+    float aspectRatio = (float)gMonitor.defaultResolution.mWidth / (float)gMonitor.defaultResolution.mHeight;
+
+    for (uint32_t i = 0; i < COMMON_RESOLUTIONS_COUNT; i++)
+    {
+        if (gCommonResolutionVerticalComponents[i] <= gMonitor.defaultResolution.mHeight)
+        {
+            supportedResolutionCount++;
+            firstResIdx = fmin(firstResIdx, i);
+        }
+        if (gCommonResolutionVerticalComponents[i] == gMonitor.defaultResolution.mHeight)
+            hasNativeResolution = true;
+        if (gCommonResolutionVerticalComponents[i] == gMonitor.defaultResolution.mHeight / 2)
+            hasHalfResolution = true;
+    }
+
+    if (!hasNativeResolution)
+        additionalResolutionsCount++;
+    if (!hasHalfResolution)
+        additionalResolutionsCount++;
+
+    // Android doesn't provide a list of supported resolutions. So we generate them depending on the aspect ratio
+    // and the vertical component of the most common ones.
+    arrsetlen(gMonitor.resolutions, supportedResolutionCount + additionalResolutionsCount);
+    if (!hasNativeResolution)
+        gMonitor.resolutions[currResIdx++] = gMonitor.defaultResolution;
+    if (!hasHalfResolution)
+        gMonitor.resolutions[currResIdx++] = { gMonitor.defaultResolution.mWidth / 2, gMonitor.defaultResolution.mHeight / 2 };
+
+    for (uint32_t i = firstResIdx; i < firstResIdx + supportedResolutionCount; i++)
+    {
+        gMonitor.resolutions[currResIdx++] = { (uint32_t)((float)gCommonResolutionVerticalComponents[i] * aspectRatio),
+                                               gCommonResolutionVerticalComponents[i] };
+    }
+}
+
+void removeMonitorInfo() { arrfree(gMonitor.resolutions); }
+
+MonitorDesc* getMonitor(uint32_t index) { return &gMonitor; }
 
 uint32_t getMonitorCount(void) { return 1; }
 
 uint32_t getActiveMonitorIdx() { return 0; }
 
-void getDpiScale(float array[2])
+void getDpiScale(float dpiScale[2])
 {
-    array[0] = metrics.scaledDensity;
-    array[1] = metrics.scaledDensity;
+    dpiScale[0] = metrics.scaledDensity;
+    dpiScale[1] = metrics.scaledDensity;
 }
 
 void getMonitorDpiScale(uint32_t monitorIndex, float dpiScale[2])
@@ -297,14 +370,35 @@ void getMonitorDpiScale(uint32_t monitorIndex, float dpiScale[2])
 
 void getRecommendedResolution(RectDesc* rect) { *rect = { 0, 0, (int32_t)metrics.widthPixels, (int32_t)metrics.heightPixels }; }
 
+void getNativeResolution(Resolution* res)
+{
+    res->mWidth = metrics.widthPixels;
+    res->mHeight = metrics.heightPixels;
+}
+
 void getRecommendedWindowRect(WindowDesc*, RectDesc* rect) { getRecommendedResolution(rect); }
 
 void setResolution(const MonitorDesc* pMonitor, const Resolution* pRes)
 {
-    // No-op
+    ASSERT(getResolutionSupport(pMonitor, pRes));
+
+    pWindowAppRef->mSettings.mWidth = pRes->mWidth;
+    pWindowAppRef->mSettings.mHeight = pRes->mHeight;
+
+    ReloadDesc reload = { RELOAD_TYPE_RESIZE };
+    requestReload(&reload);
 }
 
-bool getResolutionSupport(const MonitorDesc* pMonitor, const Resolution* pRes) { return false; }
+bool getResolutionSupport(const MonitorDesc* pMonitor, const Resolution* pRes)
+{
+    for (uint32_t i = 0; i < arrlen(pMonitor->resolutions); i++)
+    {
+        if (pMonitor->resolutions[i].mWidth == pRes->mWidth && pMonitor->resolutions[i].mHeight == pRes->mHeight)
+            return true;
+    }
+
+    return false;
+}
 
 //------------------------------------------------------------------------
 // ANDROID PLATFORM WINDOW PROCEDURES
@@ -333,10 +427,16 @@ void handle_cmd(android_app* app, int32_t cmd)
         IApp::Settings* pSettings = &pWindowAppRef->mSettings;
         gWindow.windowedRect = { 0, 0, screenWidth, screenHeight };
         gWindow.fullScreen = pSettings->mFullScreen;
-        gWindow.maximized = false;
         gWindow.handle.window = app->window;
+
         pSettings->mWidth = screenWidth;
         pSettings->mHeight = screenHeight;
+
+        metrics.widthPixels = screenWidth;
+        metrics.heightPixels = screenHeight;
+        metrics.widthPixels = screenWidth;
+        metrics.heightPixels = screenHeight;
+
         openWindow(pWindowAppRef->GetName(), &gWindow);
 
         // pApp->pWindow = gWindowDesc;

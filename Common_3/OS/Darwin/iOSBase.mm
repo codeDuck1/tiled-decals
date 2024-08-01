@@ -67,6 +67,9 @@ extern float2 gRetinaScale;
 extern int    gDeviceWidth;
 extern int    gDeviceHeight;
 
+extern void addMonitorInfo();
+extern void removeMonitorInfo();
+
 static ReloadDesc gReloadDescriptor = { RELOAD_TYPE_ALL };
 static bool       gShowPlatformUI = true;
 static bool       gShutdownRequested = false;
@@ -495,7 +498,6 @@ char     benchmarkOutput[1024] = { "\0" };
 
         gCurrentWindow.fullscreenRect = { 0, 0, (int)pSettings->mWidth, (int)pSettings->mHeight };
         gCurrentWindow.fullScreen = pSettings->mFullScreen;
-        gCurrentWindow.maximized = false;
         gCurrentWindow.cursorCaptured = false;
 
         ForgeMTLView* forgeView = (ForgeMTLView*)((__bridge UIWindow*)(gCurrentWindow.handle.window)).rootViewController.view;
@@ -564,6 +566,7 @@ char     benchmarkOutput[1024] = { "\0" };
                 exit(1);
             }
 
+            addMonitorInfo();
             setupPlatformUI();
             pApp->mSettings.mInitialized = true;
 
@@ -715,6 +718,7 @@ char     benchmarkOutput[1024] = { "\0" };
     pApp->Exit();
     pApp->mSettings.mInitialized = false;
 
+    removeMonitorInfo();
     exitBaseSubsystems();
 
     exitLog();
