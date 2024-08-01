@@ -240,8 +240,6 @@ RootSignature* pRootSignature;
 RootSignature* pRootSignatureComp;
 RootSignature* pRayqueryRootSignatureComp;
 
-CommandSignature* pCmdSignatureVBPass = NULL;
-
 DescriptorSet* pDescriptorSetNonFreq;
 DescriptorSet* pDescriptorSetCompNonFreq;
 DescriptorSet* pDescriptorSetCompFreq;
@@ -1668,7 +1666,7 @@ public:
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
-            cmdExecuteIndirect(cmd, pCmdSignatureVBPass, 1, pIndirectBuffer, indirectBufferByteOffset, NULL, 0);
+            cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectBuffer, indirectBufferByteOffset, NULL, 0);
 
             cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
         }
@@ -2294,11 +2292,6 @@ public:
         rootDesc.ppShaders = &pShader[CopyToBackbuffer];
         addRootSignature(pRenderer, &rootDesc, &pRootSignature);
 
-        IndirectArgumentDescriptor indirectArg = {};
-        indirectArg.mType = INDIRECT_DRAW_INDEX;
-        CommandSignatureDesc vbPassDesc = { pRootSignatureVBPass, &indirectArg, 1 };
-        addIndirectCommandSignature(pRenderer, &vbPassDesc, &pCmdSignatureVBPass);
-
         Sampler* compSamplers[] = {
             pSamplerTrilinearAniso,
             pSamplerMiplessLinear,
@@ -2340,9 +2333,9 @@ public:
         removeRootSignature(pRenderer, pRootSignatureTriangleFiltering);
 
         if (gGpuSettings.mRayquerySupported)
+        {
             removeRootSignature(pRenderer, pRayqueryRootSignatureComp);
-
-        removeIndirectCommandSignature(pRenderer, pCmdSignatureVBPass);
+        }
     }
 
     void addShaders()

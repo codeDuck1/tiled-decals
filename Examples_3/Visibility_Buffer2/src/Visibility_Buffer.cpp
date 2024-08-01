@@ -345,52 +345,52 @@ VisibilityBuffer* pVisibilityBuffer = NULL;
 Queue*            pGraphicsQueue = NULL;
 GpuCmdRing        gGraphicsCmdRing = {};
 
-Queue*            pComputeQueue = NULL;
-GpuCmdRing        gComputeCmdRing = {};
+Queue*         pComputeQueue = NULL;
+GpuCmdRing     gComputeCmdRing = {};
 /************************************************************************/
 // Swapchain
 /************************************************************************/
-SwapChain*        pSwapChain = NULL;
-Semaphore*        pImageAcquiredSemaphore = NULL;
-Semaphore*        pPresentSemaphore = NULL;
+SwapChain*     pSwapChain = NULL;
+Semaphore*     pImageAcquiredSemaphore = NULL;
+Semaphore*     pPresentSemaphore = NULL;
 /************************************************************************/
 // Clear buffers pipeline
 /************************************************************************/
-Shader*           pShaderClearBuffers = nullptr;
-Pipeline*         pPipelineClearBuffers = nullptr;
-RootSignature*    pRootSignatureClearBuffers = NULL;
-DescriptorSet*    pDescriptorSetClearBuffers = NULL;
+Shader*        pShaderClearBuffers = nullptr;
+Pipeline*      pPipelineClearBuffers = nullptr;
+RootSignature* pRootSignatureClearBuffers = NULL;
+DescriptorSet* pDescriptorSetClearBuffers = NULL;
 /************************************************************************/
 // Clear VisibilityBuffer pipeline
 /************************************************************************/
-RootSignature*    pRootSignatureClearRenderTarget = NULL;
-Shader*           pShaderClearRenderTarget = NULL;
-Pipeline*         pPipelineClearRenderTarget = NULL;
-DescriptorSet*    pDescriptorSetClearDepthTarget = NULL;
-uint32_t          gClearRenderTargetRootConstantIndex;
+RootSignature* pRootSignatureClearRenderTarget = NULL;
+Shader*        pShaderClearRenderTarget = NULL;
+Pipeline*      pPipelineClearRenderTarget = NULL;
+DescriptorSet* pDescriptorSetClearDepthTarget = NULL;
+uint32_t       gClearRenderTargetRootConstantIndex;
 /************************************************************************/
 // Triangle filtering pipeline
 /************************************************************************/
-Shader*           pShaderTriangleFiltering = nullptr;
-Pipeline*         pPipelineTriangleFiltering = nullptr;
-RootSignature*    pRootSignatureTriangleFiltering = nullptr;
-DescriptorSet*    pDescriptorSetTriangleFiltering[2] = { NULL };
+Shader*        pShaderTriangleFiltering = nullptr;
+Pipeline*      pPipelineTriangleFiltering = nullptr;
+RootSignature* pRootSignatureTriangleFiltering = nullptr;
+DescriptorSet* pDescriptorSetTriangleFiltering[2] = { NULL };
 /************************************************************************/
 // Clear light clusters pipeline
 /************************************************************************/
-Shader*           pShaderClearLightClusters = nullptr;
-Pipeline*         pPipelineClearLightClusters = nullptr;
-RootSignature*    pRootSignatureLightClusters = nullptr;
-DescriptorSet*    pDescriptorSetLightClusters[2] = { NULL };
+Shader*        pShaderClearLightClusters = nullptr;
+Pipeline*      pPipelineClearLightClusters = nullptr;
+RootSignature* pRootSignatureLightClusters = nullptr;
+DescriptorSet* pDescriptorSetLightClusters[2] = { NULL };
 /************************************************************************/
 // Compute light clusters pipeline
 /************************************************************************/
-Shader*           pShaderClusterLights = nullptr;
-Pipeline*         pPipelineClusterLights = nullptr;
+Shader*        pShaderClusterLights = nullptr;
+Pipeline*      pPipelineClusterLights = nullptr;
 /************************************************************************/
 // Shadow pass pipeline
 /************************************************************************/
-DescriptorSet*    pDescriptorSetShadowRasterizationPass[2] = { NULL };
+DescriptorSet* pDescriptorSetShadowRasterizationPass[2] = { NULL };
 /************************************************************************/
 // GPU Driven Visibility Buffer Filling
 /************************************************************************/
@@ -401,34 +401,33 @@ DescriptorSet*    pDescriptorSetShadowRasterizationPass[2] = { NULL };
 /************************************************************************/
 // GPU Driven Visibility Buffer Filling - Depth/Shadow
 /************************************************************************/
-CommandSignature* pCmdSignatureVBPass = nullptr;
 // Small triangles
-RootSignature*    pRootSignatureVisibilityBufferDepthRaster = nullptr;
-uint32_t          gVisibilityBufferDepthRasterRootConstantIndex = 0;
-Shader*           pShaderVisibilityBufferDepthRaster = nullptr;
-Pipeline*         pPipelineVisibilityBufferDepthRaster = nullptr;
-DescriptorSet*    pDescriptorSetVBDepthRaster[2] = { NULL };
+RootSignature* pRootSignatureVisibilityBufferDepthRaster = nullptr;
+uint32_t       gVisibilityBufferDepthRasterRootConstantIndex = 0;
+Shader*        pShaderVisibilityBufferDepthRaster = nullptr;
+Pipeline*      pPipelineVisibilityBufferDepthRaster = nullptr;
+DescriptorSet* pDescriptorSetVBDepthRaster[2] = { NULL };
 /************************************************************************/
 // VB Blit Depth
 /************************************************************************/
-RootSignature*    pRootSignatureBlitDepth = nullptr;
-Shader*           pShaderBlitDepth = nullptr;
-Pipeline*         pPipelineBlitDepth = nullptr;
-DescriptorSet*    pDescriptorSetBlitDepth = nullptr;
-uint32_t          gBlitDepthRootConstantIndex = 0;
+RootSignature* pRootSignatureBlitDepth = nullptr;
+Shader*        pShaderBlitDepth = nullptr;
+Pipeline*      pPipelineBlitDepth = nullptr;
+DescriptorSet* pDescriptorSetBlitDepth = nullptr;
+uint32_t       gBlitDepthRootConstantIndex = 0;
 /************************************************************************/
 // VB shade pipeline
 /************************************************************************/
-Shader*           pShaderVisibilityBufferShade[2] = { nullptr };
-Pipeline*         pPipelineVisibilityBufferShadeSrgb[2] = { nullptr };
-RootSignature*    pRootSignatureVBShade = nullptr;
-DescriptorSet*    pDescriptorSetVBShade[2] = { NULL };
+Shader*        pShaderVisibilityBufferShade[2] = { nullptr };
+Pipeline*      pPipelineVisibilityBufferShadeSrgb[2] = { nullptr };
+RootSignature* pRootSignatureVBShade = nullptr;
+DescriptorSet* pDescriptorSetVBShade[2] = { NULL };
 /************************************************************************/
 // Skybox pipeline
 /************************************************************************/
-Shader*           pShaderSkybox = nullptr;
-Pipeline*         pSkyboxPipeline = nullptr;
-RootSignature*    pRootSingatureSkybox = nullptr;
+Shader*        pShaderSkybox = nullptr;
+Pipeline*      pSkyboxPipeline = nullptr;
+RootSignature* pRootSingatureSkybox = nullptr;
 
 Buffer*        pSkyboxVertexBuffer = NULL;
 Texture*       pSkybox = NULL;
@@ -2405,15 +2404,6 @@ public:
         skyboxRootDesc.ppStaticSamplerNames = &pSkyboxSamplerName;
         skyboxRootDesc.ppStaticSamplers = &pSamplerBilinear;
         addRootSignature(pRenderer, &skyboxRootDesc, &pRootSingatureSkybox);
-
-        // Setup indirect command signatures
-        {
-            IndirectArgumentDescriptor argumentDescs[1] = {};
-            argumentDescs[0].mType = INDIRECT_DISPATCH;
-
-            CommandSignatureDesc commandSignatureDesc = { NULL, argumentDescs, TF_ARRAY_COUNT(argumentDescs), true };
-            addIndirectCommandSignature(pRenderer, &commandSignatureDesc, &pCmdSignatureVBPass);
-        }
     }
 
     void removeRootSignatures()
@@ -2432,9 +2422,6 @@ public:
         removeRootSignature(pRenderer, pRootSignatureVisibilityBufferDepthRaster);
         removeRootSignature(pRenderer, pRootSignatureBlitDepth);
         removeRootSignature(pRenderer, pRootSignatureClearRenderTarget);
-
-        // Remove indirect command signatures
-        removeIndirectCommandSignature(pRenderer, pCmdSignatureVBPass);
     }
 
     void addShaders()

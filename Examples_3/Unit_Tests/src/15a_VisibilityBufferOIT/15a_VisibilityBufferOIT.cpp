@@ -473,35 +473,34 @@ DescriptorSet* pDescriptorSetVBShadowPass[2] = { NULL };
 // VB pass pipeline
 /************************************************************************/
 // Extra one for VRS ALPHA_CUTOUT shader
-Shader*           pShaderVisibilityBufferPass[NUM_GEOMETRY_SETS + 1] = {};
-Pipeline*         pPipelineVisibilityBufferPass[NUM_GEOMETRY_SETS] = {};
-RootSignature*    pRootSignatureVBPass = nullptr;
-CommandSignature* pCmdSignatureVBPass = nullptr;
-DescriptorSet*    pDescriptorSetVBPass[2] = { NULL };
+Shader*        pShaderVisibilityBufferPass[NUM_GEOMETRY_SETS + 1] = {};
+Pipeline*      pPipelineVisibilityBufferPass[NUM_GEOMETRY_SETS] = {};
+RootSignature* pRootSignatureVBPass = nullptr;
+DescriptorSet* pDescriptorSetVBPass[2] = { NULL };
 /************************************************************************/
 // VB shade pipeline
 /************************************************************************/
 // MSAA + VRS + Godray Variants
-const uint32_t    kNumVisBufShaderVariants = 4 * (MSAA_LEVELS_COUNT + 1);
-Shader*           pShaderVisibilityBufferShade[kNumVisBufShaderVariants] = { nullptr };
-Pipeline*         pPipelineVisibilityBufferShadeSrgb[2] = { nullptr };
-RootSignature*    pRootSignatureVBShade = nullptr;
-DescriptorSet*    pDescriptorSetVBShade[2] = { NULL };
+const uint32_t kNumVisBufShaderVariants = 4 * (MSAA_LEVELS_COUNT + 1);
+Shader*        pShaderVisibilityBufferShade[kNumVisBufShaderVariants] = { nullptr };
+Pipeline*      pPipelineVisibilityBufferShadeSrgb[2] = { nullptr };
+RootSignature* pRootSignatureVBShade = nullptr;
+DescriptorSet* pDescriptorSetVBShade[2] = { NULL };
 /************************************************************************/
 // Resolve pipeline
 /************************************************************************/
-Shader*           pShaderResolve[MSAA_LEVELS_COUNT] = { nullptr };
-Pipeline*         pPipelineResolve = nullptr;
-Pipeline*         pPipelineResolvePost = nullptr;
-RootSignature*    pRootSignatureResolve = nullptr;
-DescriptorSet*    pDescriptorSetResolve = { NULL };
+Shader*        pShaderResolve[MSAA_LEVELS_COUNT] = { nullptr };
+Pipeline*      pPipelineResolve = nullptr;
+Pipeline*      pPipelineResolvePost = nullptr;
+RootSignature* pRootSignatureResolve = nullptr;
+DescriptorSet* pDescriptorSetResolve = { NULL };
 /************************************************************************/
 // Skybox pipeline
 /************************************************************************/
-Shader*           pShaderSkyboxTri = nullptr;
-Pipeline*         pPipelineSkyboxTri = nullptr;
-RootSignature*    pRootSignatureSkyboxTri = nullptr;
-DescriptorSet*    pDescriptorSetSkyboxTri = { NULL };
+Shader*        pShaderSkyboxTri = nullptr;
+Pipeline*      pPipelineSkyboxTri = nullptr;
+RootSignature* pRootSignatureSkyboxTri = nullptr;
+DescriptorSet* pDescriptorSetSkyboxTri = { NULL };
 
 Texture*       pSkyboxTri = NULL;
 /************************************************************************/
@@ -3323,16 +3322,6 @@ public:
         resolveComputeRootSigDesc.ppShaders = &pShaderResolveCompute;
         addRootSignature(pRenderer, &resolveComputeRootSigDesc, &pRootSignatureResolveCompute);
         gShadingRateRootConstantIndex = getDescriptorIndexFromName(pRootSignatureResolveCompute, "cbRootConstant");
-
-        /************************************************************************/
-        // Setup indirect command signatures
-        /************************************************************************/
-        IndirectArgumentDescriptor indirectArgs[1] = {};
-        indirectArgs[0] = {};
-        indirectArgs[0].mType = INDIRECT_DRAW_INDEX;
-
-        CommandSignatureDesc vbPassDesc = { pRootSignatureVBPass, indirectArgs, TF_ARRAY_COUNT(indirectArgs) };
-        addIndirectCommandSignature(pRenderer, &vbPassDesc, &pCmdSignatureVBPass);
     }
 
     void removeRootSignatures()
@@ -3355,9 +3344,6 @@ public:
         removeRootSignature(pRenderer, pRootSignatureVBPass);
         removeRootSignature(pRenderer, pRootSignatureFillStencil);
         removeRootSignature(pRenderer, pRootSignatureResolveCompute);
-
-        // Remove indirect command signatures
-        removeIndirectCommandSignature(pRenderer, pCmdSignatureVBPass);
     }
 
     void addShaders()
@@ -4482,7 +4468,7 @@ public:
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
-            cmdExecuteIndirect(cmd, pCmdSignatureVBPass, 1, pIndirectBuffer, indirectBufferByteOffset, NULL, 0);
+            cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectBuffer, indirectBufferByteOffset, NULL, 0);
             cmdEndGpuTimestampQuery(cmd, pGpuProfiler);
         }
 
@@ -4610,7 +4596,7 @@ public:
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
-            cmdExecuteIndirect(cmd, pCmdSignatureVBPass, 1, pIndirectBuffer, indirectBufferByteOffset, NULL, 0);
+            cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectBuffer, indirectBufferByteOffset, NULL, 0);
             cmdEndGpuTimestampQuery(cmd, pGpuProfiler);
         }
 

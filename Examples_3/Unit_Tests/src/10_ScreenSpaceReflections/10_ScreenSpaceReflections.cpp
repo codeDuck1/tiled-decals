@@ -342,11 +342,10 @@ RootSignature* pRootSignatureTriangleFiltering = NULL;
 DescriptorSet* pDescriptorSetTriangleFiltering[2] = { NULL };
 
 // VB pass pipeline
-Shader*           pShaderVBBufferPass[gNumGeomSets] = {};
-Pipeline*         pPipelineVBBufferPass[gNumGeomSets] = {};
-RootSignature*    pRootSignatureVBPass = NULL;
-DescriptorSet*    pDescriptorSetVBPass[2] = { NULL };
-CommandSignature* pCmdSignatureVBPass = NULL;
+Shader*        pShaderVBBufferPass[gNumGeomSets] = {};
+Pipeline*      pPipelineVBBufferPass[gNumGeomSets] = {};
+RootSignature* pRootSignatureVBPass = NULL;
+DescriptorSet* pDescriptorSetVBPass[2] = { NULL };
 
 // VB shade pipeline
 Shader*        pShaderVBShade = NULL;
@@ -401,41 +400,35 @@ RootSignature* pSSSR_PrepareIndirectArgsRootSignature = NULL;
 Pipeline*      pSSSR_PrepareIndirectArgsPipeline = NULL;
 DescriptorSet* pDescriptorSetSSSR_PrepareIndirectArgs = NULL;
 
-Shader*           pSSSR_IntersectShader = NULL;
-RootSignature*    pSSSR_IntersectRootSignature = NULL;
-Pipeline*         pSSSR_IntersectPipeline = NULL;
-CommandSignature* pSSSR_IntersectCommandSignature = NULL;
-DescriptorSet*    pDescriptorSetSSSR_Intersect = NULL;
+Shader*        pSSSR_IntersectShader = NULL;
+RootSignature* pSSSR_IntersectRootSignature = NULL;
+Pipeline*      pSSSR_IntersectPipeline = NULL;
+DescriptorSet* pDescriptorSetSSSR_Intersect = NULL;
 
-Shader*           pSSSR_ResolveSpatialShader = NULL;
-RootSignature*    pSSSR_ResolveSpatialRootSignature = NULL;
-Pipeline*         pSSSR_ResolveSpatialPipeline = NULL;
-CommandSignature* pSSSR_ResolveSpatialCommandSignature = NULL;
-DescriptorSet*    pDescriptorSetSSSR_ResolveSpatial = NULL;
+Shader*        pSSSR_ResolveSpatialShader = NULL;
+RootSignature* pSSSR_ResolveSpatialRootSignature = NULL;
+Pipeline*      pSSSR_ResolveSpatialPipeline = NULL;
+DescriptorSet* pDescriptorSetSSSR_ResolveSpatial = NULL;
 
-Shader*           pSSSR_ResolveTemporalShader = NULL;
-RootSignature*    pSSSR_ResolveTemporalRootSignature = NULL;
-Pipeline*         pSSSR_ResolveTemporalPipeline = NULL;
-CommandSignature* pSSSR_ResolveTemporalCommandSignature = NULL;
-DescriptorSet*    pDescriptorSetSSSR_ResolveTemporal = NULL;
+Shader*        pSSSR_ResolveTemporalShader = NULL;
+RootSignature* pSSSR_ResolveTemporalRootSignature = NULL;
+Pipeline*      pSSSR_ResolveTemporalPipeline = NULL;
+DescriptorSet* pDescriptorSetSSSR_ResolveTemporal = NULL;
 
-Shader*           pSSSR_ResolveEAWShader = NULL;
-RootSignature*    pSSSR_ResolveEAWRootSignature = NULL;
-Pipeline*         pSSSR_ResolveEAWPipeline = NULL;
-CommandSignature* pSSSR_ResolveEAWCommandSignature = NULL;
-DescriptorSet*    pDescriptorSetSSSR_ResolveEAW = NULL;
+Shader*        pSSSR_ResolveEAWShader = NULL;
+RootSignature* pSSSR_ResolveEAWRootSignature = NULL;
+Pipeline*      pSSSR_ResolveEAWPipeline = NULL;
+DescriptorSet* pDescriptorSetSSSR_ResolveEAW = NULL;
 
-Shader*           pSSSR_ResolveEAWStride2Shader = NULL;
-RootSignature*    pSSSR_ResolveEAWStride2RootSignature = NULL;
-Pipeline*         pSSSR_ResolveEAWStride2Pipeline = NULL;
-CommandSignature* pSSSR_ResolveEAWStride2CommandSignature = NULL;
-DescriptorSet*    pDescriptorSetSSSR_ResolveEAWStride2 = NULL;
+Shader*        pSSSR_ResolveEAWStride2Shader = NULL;
+RootSignature* pSSSR_ResolveEAWStride2RootSignature = NULL;
+Pipeline*      pSSSR_ResolveEAWStride2Pipeline = NULL;
+DescriptorSet* pDescriptorSetSSSR_ResolveEAWStride2 = NULL;
 
-Shader*           pSSSR_ResolveEAWStride4Shader = NULL;
-RootSignature*    pSSSR_ResolveEAWStride4RootSignature = NULL;
-Pipeline*         pSSSR_ResolveEAWStride4Pipeline = NULL;
-CommandSignature* pSSSR_ResolveEAWStride4CommandSignature = NULL;
-DescriptorSet*    pDescriptorSetSSSR_ResolveEAWStride4 = NULL;
+Shader*        pSSSR_ResolveEAWStride4Shader = NULL;
+RootSignature* pSSSR_ResolveEAWStride4RootSignature = NULL;
+Pipeline*      pSSSR_ResolveEAWStride4Pipeline = NULL;
+DescriptorSet* pDescriptorSetSSSR_ResolveEAWStride4 = NULL;
 
 Buffer*                  pSSSR_ConstantsBuffer[gDataBufferCount] = { NULL };
 UniformSSSRConstantsData gUniformSSSRConstantsData;
@@ -1971,7 +1964,7 @@ public:
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
-            cmdExecuteIndirect(cmd, pCmdSignatureVBPass, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+            cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
             cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
         }
 
@@ -2299,7 +2292,7 @@ public:
 
             cmdBindPipeline(cmd, pSSSR_IntersectPipeline);
             cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_Intersect);
-            cmdExecuteIndirect(cmd, pSSSR_IntersectCommandSignature, 1, pSSSR_IntersectArgsBuffer, 0, NULL, 0);
+            cmdExecuteIndirect(cmd, INDIRECT_DISPATCH, 1, pSSSR_IntersectArgsBuffer, 0, NULL, 0);
 
             cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
@@ -2317,7 +2310,7 @@ public:
 
                 cmdBindPipeline(cmd, pSSSR_ResolveSpatialPipeline);
                 cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveSpatial);
-                cmdExecuteIndirect(cmd, pSSSR_ResolveSpatialCommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
+                cmdExecuteIndirect(cmd, INDIRECT_DISPATCH, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
 
                 cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
@@ -2336,7 +2329,7 @@ public:
 
                     cmdBindPipeline(cmd, pSSSR_ResolveTemporalPipeline);
                     cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveTemporal);
-                    cmdExecuteIndirect(cmd, pSSSR_ResolveTemporalCommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
+                    cmdExecuteIndirect(cmd, INDIRECT_DISPATCH, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
 
                     cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
                 }
@@ -2350,7 +2343,7 @@ public:
 
                 cmdBindPipeline(cmd, pSSSR_ResolveEAWPipeline);
                 cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveEAW);
-                cmdExecuteIndirect(cmd, pSSSR_ResolveEAWCommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
+                cmdExecuteIndirect(cmd, INDIRECT_DISPATCH, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
 
                 cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
@@ -2365,7 +2358,7 @@ public:
 
                     cmdBindPipeline(cmd, pSSSR_ResolveEAWStride2Pipeline);
                     cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveEAWStride2);
-                    cmdExecuteIndirect(cmd, pSSSR_ResolveEAWStride2CommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
+                    cmdExecuteIndirect(cmd, INDIRECT_DISPATCH, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
 
                     cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
@@ -2378,7 +2371,7 @@ public:
 
                     cmdBindPipeline(cmd, pSSSR_ResolveEAWStride4Pipeline);
                     cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSSSR_ResolveEAWStride4);
-                    cmdExecuteIndirect(cmd, pSSSR_ResolveEAWStride4CommandSignature, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
+                    cmdExecuteIndirect(cmd, INDIRECT_DISPATCH, 1, pSSSR_DenoiserArgsBuffer, 0, NULL, 0);
 
                     cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
                 }
@@ -3034,11 +3027,6 @@ public:
         vbPassRootDesc.ppStaticSamplers = vbPassSamplers;
         addRootSignature(pRenderer, &vbPassRootDesc, &pRootSignatureVBPass);
 
-        IndirectArgumentDescriptor indirectArg = {};
-        indirectArg.mType = INDIRECT_DRAW_INDEX;
-        CommandSignatureDesc vbPassDesc = { pRootSignatureVBPass, &indirectArg, 1 };
-        addIndirectCommandSignature(pRenderer, &vbPassDesc, &pCmdSignatureVBPass);
-
         Sampler* vbShadeSceneSamplers[] = { pDefaultSampler, pSamplerBilinear, pSamplerLinearClampToEdge };
 
         const char* vbShadeSceneSamplersNames[] = { "defaultSampler", "envSampler", "clampMiplessLinearSampler" };
@@ -3109,47 +3097,20 @@ public:
             RootSignatureDesc SSSR_IntersectRootDesc = { &pSSSR_IntersectShader, 1 };
             addRootSignature(pRenderer, &SSSR_IntersectRootDesc, &pSSSR_IntersectRootSignature);
 
-            IndirectArgumentDescriptor indirectArgDescs[1] = {};
-            indirectArgDescs[0].mType = INDIRECT_DISPATCH;
-
-            CommandSignatureDesc cmdSignatureDesc = { pSSSR_IntersectRootSignature, indirectArgDescs,
-                                                      sizeof(indirectArgDescs) / sizeof(indirectArgDescs[0]), true };
-            addIndirectCommandSignature(pRenderer, &cmdSignatureDesc, &pSSSR_IntersectCommandSignature);
-
             RootSignatureDesc SSSR_ResolveSpatialRootDesc = { &pSSSR_ResolveSpatialShader, 1 };
             addRootSignature(pRenderer, &SSSR_ResolveSpatialRootDesc, &pSSSR_ResolveSpatialRootSignature);
-
-            CommandSignatureDesc cmdResolveSpatialSignatureDesc = { pSSSR_ResolveSpatialRootSignature, indirectArgDescs,
-                                                                    sizeof(indirectArgDescs) / sizeof(indirectArgDescs[0]), true };
-            addIndirectCommandSignature(pRenderer, &cmdResolveSpatialSignatureDesc, &pSSSR_ResolveSpatialCommandSignature);
 
             RootSignatureDesc SSSR_ResolveTemporalRootDesc = { &pSSSR_ResolveTemporalShader, 1 };
             addRootSignature(pRenderer, &SSSR_ResolveTemporalRootDesc, &pSSSR_ResolveTemporalRootSignature);
 
-            CommandSignatureDesc cmdResolveTemporalSignatureDesc = { pSSSR_ResolveTemporalRootSignature, indirectArgDescs,
-                                                                     sizeof(indirectArgDescs) / sizeof(indirectArgDescs[0]), true };
-            addIndirectCommandSignature(pRenderer, &cmdResolveTemporalSignatureDesc, &pSSSR_ResolveTemporalCommandSignature);
-
             RootSignatureDesc SSSR_ResolveEAWRootDesc = { &pSSSR_ResolveEAWShader, 1 };
             addRootSignature(pRenderer, &SSSR_ResolveEAWRootDesc, &pSSSR_ResolveEAWRootSignature);
-
-            CommandSignatureDesc cmdResolveEAWSignatureDesc = { pSSSR_ResolveEAWRootSignature, indirectArgDescs,
-                                                                sizeof(indirectArgDescs) / sizeof(indirectArgDescs[0]), true };
-            addIndirectCommandSignature(pRenderer, &cmdResolveEAWSignatureDesc, &pSSSR_ResolveEAWCommandSignature);
 
             RootSignatureDesc SSSR_ResolveEAWStride2RootDesc = { &pSSSR_ResolveEAWStride2Shader, 1 };
             addRootSignature(pRenderer, &SSSR_ResolveEAWStride2RootDesc, &pSSSR_ResolveEAWStride2RootSignature);
 
-            CommandSignatureDesc cmdResolveEAWStride2SignatureDesc = { pSSSR_ResolveEAWStride2RootSignature, indirectArgDescs,
-                                                                       sizeof(indirectArgDescs) / sizeof(indirectArgDescs[0]), true };
-            addIndirectCommandSignature(pRenderer, &cmdResolveEAWStride2SignatureDesc, &pSSSR_ResolveEAWStride2CommandSignature);
-
             RootSignatureDesc SSSR_ResolveEAWStride4RootDesc = { &pSSSR_ResolveEAWStride4Shader, 1 };
             addRootSignature(pRenderer, &SSSR_ResolveEAWStride4RootDesc, &pSSSR_ResolveEAWStride4RootSignature);
-
-            CommandSignatureDesc cmdResolveEAWStride4SignatureDesc = { pSSSR_ResolveEAWStride4RootSignature, indirectArgDescs,
-                                                                       sizeof(indirectArgDescs) / sizeof(indirectArgDescs[0]), true };
-            addIndirectCommandSignature(pRenderer, &cmdResolveEAWStride4SignatureDesc, &pSSSR_ResolveEAWStride4CommandSignature);
         }
     }
 
@@ -3159,21 +3120,14 @@ public:
         removeRootSignature(pRenderer, pRootSignatureVBShade);
         removeRootSignature(pRenderer, pRootSignatureClearBuffers);
         removeRootSignature(pRenderer, pRootSignatureTriangleFiltering);
-        removeIndirectCommandSignature(pRenderer, pCmdSignatureVBPass);
 
         if (gSSSRSupported)
         {
-            removeIndirectCommandSignature(pRenderer, pSSSR_ResolveEAWStride4CommandSignature);
             removeRootSignature(pRenderer, pSSSR_ResolveEAWStride4RootSignature);
-            removeIndirectCommandSignature(pRenderer, pSSSR_ResolveEAWStride2CommandSignature);
             removeRootSignature(pRenderer, pSSSR_ResolveEAWStride2RootSignature);
-            removeIndirectCommandSignature(pRenderer, pSSSR_ResolveEAWCommandSignature);
             removeRootSignature(pRenderer, pSSSR_ResolveEAWRootSignature);
-            removeIndirectCommandSignature(pRenderer, pSSSR_ResolveTemporalCommandSignature);
             removeRootSignature(pRenderer, pSSSR_ResolveTemporalRootSignature);
-            removeIndirectCommandSignature(pRenderer, pSSSR_ResolveSpatialCommandSignature);
             removeRootSignature(pRenderer, pSSSR_ResolveSpatialRootSignature);
-            removeIndirectCommandSignature(pRenderer, pSSSR_IntersectCommandSignature);
             removeRootSignature(pRenderer, pSSSR_IntersectRootSignature);
             removeRootSignature(pRenderer, pSSSR_PrepareIndirectArgsRootSignature);
             removeRootSignature(pRenderer, pSSSR_ClassifyTilesRootSignature);

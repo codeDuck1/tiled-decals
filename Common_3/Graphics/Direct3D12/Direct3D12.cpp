@@ -298,6 +298,13 @@ DescriptorHeapProperties gCpuDescriptorHeapProperties[D3D12_DESCRIPTOR_HEAP_TYPE
 
 typedef struct NullDescriptors
 {
+    ID3D12CommandSignature* pDrawCommandSignature[MAX_LINKED_GPUS];
+    ID3D12CommandSignature* pDrawIndexCommandSignature[MAX_LINKED_GPUS];
+    ID3D12CommandSignature* pDispatchCommandSignature[MAX_LINKED_GPUS];
+#if defined(XBOX)
+    ID3D12CommandSignature* pAsyncDispatchCommandSignature[MAX_LINKED_GPUS];
+#endif
+
     // Default NULL Descriptors for binding at empty descriptor slots to make sure all descriptors are bound at submit
     DxDescriptorID mNullTextureSRV[TEXTURE_DIM_COUNT];
     DxDescriptorID mNullTextureUAV[TEXTURE_DIM_COUNT];
@@ -1105,6 +1112,37 @@ static void add_default_resources(Renderer* pRenderer)
     RasterizerStateDesc rasterizerStateDesc = {};
     rasterizerStateDesc.mCullMode = CULL_MODE_BACK;
     gDefaultRasterizerDesc = util_to_rasterizer_desc(&rasterizerStateDesc);
+
+    for (uint32_t l = 0; l < pRenderer->mLinkedNodeCount; ++l)
+    {
+        D3D12_INDIRECT_ARGUMENT_DESC arg = {};
+        D3D12_COMMAND_SIGNATURE_DESC desc = {};
+        desc.NodeMask = util_calculate_node_mask(pRenderer, l);
+        desc.NumArgumentDescs = 1;
+        desc.pArgumentDescs = &arg;
+
+        arg.Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW;
+        desc.ByteStride = sizeof(IndirectDrawArguments);
+        CHECK_HRESULT(
+            pRenderer->mDx.pDevice->CreateCommandSignature(&desc, NULL, IID_ARGS(&pRenderer->pNullDescriptors->pDrawCommandSignature[l])));
+
+        arg.Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED;
+        desc.ByteStride = sizeof(IndirectDrawIndexArguments);
+        CHECK_HRESULT(pRenderer->mDx.pDevice->CreateCommandSignature(
+            &desc, NULL, IID_ARGS(&pRenderer->pNullDescriptors->pDrawIndexCommandSignature[l])));
+
+        arg.Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH;
+        desc.ByteStride = sizeof(IndirectDispatchArguments);
+        CHECK_HRESULT(pRenderer->mDx.pDevice->CreateCommandSignature(&desc, NULL,
+                                                                     IID_ARGS(&pRenderer->pNullDescriptors->pDispatchCommandSignature[l])));
+
+#if defined(XBOX)
+        hook_fill_dispatch_indirect_argument_desc(&arg, true);
+        desc.ByteStride = sizeof(IndirectDispatchArguments);
+        CHECK_HRESULT(pRenderer->mDx.pDevice->CreateCommandSignature(
+            &desc, NULL, IID_ARGS(&pRenderer->pNullDescriptors->pAsyncDispatchCommandSignature[l])));
+#endif
+    }
 }
 
 static void remove_default_resources(Renderer* pRenderer)
@@ -1121,6 +1159,16 @@ static void remove_default_resources(Renderer* pRenderer)
     return_descriptor_handles(heap, pRenderer->pNullDescriptors->mNullBufferSRV, 1);
     return_descriptor_handles(heap, pRenderer->pNullDescriptors->mNullBufferUAV, 1);
     return_descriptor_handles(heap, pRenderer->pNullDescriptors->mNullBufferCBV, 1);
+
+    for (uint32_t l = 0; l < pRenderer->mLinkedNodeCount; ++l)
+    {
+        SAFE_RELEASE(pRenderer->pNullDescriptors->pDrawCommandSignature[l]);
+        SAFE_RELEASE(pRenderer->pNullDescriptors->pDrawIndexCommandSignature[l]);
+        SAFE_RELEASE(pRenderer->pNullDescriptors->pDispatchCommandSignature[l]);
+#if defined(XBOX)
+        SAFE_RELEASE(pRenderer->pNullDescriptors->pAsyncDispatchCommandSignature[l]);
+#endif
+    }
 
     SAFE_FREE(pRenderer->pNullDescriptors);
 }
@@ -6814,139 +6862,9 @@ uint32_t getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHand
 /************************************************************************/
 // Execute Indirect Implementation
 /************************************************************************/
-void addIndirectCommandSignature(Renderer* pRenderer, const CommandSignatureDesc* pDesc, CommandSignature** ppCommandSignature)
+void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, uint maxCommandCount, Buffer* pIndirectBuffer, uint64_t bufferOffset,
+                        Buffer* pCounterBuffer, uint64_t counterBufferOffset)
 {
-    ASSERT(pRenderer);
-    ASSERT(pDesc);
-    ASSERT(pDesc->pArgDescs);
-    ASSERT(ppCommandSignature);
-
-    CommandSignature* pCommandSignature = (CommandSignature*)tf_calloc(1, sizeof(CommandSignature));
-    ASSERT(pCommandSignature);
-
-    bool                 needRootSignature = false;
-    // calculate size through arguement types
-    uint32_t             commandStride = 0;
-    IndirectArgumentType drawType = INDIRECT_ARG_INVALID;
-
-    D3D12_INDIRECT_ARGUMENT_DESC* argumentDescs =
-        (D3D12_INDIRECT_ARGUMENT_DESC*)alloca((pDesc->mIndirectArgCount + 1) * sizeof(D3D12_INDIRECT_ARGUMENT_DESC));
-
-    for (uint32_t i = 0; i < pDesc->mIndirectArgCount; ++i)
-    {
-        const DescriptorInfo* desc = NULL;
-        if (pDesc->pArgDescs[i].mType > INDIRECT_DISPATCH)
-        {
-            ASSERT(pDesc->pArgDescs[i].mIndex < pDesc->pRootSignature->mDescriptorCount);
-
-            desc = &pDesc->pRootSignature->pDescriptors[pDesc->pArgDescs[i].mIndex];
-            ASSERT(desc);
-        }
-
-        switch (pDesc->pArgDescs[i].mType)
-        {
-        case INDIRECT_CONSTANT:
-            argumentDescs[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT;
-            argumentDescs[i].Constant.RootParameterIndex = desc->mHandleIndex; //-V522
-            argumentDescs[i].Constant.DestOffsetIn32BitValues = 0;
-            argumentDescs[i].Constant.Num32BitValuesToSet = desc->mSize;
-            commandStride += sizeof(UINT) * argumentDescs[i].Constant.Num32BitValuesToSet;
-            needRootSignature = true;
-            break;
-        case INDIRECT_UNORDERED_ACCESS_VIEW:
-            argumentDescs[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_UNORDERED_ACCESS_VIEW;
-            argumentDescs[i].UnorderedAccessView.RootParameterIndex = desc->mHandleIndex;
-            commandStride += sizeof(D3D12_GPU_VIRTUAL_ADDRESS);
-            needRootSignature = true;
-            break;
-        case INDIRECT_SHADER_RESOURCE_VIEW:
-            argumentDescs[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_SHADER_RESOURCE_VIEW;
-            argumentDescs[i].ShaderResourceView.RootParameterIndex = desc->mHandleIndex;
-            commandStride += sizeof(D3D12_GPU_VIRTUAL_ADDRESS);
-            needRootSignature = true;
-            break;
-        case INDIRECT_CONSTANT_BUFFER_VIEW:
-            argumentDescs[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT_BUFFER_VIEW;
-            argumentDescs[i].ConstantBufferView.RootParameterIndex = desc->mHandleIndex;
-            commandStride += sizeof(D3D12_GPU_VIRTUAL_ADDRESS);
-            needRootSignature = true;
-            break;
-        case INDIRECT_VERTEX_BUFFER:
-            argumentDescs[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_VERTEX_BUFFER_VIEW;
-            argumentDescs[i].VertexBuffer.Slot = desc->mHandleIndex;
-            commandStride += sizeof(D3D12_VERTEX_BUFFER_VIEW);
-            needRootSignature = true;
-            break;
-        case INDIRECT_INDEX_BUFFER:
-            argumentDescs[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_INDEX_BUFFER_VIEW;
-            argumentDescs[i].VertexBuffer.Slot = desc->mHandleIndex;
-            commandStride += sizeof(D3D12_INDEX_BUFFER_VIEW);
-            needRootSignature = true;
-            break;
-        case INDIRECT_DRAW:
-            argumentDescs[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW;
-            commandStride += sizeof(IndirectDrawArguments);
-            // Only one draw command allowed. So make sure no other draw command args in the list
-            ASSERT(INDIRECT_ARG_INVALID == drawType);
-            drawType = INDIRECT_DRAW;
-            break;
-        case INDIRECT_DRAW_INDEX:
-            argumentDescs[i].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED;
-            commandStride += sizeof(IndirectDrawIndexArguments);
-            ASSERT(INDIRECT_ARG_INVALID == drawType);
-            drawType = INDIRECT_DRAW_INDEX;
-            break;
-        case INDIRECT_DISPATCH:
-            hook_fill_dispatch_indirect_argument_desc(&argumentDescs[i], pDesc->mAsync);
-            commandStride += sizeof(IndirectDispatchArguments);
-            ASSERT(INDIRECT_ARG_INVALID == drawType);
-            drawType = INDIRECT_DISPATCH;
-            break;
-        default:
-            ASSERT(false);
-            break;
-        }
-    }
-
-    if (needRootSignature)
-    {
-        ASSERT(pDesc->pRootSignature);
-    }
-
-    D3D12_COMMAND_SIGNATURE_DESC commandSignatureDesc = {};
-    commandSignatureDesc.pArgumentDescs = argumentDescs;
-    commandSignatureDesc.NumArgumentDescs = pDesc->mIndirectArgCount;
-    commandSignatureDesc.ByteStride = commandStride;
-    // If running Linked Mode (SLI) create command signature for all nodes
-    // #NOTE : In non SLI mode, mNodeCount will be 0 which sets nodeMask to default value
-    commandSignatureDesc.NodeMask = util_calculate_shared_node_mask(pRenderer);
-
-    uint32_t alignedStride = round_up(commandStride, 16);
-    if (!pDesc->mPacked && alignedStride != commandStride)
-    {
-        hook_modify_command_signature_desc(&commandSignatureDesc, alignedStride - commandStride);
-    }
-
-    CHECK_HRESULT(pRenderer->mDx.pDevice->CreateCommandSignature(&commandSignatureDesc,
-                                                                 needRootSignature ? pDesc->pRootSignature->mDx.pRootSignature : NULL,
-                                                                 IID_ARGS(&pCommandSignature->pHandle)));
-    pCommandSignature->mStride = commandSignatureDesc.ByteStride;
-    pCommandSignature->mDrawType = drawType;
-
-    *ppCommandSignature = pCommandSignature;
-}
-
-void removeIndirectCommandSignature(Renderer* pRenderer, CommandSignature* pCommandSignature)
-{
-    UNREF_PARAM(pRenderer);
-    SAFE_RELEASE(pCommandSignature->pHandle);
-    SAFE_FREE(pCommandSignature);
-}
-
-void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint maxCommandCount, Buffer* pIndirectBuffer,
-                        uint64_t bufferOffset, Buffer* pCounterBuffer, uint64_t counterBufferOffset)
-{
-    ASSERT(pCommandSignature);
     ASSERT(pIndirectBuffer);
 
 #if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
@@ -6960,12 +6878,42 @@ void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint max
     }
 #endif
 
+    ID3D12CommandSignature* cmdSignature = NULL;
+    const uint32_t          nodeIndex = pCmd->mDx.mNodeIndex;
+    switch (type)
+    {
+    case INDIRECT_DRAW:
+        cmdSignature = pCmd->pRenderer->pNullDescriptors->pDrawCommandSignature[nodeIndex];
+        break;
+    case INDIRECT_DRAW_INDEX:
+        cmdSignature = pCmd->pRenderer->pNullDescriptors->pDrawIndexCommandSignature[nodeIndex];
+        break;
+    case INDIRECT_DISPATCH:
+#if defined(XBOX)
+        if (QUEUE_TYPE_COMPUTE == pCmd->mDx.mType)
+        {
+            cmdSignature = pCmd->pRenderer->pNullDescriptors->pAsyncDispatchCommandSignature[nodeIndex];
+        }
+        else
+#endif
+        {
+            cmdSignature = pCmd->pRenderer->pNullDescriptors->pDispatchCommandSignature[nodeIndex];
+        }
+        break;
+    default:
+        ASSERTFAIL("Invalid IndirectArgumentType %u", (uint32_t)type);
+        break;
+    }
+
     if (!pCounterBuffer)
-        pCmd->mDx.pCmdList->ExecuteIndirect(pCommandSignature->pHandle, maxCommandCount, pIndirectBuffer->mDx.pResource, bufferOffset, NULL,
-                                            0);
+    {
+        pCmd->mDx.pCmdList->ExecuteIndirect(cmdSignature, maxCommandCount, pIndirectBuffer->mDx.pResource, bufferOffset, NULL, 0);
+    }
     else
-        pCmd->mDx.pCmdList->ExecuteIndirect(pCommandSignature->pHandle, maxCommandCount, pIndirectBuffer->mDx.pResource, bufferOffset,
+    {
+        pCmd->mDx.pCmdList->ExecuteIndirect(cmdSignature, maxCommandCount, pIndirectBuffer->mDx.pResource, bufferOffset,
                                             pCounterBuffer->mDx.pResource, counterBufferOffset);
+    }
 
 #if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
     if (pCmd->pRenderer->mDx.pDebugValidation && pCmd->mDx.pBoundRootSignature->mDx.mHasRayQueryAccelerationStructure)

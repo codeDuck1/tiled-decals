@@ -9406,66 +9406,31 @@ uint32_t getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHand
 /************************************************************************/
 // Indirect draw functions
 /************************************************************************/
-void addIndirectCommandSignature(Renderer* pRenderer, const CommandSignatureDesc* pDesc, CommandSignature** ppCommandSignature)
+void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, uint maxCommandCount, Buffer* pIndirectBuffer, uint64_t bufferOffset,
+                        Buffer* pCounterBuffer, uint64_t counterBufferOffset)
 {
-    ASSERT(pRenderer);
-    ASSERT(pDesc);
-    ASSERT(pDesc->mIndirectArgCount == 1);
+    static const uint32_t cmdStrides[3] = {
+        sizeof(IndirectDrawArguments),
+        sizeof(IndirectDrawIndexArguments),
+        sizeof(IndirectDispatchArguments),
+    };
+    const uint32_t                               stride = cmdStrides[type];
+    const PFN_vkCmdDrawIndirect                  drawIndirect = (type == INDIRECT_DRAW) ? vkCmdDrawIndirect : vkCmdDrawIndexedIndirect;
+    const decltype(pfnVkCmdDrawIndirectCountKHR) drawIndirectCount =
+        (type == INDIRECT_DRAW) ? pfnVkCmdDrawIndirectCountKHR : pfnVkCmdDrawIndexedIndirectCountKHR;
 
-    CommandSignature* pCommandSignature =
-        (CommandSignature*)tf_calloc(1, sizeof(CommandSignature) + sizeof(IndirectArgument) * pDesc->mIndirectArgCount);
-    ASSERT(pCommandSignature);
-
-    pCommandSignature->mDrawType = pDesc->pArgDescs[0].mType;
-    switch (pDesc->pArgDescs[0].mType)
-    {
-    case INDIRECT_DRAW:
-        pCommandSignature->mStride += sizeof(IndirectDrawArguments);
-        break;
-    case INDIRECT_DRAW_INDEX:
-        pCommandSignature->mStride += sizeof(IndirectDrawIndexArguments);
-        break;
-    case INDIRECT_DISPATCH:
-        pCommandSignature->mStride += sizeof(IndirectDispatchArguments);
-        break;
-    default:
-        ASSERT(false);
-        break;
-    }
-
-    if (!pDesc->mPacked)
-    {
-        pCommandSignature->mStride = round_up(pCommandSignature->mStride, 16);
-    }
-
-    *ppCommandSignature = pCommandSignature;
-}
-
-void removeIndirectCommandSignature(Renderer* pRenderer, CommandSignature* pCommandSignature)
-{
-    ASSERT(pRenderer);
-    SAFE_FREE(pCommandSignature);
-}
-
-void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint maxCommandCount, Buffer* pIndirectBuffer,
-                        uint64_t bufferOffset, Buffer* pCounterBuffer, uint64_t counterBufferOffset)
-{
-    PFN_vkCmdDrawIndirect drawIndirect = (pCommandSignature->mDrawType == INDIRECT_DRAW) ? vkCmdDrawIndirect : vkCmdDrawIndexedIndirect;
-    decltype(pfnVkCmdDrawIndirectCountKHR) drawIndirectCount =
-        (pCommandSignature->mDrawType == INDIRECT_DRAW) ? pfnVkCmdDrawIndirectCountKHR : pfnVkCmdDrawIndexedIndirectCountKHR;
-
-    if (pCommandSignature->mDrawType == INDIRECT_DRAW || pCommandSignature->mDrawType == INDIRECT_DRAW_INDEX)
+    if (type == INDIRECT_DRAW || type == INDIRECT_DRAW_INDEX)
     {
         if (pCmd->pRenderer->pGpu->mSettings.mMultiDrawIndirect)
         {
             if (pCounterBuffer && drawIndirectCount)
             {
                 drawIndirectCount(pCmd->mVk.pCmdBuf, pIndirectBuffer->mVk.pBuffer, bufferOffset, pCounterBuffer->mVk.pBuffer,
-                                  counterBufferOffset, maxCommandCount, pCommandSignature->mStride);
+                                  counterBufferOffset, maxCommandCount, stride);
             }
             else
             {
-                drawIndirect(pCmd->mVk.pCmdBuf, pIndirectBuffer->mVk.pBuffer, bufferOffset, maxCommandCount, pCommandSignature->mStride);
+                drawIndirect(pCmd->mVk.pCmdBuf, pIndirectBuffer->mVk.pBuffer, bufferOffset, maxCommandCount, stride);
             }
         }
         else
@@ -9473,16 +9438,15 @@ void cmdExecuteIndirect(Cmd* pCmd, CommandSignature* pCommandSignature, uint max
             // Cannot use counter buffer when MDI is not supported. We will blindly loop through maxCommandCount
             for (uint32_t cmd = 0; cmd < maxCommandCount; ++cmd)
             {
-                drawIndirect(pCmd->mVk.pCmdBuf, pIndirectBuffer->mVk.pBuffer, bufferOffset + cmd * pCommandSignature->mStride, 1,
-                             pCommandSignature->mStride);
+                drawIndirect(pCmd->mVk.pCmdBuf, pIndirectBuffer->mVk.pBuffer, bufferOffset + cmd * stride, 1, cmdStrides[type]);
             }
         }
     }
-    else if (pCommandSignature->mDrawType == INDIRECT_DISPATCH)
+    else if (type == INDIRECT_DISPATCH)
     {
         for (uint32_t i = 0; i < maxCommandCount; ++i)
         {
-            vkCmdDispatchIndirect(pCmd->mVk.pCmdBuf, pIndirectBuffer->mVk.pBuffer, bufferOffset + i * pCommandSignature->mStride);
+            vkCmdDispatchIndirect(pCmd->mVk.pCmdBuf, pIndirectBuffer->mVk.pBuffer, bufferOffset + i * stride);
         }
     }
 }

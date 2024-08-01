@@ -79,7 +79,7 @@ typedef struct IndirectDrawIndexArguments
 	uint32_t mStartInstance;
 } IndirectDrawIndexArguments;
 */
-#define INDIRECT_DRAW_ARGUMENTS_ELEMENTS 8
+#define INDIRECT_DRAW_ARGUMENTS_ELEMENTS 5
 #define GET_INDIRECT_DRAW_ELEM_INDEX(VIEW, GEOM, ELEM) (((((VIEW) * NUM_GEOMETRY_SETS) + (GEOM)) * INDIRECT_DRAW_ARGUMENTS_ELEMENTS) + (ELEM))
 
 STRUCT(PerFrameVBConstantsData)
