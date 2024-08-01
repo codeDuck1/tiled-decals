@@ -110,7 +110,8 @@ typedef uint64_t uint64;
 // WINDOW AND RESOLUTION
 //------------------------------------------------------------------------
 
-#define MAX_MONITOR_COUNT 32
+#define MAX_MONITOR_COUNT        32
+#define COMMON_RESOLUTIONS_COUNT 11
 
 typedef enum WindowMode
 {
@@ -188,10 +189,8 @@ typedef struct WindowDesc
     bool         fullScreen;
     bool         cursorCaptured;
     bool         iconified;
-    bool         maximized;
     bool         minimized;
     bool         hide;
-    bool         noresizeFrame;
     bool         borderlessWindow;
     bool         overrideDefaultPosition;
     bool         centered;
@@ -221,9 +220,7 @@ typedef struct WindowDesc
     bstring pFullscreenLabel;
     bstring pCursorCapturedLabel;
     bstring pIconifiedLabel;
-    bstring pMaximizedLabel;
     bstring pMinimizedLabel;
-    bstring pNoResizeFrameLabel;
     bstring pBorderlessWindowLabel;
     bstring pOverrideDefaultPositionLabel;
     bstring pCenteredLabel;
@@ -255,6 +252,7 @@ typedef struct
     WCHAR publicDisplayName[128];
 #elif defined(__APPLE__)
 #if defined(TARGET_IOS)
+    char             publicDisplayName[64];
 #else
     CGDirectDisplayID displayID;
     char              publicAdapterName[64];
@@ -312,7 +310,6 @@ FORGE_API void toggleFullscreen(WindowDesc* winDesc);
 FORGE_API void setFullscreen(WindowDesc* winDesc);
 FORGE_API void showWindow(WindowDesc* winDesc);
 FORGE_API void hideWindow(WindowDesc* winDesc);
-FORGE_API void maximizeWindow(WindowDesc* winDesc);
 FORGE_API void minimizeWindow(WindowDesc* winDesc);
 FORGE_API void centerWindow(WindowDesc* winDesc);
 FORGE_API void captureCursor(WindowDesc* winDesc, bool bEnable);

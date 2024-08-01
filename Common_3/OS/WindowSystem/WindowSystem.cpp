@@ -99,14 +99,6 @@ void wndSetBorderless(void* pUserData)
     setBorderless(pWindowRef, getRectWidth(&pWindowRef->clientRect), getRectHeight(&pWindowRef->clientRect));
 }
 
-void wndMaximizeWindow(void* pUserData)
-{
-    UNREF_PARAM(pUserData);
-    WindowDesc* pWindow = pWindowRef;
-
-    maximizeWindow(pWindow);
-}
-
 void wndMinimizeWindow(void* pUserData)
 {
     UNREF_PARAM(pUserData);
@@ -136,11 +128,12 @@ void wndUpdateResolution(void* pUserData)
         if (pWindowRef->pCurRes[i] != pWindowRef->pLastRes[i])
         {
             MonitorDesc* monitor = getMonitor(i);
-
-            int32_t resIndex = pWindowRef->pCurRes[i];
+            int32_t      resIndex = pWindowRef->pCurRes[i];
             setResolution(monitor, &monitor->resolutions[resIndex]);
 
             pWindowRef->pLastRes[i] = pWindowRef->pCurRes[i];
+            pWindowControlsComponent->mCurrentWindowRect = { (float)monitor->resolutions[resIndex].mWidth / 2,
+                                                             (float)monitor->resolutions[resIndex].mHeight / 2, 0.0f, 0.0f };
         }
     }
 }
@@ -227,9 +220,7 @@ void platformInitWindowSystem(WindowDesc* pData)
     pWindowRef->pFullscreenLabel = bempty();
     pWindowRef->pCursorCapturedLabel = bempty();
     pWindowRef->pIconifiedLabel = bempty();
-    pWindowRef->pMaximizedLabel = bempty();
     pWindowRef->pMinimizedLabel = bempty();
-    pWindowRef->pNoResizeFrameLabel = bempty();
     pWindowRef->pBorderlessWindowLabel = bempty();
     pWindowRef->pOverrideDefaultPositionLabel = bempty();
     pWindowRef->pCenteredLabel = bempty();
@@ -248,9 +239,7 @@ void platformExitWindowSystem()
     bdestroy(&pWindowRef->pFullscreenLabel);
     bdestroy(&pWindowRef->pCursorCapturedLabel);
     bdestroy(&pWindowRef->pIconifiedLabel);
-    bdestroy(&pWindowRef->pMaximizedLabel);
     bdestroy(&pWindowRef->pMinimizedLabel);
-    bdestroy(&pWindowRef->pNoResizeFrameLabel);
     bdestroy(&pWindowRef->pBorderlessWindowLabel);
     bdestroy(&pWindowRef->pOverrideDefaultPositionLabel);
     bdestroy(&pWindowRef->pCenteredLabel);
@@ -289,12 +278,8 @@ void platformUpdateWindowSystem()
     bformat(&pWindowRef->pCursorCapturedLabel, "CursorCaptured: %s", pWindowRef->cursorCaptured ? "True" : "False");
     bdestroy(&pWindowRef->pIconifiedLabel);
     bformat(&pWindowRef->pIconifiedLabel, "Iconified: %s", pWindowRef->iconified ? "True" : "False");
-    bdestroy(&pWindowRef->pMaximizedLabel);
-    bformat(&pWindowRef->pMaximizedLabel, "Maximized: %s", pWindowRef->maximized ? "True" : "False");
     bdestroy(&pWindowRef->pMinimizedLabel);
     bformat(&pWindowRef->pMinimizedLabel, "Minimized: %s", pWindowRef->minimized ? "True" : "False");
-    bdestroy(&pWindowRef->pNoResizeFrameLabel);
-    bformat(&pWindowRef->pNoResizeFrameLabel, "NoResizeFrame: %s", pWindowRef->noresizeFrame ? "True" : "False");
     bdestroy(&pWindowRef->pBorderlessWindowLabel);
     bformat(&pWindowRef->pBorderlessWindowLabel, "BorderlessWindow: %s", pWindowRef->borderlessWindow ? "True" : "False");
     bdestroy(&pWindowRef->pOverrideDefaultPositionLabel);
@@ -330,7 +315,7 @@ void platformSetupWindowSystemUI(IApp* pApp)
     uiDesc.mFontID = 0;
     uiDesc.mFontSize = 16.0f;
     uiCreateComponent("Window and Resolution Controls", &uiDesc, &pWindowControlsComponent);
-    uiSetComponentFlags(pWindowControlsComponent, GUI_COMPONENT_FLAGS_START_COLLAPSED);
+    uiSetComponentFlags(pWindowControlsComponent, GUI_COMPONENT_FLAGS_ALWAYS_AUTO_RESIZE);
 
 #if defined(_WINDOWS)
     bassignliteral(&gPlatformName, "Windows");
@@ -338,6 +323,20 @@ void platformSetupWindowSystemUI(IApp* pApp)
     bassignliteral(&gPlatformName, "MacOS");
 #elif defined(__linux__) && !defined(__ANDROID__)
     bassignliteral(&gPlatformName, "Linux");
+#elif defined(__ANDROID__)
+    bassignliteral(&gPlatformName, "Android");
+#elif defined(PROSPERO)
+    bassignliteral(&gPlatformName, "PlayStation 5");
+#elif defined(ORBIS)
+    bassignliteral(&gPlatformName, "PlayStation 4");
+#elif defined(NX64)
+    bassignliteral(&gPlatformName, "Switch");
+#elif defined(XBOXONE)
+    bassignliteral(&gPlatformName, "Xbox One X|S");
+#elif defined(SCARLETT)
+    bassignliteral(&gPlatformName, "Xbox Series X|S");
+#elif defined(TARGET_IOS)
+    bassignliteral(&gPlatformName, "iOS");
 #else
     bassignliteral(&gPlatformName, "Unsupported");
 #endif
@@ -346,7 +345,7 @@ void platformSetupWindowSystemUI(IApp* pApp)
     Textbox.pText = &gPlatformName;
     REGISTER_LUA_WIDGET(uiCreateComponentWidget(pWindowControlsComponent, "Platform Name", &Textbox, WIDGET_TYPE_TEXTBOX));
 
-#if defined(_WINDOWS) || defined(__APPLE__) && !defined(TARGET_IOS) || (defined(__linux__) && !defined(__ANDROID__))
+#if defined(_WINDOWS) || (defined(__APPLE__) && !defined(TARGET_IOS)) || (defined(__linux__) && !defined(__ANDROID__))
     RadioButtonWidget rbWindowed;
     rbWindowed.pData = &pWindowRef->mWindowMode;
     rbWindowed.mRadioId = WM_WINDOWED;
@@ -370,12 +369,6 @@ void platformSetupWindowSystemUI(IApp* pApp)
     uiSetWidgetOnEditedCallback(pBorderless, nullptr, wndSetBorderless);
     uiSetWidgetDeferred(pBorderless, true);
     REGISTER_LUA_WIDGET(pBorderless);
-
-    ButtonWidget bMaximize;
-    UIWidget*    pMaximize = uiCreateComponentWidget(pWindowControlsComponent, "Maximize", &bMaximize, WIDGET_TYPE_BUTTON);
-    uiSetWidgetOnEditedCallback(pMaximize, nullptr, wndMaximizeWindow);
-    uiSetWidgetDeferred(pMaximize, true);
-    REGISTER_LUA_WIDGET(pMaximize);
 
     ButtonWidget bMinimize;
     UIWidget*    pMinimize = uiCreateComponentWidget(pWindowControlsComponent, "Minimize", &bMinimize, WIDGET_TYPE_BUTTON);
@@ -404,18 +397,6 @@ void platformSetupWindowSystemUI(IApp* pApp)
     setRectSliderY.mMin = 0;
     setRectSliderY.mMax = recHeight;
     REGISTER_LUA_WIDGET(uiCreateComponentWidget(pWindowControlsComponent, "Window Y Offset", &setRectSliderY, WIDGET_TYPE_SLIDER_INT));
-
-    SliderIntWidget setRectSliderW;
-    setRectSliderW.pData = &pWindowRef->mWndW;
-    setRectSliderW.mMin = 144;
-    setRectSliderW.mMax = getRectWidth(&pWindowRef->fullscreenRect);
-    REGISTER_LUA_WIDGET(uiCreateComponentWidget(pWindowControlsComponent, "Window Width", &setRectSliderW, WIDGET_TYPE_SLIDER_INT));
-
-    SliderIntWidget setRectSliderH;
-    setRectSliderH.pData = &pWindowRef->mWndH;
-    setRectSliderH.mMin = 144;
-    setRectSliderH.mMax = getRectHeight(&pWindowRef->fullscreenRect);
-    REGISTER_LUA_WIDGET(uiCreateComponentWidget(pWindowControlsComponent, "Window Height", &setRectSliderH, WIDGET_TYPE_SLIDER_INT));
 
     ButtonWidget bSetRect;
     UIWidget*    pSetRect = uiCreateComponentWidget(pWindowControlsComponent, "Set window rectangle", &bSetRect, WIDGET_TYPE_BUTTON);
@@ -491,27 +472,11 @@ void platformSetupWindowSystemUI(IApp* pApp)
     windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
     ++windowDetailsWidgetCount;
 
-    TextboxWidget MaximizedWidget = {};
-    MaximizedWidget.pText = &pWindowRef->pMaximizedLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Maximized");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &MaximizedWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
     TextboxWidget MinimizedWidget = {};
     MinimizedWidget.pText = &pWindowRef->pMinimizedLabel;
     windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
     strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Minimized");
     windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &MinimizedWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget NoResizeFrameWidget = {};
-    NoResizeFrameWidget.pText = &pWindowRef->pNoResizeFrameLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "NoResizeFrame");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &NoResizeFrameWidget;
     windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
     ++windowDetailsWidgetCount;
 
@@ -559,7 +524,11 @@ void platformSetupWindowSystemUI(IApp* pApp)
     windowDetailsHeader.mWidgetsCount = windowDetailsWidgetCount;
     windowDetailsHeader.pGroupedWidgets = windowDetailsWidgetGroup;
     uiCreateComponentWidget(pWindowControlsComponent, "Window Details", &windowDetailsHeader, WIDGET_TYPE_COLLAPSING_HEADER);
-#endif
+#endif // WINDOW_DETAILS
+#endif // defined(_WINDOWS) || defined(__APPLE__) && !defined(TARGET_IOS) || (defined(__linux__) && !defined(__ANDROID__))
+
+#if defined(_WINDOWS) || (defined(__APPLE__) && !defined(TARGET_IOS)) || defined(__linux__) || defined(PROSPERO) || defined(ORBIS) || \
+    defined(NX64) || defined(XBOX) || defined(TARGET_IOS)
 
     uint32_t numMonitors = getMonitorCount();
 
@@ -588,24 +557,31 @@ void platformSetupWindowSystemUI(IApp* pApp)
         snprintf(monitorLabel, 128, "%s", publicDisplayName);
         strcat(monitorLabel, " (");
 
-        char buffer[10];
-        snprintf(buffer, 10, "%u", monitor->physicalSize[0]);
-        strcat(monitorLabel, buffer);
-        strcat(monitorLabel, "x");
+        char buffer[12];
+        if (monitor->physicalSize[0])
+        {
+            snprintf(buffer, 12, "%u", monitor->physicalSize[0]);
+            strcat(monitorLabel, buffer);
+            strcat(monitorLabel, "x");
 
-        snprintf(buffer, 10, "%u", monitor->physicalSize[1]);
-        strcat(monitorLabel, buffer);
-        strcat(monitorLabel, " mm; ");
+            snprintf(buffer, 12, "%u", monitor->physicalSize[1]);
+            strcat(monitorLabel, buffer);
+            strcat(monitorLabel, " mm; ");
+        }
 
-        snprintf(buffer, 10, "%u", monitor->dpi[0]);
-        strcat(monitorLabel, buffer);
-        strcat(monitorLabel, " dpi; ");
+        if (monitor->dpi[0] != 0)
+        {
+            snprintf(buffer, 12, "%u", monitor->dpi[0]);
+            strcat(monitorLabel, buffer);
+            strcat(monitorLabel, " dpi; ");
+        }
 
-        snprintf(buffer, 10, "%u", (unsigned)arrlen(monitor->resolutions));
+        snprintf(buffer, 12, "%u", (unsigned)arrlen(monitor->resolutions));
         strcat(monitorLabel, buffer);
         strcat(monitorLabel, " resolutions)");
 
-        UIWidget**         monitorWidgets = (UIWidget**)tf_malloc(arrlen(monitor->resolutions) * sizeof(UIWidget*));
+        uint32_t           arrSize = (uint32_t)arrlen(monitor->resolutions);
+        UIWidget**         monitorWidgets = (UIWidget**)tf_malloc(arrSize * sizeof(UIWidget*));
         UIWidget*          monitorWidgetsBases = (UIWidget*)tf_malloc(arrlen(monitor->resolutions) * sizeof(UIWidget));
         RadioButtonWidget* radioWidgets = (RadioButtonWidget*)tf_malloc(arrlen(monitor->resolutions) * sizeof(RadioButtonWidget));
 
@@ -635,8 +611,6 @@ void platformSetupWindowSystemUI(IApp* pApp)
             if (monitor->defaultResolution.mWidth == res.mWidth && monitor->defaultResolution.mHeight == res.mHeight)
             {
                 strcat(monitorWidgetsBases[j].mLabel, " (native)");
-                pWindowRef->pCurRes[i] = (int32_t)j;
-                pWindowRef->pLastRes[i] = (int32_t)j;
             }
 
             uiSetWidgetOnEditedCallback(monitorWidgets[j], nullptr, wndUpdateResolution);
@@ -649,6 +623,8 @@ void platformSetupWindowSystemUI(IApp* pApp)
         tf_free(monitorWidgets);
     }
 
+    // Cursor options are only supported on PC for now
+#if defined(_WINDOWS) || defined(__APPLE__) && !defined(TARGET_IOS) || (defined(__linux__) && !defined(__ANDROID__))
     enum
     {
         CONTROLS_INSIDE_WINDOW_LABEL_WIDGET,
@@ -698,7 +674,9 @@ void platformSetupWindowSystemUI(IApp* pApp)
     uiSetWidgetOnEditedCallback(inputControlsWidgets[CONTROLS_CLIP_CURSOR_WIDGET], nullptr, wndUpdateCaptureCursor);
 
     REGISTER_LUA_WIDGET(uiCreateComponentWidget(pWindowControlsComponent, "Cursor", &inputControlsWidget, WIDGET_TYPE_COLLAPSING_HEADER));
-#endif
+#endif // defined(_WINDOWS) || defined(__APPLE__) && !defined(TARGET_IOS) || (defined(__linux__) && !defined(__ANDROID__))
+
+#endif // defined(_WINDOWS) || defined(__APPLE__) && !defined(TARGET_IOS) || defined(__linux__)
 
 #if defined(AUTOMATED_TESTING)
     LabelWidget lScreenshotName;

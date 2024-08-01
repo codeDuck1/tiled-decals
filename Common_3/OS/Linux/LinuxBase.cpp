@@ -62,8 +62,8 @@ static WindowDesc* gWindowDesc = NULL;
 extern IApp* pWindowAppRef;
 
 // LinuxWindow.cpp
-extern void collectMonitorInfo();
-extern void destroyMonitorInfo();
+extern void addMonitorInfo();
+extern void removeMonitorInfo();
 extern void restoreResolutions();
 extern void collectXRandrInfo();
 extern bool handleMessages(WindowDesc*);
@@ -401,7 +401,7 @@ int LinuxMain(int argc, char** argv, IApp* app)
     ASSERT(gDefaultDisplay);
 
     collectXRandrInfo();
-    collectMonitorInfo();
+    addMonitorInfo();
 
     RectDesc rect = {};
     getRecommendedResolution(&rect);
@@ -579,7 +579,7 @@ int LinuxMain(int argc, char** argv, IApp* app)
     pApp->Unload(&gReloadDescriptor);
 
     closeWindow(&gWindow);
-    destroyMonitorInfo();
+    removeMonitorInfo();
     XCloseDisplay(gDefaultDisplay);
 
     pApp->Exit();
