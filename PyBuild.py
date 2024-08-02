@@ -2305,6 +2305,34 @@ def TestXboxProjects(benchmarkFrames):
 	else:
 		return RET_CODE_NORMAL
 
+def NXConnectToTarget(SwitchTarget="Switch-Jenkins_current"):
+	
+	switchToolsDir = os.environ['NINTENDO_SDK_ROOT'] + '/Tools/CommandLineTools/'
+	controlTargetExe = os.path.join(switchToolsDir, "ControlTarget.exe")
+
+	listDefaultCommand = [controlTargetExe, "get-default"]
+	listTargetsCommand = [controlTargetExe, "list-target"]
+	targetsOutput = XBoxCommand(listTargetsCommand) 
+	targetDevice = ""
+	for line in targetsOutput:
+		parsedLine = line
+		#not sure if we want to hardcode this here
+		#but good enough for now
+		#we'll get defaults below if it doesn't exist
+		if SwitchTarget in parsedLine:
+			# <devicename>\t<deviceip>
+			# extract device name
+			targetDevice = parsedLine.split('\t')[0]
+	
+	if targetDevice == "":
+		defaultDevice = XBoxCommand(listDefaultCommand)[0]
+		targetDevice = defaultDevice.split('\t')[0]
+		
+	if len(targetDevice) > 0:
+		connectTargetCommand = f"{controlTargetExe} connect --force -t {targetDevice} --timeout 1"
+		ExecuteCommand(connectTargetCommand,sys.stdout)
+
+
 def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 	errorOccured = False
 	shouldWarn = False
@@ -2338,7 +2366,8 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 	for proj in projects:
 		if "NX Visual Studio 2019" in proj and config in proj:
 			fileList.append(proj)
-
+	
+	NXConnectToTarget()
 	#Launch the deployed apps
 	for proj in fileList:
 
@@ -2369,6 +2398,9 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 		command = [controlTargetExe, "terminate"]
 		ExecuteCommand(command, None)
 		if retCode != 0:
+			#might be needed if we have to force terminate and call reset
+			#seems to sometimes hang
+			NXConnectToTarget()
 			command = [controlTargetExe, "reset"]
 			ExecuteCommand(command, None)
 			errorOccured = True
