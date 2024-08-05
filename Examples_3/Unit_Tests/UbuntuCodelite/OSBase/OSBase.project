@@ -311,10 +311,10 @@
       <AdditionalRules>
         <CustomPostBuild/>
         <CustomPreBuild>shaders
-SRC_UI = $(WorkspacePath)/../../../Common_3/Application/UI/Shaders/FSL/
-SRC_TEXT = $(WorkspacePath)/../../../Common_3/Application/Fonts/Shaders/FSL/
-SRC_ANIMATION = $(WorkspacePath)/../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/
-SRC_PANINI = $(WorkspacePath)/../../../Middleware_3/PaniniProjection/Shaders/FSL/&#xD;
+SRC_UI        = $(ProjectPath)/../../../../Common_3/Application/UI/Shaders/FSL/
+SRC_TEXT      = $(ProjectPath)/../../../../Common_3/Application/Fonts/Shaders/FSL/
+SRC_ANIMATION = $(ProjectPath)/../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/
+SRC_PANINI    = $(ProjectPath)/../../../../Middleware_3/PaniniProjection/Shaders/FSL/&#xD;
 DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
 fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders  --incremental --compile&#xD;
 &#xD;
@@ -365,10 +365,10 @@ AS=$(CC) -O3 -c
       <AdditionalRules>
         <CustomPostBuild/>
         <CustomPreBuild>shaders
-SRC_UI = $(WorkspacePath)/../../../Common_3/Application/UI/Shaders/FSL/
-SRC_TEXT = $(WorkspacePath)/../../../Common_3/Application/Fonts/Shaders/FSL/
-SRC_ANIMATION = $(WorkspacePath)/../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/
-SRC_PANINI = $(WorkspacePath)/../../../Middleware_3/PaniniProjection/Shaders/FSL/&#xD;
+SRC_UI        = $(ProjectPath)/../../../../Common_3/Application/UI/Shaders/FSL/
+SRC_TEXT      = $(ProjectPath)/../../../../Common_3/Application/Fonts/Shaders/FSL/
+SRC_ANIMATION = $(ProjectPath)/../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/
+SRC_PANINI    = $(ProjectPath)/../../../../Middleware_3/PaniniProjection/Shaders/FSL/&#xD;
 DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
 fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders  --incremental --compile&#xD;
 &#xD;
