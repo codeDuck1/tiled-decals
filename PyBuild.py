@@ -793,7 +793,9 @@ def selectActiveGpuConfig(forgeDir, projRootFolder, projectName, runIndex):
 	if "Unit_Tests" in projRootFolder:
 		filename = "/Examples_3/"+projRootFolder+"/src/"+projectName+"/GPUCfg/activeTestingGpu.cfg"
 	elif "Ephemeris" in projectName:
-		filename = "/../Custom-Middleware/Ephemeris/src/EphemerisExample/GPUCfg/activeTestingGpu.cfg"
+		filename = "/../Custom-Middleware/Examples_3/Ephemeris/src/GPUCfg/activeTestingGpu.cfg"
+	elif "Aura" in projRootFolder:
+		filename = "/../Custom-Middleware/Examples_3/Aura/src/GPUCfg/activeTestingGpu.cfg"
 	else:
 		filename = "/Examples_3/"+projRootFolder+"/src/GPUCfg/activeTestingGpu.cfg"
 
@@ -869,6 +871,8 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 	shouldWarn = False
 
 	projects = GetFilesPathByExtension("./Examples_3/","app", True)
+	# Add Aura and Ephemeris
+	projects.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","app", True))
 	iosApps = []
 	osxApps = []
 	appsToTest = []
@@ -1129,9 +1133,9 @@ def TestXcodeProjects(iosTesting, macOSTesting, iosDeviceId, benchmarkFrames, sa
 
 			leaksDetected = FindMemoryLeaks(memleakFile)
 
-		#strip ./ from path and ensure utPath is relative to current directory
+		#strip ./ from path and ensure utPath is relative to current directory (ignoring ../ for Aura and Ephemeris)
 		utPath = utPath.replace(currDir, '')
-		utPath = utPath.strip('./')
+		utPath = utPath.strip("/") if utPath.startswith("/") else utPath
 		utPath = utPath.replace("/", os.sep)
 
 		#Test screenshots
@@ -1227,8 +1231,8 @@ def BuildXcodeProjects(args):
 	#since our projects for macos are all under a macos Xcode folder we can search for
 	#that specific folder name to gather source folders containing project/workspace for xcode
 	#macSourceFolders = FindFolderPathByName("Examples_3/","macOS Xcode", -1)
-	xcodeProjects = ["/Examples_3/Ephemeris/macOS Xcode/Ephemeris.xcodeproj",
-					"/Examples_3/Aura/macOS Xcode/Aura.xcodeproj",
+	xcodeProjects = ["/../Custom-Middleware/Examples_3/Ephemeris/macOS Xcode/Ephemeris.xcodeproj",
+					"/../Custom-Middleware/Examples_3/Aura/macOS Xcode/Aura.xcodeproj",
 					"/Examples_3/Visibility_Buffer/macOS Xcode/Visibility_Buffer.xcodeproj",
 					"/Examples_3/Unit_Tests/macOS Xcode/Unit_Tests.xcworkspace"]
 
@@ -1328,6 +1332,8 @@ def BuildLinuxProjects(args):
 	errorOccured = False
 
 	projsToBuild = GetFilesPathByExtension("./Examples_3/","workspace", False)
+	# Add Aura and Ephemeris
+	projsToBuild.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","workspace", False));
 
 	# Add Asset pipeline project
 	if args.assetpipeline:
@@ -1556,6 +1562,9 @@ def TestLinuxProjects(benchmarkFrames):
 
 	forgeDir = os.getcwd()
 	projsToTest = GetFilesPathByExtension("./Examples_3/","workspace", False)
+	# Add Aura and Ephemeris
+	projsToTest.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","workspace", False));
+
 	for projectPath in projsToTest:
 		#get working directory (excluding the workspace in path)
 		rootPath = os.sep.join(projectPath.split(os.sep)[0:-1])
@@ -1600,9 +1609,9 @@ def TestLinuxProjects(benchmarkFrames):
 
 				retCode = ExecuteTest(command, proj, False, "", True)
 
-				#strip ./ from path
+				#strip ./ from path (excluding ../ for Custom-Middleware projects)
 				utPath = os.path.join(rootPath,ubuntuProjectDirs[projIndex],conf)
-				utPath = utPath.strip('./')
+				utPath = utPath.removeprefix('./') if utPath.startswith('./') else utPath
 				utPath = utPath.replace("/", os.sep)
 
 				if retCode != 0:
@@ -1722,6 +1731,8 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 	allLogsPresent: bool = True
 
 	projects = GetFilesPathByExtension("./Examples_3","exe",False)
+	# Add Aura and Ephemeris
+	projects.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","exe", False));
 	fileList = []
 
 	for proj in projects:
@@ -1739,10 +1750,10 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		basePath = os.getcwd()
 		
 		#get current path for sln file
-		#strip the . from ./ in the path
+		#strip the . from ./ in the path (excluding ../ for Custom-Middleware projects)
 		#replace / by the os separator in case we need // or \\
 		
-		rootPath = os.getcwd() + proj.strip('.')
+		rootPath = os.getcwd() + os.sep + (proj.removeprefix("./") if proj.startswith("./") else proj)
 		rootPath = rootPath.replace("/",os.sep)
 		#need to get root folder of path by stripping the filename from path
 		rootPath = rootPath.split(os.sep)[0:-1]
@@ -1805,9 +1816,9 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		if returnCode != RET_CODE_CRITICAL_ERROR and FindMemoryLeaks(memleakFile):
 			returnCode = RET_CODE_CRITICAL_ERROR
 
-		#strip ./ from path
+		#strip ./ from path (excluding ../ for Custom-Middleware projects)
 		utPath = os.path.dirname(proj)
-		utPath = utPath.strip('./')
+		utPath = utPath.removeprefix('./') if utPath.startswith("./") else utPath
 		utPath = utPath.replace("/", os.sep)
 
 		config = "Release" if "Release" in proj else "Debug"
@@ -2889,7 +2900,7 @@ def TestAndroidProjects(benchmarkFrames, quest):
 	if not quest:
 		vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2019"
 		projects += GetFilesPathByExtension(vb_solutionPath,"apk",False)
-		ephemeris_solutionPath = "./Examples_3/Ephemeris/Android_VisualStudio2019"
+		ephemeris_solutionPath = "../Custom-Middleware/Examples_3/Ephemeris/Android_VisualStudio2019"
 		projects += GetFilesPathByExtension(ephemeris_solutionPath,"apk",False)
 
 	fileList = []
@@ -2907,9 +2918,9 @@ def TestAndroidProjects(benchmarkFrames, quest):
 		basePath = os.getcwd()
 		
 		#get current path for sln file
-		#strip the . from ./ in the path
+		#strip the . from ./ in the path (excluding ../ for Custom-Middleware projects)
 		#replace / by the os separator in case we need // or \\
-		rootPath = os.getcwd() + proj.strip('.')
+		rootPath = os.getcwd() + os.sep + (proj.removeprefix("./") if proj.startswith("./") else proj)
 		rootPath = rootPath.replace("/",os.sep)
 		#need to get root folder of path by stripping the filename from path
 		rootPath = rootPath.split(os.sep)[0:-1]
@@ -2957,10 +2968,10 @@ def TestAndroidProjects(benchmarkFrames, quest):
 			print(f'Failed to print app log: {e}')
 			retCode = 1
 
-		#strip ./ from path and replace it with os separator
+		#strip ./ from path and replace it with os separator (excluding ../ for Custom-Middleware projects)
 		utPath = os.path.dirname(proj)
 		utPath = os.path.join(utPath, "files")
-		utPath = utPath.strip('./')
+		utPath = utPath.removeprefix("./") if utPath.startswith("./") else utPath
 		utPath = utPath.replace("/",os.sep)
 		
 		config = "Release" if "Release" in proj else "Debug"
@@ -3217,6 +3228,8 @@ def BuildWindowsProjects(args):
 	#if MSBuild tasks were not found then parse all projects
 	if len(projects) == 0:
 		projects = GetFilesPathByExtension("./Examples_3/","sln",False)
+		# Add Aura and Ephemeris
+		projects.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","sln", False));
 
 	fileList = []
 	msbuildVerbosity = "/verbosity:minimal"
@@ -3725,7 +3738,7 @@ def CheckCopyright(directory_path):
 		result = []
 		for path in os.listdir(dir_path):
 			path = os.path.join(dir_path, path)
-			if MatchesExclusion(path, exclude):
+			if MatchesExclusion(os.path.realpath(path), exclude):
 				continue
 
 			if os.path.isfile(path):
@@ -3751,7 +3764,7 @@ def CheckCopyright(directory_path):
 		'Data',
 
 		# Copyright - Kostas Anagnostou
-		os.path.join('Ephemeris', 'src', 'EphemerisExample', 'Shaders', 'FSL', 'FXAA.frag.fsl'),
+		os.path.join('Custom-Middleware', 'Examples_3', 'Ephemeris', 'src', 'Shaders', 'FSL', 'FXAA.frag.fsl'),
 		os.path.join('Examples_3', 'Unit_Tests', 'src', '09a_HybridRaytracing', '09a_HybridRaytracing.cpp'),
 
 		# Sony files
