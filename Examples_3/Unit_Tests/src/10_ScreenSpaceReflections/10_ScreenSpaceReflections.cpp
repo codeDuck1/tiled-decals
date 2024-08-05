@@ -3085,7 +3085,7 @@ public:
 
             RootSignatureDesc GenerateMipShaderDescRootDesc = { &pGenerateMipShader, 1 };
             addRootSignature(pRenderer, &GenerateMipShaderDescRootDesc, &pGenerateMipRootSignature);
-            gMipSizeRootConstantIndex = getDescriptorIndexFromName(pGenerateMipRootSignature, "RootConstant");
+            gMipSizeRootConstantIndex = getDescriptorIndexFromName(pGenerateMipRootSignature, "uRootConstant");
 
             // SSSR
             RootSignatureDesc SSSR_ClassifyTilesRootDesc = { &pSSSR_ClassifyTilesShader, 1 };
