@@ -768,10 +768,6 @@ public:
         /************************************************************************/
         // Setup sampler states
         /************************************************************************/
-        // On Android some texture formats don't support linear filtering
-        bool supportLinearFiltering =
-            (pRenderer->pGpu->mCapBits.mFormatCaps[TinyImageFormat_R32G32B32A32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER);
-
         // Create sampler for VB render target
         SamplerDesc trilinearDesc = { FILTER_LINEAR,
                                       FILTER_LINEAR,
@@ -784,12 +780,8 @@ public:
                                       0.0f,
                                       0.0f,
                                       8.0f };
-        SamplerDesc bilinearDesc = { supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST,
-                                     supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST,
-                                     supportLinearFiltering ? MIPMAP_MODE_LINEAR : MIPMAP_MODE_NEAREST,
-                                     ADDRESS_MODE_REPEAT,
-                                     ADDRESS_MODE_REPEAT,
-                                     ADDRESS_MODE_REPEAT };
+        SamplerDesc bilinearDesc = { FILTER_LINEAR,       FILTER_LINEAR,       MIPMAP_MODE_LINEAR,
+                                     ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT };
         SamplerDesc pointDesc = { FILTER_NEAREST,
                                   FILTER_NEAREST,
                                   MIPMAP_MODE_NEAREST,
@@ -797,9 +789,9 @@ public:
                                   ADDRESS_MODE_CLAMP_TO_EDGE,
                                   ADDRESS_MODE_CLAMP_TO_EDGE };
 
-        SamplerDesc bilinearClampDesc = { supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST,
-                                          supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST,
-                                          supportLinearFiltering ? MIPMAP_MODE_LINEAR : MIPMAP_MODE_NEAREST,
+        SamplerDesc bilinearClampDesc = { FILTER_LINEAR,
+                                          FILTER_LINEAR,
+                                          MIPMAP_MODE_LINEAR,
                                           ADDRESS_MODE_CLAMP_TO_EDGE,
                                           ADDRESS_MODE_CLAMP_TO_EDGE,
                                           ADDRESS_MODE_CLAMP_TO_EDGE };

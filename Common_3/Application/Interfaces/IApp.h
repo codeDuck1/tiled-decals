@@ -112,6 +112,8 @@ public:
         bool    mFullScreen = false;
         /// Set to true if app wants to use an external window
         bool    mExternalWindow = false;
+        /// Drag to resize enabled
+        bool    mDragToResize = true;
         /// Border less window
         bool    mBorderlessWindow = false;
         /// Set to true if oversize windows requested

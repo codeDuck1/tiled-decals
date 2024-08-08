@@ -333,7 +333,27 @@ void windowMovedOrResized(RectDesc* centeredRect)
         windowMovedOrResized(&centeredWindowRect);
     }
 
+    gCurrentWindow.maximized = [window isZoomed];
     gCurrentWindow.minimized = false;
+}
+
+- (void)windowDidEndLiveResize:(NSNotification*)notification
+{
+    if (gCurrentWindow.fullScreen)
+        return;
+
+    ForgeNSWindow* window = [notification object];
+    NSRect         viewSize = [window.contentView frame];
+
+    [self.delegate didResize:viewSize.size];
+
+    float          dpiScale[2];
+    const uint32_t monitorIdx = getActiveMonitorIdx();
+    getMonitorDpiScale(monitorIdx, dpiScale);
+    metalLayer.drawableSize = CGSizeMake(self.frame.size.width * dpiScale[0], self.frame.size.height * dpiScale[1]);
+
+    [window updateClientRect:&gCurrentWindow];
+    [window updateWindowRect:&gCurrentWindow];
 }
 
 - (void)windowDidMove:(NSNotification*)notification
@@ -521,7 +541,7 @@ CGDisplayModeRef FindClosestResolution(CGDirectDisplayID display, const Resoluti
     CFArrayRef displayModes = CGDisplayCopyAllDisplayModes(display, nil);
     ASSERT(displayModes != nil);
 
-    int64_t smallestDiff = INT_MAX;
+    int64_t smallestDiff = std::numeric_limits<int64_t>::max();
 
     CGDisplayModeRef bestMode = nil;
     for (CFIndex i = 0; i < CFArrayGetCount(displayModes); ++i)
@@ -566,7 +586,7 @@ NSWindowStyleMask PrepareStyleMask(WindowDesc* winDesc)
     // Enforce resizable mask for fullscreen
     // requirement for direct-to-display presentation
     // otherwise display is not able to acquire direct mode in fullscreen.
-    if (!gCurrentWindow.fullScreen)
+    if (gCurrentWindow.noresizeFrame && !gCurrentWindow.fullScreen)
     {
         styleMask &= ~NSWindowStyleMaskResizable;
     }
@@ -607,7 +627,7 @@ static NSString* screenNameForDisplay(CGDirectDisplayID displayID, NSScreen* scr
     return screenName;
 }
 
-void addMonitorInfo()
+void collectMonitorInfo()
 {
     if (gMonitorCount != 0)
     {
@@ -735,9 +755,9 @@ void addMonitorInfo()
                   Resolution* pRhs = (Resolution*)rhs;
                   int         isBigger = pLhs->mHeight * pLhs->mWidth - pRhs->mWidth * pRhs->mHeight;
                   if (isBigger > 0)
-                      return -1;
-                  if (isBigger < 0)
                       return 1;
+                  if (isBigger < 0)
+                      return -1;
                   return 0;
               });
 
@@ -753,27 +773,10 @@ void addMonitorInfo()
 
         if (displayID == mainDisplayID && displayIndex != 0)
         {
-            MonitorDesc tmp = gMonitors[0];
-            gMonitors[0] = gMonitors[displayIndex];
-            gMonitors[displayIndex] = tmp;
+            std::swap(gMonitors[0], gMonitors[displayIndex]);
         }
     }
     arrfree(onlineDisplayIDs);
-}
-
-void removeMonitorInfo()
-{
-    for (int i = 0; i < gMonitorCount; ++i)
-    {
-        MonitorDesc& monitor = gMonitors[i];
-        arrfree(monitor.resolutions);
-    }
-
-    if (gMonitorCount > 0)
-    {
-        tf_free(gDPIScales);
-        tf_free(gMonitors);
-    }
 }
 
 //------------------------------------------------------------------------
@@ -906,18 +909,6 @@ void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device,
         setFullscreen(winDesc);
     }
 
-    for (uint32_t i = 0; i < arrlen(gMonitors[getActiveMonitorIdx()].resolutions); i++)
-    {
-        if ((int32_t)gMonitors[getActiveMonitorIdx()].resolutions[i].mWidth ==
-                (gCurrentWindow.clientRect.right - gCurrentWindow.clientRect.left) &&
-            (int32_t)gMonitors[getActiveMonitorIdx()].resolutions[i].mHeight ==
-                (gCurrentWindow.clientRect.bottom - gCurrentWindow.clientRect.top))
-        {
-            gCurrentWindow.pCurRes[getActiveMonitorIdx()] = i;
-            gCurrentWindow.pLastRes[getActiveMonitorIdx()] = i;
-        }
-    }
-
     setMousePositionRelative(winDesc, styleAdjustedRect.size.width / 2.0 / dpiScale[0], styleAdjustedRect.size.height / 2.0 / dpiScale[1]);
 }
 
@@ -936,26 +927,28 @@ void setWindowRect(WindowDesc* winDesc, const RectDesc* pRect)
 
     gCurrentWindow.windowedRect = *pRect;
 
-    NSRect         frameRect;
-    float          dpiScale[2];
-    const uint32_t monitorIdx = getActiveMonitorIdx();
-    getMonitorDpiScale(monitorIdx, dpiScale);
-    frameRect.origin.x = pRect->left / dpiScale[0];
-    frameRect.origin.y = (getRectHeight(&gCurrentWindow.fullscreenRect) - pRect->bottom) / dpiScale[1];
-    frameRect.size.width = (float)getRectWidth(pRect) / dpiScale[0];
-    frameRect.size.height = (float)getRectHeight(pRect) / dpiScale[1];
-
-    ForgeNSWindow* window = (ForgeNSWindow*)view.window;
-    window.styleMask = PrepareStyleMask(winDesc);
-
-    [window setFrame:frameRect display:true];
-
-    RectDesc newRect = [window setRectFromNSRect:frameRect];
-    windowMovedOrResized(&newRect);
-
     if (gCurrentWindow.centered)
     {
         centerWindow(winDesc);
+    }
+    else
+    {
+        NSRect         frameRect;
+        float          dpiScale[2];
+        const uint32_t monitorIdx = getActiveMonitorIdx();
+        getMonitorDpiScale(monitorIdx, dpiScale);
+        frameRect.origin.x = pRect->left / dpiScale[0];
+        frameRect.origin.y = (getRectHeight(&gCurrentWindow.fullscreenRect) - pRect->bottom) / dpiScale[1];
+        frameRect.size.width = (float)getRectWidth(pRect) / dpiScale[0];
+        frameRect.size.height = (float)getRectHeight(pRect) / dpiScale[1];
+
+        ForgeNSWindow* window = (ForgeNSWindow*)view.window;
+        window.styleMask = PrepareStyleMask(winDesc);
+
+        [window setFrame:frameRect display:true];
+
+        RectDesc newRect = [window setRectFromNSRect:frameRect];
+        windowMovedOrResized(&newRect);
     }
 }
 
@@ -1051,6 +1044,8 @@ void toggleFullscreen(WindowDesc* winDesc)
 
 void setWindowed(WindowDesc* winDesc, unsigned width, unsigned height)
 {
+    winDesc->maximized = false;
+
     if (winDesc->fullScreen)
     {
         toggleFullscreen(winDesc);
@@ -1111,6 +1106,24 @@ void hideWindow(WindowDesc* winDesc)
     }
 
     [[NSApplication sharedApplication] hide:nil];
+}
+
+void maximizeWindow(WindowDesc* winDesc)
+{
+    gCurrentWindow.hide = false;
+    ForgeMTLView* view = (__bridge ForgeMTLView*)(gCurrentWindow.handle.window);
+    if (view == nil)
+    {
+        return;
+    }
+
+    ForgeNSWindow* window = (ForgeNSWindow*)view.window;
+    // don't call zoom again if it's already zoomed
+    // zoomed == maximized
+    if (![window isZoomed])
+        [window zoom:nil];
+
+    gCurrentWindow.maximized = [window isZoomed];
 }
 
 void minimizeWindow(WindowDesc* winDesc)
@@ -1360,22 +1373,14 @@ void getRecommendedResolution(RectDesc* rect)
     getMonitorDpiScale(monitorIdx, dpiScale);
     // use screen 0 instead of main screen as this can get called without an active window.
     // mainscreen refers to the key window where the mouse currently is.
+    // use 75% of full screen rect
     // NSRect mainScreenRect = [[NSScreen main][0] frame];
-    Resolution mainScreenRect = getMonitor(getActiveMonitorIdx())->defaultResolution;
-#if defined(AUTOMATED_TESTING)
-    *rect = RectDesc{ 0, 0, (int32_t)(mainScreenRect.mWidth * dpiScale[0] * 0.75), (int32_t)(mainScreenRect.mHeight * dpiScale[1] * 0.75) };
-#else
-    *rect = RectDesc{ 0, 0, (int32_t)(mainScreenRect.mWidth * dpiScale[0]), (int32_t)(mainScreenRect.mHeight * dpiScale[1]) };
-#endif
+    NSRect mainScreenRect = [[NSScreen mainScreen] frame];
+    *rect = RectDesc{ 0, 0, (int32_t)(mainScreenRect.size.width * dpiScale[0] * 0.75),
+                      (int32_t)(mainScreenRect.size.height * dpiScale[1] * 0.75) };
 }
 
 void getRecommendedWindowRect(WindowDesc* winDesc, RectDesc* rect) { getRecommendedResolution(rect); }
-
-void getNativeResolution(Resolution* pRes)
-{
-    pRes->mWidth = gCurrentWindow.mWndW;
-    pRes->mHeight = gCurrentWindow.mWndH;
-}
 
 void setResolution(const MonitorDesc* pMonitor, const Resolution* pMode)
 {
@@ -1411,10 +1416,6 @@ void setResolution(const MonitorDesc* pMonitor, const Resolution* pMode)
     {
         ASSERT(0);
     }
-
-    uint32_t borderWidth = gCurrentWindow.mWndW - (gCurrentWindow.clientRect.right - gCurrentWindow.clientRect.left);
-    uint32_t borderHeight = gCurrentWindow.mWndH - (gCurrentWindow.clientRect.bottom - gCurrentWindow.clientRect.top);
-    setWindowSize(&gCurrentWindow, pMode->mWidth + borderWidth, pMode->mHeight + borderHeight);
 }
 
 bool getResolutionSupport(const MonitorDesc* pMonitor, const Resolution* pRes) { return false; }
