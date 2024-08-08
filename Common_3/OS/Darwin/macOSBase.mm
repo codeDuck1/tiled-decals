@@ -515,8 +515,7 @@ int macOSMain(int argc, const char** argv, IApp* app)
 // MARK: METALKITAPPLICATION IMPLEMENTATION
 //------------------------------------------------------------------------
 
-extern void addMonitorInfo();
-extern void removeMonitorInfo();
+extern void collectMonitorInfo();
 extern void openWindow(const char* app_name, WindowDesc* winDesc, id<MTLDevice> device,
                        id<RenderDestinationProvider> delegateRenderProvider, int32_t monitorIndex);
 
@@ -572,7 +571,7 @@ char     benchmarkOutput[1024] = { "\0" };
         LOGF(LogLevel::eINFO, "Operating System: %s. Version: %s. Device Name: %s.", gOsInfo.osName, gOsInfo.osVersion,
              gOsInfo.osDeviceName);
 
-        addMonitorInfo();
+        collectMonitorInfo();
 
         pSettings = &pApp->mSettings;
         if (pSettings->mMonitorIndex < 0 || pSettings->mMonitorIndex >= (int)gMonitorCount)
@@ -583,6 +582,8 @@ char     benchmarkOutput[1024] = { "\0" };
         gCurrentWindow = {};
         gCurrentWindow.fullScreen = pSettings->mFullScreen;
         gCurrentWindow.borderlessWindow = pSettings->mBorderlessWindow;
+        gCurrentWindow.noresizeFrame = !pSettings->mDragToResize;
+        gCurrentWindow.maximized = false;
         gCurrentWindow.centered = pSettings->mCentered;
         gCurrentWindow.forceLowDPI = pSettings->mForceLowDPI;
         gCurrentWindow.cursorCaptured = false;
@@ -810,7 +811,17 @@ char     benchmarkOutput[1024] = { "\0" };
 
 - (void)shutdown
 {
-    removeMonitorInfo();
+    for (int i = 0; i < gMonitorCount; ++i)
+    {
+        MonitorDesc& monitor = gMonitors[i];
+        arrfree(monitor.resolutions);
+    }
+
+    if (gMonitorCount > 0)
+    {
+        tf_free(gDPIScales);
+        tf_free(gMonitors);
+    }
 
 #ifdef AUTOMATED_TESTING
     if (pSettings->mBenchmarking)

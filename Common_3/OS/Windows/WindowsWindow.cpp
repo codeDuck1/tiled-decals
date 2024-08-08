@@ -49,6 +49,7 @@
 IApp* pWindowAppRef = NULL;
 
 WindowDesc* gWindow = nullptr;
+bool        gWindowIsResizing = false;
 
 bool      gWindowClassInitialized = false;
 WNDCLASSW gWindowClass;
@@ -93,6 +94,36 @@ static void UpdateWindowDescFullScreenRect(WindowDesc* winDesc)
     winDesc->fullscreenRect.bottom = info.rcMonitor.bottom;
 }
 
+static void UpdateWindowDescWindowedRect(WindowDesc* winDesc)
+{
+    RECT windowedRect;
+    HWND hwnd = (HWND)winDesc->handle.window;
+
+    GetWindowRect(hwnd, &windowedRect);
+
+    if (windowedRect.left != winDesc->windowedRect.left || windowedRect.right != winDesc->windowedRect.right ||
+        windowedRect.top != winDesc->windowedRect.top || windowedRect.bottom != winDesc->windowedRect.bottom)
+    {
+        winDesc->windowedRect.left = max(windowedRect.left, 0l);
+        winDesc->windowedRect.right = windowedRect.right;
+        winDesc->windowedRect.top = max(windowedRect.top, 0l);
+        winDesc->windowedRect.bottom = windowedRect.bottom;
+
+        if (winDesc->handle.window != NULL && !winDesc->fullScreen)
+        {
+            RECT centeredRect = getCenteredWindowRect(winDesc);
+            if (!winDesc->borderlessWindow)
+                AdjustWindowRect(&centeredRect, PrepareStyleMask(winDesc), false);
+            winDesc->centered = windowedRect.left == centeredRect.left && windowedRect.right == centeredRect.right &&
+                                windowedRect.top == centeredRect.top && windowedRect.bottom == centeredRect.bottom;
+        }
+        winDesc->mWndX = windowedRect.left;
+        winDesc->mWndY = windowedRect.top;
+        winDesc->mWndW = getRectWidth(&winDesc->windowedRect);
+        winDesc->mWndH = getRectHeight(&winDesc->windowedRect);
+    }
+}
+
 static void UpdateWindowDescClientRect(WindowDesc* winDesc)
 {
     RECT clientRect;
@@ -108,10 +139,15 @@ static void UpdateWindowDescClientRect(WindowDesc* winDesc)
 
 static DWORD PrepareStyleMask(WindowDesc* winDesc)
 {
-    DWORD windowStyle = WS_OVERLAPPEDWINDOW ^ WS_THICKFRAME ^ WS_MAXIMIZEBOX;
+    DWORD windowStyle = WS_OVERLAPPEDWINDOW;
     if (winDesc->borderlessWindow)
     {
-        windowStyle = WS_POPUP | WS_MINIMIZEBOX;
+        windowStyle = WS_POPUP | WS_THICKFRAME | WS_MAXIMIZEBOX | WS_MINIMIZEBOX;
+    }
+
+    if (winDesc->noresizeFrame)
+    {
+        windowStyle ^= WS_THICKFRAME | WS_MAXIMIZEBOX;
     }
 
     if (!winDesc->hide)
@@ -135,7 +171,7 @@ static void OffsetRectToDisplay(WindowDesc* winDesc, LPRECT rect)
     rect->bottom += (LONG)displayOffsetY;
 }
 
-void onResize(WindowDesc* wnd, int32_t newSizeX, int32_t newSizeY)
+void onResize(WindowDesc* wnd, int32_t newSizeX, int32_t newSizeY, bool maximized)
 {
     if (pWindowAppRef == nullptr || !pWindowAppRef->mSettings.mInitialized)
     {
@@ -150,6 +186,7 @@ void onResize(WindowDesc* wnd, int32_t newSizeX, int32_t newSizeY)
 
     pWindowAppRef->mSettings.mWidth = newSizeX;
     pWindowAppRef->mSettings.mHeight = newSizeY;
+    wnd->maximized = maximized;
     wnd->minimized = false;
 
     // Adjust windowed rect for windowed mode rendering.
@@ -199,7 +236,7 @@ void adjustWindow(WindowDesc* winDesc)
 
         ShowWindow(hwnd, SW_MAXIMIZE);
 
-        onResize(winDesc, info.rcMonitor.right - info.rcMonitor.left, info.rcMonitor.bottom - info.rcMonitor.top);
+        onResize(winDesc, info.rcMonitor.right - info.rcMonitor.left, info.rcMonitor.bottom - info.rcMonitor.top, false);
     }
     else
     {
@@ -209,7 +246,14 @@ void adjustWindow(WindowDesc* winDesc)
         SetWindowPos(hwnd, HWND_NOTOPMOST, winDesc->windowedRect.left, winDesc->windowedRect.top, getRectWidth(&winDesc->windowedRect),
                      getRectHeight(&winDesc->windowedRect), SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
 
-        ShowWindow(hwnd, SW_NORMAL);
+        if (winDesc->maximized)
+        {
+            ShowWindow(hwnd, SW_MAXIMIZE);
+        }
+        else
+        {
+            ShowWindow(hwnd, SW_NORMAL);
+        }
     }
 }
 
@@ -235,7 +279,7 @@ static BOOL CALLBACK monitorCallback(HMONITOR pMonitor, HDC pDeviceContext, LPRE
 // @Konstantin: This needs to be rethought, because this should happen
 // very early. For Hades this happens too late (after init) which is
 // unacceptable and causes issues.
-void addMonitorInfo()
+void collectMonitorInfo()
 {
     if (gMonitors != nullptr)
     {
@@ -403,9 +447,9 @@ void addMonitorInfo()
                 Resolution* pLhs = (Resolution*)lhs;
                 Resolution* pRhs = (Resolution*)rhs;
                 if (pLhs->mHeight == pRhs->mHeight)
-                    return pLhs->mWidth > pRhs->mWidth;
+                    return pLhs->mWidth < pRhs->mWidth;
 
-                return pLhs->mHeight > pRhs->mHeight;
+                return pLhs->mHeight < pRhs->mHeight;
             },
             NULL);
 
@@ -435,7 +479,7 @@ static LRESULT HitTestNCA(HWND hWnd, WPARAM /*wParam*/, LPARAM lParam)
 
     // Get the frame rectangle, adjusted for the style without a caption.
     RECT rcFrame = { 0 };
-    AdjustWindowRectEx(&rcFrame, WS_OVERLAPPEDWINDOW & ~WS_CAPTION & ~WS_THICKFRAME, FALSE, NULL);
+    AdjustWindowRectEx(&rcFrame, WS_OVERLAPPEDWINDOW & ~WS_CAPTION, FALSE, NULL);
 
     // Determine if the hit test is for resizing. Default middle (1,1).
     USHORT uRow = 1;
@@ -498,8 +542,8 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
 
     // Adjust windowed rect for windowed mode rendering.
     RECT  rect = { (LONG)winDesc->clientRect.left, (LONG)winDesc->clientRect.top,
-                  (LONG)winDesc->clientRect.right - (LONG)winDesc->clientRect.left,
-                  (LONG)winDesc->clientRect.bottom - (LONG)winDesc->clientRect.top };
+                  (LONG)winDesc->clientRect.left + (LONG)winDesc->clientRect.right,
+                  (LONG)winDesc->clientRect.top + (LONG)winDesc->clientRect.bottom };
     DWORD windowStyle = PrepareStyleMask(winDesc);
 
     AdjustWindowRect(&rect, windowStyle, FALSE);
@@ -559,7 +603,11 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
 
         if (!winDesc->hide)
         {
-            if (winDesc->minimized)
+            if (winDesc->maximized)
+            {
+                ShowWindow(hwnd, SW_MAXIMIZE);
+            }
+            else if (winDesc->minimized)
             {
                 ShowWindow(hwnd, SW_MINIMIZE);
             }
@@ -590,16 +638,6 @@ void openWindow(const char* app_name, WindowDesc* winDesc)
     else
     {
         LOGF(LogLevel::eERROR, "Failed to create window app %s", app_name);
-    }
-
-    for (uint32_t i = 0; i < arrlen(gMonitors[getActiveMonitorIdx()].resolutions); i++)
-    {
-        if ((int32_t)gMonitors[getActiveMonitorIdx()].resolutions[i].mWidth == pWindowAppRef->mSettings.mWidth &&
-            (int32_t)gMonitors[getActiveMonitorIdx()].resolutions[i].mHeight == pWindowAppRef->mSettings.mHeight)
-        {
-            gWindow->pCurRes[getActiveMonitorIdx()] = i;
-            gWindow->pLastRes[getActiveMonitorIdx()] = i;
-        }
     }
 
     setMousePositionRelative(winDesc, getRectWidth(&winDesc->windowedRect) >> 1, getRectHeight(&winDesc->windowedRect) >> 1);
@@ -638,19 +676,21 @@ void setWindowRect(WindowDesc* winDesc, const RectDesc* rect)
 
     winDesc->windowedRect = *rect;
 
-    SetWindowPos(hwnd, HWND_NOTOPMOST, winDesc->windowedRect.left, winDesc->windowedRect.top,
-                 winDesc->windowedRect.right - winDesc->windowedRect.left, winDesc->windowedRect.bottom - winDesc->windowedRect.top,
-                 SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-    RECT clientRect;
-    GetClientRect(hwnd, &clientRect);
-    winDesc->clientRect.bottom = clientRect.bottom;
-    winDesc->clientRect.top = clientRect.top;
-    winDesc->clientRect.left = clientRect.left;
-    winDesc->clientRect.right = clientRect.right;
-
     if (winDesc->centered)
     {
         centerWindow(winDesc);
+    }
+    else
+    {
+        SetWindowPos(hwnd, HWND_NOTOPMOST, winDesc->windowedRect.left, winDesc->windowedRect.top,
+                     winDesc->windowedRect.right - winDesc->windowedRect.left, winDesc->windowedRect.bottom - winDesc->windowedRect.top,
+                     SWP_FRAMECHANGED | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        RECT clientRect;
+        GetClientRect(hwnd, &clientRect);
+        winDesc->clientRect.bottom = clientRect.bottom;
+        winDesc->clientRect.top = clientRect.top;
+        winDesc->clientRect.left = clientRect.left;
+        winDesc->clientRect.right = clientRect.right;
     }
 }
 
@@ -722,6 +762,7 @@ void setWindowed(WindowDesc* winDesc, unsigned width, unsigned height)
 {
     UNREF_PARAM(width);
     UNREF_PARAM(height);
+    winDesc->maximized = false;
 
     if (winDesc->fullScreen)
     {
@@ -786,9 +827,15 @@ void hideWindow(WindowDesc* winDesc)
     ShowWindow((HWND)winDesc->handle.window, SW_HIDE);
 }
 
+void maximizeWindow(WindowDesc* winDesc)
+{
+    winDesc->maximized = true;
+    ShowWindow((HWND)winDesc->handle.window, SW_MAXIMIZE);
+}
+
 void minimizeWindow(WindowDesc* winDesc)
 {
-    winDesc->minimized = true;
+    winDesc->maximized = false;
     ShowWindow((HWND)winDesc->handle.window, SW_MINIMIZE);
 }
 
@@ -928,20 +975,13 @@ void getRecommendedResolution(RectDesc* rect)
     const uint32_t monitorIdx = getActiveMonitorIdx();
     getMonitorDpiScale(monitorIdx, dpiScale);
 
-    // Select the native resolution
-    int width = (int)getMonitor(monitorIdx)->resolutions[0].mWidth;
-    int height = (int)getMonitor(monitorIdx)->resolutions[0].mHeight;
-#if defined(AUTOMATED_TESTING)
     int desiredWidth = (int)(1920 * dpiScale[0]);
     int desiredHeight = (int)(1080 * dpiScale[1]);
 
-    width = (int)(GetSystemMetrics(SM_CXSCREEN) * 0.75);
-    height = (int)(GetSystemMetrics(SM_CYSCREEN) * 0.75);
+    int maxWidth = (int)(GetSystemMetrics(SM_CXSCREEN) * 0.75);
+    int maxHeight = (int)(GetSystemMetrics(SM_CYSCREEN) * 0.75);
 
-    *rect = { 0, 0, min(desiredWidth, width), min(desiredHeight, height) };
-#else
-    *rect = { 0, 0, width, height };
-#endif
+    *rect = { 0, 0, min(desiredWidth, maxWidth), min(desiredHeight, maxHeight) };
 }
 
 void getRecommendedWindowRect(WindowDesc* winDesc, RectDesc* rect)
@@ -977,26 +1017,8 @@ void getRecommendedWindowRect(WindowDesc* winDesc, RectDesc* rect)
     }
 }
 
-void getNativeResolution(Resolution* pRes)
-{
-    pRes->mWidth = pWindowAppRef->mSettings.mWidth;
-    pRes->mHeight = pWindowAppRef->mSettings.mHeight;
-}
-
 void setResolution(const MonitorDesc* pMonitor, const Resolution* pMode)
 {
-    UNREF_PARAM(pMonitor);
-
-    RECT rect = { (int32_t)gWindow->mWndX, (int32_t)gWindow->mWndY, (int32_t)pMode->mWidth, (int32_t)pMode->mHeight };
-    AdjustWindowRect(&rect, PrepareStyleMask(gWindow), FALSE);
-
-    RectDesc windowRect = {};
-    windowRect.right = rect.right - rect.left;
-    windowRect.bottom = rect.bottom - rect.top;
-    windowRect.left = gWindow->mWndX;
-    windowRect.top = gWindow->mWndY;
-    setWindowRect(gWindow, &windowRect);
-
     DEVMODEW devMode = {};
     devMode.dmSize = sizeof(DEVMODEW);
     devMode.dmPelsHeight = pMode->mHeight;
@@ -1129,6 +1151,7 @@ LRESULT CALLBACK WinProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
         }
     } // if (gWindow->borderlessWindow)
 
+    bool maximized = false;
     switch (message)
     {
     case WM_NCPAINT:
@@ -1165,6 +1188,14 @@ LRESULT CALLBACK WinProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
         FillRect(hdc, &rc, hbrWhite);
         break;
     }
+    case WM_WINDOWPOSCHANGING:
+    case WM_MOVE:
+    {
+        UpdateWindowDescFullScreenRect(gWindow);
+        if (!gWindow->fullScreen)
+            UpdateWindowDescWindowedRect(gWindow);
+        break;
+    }
     case WM_STYLECHANGING:
     {
         break;
@@ -1173,13 +1204,23 @@ LRESULT CALLBACK WinProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
     {
         switch (wParam)
         {
+        case SIZE_MAXIMIZED:
+            maximized = true;
+            onFocusChanged(true);
+            gWindow->minimized = false;
+            if (!gWindow->fullScreen && !gWindowIsResizing)
+            {
+                UpdateWindowDescClientRect(gWindow);
+                onResize(gWindow, getRectWidth(&gWindow->clientRect), getRectHeight(&gWindow->clientRect), maximized);
+            }
+            break;
         case SIZE_RESTORED:
             onFocusChanged(true);
             gWindow->minimized = false;
-            if (!gWindow->fullScreen)
+            if (!gWindow->fullScreen && !gWindowIsResizing)
             {
                 UpdateWindowDescClientRect(gWindow);
-                onResize(gWindow, getRectWidth(&gWindow->clientRect), getRectHeight(&gWindow->clientRect));
+                onResize(gWindow, getRectWidth(&gWindow->clientRect), getRectHeight(&gWindow->clientRect), maximized);
             }
             break;
         case SIZE_MINIMIZED:
@@ -1197,6 +1238,22 @@ LRESULT CALLBACK WinProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
     case WM_KILLFOCUS:
     {
         onFocusChanged(false);
+        break;
+    }
+    case WM_ENTERSIZEMOVE:
+    {
+        gWindowIsResizing = true;
+        break;
+    }
+    case WM_EXITSIZEMOVE:
+    {
+        onFocusChanged(true);
+        gWindowIsResizing = false;
+        if (!gWindow->fullScreen)
+        {
+            UpdateWindowDescClientRect(gWindow);
+            onResize(gWindow, getRectWidth(&gWindow->clientRect), getRectHeight(&gWindow->clientRect), false);
+        }
         break;
     }
     case WM_SETCURSOR:
@@ -1281,10 +1338,10 @@ void initWindowClass()
         }
     }
 
-    addMonitorInfo();
+    collectMonitorInfo();
 }
 
-void removeMonitorInfo()
+void exitWindowClass()
 {
     for (uint32_t i = 0; i < gMonitorCount; ++i)
         arrfree(gMonitors[i].resolutions);

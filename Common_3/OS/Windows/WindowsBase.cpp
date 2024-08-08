@@ -340,7 +340,7 @@ void togglePlatformUI()
 
 // WindowsWindow.cpp
 extern void initWindowClass();
-extern void removeMonitorInfo();
+extern void exitWindowClass();
 
 int          IApp::argc;
 const char** IApp::argv;
@@ -424,6 +424,8 @@ int WindowsMain(int argc, char** argv, IApp* app)
 
     gWindow->windowedRect = gWindow->clientRect;
     gWindow->fullScreen = pSettings->mFullScreen;
+    gWindow->maximized = false;
+    gWindow->noresizeFrame = !pSettings->mDragToResize;
     gWindow->borderlessWindow = pSettings->mBorderlessWindow;
     gWindow->centered = false; // pSettings->mCentered;
     gWindow->forceLowDPI = pSettings->mForceLowDPI;
@@ -693,7 +695,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
     pApp->Unload(&gReloadDescriptor);
     pApp->Exit();
 
-    removeMonitorInfo();
+    exitWindowClass();
 
 #ifdef ENABLE_FORGE_STACKTRACE_DUMP
     WindowsStackTrace::Exit();

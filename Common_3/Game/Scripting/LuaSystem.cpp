@@ -623,16 +623,6 @@ static void RegisterDefaultLuaFunctions(LuaManager* pManager)
 #endif
                               return 1;
                           });
-    pManager->SetFunction("PlatformHasMovableWindow",
-                          [](ILuaStateWrap* state) -> bool
-                          {
-                              UNREF_PARAM(state);
-#if defined(_WINDOWS) || (defined(__linux__) && !defined(__ANDROID__)) || (defined(__APPLE__) && !defined(TARGET_IOS))
-                              return true;
-#else
-                              return false;
-#endif
-                          });
 }
 
 ////////////////////////////////

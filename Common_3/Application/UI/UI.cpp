@@ -2288,7 +2288,6 @@ void uiCreateComponent(const char* pTitle, const UIComponentDesc* pDesc, UICompo
 
     pComponent->mInitialWindowRect = { pDesc->mStartPosition.getX(), pDesc->mStartPosition.getY(), pDesc->mStartSize.getX(),
                                        pDesc->mStartSize.getY() };
-    pComponent->mCurrentWindowRect = pComponent->mInitialWindowRect;
 
     pComponent->mActive = true;
     strcpy(pComponent->mTitle, pTitle);
@@ -2742,25 +2741,8 @@ void platformUpdateUserInterface(float deltaTime)
                 }
             }
 
-            float2 pos, size;
-
-            if (pUserInterface->mLastUpdateMin[compIndex].x != pCurrentWindowRect->x ||
-                pUserInterface->mLastUpdateMin[compIndex].y != pCurrentWindowRect->y ||
-                pUserInterface->mLastUpdateMax[compIndex].x != (pCurrentWindowRect->z + pCurrentWindowRect->x) ||
-                pUserInterface->mLastUpdateMax[compIndex].y != (pCurrentWindowRect->w + pCurrentWindowRect->y))
-            {
-                pos = float2(pCurrentWindowRect->x, pCurrentWindowRect->y);
-                size = float2(pCurrentWindowRect->z, pCurrentWindowRect->w);
-
-                ImGui::SetWindowSize(float2(pCurrentWindowRect->z, pCurrentWindowRect->w), ImGuiCond_Always);
-                ImGui::SetWindowPos(float2(pCurrentWindowRect->x, pCurrentWindowRect->y), ImGuiCond_Always);
-            }
-            else
-            {
-                pos = ImGui::GetWindowPos();
-                size = ImGui::GetWindowSize();
-            }
-
+            float2 pos = ImGui::GetWindowPos();
+            float2 size = ImGui::GetWindowSize();
             pCurrentWindowRect->x = pos.x;
             pCurrentWindowRect->y = pos.y;
             pCurrentWindowRect->z = size.x;
@@ -3340,14 +3322,6 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
         pUserInterface->mHeight = (float)pDesc->mHeight;
         pUserInterface->mDisplayWidth = pDesc->mDisplayWidth == 0 ? pUserInterface->mWidth : (float)pDesc->mDisplayWidth;
         pUserInterface->mDisplayHeight = pDesc->mDisplayHeight == 0 ? pUserInterface->mHeight : (float)pDesc->mDisplayHeight;
-
-        extern void getNativeResolution(Resolution*);
-        Resolution  nativeRes = {};
-        getNativeResolution(&nativeRes);
-
-        float displayRatio = (float)nativeRes.mWidth / pUserInterface->mDisplayWidth;
-        pUserInterface->mDisplayWidth = round((float)pUserInterface->mDisplayWidth * displayRatio);
-        pUserInterface->mDisplayHeight = round((float)pUserInterface->mDisplayHeight * displayRatio);
     }
 
     for (ptrdiff_t tex = 0; tex < arrlen(pUserInterface->pCachedFontsArr); ++tex)

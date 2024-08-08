@@ -94,8 +94,6 @@ extern bool  windowReady;
 extern bool  isActive;
 extern bool  isLoaded;
 
-extern void addMonitorInfo();
-extern void removeMonitorInfo();
 static bool gBackKeyPressed = false;
 
 //------------------------------------------------------------------------
@@ -711,6 +709,8 @@ int AndroidMain(void* param, IApp* app)
 
     // Query supported refresh rates
     queryAndSetRefreshRates(pJavaEnv, android_app);
+
+    setupPlatformUI(pSettings->mWidth, pSettings->mHeight);
     pSettings->mInitialized = true;
 
 #ifdef AUTOMATED_TESTING
@@ -721,7 +721,6 @@ int AndroidMain(void* param, IApp* app)
 #endif
 
     bool baseSubsystemAppDrawn = false;
-    bool platformUIInited = false;
     bool quit = false;
 
     while (!quit)
@@ -762,14 +761,6 @@ int AndroidMain(void* param, IApp* app)
 #endif
 
         handleMessages(&gWindow);
-
-        if (windowReady && !platformUIInited)
-        {
-            platformUIInited = true;
-
-            addMonitorInfo();
-            setupPlatformUI(pSettings->mWidth, pSettings->mHeight);
-        }
 
         if (gBackKeyPressed)
         {
@@ -941,8 +932,6 @@ int AndroidMain(void* param, IApp* app)
         dumpProfileData(benchmarkOutput, targetFrameCount);
     }
 #endif
-
-    removeMonitorInfo();
 
     gReloadDescriptor.mType = RELOAD_TYPE_ALL;
     if (isLoaded)
