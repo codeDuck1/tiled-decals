@@ -173,7 +173,7 @@
 				B2ADA93828296DF200598289 /* ShaderList.fsl */,
 			);
 			name = Shaders;
-			path = ../../src/17_EntityComponentSystem/Shaders;
+			path = ../../src/16_Raytracing/Shaders;
 			sourceTree = "<group>";
 		};
 		28A5ABEA201F482F000E571F /* Frameworks */ = {
@@ -293,7 +293,7 @@
 				B28DC8EB2522B29C009B5FEF /* PBXTargetDependency */,
 			);
 			name = 16_Raytracing_iOS;
-			productName = 17_EntityComponentSystem_iOS;
+			productName = 16_Raytracing_iOS;
 			productReference = C95132ED2010E68A002E584B /* 16_Raytracing_iOS.app */;
 			productType = "com.apple.product-type.application";
 		};
