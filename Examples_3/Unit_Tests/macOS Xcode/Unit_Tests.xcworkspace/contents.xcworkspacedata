@@ -45,9 +45,6 @@
          location = "group:16_Raytracing/16_Raytracing.xcodeproj">
       </FileRef>
       <FileRef
-         location = "group:17_EntityComponentSystem/17_EntityComponentSystem.xcodeproj">
-      </FileRef>
-      <FileRef
          location = "group:19_CodeHotReload_Main/19_CodeHotReload_Main.xcodeproj">
       </FileRef>
       <FileRef

@@ -141,20 +141,6 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "C95132EC2010E68A002E584B"
-               BuildableName = "17_EntityComponentSystem_iOS.app"
-               BlueprintName = "17_EntityComponentSystem_iOS"
-               ReferencedContainer = "container:17_EntityComponentSystem/17_EntityComponentSystem.xcodeproj">
-            </BuildableReference>
-         </BuildActionEntry>
-         <BuildActionEntry
-            buildForTesting = "YES"
-            buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "C95132EC2010E68A002E584B"
                BuildableName = "19_CodeHotReload_Main_iOS.app"
                BlueprintName = "19_CodeHotReload_Main_iOS"
                ReferencedContainer = "container:19_CodeHotReload_Main/19_CodeHotReload_Main.xcodeproj">

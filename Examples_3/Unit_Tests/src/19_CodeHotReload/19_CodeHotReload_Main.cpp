@@ -299,8 +299,8 @@ ECS_COMPONENT_DECLARE(AvoidComponent);
 
 static void MoveSystem(ecs_iter_t* it)
 {
-    PositionComponent* positions = ecs_term(it, PositionComponent, 1);
-    MoveComponent*     moves = ecs_term(it, MoveComponent, 2);
+    PositionComponent* positions = ecs_field(it, PositionComponent, 0);
+    MoveComponent*     moves = ecs_field(it, MoveComponent, 1);
 
     const WorldBoundsComponent* bounds = ecs_singleton_get(it->world, WorldBoundsComponent);
 
@@ -338,7 +338,7 @@ static void MoveSystem(ecs_iter_t* it)
 
 static void SpriteSystem(ecs_iter_t* it)
 {
-    SpriteComponent* sprites = ecs_term(it, SpriteComponent, 1);
+    SpriteComponent* sprites = ecs_field(it, SpriteComponent, 0);
 
     const AppDataComponent* appData = ecs_singleton_get(it->world, AppDataComponent);
 
@@ -350,9 +350,9 @@ static void SpriteSystem(ecs_iter_t* it)
 
 static void AvoidanceSystem(ecs_iter_t* it)
 {
-    PositionComponent* positions = ecs_term(it, PositionComponent, 1);
-    MoveComponent*     moves = ecs_term(it, MoveComponent, 2);
-    SpriteComponent*   sprites = ecs_term(it, SpriteComponent, 3);
+    PositionComponent* positions = ecs_field(it, PositionComponent, 0);
+    MoveComponent*     moves = ecs_field(it, MoveComponent, 1);
+    SpriteComponent*   sprites = ecs_field(it, SpriteComponent, 2);
 
     for (int i = 0; i < it->count; i++)
     {
@@ -363,9 +363,9 @@ static void AvoidanceSystem(ecs_iter_t* it)
         ecs_iter_t avoidIter = ecs_query_iter(it->world, gECSAvoidQuery);
         while (ecs_query_next(&avoidIter))
         {
-            PositionComponent* avoidPositions = ecs_term(&avoidIter, PositionComponent, 1);
-            SpriteComponent*   avoidSprites = ecs_term(&avoidIter, SpriteComponent, 3);
-            AvoidComponent*    avoidDistances = ecs_term(&avoidIter, AvoidComponent, 4);
+            PositionComponent* avoidPositions = ecs_field(&avoidIter, PositionComponent, 0);
+            SpriteComponent*   avoidSprites = ecs_field(&avoidIter, SpriteComponent, 2);
+            AvoidComponent*    avoidDistances = ecs_field(&avoidIter, AvoidComponent, 3);
 
             for (int j = 0; j < avoidIter.count; j++)
             {
@@ -399,8 +399,8 @@ static void AvoidanceSystem(ecs_iter_t* it)
 
 static void FillRenderData(ecs_iter_t* it, uint32_t baseIndex)
 {
-    PositionComponent* positions = ecs_term(it, PositionComponent, 1);
-    SpriteComponent*   sprites = ecs_term(it, SpriteComponent, 2);
+    PositionComponent* positions = ecs_field(it, PositionComponent, 0);
+    SpriteComponent*   sprites = ecs_field(it, SpriteComponent, 1);
 
     const AppDataComponent* appData = ecs_singleton_get(it->world, AppDataComponent);
     const Vector3           camPos(appData->cameraPos.getX(), appData->cameraPos.getY(), 0.f);
@@ -444,7 +444,7 @@ struct CreationData
 static void createEntity(ecs_world_t* world, CreationData* pData, uintptr_t i)
 {
     UNREF_PARAM(i);
-    ecs_entity_t entityId = ecs_new_id(world);
+    ecs_entity_t entityId = ecs_new(world);
 
     float x = randomFloat(pData->bounds->xMin, pData->bounds->xMax);
     float y = randomFloat(pData->bounds->yMin, pData->bounds->yMax);
@@ -754,7 +754,6 @@ public:
         tfMainCodeReload(&gCrGamePlugin, CR_LOAD);
 #endif
 
-        initEntityComponentSystem();
         ecs_log_set_level(-2);
 
         gECSWorld = ecs_init();
@@ -776,19 +775,19 @@ public:
         ECS_SYSTEM(gECSWorld, FillRenderDataAvoidersSystem, EcsPostUpdate, PositionComponent, SpriteComponent, AvoidComponent);
 
         ecs_query_desc_t queryDesc = {};
-        queryDesc.filter.terms[0].id = { ecs_id(PositionComponent) };
-        queryDesc.filter.terms[1].id = { ecs_id(MoveComponent) };
-        queryDesc.filter.terms[2].id = { ecs_id(SpriteComponent) };
-        queryDesc.filter.terms[3].id = { ecs_id(AvoidComponent) };
-        queryDesc.filter.terms[3].oper = EcsNot;
+        queryDesc.terms[0].id = { ecs_id(PositionComponent) };
+        queryDesc.terms[1].id = { ecs_id(MoveComponent) };
+        queryDesc.terms[2].id = { ecs_id(SpriteComponent) };
+        queryDesc.terms[3].id = { ecs_id(AvoidComponent) };
+        queryDesc.terms[3].oper = EcsNot;
 
         gECSSpriteQuery = ecs_query_init(gECSWorld, &queryDesc);
 
-        queryDesc.filter.terms[3].oper = EcsAnd;
+        queryDesc.terms[3].oper = EcsAnd;
         gECSAvoidQuery = ecs_query_init(gECSWorld, &queryDesc);
 
         {
-            AppDataComponent* appData = ecs_singleton_get_mut(gECSWorld, AppDataComponent);
+            AppDataComponent* appData = ecs_ensure(gECSWorld, ecs_id(AppDataComponent), AppDataComponent);
             ASSERT(appData);
             memset((void*)appData, 0, sizeof(AppDataComponent));
             appData->aspectRatio = mSettings.mWidth / (float)mSettings.mHeight;
@@ -800,7 +799,7 @@ public:
             ecs_singleton_modified(gECSWorld, AppDataComponent);
         }
 
-        WorldBoundsComponent* bounds = ecs_singleton_get_mut(gECSWorld, WorldBoundsComponent);
+        WorldBoundsComponent* bounds = ecs_ensure(gECSWorld, ecs_id(WorldBoundsComponent), WorldBoundsComponent);
         ASSERT(bounds);
         gGamePlugin.mGame->UpdateWorldBounds(bounds, 0.f);
         ecs_singleton_modified(gECSWorld, WorldBoundsComponent);
@@ -977,7 +976,7 @@ public:
         gGamePlugin.mAppData->cameraMovementDir = {};
         gGamePlugin.mAppData->cameraZoom = {};
 
-        WorldBoundsComponent* bounds = ecs_singleton_get_mut(gECSWorld, WorldBoundsComponent);
+        WorldBoundsComponent* bounds = ecs_ensure(gECSWorld, ecs_id(WorldBoundsComponent), WorldBoundsComponent);
         gGamePlugin.mGame->UpdateWorldBounds(bounds, deltaTime);
         ecs_singleton_modified(gECSWorld, WorldBoundsComponent);
 
