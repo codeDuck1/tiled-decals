@@ -115,7 +115,7 @@
 
         xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
         xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.bin" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.txt" "$(OutDir)"
         xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
         xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
 
@@ -168,7 +168,7 @@
 
         xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
         xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.bin" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.txt" "$(OutDir)"
         xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "$(OutDir)Fonts\"
         xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "$(OutDir)Scripts\"
 
