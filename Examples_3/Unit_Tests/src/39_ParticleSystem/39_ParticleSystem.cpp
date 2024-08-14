@@ -56,6 +56,8 @@
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h" // Must be the last include in a cpp file
 
+#define SCENE_SCALE    1.0f
+
 #define SHADOWMAP_SIZE 1024
 #if defined(ORBIS)
 #define MAX_TRANSPARENCY_LAYERS 16
@@ -346,7 +348,7 @@ bstring            gParticlesCountText = bempty();
 // Camera walking
 /************************************************************************/
 static float gCameraWalkingTime = 0.0f;
-float3       gCameraPathData[29084];
+float3*      gCameraPathData;
 uint         gCameraPoints;
 float        gTotalElpasedTime;
 bool         gCameraWalking = false;
@@ -372,18 +374,9 @@ public:
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "");
 
         // Camera Walking
-        FileStream fh = {};
-        if (fsOpenStreamFromPath(RD_OTHER_FILES, "cameraPath.bin", FM_READ, &fh))
-        {
-            fsReadFromStream(&fh, gCameraPathData, sizeof(float3) * 29084);
-            fsCloseStream(&fh);
-        }
-
+        loadCameraPath("cameraPath.txt", gCameraPoints, &gCameraPathData);
         gCameraPoints = (uint)29084 / 2;
         gTotalElpasedTime = (float)gCameraPoints * 0.00833f;
-        for (uint32_t i = 0; i < 29084; i++)
-            for (uint32_t j = 0; j < 3; j++)
-                gCameraPathData[i][j] /= 50.0f;
 
         /************************************************************************/
         // Initialize the Forge renderer with the appropriate parameters.
@@ -691,6 +684,8 @@ public:
     {
         exitScreenshotInterface();
         exitCameraController(pCameraController);
+
+        tf_free(gCameraPathData);
 
         removeTriangleFilteringBuffers();
 
@@ -1065,11 +1060,11 @@ public:
 
             float3 newPos = v3ToF3(
                 lerp(f3Tov3(gCameraPathData[2 * currentCameraFrame]), f3Tov3(gCameraPathData[2 * (currentCameraFrame + 1)]), remind));
-            pCameraController->moveTo(f3Tov3(newPos));
+            pCameraController->moveTo(f3Tov3(newPos) * SCENE_SCALE);
 
             float3 newLookat = v3ToF3(lerp(f3Tov3(gCameraPathData[2 * currentCameraFrame + 1]),
                                            f3Tov3(gCameraPathData[2 * (currentCameraFrame + 1) + 1]), remind));
-            pCameraController->lookAt(f3Tov3(newLookat));
+            pCameraController->lookAt(f3Tov3(newLookat) * SCENE_SCALE);
         }
 
         pCameraController->update(deltaTime);

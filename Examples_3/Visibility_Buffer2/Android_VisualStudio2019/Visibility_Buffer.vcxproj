@@ -101,7 +101,7 @@ set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformT
 
 xcopy /Y /S /D "%ART%\Meshes\*" "%ASSETS%Meshes\"
 xcopy /Y /S /D "%ART%\Textures\ktx\*.tex" "%ASSETS%Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.bin" "%ASSETS%"
+xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.txt" "%ASSETS%"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "%ASSETS%Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "%ASSETS%Scripts\"
 
@@ -146,7 +146,7 @@ set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformT
 
 xcopy /Y /S /D "%ART%\Meshes\*" "%ASSETS%Meshes\"
 xcopy /Y /S /D "%ART%\Textures\ktx\*.tex" "%ASSETS%Textures\"
-xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.bin" "%ASSETS%"
+xcopy /Y /S /D "$(ProjectDir)..\Resources\cameraPath.txt" "%ASSETS%"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "%ASSETS%Fonts\"
 xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "%ASSETS%Scripts\"
 

@@ -115,7 +115,7 @@
         <Command Enabled="no"># Meshes</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/SanMiguel_3/Meshes/ $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
         <Command Enabled="no"># Other</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/UnitTestResources/cameraPath.bin $(ProjectPath)/$(ConfigurationName)/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/UnitTestResources/cameraPath.txt $(ProjectPath)/$(ConfigurationName)/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
         <Command Enabled="no"># Stormtrooper</Command>
@@ -204,7 +204,7 @@ shaders:&#xD;
         <Command Enabled="no"># Meshes</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/SanMiguel_3/Meshes/ $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
         <Command Enabled="no"># Other</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/UnitTestResources/cameraPath.bin $(ProjectPath)/$(ConfigurationName)/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/UnitTestResources/cameraPath.txt $(ProjectPath)/$(ConfigurationName)/</Command>
         <Command Enabled="no"># Fonts</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/UnitTestResources/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
         <Command Enabled="no"># Stormtrooper</Command>
