@@ -4605,7 +4605,7 @@ void SetupASMDebugTextures(void* pUserData)
 
             UIComponentDesc guiDesc = {};
             guiDesc.mStartPosition.setY(screenSize.getY() - texSize.getY() - 50.f);
-            uiCreateComponent("ASM Debug Textures Info", &guiDesc, &pUIASMDebugTexturesWindow);
+            uiAddComponent("ASM Debug Textures Info", &guiDesc, &pUIASMDebugTexturesWindow);
 
             static const Texture* textures[3];
             textures[0] = pRenderTargetASMDepthAtlas->pTexture;
@@ -4616,7 +4616,7 @@ void SetupASMDebugTextures(void* pUserData)
             widget.pTextures = textures;
             widget.mTexturesCount = sizeof(textures) / sizeof(textures[0]);
             widget.mTextureDisplaySize = texSize;
-            luaRegisterWidget(uiCreateComponentWidget(pUIASMDebugTexturesWindow, "Debug RTs", &widget, WIDGET_TYPE_DEBUG_TEXTURES));
+            luaRegisterWidget(uiAddComponentWidget(pUIASMDebugTexturesWindow, "Debug RTs", &widget, WIDGET_TYPE_DEBUG_TEXTURES));
         }
 
         uiSetComponentActive(pUIASMDebugTexturesWindow, true);
@@ -4881,7 +4881,7 @@ public:
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
+        initQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
         // Create the command pool and the command lists used to store GPU commands.
         // One Cmd list per back buffer image is stored for triple buffering.
@@ -4890,9 +4890,9 @@ public:
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 1;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         initResourceLoaderInterface(pRenderer);
 
@@ -4911,10 +4911,6 @@ public:
         uiRenderDesc.pRenderer = pRenderer;
         initUserInterface(&uiRenderDesc);
 
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.4f);
-        uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
-
         const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
         LuaScriptDesc  scriptDescs[numScripts] = {};
         for (uint32_t i = 0; i < numScripts; ++i)
@@ -4929,8 +4925,6 @@ public:
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
         /************************************************************************/
@@ -5200,7 +5194,7 @@ public:
         // Add GPU profiler
         /************************************************************************/
         for (uint32_t i = 0; i < SHADOW_TYPE_COUNT; ++i)
-            gCurrentGpuProfileTokens[i] = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
+            gCurrentGpuProfileTokens[i] = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
         gCurrentGpuProfileToken = gCurrentShadowType;
         /************************************************************************/
         // Add samplers
@@ -5448,72 +5442,6 @@ public:
         sdfVolumeTextureAtlasLoadDesc.pDesc = &sdfVolumeTextureAtlasDesc;
         sdfVolumeTextureAtlasLoadDesc.ppTexture = &pTextureSDFVolumeAtlas;
         addResource(&sdfVolumeTextureAtlasLoadDesc, NULL);
-        /*************************************************/
-        //					UI
-        /*************************************************/
-
-        calculateCurSDFMeshesProgress();
-        sSDFProgressMaxValue = LightShadowPlayground::getMaxSDFMeshesProgress();
-
-        UIComponentDesc guiDesc2 = {};
-        guiDesc2.mStartPosition = vec2(mSettings.mWidth * 0.15f, mSettings.mHeight * 0.4f);
-        uiCreateComponent("Generating SDF", &guiDesc2, &pLoadingGui);
-        ProgressBarWidget ProgressBar;
-        ProgressBar.pData = &sSDFProgressValue;
-        ProgressBar.mMaxProgress = sSDFProgressMaxValue;
-        luaRegisterWidget(
-            uiCreateComponentWidget(pLoadingGui, "               [ProgressBar]               ", &ProgressBar, WIDGET_TYPE_PROGRESS_BAR));
-
-        UIComponentDesc guiDesc3 = {};
-        guiDesc3.mStartPosition = vec2(mSettings.mWidth * 0.75f, mSettings.mHeight * 0.6f);
-        uiCreateComponent("Screen Space Shadows", &guiDesc3, &pSSSGui);
-
-        // Screen Space Shadows Controls UI
-        {
-            CheckboxWidget SSSEnabled = {};
-            SSSEnabled.pData = (bool*)&gSSSEnabled;
-
-            SliderFloatWidget surfaceThicknessControl = {};
-            surfaceThicknessControl.pData = &gSSSUniformData.mSurfaceThickness;
-            surfaceThicknessControl.mMin = 0.0f;
-            surfaceThicknessControl.mMax = 0.3f;
-            surfaceThicknessControl.mStep = 0.0001f;
-
-            SliderFloatWidget bilinearThresholdControl = {};
-            bilinearThresholdControl.pData = &gSSSUniformData.mBilinearThreshold;
-            bilinearThresholdControl.mMin = 0.0f;
-            bilinearThresholdControl.mMax = 0.5f;
-            bilinearThresholdControl.mStep = 0.001f;
-
-            SliderFloatWidget shadowContrastControl = {};
-            shadowContrastControl.pData = &gSSSUniformData.mShadowContrast;
-            shadowContrastControl.mMin = 0.0f;
-            shadowContrastControl.mMax = 16.0f;
-            shadowContrastControl.mStep = 0.1f;
-
-            CheckboxWidget IgnoreEdgePixels = {};
-            IgnoreEdgePixels.pData = (bool*)&gSSSUniformData.mIgnoreEdgePixels;
-
-            CheckboxWidget BilinearSamplingOffsetMode = {};
-            BilinearSamplingOffsetMode.pData = (bool*)&gSSSUniformData.mBilinearSamplingOffsetMode;
-
-            DropdownWidget debugOutputControl = {};
-            debugOutputControl.pData = &gSSSUniformData.mDebugOutputMode;
-            static const char* debugOutputNames[] = { "None", "Edge Mask", "Thread Index", "Wave Index" };
-            debugOutputControl.pNames = debugOutputNames;
-            debugOutputControl.mCount = 4;
-
-            luaRegisterWidget(uiCreateComponentWidget(pSSSGui, "Enable Screen Space Shadows", &SSSEnabled, WIDGET_TYPE_CHECKBOX));
-            luaRegisterWidget(uiCreateComponentWidget(pSSSGui, "Surface Thickness", &surfaceThicknessControl, WIDGET_TYPE_SLIDER_FLOAT));
-            luaRegisterWidget(uiCreateComponentWidget(pSSSGui, "Bilinear Threshold", &bilinearThresholdControl, WIDGET_TYPE_SLIDER_FLOAT));
-            luaRegisterWidget(uiCreateComponentWidget(pSSSGui, "Shadow Contrast", &shadowContrastControl, WIDGET_TYPE_SLIDER_FLOAT));
-            luaRegisterWidget(uiCreateComponentWidget(pSSSGui, "Ignore Edge Pixels", &IgnoreEdgePixels, WIDGET_TYPE_CHECKBOX));
-            luaRegisterWidget(
-                uiCreateComponentWidget(pSSSGui, "Bilinear Sampling Offset Mode", &BilinearSamplingOffsetMode, WIDGET_TYPE_CHECKBOX));
-            luaRegisterWidget(uiCreateComponentWidget(pSSSGui, "Debug Ouput Mode", &debugOutputControl, WIDGET_TYPE_DROPDOWN));
-        }
-
-        GuiController::addGui();
 
         CameraMotionParameters cmp{ 146.0f, 300.0f, 140.0f };
         vec3                   camPos = vec3(120.f + SAN_MIGUEL_OFFSETX, 98.f, 14.f);
@@ -5661,8 +5589,6 @@ public:
         exitCameraController(pCameraController);
         exitCameraController(pLightView);
 
-        GuiController::removeGui();
-
         for (uint32_t i = 0; i < TF_ARRAY_COUNT(SDFMeshes); ++i)
         {
             removeResource(SDFMeshes[i].pGeometry);
@@ -5671,7 +5597,7 @@ public:
         }
 
         for (uint32_t i = 0; i < SHADOW_TYPE_COUNT; ++i)
-            removeGpuProfiler(gCurrentGpuProfileTokens[i]);
+            exitGpuProfiler(gCurrentGpuProfileTokens[i]);
 
         exitProfiler();
 
@@ -5783,13 +5709,13 @@ public:
 
         removeResource(pTextureSkybox);
 
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-        removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
         exitVisibilityBuffer(pVisibilityBuffer);
 
         exitResourceLoaderInterface(pRenderer);
-        removeQueue(pRenderer, pGraphicsQueue);
+        exitQueue(pRenderer, pGraphicsQueue);
 
         exitRenderer(pRenderer);
         exitGPUConfiguration();
@@ -5819,6 +5745,75 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
+
+            calculateCurSDFMeshesProgress();
+            sSDFProgressMaxValue = LightShadowPlayground::getMaxSDFMeshesProgress();
+
+            UIComponentDesc guiDesc2 = {};
+            guiDesc2.mStartPosition = vec2(mSettings.mWidth * 0.15f, mSettings.mHeight * 0.4f);
+            uiAddComponent("Generating SDF", &guiDesc2, &pLoadingGui);
+            ProgressBarWidget ProgressBar;
+            ProgressBar.pData = &sSDFProgressValue;
+            ProgressBar.mMaxProgress = sSDFProgressMaxValue;
+            luaRegisterWidget(
+                uiAddComponentWidget(pLoadingGui, "               [ProgressBar]               ", &ProgressBar, WIDGET_TYPE_PROGRESS_BAR));
+
+            UIComponentDesc guiDesc3 = {};
+            guiDesc3.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.6f);
+            uiAddComponent("Screen Space Shadows", &guiDesc3, &pSSSGui);
+
+            // Screen Space Shadows Controls UI
+            {
+                CheckboxWidget SSSEnabled = {};
+                SSSEnabled.pData = (bool*)&gSSSEnabled;
+
+                SliderFloatWidget surfaceThicknessControl = {};
+                surfaceThicknessControl.pData = &gSSSUniformData.mSurfaceThickness;
+                surfaceThicknessControl.mMin = 0.0f;
+                surfaceThicknessControl.mMax = 0.3f;
+                surfaceThicknessControl.mStep = 0.0001f;
+
+                SliderFloatWidget bilinearThresholdControl = {};
+                bilinearThresholdControl.pData = &gSSSUniformData.mBilinearThreshold;
+                bilinearThresholdControl.mMin = 0.0f;
+                bilinearThresholdControl.mMax = 0.5f;
+                bilinearThresholdControl.mStep = 0.001f;
+
+                SliderFloatWidget shadowContrastControl = {};
+                shadowContrastControl.pData = &gSSSUniformData.mShadowContrast;
+                shadowContrastControl.mMin = 0.0f;
+                shadowContrastControl.mMax = 16.0f;
+                shadowContrastControl.mStep = 0.1f;
+
+                CheckboxWidget IgnoreEdgePixels = {};
+                IgnoreEdgePixels.pData = (bool*)&gSSSUniformData.mIgnoreEdgePixels;
+
+                CheckboxWidget BilinearSamplingOffsetMode = {};
+                BilinearSamplingOffsetMode.pData = (bool*)&gSSSUniformData.mBilinearSamplingOffsetMode;
+
+                DropdownWidget debugOutputControl = {};
+                debugOutputControl.pData = &gSSSUniformData.mDebugOutputMode;
+                static const char* debugOutputNames[] = { "None", "Edge Mask", "Thread Index", "Wave Index" };
+                debugOutputControl.pNames = debugOutputNames;
+                debugOutputControl.mCount = 4;
+
+                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Enable Screen Space Shadows", &SSSEnabled, WIDGET_TYPE_CHECKBOX));
+                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Surface Thickness", &surfaceThicknessControl, WIDGET_TYPE_SLIDER_FLOAT));
+                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Bilinear Threshold", &bilinearThresholdControl, WIDGET_TYPE_SLIDER_FLOAT));
+                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Shadow Contrast", &shadowContrastControl, WIDGET_TYPE_SLIDER_FLOAT));
+                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Ignore Edge Pixels", &IgnoreEdgePixels, WIDGET_TYPE_CHECKBOX));
+                luaRegisterWidget(
+                    uiAddComponentWidget(pSSSGui, "Bilinear Sampling Offset Mode", &BilinearSamplingOffsetMode, WIDGET_TYPE_CHECKBOX));
+                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Debug Ouput Mode", &debugOutputControl, WIDGET_TYPE_DROPDOWN));
+            }
+
+            GuiController::addGui();
+
             if (pReloadDesc->mType & RELOAD_TYPE_RENDERTARGET)
             {
                 if (gAppSettings.mMsaaIndex != gAppSettings.mMsaaIndexRequested)
@@ -5885,9 +5880,15 @@ public:
 
             if (pUIASMDebugTexturesWindow)
             {
-                uiDestroyComponent(pUIASMDebugTexturesWindow);
+                uiRemoveComponent(pUIASMDebugTexturesWindow);
                 pUIASMDebugTexturesWindow = NULL;
             }
+
+            GuiController::removeGui();
+            uiRemoveComponent(pGuiWindow);
+            uiRemoveComponent(pSSSGui);
+            uiRemoveComponent(pLoadingGui);
+            unloadProfilerUI();
 
             ESRAM_RESET_ALLOCS(pRenderer);
         }
@@ -9233,13 +9234,13 @@ void GuiController::addGui()
 
     CheckboxWidget checkbox;
     checkbox.pData = &gAppSettings.mHoldFilteredTriangles;
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Hold triangles", &checkbox, WIDGET_TYPE_CHECKBOX));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Hold triangles", &checkbox, WIDGET_TYPE_CHECKBOX));
 
     DropdownWidget ddShadowType;
     ddShadowType.pData = &gRenderSettings.mShadowType;
     ddShadowType.pNames = shadowTypeNames;
     ddShadowType.mCount = shadowTypeCount;
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Shadow Type", &ddShadowType, WIDGET_TYPE_DROPDOWN));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Shadow Type", &ddShadowType, WIDGET_TYPE_DROPDOWN));
 
     // MSAA Settings
     {
@@ -9250,7 +9251,7 @@ void GuiController::addGui()
         ddMSAA.pData = &gAppSettings.mMsaaIndexRequested;
         ddMSAA.pNames = msaaSampleNames;
         ddMSAA.mCount = msaaSampleCount;
-        UIWidget* msaaWidget = uiCreateComponentWidget(pGuiWindow, "MSAA", &ddMSAA, WIDGET_TYPE_DROPDOWN);
+        UIWidget* msaaWidget = uiAddComponentWidget(pGuiWindow, "MSAA", &ddMSAA, WIDGET_TYPE_DROPDOWN);
         uiSetWidgetOnEditedCallback(msaaWidget, nullptr,
                                     [](void* pUserData)
                                     {
@@ -9263,58 +9264,57 @@ void GuiController::addGui()
     }
 
     {
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::esmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::esmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::esmDynamicWidgets, "ESM Control", &esmControlUI, WIDGET_TYPE_SLIDER_FLOAT));
+    }
+
+    {
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::vsmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
         luaRegisterWidget(
-            uiCreateDynamicWidgets(&GuiController::esmDynamicWidgets, "ESM Control", &esmControlUI, WIDGET_TYPE_SLIDER_FLOAT));
+            uiAddDynamicWidgets(&GuiController::vsmDynamicWidgets, "Min Variance", &vsmMinVarianceControlUI, WIDGET_TYPE_SLIDER_FLOAT));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::vsmDynamicWidgets, "VSM Bleeding Reduction", &vsmBleedingControlUI,
+                                              WIDGET_TYPE_SLIDER_FLOAT2));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::vsmDynamicWidgets, "Gaussian Blur Kernel Radius", &BlurKernelSizeControlUI,
+                                              WIDGET_TYPE_SLIDER_UINT));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::vsmDynamicWidgets, "Gaussian Blur Sigma", &GaussianBlurSigmaControlUI,
+                                              WIDGET_TYPE_SLIDER_FLOAT));
     }
 
     {
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
-        luaRegisterWidget(
-            uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Min Variance", &vsmMinVarianceControlUI, WIDGET_TYPE_SLIDER_FLOAT));
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "VSM Bleeding Reduction", &vsmBleedingControlUI,
-                                                 WIDGET_TYPE_SLIDER_FLOAT2));
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Gaussian Blur Kernel Radius", &BlurKernelSizeControlUI,
-                                                 WIDGET_TYPE_SLIDER_UINT));
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::vsmDynamicWidgets, "Gaussian Blur Sigma", &GaussianBlurSigmaControlUI,
-                                                 WIDGET_TYPE_SLIDER_FLOAT));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::msmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::msmDynamicWidgets, "Rounding Error Correction",
+                                              &msmRoundingErrorCorrectionControlUI, WIDGET_TYPE_SLIDER_FLOAT));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::msmDynamicWidgets, "MSM Bleeding Reduction",
+                                              &msmBleedingReductionFactorControlUI, WIDGET_TYPE_SLIDER_FLOAT));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::msmDynamicWidgets, "Gaussian Blur Kernel Radius", &BlurKernelSizeControlUI,
+                                              WIDGET_TYPE_SLIDER_UINT));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::msmDynamicWidgets, "Gaussian Blur Sigma", &GaussianBlurSigmaControlUI,
+                                              WIDGET_TYPE_SLIDER_FLOAT));
     }
 
     {
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::msmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::msmDynamicWidgets, "Rounding Error Correction",
-                                                 &msmRoundingErrorCorrectionControlUI, WIDGET_TYPE_SLIDER_FLOAT));
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::msmDynamicWidgets, "MSM Bleeding Reduction",
-                                                 &msmBleedingReductionFactorControlUI, WIDGET_TYPE_SLIDER_FLOAT));
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::msmDynamicWidgets, "Gaussian Blur Kernel Radius", &BlurKernelSizeControlUI,
-                                                 WIDGET_TYPE_SLIDER_UINT));
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::msmDynamicWidgets, "Gaussian Blur Sigma", &GaussianBlurSigmaControlUI,
-                                                 WIDGET_TYPE_SLIDER_FLOAT));
-    }
-
-    {
-        UIWidget* pSunControl = uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2);
+        UIWidget* pSunControl = uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2);
         uiSetWidgetOnActiveCallback(pSunControl, nullptr, LightShadowPlayground::refreshASM);
         luaRegisterWidget(pSunControl);
 
         ButtonWidget button;
-        UIWidget* pRefreshCache = uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Refresh Cache", &button, WIDGET_TYPE_BUTTON);
+        UIWidget*    pRefreshCache = uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Refresh Cache", &button, WIDGET_TYPE_BUTTON);
         uiSetWidgetOnEditedCallback(pRefreshCache, nullptr, LightShadowPlayground::refreshASM);
         luaRegisterWidget(pRefreshCache);
 
         checkbox.pData = &gASMCpuSettings.mSunCanMove;
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Sun can move", &checkbox, WIDGET_TYPE_CHECKBOX));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Sun can move", &checkbox, WIDGET_TYPE_CHECKBOX));
 
         checkbox.pData = &gASMCpuSettings.mEnableParallax;
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Parallax corrected", &checkbox, WIDGET_TYPE_CHECKBOX));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Parallax corrected", &checkbox, WIDGET_TYPE_CHECKBOX));
 
         SliderUintWidget maxTilesPerPass;
         maxTilesPerPass.mMin = 1;
         maxTilesPerPass.mMax = ASM_MAX_TILES_PER_PASS;
         maxTilesPerPass.mStep = 1;
         maxTilesPerPass.pData = &gASMMaxTilesPerPass;
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Max tiles to render per frame", &maxTilesPerPass,
-                                                 WIDGET_TYPE_SLIDER_UINT));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Max tiles to render per frame", &maxTilesPerPass,
+                                              WIDGET_TYPE_SLIDER_UINT));
 
         SliderFloatWidget lightUpdateAngle;
         lightUpdateAngle.mMin = 0.0f;
@@ -9322,11 +9322,11 @@ void GuiController::addGui()
         lightUpdateAngle.mStep = 0.01f;
         lightUpdateAngle.pData = &gLightDirUpdateAngle;
         luaRegisterWidget(
-            uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Light Update Angle", &lightUpdateAngle, WIDGET_TYPE_SLIDER_FLOAT));
+            uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Light Update Angle", &lightUpdateAngle, WIDGET_TYPE_SLIDER_FLOAT));
 
         ButtonWidget button_reset;
         UIWidget*    pResetLightDir =
-            uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Reset Light Dir", &button_reset, WIDGET_TYPE_BUTTON);
+            uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Reset Light Dir", &button_reset, WIDGET_TYPE_BUTTON);
         uiSetWidgetOnEditedCallback(pResetLightDir, nullptr, LightShadowPlayground::resetLightDir);
         luaRegisterWidget(pResetLightDir);
 
@@ -9334,62 +9334,61 @@ void GuiController::addGui()
         sliderFloat.pData = &gASMCpuSettings.mPenumbraSize;
         sliderFloat.mMin = 1.f;
         sliderFloat.mMax = 150.f;
-        luaRegisterWidget(
-            uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Penumbra Size", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Penumbra Size", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
 
         sliderFloat.pData = &gASMCpuSettings.mParallaxStepDistance;
         sliderFloat.mMin = 1.f;
         sliderFloat.mMax = 100.f;
         luaRegisterWidget(
-            uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Parallax Step Distance", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
+            uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Parallax Step Distance", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
 
         sliderFloat.pData = &gASMCpuSettings.mParallaxStepBias;
         sliderFloat.mMin = 1.f;
         sliderFloat.mMax = 200.f;
         luaRegisterWidget(
-            uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Parallax Step Z Bias", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
+            uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Parallax Step Z Bias", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
 
         checkbox.pData = &gASMCpuSettings.mShowDebugTextures;
         UIWidget* pDisplayASMDebug =
-            uiCreateDynamicWidgets(&GuiController::asmDynamicWidgets, "Display ASM Debug Textures", &checkbox, WIDGET_TYPE_CHECKBOX);
+            uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Display ASM Debug Textures", &checkbox, WIDGET_TYPE_CHECKBOX);
         uiSetWidgetOnDeactivatedAfterEditCallback(pDisplayASMDebug, nullptr, SetupASMDebugTextures);
         luaRegisterWidget(pDisplayASMDebug);
     }
     {
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
         SeparatorWidget separator;
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "", &separator, WIDGET_TYPE_SEPARATOR));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "", &separator, WIDGET_TYPE_SEPARATOR));
 
         ButtonWidget generateSDFButtonWidget;
-        UIWidget*    pGenerateSDF = uiCreateDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Generate Missing SDF",
-                                                        &generateSDFButtonWidget, WIDGET_TYPE_BUTTON);
+        UIWidget*    pGenerateSDF = uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Generate Missing SDF",
+                                                     &generateSDFButtonWidget, WIDGET_TYPE_BUTTON);
         uiSetWidgetOnEditedCallback(pGenerateSDF, nullptr, LightShadowPlayground::checkForMissingSDFDataAsync);
         luaRegisterWidget(pGenerateSDF);
 
         checkbox.pData = &gLightCpuSettings.mAutomaticSunMovement;
         luaRegisterWidget(
-            uiCreateDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Automatic Sun Movement", &checkbox, WIDGET_TYPE_CHECKBOX));
+            uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Automatic Sun Movement", &checkbox, WIDGET_TYPE_CHECKBOX));
 
         SliderFloatWidget sliderFloat;
         sliderFloat.pData = &gLightCpuSettings.mSourceAngle;
         sliderFloat.mMin = 0.001f;
         sliderFloat.mMax = 4.f;
         luaRegisterWidget(
-            uiCreateDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Light Source Angle", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
+            uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Light Source Angle", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
 
         checkbox.pData = &gBakedSDFMeshSettings.mDrawSDFMeshVisualization;
-        luaRegisterWidget(uiCreateDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Display baked SDF mesh data on the screen",
-                                                 &checkbox, WIDGET_TYPE_CHECKBOX));
+        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Display baked SDF mesh data on the screen",
+                                              &checkbox, WIDGET_TYPE_CHECKBOX));
     }
 
     DropdownWidget ddTestScripts;
     ddTestScripts.pData = &gCurrentScriptIndex;
     ddTestScripts.pNames = gTestScripts;
     ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
 
     ButtonWidget bRunScript;
-    UIWidget*    pRunScript = uiCreateComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
+    UIWidget*    pRunScript = uiAddComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
     uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
     luaRegisterWidget(pRunScript);
 
@@ -9422,11 +9421,11 @@ void GuiController::addGui()
 
 void GuiController::removeGui()
 {
-    uiDestroyDynamicWidgets(&esmDynamicWidgets);
-    uiDestroyDynamicWidgets(&vsmDynamicWidgets);
-    uiDestroyDynamicWidgets(&msmDynamicWidgets);
-    uiDestroyDynamicWidgets(&sdfDynamicWidgets);
-    uiDestroyDynamicWidgets(&asmDynamicWidgets);
-    uiDestroyDynamicWidgets(&bakedSDFDynamicWidgets);
+    uiRemoveDynamicWidgets(&esmDynamicWidgets);
+    uiRemoveDynamicWidgets(&vsmDynamicWidgets);
+    uiRemoveDynamicWidgets(&msmDynamicWidgets);
+    uiRemoveDynamicWidgets(&sdfDynamicWidgets);
+    uiRemoveDynamicWidgets(&asmDynamicWidgets);
+    uiRemoveDynamicWidgets(&bakedSDFDynamicWidgets);
 }
 DEFINE_APPLICATION_MAIN(LightShadowPlayground)

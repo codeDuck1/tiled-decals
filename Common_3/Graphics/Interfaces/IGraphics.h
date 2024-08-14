@@ -3143,14 +3143,14 @@ FORGE_RENDERER_API void FORGE_CALLCONV exitRendererContext(RendererContext* pCon
 FORGE_RENDERER_API void FORGE_CALLCONV initRenderer(const char* appName, const RendererDesc* pSettings, Renderer** ppRenderer);
 FORGE_RENDERER_API void FORGE_CALLCONV exitRenderer(Renderer* pRenderer);
 
-void addFence(Renderer* pRenderer, Fence** ppFence);
-void removeFence(Renderer* pRenderer, Fence* pFence);
+void initFence(Renderer* pRenderer, Fence** ppFence);
+void exitFence(Renderer* pRenderer, Fence* pFence);
 
-void addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore);
-void removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore);
+void initSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore);
+void exitSemaphore(Renderer* pRenderer, Semaphore* pSemaphore);
 
-void addQueue(Renderer* pRenderer, QueueDesc* pQDesc, Queue** ppQueue);
-void removeQueue(Renderer* pRenderer, Queue* pQueue);
+void initQueue(Renderer* pRenderer, QueueDesc* pQDesc, Queue** ppQueue);
+void exitQueue(Renderer* pRenderer, Queue* pQueue);
 
 void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain);
 void removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain);
@@ -3160,12 +3160,12 @@ void addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, Resourc
 void removeResourceHeap(Renderer* pRenderer, ResourceHeap* pHeap);
 
 // command pool functions
-void addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPool);
-void removeCmdPool(Renderer* pRenderer, CmdPool* pCmdPool);
-void addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd);
-void removeCmd(Renderer* pRenderer, Cmd* pCmd);
-void addCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd*** pppCmds);
-void removeCmd_n(Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds);
+void initCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPool);
+void exitCmdPool(Renderer* pRenderer, CmdPool* pCmdPool);
+void initCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd);
+void exitCmd(Renderer* pRenderer, Cmd* pCmd);
+void initCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd*** pppCmds);
+void exitCmd_n(Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds);
 
 //
 // All buffer, texture loading handled by resource system -> IResourceLoader.*
@@ -3248,8 +3248,8 @@ void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, unsigned int maxCo
 // GPU Query Interface
 /************************************************************************/
 void getTimestampFrequency(Queue* pQueue, double* pFrequency);
-void addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** ppQueryPool);
-void removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool);
+void initQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** ppQueryPool);
+void exitQueryPool(Renderer* pRenderer, QueryPool* pQueryPool);
 void cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery);
 void cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery);
 void cmdResolveQuery(Cmd* pCmd, QueryPool* pQueryPool, uint32_t startQuery, uint32_t queryCount);

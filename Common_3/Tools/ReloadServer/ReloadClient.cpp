@@ -766,7 +766,7 @@ void platformReloadClientAddReloadShadersButton(UIComponent* pReloadShaderCompon
     }
 
     ButtonWidget shaderReload;
-    UIWidget* pShaderReload = uiCreateComponentWidget(pReloadShaderComponent, "Reload shaders (Ctrl-S)", &shaderReload, WIDGET_TYPE_BUTTON);
+    UIWidget*    pShaderReload = uiAddComponentWidget(pReloadShaderComponent, "Reload shaders (Ctrl-S)", &shaderReload, WIDGET_TYPE_BUTTON);
     uiSetWidgetOnEditedCallback(pShaderReload, nullptr,
                                 [](void* pUserData)
                                 {

@@ -77,14 +77,14 @@ void initScreenshotInterface(Renderer* pRenderer, Queue* pGraphicsQueue)
     CmdPoolDesc cmdPoolDesc = {};
     cmdPoolDesc.pQueue = pGraphicsQueue;
     cmdPoolDesc.mTransient = true;
-    addCmdPool(pRenderer, &cmdPoolDesc, &pCmdPool);
+    initCmdPool(pRenderer, &cmdPoolDesc, &pCmdPool);
 
     CmdDesc cmdDesc = {};
     cmdDesc.pPool = pCmdPool;
 #ifdef ENABLE_GRAPHICS_DEBUG
     cmdDesc.pName = "Screenshot Cmd";
 #endif // ENABLE_GRAPHICS_DEBUG
-    addCmd(pRenderer, &cmdDesc, &gCmd);
+    initCmd(pRenderer, &cmdDesc, &gCmd);
 
     updateUIVisibility();
 }
@@ -506,12 +506,12 @@ void exitScreenshotInterface()
 {
     if (gCmd != NULL)
     {
-        removeCmd(pRendererRef, gCmd);
+        exitCmd(pRendererRef, gCmd);
         gCmd = NULL;
     }
     if (pRendererRef != NULL)
     {
-        removeCmdPool(pRendererRef, pCmdPool);
+        exitCmdPool(pRendererRef, pCmdPool);
         pCmdPool = NULL;
     }
     pRendererRef = NULL;

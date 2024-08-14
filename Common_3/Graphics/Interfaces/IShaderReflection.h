@@ -174,10 +174,10 @@ struct PipelineReflection
     uint32_t        mVariableCount;
 };
 
-FORGE_RENDERER_API void destroyShaderReflection(ShaderReflection* pReflection);
+FORGE_RENDERER_API void removeShaderReflection(ShaderReflection* pReflection);
 
-FORGE_RENDERER_API void createPipelineReflection(ShaderReflection* pReflection, uint32_t stageCount, PipelineReflection* pOutReflection);
-FORGE_RENDERER_API void destroyPipelineReflection(PipelineReflection* pReflection);
+FORGE_RENDERER_API void addPipelineReflection(ShaderReflection* pReflection, uint32_t stageCount, PipelineReflection* pOutReflection);
+FORGE_RENDERER_API void removePipelineReflection(PipelineReflection* pReflection);
 
 inline bool isDescriptorRootConstant(const char* resourceName)
 {

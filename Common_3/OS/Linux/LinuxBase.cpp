@@ -237,18 +237,18 @@ void setupPlatformUI(int32_t width, int32_t height)
     // VSYNC CONTROL
     UIComponentDesc UIComponentDesc = {};
     UIComponentDesc.mStartPosition = vec2(width * 0.4f, height * 0.90f);
-    uiCreateComponent("VSync Control", &UIComponentDesc, &pToggleVSyncWindow);
+    uiAddComponent("VSync Control", &UIComponentDesc, &pToggleVSyncWindow);
 
     CheckboxWidget checkbox;
     checkbox.pData = &pApp->mSettings.mVSyncEnabled;
-    UIWidget* pCheckbox = uiCreateComponentWidget(pToggleVSyncWindow, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
+    UIWidget* pCheckbox = uiAddComponentWidget(pToggleVSyncWindow, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
     REGISTER_LUA_WIDGET(pCheckbox);
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
     // RELOAD CONTROL
     UIComponentDesc = {};
     UIComponentDesc.mStartPosition = vec2(width * 0.6f, height * 0.90f);
-    uiCreateComponent("Reload Control", &UIComponentDesc, &pReloadShaderComponent);
+    uiAddComponent("Reload Control", &UIComponentDesc, &pReloadShaderComponent);
     platformReloadClientAddReloadShadersButton(pReloadShaderComponent);
 #endif
 

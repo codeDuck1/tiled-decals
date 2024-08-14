@@ -196,16 +196,16 @@ public:
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pQueue);
+        initQueue(pRenderer, &queueDesc, &pQueue);
 
         GpuCmdRingDesc cmdRingDesc = {};
         cmdRingDesc.pQueue = pQueue;
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 1;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &mCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &mCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         // Load fonts
         FontDesc font = {};
@@ -231,62 +231,10 @@ public:
         profiler.ppProfilerNames = ppGpuProfilerName;
         profiler.pProfileTokens = &gGpuProfileToken;
         profiler.mGpuProfilerCount = 1;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
-
-        /************************************************************************/
-        // GUI
-        /************************************************************************/
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.15f);
-        uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
-
-        static const char* raytracingOptions[] = { "Ray Query" };
-        COMPILE_ASSERT(TF_ARRAY_COUNT(raytracingOptions) == RAYTRACING_TECHNIQUE_COUNT);
-        if (RAYTRACING_TECHNIQUE_COUNT > 1)
-        {
-            DropdownWidget raytracingDropdown;
-            raytracingDropdown.mCount = TF_ARRAY_COUNT(raytracingOptions);
-            raytracingDropdown.pNames = raytracingOptions;
-            raytracingDropdown.pData = &gRaytracingTechnique;
-            UIWidget* widget = uiCreateComponentWidget(pGuiWindow, "Raytracing Technique", &raytracingDropdown, WIDGET_TYPE_DROPDOWN);
-            luaRegisterWidget(widget);
-        }
-        else
-        {
-            LabelWidget raytracingLabel;
-            uiCreateComponentWidget(pGuiWindow, raytracingOptions[0], &raytracingLabel, WIDGET_TYPE_LABEL);
-        }
-
-        LabelWidget notSupportedLabel;
-        uiCreateDynamicWidgets(&mDynamicWidgets[0], "Raytracing technique is not supported on this GPU", &notSupportedLabel,
-                               WIDGET_TYPE_LABEL);
 
         if (gRaytracingTechniqueSupported[RAY_QUERY])
         {
-            SliderFloatWidget lightDirXSlider;
-            lightDirXSlider.pData = &mLightDirection.x;
-            lightDirXSlider.mMin = -2.0f;
-            lightDirXSlider.mMax = 2.0f;
-            lightDirXSlider.mStep = 0.001f;
-            luaRegisterWidget(uiCreateDynamicWidgets(&mDynamicWidgets[1], "Light Direction X", &lightDirXSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-            SliderFloatWidget lightDirYSlider;
-            lightDirYSlider.pData = &mLightDirection.y;
-            lightDirYSlider.mMin = -2.0f;
-            lightDirYSlider.mMax = 2.0f;
-            lightDirYSlider.mStep = 0.001f;
-            luaRegisterWidget(uiCreateDynamicWidgets(&mDynamicWidgets[1], "Light Direction Y", &lightDirYSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-            SliderFloatWidget lightDirZSlider;
-            lightDirZSlider.pData = &mLightDirection.z;
-            lightDirZSlider.mMin = -2.0f;
-            lightDirZSlider.mMax = 2.0f;
-            lightDirZSlider.mStep = 0.001f;
-            luaRegisterWidget(uiCreateDynamicWidgets(&mDynamicWidgets[1], "Light Direction Z", &lightDirZSlider, WIDGET_TYPE_SLIDER_FLOAT));
-            /************************************************************************/
-            /************************************************************************/
             SamplerDesc samplerDesc = { FILTER_NEAREST,
                                         FILTER_NEAREST,
                                         MIPMAP_MODE_NEAREST,
@@ -480,8 +428,6 @@ public:
     void Exit()
     {
         exitScreenshotInterface();
-        uiDestroyDynamicWidgets(&mDynamicWidgets[0]);
-        uiDestroyDynamicWidgets(&mDynamicWidgets[1]);
 
         exitCameraController(pCameraController);
 
@@ -525,9 +471,9 @@ public:
             removeSampler(pRenderer, pSampler);
         }
 
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-        removeGpuCmdRing(pRenderer, &mCmdRing);
-        removeQueue(pRenderer, pQueue);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitGpuCmdRing(pRenderer, &mCmdRing);
+        exitQueue(pRenderer, pQueue);
         exitResourceLoaderInterface(pRenderer);
         exitRaytracing(pRenderer, pRaytracing);
         exitRenderer(pRenderer);
@@ -542,6 +488,60 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
+
+            static const char* raytracingOptions[] = { "Ray Query" };
+            COMPILE_ASSERT(TF_ARRAY_COUNT(raytracingOptions) == RAYTRACING_TECHNIQUE_COUNT);
+            if (RAYTRACING_TECHNIQUE_COUNT > 1)
+            {
+                DropdownWidget raytracingDropdown;
+                raytracingDropdown.mCount = TF_ARRAY_COUNT(raytracingOptions);
+                raytracingDropdown.pNames = raytracingOptions;
+                raytracingDropdown.pData = &gRaytracingTechnique;
+                UIWidget* widget = uiAddComponentWidget(pGuiWindow, "Raytracing Technique", &raytracingDropdown, WIDGET_TYPE_DROPDOWN);
+                luaRegisterWidget(widget);
+            }
+            else
+            {
+                LabelWidget raytracingLabel;
+                uiAddComponentWidget(pGuiWindow, raytracingOptions[0], &raytracingLabel, WIDGET_TYPE_LABEL);
+            }
+
+            LabelWidget notSupportedLabel;
+            uiAddDynamicWidgets(&mDynamicWidgets[0], "Raytracing technique is not supported on this GPU", &notSupportedLabel,
+                                WIDGET_TYPE_LABEL);
+
+            if (gRaytracingTechniqueSupported[RAY_QUERY])
+            {
+                SliderFloatWidget lightDirXSlider;
+                lightDirXSlider.pData = &mLightDirection.x;
+                lightDirXSlider.mMin = -2.0f;
+                lightDirXSlider.mMax = 2.0f;
+                lightDirXSlider.mStep = 0.001f;
+                luaRegisterWidget(
+                    uiAddDynamicWidgets(&mDynamicWidgets[1], "Light Direction X", &lightDirXSlider, WIDGET_TYPE_SLIDER_FLOAT));
+
+                SliderFloatWidget lightDirYSlider;
+                lightDirYSlider.pData = &mLightDirection.y;
+                lightDirYSlider.mMin = -2.0f;
+                lightDirYSlider.mMax = 2.0f;
+                lightDirYSlider.mStep = 0.001f;
+                luaRegisterWidget(
+                    uiAddDynamicWidgets(&mDynamicWidgets[1], "Light Direction Y", &lightDirYSlider, WIDGET_TYPE_SLIDER_FLOAT));
+
+                SliderFloatWidget lightDirZSlider;
+                lightDirZSlider.pData = &mLightDirection.z;
+                lightDirZSlider.mMin = -2.0f;
+                lightDirZSlider.mMax = 2.0f;
+                lightDirZSlider.mStep = 0.001f;
+                luaRegisterWidget(
+                    uiAddDynamicWidgets(&mDynamicWidgets[1], "Light Direction Z", &lightDirZSlider, WIDGET_TYPE_SLIDER_FLOAT));
+            }
+
             if (!addSwapChain())
                 return false;
         }
@@ -643,6 +643,11 @@ public:
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
             removeSwapChain(pRenderer, pSwapChain);
+
+            uiRemoveDynamicWidgets(&mDynamicWidgets[0]);
+            uiRemoveDynamicWidgets(&mDynamicWidgets[1]);
+            uiRemoveComponent(pGuiWindow);
+            unloadProfilerUI();
         }
 
         if (gRaytracingTechniqueSupported[RAY_QUERY])

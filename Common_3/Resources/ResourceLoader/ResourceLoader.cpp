@@ -796,7 +796,7 @@ static MappedMemoryRange allocateUploadMemory(Renderer* pRenderer, uint64_t memo
 static void setupCopyEngine(Renderer* pRenderer, CopyEngineDesc* pDesc, CopyEngine* pCopyEngine)
 {
     QueueDesc desc = { pDesc->mQueueType, QUEUE_FLAG_NONE, QUEUE_PRIORITY_NORMAL, pDesc->mNodeIndex, pDesc->pQueueName };
-    addQueue(pRenderer, &desc, &pCopyEngine->pQueue);
+    initQueue(pRenderer, &desc, &pCopyEngine->pQueue);
 
     const uint64_t maxBlockSize = 32;
     pDesc->mSize = max(pDesc->mSize, maxBlockSize);
@@ -808,12 +808,12 @@ static void setupCopyEngine(Renderer* pRenderer, CopyEngineDesc* pDesc, CopyEngi
 
         CopyResourceSet& resourceSet = pCopyEngine->resourceSets[i];
 #if !defined(DIRECT3D11)
-        addFence(pRenderer, &resourceSet.pFence);
+        initFence(pRenderer, &resourceSet.pFence);
 #endif
 
         CmdPoolDesc cmdPoolDesc = {};
         cmdPoolDesc.pQueue = pCopyEngine->pQueue;
-        addCmdPool(pRenderer, &cmdPoolDesc, &resourceSet.pCmdPool);
+        initCmdPool(pRenderer, &cmdPoolDesc, &resourceSet.pCmdPool);
 
         CmdDesc cmdDesc = {};
         cmdDesc.pPool = resourceSet.pCmdPool;
@@ -823,9 +823,9 @@ static void setupCopyEngine(Renderer* pRenderer, CopyEngineDesc* pDesc, CopyEngi
         snprintf(buffer, sizeof(buffer), "Node %u %s CopyEngine buffer %u Cmd", pDesc->mNodeIndex, engineName, i);
         cmdDesc.pName = buffer;
 #endif // ENABLE_GRAPHICS_DEBUG
-        addCmd(pRenderer, &cmdDesc, &resourceSet.pCmd);
+        initCmd(pRenderer, &cmdDesc, &resourceSet.pCmd);
 
-        addSemaphore(pRenderer, &resourceSet.pSemaphore);
+        initSemaphore(pRenderer, &resourceSet.pSemaphore);
 
         resourceSet.mBuffer = allocateUploadMemory(pRenderer, pDesc->mSize, util_get_texture_subresource_alignment(pRenderer)).pBuffer;
     }
@@ -844,12 +844,12 @@ static void cleanupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine)
         CopyResourceSet& resourceSet = pCopyEngine->resourceSets[i];
         removeBuffer(pRenderer, resourceSet.mBuffer);
 
-        removeSemaphore(pRenderer, resourceSet.pSemaphore);
+        exitSemaphore(pRenderer, resourceSet.pSemaphore);
 
-        removeCmd(pRenderer, resourceSet.pCmd);
-        removeCmdPool(pRenderer, resourceSet.pCmdPool);
+        exitCmd(pRenderer, resourceSet.pCmd);
+        exitCmdPool(pRenderer, resourceSet.pCmdPool);
 #if !defined(DIRECT3D11)
-        removeFence(pRenderer, resourceSet.pFence);
+        exitFence(pRenderer, resourceSet.pFence);
 #endif
 
         for (ptrdiff_t j = 0; j < arrlen(resourceSet.mTempBuffers); ++j)
@@ -861,9 +861,9 @@ static void cleanupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine)
 #if defined(STRICT_QUEUE_TYPE_BARRIERS)
         if (StrictQueueTypeBarriers() && resourceSet.pPostCopyBarrierFence)
         {
-            removeFence(pRenderer, resourceSet.pPostCopyBarrierFence);
-            removeCmd(pRenderer, resourceSet.pPostCopyBarrierCmd);
-            removeCmdPool(pRenderer, resourceSet.pPostCopyBarrierCmdPool);
+            exitFence(pRenderer, resourceSet.pPostCopyBarrierFence);
+            exitCmd(pRenderer, resourceSet.pPostCopyBarrierCmd);
+            exitCmdPool(pRenderer, resourceSet.pPostCopyBarrierCmdPool);
         }
 #endif
     }
@@ -871,7 +871,7 @@ static void cleanupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine)
     tf_free(pCopyEngine->resourceSets);
     arrfree(pCopyEngine->mWaitSemaphores);
 
-    removeQueue(pRenderer, pCopyEngine->pQueue);
+    exitQueue(pRenderer, pCopyEngine->pQueue);
 }
 
 static void waitCopyEngineSet(Renderer* pRenderer, CopyEngine* pCopyEngine)
@@ -2234,7 +2234,7 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
                 CopyResourceSet& resourceSet = pLoader->pCopyEngines[i].resourceSets[b];
                 CmdPoolDesc      poolDesc = {};
                 poolDesc.pQueue = pLoader->pUploadEngines[i].pQueue;
-                addCmdPool(pLoader->ppRenderers[i], &poolDesc, &resourceSet.pPostCopyBarrierCmdPool);
+                initCmdPool(pLoader->ppRenderers[i], &poolDesc, &resourceSet.pPostCopyBarrierCmdPool);
                 CmdDesc cmdDesc = {};
                 cmdDesc.pPool = resourceSet.pPostCopyBarrierCmdPool;
 #ifdef ENABLE_GRAPHICS_DEBUG
@@ -2242,8 +2242,8 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
                 snprintf(buffer, sizeof(buffer), "Node %u Strict Queue buffer %u Cmd", i, b);
                 cmdDesc.pName = buffer;
 #endif // ENABLE_GRAPHICS_DEBUG
-                addCmd(pLoader->ppRenderers[i], &cmdDesc, &resourceSet.pPostCopyBarrierCmd);
-                addFence(pLoader->ppRenderers[i], &resourceSet.pPostCopyBarrierFence);
+                initCmd(pLoader->ppRenderers[i], &cmdDesc, &resourceSet.pPostCopyBarrierCmd);
+                initFence(pLoader->ppRenderers[i], &resourceSet.pPostCopyBarrierFence);
             }
         }
 #endif

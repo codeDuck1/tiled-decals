@@ -2162,7 +2162,7 @@ void destroyWidget(UIWidget* pWidget, bool freeUnderlying)
 // MARK: - Dynamic UI Public Functions
 /****************************************************************************/
 
-UIWidget* uiCreateDynamicWidgets(DynamicUIWidgets* pDynamicUI, const char* pLabel, const void* pWidget, WidgetType type)
+UIWidget* uiAddDynamicWidgets(DynamicUIWidgets* pDynamicUI, const char* pLabel, const void* pWidget, WidgetType type)
 {
 #ifdef ENABLE_FORGE_UI
     UIWidget widget{};
@@ -2182,7 +2182,7 @@ void uiShowDynamicWidgets(const DynamicUIWidgets* pDynamicUI, UIComponent* pGui)
     for (ptrdiff_t i = 0; i < arrlen(pDynamicUI->mDynamicProperties); ++i)
     {
         UIWidget* pWidget = pDynamicUI->mDynamicProperties[i];
-        UIWidget* pNewWidget = uiCreateComponentWidget(pGui, pWidget->mLabel, pWidget->pWidget, pWidget->mType, false);
+        UIWidget* pNewWidget = uiAddComponentWidget(pGui, pWidget->mLabel, pWidget->pWidget, pWidget->mType, false);
         cloneWidgetBase(pNewWidget, pWidget);
     }
 #endif
@@ -2195,12 +2195,12 @@ void uiHideDynamicWidgets(const DynamicUIWidgets* pDynamicUI, UIComponent* pGui)
     {
         // We should not erase the widgets in this for-loop, otherwise the IDs
         // in mDynamicPropHandles will not match once  UIComponent::mWidgets changes size.
-        uiDestroyComponentWidget(pGui, pDynamicUI->mDynamicProperties[i]);
+        uiRemoveComponentWidget(pGui, pDynamicUI->mDynamicProperties[i]);
     }
 #endif
 }
 
-void uiDestroyDynamicWidgets(DynamicUIWidgets* pDynamicUI)
+void uiRemoveDynamicWidgets(DynamicUIWidgets* pDynamicUI)
 {
 #ifdef ENABLE_FORGE_UI
     for (ptrdiff_t i = 0; i < arrlen(pDynamicUI->mDynamicProperties); ++i)
@@ -2216,7 +2216,7 @@ void uiDestroyDynamicWidgets(DynamicUIWidgets* pDynamicUI)
 // MARK: - UI Component Public Functions
 /****************************************************************************/
 
-void uiCreateComponent(const char* pTitle, const UIComponentDesc* pDesc, UIComponent** ppUIComponent)
+void uiAddComponent(const char* pTitle, const UIComponentDesc* pDesc, UIComponent** ppUIComponent)
 {
 #ifdef ENABLE_FORGE_UI
     ASSERT(ppUIComponent);
@@ -2265,7 +2265,7 @@ void uiCreateComponent(const char* pTitle, const UIComponentDesc* pDesc, UICompo
             }
             else
             {
-                LOGF(eWARNING, "uiCreateComponent() has reached fonts capacity.  Consider increasing 'mMaxUIFonts' when initializing the "
+                LOGF(eWARNING, "uiAddComponent() has reached fonts capacity.  Consider increasing 'mMaxUIFonts' when initializing the "
                                "user interface.");
                 useDefaultFallbackFont = true;
             }
@@ -2273,7 +2273,7 @@ void uiCreateComponent(const char* pTitle, const UIComponentDesc* pDesc, UICompo
     }
     else
     {
-        LOGF(eWARNING, "uiCreateComponent() uses an unknown font id (%u).  Will fallback to default UI font.", pDesc->mFontID);
+        LOGF(eWARNING, "uiAddComponent() uses an unknown font id (%u).  Will fallback to default UI font.", pDesc->mFontID);
         useDefaultFallbackFont = true;
     }
 #else
@@ -2298,12 +2298,12 @@ void uiCreateComponent(const char* pTitle, const UIComponentDesc* pDesc, UICompo
 #endif
 }
 
-void uiDestroyComponent(UIComponent* pGui)
+void uiRemoveComponent(UIComponent* pGui)
 {
 #ifdef ENABLE_FORGE_UI
     ASSERT(pGui);
 
-    uiDestroyAllComponentWidgets(pGui);
+    uiRemoveAllComponentWidgets(pGui);
 
     ptrdiff_t componentIndex = 0;
     for (ptrdiff_t i = 0; i < arrlen(pUserInterface->mComponents); ++i)
@@ -2315,7 +2315,7 @@ void uiDestroyComponent(UIComponent* pGui)
 
     if (componentIndex < arrlen(pUserInterface->mComponents))
     {
-        uiDestroyAllComponentWidgets(pGui);
+        uiRemoveAllComponentWidgets(pGui);
         arrdel(pUserInterface->mComponents, componentIndex);
         arrfree(pGui->mWidgets);
     }
@@ -2336,7 +2336,7 @@ void uiSetComponentActive(UIComponent* pUIComponent, bool active)
 // MARK: - Public UIWidget Add/Remove Functions
 /****************************************************************************/
 
-UIWidget* uiCreateComponentWidget(UIComponent* pGui, const char* pLabel, const void* pWidget, WidgetType type, bool clone /* = true*/)
+UIWidget* uiAddComponentWidget(UIComponent* pGui, const char* pLabel, const void* pWidget, WidgetType type, bool clone /* = true*/)
 {
 #ifdef ENABLE_FORGE_UI
     UIWidget* pBaseWidget = (UIWidget*)tf_calloc(1, sizeof(UIWidget));
@@ -2356,7 +2356,7 @@ UIWidget* uiCreateComponentWidget(UIComponent* pGui, const char* pLabel, const v
 #endif
 }
 
-void uiDestroyComponentWidget(UIComponent* pGui, UIWidget* pWidget)
+void uiRemoveComponentWidget(UIComponent* pGui, UIWidget* pWidget)
 {
 #ifdef ENABLE_FORGE_UI
     ptrdiff_t i;
@@ -2375,7 +2375,7 @@ void uiDestroyComponentWidget(UIComponent* pGui, UIWidget* pWidget)
 #endif
 }
 
-void uiDestroyAllComponentWidgets(UIComponent* pGui)
+void uiRemoveAllComponentWidgets(UIComponent* pGui)
 {
 #ifdef ENABLE_FORGE_UI
     for (ptrdiff_t i = 0; i < arrlen(pGui->mWidgets); ++i)
@@ -2534,7 +2534,7 @@ void platformExitUserInterface()
 #ifdef ENABLE_FORGE_UI
     for (ptrdiff_t i = 0; i < arrlen(pUserInterface->mComponents); ++i)
     {
-        uiDestroyAllComponentWidgets(pUserInterface->mComponents[i]);
+        uiRemoveAllComponentWidgets(pUserInterface->mComponents[i]);
         tf_free(pUserInterface->mComponents[i]);
     }
     arrfree(pUserInterface->mComponents);

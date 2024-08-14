@@ -462,23 +462,23 @@ public:
             poolDesc.mType = QUERY_TYPE_PIPELINE_STATISTICS;
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                addQueryPool(pRenderer, &poolDesc, &pPipelineStatsQueryPool[i]);
+                initQueryPool(pRenderer, &poolDesc, &pPipelineStatsQueryPool[i]);
             }
         }
 
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
+        initQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
         GpuCmdRingDesc cmdRingDesc = {};
         cmdRingDesc.pQueue = pGraphicsQueue;
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 1;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         initResourceLoaderInterface(pRenderer);
 
@@ -546,36 +546,10 @@ public:
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
         // Gpu profiler can only be added after initProfile.
-        gGpuProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
-
-        /************************************************************************/
-        // GUI
-        /************************************************************************/
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-        uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
-
-        SliderUintWidget vertexLayoutWidget;
-        vertexLayoutWidget.mMin = 0;
-        vertexLayoutWidget.mMax = 1;
-        vertexLayoutWidget.mStep = 1;
-        vertexLayoutWidget.pData = &gSphereLayoutType;
-        UIWidget* pVLw = uiCreateComponentWidget(pGuiWindow, "Vertex Layout", &vertexLayoutWidget, WIDGET_TYPE_SLIDER_UINT);
-        uiSetWidgetOnEditedCallback(pVLw, nullptr, reloadRequest);
-
-        if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
-        {
-            static float4     color = { 1.0f, 1.0f, 1.0f, 1.0f };
-            DynamicTextWidget statsWidget;
-            statsWidget.pText = &gPipelineStats;
-            statsWidget.pColor = &color;
-            uiCreateComponentWidget(pGuiWindow, "Pipeline Stats", &statsWidget, WIDGET_TYPE_DYNAMIC_TEXT);
-        }
+        gGpuProfileToken = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
 
         const uint32_t numScripts = TF_ARRAY_COUNT(gWindowTestScripts);
         LuaScriptDesc  scriptDescs[numScripts] = {};
@@ -730,7 +704,7 @@ public:
             removeResource(pSkyboxUniformBuffer[i]);
             if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
             {
-                removeQueryPool(pRenderer, pPipelineStatsQueryPool[i]);
+                exitQueryPool(pRenderer, pPipelineStatsQueryPool[i]);
             }
         }
 
@@ -741,12 +715,12 @@ public:
 
         removeSampler(pRenderer, pSamplerSkyBox);
 
-        removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
 
         exitResourceLoaderInterface(pRenderer);
 
-        removeQueue(pRenderer, pGraphicsQueue);
+        exitQueue(pRenderer, pGraphicsQueue);
 
         exitRenderer(pRenderer);
         exitGPUConfiguration();
@@ -764,6 +738,30 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            // we only need to reload gui when the size of window changed
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
+
+            SliderUintWidget vertexLayoutWidget;
+            vertexLayoutWidget.mMin = 0;
+            vertexLayoutWidget.mMax = 1;
+            vertexLayoutWidget.mStep = 1;
+            vertexLayoutWidget.pData = &gSphereLayoutType;
+            UIWidget* pVLw = uiAddComponentWidget(pGuiWindow, "Vertex Layout", &vertexLayoutWidget, WIDGET_TYPE_SLIDER_UINT);
+            uiSetWidgetOnEditedCallback(pVLw, nullptr, reloadRequest);
+
+            if (pRenderer->pGpu->mSettings.mPipelineStatsQueries)
+            {
+                static float4     color = { 1.0f, 1.0f, 1.0f, 1.0f };
+                DynamicTextWidget statsWidget;
+                statsWidget.pText = &gPipelineStats;
+                statsWidget.pColor = &color;
+                uiAddComponentWidget(pGuiWindow, "Pipeline Stats", &statsWidget, WIDGET_TYPE_DYNAMIC_TEXT);
+            }
+
             if (!addSwapChain())
                 return false;
 
@@ -814,6 +812,8 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTarget(pRenderer, pDepthBuffer);
+            uiRemoveComponent(pGuiWindow);
+            unloadProfilerUI();
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)

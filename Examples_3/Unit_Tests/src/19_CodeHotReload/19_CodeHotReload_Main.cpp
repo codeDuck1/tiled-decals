@@ -78,7 +78,7 @@ static const char* findMsBuildPath()
         bconcat(&command, &commandAppend);
         bdestroy(&commandAppend);
 #else
-        bstring            command = bempty();
+        bstring command = bempty();
 #endif
         const char* args[4]{};
         const char* msBuildSubpath = "";
@@ -518,16 +518,16 @@ public:
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
+        initQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
         GpuCmdRingDesc cmdRingDesc = {};
         cmdRingDesc.pQueue = pGraphicsQueue;
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 1;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         initResourceLoaderInterface(pRenderer);
 
@@ -549,11 +549,9 @@ public:
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
-        gGpuProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
+        gGpuProfileToken = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
 
         SamplerDesc samplerDesc = { FILTER_LINEAR,
                                     FILTER_LINEAR,
@@ -616,115 +614,6 @@ public:
         textureDesc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
         textureDesc.pFileName = "sprites.tex";
         addResource(&textureDesc, NULL);
-
-        /************************************************************************/
-        // GUI
-        /************************************************************************/
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.1f);
-        uiCreateComponent("CodeHotReload", &guiDesc, &pGUIWindow);
-
-#if FORGE_CODE_HOT_RELOAD
-#if !defined(__APPLE__)
-        const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-        LuaScriptDesc  scriptDescs[numScripts] = {};
-        for (uint32_t i = 0; i < numScripts; ++i)
-            scriptDescs[i].pScriptFileName = gTestScripts[i];
-        luaDefineScripts(scriptDescs, numScripts);
-
-        DropdownWidget ddTestScripts;
-        ddTestScripts.pData = &gCurrentScriptIndex;
-        ddTestScripts.pNames = gTestScripts;
-        ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-        luaRegisterWidget(uiCreateComponentWidget(pGUIWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
-
-        ButtonWidget bRunScript;
-        UIWidget*    pRunScript = uiCreateComponentWidget(pGUIWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-        uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-        luaRegisterWidget(pRunScript);
-#endif
-#endif
-
-        CheckboxWidget Checkbox;
-        Checkbox.pData = &gMultiThread;
-        luaRegisterWidget(uiCreateComponentWidget(pGUIWindow, "Threading", &Checkbox, WIDGET_TYPE_CHECKBOX));
-
-#if FORGE_CODE_HOT_RELOAD
-#if defined(__APPLE__)
-        LabelWidget labelWidget;
-        uiCreateComponentWidget(pGUIWindow, "Use Command+B in XCode to rebuild the hot-reloadable library.", &labelWidget,
-                                WIDGET_TYPE_LABEL);
-#else
-        ButtonWidget       button;
-        UIWidget*          widget = uiCreateComponentWidget(pGUIWindow, "Rebuild Game", &button, WIDGET_TYPE_BUTTON);
-        static WindowDesc* pWindowDesc = pWindow;
-        widget->pOnEdited = [](void* pUserData)
-        {
-            UNREF_PARAM(pUserData);
-            const char* logDirectory = fsGetResourceDirectory(RD_LOG);
-            char        buildLogFile[FS_MAX_PATH] = {};
-            snprintf(buildLogFile, sizeof(buildLogFile), "%s\\%s", logDirectory, "CodeReloadBuild.log");
-
-            const char* buildCommand = NULL;
-            const char* args[3] = {};
-
-#if defined(_WINDOWS)
-            buildCommand = findMsBuildPath();
-
-            if (buildCommand == nullptr)
-            {
-                errorMessagePopup("Couldn't find vswhere.exe",
-                                  "We couldn't find the Visual Studio installer in the default installation path. Without that we can't "
-                                  "locate msbuild.exe",
-                                  &pWindowDesc->handle, NULL);
-                return;
-            }
-
-            // The build settup for The Forge for PC contains all project files in the same directory,
-            // this is why we don't need any path in here, Visual Studio uses the project directory as
-            // the Working Directory when launching programs. Use relative path from executable during automated testing.
-#if defined(AUTOMATED_TESTING)
-            args[0] = "../../../" GAME_PLUGIN_NAME ".vcxproj";
-#else
-            args[0] = GAME_PLUGIN_NAME ".vcxproj";
-#endif
-            args[1] = "-property:Platform=x64";
-#ifdef FORGE_DEBUG
-            args[2] = "-property:Configuration=Debug";
-#else
-            args[2] = "-property:Configuration=Release";
-#endif
-#elif defined(__linux__)
-
-            // No need to set the configuration in linux CodeLite updates the makefile based on the configuration,
-            // running with this makefile will compile for the same configuration we are currently working on.
-
-            buildCommand = "make";
-            args[0] = "all -j 8";                      // Build using 8 jobs (magic number)
-#if defined(AUTOMATED_TESTING)
-            args[1] = "--directory=19_CodeHotReload/"; // Makefile is stored one down the codelite directory
-#else
-            args[1] = "--directory=../"; // Makefile is stored one up the debug directory
-#endif
-            args[2] = "-f " GAME_PLUGIN_NAME ".mk";    // Automated testing path to makefile
-#endif
-
-            ASSERT(buildCommand);
-            const int buildResult = systemRun(buildCommand, args, 3, buildLogFile);
-            if (buildResult != 0)
-            {
-                LOGF(eWARNING, "Couldn't rebuild the project. Build log file is '%s'", buildLogFile);
-
-                char message[1024] = {};
-                snprintf(message, sizeof(message), "Compilation of the Hot Reloadable module failed.\nPlease check the log file in:\n%s",
-                         buildLogFile);
-
-                errorMessagePopup("Build Failed", message, &pWindowDesc->handle, NULL);
-            }
-        };
-        luaRegisterWidget(widget);
-#endif // defined(__APPLE__)
-#endif // FORGE_CODE_HOT_RELOAD
 
         // Hot Reloading initialization
         gEngineCallbacks.Log = [](LogLevel logLevel, const char* message) { LOGF(logLevel, "%s", message); };
@@ -861,15 +750,15 @@ public:
 
         removeSampler(pRenderer, pLinearClampSampler);
 
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-        removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
         tf_free(gSpriteData);
 
         gSpriteData = NULL;
 
         exitResourceLoaderInterface(pRenderer);
-        removeQueue(pRenderer, pGraphicsQueue);
+        exitQueue(pRenderer, pGraphicsQueue);
         exitRenderer(pRenderer);
         exitGPUConfiguration();
         pRenderer = NULL;
@@ -886,6 +775,115 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            uiAddComponent("CodeHotReload", &guiDesc, &pGUIWindow);
+
+#if FORGE_CODE_HOT_RELOAD
+#if !defined(__APPLE__)
+            const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+            LuaScriptDesc  scriptDescs[numScripts] = {};
+            for (uint32_t i = 0; i < numScripts; ++i)
+                scriptDescs[i].pScriptFileName = gTestScripts[i];
+            luaDefineScripts(scriptDescs, numScripts);
+
+            DropdownWidget ddTestScripts;
+            ddTestScripts.pData = &gCurrentScriptIndex;
+            ddTestScripts.pNames = gTestScripts;
+            ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+            luaRegisterWidget(uiAddComponentWidget(pGUIWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+
+            ButtonWidget bRunScript;
+            UIWidget*    pRunScript = uiAddComponentWidget(pGUIWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
+            uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
+            luaRegisterWidget(pRunScript);
+#endif
+#endif
+
+            CheckboxWidget Checkbox;
+            Checkbox.pData = &gMultiThread;
+            luaRegisterWidget(uiAddComponentWidget(pGUIWindow, "Threading", &Checkbox, WIDGET_TYPE_CHECKBOX));
+
+#if FORGE_CODE_HOT_RELOAD
+#if defined(__APPLE__)
+            LabelWidget labelWidget;
+            uiAddComponentWidget(pGUIWindow, "Use Command+B in XCode to rebuild the hot-reloadable library.", &labelWidget,
+                                 WIDGET_TYPE_LABEL);
+#else
+            ButtonWidget       button;
+            UIWidget*          widget = uiAddComponentWidget(pGUIWindow, "Rebuild Game", &button, WIDGET_TYPE_BUTTON);
+            static WindowDesc* pWindowDesc = pWindow;
+            widget->pOnEdited = [](void* pUserData)
+            {
+                UNREF_PARAM(pUserData);
+                const char* logDirectory = fsGetResourceDirectory(RD_LOG);
+                char        buildLogFile[FS_MAX_PATH] = {};
+                snprintf(buildLogFile, sizeof(buildLogFile), "%s\\%s", logDirectory, "CodeReloadBuild.log");
+
+                const char* buildCommand = NULL;
+                const char* args[3] = {};
+
+#if defined(_WINDOWS)
+                buildCommand = findMsBuildPath();
+
+                if (buildCommand == nullptr)
+                {
+                    errorMessagePopup(
+                        "Couldn't find vswhere.exe",
+                        "We couldn't find the Visual Studio installer in the default installation path. Without that we can't "
+                        "locate msbuild.exe",
+                        &pWindowDesc->handle, NULL);
+                    return;
+                }
+
+                // The build settup for The Forge for PC contains all project files in the same directory,
+                // this is why we don't need any path in here, Visual Studio uses the project directory as
+                // the Working Directory when launching programs. Use relative path from executable during automated testing.
+#if defined(AUTOMATED_TESTING)
+                args[0] = "../../../" GAME_PLUGIN_NAME ".vcxproj";
+#else
+                args[0] = GAME_PLUGIN_NAME ".vcxproj";
+#endif
+                args[1] = "-property:Platform=x64";
+#ifdef FORGE_DEBUG
+                args[2] = "-property:Configuration=Debug";
+#else
+                args[2] = "-property:Configuration=Release";
+#endif
+#elif defined(__linux__)
+
+                // No need to set the configuration in linux CodeLite updates the makefile based on the configuration,
+                // running with this makefile will compile for the same configuration we are currently working on.
+
+                buildCommand = "make";
+                args[0] = "all -j 8";                      // Build using 8 jobs (magic number)
+#if defined(AUTOMATED_TESTING)
+                args[1] = "--directory=19_CodeHotReload/"; // Makefile is stored one down the codelite directory
+#else
+                args[1] = "--directory=../"; // Makefile is stored one up the debug directory
+#endif
+                args[2] = "-f " GAME_PLUGIN_NAME ".mk";    // Automated testing path to makefile
+#endif
+
+                ASSERT(buildCommand);
+                const int buildResult = systemRun(buildCommand, args, 3, buildLogFile);
+                if (buildResult != 0)
+                {
+                    LOGF(eWARNING, "Couldn't rebuild the project. Build log file is '%s'", buildLogFile);
+
+                    char message[1024] = {};
+                    snprintf(message, sizeof(message),
+                             "Compilation of the Hot Reloadable module failed.\nPlease check the log file in:\n%s", buildLogFile);
+
+                    errorMessagePopup("Build Failed", message, &pWindowDesc->handle, NULL);
+                }
+            };
+            luaRegisterWidget(widget);
+#endif // defined(__APPLE__)
+#endif // FORGE_CODE_HOT_RELOAD
+
             if (!addSwapChain())
                 return false;
         }
@@ -929,6 +927,8 @@ public:
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
             removeSwapChain(pRenderer, pSwapChain);
+            uiRemoveComponent(pGUIWindow);
+            unloadProfilerUI();
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
