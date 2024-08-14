@@ -15,5 +15,8 @@ local selectedAPIIndex = 0
 if loader.GetSelectAPI ~= nil then
 	selectedAPIIndex = loader.GetSelectAPI()
 end
-loader.SetScreenshotName("API" .. selectedAPIIndex .. "_" .. "ASM")
-loader.TakeScreenshotOnEdited()
+
+if loader.SetScreenshotName ~= nil then
+	loader.SetScreenshotName("API" .. selectedAPIIndex .. "_" .. "ASM")
+	loader.TakeScreenshotOnEdited()
+end 
