@@ -77,7 +77,7 @@ typedef HRESULT(WINAPI* PFN_D3DReflect)(_In_reads_bytes_(SrcDataSize) LPCVOID pS
                                         _Out_ void** ppReflector);
 
 // clang-format off
-extern void d3d11_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage, ShaderReflection* pOutReflection);
+extern void d3d11_addShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage, ShaderReflection* pOutReflection);
 
 D3D11_BLEND_OP gBlendOpTranslator[BlendMode::MAX_BLEND_MODES] =
 {
@@ -1501,7 +1501,7 @@ void exitRenderer(Renderer* pRenderer)
 /************************************************************************/
 // Resource Creation Functions
 /************************************************************************/
-void addFence(Renderer* pRenderer, Fence** ppFence)
+void initFence(Renderer* pRenderer, Fence** ppFence)
 {
     // ASSERT that renderer is valid
     ASSERT(pRenderer);
@@ -1521,7 +1521,7 @@ void addFence(Renderer* pRenderer, Fence** ppFence)
     *ppFence = pFence;
 }
 
-void removeFence(Renderer* pRenderer, Fence* pFence)
+void exitFence(Renderer* pRenderer, Fence* pFence)
 {
     // ASSERT that renderer is valid
     ASSERT(pRenderer);
@@ -1533,7 +1533,7 @@ void removeFence(Renderer* pRenderer, Fence* pFence)
     SAFE_FREE(pFence);
 }
 
-void addSemaphore(Renderer* pRenderer, Semaphore** pSemaphore)
+void initSemaphore(Renderer* pRenderer, Semaphore** pSemaphore)
 {
     // NOTE: We will still use it to be able to generate
     // a dependency graph to serialize parallel GPU workload.
@@ -1543,14 +1543,14 @@ void addSemaphore(Renderer* pRenderer, Semaphore** pSemaphore)
     ASSERT(pSemaphore);
 }
 
-void removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
+void exitSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
 {
     UNREF_PARAM(pSemaphore);
     // ASSERT that renderer and given semaphore are valid
     ASSERT(pRenderer);
 }
 
-void addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
+void initQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -1574,7 +1574,7 @@ void addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
     *ppQueue = pQueue;
 }
 
-void removeQueue(Renderer* pRenderer, Queue* pQueue)
+void exitQueue(Renderer* pRenderer, Queue* pQueue)
 {
     ASSERT(pRenderer);
     ASSERT(pQueue);
@@ -1698,7 +1698,7 @@ void removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 /************************************************************************/
 // Command Pool Functions
 /************************************************************************/
-void addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPool)
+void initCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPool)
 {
     // NOTE: We will still use cmd pools to be able to generate
     // a dependency graph to serialize parallel GPU workload.
@@ -1717,7 +1717,7 @@ void addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPo
     *ppCmdPool = pCmdPool;
 }
 
-void removeCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
+void exitCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
 {
     // check validity of given renderer and command pool
     ASSERT(pRenderer);
@@ -1726,7 +1726,7 @@ void removeCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
     SAFE_FREE(pCmdPool);
 }
 
-void addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
+void initCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
 {
     UNREF_PARAM(pDesc);
     // verify that given pool is valid
@@ -1743,7 +1743,7 @@ void addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
     *ppCmd = pCmd;
 }
 
-void removeCmd(Renderer* pRenderer, Cmd* pCmd)
+void exitCmd(Renderer* pRenderer, Cmd* pCmd)
 {
     // verify that given command and pool are valid
     ASSERT(pRenderer);
@@ -1753,7 +1753,7 @@ void removeCmd(Renderer* pRenderer, Cmd* pCmd)
     SAFE_FREE(pCmd);
 }
 
-void addCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd*** pppCmd)
+void initCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd*** pppCmd)
 {
     // verify that ***cmd is valid
     ASSERT(pRenderer);
@@ -1767,13 +1767,13 @@ void addCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd*
     // add n new cmds to given pool
     for (uint32_t i = 0; i < cmdCount; ++i)
     {
-        ::addCmd(pRenderer, pDesc, &ppCmds[i]);
+        ::initCmd(pRenderer, pDesc, &ppCmds[i]);
     }
 
     *pppCmd = ppCmds;
 }
 
-void removeCmd_n(Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds)
+void exitCmd_n(Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds)
 {
     // verify that given command list is valid
     ASSERT(ppCmds);
@@ -1781,7 +1781,7 @@ void removeCmd_n(Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds)
     // remove every given cmd in array
     for (uint32_t i = 0; i < cmdCount; ++i)
     {
-        removeCmd(pRenderer, ppCmds[i]);
+        exitCmd(pRenderer, ppCmds[i]);
     }
 
     SAFE_FREE(ppCmds);
@@ -2087,14 +2087,14 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             break;
             }
 
-            d3d11_createShaderReflection((uint8_t*)(pStage->pByteCode), (uint32_t)pStage->mByteCodeSize, stage_mask, //-V522
-                                         &pShaderProgram->pReflection->mStageReflections[reflectionCount]);
+            d3d11_addShaderReflection((uint8_t*)(pStage->pByteCode), (uint32_t)pStage->mByteCodeSize, stage_mask, //-V522
+                                      &pShaderProgram->pReflection->mStageReflections[reflectionCount]);
 
             reflectionCount++;
         }
     }
 
-    createPipelineReflection(pShaderProgram->pReflection->mStageReflections, reflectionCount, pShaderProgram->pReflection);
+    addPipelineReflection(pShaderProgram->pReflection->mStageReflections, reflectionCount, pShaderProgram->pReflection);
 
     *ppShaderProgram = pShaderProgram;
 }
@@ -2104,7 +2104,7 @@ void removeShader(Renderer* pRenderer, Shader* pShaderProgram)
     UNREF_PARAM(pRenderer);
 
     // remove given shader
-    destroyPipelineReflection(pShaderProgram->pReflection);
+    removePipelineReflection(pShaderProgram->pReflection);
 
     if (pShaderProgram->mStages & SHADER_STAGE_COMP)
     {
@@ -4307,7 +4307,7 @@ void getTimestampFrequency(Queue* pQueue, double* pFrequency)
     SAFE_RELEASE(pDisjointQuery);
 }
 
-void addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** ppQueryPool)
+void initQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** ppQueryPool)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -4335,7 +4335,7 @@ void addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** p
     *ppQueryPool = pQueryPool;
 }
 
-void removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
+void exitQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 {
     UNREF_PARAM(pRenderer);
     for (uint32_t i = 0; i < pQueryPool->mCount; ++i)

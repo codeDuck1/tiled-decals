@@ -307,7 +307,7 @@ void setupPlatformUI()
     // RELOAD CONTROL
     UIComponentDesc desc = {};
     desc.mStartPosition = vec2(pApp->mSettings.mWidth * 0.6f, pApp->mSettings.mHeight * 0.90f);
-    uiCreateComponent("Reload Control", &desc, &pReloadShaderComponent);
+    uiAddComponent("Reload Control", &desc, &pReloadShaderComponent);
     platformReloadClientAddReloadShadersButton(pReloadShaderComponent);
 #endif
 

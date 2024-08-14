@@ -757,16 +757,16 @@ public:
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
+        initQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
         GpuCmdRingDesc cmdRingDesc = {};
         cmdRingDesc.pQueue = pGraphicsQueue;
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 1;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         // Load fonts
         FontDesc font = {};
@@ -786,11 +786,9 @@ public:
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
-        gGpuProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
+        gGpuProfileToken = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
 
         // point sampling with clamping
         {
@@ -916,76 +914,6 @@ public:
                 initMarkers();
             }
         }
-
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-        ;
-        uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
-
-        if (pRenderer->pGpu->mSettings.mGpuMarkers)
-        {
-            static uint32_t renderingStepIndices[RENDERING_STEP_COUNT];
-            for (uint32_t i = 0; i < RENDERING_STEP_COUNT; i++)
-            {
-                renderingStepIndices[i] = i;
-
-                char label[MAX_LABEL_STR_LENGTH];
-                snprintf(label, MAX_LABEL_STR_LENGTH, "Simulate crash (%s)", gMarkerNames[i]);
-                ButtonWidget   crashButton;
-                UIWidget*      pCrashButton = uiCreateComponentWidget(pGuiWindow, label, &crashButton, WIDGET_TYPE_BUTTON);
-                WidgetCallback crashCallback = [](void* pUserData) { bCrashedSteps[*(uint32_t*)pUserData] = true; };
-                uiSetWidgetOnEditedCallback(pCrashButton, &renderingStepIndices[i], crashCallback);
-                REGISTER_LUA_WIDGET(pCrashButton);
-            }
-        }
-
-        SliderFloatWidget lightRotXSlider;
-        lightRotXSlider.pData = &gLightRotationX;
-        lightRotXSlider.mMin = (float)-M_PI;
-        lightRotXSlider.mMax = (float)M_PI;
-        luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Light Rotation X", &lightRotXSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-        SliderFloatWidget lightRotZSlider;
-        lightRotZSlider.pData = &gLightRotationZ;
-        lightRotZSlider.mMin = (float)-M_PI;
-        lightRotZSlider.mMax = (float)M_PI;
-        luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Light Rotation Z", &lightRotZSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-#ifdef ENABLE_RAYTRACING
-        if (gGpuSettings.mRayquerySupported)
-        {
-            LabelWidget raytracingLabel;
-            uiCreateComponentWidget(pGuiWindow, "Ray tracing path: ", &raytracingLabel, WIDGET_TYPE_LABEL);
-
-            RadioButtonWidget shadowModeWidget;
-            shadowModeWidget.pData = &gShadowMode;
-            shadowModeWidget.mRadioId = 1;
-
-            luaRegisterWidget(
-                uiCreateComponentWidget(pGuiWindow, "GPU Hardware Raytracing (Ray query)", &shadowModeWidget, WIDGET_TYPE_RADIO_BUTTON));
-
-            shadowModeWidget.pData = &gShadowMode;
-            shadowModeWidget.mRadioId = 0;
-            UIWidget* softwareRaytracingWidget =
-                uiCreateComponentWidget(pGuiWindow, "GPU Software Raytracing", &shadowModeWidget, WIDGET_TYPE_RADIO_BUTTON);
-
-#ifdef _WINDOWS
-            uiSetWidgetOnEditedCallback(softwareRaytracingWidget, NULL,
-                                        [](void* pUserData)
-                                        {
-                                            UNREF_PARAM(pUserData);
-                                            if (gShadowMode == GPUSoftware && !gBVHLoaded)
-                                            {
-                                                ResetDesc resetDesc;
-                                                resetDesc.mType = RESET_TYPE_GPU_MODE_SWITCH;
-                                                requestReset(&resetDesc);
-                                            }
-                                        });
-#endif
-
-            luaRegisterWidget(softwareRaytracingWidget);
-        }
-#endif
 
         uint32_t visibilityBufferFilteredIndexCount[NUM_GEOMETRY_SETS] = {};
 
@@ -1205,22 +1133,6 @@ public:
             scriptDescs[i].pScriptFileName = testScripts[i];
         luaDefineScripts(scriptDescs, numScripts);
 
-// Radio button doesn't register any function to set it.
-// Also radio buttons label is unusable in Lua script.
-#ifdef AUTOMATED_TESTING
-        DropdownWidget     ddShadowMode;
-        static const char* shorterLabels[ShadowModeCount] = { "GPUSoftwareRaytracing",
-#ifdef ENABLE_RAYTRACING
-                                                              "GPUHardwareRaytracing"
-#endif
-        };
-        ddShadowMode.pData = (uint32_t*)&gShadowMode;
-        ddShadowMode.pNames = shorterLabels;
-        ddShadowMode.mCount = sizeof(shorterLabels) / sizeof(shorterLabels[0]) -
-                              (gGpuSettings.mRayquerySupported ? 0 : 1); // A quick way not to use ray queries on incapable hardware
-        luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Shadow Mode", &ddShadowMode, WIDGET_TYPE_DROPDOWN));
-#endif
-
         // App Actions
         AddCustomInputBindings();
         initScreenshotInterface(pRenderer, pGraphicsQueue);
@@ -1270,8 +1182,8 @@ public:
         tf_free(SanMiguelProp.mMaterialFlags);
         exitSanMiguel(pScene);
 
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-        removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
 #ifdef ENABLE_RAYTRACING
         if (gGpuSettings.mRayquerySupported)
@@ -1298,7 +1210,7 @@ public:
         exitVisibilityBuffer(pVisibilityBuffer);
 
         exitResourceLoaderInterface(pRenderer);
-        removeQueue(pRenderer, pGraphicsQueue);
+        exitQueue(pRenderer, pGraphicsQueue);
 #ifdef ENABLE_RAYTRACING
         if (gGpuSettings.mRayquerySupported)
         {
@@ -1471,6 +1383,93 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
+
+            if (pRenderer->pGpu->mSettings.mGpuMarkers)
+            {
+                static uint32_t renderingStepIndices[RENDERING_STEP_COUNT];
+                for (uint32_t i = 0; i < RENDERING_STEP_COUNT; i++)
+                {
+                    renderingStepIndices[i] = i;
+
+                    char label[MAX_LABEL_STR_LENGTH];
+                    snprintf(label, MAX_LABEL_STR_LENGTH, "Simulate crash (%s)", gMarkerNames[i]);
+                    ButtonWidget   crashButton;
+                    UIWidget*      pCrashButton = uiAddComponentWidget(pGuiWindow, label, &crashButton, WIDGET_TYPE_BUTTON);
+                    WidgetCallback crashCallback = [](void* pUserData) { bCrashedSteps[*(uint32_t*)pUserData] = true; };
+                    uiSetWidgetOnEditedCallback(pCrashButton, &renderingStepIndices[i], crashCallback);
+                    REGISTER_LUA_WIDGET(pCrashButton);
+                }
+            }
+
+            SliderFloatWidget lightRotXSlider;
+            lightRotXSlider.pData = &gLightRotationX;
+            lightRotXSlider.mMin = (float)-M_PI;
+            lightRotXSlider.mMax = (float)M_PI;
+            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Light Rotation X", &lightRotXSlider, WIDGET_TYPE_SLIDER_FLOAT));
+
+            SliderFloatWidget lightRotZSlider;
+            lightRotZSlider.pData = &gLightRotationZ;
+            lightRotZSlider.mMin = (float)-M_PI;
+            lightRotZSlider.mMax = (float)M_PI;
+            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Light Rotation Z", &lightRotZSlider, WIDGET_TYPE_SLIDER_FLOAT));
+
+#ifdef ENABLE_RAYTRACING
+            if (gGpuSettings.mRayquerySupported)
+            {
+                LabelWidget raytracingLabel;
+                uiAddComponentWidget(pGuiWindow, "Ray tracing path: ", &raytracingLabel, WIDGET_TYPE_LABEL);
+
+                RadioButtonWidget shadowModeWidget;
+                shadowModeWidget.pData = &gShadowMode;
+                shadowModeWidget.mRadioId = 1;
+
+                luaRegisterWidget(
+                    uiAddComponentWidget(pGuiWindow, "GPU Hardware Raytracing (Ray query)", &shadowModeWidget, WIDGET_TYPE_RADIO_BUTTON));
+
+                shadowModeWidget.pData = &gShadowMode;
+                shadowModeWidget.mRadioId = 0;
+                UIWidget* softwareRaytracingWidget =
+                    uiAddComponentWidget(pGuiWindow, "GPU Software Raytracing", &shadowModeWidget, WIDGET_TYPE_RADIO_BUTTON);
+
+#ifdef _WINDOWS
+                uiSetWidgetOnEditedCallback(softwareRaytracingWidget, NULL,
+                                            [](void* pUserData)
+                                            {
+                                                UNREF_PARAM(pUserData);
+                                                if (gShadowMode == GPUSoftware && !gBVHLoaded)
+                                                {
+                                                    ResetDesc resetDesc;
+                                                    resetDesc.mType = RESET_TYPE_GPU_MODE_SWITCH;
+                                                    requestReset(&resetDesc);
+                                                }
+                                            });
+#endif
+
+                luaRegisterWidget(softwareRaytracingWidget);
+            }
+#endif
+
+// Radio button doesn't register any function to set it.
+// Also radio buttons label is unusable in Lua script.
+#ifdef AUTOMATED_TESTING
+            DropdownWidget     ddShadowMode;
+            static const char* shorterLabels[ShadowModeCount] = { "GPUSoftwareRaytracing",
+#ifdef ENABLE_RAYTRACING
+                                                                  "GPUHardwareRaytracing"
+#endif
+            };
+            ddShadowMode.pData = (uint32_t*)&gShadowMode;
+            ddShadowMode.pNames = shorterLabels;
+            ddShadowMode.mCount = sizeof(shorterLabels) / sizeof(shorterLabels[0]) -
+                                  (gGpuSettings.mRayquerySupported ? 0 : 1); // A quick way not to use ray queries on incapable hardware
+            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Shadow Mode", &ddShadowMode, WIDGET_TYPE_DROPDOWN));
+#endif
+
             if (!addSwapChain())
                 return false;
 
@@ -1524,6 +1523,8 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTargets();
+            uiRemoveComponent(pGuiWindow);
+            unloadProfilerUI();
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)

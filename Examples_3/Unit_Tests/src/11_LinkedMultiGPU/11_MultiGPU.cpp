@@ -331,7 +331,7 @@ public:
             if (!gMultiGPU && i > 0)
                 pGraphicsQueue[i] = pGraphicsQueue[0];
             else
-                addQueue(pRenderer, &queueDesc, &pGraphicsQueue[i]);
+                initQueue(pRenderer, &queueDesc, &pGraphicsQueue[i]);
 
             snprintf(gGpuProfilerNames[i], MAX_GPU_PROFILER_NAME_LENGTH, "Graphics");
 
@@ -363,10 +363,6 @@ public:
             scriptDescs[i].pScriptFileName = gTestScripts[i];
         luaDefineScripts(scriptDescs, numScripts);
 
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.25f);
-        uiCreateComponent(GetName(), &guiDesc, &pGui);
-
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
@@ -374,8 +370,6 @@ public:
         profiler.ppProfilerNames = pGpuProfilerNames;
         profiler.pProfileTokens = gGpuProfilerTokens;
         profiler.mGpuProfilerCount = gViewCount;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
         for (uint32_t j = 0; j < gViewCount; ++j)
@@ -385,10 +379,10 @@ public:
             cmdRingDesc.mPoolCount = gDataBufferCount;
             cmdRingDesc.mCmdPerPoolCount = 1;
             cmdRingDesc.mAddSyncPrimitives = true;
-            addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing[j]);
+            initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing[j]);
         }
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         SamplerDesc samplerDesc = { FILTER_LINEAR,
                                     FILTER_LINEAR,
@@ -490,56 +484,6 @@ public:
             addResource(&ubDesc, NULL);
         }
 
-        // Reset graphics with a button.
-        // Show this checkbox only when multiple GPUs are present
-        if (gMultiGpuAvailable)
-        {
-            CheckboxWidget multiGpuCheckbox;
-            multiGpuCheckbox.pData = &gMultiGpuUi;
-            UIWidget* pMultiGPUToggle = uiCreateComponentWidget(pGui, "Enable Multi GPU", &multiGpuCheckbox, WIDGET_TYPE_CHECKBOX);
-            uiSetWidgetOnEditedCallback(pMultiGPUToggle, nullptr, SwitchGpuMode);
-            luaRegisterWidget(pMultiGPUToggle);
-        }
-
-        SliderFloatWidget camHorFovSlider;
-        camHorFovSlider.pData = &gPaniniParams.FoVH;
-        camHorFovSlider.mMin = 30.0f;
-        camHorFovSlider.mMax = 179.0f;
-        camHorFovSlider.mStep = 1.0f;
-        luaRegisterWidget(uiCreateComponentWidget(pGui, "Camera Horizontal FoV", &camHorFovSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-        SliderFloatWidget paniniSliderD;
-        paniniSliderD.pData = &gPaniniParams.D;
-        paniniSliderD.mMin = 0.0f;
-        paniniSliderD.mMax = 1.0f;
-        paniniSliderD.mStep = 0.001f;
-        luaRegisterWidget(uiCreateComponentWidget(pGui, "Panini D Parameter", &paniniSliderD, WIDGET_TYPE_SLIDER_FLOAT));
-
-        SliderFloatWidget paniniSliderS;
-        paniniSliderS.pData = &gPaniniParams.S;
-        paniniSliderS.mMin = 0.0f;
-        paniniSliderS.mMax = 1.0f;
-        paniniSliderS.mStep = 0.001f;
-        luaRegisterWidget(uiCreateComponentWidget(pGui, "Panini S Parameter", &paniniSliderS, WIDGET_TYPE_SLIDER_FLOAT));
-
-        SliderFloatWidget screenScaleSlider;
-        screenScaleSlider.pData = &gPaniniParams.scale;
-        screenScaleSlider.mMin = 1.0f;
-        screenScaleSlider.mMax = 10.0f;
-        screenScaleSlider.mStep = 0.01f;
-        luaRegisterWidget(uiCreateComponentWidget(pGui, "Screen Scale", &screenScaleSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-        DropdownWidget ddTestScripts;
-        ddTestScripts.pData = &gCurrentScriptIndex;
-        ddTestScripts.pNames = gTestScripts;
-        ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-        luaRegisterWidget(uiCreateComponentWidget(pGui, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
-
-        ButtonWidget bRunScript;
-        UIWidget*    pRunScript = uiCreateComponentWidget(pGui, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-        uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-        luaRegisterWidget(pRunScript);
-
         if (!gPanini.Init(pRenderer))
             return false;
 
@@ -597,17 +541,17 @@ public:
 
         for (uint32_t j = 0; j < gViewCount; ++j)
         {
-            removeGpuCmdRing(pRenderer, &gGraphicsCmdRing[j]);
+            exitGpuCmdRing(pRenderer, &gGraphicsCmdRing[j]);
         }
 
         for (uint32_t view = 0; view < gViewCount; ++view)
         {
             if (!gMultiGPU && view > 0)
                 break;
-            removeQueue(pRenderer, pGraphicsQueue[view]);
+            exitQueue(pRenderer, pGraphicsQueue[view]);
         }
 
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
 
         exitResourceLoaderInterface(pRenderer);
 
@@ -636,6 +580,62 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            uiAddComponent(GetName(), &guiDesc, &pGui);
+
+            // Reset graphics with a button.
+            // Show this checkbox only when multiple GPUs are present
+            if (gMultiGpuAvailable)
+            {
+                CheckboxWidget multiGpuCheckbox;
+                multiGpuCheckbox.pData = &gMultiGpuUi;
+                UIWidget* pMultiGPUToggle = uiAddComponentWidget(pGui, "Enable Multi GPU", &multiGpuCheckbox, WIDGET_TYPE_CHECKBOX);
+                uiSetWidgetOnEditedCallback(pMultiGPUToggle, nullptr, SwitchGpuMode);
+                luaRegisterWidget(pMultiGPUToggle);
+            }
+
+            SliderFloatWidget camHorFovSlider;
+            camHorFovSlider.pData = &gPaniniParams.FoVH;
+            camHorFovSlider.mMin = 30.0f;
+            camHorFovSlider.mMax = 179.0f;
+            camHorFovSlider.mStep = 1.0f;
+            luaRegisterWidget(uiAddComponentWidget(pGui, "Camera Horizontal FoV", &camHorFovSlider, WIDGET_TYPE_SLIDER_FLOAT));
+
+            SliderFloatWidget paniniSliderD;
+            paniniSliderD.pData = &gPaniniParams.D;
+            paniniSliderD.mMin = 0.0f;
+            paniniSliderD.mMax = 1.0f;
+            paniniSliderD.mStep = 0.001f;
+            luaRegisterWidget(uiAddComponentWidget(pGui, "Panini D Parameter", &paniniSliderD, WIDGET_TYPE_SLIDER_FLOAT));
+
+            SliderFloatWidget paniniSliderS;
+            paniniSliderS.pData = &gPaniniParams.S;
+            paniniSliderS.mMin = 0.0f;
+            paniniSliderS.mMax = 1.0f;
+            paniniSliderS.mStep = 0.001f;
+            luaRegisterWidget(uiAddComponentWidget(pGui, "Panini S Parameter", &paniniSliderS, WIDGET_TYPE_SLIDER_FLOAT));
+
+            SliderFloatWidget screenScaleSlider;
+            screenScaleSlider.pData = &gPaniniParams.scale;
+            screenScaleSlider.mMin = 1.0f;
+            screenScaleSlider.mMax = 10.0f;
+            screenScaleSlider.mStep = 0.01f;
+            luaRegisterWidget(uiAddComponentWidget(pGui, "Screen Scale", &screenScaleSlider, WIDGET_TYPE_SLIDER_FLOAT));
+
+            DropdownWidget ddTestScripts;
+            ddTestScripts.pData = &gCurrentScriptIndex;
+            ddTestScripts.pNames = gTestScripts;
+            ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+            luaRegisterWidget(uiAddComponentWidget(pGui, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+
+            ButtonWidget bRunScript;
+            UIWidget*    pRunScript = uiAddComponentWidget(pGui, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
+            uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
+            luaRegisterWidget(pRunScript);
+
             if (!addSwapChain())
                 return false;
 
@@ -697,6 +697,9 @@ public:
 
             for (uint32_t i = 0; i < gViewCount; ++i)
                 removeRenderTarget(pRenderer, pDepthBuffers[i]);
+
+            uiRemoveComponent(pGui);
+            unloadProfilerUI();
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)

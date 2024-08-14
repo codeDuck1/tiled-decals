@@ -1248,8 +1248,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[GENERAL_PARAM_CHECKBOX_ANIMATECAMERA]->pOnEdited = AnimatedCameraChangeCallback;
         strcpy(widgets[GENERAL_PARAM_CHECKBOX_ANIMATECAMERA]->mLabel, "Animate Camera");
 
-        luaRegisterWidget(uiCreateComponentWidget(pStandaloneAnimationsGUIWindow, "General Settings", &CollapsingGeneralSettingsWidgets,
-                                                  WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "General Settings", &CollapsingGeneralSettingsWidgets,
+                                               WIDGET_TYPE_COLLAPSING_HEADER));
 
         // THREADING CONTROL
         //
@@ -1284,8 +1284,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[THREADING_PARAM_SLIDER_GRAINSIZE]->pWidget = &grainSize;
         widgets[THREADING_PARAM_SLIDER_GRAINSIZE]->pOnEdited = NULL;
 
-        luaRegisterWidget(uiCreateComponentWidget(pStandaloneAnimationsGUIWindow, "Threading Control", &CollapsingThreadingControlWidgets,
-                                                  WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Threading Control", &CollapsingThreadingControlWidgets,
+                                               WIDGET_TYPE_COLLAPSING_HEADER));
 
         // INVERSE KINEMATICS
         //
@@ -1317,8 +1317,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[IK_PARAM_SLIDER_FOOTTWOBONE]->pWidget = &footTwoBoneIK;
         widgets[IK_PARAM_SLIDER_FOOTTWOBONE]->pOnEdited = NULL;
 
-        luaRegisterWidget(uiCreateComponentWidget(pStandaloneAnimationsGUIWindow, "Inverse Kinematics", &CollapsingIKWidgets,
-                                                  WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Inverse Kinematics", &CollapsingIKWidgets,
+                                               WIDGET_TYPE_COLLAPSING_HEADER));
     }
 
     // SET UP GUI FOR PLAYBACK EXAMPLE
@@ -1369,8 +1369,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &StandClipPlaybackSpeedChangeCallback;
 
         // Add all widgets to the window
-        luaRegisterWidget(uiCreateComponentWidget(AnimationControlsGUIWindow[0], "Stand Clip", &CollapsingStandClipWidgets,
-                                                  WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(
+            uiAddComponentWidget(AnimationControlsGUIWindow[0], "Stand Clip", &CollapsingStandClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
     }
 
     // SET UP GUI FOR BLENDING EXAMPLE
@@ -1445,8 +1445,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[BLEND_PARAM_SLIDER_THRESHOLD]->pWidget = &threshold;
         widgets[BLEND_PARAM_SLIDER_THRESHOLD]->pOnEdited = &ThresholdChangeCallback;
 
-        luaRegisterWidget(uiCreateComponentWidget(AnimationControlsGUIWindow[1], "Blend Parameters", &CollapsingBlendParamsWidgets,
-                                                  WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[1], "Blend Parameters", &CollapsingBlendParamsWidgets,
+                                               WIDGET_TYPE_COLLAPSING_HEADER));
 
         // WALK CLIP
         //
@@ -1493,7 +1493,7 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &WalkClipPlaybackSpeedChangeCallback;
 
         luaRegisterWidget(
-            uiCreateComponentWidget(AnimationControlsGUIWindow[1], "Walk Clip", &CollapsingWalkClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
+            uiAddComponentWidget(AnimationControlsGUIWindow[1], "Walk Clip", &CollapsingWalkClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
 
         // JOG CLIP
         //
@@ -1540,7 +1540,7 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &JogClipPlaybackSpeedChangeCallback;
 
         luaRegisterWidget(
-            uiCreateComponentWidget(AnimationControlsGUIWindow[1], "Jog Clip", &CollapsingJogClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
+            uiAddComponentWidget(AnimationControlsGUIWindow[1], "Jog Clip", &CollapsingJogClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
 
         // RUN CLIP
         //
@@ -1587,7 +1587,7 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &RunClipPlaybackSpeedChangeCallback;
 
         luaRegisterWidget(
-            uiCreateComponentWidget(AnimationControlsGUIWindow[1], "Run Clip", &CollapsingRunClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
+            uiAddComponentWidget(AnimationControlsGUIWindow[1], "Run Clip", &CollapsingRunClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
     }
 
     // SET UP GUI FOR PartialBlending EXAMPLE
@@ -1673,8 +1673,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[PARIALBLEND_PARAM_SLIDER_THRESHOLD]->pWidget = &threshold;
         widgets[PARIALBLEND_PARAM_SLIDER_THRESHOLD]->pOnEdited = &ThresholdChangeCallback;
 
-        luaRegisterWidget(uiCreateComponentWidget(AnimationControlsGUIWindow[2], "Blend Parameters", &CollapsingBlendParamsWidgets,
-                                                  WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[2], "Blend Parameters", &CollapsingBlendParamsWidgets,
+                                               WIDGET_TYPE_COLLAPSING_HEADER));
 
         // UPPER BODY ROOT
         //
@@ -1693,8 +1693,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[UPPERBODYROOT_PARAM_SLIDER_UPPERBODYJOINTINDEX]->pWidget = &upperBodyJointIndex;
         widgets[UPPERBODYROOT_PARAM_SLIDER_UPPERBODYJOINTINDEX]->pOnEdited = &UpperBodyJointIndexCallback;
 
-        luaRegisterWidget(uiCreateComponentWidget(AnimationControlsGUIWindow[2], "Upper Body Root", &CollapsingUpperBodyRootWidgets,
-                                                  WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[2], "Upper Body Root", &CollapsingUpperBodyRootWidgets,
+                                               WIDGET_TYPE_COLLAPSING_HEADER));
 
         // STAND CLIP
         //
@@ -1740,8 +1740,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTime;
         widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &StandClipPlaybackSpeedChangeCallback;
 
-        luaRegisterWidget(uiCreateComponentWidget(AnimationControlsGUIWindow[2], "StandClip (UpperBody)", &CollapsingStandClipWidgets,
-                                                  WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[2], "StandClip (UpperBody)", &CollapsingStandClipWidgets,
+                                               WIDGET_TYPE_COLLAPSING_HEADER));
 
         // WALK CLIP
         //
@@ -1787,8 +1787,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTimeWalk;
         widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &WalkClipPlaybackSpeedChangeCallback;
 
-        luaRegisterWidget(uiCreateComponentWidget(AnimationControlsGUIWindow[2], "Walk Clip (Lower Body)", &CollapsingWalkClipWidgets,
-                                                  WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[2], "Walk Clip (Lower Body)", &CollapsingWalkClipWidgets,
+                                               WIDGET_TYPE_COLLAPSING_HEADER));
     }
 
     // SET UP GUI FOR AdditiveBlending EXAMPLE
@@ -1822,8 +1822,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[ADDITIVEBLEND_PARAM_SLIDER_NECKCRACKCLIPKWEIGHT]->pWidget = &neckCrackClipWeight;
         widgets[ADDITIVEBLEND_PARAM_SLIDER_NECKCRACKCLIPKWEIGHT]->pOnEdited = NULL;
 
-        luaRegisterWidget(uiCreateComponentWidget(AnimationControlsGUIWindow[3], "Blend Parameters", &CollapsingBlendParamsWidgets,
-                                                  WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[3], "Blend Parameters", &CollapsingBlendParamsWidgets,
+                                               WIDGET_TYPE_COLLAPSING_HEADER));
 
         // UPPER BODY MASK
         //
@@ -1861,8 +1861,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[UPPERBODYMASK_PARAM_SLIDER_UPPERBODYJOINTWEIGHT]->pWidget = &upperBodyJointIndex;
         widgets[UPPERBODYMASK_PARAM_SLIDER_UPPERBODYJOINTWEIGHT]->pOnEdited = &UpperBodyJointIndexCallback;
 
-        luaRegisterWidget(uiCreateComponentWidget(AnimationControlsGUIWindow[3], "Upper Body Masking", &CollapsingUpperBodyMaskWidgets,
-                                                  WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[3], "Upper Body Masking", &CollapsingUpperBodyMaskWidgets,
+                                               WIDGET_TYPE_COLLAPSING_HEADER));
 
         // WALK CLIP
         //
@@ -1909,7 +1909,7 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &WalkClipPlaybackSpeedChangeCallback;
 
         luaRegisterWidget(
-            uiCreateComponentWidget(AnimationControlsGUIWindow[3], "Walk Clip", &CollapsingWalkClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
+            uiAddComponentWidget(AnimationControlsGUIWindow[3], "Walk Clip", &CollapsingWalkClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
 
         // NECK CRACK CLIP
         //
@@ -1955,8 +1955,8 @@ void SetUpAnimationSpecificGuiWindows()
         widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTimeNeck;
         widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &NeckClipPlaybackSpeedChangeCallback;
 
-        luaRegisterWidget(uiCreateComponentWidget(AnimationControlsGUIWindow[3], "NeckCrack Clip (Additive)",
-                                                  &CollapsingNeckCrackClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
+        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[3], "NeckCrack Clip (Additive)", &CollapsingNeckCrackClipWidgets,
+                                               WIDGET_TYPE_COLLAPSING_HEADER));
     }
 
     // Animations
@@ -1964,11 +1964,11 @@ void SetUpAnimationSpecificGuiWindows()
     ddAnimations.pData = &gCurrentAnimationIndex;
     ddAnimations.pNames = gAnimationNames;
     ddAnimations.mCount = ANIMATIONCOUNT;
-    UIWidget* pDdAnimation = uiCreateComponentWidget(pStandaloneAnimationsGUIWindow, "Animation", &ddAnimations, WIDGET_TYPE_DROPDOWN);
+    UIWidget* pDdAnimation = uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Animation", &ddAnimations, WIDGET_TYPE_DROPDOWN);
     luaRegisterWidget(pDdAnimation);
 
     ButtonWidget bRunAnimation;
-    UIWidget* pRunAnimation = uiCreateComponentWidget(pStandaloneAnimationsGUIWindow, "Run Animation", &bRunAnimation, WIDGET_TYPE_BUTTON);
+    UIWidget*    pRunAnimation = uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Run Animation", &bRunAnimation, WIDGET_TYPE_BUTTON);
     uiSetWidgetOnEditedCallback(pRunAnimation, nullptr, RunAnimation);
     luaRegisterWidget(pRunAnimation);
 
@@ -1977,10 +1977,10 @@ void SetUpAnimationSpecificGuiWindows()
     ddTestScripts.pData = &gCurrentScriptIndex;
     ddTestScripts.pNames = gTestScripts;
     ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-    luaRegisterWidget(uiCreateComponentWidget(pStandaloneAnimationsGUIWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+    luaRegisterWidget(uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
 
     ButtonWidget bRunScript;
-    UIWidget*    pRunScript = uiCreateComponentWidget(pStandaloneAnimationsGUIWindow, "Run Script", &bRunScript, WIDGET_TYPE_BUTTON);
+    UIWidget*    pRunScript = uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Run Script", &bRunScript, WIDGET_TYPE_BUTTON);
     uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
     luaRegisterWidget(pRunScript);
 }
@@ -2197,16 +2197,16 @@ public:
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
+        initQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
         GpuCmdRingDesc cmdRingDesc = {};
         cmdRingDesc.pQueue = pGraphicsQueue;
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 1;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         // INITIALIZE RESOURCE/DEBUG SYSTEMS
         //
@@ -2236,11 +2236,9 @@ public:
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
-        gGpuProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
+        gGpuProfileToken = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
 
         // INITIALIZE PIPILINE STATES
         //
@@ -2371,34 +2369,6 @@ public:
 
         /************************************************************************/
 
-        // Add the GUI Panels/Windows
-        vec2            UIPosition = { mSettings.mWidth * 0.006f, mSettings.mHeight * 0.17f };
-        vec2            UIPanelSize = { 650, 1000 };
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = UIPosition;
-        guiDesc.mStartSize = UIPanelSize;
-        guiDesc.mFontID = 0;
-        uiCreateComponent("Animations", &guiDesc, &pStandaloneAnimationsGUIWindow);
-
-        UIPosition = { mSettings.mWidth * 0.15f, mSettings.mHeight * 0.17f };
-        UIPanelSize = { 650, 1000 };
-        guiDesc = {};
-        guiDesc.mStartPosition = UIPosition;
-        guiDesc.mStartSize = UIPanelSize;
-        guiDesc.mFontID = 0;
-        uiCreateComponent("Stand Animation", &guiDesc, &AnimationControlsGUIWindow[0]);
-
-        uiCreateComponent("Blend Animation", &guiDesc, &AnimationControlsGUIWindow[1]);
-        uiSetComponentActive(AnimationControlsGUIWindow[1], false);
-
-        uiCreateComponent("PartialBlending Animation", &guiDesc, &AnimationControlsGUIWindow[2]);
-        uiSetComponentActive(AnimationControlsGUIWindow[2], false);
-
-        uiCreateComponent("AdditiveBlending Animation", &guiDesc, &AnimationControlsGUIWindow[3]);
-        uiSetComponentActive(AnimationControlsGUIWindow[3], false);
-
-        SetUpAnimationSpecificGuiWindows();
-
         // SETUP THE MAIN CAMERA
         //
         CameraMotionParameters cmp{ 50.0f, 75.0f, 150.0f };
@@ -2481,15 +2451,15 @@ public:
         removeResource(pBoneVertexBuffer);
         removeResource(pPlaneVertexBuffer);
 
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-        removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
         // Animation data
         gOzzLogoSkeletonBatcher.Exit();
         gSkeletonBatcher.Exit();
 
         exitResourceLoaderInterface(pRenderer);
-        removeQueue(pRenderer, pGraphicsQueue);
+        exitQueue(pRenderer, pGraphicsQueue);
         exitRenderer(pRenderer);
         exitGPUConfiguration();
         pRenderer = NULL;
@@ -2499,6 +2469,36 @@ public:
     {
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            // Add the GUI Panels/Windows
+            vec2            UIPosition = { mSettings.mWidth * 0.006f, mSettings.mHeight * 0.17f };
+            vec2            UIPanelSize = { 650, 1000 };
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = UIPosition;
+            guiDesc.mStartSize = UIPanelSize;
+            guiDesc.mFontID = 0;
+            uiAddComponent("Animations", &guiDesc, &pStandaloneAnimationsGUIWindow);
+
+            UIPosition = { mSettings.mWidth * 0.15f, mSettings.mHeight * 0.17f };
+            UIPanelSize = { 650, 1000 };
+            guiDesc = {};
+            guiDesc.mStartPosition = UIPosition;
+            guiDesc.mStartSize = UIPanelSize;
+            guiDesc.mFontID = 0;
+            uiAddComponent("Stand Animation", &guiDesc, &AnimationControlsGUIWindow[0]);
+
+            uiAddComponent("Blend Animation", &guiDesc, &AnimationControlsGUIWindow[1]);
+            uiSetComponentActive(AnimationControlsGUIWindow[1], false);
+
+            uiAddComponent("PartialBlending Animation", &guiDesc, &AnimationControlsGUIWindow[2]);
+            uiSetComponentActive(AnimationControlsGUIWindow[2], false);
+
+            uiAddComponent("AdditiveBlending Animation", &guiDesc, &AnimationControlsGUIWindow[3]);
+            uiSetComponentActive(AnimationControlsGUIWindow[3], false);
+
+            SetUpAnimationSpecificGuiWindows();
+
             if (!addSwapChain())
                 return false;
 
@@ -2568,6 +2568,13 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTarget(pRenderer, pDepthBuffer);
+
+            uiRemoveComponent(AnimationControlsGUIWindow[3]);
+            uiRemoveComponent(AnimationControlsGUIWindow[2]);
+            uiRemoveComponent(AnimationControlsGUIWindow[1]);
+            uiRemoveComponent(AnimationControlsGUIWindow[0]);
+            uiRemoveComponent(pStandaloneAnimationsGUIWindow);
+            unloadProfilerUI();
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)

@@ -400,11 +400,11 @@ void setupPlatformUI(int32_t width, int32_t height)
     // VSYNC CONTROL
     UIComponentDesc UIComponentDesc = {};
     UIComponentDesc.mStartPosition = vec2(width * 0.4f, height * 0.90f);
-    uiCreateComponent("VSync Control", &UIComponentDesc, &pToggleVSyncWindow);
+    uiAddComponent("VSync Control", &UIComponentDesc, &pToggleVSyncWindow);
 
     CheckboxWidget checkbox;
     checkbox.pData = &pApp->mSettings.mVSyncEnabled;
-    UIWidget* pCheckbox = uiCreateComponentWidget(pToggleVSyncWindow, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
+    UIWidget* pCheckbox = uiAddComponentWidget(pToggleVSyncWindow, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
     REGISTER_LUA_WIDGET(pCheckbox);
 
     static const char* refreshRatesNamesPtr[MAX_REFRESH_RATE_COUNT] = {};
@@ -420,7 +420,7 @@ void setupPlatformUI(int32_t width, int32_t height)
     selectRefreshRateWidget.pNames = refreshRatesNamesPtr;
     selectRefreshRateWidget.mCount = gSupportedRefreshRatesCount;
     UIWidget* pRefreshRateSwitchingWidget =
-        uiCreateComponentWidget(pToggleVSyncWindow, "Refresh Rate", &selectRefreshRateWidget, WIDGET_TYPE_DROPDOWN);
+        uiAddComponentWidget(pToggleVSyncWindow, "Refresh Rate", &selectRefreshRateWidget, WIDGET_TYPE_DROPDOWN);
     pRefreshRateSwitchingWidget->pOnEdited = [](void* pUserData) { gRefreshRateChanged = true; };
     REGISTER_LUA_WIDGET(pRefreshRateSwitchingWidget);
 
@@ -428,7 +428,7 @@ void setupPlatformUI(int32_t width, int32_t height)
     // RELOAD CONTROL
     UIComponentDesc = {};
     UIComponentDesc.mStartPosition = vec2(width * 0.6f, height * 0.90f);
-    uiCreateComponent("Reload Control", &UIComponentDesc, &pReloadShaderComponent);
+    uiAddComponent("Reload Control", &UIComponentDesc, &pReloadShaderComponent);
     platformReloadClientAddReloadShadersButton(pReloadShaderComponent);
 #endif
 

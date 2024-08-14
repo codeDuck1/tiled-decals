@@ -262,11 +262,11 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     // VSYNC CONTROL
     UIComponentDesc uiDesc = {};
     uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.8f);
-    uiCreateComponent("VSync Control", &uiDesc, &pToggleVSyncComponent);
+    uiAddComponent("VSync Control", &uiDesc, &pToggleVSyncComponent);
 
     CheckboxWidget checkbox;
     checkbox.pData = &pApp->mSettings.mVSyncEnabled;
-    UIWidget* pCheckbox = uiCreateComponentWidget(pToggleVSyncComponent, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
+    UIWidget* pCheckbox = uiAddComponentWidget(pToggleVSyncComponent, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
     REGISTER_LUA_WIDGET(pCheckbox);
 
     // MICROPROFILER UI
@@ -276,7 +276,7 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     // RELOAD CONTROL
     uiDesc = {};
     uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.9f);
-    uiCreateComponent("Reload Control", &uiDesc, &pReloadShaderComponent);
+    uiAddComponent("Reload Control", &uiDesc, &pReloadShaderComponent);
 
     platformReloadClientAddReloadShadersButton(pReloadShaderComponent);
 #endif
@@ -284,7 +284,7 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     // GPU SWITCHING
     uiDesc = {};
     uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.6f, pSettings->mHeight * 0.01f);
-    uiCreateComponent("GPU Switching", &uiDesc, &pGPUSwitchingComponent);
+    uiAddComponent("GPU Switching", &uiDesc, &pGPUSwitchingComponent);
 
     static const char* gpuNames[] = { gGpuSelection.ppAvailableGpuNames[0], gGpuSelection.ppAvailableGpuNames[1],
                                       gGpuSelection.ppAvailableGpuNames[2], gGpuSelection.ppAvailableGpuNames[3] };
@@ -295,7 +295,7 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     selectGraphicCardUIWidget.mCount = gGpuSelection.mAvailableGpuCount;
 
     pSelectGraphicCardWidget =
-        uiCreateComponentWidget(pGPUSwitchingComponent, "Select Graphics Card", &selectGraphicCardUIWidget, WIDGET_TYPE_DROPDOWN);
+        uiAddComponentWidget(pGPUSwitchingComponent, "Select Graphics Card", &selectGraphicCardUIWidget, WIDGET_TYPE_DROPDOWN);
     pSelectGraphicCardWidget->pOnEdited = [](void* pUserData)
     {
         UNREF_PARAM(pUserData);

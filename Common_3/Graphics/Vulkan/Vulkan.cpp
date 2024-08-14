@@ -98,8 +98,8 @@ extern RenderTarget* pFragmentDensityMask;
 #include "../../Application/Interfaces/IScreenshot.h"
 #endif
 
-extern void vk_createShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage,
-                                      ShaderReflection* pOutReflection);
+extern void vk_addShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage,
+                                   ShaderReflection* pOutReflection);
 
 extern void vk_addRaytracingPipeline(const PipelineDesc*, Pipeline**);
 extern void vk_FillRaytracingDescriptorData(AccelerationStructure* ppAccelerationStructures, VkAccelerationStructureKHR* pOutHandle);
@@ -1846,15 +1846,15 @@ static void add_default_resources(Renderer* pRenderer)
     {
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
-        addQueue(pRenderer, &queueDesc, &pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex]);
+        initQueue(pRenderer, &queueDesc, &pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex]);
         CmdPoolDesc cmdPoolDesc = {};
         cmdPoolDesc.pQueue = pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex];
         cmdPoolDesc.mTransient = true;
-        addCmdPool(pRenderer, &cmdPoolDesc, &pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
+        initCmdPool(pRenderer, &cmdPoolDesc, &pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
         CmdDesc cmdDesc = {};
         cmdDesc.pPool = pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex];
-        addCmd(pRenderer, &cmdDesc, &pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex]);
-        addFence(pRenderer, &pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex]);
+        initCmd(pRenderer, &cmdDesc, &pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex]);
+        initFence(pRenderer, &pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex]);
 
         Cmd*           cmd = pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex];
         TextureBarrier barriers[TEXTURE_DIM_COUNT * 2] = {};
@@ -1903,10 +1903,10 @@ static void remove_default_resources(Renderer* pRenderer)
         removeBuffer(pRenderer, pRenderer->pNullDescriptors->pDefaultBufferSRV[nodeIndex]);
         removeBuffer(pRenderer, pRenderer->pNullDescriptors->pDefaultBufferUAV[nodeIndex]);
 
-        removeFence(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex]);
-        removeCmd(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex]);
-        removeCmdPool(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
-        removeQueue(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex]);
+        exitFence(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex]);
+        exitCmd(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex]);
+        exitCmdPool(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
+        exitQueue(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex]);
     }
 
     removeSampler(pRenderer, pRenderer->pNullDescriptors->pDefaultSampler);
@@ -4456,7 +4456,7 @@ void exitRenderer(Renderer* pRenderer)
 /************************************************************************/
 // Resource Creation Functions
 /************************************************************************/
-void addFence(Renderer* pRenderer, Fence** ppFence)
+void initFence(Renderer* pRenderer, Fence** ppFence)
 {
     ASSERT(pRenderer);
     ASSERT(ppFence);
@@ -4474,7 +4474,7 @@ void addFence(Renderer* pRenderer, Fence** ppFence)
     *ppFence = pFence;
 }
 
-void removeFence(Renderer* pRenderer, Fence* pFence)
+void exitFence(Renderer* pRenderer, Fence* pFence)
 {
     ASSERT(pRenderer);
     ASSERT(pFence);
@@ -4486,7 +4486,7 @@ void removeFence(Renderer* pRenderer, Fence* pFence)
     SAFE_FREE(pFence);
 }
 
-void addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
+void initSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
 {
     ASSERT(pRenderer);
     ASSERT(ppSemaphore);
@@ -4507,7 +4507,7 @@ void addSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
     *ppSemaphore = pSemaphore;
 }
 
-void removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
+void exitSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
 {
     ASSERT(pRenderer);
     ASSERT(pSemaphore);
@@ -4519,7 +4519,7 @@ void removeSemaphore(Renderer* pRenderer, Semaphore* pSemaphore)
     SAFE_FREE(pSemaphore);
 }
 
-void addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
+void initQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 {
     ASSERT(pDesc != NULL);
 
@@ -4584,7 +4584,7 @@ void addQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
 #endif
 }
 
-void removeQueue(Renderer* pRenderer, Queue* pQueue)
+void exitQueue(Renderer* pRenderer, Queue* pQueue)
 {
 #if defined(QUEST_VR)
     extern Queue* pSynchronisationQueue;
@@ -4601,7 +4601,7 @@ void removeQueue(Renderer* pRenderer, Queue* pQueue)
     SAFE_FREE(pQueue);
 }
 
-void addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPool)
+void initCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPool)
 {
     ASSERT(pRenderer);
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
@@ -4628,7 +4628,7 @@ void addCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdPo
     *ppCmdPool = pCmdPool;
 }
 
-void removeCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
+void exitCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
 {
     ASSERT(pRenderer);
     ASSERT(pCmdPool);
@@ -4640,7 +4640,7 @@ void removeCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
     SAFE_FREE(pCmdPool);
 }
 
-void addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
+void initCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
 {
     ASSERT(pRenderer);
     ASSERT(VK_NULL_HANDLE != pDesc->pPool);
@@ -4666,7 +4666,7 @@ void addCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
     *ppCmd = pCmd;
 }
 
-void removeCmd(Renderer* pRenderer, Cmd* pCmd)
+void exitCmd(Renderer* pRenderer, Cmd* pCmd)
 {
     ASSERT(pRenderer);
     ASSERT(pCmd);
@@ -4678,7 +4678,7 @@ void removeCmd(Renderer* pRenderer, Cmd* pCmd)
     SAFE_FREE(pCmd);
 }
 
-void addCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd*** pppCmd)
+void initCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd*** pppCmd)
 {
     // verify that ***cmd is valid
     ASSERT(pRenderer);
@@ -4692,13 +4692,13 @@ void addCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd*
     // add n new cmds to given pool
     for (uint32_t i = 0; i < cmdCount; ++i)
     {
-        ::addCmd(pRenderer, pDesc, &ppCmds[i]);
+        ::initCmd(pRenderer, pDesc, &ppCmds[i]);
     }
 
     *pppCmd = ppCmds;
 }
 
-void removeCmd_n(Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds)
+void exitCmd_n(Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds)
 {
     // verify that given command list is valid
     ASSERT(ppCmds);
@@ -4706,7 +4706,7 @@ void removeCmd_n(Renderer* pRenderer, uint32_t cmdCount, Cmd** ppCmds)
     // remove every given cmd in array
     for (uint32_t i = 0; i < cmdCount; ++i)
     {
-        removeCmd(pRenderer, ppCmds[i]);
+        exitCmd(pRenderer, ppCmds[i]);
     }
 
     SAFE_FREE(ppCmds);
@@ -6735,8 +6735,8 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             {
             case SHADER_STAGE_VERT:
             {
-                vk_createShaderReflection((const uint8_t*)pDesc->mVert.pByteCode, (uint32_t)pDesc->mVert.mByteCodeSize, stage_mask,
-                                          &stageReflections[counter]);
+                vk_addShaderReflection((const uint8_t*)pDesc->mVert.pByteCode, (uint32_t)pDesc->mVert.mByteCodeSize, stage_mask,
+                                       &stageReflections[counter]);
 
                 create_info.codeSize = pDesc->mVert.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mVert.pByteCode;
@@ -6751,8 +6751,8 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             break;
             case SHADER_STAGE_TESC:
             {
-                vk_createShaderReflection((const uint8_t*)pDesc->mHull.pByteCode, (uint32_t)pDesc->mHull.mByteCodeSize, stage_mask,
-                                          &stageReflections[counter]);
+                vk_addShaderReflection((const uint8_t*)pDesc->mHull.pByteCode, (uint32_t)pDesc->mHull.mByteCodeSize, stage_mask,
+                                       &stageReflections[counter]);
 
                 create_info.codeSize = pDesc->mHull.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mHull.pByteCode;
@@ -6767,8 +6767,8 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             break;
             case SHADER_STAGE_TESE:
             {
-                vk_createShaderReflection((const uint8_t*)pDesc->mDomain.pByteCode, (uint32_t)pDesc->mDomain.mByteCodeSize, stage_mask,
-                                          &stageReflections[counter]);
+                vk_addShaderReflection((const uint8_t*)pDesc->mDomain.pByteCode, (uint32_t)pDesc->mDomain.mByteCodeSize, stage_mask,
+                                       &stageReflections[counter]);
 
                 create_info.codeSize = pDesc->mDomain.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mDomain.pByteCode;
@@ -6783,8 +6783,8 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             break;
             case SHADER_STAGE_GEOM:
             {
-                vk_createShaderReflection((const uint8_t*)pDesc->mGeom.pByteCode, (uint32_t)pDesc->mGeom.mByteCodeSize, stage_mask,
-                                          &stageReflections[counter]);
+                vk_addShaderReflection((const uint8_t*)pDesc->mGeom.pByteCode, (uint32_t)pDesc->mGeom.mByteCodeSize, stage_mask,
+                                       &stageReflections[counter]);
 
                 create_info.codeSize = pDesc->mGeom.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mGeom.pByteCode;
@@ -6799,8 +6799,8 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             break;
             case SHADER_STAGE_FRAG:
             {
-                vk_createShaderReflection((const uint8_t*)pDesc->mFrag.pByteCode, (uint32_t)pDesc->mFrag.mByteCodeSize, stage_mask,
-                                          &stageReflections[counter]);
+                vk_addShaderReflection((const uint8_t*)pDesc->mFrag.pByteCode, (uint32_t)pDesc->mFrag.mByteCodeSize, stage_mask,
+                                       &stageReflections[counter]);
 
                 create_info.codeSize = pDesc->mFrag.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mFrag.pByteCode;
@@ -6815,8 +6815,8 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             break;
             case SHADER_STAGE_COMP:
             {
-                vk_createShaderReflection((const uint8_t*)pDesc->mComp.pByteCode, (uint32_t)pDesc->mComp.mByteCodeSize, stage_mask,
-                                          &stageReflections[counter]);
+                vk_addShaderReflection((const uint8_t*)pDesc->mComp.pByteCode, (uint32_t)pDesc->mComp.mByteCodeSize, stage_mask,
+                                       &stageReflections[counter]);
 
                 create_info.codeSize = pDesc->mComp.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mComp.pByteCode;
@@ -6881,7 +6881,7 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
         specializationInfo->pMapEntries = mapEntries;
     }
 
-    createPipelineReflection(stageReflections, counter, pShaderProgram->pReflection);
+    addPipelineReflection(stageReflections, counter, pShaderProgram->pReflection);
 
 #if defined(QUEST_VR)
     pShaderProgram->mIsMultiviewVR = pDesc->mIsMultiviewVR;
@@ -6932,7 +6932,7 @@ void removeShader(Renderer* pRenderer, Shader* pShaderProgram)
                               GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
-    destroyPipelineReflection(pShaderProgram->pReflection);
+    removePipelineReflection(pShaderProgram->pReflection);
     SAFE_FREE(pShaderProgram);
 }
 /************************************************************************/
@@ -9500,7 +9500,7 @@ void getTimestampFrequency(Queue* pQueue, double* pFrequency)
                 * 1e-9);                             // convert to ticks/sec (DX12 standard)
 }
 
-void addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** ppQueryPool)
+void initQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** ppQueryPool)
 {
     ASSERT(pRenderer);
     ASSERT(pDesc);
@@ -9540,7 +9540,7 @@ void addQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** p
     *ppQueryPool = pQueryPool;
 }
 
-void removeQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
+void exitQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
 {
     ASSERT(pRenderer);
     ASSERT(pQueryPool);

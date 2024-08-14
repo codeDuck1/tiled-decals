@@ -146,7 +146,6 @@ uint32_t     gFontID = 0;
 
 UIComponent* pGui_TextData = NULL;
 UIComponent* pGui_OcclusionData = NULL;
-UIComponent* pGui_ZipData = NULL;
 
 // Zip file for testing
 const char* pZipReadFile = "28-ArchiveFileSystem.buny";
@@ -792,16 +791,16 @@ public:
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
+        initQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
         GpuCmdRingDesc cmdRingDesc = {};
         cmdRingDesc.pQueue = pGraphicsQueue;
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 1;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         if (pRenderer->pGpu->mSettings.mOcclusionQueries)
         {
@@ -810,7 +809,7 @@ public:
             queryPoolDesc.mQueryCount = gMaxOcclusionQueries;
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                addQueryPool(pRenderer, &queryPoolDesc, &pOcclusionQueryPool[i]);
+                initQueryPool(pRenderer, &queryPoolDesc, &pOcclusionQueryPool[i]);
             }
         }
 
@@ -834,12 +833,10 @@ public:
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
         // Gpu profiler can only be added after initProfile.
-        gGpuProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
+        gGpuProfileToken = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
 
         // Load Zip file texture
         TextureLoadDesc textureDescZip = {};
@@ -986,34 +983,6 @@ public:
             addResource(&ubDesc, NULL);
         }
 
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-
-        //--------------------------------
-
-        // Gui for Showing the Text of the File
-        uiCreateComponent("Opened Document", &guiDesc, &pGui_TextData);
-
-        LabelWidget textWidget;
-        luaRegisterWidget(uiCreateComponentWidget(pGui_TextData, (const char*)gText.data, &textWidget, WIDGET_TYPE_LABEL));
-
-        //--------------------------------
-
-        UIComponentDesc guiOcclusionDesc = {};
-        guiOcclusionDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * .3f);
-        uiCreateComponent("Occlusion Test", &guiOcclusionDesc, &pGui_OcclusionData);
-
-        if (pRenderer->pGpu->mSettings.mOcclusionQueries)
-        {
-            DynamicTextWidget occlusionRedWidget;
-            occlusionRedWidget.pText = &gOcclusionbstr;
-            occlusionRedWidget.pColor = &gOccluion1Color;
-            UIWidget* pOcclusionWidget =
-                uiCreateComponentWidget(pGui_OcclusionData, "Sphere Occlusion:", &occlusionRedWidget, WIDGET_TYPE_DYNAMIC_TEXT);
-            luaRegisterWidget(pOcclusionWidget);
-        }
-        //--------------------------------
-
         // CameraMotionParameters cmp{ 160.0f, 600.0f, 200.0f };
         vec3 camPos{ 48.0f, 48.0f, 20.0f };
         vec3 lookAt{ 0 };
@@ -1071,18 +1040,18 @@ public:
 
         removeSampler(pRenderer, pSamplerSkybox);
 
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-        removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
         exitResourceLoaderInterface(pRenderer);
         if (pRenderer->pGpu->mSettings.mOcclusionQueries)
         {
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                removeQueryPool(pRenderer, pOcclusionQueryPool[i]);
+                exitQueryPool(pRenderer, pOcclusionQueryPool[i]);
             }
         }
-        removeQueue(pRenderer, pGraphicsQueue);
+        exitQueue(pRenderer, pGraphicsQueue);
         exitRenderer(pRenderer);
         exitGPUConfiguration();
         pRenderer = NULL;
@@ -1146,6 +1115,36 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+
+            //--------------------------------
+
+            // Gui for Showing the Text of the File
+            uiAddComponent("Opened Document", &guiDesc, &pGui_TextData);
+
+            LabelWidget textWidget;
+            luaRegisterWidget(uiAddComponentWidget(pGui_TextData, (const char*)gText.data, &textWidget, WIDGET_TYPE_LABEL));
+
+            //--------------------------------
+
+            UIComponentDesc guiOcclusionDesc = {};
+            guiOcclusionDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * .3f);
+            uiAddComponent("Occlusion Test", &guiOcclusionDesc, &pGui_OcclusionData);
+
+            if (pRenderer->pGpu->mSettings.mOcclusionQueries)
+            {
+                DynamicTextWidget occlusionRedWidget;
+                occlusionRedWidget.pText = &gOcclusionbstr;
+                occlusionRedWidget.pColor = &gOccluion1Color;
+                UIWidget* pOcclusionWidget =
+                    uiAddComponentWidget(pGui_OcclusionData, "Sphere Occlusion:", &occlusionRedWidget, WIDGET_TYPE_DYNAMIC_TEXT);
+                luaRegisterWidget(pOcclusionWidget);
+            }
+            //--------------------------------
+
             if (!addSwapChain())
                 return false;
 
@@ -1193,6 +1192,9 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTarget(pRenderer, pDepthBuffer);
+            uiRemoveComponent(pGui_TextData);
+            uiRemoveComponent(pGui_OcclusionData);
+            unloadProfilerUI();
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)

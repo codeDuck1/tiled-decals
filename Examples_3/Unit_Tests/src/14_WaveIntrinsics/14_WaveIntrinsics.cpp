@@ -119,11 +119,14 @@ const char* gTestScripts[] = {
     "Test_WaveActiveBallot.lua",
     "Test_WaveReadLaneFirst.lua",
     "Test_WaveActiveSum.lua",
-    // Test_Normal.lua is in the end so that Test_Default outputs identical screenshots for all APIs.
     "Test_WavePrefixSum.lua",
     "Test_QuadReadAcross.lua",
+    // Test_Normal.lua is in the end so that Test_Default outputs identical screenshots for all APIs.
     "Test_Normal.lua",
 };
+
+const char*         gLabels[RenderModeCount] = {};
+WaveOpsSupportFlags gRequiredWaveFlags[RenderModeCount] = {};
 
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
@@ -184,16 +187,16 @@ public:
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
+        initQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
         GpuCmdRingDesc cmdRingDesc = {};
         cmdRingDesc.pQueue = pGraphicsQueue;
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 1;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         initResourceLoaderInterface(pRenderer);
 
@@ -265,58 +268,40 @@ public:
         profiler.ppProfilerNames = ppGpuProfilerName;
         profiler.pProfileTokens = &gGpuProfileToken;
         profiler.mGpuProfilerCount = 1;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.05f);
-        uiCreateComponent("Render Modes", &guiDesc, &pGui);
-
-        const char*         labels[RenderModeCount] = {};
-        WaveOpsSupportFlags requiredWaveFlags[RenderModeCount] = {};
-        labels[RenderMode1] = "1. Normal render.\n";
-        requiredWaveFlags[RenderMode1] = WAVE_OPS_SUPPORT_FLAG_NONE;
-        labels[RenderMode2] = "2. Color pixels by lane indices.\n";
-        requiredWaveFlags[RenderMode2] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT;
-        labels[RenderMode3] = "3. Show first lane (white dot) in each wave.\n";
-        requiredWaveFlags[RenderMode3] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT;
-        labels[RenderMode4] = "4. Show first(white dot) and last(red dot) lanes in each wave.\n";
-        requiredWaveFlags[RenderMode4] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT;
-        labels[RenderMode5] = "5. Color pixels by active lane ratio (white = 100%; black = 0%).\n";
-        requiredWaveFlags[RenderMode5] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT;
-        labels[RenderMode6] = "6. Broadcast the color of the first active lane to the wave.\n";
-        requiredWaveFlags[RenderMode6] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT;
-        labels[RenderMode7] = "7. Average the color in a wave.\n";
-        requiredWaveFlags[RenderMode7] =
+        gLabels[RenderMode1] = "1. Normal render.\n";
+        gRequiredWaveFlags[RenderMode1] = WAVE_OPS_SUPPORT_FLAG_NONE;
+        gLabels[RenderMode2] = "2. Color pixels by lane indices.\n";
+        gRequiredWaveFlags[RenderMode2] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT;
+        gLabels[RenderMode3] = "3. Show first lane (white dot) in each wave.\n";
+        gRequiredWaveFlags[RenderMode3] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT;
+        gLabels[RenderMode4] = "4. Show first(white dot) and last(red dot) lanes in each wave.\n";
+        gRequiredWaveFlags[RenderMode4] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT;
+        gLabels[RenderMode5] = "5. Color pixels by active lane ratio (white = 100%; black = 0%).\n";
+        gRequiredWaveFlags[RenderMode5] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT;
+        gLabels[RenderMode6] = "6. Broadcast the color of the first active lane to the wave.\n";
+        gRequiredWaveFlags[RenderMode6] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT;
+        gLabels[RenderMode7] = "7. Average the color in a wave.\n";
+        gRequiredWaveFlags[RenderMode7] =
             WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT | WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT;
-        labels[RenderMode8] = "8. Color pixels by prefix sum of distance between current and first lane.\n";
-        requiredWaveFlags[RenderMode8] =
+        gLabels[RenderMode8] = "8. Color pixels by prefix sum of distance between current and first lane.\n";
+        gRequiredWaveFlags[RenderMode8] =
             WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT | WAVE_OPS_SUPPORT_FLAG_BALLOT_BIT;
-        labels[RenderMode9] = "9. Color pixels by their quad id.\n";
-        requiredWaveFlags[RenderMode9] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_QUAD_BIT;
+        gLabels[RenderMode9] = "9. Color pixels by their quad id.\n";
+        gRequiredWaveFlags[RenderMode9] = WAVE_OPS_SUPPORT_FLAG_BASIC_BIT | WAVE_OPS_SUPPORT_FLAG_QUAD_BIT;
 
-        // Radio Buttons and script
         const uint32_t numMaxScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
         const char*    testScripts[numMaxScripts] = {};
         uint32_t       numScripts = 0;
 
-        for (uint32_t i = 0; i < RenderModeCount; ++i)
+        // skip normal .. will be added last
+        for (uint32_t i = 1; i < numMaxScripts; ++i)
         {
-            if ((pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & requiredWaveFlags[i]) != requiredWaveFlags[i])
-            {
-                continue;
-            }
-
-            if (i != 0)
+            if ((pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & gRequiredWaveFlags[i]) == gRequiredWaveFlags[i])
             {
                 testScripts[numScripts++] = gTestScripts[i - 1];
             }
-
-            RadioButtonWidget modeToggle;
-            modeToggle.pData = &gRenderModeToggles;
-            modeToggle.mRadioId = i;
-            luaRegisterWidget(uiCreateComponentWidget(pGui, labels[i], &modeToggle, WIDGET_TYPE_RADIO_BUTTON));
         }
 
         testScripts[numScripts++] = gTestScripts[numMaxScripts - 1];
@@ -324,20 +309,6 @@ public:
         for (uint32_t i = 0; i < numScripts; ++i)
             scriptDescs[i].pScriptFileName = testScripts[i];
         luaDefineScripts(scriptDescs, numScripts);
-
-        // Radio button doesn't register any function to set it.
-        // Also radio buttons label is unusable in Lua script.
-#ifdef AUTOMATED_TESTING
-        DropdownWidget     ddRenderMode;
-        static const char* shorterLabels[RenderModeCount] = {
-            "Normal",        "WaveGetLaneIndex", "WaveIsFirstLane", "WaveGetMaxActiveIndex", "WaveActiveBallot", "WaveReadLaneFirst",
-            "WaveActiveSum", "WavePrefixSum",    "QuadReadAcross",
-        };
-        ddRenderMode.pData = (uint32_t*)&gRenderModeToggles;
-        ddRenderMode.pNames = shorterLabels;
-        ddRenderMode.mCount = sizeof(shorterLabels) / sizeof(shorterLabels[0]);
-        luaRegisterWidget(uiCreateComponentWidget(pGui, "Render Mode", &ddRenderMode, WIDGET_TYPE_DROPDOWN));
-#endif
 
         AddCustomInputBindings();
         initScreenshotInterface(pRenderer, pGraphicsQueue);
@@ -365,11 +336,11 @@ public:
 
         removeSampler(pRenderer, pSamplerPointWrap);
 
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-        removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
         exitResourceLoaderInterface(pRenderer);
-        removeQueue(pRenderer, pGraphicsQueue);
+        exitQueue(pRenderer, pGraphicsQueue);
         exitRenderer(pRenderer);
         exitGPUConfiguration();
         pRenderer = NULL;
@@ -392,6 +363,39 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            uiAddComponent("Render Modes", &guiDesc, &pGui);
+
+            for (uint32_t i = 0; i < RenderModeCount; ++i)
+            {
+                if ((pRenderer->pGpu->mSettings.mWaveOpsSupportFlags & gRequiredWaveFlags[i]) != gRequiredWaveFlags[i])
+                {
+                    continue;
+                }
+
+                RadioButtonWidget modeToggle;
+                modeToggle.pData = &gRenderModeToggles;
+                modeToggle.mRadioId = i;
+                luaRegisterWidget(uiAddComponentWidget(pGui, gLabels[i], &modeToggle, WIDGET_TYPE_RADIO_BUTTON));
+            }
+
+            // Radio button doesn't register any function to set it.
+            // Also radio buttons label is unusable in Lua script.
+#ifdef AUTOMATED_TESTING
+            DropdownWidget     ddRenderMode;
+            static const char* shorterLabels[RenderModeCount] = {
+                "Normal",        "WaveGetLaneIndex", "WaveIsFirstLane", "WaveGetMaxActiveIndex", "WaveActiveBallot", "WaveReadLaneFirst",
+                "WaveActiveSum", "WavePrefixSum",    "QuadReadAcross",
+            };
+            ddRenderMode.pData = (uint32_t*)&gRenderModeToggles;
+            ddRenderMode.pNames = shorterLabels;
+            ddRenderMode.mCount = sizeof(shorterLabels) / sizeof(shorterLabels[0]);
+            luaRegisterWidget(uiAddComponentWidget(pGui, "Render Mode", &ddRenderMode, WIDGET_TYPE_DROPDOWN));
+#endif
+
             if (!addSwapChain())
                 return false;
 
@@ -441,6 +445,8 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTarget(pRenderer, pRenderTargetIntermediate);
+            uiRemoveComponent(pGui);
+            unloadProfilerUI();
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)

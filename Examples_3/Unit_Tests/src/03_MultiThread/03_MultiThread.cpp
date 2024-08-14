@@ -278,9 +278,6 @@ public:
         const char* constGpuProfileNames[gMaxThreadCount + 1] = {};
         Queue*      queues[gMaxThreadCount + 1] = {};
 
-        gGraphWidth = mSettings.mWidth / 6; // 200;
-        gGraphHeight = gCoresCount ? (mSettings.mHeight - 30 - gCoresCount * 10) / gCoresCount : 0;
-
         // DirectX 11 not supported on this unit test
         RendererDesc settings;
         memset(&settings, 0, sizeof(settings));
@@ -297,7 +294,7 @@ public:
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
+        initQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
         // initial Gpu profilers for each core
         for (uint32_t i = 0; i < gThreadCount + 1; ++i)
@@ -316,16 +313,16 @@ public:
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 2;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
         GpuCmdRingDesc threadCmdRingDesc = {};
         threadCmdRingDesc.pQueue = pGraphicsQueue;
         threadCmdRingDesc.mPoolCount = gThreadCount * gDataBufferCount;
         threadCmdRingDesc.mCmdPerPoolCount = 1;
         threadCmdRingDesc.mAddSyncPrimitives = false;
-        addGpuCmdRing(pRenderer, &threadCmdRingDesc, &gThreadCmdRing);
+        initGpuCmdRing(pRenderer, &threadCmdRingDesc, &gThreadCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         HiresTimer timer;
         initHiresTimer(&timer);
@@ -497,35 +494,7 @@ public:
         profiler.ppProfilerNames = constGpuProfileNames;
         profiler.pProfileTokens = gGpuProfiletokens;
         profiler.mGpuProfilerCount = gThreadCount + 1;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
-        /************************************************************************/
-        // GUI
-        /************************************************************************/
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.15f, mSettings.mHeight * 0.01f);
-        uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
-
-#if !defined(TARGET_IOS) && !defined(DURANGO) && !defined(ANDROID)
-
-        CheckboxWidget threadPlotsBox;
-        threadPlotsBox.pData = &bShowThreadsPlot;
-        UIWidget* pThreadPlotsBox = uiCreateComponentWidget(pGuiWindow, "Show threads plot", &threadPlotsBox, WIDGET_TYPE_CHECKBOX);
-        luaRegisterWidget(pThreadPlotsBox);
-
-#endif
-        DropdownWidget ddTestScripts;
-        ddTestScripts.pData = &gCurrentScriptIndex;
-        ddTestScripts.pNames = gTestScripts;
-        ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-
-        luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
-
-        ButtonWidget bRunScript;
-        UIWidget*    pRunScript = uiCreateComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-        uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-        luaRegisterWidget(pRunScript);
 
         waitForAllResourceLoads();
         LOGF(LogLevel::eINFO, "Load Time %lld", getHiresTimerUSec(&timer, false) / 1000);
@@ -589,11 +558,11 @@ public:
         removeSampler(pRenderer, pSampler);
         removeSampler(pRenderer, pSamplerSkyBox);
 
-        removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
-        removeGpuCmdRing(pRenderer, &gThreadCmdRing);
+        exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        exitGpuCmdRing(pRenderer, &gThreadCmdRing);
 
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-        removeQueue(pRenderer, pGraphicsQueue);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitQueue(pRenderer, pGraphicsQueue);
         exitResourceLoaderInterface(pRenderer);
         exitRenderer(pRenderer);
         exitGPUConfiguration();
@@ -612,6 +581,34 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            gGraphWidth = mSettings.mWidth / 6; // 200;
+            gGraphHeight = gCoresCount ? (mSettings.mHeight - 30 - gCoresCount * 10) / gCoresCount : 0;
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
+
+#if !defined(TARGET_IOS) && !defined(DURANGO) && !defined(ANDROID)
+
+            CheckboxWidget threadPlotsBox;
+            threadPlotsBox.pData = &bShowThreadsPlot;
+            UIWidget* pThreadPlotsBox = uiAddComponentWidget(pGuiWindow, "Show threads plot", &threadPlotsBox, WIDGET_TYPE_CHECKBOX);
+            luaRegisterWidget(pThreadPlotsBox);
+
+#endif
+            DropdownWidget ddTestScripts;
+            ddTestScripts.pData = &gCurrentScriptIndex;
+            ddTestScripts.pNames = gTestScripts;
+            ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+
+            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+
+            ButtonWidget bRunScript;
+            UIWidget*    pRunScript = uiAddComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
+            uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
+            luaRegisterWidget(pRunScript);
+
             if (!addSwapChain())
                 return false;
         }
@@ -655,6 +652,8 @@ public:
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
             removeSwapChain(pRenderer, pSwapChain);
+            uiRemoveComponent(pGuiWindow);
+            unloadProfilerUI();
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)

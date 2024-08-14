@@ -422,29 +422,29 @@ public:
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_COMPUTE;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pComputeQueue);
+        initQueue(pRenderer, &queueDesc, &pComputeQueue);
 
         queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
+        initQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
         GpuCmdRingDesc cmdRingDesc = {};
         cmdRingDesc.pQueue = pGraphicsQueue;
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 2;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
         cmdRingDesc = {};
         cmdRingDesc.pQueue = pComputeQueue;
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 1;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gComputeCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gComputeCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
-        addSemaphore(pRenderer, &pPresentSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pPresentSemaphore);
 
         /************************************************************************/
         // Initialize helper interfaces (resource loader, profiler)
@@ -465,11 +465,6 @@ public:
         uiRenderDesc.pRenderer = pRenderer;
         initUserInterface(&uiRenderDesc);
 
-        // Setup the UI components
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = vec2(((float)mSettings.mWidth / 100) * 80, mSettings.mHeight * 0.05f);
-        uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
-
         // Setup scripts
         LuaScriptDesc scriptDesc = {};
         scriptDesc.pScriptFileName = "Test_AllSets.lua";
@@ -479,57 +474,10 @@ public:
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
-        // Particles amounts
-        bformat(&gParticlesCountText, "Light particles: %d\nShadow particles: %d\nStandard particles: %d\nTotal: %d", LIGHT_COUNT,
-                SHADOW_COUNT, STANDARD_COUNT, LIGHT_COUNT + STANDARD_COUNT);
-        gParticlesCountsWidget.pText = &gParticlesCountText;
-        gParticlesCountsWidget.pColor = &gTextColor;
-        uiCreateComponentWidget(pGuiWindow, "Particles count", &gParticlesCountsWidget, WIDGET_TYPE_DYNAMIC_TEXT);
-
-        CheckboxWidget asyncCompute;
-        asyncCompute.pData = &gAsyncComputeEnabled;
-        UIWidget* pAsyncCompute = uiCreateComponentWidget(pGuiWindow, "Enable async compute", &asyncCompute, WIDGET_TYPE_CHECKBOX);
-        REGISTER_LUA_WIDGET(pAsyncCompute);
-
-        CheckboxWidget cameraWalkingCheckbox;
-        cameraWalkingCheckbox.pData = &gCameraWalking;
-        luaRegisterWidget(uiCreateComponentWidget(pGuiWindow, "Cinematic Camera walking", &cameraWalkingCheckbox, WIDGET_TYPE_CHECKBOX));
-
-        SliderFloatWidget cameraWalkingSpeedSlider;
-        cameraWalkingSpeedSlider.pData = &gCameraWalkingSpeed;
-        cameraWalkingSpeedSlider.mMin = 0.0f;
-        cameraWalkingSpeedSlider.mMax = 20.0f;
-        luaRegisterWidget(
-            uiCreateComponentWidget(pGuiWindow, "Cinematic Camera walking: Speed", &cameraWalkingSpeedSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-        SliderFloat3Widget lightPosSlider;
-        lightPosSlider.pData = &gLightPosition;
-        lightPosSlider.mMin = float3(-20.0f);
-        lightPosSlider.mMax = float3(20.0f);
-        lightPosSlider.mStep = float3(0.1f);
-        UIWidget* pLightDirWidget = uiCreateComponentWidget(pGuiWindow, "Light direction", &lightPosSlider, WIDGET_TYPE_SLIDER_FLOAT3);
-        REGISTER_LUA_WIDGET(pLightDirWidget);
-
-        SliderFloatWidget whirlSpeedSlider;
-        whirlSpeedSlider.pData = &gFirefliesWhirlSpeed;
-        whirlSpeedSlider.mMin = 0.0f;
-        whirlSpeedSlider.mMax = 1.0f;
-        whirlSpeedSlider.mStep = 0.01f;
-        uiCreateComponentWidget(pGuiWindow, "Fireflies whirl speed", &whirlSpeedSlider, WIDGET_TYPE_SLIDER_FLOAT);
-
-        SliderFloatWidget elevationSpeedSlider;
-        elevationSpeedSlider.pData = &gFirefliesElevationSpeed;
-        elevationSpeedSlider.mMin = 0.0f;
-        elevationSpeedSlider.mMax = 1.0f;
-        elevationSpeedSlider.mStep = 0.01f;
-        uiCreateComponentWidget(pGuiWindow, "Fireflies elevation speed", &elevationSpeedSlider, WIDGET_TYPE_SLIDER_FLOAT);
-
-        gGraphicsProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
-        gComputeProfileToken = addGpuProfiler(pRenderer, pComputeQueue, "Compute");
+        gGraphicsProfileToken = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
+        gComputeProfileToken = initGpuProfiler(pRenderer, pComputeQueue, "Compute");
         /************************************************************************/
         // Start timing the scene load
         /************************************************************************/
@@ -757,8 +705,8 @@ public:
         removeResource(ppParticleTextures[MAX_PARTICLE_SET_COUNT - 3]);
         removeResource(pDepthBoundsBuffer);
 
-        removeGpuProfiler(gGraphicsProfileToken);
-        removeGpuProfiler(gComputeProfileToken);
+        exitGpuProfiler(gGraphicsProfileToken);
+        exitGpuProfiler(gComputeProfileToken);
         exitProfiler();
 
         exitUserInterface();
@@ -785,13 +733,13 @@ public:
 
         /************************************************************************/
         /************************************************************************/
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-        removeSemaphore(pRenderer, pPresentSemaphore);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitSemaphore(pRenderer, pPresentSemaphore);
 
-        removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
-        removeGpuCmdRing(pRenderer, &gComputeCmdRing);
-        removeQueue(pRenderer, pGraphicsQueue);
-        removeQueue(pRenderer, pComputeQueue);
+        exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        exitGpuCmdRing(pRenderer, &gComputeCmdRing);
+        exitQueue(pRenderer, pGraphicsQueue);
+        exitQueue(pRenderer, pComputeQueue);
 
         removeSampler(pRenderer, pSamplerTrilinearAniso);
         removeSampler(pRenderer, pSamplerBilinear);
@@ -819,6 +767,58 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            // Setup the UI components
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
+
+            // Particles amounts
+            bformat(&gParticlesCountText, "Light particles: %d\nShadow particles: %d\nStandard particles: %d\nTotal: %d", LIGHT_COUNT,
+                    SHADOW_COUNT, STANDARD_COUNT, LIGHT_COUNT + STANDARD_COUNT);
+            gParticlesCountsWidget.pText = &gParticlesCountText;
+            gParticlesCountsWidget.pColor = &gTextColor;
+            uiAddComponentWidget(pGuiWindow, "Particles count", &gParticlesCountsWidget, WIDGET_TYPE_DYNAMIC_TEXT);
+
+            CheckboxWidget asyncCompute;
+            asyncCompute.pData = &gAsyncComputeEnabled;
+            UIWidget* pAsyncCompute = uiAddComponentWidget(pGuiWindow, "Enable async compute", &asyncCompute, WIDGET_TYPE_CHECKBOX);
+            REGISTER_LUA_WIDGET(pAsyncCompute);
+
+            CheckboxWidget cameraWalkingCheckbox;
+            cameraWalkingCheckbox.pData = &gCameraWalking;
+            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Cinematic Camera walking", &cameraWalkingCheckbox, WIDGET_TYPE_CHECKBOX));
+
+            SliderFloatWidget cameraWalkingSpeedSlider;
+            cameraWalkingSpeedSlider.pData = &gCameraWalkingSpeed;
+            cameraWalkingSpeedSlider.mMin = 0.0f;
+            cameraWalkingSpeedSlider.mMax = 20.0f;
+            luaRegisterWidget(
+                uiAddComponentWidget(pGuiWindow, "Cinematic Camera walking: Speed", &cameraWalkingSpeedSlider, WIDGET_TYPE_SLIDER_FLOAT));
+
+            SliderFloat3Widget lightPosSlider;
+            lightPosSlider.pData = &gLightPosition;
+            lightPosSlider.mMin = float3(-20.0f);
+            lightPosSlider.mMax = float3(20.0f);
+            lightPosSlider.mStep = float3(0.1f);
+            UIWidget* pLightDirWidget = uiAddComponentWidget(pGuiWindow, "Light direction", &lightPosSlider, WIDGET_TYPE_SLIDER_FLOAT3);
+            REGISTER_LUA_WIDGET(pLightDirWidget);
+
+            SliderFloatWidget whirlSpeedSlider;
+            whirlSpeedSlider.pData = &gFirefliesWhirlSpeed;
+            whirlSpeedSlider.mMin = 0.0f;
+            whirlSpeedSlider.mMax = 1.0f;
+            whirlSpeedSlider.mStep = 0.01f;
+            uiAddComponentWidget(pGuiWindow, "Fireflies whirl speed", &whirlSpeedSlider, WIDGET_TYPE_SLIDER_FLOAT);
+
+            SliderFloatWidget elevationSpeedSlider;
+            elevationSpeedSlider.pData = &gFirefliesElevationSpeed;
+            elevationSpeedSlider.mMin = 0.0f;
+            elevationSpeedSlider.mMax = 1.0f;
+            elevationSpeedSlider.mStep = 0.01f;
+            uiAddComponentWidget(pGuiWindow, "Fireflies elevation speed", &elevationSpeedSlider, WIDGET_TYPE_SLIDER_FLOAT);
+
             if (!addSwapChain())
                 return false;
             addRenderTargets();
@@ -991,6 +991,9 @@ public:
             removeResource(pTransparencyListHeadBuffer);
 
             removeSwapChain(pRenderer, pSwapChain);
+
+            uiRemoveComponent(pGuiWindow);
+            unloadProfilerUI();
 
             particleSystemExit();
         }

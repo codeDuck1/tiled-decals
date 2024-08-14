@@ -530,10 +530,10 @@ inline void uiSetCollapsingHeaderWidgetCollapsed(CollapsingHeaderWidget* pWidget
 /****************************************************************************/
 
 /// Create an independent set of widgets which can be dynamically added to a UI Component
-FORGE_API UIWidget* uiCreateDynamicWidgets(DynamicUIWidgets* pDynamicUI, const char* pLabel, const void* pWidget, WidgetType type);
+FORGE_API UIWidget* uiAddDynamicWidgets(DynamicUIWidgets* pDynamicUI, const char* pLabel, const void* pWidget, WidgetType type);
 
 /// Free memory associated with a set of dynamic UI widgets
-FORGE_API void uiDestroyDynamicWidgets(DynamicUIWidgets* pDynamicUI);
+FORGE_API void uiRemoveDynamicWidgets(DynamicUIWidgets* pDynamicUI);
 
 /// Add an existing set of dynamic widgets to an existing UI Component
 FORGE_API void uiShowDynamicWidgets(const DynamicUIWidgets* pDynamicUI, UIComponent* pGui);
@@ -547,27 +547,27 @@ FORGE_API void uiHideDynamicWidgets(const DynamicUIWidgets* pDynamicUI, UICompon
 
 /// Create a UI Component "window" to which Widgets can be added
 /// User is NOT responsible for freeing this memory at application exit
-FORGE_API void uiCreateComponent(const char* pTitle, const UIComponentDesc* pDesc, UIComponent** ppGuiComponent);
+FORGE_API void uiAddComponent(const char* pTitle, const UIComponentDesc* pDesc, UIComponent** ppGuiComponent);
 
 /// Free memory associated with a UI Component "window"
 /// Only necessary for replacement purposes. UI Component memory will be freed internally on exit
-FORGE_API void uiDestroyComponent(UIComponent* pGui);
+FORGE_API void uiRemoveComponent(UIComponent* pGui);
 
 /// Set whether or not a given UI Component is active and visible on the screen
 FORGE_API void uiSetComponentActive(UIComponent* pGuiComponent, bool active);
 
 /// Create a Widget to be assigned to a given UI Component
 /// User is NOT responsible for freeing this memory at application exit
-FORGE_API UIWidget* uiCreateComponentWidget(UIComponent* pGui, const char* pLabel, const void* pWidget, WidgetType type, //-V1071
-                                            bool clone = true);
+FORGE_API UIWidget* uiAddComponentWidget(UIComponent* pGui, const char* pLabel, const void* pWidget, WidgetType type, //-V1071
+                                         bool clone = true);
 
 /// Destroy and free memory associated with a Widget
 /// Only necessary for replacement purposes. UI Widget memory will be freed internally on exit
-FORGE_API void uiDestroyComponentWidget(UIComponent* pGui, UIWidget* pWidget);
+FORGE_API void uiRemoveComponentWidget(UIComponent* pGui, UIWidget* pWidget);
 
 /// Destroy and free memory associated with all Widgets in a given UI Component
 /// Only necessary for replacement purposes. UI Widget memory will be freed internally on exit
-FORGE_API void uiDestroyAllComponentWidgets(UIComponent* pGui);
+FORGE_API void uiRemoveAllComponentWidgets(UIComponent* pGui);
 
 /****************************************************************************/
 // MARK: - Safe UI Component and Widget Setter Functions

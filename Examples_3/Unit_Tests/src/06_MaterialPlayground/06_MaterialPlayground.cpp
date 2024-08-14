@@ -866,16 +866,16 @@ public:
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
+        initQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
         GpuCmdRingDesc cmdRingDesc = {};
         cmdRingDesc.pQueue = pGraphicsQueue;
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 1;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         bool threadSystemInitialized = threadSystemInit(&gThreadSystem, &gThreadSystemInitDescDefault);
         ASSERT(threadSystemInitialized);
@@ -1019,27 +1019,11 @@ public:
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
-        gMetalWoodGpuProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
-        gHairGpuProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
+        gMetalWoodGpuProfileToken = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
+        gHairGpuProfileToken = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
         gCurrentGpuProfileToken = gMetalWoodGpuProfileToken;
-
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition = vec2(5, 220.0f);
-        guiDesc.mStartSize = vec2(450, 600);
-        uiCreateComponent(GetName(), &guiDesc, &pGuiWindowMain);
-
-        // guiDesc.mStartPosition = vec2(300, 300.0f) / dpiScale;
-        guiDesc.mStartPosition = vec2((float)mSettings.mWidth - 300.0f, 20.0f);
-        uiCreateComponent("Material Properties", &guiDesc, &pGuiWindowMaterial);
-
-        guiDesc.mStartPosition = vec2((float)mSettings.mWidth - 300.0f, 200.0f);
-        guiDesc.mStartSize = vec2(450, 600);
-        uiCreateComponent("Hair simulation", &guiDesc, &pGuiWindowHairSimulation);
-        GuiController::AddGui();
 
         AddCustomInputBindings();
         initScreenshotInterface(pRenderer, pGraphicsQueue);
@@ -1070,8 +1054,8 @@ public:
             gHairTypeInfo[i] = {};
         gHairDynamicDescriptorSetCount = 0;
 
-        removeGpuProfiler(gHairGpuProfileToken);
-        removeGpuProfiler(gMetalWoodGpuProfileToken);
+        exitGpuProfiler(gHairGpuProfileToken);
+        exitGpuProfiler(gMetalWoodGpuProfileToken);
 
         exitProfiler();
 
@@ -1086,16 +1070,15 @@ public:
 
         removeSamplers();
 
-        GuiController::Exit();
         exitUserInterface();
 
         exitFontSystem();
 
         // Remove commands and command pool&
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
-        removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
-        removeQueue(pRenderer, pGraphicsQueue);
+        exitQueue(pRenderer, pGraphicsQueue);
 
         // Remove resource loader and renderer
         exitResourceLoaderInterface(pRenderer);
@@ -1117,6 +1100,22 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            guiDesc.mStartSize = vec2(450, 600);
+            uiAddComponent(GetName(), &guiDesc, &pGuiWindowMain);
+
+            // guiDesc.mStartPosition = vec2(300, 300.0f) / dpiScale;
+            guiDesc.mStartPosition = vec2((float)mSettings.mWidth - 300.0f, 20.0f);
+            uiAddComponent("Material Properties", &guiDesc, &pGuiWindowMaterial);
+
+            guiDesc.mStartPosition = vec2((float)mSettings.mWidth - 300.0f, 200.0f);
+            guiDesc.mStartSize = vec2(450, 600);
+            uiAddComponent("Hair simulation", &guiDesc, &pGuiWindowHairSimulation);
+            GuiController::AddGui();
+
             if (!addSwapChain())
                 return false;
 
@@ -1187,6 +1186,12 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTargets();
+
+            GuiController::Exit();
+            uiRemoveComponent(pGuiWindowMain);
+            uiRemoveComponent(pGuiWindowHairSimulation);
+            uiRemoveComponent(pGuiWindowMaterial);
+            unloadProfilerUI();
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
@@ -4704,18 +4709,18 @@ void GuiController::AddGui()
     ddMatType.pData = &gMaterialType;
     ddMatType.pNames = materialTypeNames;
     ddMatType.mCount = sizeof(materialTypeNames) / sizeof(materialTypeNames[0]);
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMain, "Material Type", &ddMatType, WIDGET_TYPE_DROPDOWN));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMain, "Material Type", &ddMatType, WIDGET_TYPE_DROPDOWN));
 
     checkbox.pData = &gbAnimateCamera;
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMain, "Animate Camera", &checkbox, WIDGET_TYPE_CHECKBOX));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMain, "Animate Camera", &checkbox, WIDGET_TYPE_CHECKBOX));
 
     ButtonWidget ReloadScriptButton;
-    UIWidget*    pReloadScript = uiCreateComponentWidget(pGuiWindowMain, "Reload script", &ReloadScriptButton, WIDGET_TYPE_BUTTON);
+    UIWidget*    pReloadScript = uiAddComponentWidget(pGuiWindowMain, "Reload script", &ReloadScriptButton, WIDGET_TYPE_BUTTON);
     uiSetWidgetOnDeactivatedAfterEditCallback(pReloadScript, nullptr, ReloadScriptButtonCallback);
     luaRegisterWidget(pReloadScript);
 
     checkbox.pData = &gDrawSkybox;
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMain, "Skybox", &checkbox, WIDGET_TYPE_CHECKBOX));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMain, "Skybox", &checkbox, WIDGET_TYPE_CHECKBOX));
 
     enum
     {
@@ -4798,7 +4803,7 @@ void GuiController::AddGui()
     sunLightHeader.pGroupedWidgets = sunLightWidgets;
     sunLightHeader.mWidgetsCount = SUN_LIGHT_MAX;
 
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMain, "Lighting Options", &sunLightHeader, WIDGET_TYPE_COLLAPSING_HEADER));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMain, "Lighting Options", &sunLightHeader, WIDGET_TYPE_COLLAPSING_HEADER));
 
     // MATERIAL PROPERTIES GUI
     DropdownWidget ddReflModel = { NULL, NULL, 0 };
@@ -4806,44 +4811,44 @@ void GuiController::AddGui()
     ddReflModel.pNames = diffuseReflectionNames;
     ddReflModel.mCount = sizeof(diffuseReflectionNames) / sizeof(diffuseReflectionNames[0]);
 
-    uiCreateDynamicWidgets(&GuiController::materialDynamicWidgets, "Diffuse Reflection Model", &ddReflModel, WIDGET_TYPE_DROPDOWN);
+    uiAddDynamicWidgets(&GuiController::materialDynamicWidgets, "Diffuse Reflection Model", &ddReflModel, WIDGET_TYPE_DROPDOWN);
 
     DropdownWidget ddRenderMode = { NULL, NULL, 0 };
     ddRenderMode.pData = &gRenderMode;
     ddRenderMode.pNames = renderModeNames;
     ddRenderMode.mCount = sizeof(renderModeNames) / sizeof(renderModeNames[0]);
 
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "Render Mode", &ddRenderMode, WIDGET_TYPE_DROPDOWN));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Render Mode", &ddRenderMode, WIDGET_TYPE_DROPDOWN));
 
     checkbox.pData = &gOverrideRoughnessTextures;
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "Override Roughness", &checkbox, WIDGET_TYPE_CHECKBOX));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Override Roughness", &checkbox, WIDGET_TYPE_CHECKBOX));
 
     sliderFloat.pData = &gRoughnessOverride;
     sliderFloat.mMin = 0.04f;
     sliderFloat.mMax = 1.0f;
     sliderFloat.mStep = 0.01f;
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "Roughness", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Roughness", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
 
     checkbox.pData = &gDisableNormalMaps;
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "Disable Normal Maps", &checkbox, WIDGET_TYPE_CHECKBOX));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Disable Normal Maps", &checkbox, WIDGET_TYPE_CHECKBOX));
 
     checkbox.pData = &gEnableVMFMaps;
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "Enable vMF filtered Normal Maps", &checkbox, WIDGET_TYPE_CHECKBOX));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Enable vMF filtered Normal Maps", &checkbox, WIDGET_TYPE_CHECKBOX));
 
     sliderFloat.pData = &gNormalMapIntensity;
     sliderFloat.mMin = 0.0f;
     sliderFloat.mMax = 1.0f;
     sliderFloat.mStep = 0.01f;
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "Normal Map Intensity", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Normal Map Intensity", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
 
     checkbox.pData = &gDisableAOMaps;
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "Disable AO Maps", &checkbox, WIDGET_TYPE_CHECKBOX));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Disable AO Maps", &checkbox, WIDGET_TYPE_CHECKBOX));
 
     sliderFloat.pData = &gAOIntensity;
     sliderFloat.mMin = 0.0f;
     sliderFloat.mMax = 1.0f;
     sliderFloat.mStep = 0.001f;
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMaterial, "AO Intensity", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "AO Intensity", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
 
     // HAIR GUI
     {
@@ -4853,13 +4858,13 @@ void GuiController::AddGui()
 
         // Hair shading widgets
         LabelWidget hairLabel;
-        uiCreateDynamicWidgets(&GuiController::hairShadingDynamicWidgets, "Hair Shading", &hairLabel, WIDGET_TYPE_LABEL);
+        uiAddDynamicWidgets(&GuiController::hairShadingDynamicWidgets, "Hair Shading", &hairLabel, WIDGET_TYPE_LABEL);
 
         DropdownWidget ddHairColor;
         ddHairColor.pData = &gHairColor;
         ddHairColor.pNames = hairColorNames;
         ddHairColor.mCount = HAIR_COLOR_COUNT;
-        uiCreateDynamicWidgets(&GuiController::hairShadingDynamicWidgets, "Hair Color", &ddHairColor, WIDGET_TYPE_DROPDOWN);
+        uiAddDynamicWidgets(&GuiController::hairShadingDynamicWidgets, "Hair Color", &ddHairColor, WIDGET_TYPE_DROPDOWN);
 
 #if HAIR_DEV_UI
         static const char* hairNames[HAIR_TYPE_COUNT] = { "Ponytail", "Female hair 1", "Female hair 2", "Female hair 3", "Female hair 6" };
@@ -4868,7 +4873,7 @@ void GuiController::AddGui()
         ddHairType.pData = &GuiController::currentHairType;
         ddHairType.pNames = hairNames;
         ddHairType.mCount = HAIR_TYPE_COUNT;
-        uiCreateDynamicWidgets(&GuiController::hairShadingDynamicWidgets, "Hair type", &ddHairType, WIDGET_TYPE_DROPDOWN);
+        uiAddDynamicWidgets(&GuiController::hairShadingDynamicWidgets, "Hair type", &ddHairType, WIDGET_TYPE_DROPDOWN);
 
         for (uint i = 0; i < HAIR_TYPE_COUNT; ++i)
         {
@@ -4996,28 +5001,28 @@ void GuiController::AddGui()
                 char name[32];
                 snprintf(name, 32, "Head %zu color", j);
 
-                uiCreateDynamicWidgets(&GuiController::hairDynamicWidgets[i].hairShading, name, &header, WIDGET_TYPE_COLLAPSING_HEADER);
+                uiAddDynamicWidgets(&GuiController::hairDynamicWidgets[i].hairShading, name, &header, WIDGET_TYPE_COLLAPSING_HEADER);
             }
         }
 #endif
 
         // Hair simulation widgets
         LabelWidget hairSim;
-        uiCreateDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Hair Simulation", &hairSim, WIDGET_TYPE_LABEL);
+        uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Hair Simulation", &hairSim, WIDGET_TYPE_LABEL);
 
         sliderFloat3.pData = (float3*)&gUniformDataHairGlobal.mGravity; //-V641 //-V1027
         sliderFloat3.mMin = float3(-10.0f);
         sliderFloat3.mMax = float3(10.0f);
-        uiCreateDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Gravity", &sliderFloat3, WIDGET_TYPE_SLIDER_FLOAT3);
+        uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Gravity", &sliderFloat3, WIDGET_TYPE_SLIDER_FLOAT3);
 
         sliderFloat3.pData = (float3*)&gUniformDataHairGlobal.mWind; //-V641 //-V1027
         sliderFloat3.mMin = float3(-1024.0f);
         sliderFloat3.mMax = float3(1024.0f);
-        uiCreateDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Wind", &sliderFloat3, WIDGET_TYPE_SLIDER_FLOAT3);
+        uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Wind", &sliderFloat3, WIDGET_TYPE_SLIDER_FLOAT3);
 
 #if HAIR_MAX_CAPSULE_COUNT > 0
         checkbox.pData = &gShowCapsules;
-        uiCreateDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Show Collision Capsules", &checkbox, WIDGET_TYPE_CHECKBOX);
+        uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Show Collision Capsules", &checkbox, WIDGET_TYPE_CHECKBOX);
 #endif
 
 #if HAIR_DEV_UI
@@ -5129,8 +5134,8 @@ void GuiController::AddGui()
             transformHeader.pGroupedWidgets = headerWidgets;
             transformHeader.mWidgetsCount = gTransformCount;
 
-            uiCreateDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Transforms", &transformHeader,
-                                   WIDGET_TYPE_COLLAPSING_HEADER);
+            uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Transforms", &transformHeader,
+                                WIDGET_TYPE_COLLAPSING_HEADER);
         }
 
 #if HAIR_MAX_CAPSULE_COUNT > 0
@@ -5233,7 +5238,7 @@ void GuiController::AddGui()
             capsuleHeader.pGroupedWidgets = capsuleWidgets;
             capsuleHeader.mWidgetsCount = gCapsulegCapsuleCount;
 
-            uiCreateDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Capsules", &capsuleHeader, WIDGET_TYPE_COLLAPSING_HEADER);
+            uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Capsules", &capsuleHeader, WIDGET_TYPE_COLLAPSING_HEADER);
         }
 #endif
 
@@ -5349,8 +5354,8 @@ void GuiController::AddGui()
                 char headerLabel[32];
                 snprintf(headerLabel, sizeof(headerLabel), "Hair %u", k);
 
-                uiCreateDynamicWidgets(&GuiController::hairDynamicWidgets[i].hairSimulation, headerLabel /*gHair[k].mName*/, &header,
-                                       WIDGET_TYPE_COLLAPSING_HEADER);
+                uiAddDynamicWidgets(&GuiController::hairDynamicWidgets[i].hairSimulation, headerLabel /*gHair[k].mName*/, &header,
+                                    WIDGET_TYPE_COLLAPSING_HEADER);
             }
         }
 #endif
@@ -5361,10 +5366,10 @@ void GuiController::AddGui()
     ddTestScripts.pNames = gTestScripts;
     ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
 
-    luaRegisterWidget(uiCreateComponentWidget(pGuiWindowMain, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMain, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
 
     ButtonWidget bRunScript;
-    UIWidget*    pRunScript = uiCreateComponentWidget(pGuiWindowMain, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
+    UIWidget*    pRunScript = uiAddComponentWidget(pGuiWindowMain, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
     uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
     luaRegisterWidget(pRunScript);
 
@@ -5380,13 +5385,13 @@ void GuiController::AddGui()
 
 void GuiController::Exit()
 {
-    uiDestroyDynamicWidgets(&hairShadingDynamicWidgets);
-    uiDestroyDynamicWidgets(&hairSimulationDynamicWidgets);
-    uiDestroyDynamicWidgets(&materialDynamicWidgets);
+    uiRemoveDynamicWidgets(&hairShadingDynamicWidgets);
+    uiRemoveDynamicWidgets(&hairSimulationDynamicWidgets);
+    uiRemoveDynamicWidgets(&materialDynamicWidgets);
     for (HairDynamicWidgets& w : hairDynamicWidgets)
     {
-        uiDestroyDynamicWidgets(&w.hairShading);
-        uiDestroyDynamicWidgets(&w.hairSimulation);
+        uiRemoveDynamicWidgets(&w.hairShading);
+        uiRemoveDynamicWidgets(&w.hairSimulation);
     }
 }
 

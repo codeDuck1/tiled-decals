@@ -580,16 +580,16 @@ public:
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
-        addQueue(pRenderer, &queueDesc, &pGraphicsQueue);
+        initQueue(pRenderer, &queueDesc, &pGraphicsQueue);
 
         GpuCmdRingDesc cmdRingDesc = {};
         cmdRingDesc.pQueue = pGraphicsQueue;
         cmdRingDesc.mPoolCount = gDataBufferCount;
         cmdRingDesc.mCmdPerPoolCount = 1;
         cmdRingDesc.mAddSyncPrimitives = true;
-        addGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
+        initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        addSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         initResourceLoaderInterface(pRenderer);
 
@@ -665,57 +665,13 @@ public:
         uiRenderDesc.pRenderer = pRenderer;
         initUserInterface(&uiRenderDesc);
 
-        UIComponentDesc guiDesc = {};
-        guiDesc.mStartPosition += vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.5f);
-        uiCreateComponent(GetName(), &guiDesc, &pGuiWindow);
-
-        static const char* enumNames[] =
-        {
-            "Gamepad",
-            "Keyboard+Mouse",
-#if defined(ENABLE_FORGE_TOUCH_INPUT)
-            "Touch",
-#endif
-        };
-
-        DropdownWidget deviceDropdown;
-        deviceDropdown.pData = &gChosenDeviceType;
-        deviceDropdown.pNames = enumNames;
-        deviceDropdown.mCount = TF_ARRAY_COUNT(enumNames);
-
-        UIWidget* pRunScript = uiCreateComponentWidget(pGuiWindow, "Device Type: ", &deviceDropdown, WIDGET_TYPE_DROPDOWN);
-        uiSetWidgetOnEditedCallback(pRunScript, nullptr, OnDeviceSwitch);
-        luaRegisterWidget(pRunScript);
-
-        CheckboxWidget lightsAndRumbleCheckbox;
-        lightsAndRumbleCheckbox.pData = &gEnableRumbleAndLights;
-
-        UIWidget* pLARWidget =
-            uiCreateComponentWidget(pGuiWindow, "Enable Rumble and Lights Test Sequence:", &lightsAndRumbleCheckbox, WIDGET_TYPE_CHECKBOX);
-        uiSetWidgetOnEditedCallback(pLARWidget, nullptr, OnLightsAndRumbleSwitch);
-        luaRegisterWidget(pRunScript);
-
-        static const char* gamepadNames[MAX_GAMEPADS] = {};
-        for (uint32_t i = 0; i < TF_ARRAY_COUNT(gamepadNames); ++i)
-        {
-            gamepadNames[i] = gGamepadNames[i];
-            snprintf(gGamepadNames[i], TF_ARRAY_COUNT(gGamepadNames[i]), "Gamepad[%u]", i);
-        }
-        DropdownWidget gamepadDropdown = {};
-        gamepadDropdown.mCount = MAX_GAMEPADS;
-        gamepadDropdown.pData = (uint32_t*)&gGamepadIndex;
-        gamepadDropdown.pNames = gamepadNames;
-        uiCreateComponentWidget(pGuiWindow, "Gamepad", &gamepadDropdown, WIDGET_TYPE_DROPDOWN);
-
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
-        profiler.mWidthUI = mSettings.mWidth;
-        profiler.mHeightUI = mSettings.mHeight;
         initProfiler(&profiler);
 
         // Gpu profiler can only be added after initProfiler.
-        gGpuProfileToken = addGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
+        gGpuProfileToken = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
 
         // Setup action mappings and callbacks
         OnDeviceSwitch(nullptr);
@@ -766,11 +722,11 @@ public:
 
         removeSampler(pRenderer, pSampler);
 
-        removeGpuCmdRing(pRenderer, &gGraphicsCmdRing);
-        removeSemaphore(pRenderer, pImageAcquiredSemaphore);
+        exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
+        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
 
         exitResourceLoaderInterface(pRenderer);
-        removeQueue(pRenderer, pGraphicsQueue);
+        exitQueue(pRenderer, pGraphicsQueue);
         exitRenderer(pRenderer);
         exitGPUConfiguration();
         pRenderer = NULL;
@@ -787,6 +743,49 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+            UIComponentDesc guiDesc = {};
+            guiDesc.mStartPosition += vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
+
+            static const char* enumNames[] = {
+                "Gamepad",
+                "Keyboard+Mouse",
+#if defined(ENABLE_FORGE_TOUCH_INPUT)
+                "Touch",
+#endif
+            };
+
+            DropdownWidget deviceDropdown;
+            deviceDropdown.pData = &gChosenDeviceType;
+            deviceDropdown.pNames = enumNames;
+            deviceDropdown.mCount = TF_ARRAY_COUNT(enumNames);
+
+            UIWidget* pRunScript = uiAddComponentWidget(pGuiWindow, "Device Type: ", &deviceDropdown, WIDGET_TYPE_DROPDOWN);
+            uiSetWidgetOnEditedCallback(pRunScript, nullptr, OnDeviceSwitch);
+            luaRegisterWidget(pRunScript);
+
+            CheckboxWidget lightsAndRumbleCheckbox;
+            lightsAndRumbleCheckbox.pData = &gEnableRumbleAndLights;
+
+            UIWidget* pLARWidget =
+                uiAddComponentWidget(pGuiWindow, "Enable Rumble and Lights Test Sequence:", &lightsAndRumbleCheckbox, WIDGET_TYPE_CHECKBOX);
+            uiSetWidgetOnEditedCallback(pLARWidget, nullptr, OnLightsAndRumbleSwitch);
+            luaRegisterWidget(pRunScript);
+
+            static const char* gamepadNames[MAX_GAMEPADS] = {};
+            for (uint32_t i = 0; i < TF_ARRAY_COUNT(gamepadNames); ++i)
+            {
+                gamepadNames[i] = gGamepadNames[i];
+                snprintf(gGamepadNames[i], TF_ARRAY_COUNT(gGamepadNames[i]), "Gamepad[%u]", i);
+            }
+            DropdownWidget gamepadDropdown = {};
+            gamepadDropdown.mCount = MAX_GAMEPADS;
+            gamepadDropdown.pData = (uint32_t*)&gGamepadIndex;
+            gamepadDropdown.pNames = gamepadNames;
+            uiAddComponentWidget(pGuiWindow, "Gamepad", &gamepadDropdown, WIDGET_TYPE_DROPDOWN);
+
             if (!addSwapChain())
                 return false;
         }
@@ -830,6 +829,8 @@ public:
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
             removeSwapChain(pRenderer, pSwapChain);
+            uiRemoveComponent(pGuiWindow);
+            unloadProfilerUI();
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
