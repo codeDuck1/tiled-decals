@@ -1,7 +1,7 @@
 [submodule "Art"]
 	path = Art
 	url = ../Art.git
-	branch = fix-camera-path
+	branch = master
 [submodule "Documents"]
 	path = Documents
 	url = ../../Private/Documents.git
@@ -13,19 +13,19 @@
 [submodule "Switch"]
 	path = Switch
 	url = ../../Private/Switch.git
-	branch = fix-camera-path
+	branch = master
 [submodule "PS4"]
 	path = PS4
 	url = ../../Private/PS4.git
-	branch = fix-camera-path
+	branch = master
 [submodule "Prospero"]
 	path = Prospero
 	url = ../../Private/Prospero.git
-	branch = fix-camera-path
+	branch = master
 [submodule "Xbox"]
 	path = Xbox
 	url = ../../Private/Xbox.git
-	branch = fix-camera-path
+	branch = master
 [submodule "Middleware_3/PixelPuzzle"]
 	path = Middleware_3/PixelPuzzle
 	url = ../PixelPuzzle.git
