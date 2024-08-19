@@ -2852,8 +2852,11 @@ class AndroidTester:
 		finally:
 			if driver:
 				try:
-					print('Grabbing memleaks/applog files...')
-					self.__PullFolderTo(driver, f'/sdcard/Android/data/{self.PACKAGE_NAME}/files', f'.')
+					print('Grabbing memleaks/applog files from /sdcard/...')
+					self.__PullFolderTo(driver, f'/sdcard/Android/data/{self.PACKAGE_NAME}.release/files', f'.')
+					print('  Files found.')
+				except Exception as e:
+					print(f'\n/sdcard/ exception:\n{e}\n')
 				finally:
 					print('Stopping data captures...')
 					recordResult64 = driver.stop_recording_screen()
