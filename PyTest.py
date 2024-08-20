@@ -1699,7 +1699,7 @@ class Android(Device):
                 try:
                     if not interrupted:
                         print('Grabbing memleaks/applog files...')
-                        self.pull_folder(f'/sdcard/Android/data/{self.package}/files', out)
+                        self.pull_folder(f'/sdcard/Android/data/{self.package}.release/files', out)
                 finally:
                     if not interrupted:
                         print('Stopping data captures...')
