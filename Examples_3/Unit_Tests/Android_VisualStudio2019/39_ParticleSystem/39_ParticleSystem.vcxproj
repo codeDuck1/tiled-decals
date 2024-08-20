@@ -71,7 +71,7 @@
   <PropertyGroup Label="Globals">
     <ProjectGuid>{8ACC82DD-1721-45DC-9244-E07D9A177070}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
-    <RootNamespace>ParticleSystem</RootNamespace>
+    <RootNamespace>UT39_ParticleSystem</RootNamespace>
     <WindowsTargetPlatformVersion>10.0.17763.0</WindowsTargetPlatformVersion>
     <ProjectName>39_ParticleSystem</ProjectName>
   </PropertyGroup>
