@@ -99,7 +99,7 @@ xcuserdata/
 # Art/
 Art.zip
 PBR.zip
-# Examples_3/Unit_Tests/UnitTestResources/Textures/PBR/
+# Examples_3/Unit_Tests/Textures/PBR/
 
 # Binary Shaders
 **/D3D12/Binary/
@@ -196,7 +196,7 @@ Common_3/Tools/BunyArchive/Xcode/Debug/*
 *.MTuner
 
 #SDF files
-/**/Unit_Tests/UnitTestResources/SDF/
+/**/Unit_Tests/SDF/
 
 # Build artifacts
 /Examples_3/Visibility_Buffer/UbuntuCodelite/**/*.mk

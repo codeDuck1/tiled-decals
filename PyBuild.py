@@ -1438,11 +1438,11 @@ def TestAssetPipeline():
 
 	#relative paths
 	artSubmoduleRelativePath = os.path.normpath("../../../../../../Art")
-	examplesRelativeResourcePath = os.path.normpath("../../../../../../Art/UnitTestResources")
+	examplesRelativeResourcePath = artSubmoduleRelativePath
 	examplesRelativeProcessedPath = os.path.join(examplesRelativeResourcePath, "ProcessedFiles")
 
 	#absolute paths
-	examplesAbsoluteResourcePath = os.path.join(os.getcwd(), os.path.normpath("Art/UnitTestResources"))
+	examplesAbsoluteResourcePath = os.path.join(os.getcwd(), os.path.normpath("Art"))
 	examplesAbsoluteProcessedPath = os.path.join(examplesAbsoluteResourcePath, "ProcessedFiles")
 
 	#create needed dirs if they don't exist.
@@ -1455,7 +1455,7 @@ def TestAssetPipeline():
 	MakeDir(os.path.join(f"{examplesAbsoluteResourcePath}/ZipFiles") , "ZipFiles")
 
 	# cook commands
-	processAnimations = [exeLoc, "-pa", "--input", os.path.join(artSubmoduleRelativePath, os.path.normpath("Meshes/GLTF/stormtrooper")), "--output", os.path.join(examplesRelativeProcessedPath,"Animation"), "--force", "--recursive"]
+	processAnimations = [exeLoc, "-pa", "--input", os.path.join(artSubmoduleRelativePath, os.path.normpath("Meshes/stormtrooper/glTF")), "--output", os.path.join(examplesRelativeProcessedPath,"Animation"), "--force", "--recursive"]
 	processTextures = [exeLoc, "-pt", "--input", os.path.join(examplesRelativeResourcePath,"Textures"), "--output", os.path.join(examplesRelativeProcessedPath,"Textures"), "--force"] + textureArgs
 	processGltf = [exeLoc, "-pgltf", "--input", os.path.join(artSubmoduleRelativePath, "Meshes", "GLTF"), "--output", os.path.join(examplesRelativeProcessedPath,"Meshes"), "--force", "--recursive"]
 	processGltfHair = [exeLoc, "-pgltf", "--input", os.path.join(artSubmoduleRelativePath, "Hair", "GLTF"), "--output", os.path.join(examplesRelativeProcessedPath,"Hair"), "--hair", "--force", "--recursive"]

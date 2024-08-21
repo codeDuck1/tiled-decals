@@ -3,6 +3,7 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <TheForgeRoot>$([System.IO.Path]::GetFullPath("$(MSBuildThisFileDirectory)..\..\..\"))</TheForgeRoot>
+    <TheForgeArtDir>$([System.IO.Path]::GetFullPath("$(TheForgeRoot)Art\"))</TheForgeArtDir>
     <CustomMiddlewareRoot>$([System.IO.Path]::GetFullPath("$(TheForgeRoot)..\Custom-Middleware\"))</CustomMiddlewareRoot>
     <UsingMSVC>false</UsingMSVC>
     <UsingMSVC Condition="'$(Platform)'=='x64'">true</UsingMSVC>

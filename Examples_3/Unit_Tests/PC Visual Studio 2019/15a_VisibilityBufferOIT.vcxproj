@@ -58,7 +58,7 @@
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\visibilityBuffer_shade.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\src\15a_VisibilityBufferOIT\Scripts\Test_MSAA.lua" />
+    <None Include="..\..\..\Art\Scripts\15a_VisibilityBufferOIT\Test_MSAA.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}</ProjectGuid>
@@ -130,27 +130,17 @@
     <PostBuildEvent>
       <Command>
         %(Command)
+        xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.txt" "$(OutDir)"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*" "$(OutDir)Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\animations\*" "$(OutDir)\Animations\stormtrooper\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\skeleton.ozz" "$(OutDir)\Animations\stormtrooper\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\riggedMesh.bin" "$(OutDir)\Meshes\stormtrooper\"
+        if not exist "$(OutDir)Textures\" mklink /j "$(OutDir)Textures\" "$(TheForgeArtDir)Textures\dds\"
+        if not exist "$(OutDir)Animation\" mklink /j "$(OutDir)Animation\" "$(TheForgeArtDir)Animation\"
+        if not exist "$(OutDir)Fonts\" mklink /j "$(OutDir)Fonts\" "$(TheForgeArtDir)Fonts\"
+        if not exist "$(OutDir)Meshes\" mklink /j "$(OutDir)Meshes\" "$(TheForgeArtDir)Meshes\"
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
+        if not exist "$(OutDir)GPUCfg\" mklink /j "$(OutDir)GPUCfg\" "$(TheForgeArtDir)GPUCfg\$(ProjectName)\"
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\Stormtrooper_D.tex" "$(OutDir)\Textures\"
-        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-        
-        if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "$(OutDir)PipelineCaches\VULKAN\"
-        if not exist "$(OutDir)PipelineCaches\DIRECT3D12\" mkdir "$(OutDir)PipelineCaches\DIRECT3D12\"
-        
-        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
-        
-        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+        if not exist "$(OutDir)CompiledShaders\" mklink /j "$(OutDir)CompiledShaders\" "$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)\"
+        if not exist "$(OutDir)PipelineCaches\" mklink /j "$(OutDir)PipelineCaches\" "$(TheForgeArtDir)PipelineCaches\$(ProjectName)\$(Configuration)\"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -168,7 +158,7 @@
     </CustomBuildStep>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
       <Language>DIRECT3D12</Language>
     </FSLShader>
@@ -206,27 +196,17 @@
     <PostBuildEvent>
       <Command>
         %(Command)
+        xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
+        
+        if not exist "$(OutDir)Textures\" mklink /j "$(OutDir)Textures\" "$(TheForgeArtDir)Textures\dds\"
+        if not exist "$(OutDir)Animation\" mklink /j "$(OutDir)Animation\" "$(TheForgeArtDir)Animation\"
+        if not exist "$(OutDir)Fonts\" mklink /j "$(OutDir)Fonts\" "$(TheForgeArtDir)Fonts\"
+        if not exist "$(OutDir)Meshes\" mklink /j "$(OutDir)Meshes\" "$(TheForgeArtDir)Meshes\"
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
+        if not exist "$(OutDir)GPUCfg\" mklink /j "$(OutDir)GPUCfg\" "$(TheForgeArtDir)GPUCfg\$(ProjectName)\"
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.txt" "$(OutDir)"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*" "$(OutDir)Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\animations\*" "$(OutDir)\Animations\stormtrooper\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\skeleton.ozz" "$(OutDir)\Animations\stormtrooper\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\stormtrooper\riggedMesh.bin" "$(OutDir)\Meshes\stormtrooper\"
-
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\Stormtrooper_D.tex" "$(OutDir)\Textures\"
-        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-        
-        if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "$(OutDir)PipelineCaches\VULKAN\"
-        if not exist "$(OutDir)PipelineCaches\DIRECT3D12\" mkdir "$(OutDir)PipelineCaches\DIRECT3D12\"
-        
-        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
-        
-        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+        if not exist "$(OutDir)CompiledShaders\" mklink /j "$(OutDir)CompiledShaders\" "$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)\"
+        if not exist "$(OutDir)PipelineCaches\" mklink /j "$(OutDir)PipelineCaches\" "$(TheForgeArtDir)PipelineCaches\$(ProjectName)\$(Configuration)\"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -244,7 +224,7 @@
     </CustomBuildStep>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
       <Language>DIRECT3D12</Language>
     </FSLShader>

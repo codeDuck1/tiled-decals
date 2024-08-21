@@ -771,7 +771,8 @@ DynamicUIWidgets                  GuiController::materialDynamicWidgets;
 MaterialType                      GuiController::currentMaterialType;
 uint                              GuiController::currentHairType = 0;
 
-const char* gTestScripts[] = { "Test_Metal.lua", "Test_Wood.lua", "Test_Hair.lua" };
+const char* gTestScripts[] = { "06_MaterialPlayground/Test_Metal.lua", "06_MaterialPlayground/Test_Wood.lua",
+                               "06_MaterialPlayground/Test_Hair.lua" };
 
 uint32_t gCurrentScriptIndex = 0;
 
@@ -839,6 +840,7 @@ public:
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_DEBUG, "Debug");
+        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "");
 
         // Vulkan can be debugged in RenderDoc
         //	extern RendererApi gSelectedRendererApi;
@@ -928,7 +930,7 @@ public:
                                     state->PushResultInteger(gbAnimateCamera ? 1 : 0);
                                     return 1; // return amount of arguments
                                 });
-        gbLuaScriptingSystemLoadedSuccessfully = gLuaManager.SetUpdatableScript("updateCamera.lua", "Update", "Exit");
+        gbLuaScriptingSystemLoadedSuccessfully = gLuaManager.SetUpdatableScript("06_MaterialPlayground/updateCamera.lua", "Update", "Exit");
 
         // SET MATERIAL LIGHTING MODELS
         //
@@ -3126,7 +3128,7 @@ public:
                                     return 0; // return amount of arguments that we want to send back to script
                                 });
 
-        gLuaManager.AddAsyncScript("loadModels.lua",
+        gLuaManager.AddAsyncScript("06_MaterialPlayground/loadModels.lua",
                                    [&modelsAreLoaded](ScriptState state)
                                    {
                                        UNREF_PARAM(state);

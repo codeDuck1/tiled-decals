@@ -139,6 +139,3 @@
 *.ktx filter=lfs diff=lfs merge=lfs -text
 *.bin filter=lfs diff=lfs merge=lfs -text
 *.fsl gitlab-language=glsl
-Examples_3/Unit_Tests/UnitTestResources/ArchiveTestFiles/numbers filter=lfs diff=lfs merge=lfs -text
-Examples_3/Unit_Tests/UnitTestResources/ZipFilesDds/28-ArchiveFileSystem.buny filter=lfs diff=lfs merge=lfs -text
-Examples_3/Unit_Tests/UnitTestResources/ZipFilesKtx/28-ArchiveFileSystem.buny filter=lfs diff=lfs merge=lfs -text

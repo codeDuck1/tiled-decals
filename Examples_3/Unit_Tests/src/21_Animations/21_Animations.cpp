@@ -138,7 +138,7 @@ ICameraController*   pCameraController = NULL;
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 
-const char* gTestScripts[] = { "Test0.lua" };
+const char* gTestScripts[] = { "21_Animations/Test0.lua" };
 uint32_t    gScriptIndexes[] = { 0 };
 uint32_t    gCurrentScriptIndex = 0;
 
@@ -2005,6 +2005,7 @@ public:
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_DEBUG, "Debug");
+        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "");
 
         // RIG
         //

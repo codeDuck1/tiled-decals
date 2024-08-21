@@ -53,11 +53,11 @@
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_DeviceReset.lua" />
-    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderReflections.lua" />
-    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderScene.lua" />
-    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderSceneExReflections.lua" />
-    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderSceneReflections.lua" />
+    <None Include="..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_DeviceReset.lua" />
+    <None Include="..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderReflections.lua" />
+    <None Include="..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderScene.lua" />
+    <None Include="..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderSceneExReflections.lua" />
+    <None Include="..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderSceneReflections.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{DA983663-04B7-47D2-8EFC-DD627FD14403}</ProjectGuid>
@@ -135,27 +135,19 @@
     <PostBuildEvent>
       <Command>
         %(Command) :: Copy Art files
+        if not exist "$(OutDir)Textures\" mklink /j "$(OutDir)Textures\" "$(TheForgeArtDir)Textures\dds\"
+        if not exist "$(OutDir)Fonts\" mklink /j "$(OutDir)Fonts\" "$(TheForgeArtDir)Fonts\"
+        if not exist "$(OutDir)Meshes\" mklink /j "$(OutDir)Meshes\" "$(TheForgeArtDir)Meshes\"
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
+        if not exist "$(OutDir)GPUCfg\" mklink /j "$(OutDir)GPUCfg\" "$(TheForgeArtDir)GPUCfg\$(ProjectName)\"
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\HDRI\*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
-
-        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-
-        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
-
-        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+        if not exist "$(OutDir)CompiledShaders\" mklink /j "$(OutDir)CompiledShaders\" "$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)\"
+        if not exist "$(OutDir)PipelineCaches\" mklink /j "$(OutDir)PipelineCaches\" "$(TheForgeArtDir)PipelineCaches\$(ProjectName)\$(Configuration)\"
       </Command>
     </PostBuildEvent>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
       <Language>DIRECT3D12</Language>
     </FSLShader>
@@ -203,27 +195,19 @@
     <PostBuildEvent>
       <Command>
         %(Command) :: Copy Art files
+        if not exist "$(OutDir)Textures\" mklink /j "$(OutDir)Textures\" "$(TheForgeArtDir)Textures\dds\"
+        if not exist "$(OutDir)Fonts\" mklink /j "$(OutDir)Fonts\" "$(TheForgeArtDir)Fonts\"
+        if not exist "$(OutDir)Meshes\" mklink /j "$(OutDir)Meshes\" "$(TheForgeArtDir)Meshes\"
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
+        if not exist "$(OutDir)GPUCfg\" mklink /j "$(OutDir)GPUCfg\" "$(TheForgeArtDir)GPUCfg\$(ProjectName)\"
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "$(OutDir)Meshes\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\dds\*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\HDRI\*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
-
-        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-
-        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
-
-        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+        if not exist "$(OutDir)CompiledShaders\" mklink /j "$(OutDir)CompiledShaders\" "$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)\"
+        if not exist "$(OutDir)PipelineCaches\" mklink /j "$(OutDir)PipelineCaches\" "$(TheForgeArtDir)PipelineCaches\$(ProjectName)\$(Configuration)\"
       </Command>
     </PostBuildEvent>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
       <Language>DIRECT3D12</Language>
     </FSLShader>

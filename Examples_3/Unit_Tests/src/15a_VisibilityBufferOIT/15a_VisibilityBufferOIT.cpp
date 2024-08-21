@@ -215,7 +215,7 @@ SampleLocations gLocations[4] = { { -4, -4 }, { 4, -4 }, { -4, 4 }, { 4, 4 } };
 // Filenames
 const char* gAnimatedMeshFile = "stormtrooper/riggedMesh.bin"; // Also used for instances
 const char* gSkeletonFile = "stormtrooper/skeleton.ozz";
-const char* gClipFile = "stormtrooper/dance.ozz";
+const char* gClipFile = "stormtrooper/animations/dance.ozz";
 
 struct AnimatedMeshInstance
 {
@@ -724,7 +724,7 @@ void SetupDebugTexturesWindow()
     }
 }
 
-const char* gTestScripts[] = { "Test_MSAA.lua", "Test_VRS.lua" };
+const char* gTestScripts[] = { "15a_VisibilityBufferOIT/Test_MSAA.lua", "15a_VisibilityBufferOIT/Test_VRS.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 void        RunScript(void* pUserData)
 {
@@ -759,7 +759,7 @@ public:
         gAppSettings.mHoldFilteredResults = false;
 
         // FILE PATHS
-        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_ANIMATIONS, "Animations");
+        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_ANIMATIONS, "Animation");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SHADER_BINARIES, "CompiledShaders");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_GPU_CONFIG, "GPUCfg");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_PIPELINE_CACHE, "PipelineCaches");
@@ -972,7 +972,7 @@ public:
         // Load resources for skybox
         /************************************************************************/
         TextureLoadDesc skyboxTriDesc = {};
-        skyboxTriDesc.pFileName = "daytime_cube.tex";
+        skyboxTriDesc.pFileName = "SanMiguel_3/daytime_cube.tex";
         skyboxTriDesc.ppTexture = &pSkyboxTri;
         addResource(&skyboxTriDesc, NULL);
         /************************************************************************/

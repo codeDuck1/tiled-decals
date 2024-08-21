@@ -148,7 +148,7 @@ UIComponent* pGui_TextData = NULL;
 UIComponent* pGui_OcclusionData = NULL;
 
 // Zip file for testing
-const char* pZipReadFile = "28-ArchiveFileSystem.buny";
+const char* pZipReadFile = "ZipFiles/28-ArchiveFileSystem.buny";
 
 bstring gText = bempty();
 
@@ -710,7 +710,7 @@ public:
         }
 
         // FILE PATHS
-        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "ZipFiles");
+        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "");
 
         struct ArchiveOpenDesc openDesc = { 0 };
 

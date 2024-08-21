@@ -1,100 +1,109 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Visibility_Buffer\src">
-      <UniqueIdentifier>{975f1218-2972-4123-87cd-0cb6c27af05c}</UniqueIdentifier>
+    <Filter Include="Examples_3\Visibility_Buffer\src">
+      <UniqueIdentifier>{c4236db9-66b7-4a36-b660-ba62175366e1}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Visibility_Buffer">
-      <UniqueIdentifier>{11205e0b-7505-4fec-a68b-320803f96780}</UniqueIdentifier>
+    <Filter Include="Examples_3\Visibility_Buffer">
+      <UniqueIdentifier>{018a11b5-5845-4983-b840-a26390d1e7d8}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Unit_Tests\src\09a_HybridRaytracing">
-      <UniqueIdentifier>{7e2243fe-61ba-42eb-be61-61090fb3af6d}</UniqueIdentifier>
+    <Filter Include="Examples_3">
+      <UniqueIdentifier>{f64c1fcc-06a6-4fc8-957d-cc6c3a215dce}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Unit_Tests\src">
-      <UniqueIdentifier>{a9dbe05a-940f-4f95-9ab2-e54f9e3fca03}</UniqueIdentifier>
+    <Filter Include="Examples_3\Unit_Tests\src\09a_HybridRaytracing">
+      <UniqueIdentifier>{4d8dad21-839c-4466-86c7-6b4e7153460e}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Unit_Tests">
-      <UniqueIdentifier>{6bf27441-0d43-4357-b465-34cef605865c}</UniqueIdentifier>
+    <Filter Include="Examples_3\Unit_Tests\src">
+      <UniqueIdentifier>{291c0095-de97-4f42-aa77-68be96edc5af}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL">
-      <UniqueIdentifier>{178ae12a-d4f5-4764-bd8e-dc61e0ccfb7f}</UniqueIdentifier>
+    <Filter Include="Examples_3\Unit_Tests">
+      <UniqueIdentifier>{61b83451-e483-4b02-8ac6-f9ee491564a6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Unit_Tests\src\09a_HybridRaytracing\Shaders">
-      <UniqueIdentifier>{274239c4-f058-4b93-8c0e-a79710d4f583}</UniqueIdentifier>
+    <Filter Include="Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL">
+      <UniqueIdentifier>{17505ce5-9035-4c70-ad62-77afa213a03b}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Unit_Tests\src\09a_HybridRaytracing\Scripts">
-      <UniqueIdentifier>{96aa9693-5529-48a1-94eb-022ccf8eb5bb}</UniqueIdentifier>
+    <Filter Include="Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders">
+      <UniqueIdentifier>{fd09146a-09e5-4c90-a5aa-ab306f1bd0aa}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Art\Scripts\09a_HybridRaytracing">
+      <UniqueIdentifier>{cf71d722-fb3b-408e-98c8-5e1f65ad2c2f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Art\Scripts">
+      <UniqueIdentifier>{27c48c18-8c09-45de-a1fd-ffaac2279957}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Art">
+      <UniqueIdentifier>{3996e0a4-99d4-4529-8ce4-350a220df354}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
-      <Filter>Visibility_Buffer\src</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src</Filter>
     </ClCompile>
     <ClCompile Include="..\src\09a_HybridRaytracing\09a_HybridRaytracing.cpp">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing</Filter>
     </ClCompile>
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h">
-      <Filter>Visibility_Buffer\src</Filter>
+      <Filter>Examples_3\Visibility_Buffer\src</Filter>
     </ClInclude>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\batchCompaction.comp.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\clearVisibilityBuffers.comp.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\compositePass.comp.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\compute_resources.h.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\display.frag.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\display.vert.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\rayqueryShadowsPass.comp.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\raytracedShadowsPass.comp.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\raytracingCommon.h.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\ShaderList.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\Shader_Defs.h.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\triangleFiltering.comp.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\vb_helpers.h.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\vb_resources.h.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\visibilityBufferPass.frag.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\visibilityBufferPass.vert.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\visibilityBufferPassAlpha.frag.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\09a_HybridRaytracing\Shaders\FSL\visibilityBufferPassAlpha.vert.fsl">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
+      <Filter>Examples_3\Unit_Tests\src\09a_HybridRaytracing\Shaders\FSL</Filter>
     </FSLShader>
-    <None Include="..\src\09a_HybridRaytracing\Scripts\Test_GPUSoftwareRaytracing.lua">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Scripts</Filter>
+    <None Include="..\..\..\Art\Scripts\09a_HybridRaytracing\Test_GPUSoftwareRaytracing.lua">
+      <Filter>Art\Scripts\09a_HybridRaytracing</Filter>
     </None>
-    <None Include="..\src\09a_HybridRaytracing\Scripts\Test_GPUHardwareRaytracing.lua">
-      <Filter>Unit_Tests\src\09a_HybridRaytracing\Scripts</Filter>
+    <None Include="..\..\..\Art\Scripts\09a_HybridRaytracing\Test_GPUHardwareRaytracing.lua">
+      <Filter>Art\Scripts\09a_HybridRaytracing</Filter>
     </None>
   </ItemGroup>
 </Project>

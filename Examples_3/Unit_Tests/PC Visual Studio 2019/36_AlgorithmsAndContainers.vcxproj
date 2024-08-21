@@ -84,7 +84,7 @@
     <PostBuildEvent>
       <Command>
         %(Command)
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.*" "$(TargetDir)Scripts\" /s /y
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -103,7 +103,7 @@
     <FSLShader>
       <Language>VULKAN DIRECT3D11 DIRECT3D12</Language>
       <OutDir>$(OutDir)/Shaders</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
       <Language>VULKAN DIRECT3D12</Language>
     </FSLShader>
@@ -139,7 +139,7 @@
     <PostBuildEvent>
       <Command>
         %(Command)
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.*" "$(TargetDir)Scripts\" /s /y
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -158,7 +158,7 @@
     <FSLShader>
       <Language>VULKAN DIRECT3D12</Language>
       <OutDir>$(OutDir)/Shaders</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
     </FSLShader>
   </ItemDefinitionGroup>

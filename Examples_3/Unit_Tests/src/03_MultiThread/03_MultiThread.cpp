@@ -199,7 +199,7 @@ ThreadID initialThread;
 
 uint32_t gFontID = 0;
 
-const char* gTestScripts[] = { "Test_TurnOffPlots.lua" };
+const char* gTestScripts[] = { "03_MultiThread/Test_TurnOffPlots.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 
 void RunScript(void* pUserData)
@@ -235,6 +235,7 @@ public:
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_DEBUG, "Debug");
+        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "");
 
         if (InitCpuUsage())
             gPerformanceStatsInited = true;
