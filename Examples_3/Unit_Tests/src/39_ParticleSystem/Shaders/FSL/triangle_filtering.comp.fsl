@@ -62,7 +62,7 @@ RES(Buffer(MeshConstants), meshConstantsBuffer, UPDATE_FREQ_NONE, t4, binding = 
 GroupShared(uint, ShadowBitfields[SHADOW_COUNT]);
 GroupShared(float3, ShadowParticlePos[SHADOW_COUNT]);
 
-bool TriangleIntersectsSphere(float3 A, float3 B, float3 C, float3 P, float r)
+bool TriangleIntersectsSphere(float3 A, float3 B, float3 C, float3 P, float r, bool twoSided)
 {
 	// We have to test 3 cases:
 	//	- Triangle plane doesn't intersect sphere
@@ -80,7 +80,7 @@ bool TriangleIntersectsSphere(float3 A, float3 B, float3 C, float3 P, float r)
 	// Project any of the vertices onto the normal to find the distance of the sphere (located at 0,0,0) from the plane
 	float d = dot(A, normal);
 	// If the distance from the plane is higher than the radius of the sphere, then they're separated and we can already finish
-	if (d > r)
+	if (d > r && !twoSided)
 		return false;
 
 	// Check if vertices intersect the sphere
@@ -133,7 +133,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 		if ((currShadow & PARTICLE_BITFIELD_IS_ALIVE) > 0 && (currShadow & PARTICLE_BITFIELD_LIGHT_CULLED) < 1)
 		{
 			ShadowBitfields[threadId.x] = currShadow;
-			ShadowParticlePos[threadId.x] = GetParticlePosition(GetParticleSet(currShadow & PARTICLE_BITFIELD_SET_INDEX_MASK), ParticlesDataBuffer[threadId.x]);
+			ShadowParticlePos[threadId.x] = UnpackParticlePosition(GetParticleSet(currShadow & PARTICLE_BITFIELD_SET_INDEX_MASK), ParticlesDataBuffer[threadId.x]);
 		}
 		else
 		{
@@ -203,8 +203,8 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 				continue;
 
 			// Skip triangle if it is outside of the area of influence of the light
-			float lightRadius = GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK).LightRadius;
-			if (!TriangleIntersectsSphere(vert[0].xyz, vert[1].xyz, vert[2].xyz, ShadowParticlePos[j], lightRadius))
+			float lightRadius = unpack2Floats(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK).LightRadiusAndVelocityNoise).x;
+			if (!TriangleIntersectsSphere(vert[0].xyz, vert[1].xyz, vert[2].xyz, ShadowParticlePos[j], lightRadius, twoSided))
 				continue;
 
 			// For each face that is visible, filter its triangles

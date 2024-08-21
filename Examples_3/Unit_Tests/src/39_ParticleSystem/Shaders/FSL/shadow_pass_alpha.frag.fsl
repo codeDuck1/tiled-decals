@@ -47,7 +47,6 @@ PsOutShadowAlphaTested PS_MAIN( PsInShadowAlphaTested In )
     PsOutShadowAlphaTested Out;
 	Out.depth = 0.0;
 
-	uint view = ShadowRootConstants.CubeIndex == 0 ? VIEW_SHADOW : VIEW_POINT_SHADOW;
 	uint materialID = In.materialID;
 
     float alpha = 0.0f;
@@ -56,17 +55,7 @@ PsOutShadowAlphaTested PS_MAIN( PsInShadowAlphaTested In )
     EndNonUniformResourceIndex();
 	clip(alpha - 0.9);
 
-    if (ShadowRootConstants.CubeIndex > 0)
-    {
-		uint Bitfield = BitfieldBuffer[ShadowRootConstants.ParticleIndex];
-		ParticleData particle = ParticlesDataBuffer[ShadowRootConstants.ParticleIndex];
-		
-		float3 pos = GetParticlePosition(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK), particle);
-		Out.depth = 1.0 - (length(In.wsPosition.xyz - pos.xyz) - CAMERA_NEAR) / (CAMERA_FAR - CAMERA_NEAR);
-	}
-	else
-		Out.depth = In.position.z;
+	Out.depth = In.position.z;
 
-    
     RETURN(Out);
 }

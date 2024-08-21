@@ -252,6 +252,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	uint2 clusterCoords = uint2(floor((In.screenPos * 0.5f + 0.5f) * float2(LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT, LIGHT_CLUSTER_HEIGHT * HORIZONTAL_SUBCLUSTER_COUNT)));
 	uint numLightsInCluster = lightClustersCount[clusterCoords.x + clusterCoords.y * LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT];
 
+	ParticleSet currParticleSet;
 	float currShadow = 1.0;
 
 	// Accumulate light contributions
@@ -261,37 +262,32 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		
 		uint Bitfield = BitfieldBuffer[lightId];
 		ParticleData particle = ParticlesDataBuffer[lightId];
+		currParticleSet = GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK);
 		bool castShadows = (Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) > 0;
 		
-		float3 pointLightPos = GetParticlePosition(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK), particle);
+		float3 pointLightPos = UnpackParticlePosition(currParticleSet, particle);
 		float3 fragToLight = wsPosition - pointLightPos;
 		float lightDistance = length(fragToLight);
 
-		float blinkFactor = castShadows ? 1.0 : clamp(sin((float(ParticleConstantBuffer.Time) + lightId) * 1.0) + 0.5, 0.0, 1.0);
-		float modulationFactor = sin(ParticleConstantBuffer.Time + (float(lightId) / LIGHT_COUNT) * 8 * PI);
-		modulationFactor = clamp(modulationFactor, -LIGHT_SIZE/3, LIGHT_SIZE/3);
+		float modulationFactor = UnpackFadeValue(UnpackParticleAgeOverMaxAge(particle), currParticleSet.StartColor, currParticleSet.EndColor) *
+									UnpackLightModulationFactor(currParticleSet, ParticleConstantBuffer.Time, lightId);
+		float lightRadius = unpack2Floats(currParticleSet.LightRadiusAndVelocityNoise).x * modulationFactor;
 
-		float lightRadius = (GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK).LightRadius + modulationFactor * 0.05) * blinkFactor;
-		NoL = dot(normal, -fragToLight);
-		
-		// Don't apply if 
-		//		- World distance between light and fragment is more than the area of influence of the light
-		//		- Light is behind the surface
-		if (lightDistance > lightRadius || NoL <= 0.0)
+		// Don't apply if world distance between light and fragment is more than the area of influence of the light
+		if (lightDistance > lightRadius)
 			continue;
 
-		float4 particleColor = float4(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK).Color, 1.0);
-		float4 lightColor = lerp(float4(particleColor.x,particleColor.y*0.5, particleColor.z,1.0), particleColor, (modulationFactor + 1.0) / 2.0);
+		float4 particleColor = UnpackParticleColorLifetime(currParticleSet.StartColor, currParticleSet.EndColor, UnpackParticleAgeOverMaxAge(particle));
 
 		// point light shadows
 		if (castShadows)
 		{
-			float lightDistanceNorm = (lightDistance - CAMERA_NEAR) / (CAMERA_FAR - CAMERA_NEAR);
+			float lightDistanceNorm = (lightDistance + 0.01) / (CAMERA_FAR - 0.01);
 			float cubeDepth = 1.0 - SampleLvlTexCubeArray(depthCube, textureSampler, normalize(fragToLight), lightId).x;
 
-			float occluderDistance = (cubeDepth * (CAMERA_FAR - CAMERA_NEAR)) + CAMERA_NEAR;
+			float occluderDistance = cubeDepth * (CAMERA_FAR - 0.01) + 0.01;
 			// TODO: use a falloff curve instead of linear interpolation to better align with the light
-			float esmAmount = lerp(0, 160, clamp(float(lightRadius - lightDistance) / lightRadius, 0.0, 1.0));
+			float esmAmount = lerp(0, 250, clamp((lightRadius - lightDistance) / lightRadius, 0.0, 1.0));
 
 			float myDepth = exp(-esmAmount*2 * lightDistanceNorm);
 			cubeDepth = exp(esmAmount*2 * cubeDepth);
@@ -302,7 +298,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 						NoV, 
 						ViewVec, normal,
 						DiffuseColor, F0, Roughness, Metallic,
-						wsPosition, pointLightPos, lightColor.xyz, lightRadius, isTwoSided);
+						wsPosition, pointLightPos, particleColor.xyz, lightRadius, isTwoSided);
 	}
 
 	// Save shadow data

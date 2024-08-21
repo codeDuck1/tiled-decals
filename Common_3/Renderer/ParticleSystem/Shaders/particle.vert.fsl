@@ -31,8 +31,10 @@ STRUCT(VSOutput)
 {
 	DATA(float4, Position, SV_Position);
 	DATA(float2, TexCoord, TEXCOORD0);
-	DATA(FLAT(uint), InstanceId, TEXCOORD1);
-	DATA(FLAT(uint), ParticleSetIndex, TEXCOORD2);
+	// First 16 bits: age over max age, last 16 bits: speed over max speed
+	DATA(FLAT(uint), Modulator, TEXCOORD1);
+	// First bit: modulation type, remaining 31 bits: particle set index
+	DATA(FLAT(uint), ParticleSetIndexModulationType, TEXCOORD2);
 };
 
 VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
@@ -42,8 +44,8 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 	VSOutput result;
 	result.Position = float4(0,0,0,0);
 	result.TexCoord = float2(0,0);
-	result.InstanceId = 0;
-	result.ParticleSetIndex = 0;
+	result.Modulator = 0;
+	result.ParticleSetIndexModulationType = 0;
 
 	uint particleIdx = ParticlesToRasterize[instanceId];
 
@@ -55,7 +57,7 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 
 	UnpackParticle(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK), particleData, position, VelocityAge);
 
-	float scale = GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK).Size.w;
+	float scale = UnpackParticleSize(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK), particleIdx, UnpackParticleAgeOverMaxAge(particleData));
 	const float3 vertexPosCache_indexed[4] =
 	{
 		float3(-scale, -scale, 0.0f),
@@ -131,8 +133,8 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 
 	result.Position = mul(ParticleConstantBuffer.ProjTransform, result.Position);
 	result.TexCoord = vertexTexCache[vertexId];
-	result.InstanceId = instanceId;
-	result.ParticleSetIndex = Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK;
+	result.Modulator = pack2Floats(UnpackParticleAgeOverMaxAge(particleData), UnpackParticleSpeedOverMaxSpeed(particleData, GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK)));
+	result.ParticleSetIndexModulationType = (Bitfield & 0xFF) | ((Bitfield & PARTICLE_MODULATION_TYPE_LIFETIME) > 0 ? 1 << 31 : 0);
 
 	RETURN(result);
 }

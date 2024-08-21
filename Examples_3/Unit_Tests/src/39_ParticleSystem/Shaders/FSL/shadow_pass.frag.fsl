@@ -44,20 +44,9 @@ PS_ZORDER_EARLYZ()
 PsOutShadow PS_MAIN( PsInShadowOpaque In )
 {
 	INIT_MAIN;
+
 	PsOutShadow Out;
-	Out.depth = 0.0;
-
-	// Don't access particle data if the shadow is directional
-	if (ShadowRootConstants.CubeIndex > 0)
-	{
-		uint Bitfield = BitfieldBuffer[ShadowRootConstants.ParticleIndex];
-		ParticleData particle = ParticlesDataBuffer[ShadowRootConstants.ParticleIndex];
-
-		float3 pos = GetParticlePosition(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK), particle);
-		Out.depth = 1.0 - (length(In.wsPosition.xyz - pos.xyz) - CAMERA_NEAR) / (CAMERA_FAR - CAMERA_NEAR);
-	}
-	else
-		Out.depth = In.position.z;
+	Out.depth = In.position.z;
 	
 	RETURN(Out);
 }
