@@ -80,7 +80,6 @@ static const char* findMsBuildPath()
 #else
         bstring command = bempty();
 #endif
-        const char* args[4]{};
         const char* msBuildSubpath = "";
         char*       buffer = nullptr;
 
@@ -98,46 +97,18 @@ static const char* findMsBuildPath()
             ASSERT(readSize == (size_t)size);
 
             // VSWhere command
-            char* endPos = strchr(buffer, ' ');
-            ASSERT(endPos);
-            *endPos = '\0';
-
-            bstring vswhereStr = bdynfromcstr(buffer);
-            bconcat(&command, &vswhereStr);
-
-            // Arg 1
-            char* startPos = endPos + 1;
-            endPos = strchr(endPos + 2, '-');
-            ASSERT(endPos);
-            *(endPos - 1) = '\0';
-            args[0] = startPos;
-
-            // Arg 2
-            startPos = endPos;
-            endPos = strchr(endPos + 1, '-');
-            ASSERT(endPos);
-            *(endPos - 1) = '\0';
-            args[1] = startPos;
-
-            // Arg 3
-            startPos = endPos;
-            endPos = strchr(endPos + 1, '-');
-            ASSERT(endPos);
-            *(endPos - 1) = '\0';
-            args[2] = startPos;
-
-            // Arg 4
-            startPos = endPos;
-            endPos = strchr(endPos + 1, '\n');
+            char* endPos = strchr(buffer, '\n');
             ASSERT(endPos);
 
             bool hasCR = *(endPos - 1) == '\r';
             *(endPos - (hasCR ? 1 : 0)) = '\0';
             endPos = hasCR ? endPos : endPos + 1;
-            args[3] = startPos;
+
+            bstring vswhereStr = bdynfromcstr(buffer);
+            bconcat(&command, &vswhereStr);
 
             // MSBuild subpath
-            startPos = endPos;
+            char* startPos = endPos;
             endPos = strchr(endPos, hasCR ? '\r' : '\n');
             ASSERT(endPos);
             *endPos = '\0';
@@ -149,15 +120,25 @@ static const char* findMsBuildPath()
             ASSERT(res);
         }
 
-        const char* tempFilename =
-            "tempMsBuildPath.txt"; // File where the output of vswhere.exe will be stored, the path to the VS installation folder.
-
+        // File where the output of vswhere.exe will be stored, the path to the VS installation folder.
+        const char* tempFilename = "tempMsBuildPath.txt";
         const char* logDirectory = fsGetResourceDirectory(RD_LOG);
-        char        tempFilenamePath[FS_MAX_PATH] = {};
-        snprintf(tempFilenamePath, sizeof(tempFilenamePath), "%s\\%s", logDirectory, tempFilename);
+
+        char fullCommandWithArgs[FS_MAX_PATH] = { 0 };
+        if (bisvalid(&command) && logDirectory != NULL)
+        {
+#if defined(AUTOMATED_TESTING)
+            snprintf(fullCommandWithArgs, sizeof(fullCommandWithArgs), "(\"%s) > \"%s/%s\"", bdata(&command), logDirectory, //-V576
+                     tempFilename);                                                                                         //-V576
+#else
+            snprintf(fullCommandWithArgs, sizeof(fullCommandWithArgs), "(\"%s/../../../%s) > \"%s/%s\"", logDirectory, //-V576
+                     bdata(&command),                                                                                  //-V576
+                     logDirectory, tempFilename);                                                                      //-V576
+#endif
+        }
 
         // Run vswhere and output the installation path of VS to our temp file
-        const int result = systemRun(bdata(&command), args, sizeof(args) / sizeof(args[0]), tempFilenamePath);
+        const int result = system(fullCommandWithArgs);
         bdestroy(&command);
         if (result == 0)
         {
