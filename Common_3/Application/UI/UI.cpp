@@ -3042,9 +3042,9 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat)
     addResource(&loadDesc, &token);
     waitForToken(&token);
 
+    Renderer* pRenderer = pUserInterface->pRenderer;
     if (loadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
-        Renderer* pRenderer = pUserInterface->pRenderer;
         if (loadType & RELOAD_TYPE_SHADER)
         {
             /************************************************************************/
@@ -3065,13 +3065,6 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat)
 
             DescriptorSetDesc descriptorSetDesc = { pUserInterface->pVJRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
             addDescriptorSet(pRenderer, &descriptorSetDesc, &pUserInterface->pVJDescriptorSet);
-            /************************************************************************/
-            // Prepare descriptor sets
-            /************************************************************************/
-            DescriptorData params[1] = {};
-            params[0].pName = "uTex";
-            params[0].ppTextures = &pUserInterface->pVJTexture;
-            updateDescriptorSet(pRenderer, 0, pUserInterface->pVJDescriptorSet, 1, params);
         }
 
         VertexLayout vertexLayout = {};
@@ -3123,6 +3116,12 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat)
         pipelineDesc.pVertexLayout = &vertexLayout;
         addPipeline(pRenderer, &desc, &pUserInterface->pVJPipeline);
     }
+
+    DescriptorData params[1] = {};
+    params[0].pName = "uTex";
+    params[0].ppTextures = &pUserInterface->pVJTexture;
+    updateDescriptorSet(pRenderer, 0, pUserInterface->pVJDescriptorSet, 1, params);
+
     return true;
 }
 
