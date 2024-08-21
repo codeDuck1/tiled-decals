@@ -24,25 +24,27 @@
 
 #include "particle_shared.h.fsl"
 #include "particle_sets.h.fsl"
+#include "particle_packing.h.fsl"
 
 bool IsParticleSetVisible(ParticleSet particleSet, float4x4 viewProj, uint index)
 {
 	uint2 colorBufferSize = ParticleConstantBuffer.ScreenSize;
-	float aspectRatio = float(colorBufferSize.x) / float(colorBufferSize.y);
+
 	float4 setPosition = float4(index == 0 ? ParticleConstantBuffer.SeekPosition.xyz : particleSet.Position, 1.0);
-	float setRadius = max(particleSet.Size.x, max(particleSet.Size.y, particleSet.Size.z));
-	float4 clipSpacePos = mul(viewProj, setPosition);
-	clipSpacePos.xyz /= clipSpacePos.w;
+	float4 clipSpacePos = mul(ParticleConstantBuffer.ViewProjTransform, setPosition);
+	float3 ndcPos = clipSpacePos.xyz / clipSpacePos.w;
 
-	float fov = 2.0 * atan( 1.0/ParticleConstantBuffer.ProjTransform[1][1] );
-	setRadius = (2.0 * setRadius * (1 / tan(fov * 0.5f))) / clipSpacePos.w;
-	setRadius *= aspectRatio;
+	float fov = 2.0 * atan(1.0 / ParticleConstantBuffer.ProjTransform[1][1]);
+	float3 particleSetScale = UnpackParticleSetSize(particleSet.Size);
+	float setRadius = 2.0 * max(particleSetScale.x, max(particleSetScale.y, particleSetScale.z)) * (1 / tan(fov * 0.5f)) / clipSpacePos.w;
+	float ratio = float(ParticleConstantBuffer.ScreenSize.x) / float(ParticleConstantBuffer.ScreenSize.y);
 
-	if (particleSet.LightBitfield == PARTICLE_BITFIELD_LIGHTING_MODE_LIGHT)
-		return true;
+	setRadius *= ratio;
 
-	if (clipSpacePos.x < -1-setRadius || clipSpacePos.x > 1+setRadius ||
-		clipSpacePos.y < -1-setRadius || clipSpacePos.y > 1+setRadius)
+	float screenRadius = length(float2(1, 1));
+	float distanceToCenter = length(ndcPos.xy);
+
+	if (distanceToCenter - screenRadius >= abs(setRadius) || clipSpacePos.w < -abs(setRadius))
 	{
 		return false;
 	}
@@ -61,7 +63,7 @@ void CS_MAIN()
 	UNROLL_N(MAX_PARTICLE_SET_COUNT)
 	for (uint i=0; i<MAX_PARTICLE_SET_COUNT; i++)
 	{
-		uint bitfield = GetParticleSet(i).LightBitfield;
+		uint bitfield = GetParticleSet(i).ParticleSetBitfield & PARTICLE_BITFIELD_LIGHTING_MODE_BITS_MASK;
 		uint maxParticles = GetParticleSet(i).MaxParticles;
 		
 		if (bitfield == PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW)
@@ -105,7 +107,7 @@ void CS_MAIN()
 		for (uint i=0; i<MAX_PARTICLE_SET_COUNT; i++)
 		{
 			uint lightModeIndex = 0;
-			uint bitfield = GetParticleSet(i).LightBitfield;
+			uint bitfield = GetParticleSet(i).ParticleSetBitfield & PARTICLE_BITFIELD_LIGHTING_MODE_BITS_MASK;
 			uint maxParticles = GetParticleSet(i).MaxParticles;
 
 			if (bitfield == PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW)

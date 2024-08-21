@@ -127,8 +127,8 @@ Texture*      pFilteredShadowCollector = NULL;
 // Fireflies
 /******************************************************/
 float gFirefliesFlockRadius = 4.0f;
-float gFirefliesMinHeight = 4.5f;
-float gFirefliesMaxHeight = 9.0f;
+float gFirefliesMinHeight = 1.5f;
+float gFirefliesMaxHeight = 6.0f;
 
 float gFirefliesElevationSpeed = 0.15f;
 float gFirefliesWhirlSpeed = 0.2f;
@@ -581,7 +581,7 @@ public:
         // Particle textures
         TextureLoadDesc particleTexLoad = {};
         particleTexLoad.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-        particleTexLoad.pFileName = "star_05.tex";
+        particleTexLoad.pFileName = "FireflyTmp.tex";
         particleTexLoad.ppTexture = &ppParticleTextures[0];
         addResource(&particleTexLoad, NULL);
         particleTexLoad.pFileName = "smoke_01.tex";
@@ -1646,8 +1646,10 @@ public:
             {
                 params[0].pName = "PerFrameVBConstants";
                 params[0].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
+                params[1].pName = "ParticleConstantBuffer";
+                params[1].ppBuffers = &pParticleConstantBuffer[i];
 
-                updateDescriptorSet(pRenderer, i, pDescriptorSetLightClusters[1], 1, params);
+                updateDescriptorSet(pRenderer, i, pDescriptorSetLightClusters[1], 2, params);
             }
         }
         // Texture cleaning
@@ -1731,8 +1733,8 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                vbShadeParamsPerFrame[0].pName = "ParticleConstantBuffer";
-                vbShadeParamsPerFrame[0].ppBuffers = &pParticleConstantBuffer[i];
+                vbShadeParamsPerFrame[0].pName = "filteredIndexBuffer";
+                vbShadeParamsPerFrame[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
                 vbShadeParamsPerFrame[1].pName = "depthCube";
                 vbShadeParamsPerFrame[1].ppTextures = &pDepthCube->pTexture;
                 vbShadeParamsPerFrame[2].pName = "PerFrameConstants";
@@ -1741,9 +1743,8 @@ public:
                 vbShadeParamsPerFrame[3].ppBuffers = &pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][i];
                 vbShadeParamsPerFrame[4].pName = "indirectDataBuffer";
                 vbShadeParamsPerFrame[4].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-                vbShadeParamsPerFrame[5].pName = "filteredIndexBuffer";
-                vbShadeParamsPerFrame[5].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
-
+                vbShadeParamsPerFrame[5].pName = "ParticleConstantBuffer";
+                vbShadeParamsPerFrame[5].ppBuffers = &pParticleConstantBuffer[i];
                 updateDescriptorSet(pRenderer, i, pDescriptorSetVBShade[1], SHADOW_COUNT > 0 ? 6 : 5, vbShadeParamsPerFrame);
             }
         }

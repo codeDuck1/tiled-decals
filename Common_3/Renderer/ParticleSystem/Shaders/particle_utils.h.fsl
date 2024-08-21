@@ -37,7 +37,11 @@ void SaveTransparencyEntry(uint2 screenSize, uint2 coords, float4 fragColor, flo
 	uint listIndex, bufferIndex;
 	bufferIndex = coords.y * screenSize.x + coords.x;
 
+	if (TransparencyListHeads[bufferIndex] >= MAX_TRANSPARENCY_LAYERS)
+		return;
+
 	AtomicAdd(TransparencyListHeads[bufferIndex], 1, listIndex);
+
 	if (listIndex >= MAX_TRANSPARENCY_LAYERS)
 		return;
 

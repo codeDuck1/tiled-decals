@@ -54,10 +54,10 @@ PsInShadowAlphaTested VS_MAIN( SV_VertexID(uint) vertexID )
 	{
 		uint Bitfield = BitfieldBuffer[ShadowRootConstants.ParticleIndex];
 		ParticleData p = ParticlesDataBuffer[ShadowRootConstants.ParticleIndex];
-		float3 pos = GetParticlePosition(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK), p);
+		float3 pos = UnpackParticlePosition(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK), p);
 
 		Out.position = mul(PerFrameVBConstants.transform[VIEW_SHADOW + ShadowRootConstants.CubeIndex].mvp.mat, float4(vertexPos.xyz - pos.xyz, 1.0f));
-		Out.wsPosition = vertexPos.xyz;
+		Out.position.z = Out.position.w * (1.0 - (length(vertexPos.xyz - pos.xyz) + 0.01) / (CAMERA_FAR - 0.01));
 	}
 
 	Out.texCoord = LoadTexCoord(vertexID);

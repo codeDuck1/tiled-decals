@@ -51,11 +51,14 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId
 		RETURN();
 	}
 
+	ParticleSet particleSet = GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK);
 	ParticleData lightData = ParticlesDataBuffer[lightId];
-	float3 lightPos = GetParticlePosition(GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK), ParticlesDataBuffer[lightId]);
+	float3 lightPos = UnpackParticlePosition(particleSet, ParticlesDataBuffer[lightId]);
 
 	float4 lightPosClipSpace = mul(PerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, float4(lightPos.xyz, 1));
-	float lightSize = GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK).LightRadius;
+	float lightSize = unpack2Floats(particleSet.LightRadiusAndVelocityNoise).x * 
+		UnpackFadeValue(UnpackParticleAgeOverMaxAge(lightData), particleSet.StartColor, particleSet.EndColor) *
+		UnpackLightModulationFactor(particleSet, ParticleConstantBuffer.Time, lightId);
 	// Early exit light if it's behind the camera
 	if (lightPosClipSpace.w < 0.0 && -lightPosClipSpace.w > lightSize)
 	{

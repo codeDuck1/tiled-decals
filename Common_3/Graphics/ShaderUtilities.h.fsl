@@ -231,7 +231,7 @@ float Vis_SmithJointApprox(float a2, float NoV, float NoL)
 	float a = sqrt(a2);
 	float Vis_SmithV = NoL * (NoV * (1.0f - a) + a);
 	float Vis_SmithL = NoV * (NoL * (1.0f - a) + a);
-	return 0.5f * rcp(max(Vis_SmithV + Vis_SmithL, 0.001f));
+	return 0.5f * rcp(max(Vis_SmithV + Vis_SmithL, 0.01f));
 }
 
 // [Schlick 1994, "An Inexpensive BRDF Model for Physically-Based Rendering"]
