@@ -22,15 +22,15 @@
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\wave.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_Normal.lua" />
-    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_QuadReadAcross.lua" />
-    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveBallot.lua" />
-    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveSum.lua" />
-    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveGetLaneIndex.lua" />
-    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveGetMaxActiveIndex.lua" />
-    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveIsFirstLane.lua" />
-    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WavePrefixSum.lua" />
-    <None Include="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveReadLaneFirst.lua" />
+    <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_Normal.lua" />
+    <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_QuadReadAcross.lua" />
+    <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveActiveBallot.lua" />
+    <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveActiveSum.lua" />
+    <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveGetLaneIndex.lua" />
+    <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveGetMaxActiveIndex.lua" />
+    <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveIsFirstLane.lua" />
+    <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WavePrefixSum.lua" />
+    <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveReadLaneFirst.lua" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Libraries\OS\OS.vcxproj">
@@ -99,12 +99,12 @@
     <PreLinkEvent>
       <Command>
         %(Command)
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.*"  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\
-        xcopy $(TheForgeRoot)Art\UnitTestResources\Textures\ktx\circlepad.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
+        xcopy /Y /S /D "$(TheForgeArtDir)Fonts\*.*"  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\
+        xcopy $(TheForgeArtDir)Textures\ktx\circlepad.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\"
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders\"
         xcopy $(ProjectDir)..\..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
-        xcopy $(TheForgeRoot)Common_3\OS\Android\android_gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\gpu.data* /s /y /d
+        xcopy $(TheForgeRoot)Common_3\OS\Android\android_gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\gpu.data* /s /y /d
       </Command>
     </PreLinkEvent>
   </ItemDefinitionGroup>
@@ -148,12 +148,12 @@
     <PreLinkEvent>
       <Command>
         %(Command)
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.*"  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\
-        xcopy $(TheForgeRoot)Art\UnitTestResources\Textures\ktx\circlepad.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
+        xcopy /Y /S /D "$(TheForgeArtDir)Fonts\*.*"  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\
+        xcopy $(TheForgeArtDir)Textures\ktx\circlepad.tex $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\ /s /y
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\"
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders\"
         xcopy $(ProjectDir)..\..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
-        xcopy $(TheForgeRoot)Common_3\OS\Android\android_gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\gpu.data* /s /y /d
+        xcopy $(TheForgeRoot)Common_3\OS\Android\android_gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\gpu.data* /s /y /d
       </Command>
     </PreLinkEvent>
   </ItemDefinitionGroup>

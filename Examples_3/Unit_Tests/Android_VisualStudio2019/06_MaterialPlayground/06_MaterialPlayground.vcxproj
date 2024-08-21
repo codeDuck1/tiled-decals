@@ -14,13 +14,13 @@
     <ClCompile Include="..\..\src\06_MaterialPlayground\06_MaterialPlayground.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\src\06_MaterialPlayground\Scripts\loadGroundTextures.lua" />
-    <None Include="..\..\src\06_MaterialPlayground\Scripts\loadModels.lua" />
-    <None Include="..\..\src\06_MaterialPlayground\Scripts\loadTextures.lua" />
-    <None Include="..\..\src\06_MaterialPlayground\Scripts\Test_Hair.lua" />
-    <None Include="..\..\src\06_MaterialPlayground\Scripts\Test_Metal.lua" />
-    <None Include="..\..\src\06_MaterialPlayground\Scripts\Test_Wood.lua" />
-    <None Include="..\..\src\06_MaterialPlayground\Scripts\updateCamera.lua" />
+    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\loadGroundTextures.lua" />
+    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\loadModels.lua" />
+    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\loadTextures.lua" />
+    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\Test_Hair.lua" />
+    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\Test_Metal.lua" />
+    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\Test_Wood.lua" />
+    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\updateCamera.lua" />
   </ItemGroup>
   <ItemGroup Condition="!$(Configuration.EndsWith('Dx11'))">
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_length_constraints.comp.fsl" />
@@ -123,26 +123,26 @@
       <Command>
         %(Command) :: Copy Art files
 
-        xcopy $(ProjectDir)..\..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
-        xcopy $(TheForgeRoot)Common_3\OS\Android\android_gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\gpu.data* /s /y /d
-        xcopy /Y /S /D "$(ProjectDir)..\..\src\$(ProjectName)\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
+        xcopy $(TheForgeArtDir)GPUCfg\$(ProjectName)\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+        xcopy $(TheForgeRoot)Common_3\OS\Android\android_gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\gpu.data* /s /y /d
+        xcopy /Y /S /D "$(TheForgeArtDir)Scripts\$(ProjectName)\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\$(ProjectName)\"
 
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\"
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\
+        xcopy /Y /S /D "$(TheForgeArtDir)Scripts\*.lua" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\
 
-        xcopy $(TheForgeRoot)Art\UnitTestResources\Animation\stickFigure\*.* $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stickFigure\ /s /y
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\LA_Helipad3D.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\circlepad.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Meshes\capsule.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Meshes\cube.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Meshes\sphere.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Meshes\matBall.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Hair\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\Hair\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Fonts\TitilliumText\*.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\TitilliumText\" /s /y /d
+        xcopy $(TheForgeArtDir)Animation\stickFigure\*.* $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stickFigure\ /s /y
+        xcopy "$(TheForgeArtDir)Textures\ktx\LA_Helipad3D.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\" /s /y /d
+        xcopy "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\" /s /y /d
+        xcopy "$(TheForgeArtDir)Meshes\capsule.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
+        xcopy "$(TheForgeArtDir)Meshes\cube.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
+        xcopy "$(TheForgeArtDir)Meshes\sphere.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
+        xcopy "$(TheForgeArtDir)Meshes\matBall.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
+        xcopy "$(TheForgeArtDir)Meshes\Hair\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\Hair\" /s /y /d
+        xcopy "$(TheForgeArtDir)Fonts\TitilliumText\*.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\TitilliumText\" /s /y /d
 
-        xcopy "$(TheForgeRoot)Art\PBR\ktx\Metallic_*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\PBR\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\PBR\ktx\*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\PBR\" /s /y /d
+        xcopy "$(TheForgeArtDir)Textures\ktx\PBR\Metallic_*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\PBR\" /s /y /d
+        xcopy "$(TheForgeArtDir)Textures\ktx\PBR\*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\PBR\" /s /y /d
 
         "$(SolutionDir)..\src\$(ProjectName)\compile_materials.bat" "$(SolutionDir)..\..\..\" "$(ProjectDir)..\..\src\$(ProjectName)\Materials" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledMaterials"
       </Command>
@@ -189,26 +189,26 @@
       <Command>
         %(Command) :: Copy Art files
 
-        xcopy $(ProjectDir)..\..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
-        xcopy $(TheForgeRoot)Common_3\OS\Android\android_gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\gpu.data* /s /y /d
-        xcopy /Y /S /D "$(ProjectDir)..\..\src\$(ProjectName)\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
+        xcopy $(TheForgeArtDir)GPUCfg\$(ProjectName)\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+        xcopy $(TheForgeRoot)Common_3\OS\Android\android_gpu.data  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\gpu.data* /s /y /d
+        xcopy /Y /S /D "$(TheForgeArtDir)Scripts\$(ProjectName)\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\$(ProjectName)\"
 
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\"
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\
+        xcopy /Y /S /D "$(TheForgeArtDir)Scripts\*.lua" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\
 
-        xcopy $(TheForgeRoot)Art\UnitTestResources\Animation\stickFigure\*.* $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stickFigure\ /s /y
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\LA_Helipad3D.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\circlepad.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Meshes\capsule.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Meshes\cube.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Meshes\sphere.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Meshes\matBall.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Hair\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\Hair\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\UnitTestResources\Fonts\TitilliumText\*.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\TitilliumText\" /s /y /d
+        xcopy $(TheForgeArtDir)Animation\stickFigure\*.* $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stickFigure\ /s /y
+        xcopy "$(TheForgeArtDir)Textures\ktx\LA_Helipad3D.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\" /s /y /d
+        xcopy "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\" /s /y /d
+        xcopy "$(TheForgeArtDir)Meshes\capsule.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
+        xcopy "$(TheForgeArtDir)Meshes\cube.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
+        xcopy "$(TheForgeArtDir)Meshes\sphere.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
+        xcopy "$(TheForgeArtDir)Meshes\matBall.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\" /s /y /d
+        xcopy "$(TheForgeArtDir)Meshes\Hair\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\Hair\" /s /y /d
+        xcopy "$(TheForgeArtDir)Fonts\TitilliumText\*.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\TitilliumText\" /s /y /d
 
-        xcopy "$(TheForgeRoot)Art\PBR\ktx\Metallic_*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\PBR\" /s /y /d
-        xcopy "$(TheForgeRoot)Art\PBR\ktx\*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\PBR\" /s /y /d
+        xcopy "$(TheForgeArtDir)Textures\ktx\PBR\Metallic_*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\PBR\" /s /y /d
+        xcopy "$(TheForgeArtDir)Textures\ktx\PBR\*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\PBR\" /s /y /d
 
         "$(SolutionDir)..\src\$(ProjectName)\compile_materials.bat" "$(SolutionDir)..\..\..\" "$(ProjectDir)..\..\src\$(ProjectName)\Materials" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledMaterials"
       </Command>

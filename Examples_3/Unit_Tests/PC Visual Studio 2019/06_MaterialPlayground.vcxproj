@@ -14,15 +14,15 @@
     <ClCompile Include="..\src\06_MaterialPlayground\06_MaterialPlayground.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\src\06_MaterialPlayground\Scripts\loadGroundTextures.lua" />
-    <None Include="..\src\06_MaterialPlayground\Scripts\loadModels.lua" />
-    <None Include="..\src\06_MaterialPlayground\Scripts\loadTextures.lua" />
+    <None Include="..\..\..\Art\Scripts\06_MaterialPlayground\loadGroundTextures.lua" />
+    <None Include="..\..\..\Art\Scripts\06_MaterialPlayground\loadModels.lua" />
+    <None Include="..\..\..\Art\Scripts\06_MaterialPlayground\loadTextures.lua" />
     <None Include="..\src\06_MaterialPlayground\Materials\ball.fmat" />
     <None Include="..\src\06_MaterialPlayground\Materials\ground_and_nameplate.fmat" />
-    <None Include="..\src\06_MaterialPlayground\Scripts\Test_Hair.lua" />
-    <None Include="..\src\06_MaterialPlayground\Scripts\Test_Metal.lua" />
-    <None Include="..\src\06_MaterialPlayground\Scripts\Test_Wood.lua" />
-    <None Include="..\src\06_MaterialPlayground\Scripts\updateCamera.lua" />
+    <None Include="..\..\..\Art\Scripts\06_MaterialPlayground\Test_Hair.lua" />
+    <None Include="..\..\..\Art\Scripts\06_MaterialPlayground\Test_Metal.lua" />
+    <None Include="..\..\..\Art\Scripts\06_MaterialPlayground\Test_Wood.lua" />
+    <None Include="..\..\..\Art\Scripts\06_MaterialPlayground\updateCamera.lua" />
   </ItemGroup>
   <ItemGroup Condition="!$(Configuration.EndsWith('Dx11'))">
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\hair_length_constraints.comp.fsl" />
@@ -136,32 +136,24 @@
     <PostBuildEvent>
       <Command>
         %(Command) :: Copy Art files
-        xcopy /Y /S /D "$(TheForgeRoot)Art\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\Particles\Textures\dds\*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Hair\*.bin" "$(OutDir)Meshes\Hair\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
+        
+        if not exist "$(OutDir)Textures\" mklink /j "$(OutDir)Textures\" "$(TheForgeArtDir)Textures\dds\"
 
-        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
+        if not exist "$(OutDir)Animation\" mklink /j "$(OutDir)Animation\" "$(TheForgeArtDir)Animation\"
+        if not exist "$(OutDir)Fonts\" mklink /j "$(OutDir)Fonts\" "$(TheForgeArtDir)Fonts\"
+        if not exist "$(OutDir)Meshes\" mklink /j "$(OutDir)Meshes\" "$(TheForgeArtDir)Meshes\"
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
+        if not exist "$(OutDir)GPUCfg\" mklink /j "$(OutDir)GPUCfg\" "$(TheForgeArtDir)GPUCfg\$(ProjectName)\"
 
-        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
+        if not exist "$(OutDir)CompiledShaders\" mklink /j "$(OutDir)CompiledShaders\" "$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)\"
+        if not exist "$(OutDir)PipelineCaches\" mklink /j "$(OutDir)PipelineCaches\" "$(TheForgeArtDir)PipelineCaches\$(ProjectName)\$(Configuration)\"
 
-        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
-
-        "$(SolutionDir)..\src\$(ProjectName)\compile_materials.bat" "$(TheForgeRoot)" "$(ProjectDir)..\src\$(ProjectName)\Materials" "$(OutDir)CompiledMaterials"
+        "$(SolutionDir)..\src\$(ProjectName)\compile_materials.bat" "$(SolutionDir)..\..\..\" "$(ProjectDir)..\src\$(ProjectName)\Materials" "$(OutDir)CompiledMaterials"
       </Command>
     </PostBuildEvent>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
       <Language>DIRECT3D12</Language>
     </FSLShader>
@@ -211,32 +203,24 @@
     <PostBuildEvent>
       <Command>
         %(Command) :: Copy Art files
-        xcopy /Y /S /D "$(TheForgeRoot)Art\PBR\dds\*.tex" "$(OutDir)Textures\PBR\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\Particles\Textures\dds\*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Meshes\*.bin" "$(OutDir)Meshes\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Hair\*.bin" "$(OutDir)Meshes\Hair\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Animation\*.ozz" "$(OutDir)Animation\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\LA_Helipad3D.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
+        
+        if not exist "$(OutDir)Textures\" mklink /j "$(OutDir)Textures\" "$(TheForgeArtDir)Textures\dds\"
 
-        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
+        if not exist "$(OutDir)Animation\" mklink /j "$(OutDir)Animation\" "$(TheForgeArtDir)Animation\"
+        if not exist "$(OutDir)Fonts\" mklink /j "$(OutDir)Fonts\" "$(TheForgeArtDir)Fonts\"
+        if not exist "$(OutDir)Meshes\" mklink /j "$(OutDir)Meshes\" "$(TheForgeArtDir)Meshes\"
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
+        if not exist "$(OutDir)GPUCfg\" mklink /j "$(OutDir)GPUCfg\" "$(TheForgeArtDir)GPUCfg\$(ProjectName)\"
 
-        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
-
-        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+        if not exist "$(OutDir)CompiledShaders\" mklink /j "$(OutDir)CompiledShaders\" "$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)\"
+        if not exist "$(OutDir)PipelineCaches\" mklink /j "$(OutDir)PipelineCaches\" "$(TheForgeArtDir)PipelineCaches\$(ProjectName)\$(Configuration)\"
 
         "$(SolutionDir)..\src\$(ProjectName)\compile_materials.bat" "$(SolutionDir)..\..\..\" "$(ProjectDir)..\src\$(ProjectName)\Materials" "$(OutDir)CompiledMaterials"
       </Command>
     </PostBuildEvent>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
       <Language>DIRECT3D12</Language>
     </FSLShader>

@@ -22,10 +22,10 @@
     <FSLShader Include="..\src\01_Transformations\Shaders\FSL\skybox.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\Art\UnitTestResources\Scripts\TestBorderless.lua" />
-    <None Include="..\..\..\Art\UnitTestResources\Scripts\TestCenteredWindow.lua" />
-    <None Include="..\..\..\Art\UnitTestResources\Scripts\TestFullScreen.lua" />
-    <None Include="..\..\..\Art\UnitTestResources\Scripts\TestNonCenteredWindow.lua" />
+    <None Include="..\..\..\Art\Scripts\TestBorderless.lua" />
+    <None Include="..\..\..\Art\Scripts\TestCenteredWindow.lua" />
+    <None Include="..\..\..\Art\Scripts\TestFullScreen.lua" />
+    <None Include="..\..\..\Art\Scripts\TestNonCenteredWindow.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{5938554B-1112-4A6D-9CA0-EDEA01CB7F3F}</ProjectGuid>
@@ -92,19 +92,14 @@
     </Manifest>
     <PostBuildEvent>
       <Command>
-        %(Command)
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
-
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-
-        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
-
-        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+        %(Command)  
+        if not exist "$(OutDir)Textures\" mklink /j "$(OutDir)Textures\" "$(TheForgeArtDir)Textures\dds\" 
+        if not exist "$(OutDir)Fonts\" mklink /j "$(OutDir)Fonts\" "$(TheForgeArtDir)Fonts\"
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
+        if not exist "$(OutDir)GPUCfg\" mklink /j "$(OutDir)GPUCfg\" "$(TheForgeArtDir)GPUCfg\$(ProjectName)\"
+        
+        if not exist "$(OutDir)CompiledShaders\" mklink /j "$(OutDir)CompiledShaders\" "$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)\"
+        if not exist "$(OutDir)PipelineCaches\" mklink /j "$(OutDir)PipelineCaches\" "$(TheForgeArtDir)PipelineCaches\$(ProjectName)\$(Configuration)\"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -122,7 +117,7 @@
     </CustomBuildStep>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders/</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
       <Language>DIRECT3D12</Language>
     </FSLShader>
@@ -158,18 +153,13 @@
     <PostBuildEvent>
       <Command>
         %(Command)
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\Skybox_*.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\dds\circlepad.tex" "$(OutDir)Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
+        if not exist "$(OutDir)Textures\" mklink /j "$(OutDir)Textures\" "$(TheForgeArtDir)Textures\dds\" 
+        if not exist "$(OutDir)Fonts\" mklink /j "$(OutDir)Fonts\" "$(TheForgeArtDir)Fonts\"
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
+        if not exist "$(OutDir)GPUCfg\" mklink /j "$(OutDir)GPUCfg\" "$(TheForgeArtDir)GPUCfg\$(ProjectName)\"
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-
-        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
-
-        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+        if not exist "$(OutDir)CompiledShaders\" mklink /j "$(OutDir)CompiledShaders\" "$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)\"
+        if not exist "$(OutDir)PipelineCaches\" mklink /j "$(OutDir)PipelineCaches\" "$(TheForgeArtDir)PipelineCaches\$(ProjectName)\$(Configuration)\"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -187,7 +177,7 @@
     </CustomBuildStep>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
       <Language>DIRECT3D12</Language>
     </FSLShader>

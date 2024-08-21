@@ -105,20 +105,20 @@
         %(Command)
         set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "%ASSETS%Meshes\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\ktx\*.tex" "%ASSETS%Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.txt" "%ASSETS%"
-        xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "%ASSETS%Fonts\"
-        xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "%ASSETS%Scripts\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
+        xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\Scripts\*.lua" "%ASSETS%Scripts\"
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
 
         if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
-        xcopy /Y /S /D "$(ProjectDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"
-        xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "%ASSETS%GPUCfg\gpu.data*"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\GPUCfg\$(ProjectName)\*" "%ASSETS%GPUCfg\"
+        xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "%ASSETS%gpu.data*"
       </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -151,20 +151,20 @@
         %(Command)
         set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Meshes\*" "%ASSETS%Meshes\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\SanMiguel_3\Textures\ktx\*.tex" "%ASSETS%Textures\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\cameraPath.txt" "%ASSETS%"
-        xcopy /Y /S /D "$(ProjectDir)..\Resources\Fonts\*" "%ASSETS%Fonts\"
-        xcopy /Y /S /D "$(ProjectDir)..\Resources\Scripts\*.lua" "%ASSETS%Scripts\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
+        xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\Scripts\*.lua" "%ASSETS%Scripts\"
 
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
 
         if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
-        xcopy /Y /S /D "$(ProjectDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"
-        xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "%ASSETS%GPUCfg\gpu.data*"
+        xcopy /Y /S /D "$(TheForgeRoot)\Art\GPUCfg\$(ProjectName)\*" "%ASSETS%GPUCfg\"
+        xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "%ASSETS%gpu.data*"
       </Command>
     </PostBuildEvent>
     <Manifest>

@@ -460,7 +460,7 @@ public:
 
         // Setup scripts
         LuaScriptDesc scriptDesc = {};
-        scriptDesc.pScriptFileName = "Test_AllSets.lua";
+        scriptDesc.pScriptFileName = "39_ParticleSystem/Test_AllSets.lua";
         scriptDesc.pWaitCondition = &gParticlesLoaded;
         luaDefineScripts(&scriptDesc, 1);
 
@@ -581,10 +581,10 @@ public:
         // Particle textures
         TextureLoadDesc particleTexLoad = {};
         particleTexLoad.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-        particleTexLoad.pFileName = "FireflyTmp.tex";
+        particleTexLoad.pFileName = "Particles/FireflyTmp.tex";
         particleTexLoad.ppTexture = &ppParticleTextures[0];
         addResource(&particleTexLoad, NULL);
-        particleTexLoad.pFileName = "smoke_01.tex";
+        particleTexLoad.pFileName = "Particles/smoke_01.tex";
         particleTexLoad.ppTexture = &ppParticleTextures[MAX_PARTICLE_SET_COUNT - 3];
         addResource(&particleTexLoad, NULL);
         waitForAllResourceLoads();
@@ -954,7 +954,7 @@ public:
         gFirefliesElevationT = 0.5;
 
         LuaScriptDesc runDesc = {};
-        runDesc.pScriptFileName = "Test_AllSets.lua";
+        runDesc.pScriptFileName = "39_ParticleSystem/Test_AllSets.lua";
         runDesc.pWaitCondition = &gParticlesLoaded;
         luaQueueScriptToRun(&runDesc);
 

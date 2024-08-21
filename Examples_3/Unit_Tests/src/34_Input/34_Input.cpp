@@ -563,6 +563,7 @@ public:
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_DEBUG, "Debug");
+        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "");
 
         // window and renderer setup
         RendererDesc settings;
@@ -594,11 +595,11 @@ public:
         initResourceLoaderInterface(pRenderer);
 
         TextureLoadDesc textureDesc = {};
-        textureDesc.pFileName = "controller.tex";
+        textureDesc.pFileName = "input/controller.tex";
         textureDesc.ppTexture = &pGamepad;
         addResource(&textureDesc, NULL);
 
-        textureDesc.pFileName = "keyboard+mouse.tex";
+        textureDesc.pFileName = "input/keyboard+mouse.tex";
         textureDesc.ppTexture = &pKeyboardMouse;
         addResource(&textureDesc, NULL);
 

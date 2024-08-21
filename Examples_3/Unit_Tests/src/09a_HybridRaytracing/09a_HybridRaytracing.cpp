@@ -102,8 +102,8 @@ int32_t gShadowModeToggles = 0;
 
 const char* gTestScripts[] = {
     // Test_GPUSoftwareRaytracing.lua is in the end so that Test_Default outputs identical screenshots for all APIs.
-    "Test_GPUHardwareRaytracing.lua",
-    "Test_GPUSoftwareRaytracing.lua",
+    "09a_HybridRaytracing/Test_GPUHardwareRaytracing.lua",
+    "09a_HybridRaytracing/Test_GPUSoftwareRaytracing.lua",
 };
 
 uint32_t gCurrentScriptIndex = 0;
@@ -704,6 +704,7 @@ public:
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_DEBUG, "Debug");
+        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "");
 
         INIT_STRUCT(gGpuSettings);
 

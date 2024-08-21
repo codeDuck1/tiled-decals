@@ -262,7 +262,7 @@ UIComponent* pGUIWindow = nullptr;
 
 uint32_t gFontID = 0;
 
-const char* gTestScripts[] = { "Test_HotReload.lua" };
+const char* gTestScripts[] = { "19_CodeHotReload/Test_HotReload.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 void        RunScript(void* pUserData)
 {
@@ -476,6 +476,7 @@ public:
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_DEBUG, "Debug");
+        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "");
 
         RendererDesc settings;
         memset(&settings, 0, sizeof(settings));

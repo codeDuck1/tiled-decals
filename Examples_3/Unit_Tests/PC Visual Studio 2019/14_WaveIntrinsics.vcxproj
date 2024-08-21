@@ -22,15 +22,15 @@
     <FSLShader Include="..\src\14_WaveIntrinsics\Shaders\FSL\wave.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_Normal.lua" />
-    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_QuadReadAcross.lua" />
-    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveBallot.lua" />
-    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveSum.lua" />
-    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveGetLaneIndex.lua" />
-    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveGetMaxActiveIndex.lua" />
-    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveIsFirstLane.lua" />
-    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WavePrefixSum.lua" />
-    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveReadLaneFirst.lua" />
+    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_Normal.lua" />
+    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_QuadReadAcross.lua" />
+    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveActiveBallot.lua" />
+    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveActiveSum.lua" />
+    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveGetLaneIndex.lua" />
+    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveGetMaxActiveIndex.lua" />
+    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveIsFirstLane.lua" />
+    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WavePrefixSum.lua" />
+    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveReadLaneFirst.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{A0DFEBA1-D274-4421-AE87-ABB303CD2516}</ProjectGuid>
@@ -98,17 +98,12 @@
     <PostBuildEvent>
       <Command>
         %(Command)
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
+        if not exist "$(OutDir)Fonts\" mklink /j "$(OutDir)Fonts\" "$(TheForgeArtDir)Fonts\"
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
+        if not exist "$(OutDir)GPUCfg\" mklink /j "$(OutDir)GPUCfg\" "$(TheForgeArtDir)GPUCfg\$(ProjectName)\"
 
-        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-
-        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
-
-        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+        if not exist "$(OutDir)CompiledShaders\" mklink /j "$(OutDir)CompiledShaders\" "$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)\"
+        if not exist "$(OutDir)PipelineCaches\" mklink /j "$(OutDir)PipelineCaches\" "$(TheForgeArtDir)PipelineCaches\$(ProjectName)\$(Configuration)\"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -126,7 +121,7 @@
     </CustomBuildStep>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
       <Language>DIRECT3D12</Language>
     </FSLShader>
@@ -162,17 +157,12 @@
     <PostBuildEvent>
       <Command>
         %(Command)
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.ttf" "$(OutDir)Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Fonts\*.otf" "$(OutDir)Fonts\"
+        if not exist "$(OutDir)Fonts\" mklink /j "$(OutDir)Fonts\" "$(TheForgeArtDir)Fonts\"
+        if not exist "$(OutDir)Scripts\" mklink /j "$(OutDir)Scripts\" "$(TheForgeArtDir)Scripts\"
+        if not exist "$(OutDir)GPUCfg\" mklink /j "$(OutDir)GPUCfg\" "$(TheForgeArtDir)GPUCfg\$(ProjectName)\"
 
-        xcopy /Y /S /D "$(ProjectDir)..\src\$(ProjectName)\Scripts\*.lua" "$(OutDir)Scripts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Art\UnitTestResources\Scripts\*.lua" "$(OutDir)Scripts\"
-
-        xcopy /Y /S /D /E "$(OutDir)..\OS\Shaders" "$(OutDir)Shaders"
-        xcopy /Y /S /D /E "$(OutDir)..\OS\CompiledShaders" "$(OutDir)CompiledShaders"
-
-        xcopy "$(TheForgeRoot)Common_3\OS\Windows\pc_gpu.data" "$(OutDir)GPUCfg\gpu.data*" /Y /D
-        xcopy "$(TheForgeRoot)Examples_3\Unit_Tests\src\$(ProjectName)\GPUCfg\gpu.cfg" "$(OutDir)GPUCfg\gpu.cfg*" /Y /D
+        if not exist "$(OutDir)CompiledShaders\" mklink /j "$(OutDir)CompiledShaders\" "$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)\"
+        if not exist "$(OutDir)PipelineCaches\" mklink /j "$(OutDir)PipelineCaches\" "$(TheForgeArtDir)PipelineCaches\$(ProjectName)\$(Configuration)\"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -190,7 +180,7 @@
     </CustomBuildStep>
     <FSLShader>
       <OutDir>$(OutDir)/Shaders</OutDir>
-      <BinaryOutDir>$(OutDir)/CompiledShaders</BinaryOutDir>
+      <BinaryOutDir>$(TheForgeArtDir)CompiledShaders\$(ProjectName)\$(Configuration)</BinaryOutDir>
       <Compile>true</Compile>
       <Language>DIRECT3D12</Language>
     </FSLShader>

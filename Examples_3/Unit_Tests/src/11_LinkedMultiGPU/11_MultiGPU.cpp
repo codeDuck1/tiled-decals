@@ -146,7 +146,7 @@ bool             gMultiGPURestart = false;
 bool             gMultiGpuAvailable = false;
 float*           pSpherePoints;
 
-const char* gTestScripts[] = { "Test0.lua" };
+const char* gTestScripts[] = { "11_LinkedMultiGPU/Test0.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 
 void RunScript(void* pUserData)
@@ -183,6 +183,7 @@ public:
         fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_SCRIPTS, "Scripts");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_SCREENSHOTS, "Screenshots");
         fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_DEBUG, "Debug");
+        fsSetPathForResourceDir(pSystemFileIO, RM_CONTENT, RD_OTHER_FILES, "");
 
         gClearColor.r = 0.0f;
         gClearColor.g = 0.0f;
