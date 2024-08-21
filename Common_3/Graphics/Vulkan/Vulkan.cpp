@@ -642,6 +642,8 @@ struct DeviceMemoryStats
     tfrg_atomic64_t     mMemoryAllocsPerObject[VK_TRACKED_OBJECT_TYPE_COUNT] = {};
     // Amount of memory per object id (stb hashmap, must be freed on exit)
     VkObjectMemoryNode* mMemoryMap = NULL;
+    // Mutex for memorymap
+    Mutex               mMemoryMapMutex = {};
 };
 
 static DeviceMemoryStats gDeviceMemStats = {};
@@ -673,6 +675,7 @@ static void MemoryReportCallback(const VkDeviceMemoryReportCallbackDataEXT* pCal
     }
 
     const VkTrackedObjectType objType = GetTrackedObjectType(pCallbackData->objectType);
+    MutexLock                 lock(gDeviceMemStats.mMemoryMapMutex);
     int                       currObjIndex = (int)hmgeti(gDeviceMemStats.mMemoryMap, pCallbackData->memoryObjectId);
 
     if (pCallbackData->type == VK_DEVICE_MEMORY_REPORT_EVENT_TYPE_ALLOCATE_EXT)
@@ -4037,6 +4040,10 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
     const char** instanceLayers = (const char**)alloca((2 + pDesc->mVk.mInstanceLayerCount) * sizeof(char*));
     uint32_t instanceLayerCount = 0;
 
+#if defined(GFX_DEVICE_MEMORY_TRACKING)
+    initMutex(&gDeviceMemStats.mMemoryMapMutex);
+#endif
+
 #if defined(ENABLE_GRAPHICS_DEBUG)
     // this turns on all validation layers
     instanceLayers[instanceLayerCount++] = "VK_LAYER_KHRONOS_validation";
@@ -4142,6 +4149,7 @@ void exitRendererContext(RendererContext* pContext)
 #endif
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
     hmfree(gDeviceMemStats.mMemoryMap);
+    destroyMutex(&gDeviceMemStats.mMemoryMapMutex);
     gDeviceMemStats = {};
 #endif
 
