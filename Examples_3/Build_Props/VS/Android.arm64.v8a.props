@@ -97,10 +97,10 @@
   </ItemDefinitionGroup>
 
   <ImportGroup Condition="'$(UseQuest)' == ''" Label="PropertySheets">
-    <Import Project="./TFAndroidCommon.targets"/>
+    <Import Project="./TF_Shared.Android.targets"/>
   </ImportGroup>
   <ImportGroup Condition="'$(UseQuest)' != ''" Label="PropertySheets">
-    <Import Project="./TFQuestCommon.targets"/>
+    <Import Project="./TF_Shared.Quest.targets"/>
   </ImportGroup>
 
 </Project>
