@@ -2,7 +2,7 @@
 <Workspace
    version = "1.0">
    <FileRef
-      location = "group:../../../Common_3/IDE/XCode Build Configs">
+      location = "group:../../../Examples_3/Build_Props/XCode">
    </FileRef>
    <Group
       location = "container:"
