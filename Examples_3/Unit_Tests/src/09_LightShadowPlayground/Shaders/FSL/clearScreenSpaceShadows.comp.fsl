@@ -33,7 +33,9 @@ void CS_MAIN( SV_DispatchThreadID(uint3) dispatchID)
 		Write2D(OutputTexture, dispatchID.xy, SHADOW_MAX_VALUE);
 	#else
 		uint index = dispatchID.x + uint(SSSUniform.mScreenSize.x) * dispatchID.y;
-		OutputTexture[index] = SHADOW_MAX_VALUE;
+		if (index < SSSUniform.mScreenSize.x * SSSUniform.mScreenSize.y) {
+			OutputTexture[index] = SHADOW_MAX_VALUE;
+		}
 	#endif
 	RETURN();
 }
