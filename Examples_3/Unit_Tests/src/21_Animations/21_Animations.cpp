@@ -1015,11 +1015,19 @@ void ResetAnimations()
     gUIData.mNeckCrackClip.mLoop = true;
 }
 
+void ResetInverseKinematics()
+{
+    gUIData.mIKParams.mTwoBoneIK = false;
+    gUIData.mIKParams.mAim = false;
+    gUIData.mIKParams.mTwoBoneIK = 0.0f;
+}
+
 void RunAnimation(void* pUserData)
 {
     UNREF_PARAM(pUserData);
     // this resets all values to the defaults
     ResetAnimations();
+    ResetInverseKinematics();
 
     for (size_t i = 0; i < ANIMATIONCOUNT; i++)
     {
@@ -2395,6 +2403,7 @@ public:
         tf_free(pBonePoints);
         tf_free(pCuboidPoints);
         initScreenshotInterface(pRenderer, pGraphicsQueue);
+
         return true;
     }
 
