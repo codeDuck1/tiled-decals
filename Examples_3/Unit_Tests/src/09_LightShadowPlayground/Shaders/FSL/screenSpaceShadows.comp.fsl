@@ -237,6 +237,9 @@ void CS_MAIN( SV_DispatchThreadID(uint3) dispatchID, SV_GroupThreadID(uint3) thr
 		result = frac(groupID.x / float(WAVE_SIZE));
 			
 	uint mappedResult = uint(round(saturate(result) * SHADOW_MAX_VALUE));
+	if (write_xy.x >= SSSUniform.mScreenSize.x || write_xy.y >= SSSUniform.mScreenSize.y) {
+		RETURN();
+	}
 
 	#if TEXTURE_ATOMIC_SUPPORTED
 		uint2 write_coord = write_xy;
