@@ -75,6 +75,12 @@ WavefrontExtents ComputeWavefrontExtents(int3 inGroupID, int inGroupThreadID)
 }
 
 GroupShared(float, DepthData[READ_COUNT * WAVE_SIZE]);
+GroupShared(bool,  LdsEarlyOut);
+
+bool EarlyOut(float depth)
+{
+	return depth >= 1.0f || depth <= 0.0f;
+}
 
 NUM_THREADS(WAVE_SIZE, 1, 1)
 void CS_MAIN( SV_DispatchThreadID(uint3) dispatchID, SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupID )
@@ -148,6 +154,23 @@ void CS_MAIN( SV_DispatchThreadID(uint3) dispatchID, SV_GroupThreadID(uint3) thr
 		sample_distance[i] = pixel_distance + (WAVE_SIZE * i) * direction;
 		pixel_xy += xy_delta * direction;
 	}
+
+	#if (WAVE_SUPPORTED_FLAGS & WAVE_ARITHMETIC)
+	skip_pixel = EarlyOut(sampling_depth[0]);
+	bool early_out = WaveActiveMax(skip_pixel ? -1 : 0) == -1;
+	if (WaveGetLaneCount() == WAVE_SIZE && early_out)
+	{
+		return;
+	}
+	else
+	{
+		LdsEarlyOut = true;
+		GroupMemoryBarrier();
+		if (!early_out) LdsEarlyOut = false;
+		GroupMemoryBarrier();
+		if (LdsEarlyOut) return;
+	}
+	#endif
 
 	float LightZ = SSSUniform.mLightCoordinate.z;
 

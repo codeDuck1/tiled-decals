@@ -554,6 +554,8 @@ bool any(float3 x) { return any(x!= 0.0f); }
     #define WaveGetLaneIndex() simd_lane_id
     #define WaveIsFirstLane simd_is_first
     #define WaveGetMaxActiveIndex() simd_max(WaveGetLaneIndex())
+    #define WaveActiveMax(X) simd_max(X)
+    #define WaveGetLaneCount() simdgroup_size
     #define countbits popcount
     #define CountBallot _popcount_u4
     inline ballot_t WaveActiveBallot(bool expr)

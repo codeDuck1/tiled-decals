@@ -591,11 +591,10 @@ typedef struct SSSInputConstants
     float4   mScreenSize = float4(0.0f);
     float    mSurfaceThickness = 0.01f;
     float    mBilinearThreshold = 0.035f;
-    float    mShadowContrast = 1.0f;
+    float    mShadowContrast = 0.7f;
     uint32_t mIgnoreEdgePixels = 0;
     uint32_t mBilinearSamplingOffsetMode = 0;
     uint32_t mDebugOutputMode = 0;
-    uint32_t mWaveLaneCount = 0;
 } SSSInputConstants;
 
 struct MSMInputConstants
@@ -8569,8 +8568,14 @@ public:
             "resolve_SAMPLE_COUNT_4.frag",
         };
 
-        const char* ScreenSpaceShadows[] = { "screenSpaceShadows_SAMPLE_COUNT_1.comp", "screenSpaceShadows_SAMPLE_COUNT_2.comp",
-                                             "screenSpaceShadows_SAMPLE_COUNT_4.comp" };
+        WaveOpsSupportFlags waveFlags = pRenderer->pGpu->mSettings.mWaveOpsSupportFlags;
+
+        const char* ScreenSpaceShadowsShaders[] = { "screenSpaceShadows_SAMPLE_COUNT_1.comp", "screenSpaceShadows_SAMPLE_COUNT_2.comp",
+                                                    "screenSpaceShadows_SAMPLE_COUNT_4.comp" };
+
+        const char* ScreenSpaceShadowsShadersWaveSupport[] = { "screenSpaceShadows_wave_SAMPLE_COUNT_1.comp",
+                                                               "screenSpaceShadows_wave_SAMPLE_COUNT_2.comp",
+                                                               "screenSpaceShadows_wave_SAMPLE_COUNT_4.comp" };
 
         for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
         {
@@ -8600,7 +8605,14 @@ public:
             addShader(pRenderer, &resolvePass, &pShaderResolve[i]);
 
             ShaderLoadDesc screenSpaceShadowsShaderDesc = {};
-            screenSpaceShadowsShaderDesc.mComp.pFileName = ScreenSpaceShadows[i];
+            if ((waveFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT))
+            {
+                screenSpaceShadowsShaderDesc.mComp.pFileName = ScreenSpaceShadowsShadersWaveSupport[i];
+            }
+            else
+            {
+                screenSpaceShadowsShaderDesc.mComp.pFileName = ScreenSpaceShadowsShaders[i];
+            }
             addShader(pRenderer, &screenSpaceShadowsShaderDesc, &pShaderSSS[i]);
         }
 
