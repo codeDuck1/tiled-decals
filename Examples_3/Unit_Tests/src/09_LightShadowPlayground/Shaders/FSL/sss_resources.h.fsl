@@ -57,7 +57,6 @@ STRUCT(SSSUniformData)
 	DATA(uint, mIgnoreEdgePixels, None);
 	DATA(uint, mBilinearSamplingOffsetMode, None);
 	DATA(uint, mDebugOutput, None);
-	DATA(uint, mWaveLaneCount, None);
 };
 RES(CBUFFER(SSSUniformData), SSSUniform, UPDATE_FREQ_NONE, b1, binding = 1);
 

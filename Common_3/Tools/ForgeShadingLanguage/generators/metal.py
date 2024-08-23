@@ -563,6 +563,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 
             if shader.waveops_flags != WaveopsFlags.WAVE_OPS_NONE:
                 shader_src += [prefix, 'uint simd_lane_id [[thread_index_in_simdgroup]]\n']
+                shader_src += [prefix, 'uint simdgroup_size [[threads_per_simdgroup]]\n']
                 prefix = '\t,'
 
             for arg in mainArgs:

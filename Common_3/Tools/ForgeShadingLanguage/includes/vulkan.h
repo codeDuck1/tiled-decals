@@ -769,6 +769,7 @@ bool any(vec3 x) { return any(notEqual(x, vec3(0))); }
 
 #ifdef WAVE_OPS_BASIC_BIT
     #extension GL_KHR_shader_subgroup_basic: enable
+    #define WaveGetLaneCount() gl_SubgroupSize
 #endif
 
 #ifdef TARGET_SWITCH
