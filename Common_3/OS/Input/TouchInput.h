@@ -143,7 +143,7 @@ void InputGetVirtualJoystickData(bool* outActive, bool* outPressed, float* outRa
     }
     if (outDeadzone)
     {
-        *outRadius = gVirtualJoystickLeft.mDeadZone;
+        *outDeadzone = gVirtualJoystickLeft.mDeadZone;
     }
     if (outStartPos)
     {
