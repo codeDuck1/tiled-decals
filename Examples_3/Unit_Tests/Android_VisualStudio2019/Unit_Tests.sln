@@ -63,6 +63,9 @@ EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "21_Animations", "21_Animations\21_Animations.vcxproj", "{6E2B646A-E729-4D76-94EF-05FDA972ACBE}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "34_Input", "34_Input\34_Input.vcxproj", "{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352}"
+	ProjectSection(ProjectDependencies) = postProject
+		{3062376A-EA3D-4573-9A3F-CEFDBE63C3AA} = {3062376A-EA3D-4573-9A3F-CEFDBE63C3AA}
+	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "15a_VisibilityBufferOIT", "15a_VisibilityBufferOIT\15a_VisibilityBufferOIT.vcxproj", "{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}"
 EndProject

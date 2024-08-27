@@ -94,7 +94,10 @@ extern bool  windowReady;
 extern bool  isActive;
 extern bool  isLoaded;
 
-static bool gBackKeyPressed = false;
+JNIEnv* pMainJavaEnv = {};
+
+static jobject gActivity = {};
+static bool    gBackKeyPressed = false;
 
 //------------------------------------------------------------------------
 // STATIC HELPER FUNCTIONS
@@ -107,6 +110,7 @@ extern "C"
 {
     JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeThermalEvent)(JNIEnv* env, jobject obj, jint status);
     JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeOnAlertClosed)(JNIEnv* env, jobject obj);
+    JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, initializeJni)(JNIEnv* env, jobject obj);
 }
 
 void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeThermalEvent)(JNIEnv* env, jobject obj, jint status)
@@ -125,6 +129,18 @@ void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeOnAlertClosed
         gErrorMessagePopupCallback();
     }
 }
+
+void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, initializeJni)(JNIEnv* env, jobject obj)
+{
+    JavaVM* vm = nullptr;
+    if (env->GetJavaVM(&vm) == 0)
+    {
+        // Cache the MainActivity
+        gActivity = obj;
+    }
+}
+
+jobject AndroidGetActivity() { return gActivity; }
 
 // this callback is called only for states other then MEMORYADVICE_STATE_OK.
 void memoryStateWatcherCallback(MemoryAdvice_MemoryState state, void* userData)
@@ -284,12 +300,12 @@ bool initBaseSubsystems(IApp* app)
     extern bool platformInitUserInterface();
     extern void platformInitLuaScriptingSystem();
     extern void platformInitWindowSystem(WindowDesc*);
-    extern void platformInitInput();
+    extern void platformInitInput(JNIEnv*, jobject);
 
     platformInitWindowSystem(gWindowDesc);
     pApp->pWindow = gWindowDesc;
 
-    platformInitInput();
+    platformInitInput(pMainJavaEnv, gWindowDesc->handle.activity->clazz);
 
 #ifdef ENABLE_FORGE_FONTS
     if (!platformInitFontSystem())
@@ -326,9 +342,9 @@ static void updateBaseSubsystems(android_app* app, float deltaTime, bool appDraw
     extern void platformUpdateLuaScriptingSystem(bool appDrawn);
     extern void platformUpdateUserInterface(float deltaTime);
     extern void platformUpdateWindowSystem();
-    extern void platformUpdateInput(struct android_app*, uint32_t width, uint32_t height, float dt);
+    extern void platformUpdateInput(struct android_app*, JNIEnv*, uint32_t width, uint32_t height, float dt);
 
-    platformUpdateInput(app, pApp->mSettings.mWidth, pApp->mSettings.mHeight, deltaTime);
+    platformUpdateInput(app, pMainJavaEnv, pApp->mSettings.mWidth, pApp->mSettings.mHeight, deltaTime);
 
     platformUpdateWindowSystem();
 
@@ -348,9 +364,9 @@ void exitBaseSubsystems()
     extern void platformExitUserInterface();
     extern void platformExitLuaScriptingSystem();
     extern void platformExitWindowSystem();
-    extern void platformExitInput();
+    extern void platformExitInput(JNIEnv*);
 
-    platformExitInput();
+    platformExitInput(pMainJavaEnv);
 
     platformExitWindowSystem();
 
@@ -557,17 +573,20 @@ static void OnBackKeyPressed(android_app* app)
 
 static int32_t HandleInputEvent(struct android_app* app, AInputEvent* event)
 {
-    int32_t keyCode = AKeyEvent_getKeyCode(event);
-    int32_t action = AKeyEvent_getAction(event);
+    const int32_t keyCode = AKeyEvent_getKeyCode(event);
+    const int32_t action = AKeyEvent_getAction(event);
+
+    extern int32_t platformInputEvent(struct android_app*, AInputEvent*);
+    if (platformInputEvent(app, event))
+    {
+        return 1;
+    }
 
     if (AKEYCODE_BACK == keyCode && AKEY_EVENT_ACTION_UP == action)
     {
         gBackKeyPressed = true;
         return 0;
     }
-
-    extern void platformInputEvent(struct android_app*, AInputEvent*);
-    platformInputEvent(app, event);
 
     return 0;
 }
@@ -607,8 +626,7 @@ int AndroidMain(void* param, IApp* app)
     LOGF(LogLevel::eINFO, "Operating System: %s. Version: %s. Device Name: %s.", gOsInfo.osName,
          knownVersion ? gOsInfo.osVersion : "Unknown Version", knownModel ? gOsInfo.osDeviceName : "Unknown Model");
 
-    JNIEnv* pJavaEnv;
-    android_app->activity->vm->AttachCurrentThread(&pJavaEnv, NULL);
+    android_app->activity->vm->AttachCurrentThread(&pMainJavaEnv, NULL);
 
     // Set the callback to process system events
     gWindow.handle.type = WINDOW_HANDLE_TYPE_ANDROID;
@@ -621,7 +639,7 @@ int AndroidMain(void* param, IApp* app)
     pApp = app;
     pWindowAppRef = app;
 
-    MemoryAdvice_ErrorCode code = MemoryAdvice_init(pJavaEnv, gWindow.handle.activity->clazz);
+    MemoryAdvice_ErrorCode code = MemoryAdvice_init(pMainJavaEnv, gWindow.handle.activity->clazz);
     if (code == MEMORYADVICE_ERROR_OK)
     {
         code = MemoryAdvice_registerWatcher(1000.0f, memoryStateWatcherCallback, NULL);
@@ -638,16 +656,16 @@ int AndroidMain(void* param, IApp* app)
     uint32_t targetFrameCount = DEFAULT_AUTOMATION_FRAME_COUNT;
 #endif
 
-    initCpuInfo(&gCpu, pJavaEnv);
+    initCpuInfo(&gCpu, pMainJavaEnv);
 
     IApp::Settings* pSettings = &pApp->mSettings;
     HiresTimer      deltaTimer;
     initHiresTimer(&deltaTimer);
 
-    getDisplayMetrics(android_app, pJavaEnv);
+    getDisplayMetrics(android_app, pMainJavaEnv);
 
 #if defined(QUEST_VR)
-    initVrApi(android_app, pJavaEnv);
+    initVrApi(android_app, pMainJavaEnv);
     ASSERT(pQuest);
     pSettings->mWidth = pQuest->mEyeTextureWidth;
     pSettings->mHeight = pQuest->mEyeTextureHeight;
@@ -663,7 +681,7 @@ int AndroidMain(void* param, IApp* app)
     extern uint32_t gReloadServerRequestRecompileAfter;
     char            benchmarkOutput[1024] = { "\0" };
     bool            benchmarkArgs =
-        getBenchmarkArguments(android_app, pJavaEnv, frameCountArgs, gReloadServerRequestRecompileAfter, &benchmarkOutput[0]);
+        getBenchmarkArguments(android_app, pMainJavaEnv, frameCountArgs, gReloadServerRequestRecompileAfter, &benchmarkOutput[0]);
     if (benchmarkArgs)
     {
         pSettings->mBenchmarking = true;
@@ -708,7 +726,7 @@ int AndroidMain(void* param, IApp* app)
     }
 
     // Query supported refresh rates
-    queryAndSetRefreshRates(pJavaEnv, android_app);
+    queryAndSetRefreshRates(pMainJavaEnv, android_app);
 
     setupPlatformUI(pSettings->mWidth, pSettings->mHeight);
     pSettings->mInitialized = true;
@@ -921,7 +939,7 @@ int AndroidMain(void* param, IApp* app)
             gRefreshRateChanged = false;
 
             // Set fixed refresh rate..
-            setRefreshRate(pJavaEnv, android_app, gSupportedRefreshRates[gSelectedRefreshRateIndex]);
+            setRefreshRate(pMainJavaEnv, android_app, gSupportedRefreshRates[gSelectedRefreshRateIndex]);
         }
     }
 

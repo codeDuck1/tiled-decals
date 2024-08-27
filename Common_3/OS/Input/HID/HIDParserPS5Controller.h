@@ -599,7 +599,7 @@ static void HIDParsePS5BasicInputReport(Gamepad& gpad, const PS5ParsedInput& cur
     gpad.mButtons[GPAD_L3 - GPAD_BTN_FIRST] = (bool)(curr.buttons & PS5_L_STK);
     gpad.mButtons[GPAD_R3 - GPAD_BTN_FIRST] = (bool)(curr.buttons & PS5_R_STK);
     gpad.mButtons[GPAD_START - GPAD_BTN_FIRST] = (bool)(curr.buttons & PS5_MENU_);
-    gpad.mButtons[GPAD_BACK - GPAD_BTN_FIRST] = (bool)(curr.buttons & PS5_TCHBT);
+    gpad.mButtons[GPAD_BACK - GPAD_BTN_FIRST] = (bool)(curr.touch & PS5_TCHBT);
 
     // Left Joystick
     gpad.mAxis[GPAD_LX - GPAD_AXIS_FIRST] = curr.leftJoystick[PS5_JX] / PS5_SCALING;

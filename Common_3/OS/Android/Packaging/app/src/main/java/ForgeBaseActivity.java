@@ -126,6 +126,8 @@ public class ForgeBaseActivity extends NativeActivity
                 },
                 null);
         }
+
+        initializeJni();
     }
 
     protected void onResume()
@@ -218,4 +220,5 @@ public class ForgeBaseActivity extends NativeActivity
 
     // Native thermal event entry point defined in AndroidBase.cpp
     private static native void nativeThermalEvent(int nativeStatus);
+    private native void        initializeJni();
 }

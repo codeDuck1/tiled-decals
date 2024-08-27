@@ -53,6 +53,7 @@ struct DarwinGamepad
 
 static DarwinGamepad gDarwinGamepads[MAX_GAMEPADS] = {};
 static float         gRawMouseDelta[2] = {};
+static Mutex         gRumbleMutex = {};
 
 /************************************************************************/
 // Touch
@@ -61,10 +62,10 @@ static float         gRawMouseDelta[2] = {};
 #include "../Input/TouchInput.h"
 #endif
 /************************************************************************/
-// Gamepad vibration
+// Gamepad Rumble
 /************************************************************************/
 IOS14_API
-static bool VibrationSetupPlayer(DarwinGamepad& dgpad, uint32_t locality)
+static bool RumbleSetupPlayer(DarwinGamepad& dgpad, uint32_t locality)
 {
     if (dgpad.pPlayers[locality])
     {
@@ -97,7 +98,7 @@ static bool VibrationSetupPlayer(DarwinGamepad& dgpad, uint32_t locality)
 }
 
 IOS14_API
-static void VibrationAddDevice(DarwinGamepad& dgpad)
+static void RumbleAddDevice(DarwinGamepad& dgpad)
 {
     GCDeviceHaptics* haptics = dgpad.pController.haptics;
     if (!haptics)
@@ -126,15 +127,19 @@ static void VibrationAddDevice(DarwinGamepad& dgpad)
             }
 
             dgpad.pEngines[l] = engine;
-            VibrationSetupPlayer(dgpad, l);
+            RumbleSetupPlayer(dgpad, l);
 
             engine.stoppedHandler = ^(CHHapticEngineStoppedReason stoppedReason) {
+                acquireMutex(&gRumbleMutex);
                 dgpad.pEngines[l] = nil;
                 dgpad.pPlayers[l] = nil;
+                releaseMutex(&gRumbleMutex);
             };
             engine.resetHandler = ^{
+                acquireMutex(&gRumbleMutex);
                 dgpad.pPlayers[l] = nil;
                 [dgpad.pEngines[l] startAndReturnError:nil];
+                releaseMutex(&gRumbleMutex);
             };
 
             error = nil;
@@ -143,13 +148,15 @@ static void VibrationAddDevice(DarwinGamepad& dgpad)
 }
 
 IOS14_API
-static void VibrationRemoveDevice(DarwinGamepad& dgpad)
+static void RumbleRemoveDevice(DarwinGamepad& dgpad)
 {
     GCDeviceHaptics* haptics = dgpad.pController.haptics;
     if (!haptics)
     {
         return;
     }
+
+    acquireMutex(&gRumbleMutex);
 
     for (uint32_t l = 0; l < TF_ARRAY_COUNT(dgpad.pEngines); ++l)
     {
@@ -164,16 +171,18 @@ static void VibrationRemoveDevice(DarwinGamepad& dgpad)
             dgpad.pEngines[l] = nil;
         }
     }
+
+    releaseMutex(&gRumbleMutex);
 }
 
 IOS14_API
-static void VibrationWriteLocal(DarwinGamepad& dgpad, uint32_t locality, float intensity)
+static void RumbleWriteLocal(DarwinGamepad& dgpad, uint32_t locality, float intensity)
 {
     if (!dgpad.pEngines[locality])
     {
         return;
     }
-    if (!VibrationSetupPlayer(dgpad, locality))
+    if (!RumbleSetupPlayer(dgpad, locality))
     {
         return;
     }
@@ -205,7 +214,7 @@ static void VibrationWriteLocal(DarwinGamepad& dgpad, uint32_t locality, float i
 }
 
 IOS14_API
-static void VibrationWrite(DarwinGamepad& dgpad, Gamepad& gpad)
+static void RumbleWrite(DarwinGamepad& dgpad, Gamepad& gpad)
 {
     bool stopRumble = false;
     if (gpad.mRumbleHigh == 0.0f && gpad.mRumbleLow == 0.0f)
@@ -218,8 +227,8 @@ static void VibrationWrite(DarwinGamepad& dgpad, Gamepad& gpad)
         return;
     }
 
-    VibrationWriteLocal(dgpad, 0, gpad.mRumbleLow);
-    VibrationWriteLocal(dgpad, 1, gpad.mRumbleHigh);
+    RumbleWriteLocal(dgpad, 0, gpad.mRumbleLow);
+    RumbleWriteLocal(dgpad, 1, gpad.mRumbleHigh);
 
     gpad.mRumbleStopped = stopRumble;
 }
@@ -268,7 +277,7 @@ static void GamepadUpdateState(InputPortIndex index)
 
     if (IOS14_RUNTIME)
     {
-        VibrationWrite(dgpad, gpad);
+        RumbleWrite(dgpad, gpad);
 
         // Light bar
         if (dgpad.pController.light)
@@ -599,6 +608,8 @@ void platformInitInput(WindowDesc* winDesc)
 
     if (IOS14_RUNTIME)
     {
+        initMutex(&gRumbleMutex);
+
         // Mouse
         [[NSNotificationCenter defaultCenter]
             addObserverForName:GCMouseDidConnectNotification
@@ -659,21 +670,27 @@ void platformInitInput(WindowDesc* winDesc)
                             return;
                         }
 
+                        if (!controller.extendedGamepad)
+                        {
+                            return;
+                        }
+
+                        static char controllerNames[MAX_GAMEPADS][FS_MAX_PATH] = {};
+                        strncpy(controllerNames[portIndex], [controller.vendorName UTF8String], FS_MAX_PATH);
+
                         DarwinGamepad& dgpad = gDarwinGamepads[portIndex];
                         GamepadResetState(portIndex);
-                        if (controller.extendedGamepad)
+
+                        GCExtendedGamepad* ext = controller.extendedGamepad;
+                        gGamepads[portIndex].mActive = true;
+                        gGamepads[portIndex].pName = controllerNames[portIndex];
+                        dgpad.pController = controller;
+                        dgpad.pExtPad = ext;
+                        if (controller.light)
                         {
-                            GCExtendedGamepad* ext = controller.extendedGamepad;
-                            gGamepads[portIndex].mActive = true;
-                            dgpad.pController = controller;
-                            dgpad.pExtPad = ext;
-                            if (controller.light)
-                            {
-                                dgpad.mInitialLight = { controller.light.color.red, controller.light.color.green,
-                                                        controller.light.color.blue };
-                            }
-                            VibrationAddDevice(dgpad);
+                            dgpad.mInitialLight = { controller.light.color.red, controller.light.color.green, controller.light.color.blue };
                         }
+                        RumbleAddDevice(dgpad);
 
                         if (gGamepadAddedCb)
                         {
@@ -691,9 +708,10 @@ void platformInitInput(WindowDesc* winDesc)
                                                               if (dgpad.pController == note.object)
                                                               {
                                                                   portIndex = c;
-                                                                  VibrationRemoveDevice(dgpad);
+                                                                  RumbleRemoveDevice(dgpad);
                                                                   dgpad.pController = nil;
                                                                   dgpad.pExtPad = nil;
+                                                                  gGamepads[portIndex].pName = gGamepadDisconnectedName;
                                                                   GamepadResetState(portIndex);
                                                                   if (gGamepadRemovedCb)
                                                                   {
@@ -721,10 +739,12 @@ void platformExitInput()
         for (uint32_t c = 0; c < MAX_GAMEPADS; ++c)
         {
             DarwinGamepad& dgpad = gDarwinGamepads[c];
-            VibrationRemoveDevice(dgpad);
+            RumbleRemoveDevice(dgpad);
             dgpad.pController = nil;
             dgpad.pExtPad = nil;
         }
+
+        destroyMutex(&gRumbleMutex);
     }
 #if !defined(ENABLE_FORGE_TOUCH_INPUT)
     pMainView = nil;
