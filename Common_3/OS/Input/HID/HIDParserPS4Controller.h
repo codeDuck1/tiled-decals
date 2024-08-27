@@ -397,7 +397,7 @@ static void HIDParsePS4ControllerInputReport(PS4Controller* con, PS4CInputReport
     gpad.mButtons[GPAD_L3 - GPAD_BTN_FIRST] = (bool)(curr.buttons & PS4_L_STK);
     gpad.mButtons[GPAD_R3 - GPAD_BTN_FIRST] = (bool)(curr.buttons & PS4_R_STK);
     gpad.mButtons[GPAD_START - GPAD_BTN_FIRST] = (bool)(curr.buttons & PS4_MENU_);
-    gpad.mButtons[GPAD_BACK - GPAD_BTN_FIRST] = (bool)(curr.buttons & PS4_TCHBT);
+    gpad.mButtons[GPAD_BACK - GPAD_BTN_FIRST] = (bool)(curr.touch & PS4_TCHBT);
 
     // Left Joystick
     gpad.mAxis[GPAD_LX - GPAD_AXIS_FIRST] = curr.leftJoystick[PS4_JX] / PS4_SCALING;

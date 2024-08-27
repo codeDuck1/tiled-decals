@@ -91,6 +91,7 @@
       <AdditionalDependencies>
         $(TheForgeRoot)Data\Libraries\agdk\libs\arm64-v8a_cpp_static_Release\libmemory_advice_static.a;
         $(TheForgeRoot)Data\Libraries\agdk\libs\arm64-v8a_cpp_static_Release\libswappy_static.a;
+        $(TheForgeRoot)Data\Libraries\agdk\libs\arm64-v8a_cpp_static_Release\libpaddleboat_static.a;
         %(AdditionalDependencies)
       </AdditionalDependencies>
     </Link>

@@ -551,10 +551,10 @@ static void HandleParsedInput(SwitchController* con, InputPortIndex portIndex, S
     gpad.mButtons[GPAD_Y - GPAD_BTN_FIRST] = (bool)(curr.buttons & SW_X_____);
     gpad.mButtons[GPAD_L1 - GPAD_BTN_FIRST] = (bool)(curr.buttons & SW_L_SHLD);
     gpad.mButtons[GPAD_R1 - GPAD_BTN_FIRST] = (bool)(curr.buttons & SW_R_SHLD);
-    gpad.mButtons[GPAD_L3 - GPAD_BTN_FIRST] = (bool)(curr.buttons & SW_L_STCK);
-    gpad.mButtons[GPAD_R3 - GPAD_BTN_FIRST] = (bool)(curr.buttons & SW_R_STCK);
+    gpad.mButtons[GPAD_L3 - GPAD_BTN_FIRST] = (bool)(curr.lowFreqButtons & SW_L_STCK);
+    gpad.mButtons[GPAD_R3 - GPAD_BTN_FIRST] = (bool)(curr.lowFreqButtons & SW_R_STCK);
     gpad.mButtons[GPAD_START - GPAD_BTN_FIRST] = (bool)(curr.lowFreqButtons & SW_PLUS__);
-    gpad.mButtons[GPAD_BACK - GPAD_BTN_FIRST] = (bool)(curr.lowFreqButtons & SW_PLUS__);
+    gpad.mButtons[GPAD_BACK - GPAD_BTN_FIRST] = (bool)(curr.lowFreqButtons & SW_MINUS_);
 
     // Left Joystick
     gpad.mAxis[GPAD_LX - GPAD_AXIS_FIRST] = curr.leftJoystick[SW_JX] / SW_SCALING;

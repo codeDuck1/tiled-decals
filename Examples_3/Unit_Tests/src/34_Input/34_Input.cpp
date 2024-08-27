@@ -200,7 +200,7 @@ action(GPAD_L2)                  \
 action(GPAD_R2)
 // clang-format on
 
-#define VAR_ACTION(x) InputEnum x = {};
+#define VAR_ACTION(x) static InputEnum x = {};
 
 DECL_INPUTS(VAR_ACTION)
 
@@ -328,7 +328,7 @@ bool InputChecker()
         SET_BUTTON_BIT(gConstantData.buttonSet0, inputGetValue(gGamepadIndex, GPAD_L3), CONTROLLER_L3_BIT);
         SET_BUTTON_BIT(gConstantData.buttonSet0, inputGetValue(gGamepadIndex, GPAD_R3), CONTROLLER_R3_BIT);
         SET_BUTTON_BIT(gConstantData.buttonSet0, inputGetValue(gGamepadIndex, GPAD_START), CONTROLLER_START_BIT);
-        SET_BUTTON_BIT(gConstantData.buttonSet0, inputGetValue(gGamepadIndex, GPAD_BACK), CONTROLLER_HOME_BIT);
+        SET_BUTTON_BIT(gConstantData.buttonSet0, inputGetValue(gGamepadIndex, GPAD_BACK), CONTROLLER_SELECT_BIT);
         break;
     }
     case INPUT_DEVICE_KBM:
