@@ -51,6 +51,7 @@
 
   <PropertyGroup Condition="'$(ConfigurationType)' == 'Application'">
     <IntDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\Intermediate\</IntDir>
+    <AndroidBuildIntDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\AndroidBuild\intermediates\</AndroidBuildIntDir>
     <OutDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\libs\$(PlatformTarget)\</OutDir>
     <TargetName>libForgeGame</TargetName>
   </PropertyGroup>
