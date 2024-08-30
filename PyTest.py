@@ -226,7 +226,7 @@ class Platform(Enum):
         elif self == Platform.Quest:
             return 'Quest_VisualStudio2019'
         elif self == Platform.Linux:
-            return 'UbuntuCodelite'
+            return 'SteamOS_CodeLite'
         elif self == Platform.MacOS or self == Platform.IOS:
             return 'macOS Xcode'
         else:

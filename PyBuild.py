@@ -1728,7 +1728,7 @@ def BuildLinuxProjects(args):
 		rootPath = os.sep.join(projectPath.split(os.sep)[0:-1])
 		#save current work dir
 		currDir = os.getcwd()
-		buildSettings = currDir + "/Examples_3/Unit_Tests/UbuntuCodelite/build_settings.xml"
+		buildSettings = currDir + "/Examples_3/Unit_Tests/SteamOS_CodeLite/build_settings.xml"
 		#change dir to workspace location
 		os.chdir(rootPath)
 		configurations = ["Debug", "Release"]
