@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<CodeLite_Project Name="Visibility_Buffer2" InternalType="Console" Version="11000">
+<CodeLite_Project Name="Visibility_Buffer" InternalType="Console" Version="11000">
   <Plugins>
     <Plugin Name="qmake">
       <![CDATA[00020001N0005Debug0000000000000001N0007Release000000000000]]>
@@ -24,6 +24,7 @@
     <File Name="../../src/Shaders/FSL/godray.frag.fsl"/>
     <File Name="../../src/Shaders/FSL/HDAO.frag.fsl"/>
     <File Name="../../src/Shaders/FSL/HDAO.vert.fsl"/>
+    <File Name="../../src/Shaders/FSL/icb.comp.fsl" ExcludeProjConfig="Debug"/>
     <File Name="../../src/Shaders/FSL/light_cull_resources.h"/>
     <File Name="../../src/Shaders/FSL/resolve.frag.fsl"/>
     <File Name="../../src/Shaders/FSL/resolve.vert.fsl"/>
@@ -67,9 +68,9 @@
         <IncludePath Value="."/>
       </Compiler>
       <Linker Options="-ludev;-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
-        <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/UbuntuCodelite/OSBase/Debug/"/>
-        <LibraryPath Value="$(ProjectPath)/../Renderer/Debug/"/>
-        <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/UbuntuCodelite/SpirVTools/Debug/"/>
+        <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/SteamOS_CodeLite/OSBase/Debug/"/>
+        <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/SteamOS_CodeLite/Renderer/Debug/"/>
+        <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/SteamOS_CodeLite/SpirVTools/Debug/"/>
         <Library Value="libRenderer.a"/>
         <Library Value="libOS.a"/>
         <Library Value="libX11.a"/>
@@ -90,8 +91,8 @@
       <PreBuild/>
       <PostBuild>
         <Command Enabled="no"># Src</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/UbuntuCodelite/OSBase/$(ConfigurationName)/Shaders/ $(ProjectPath)/$(ConfigurationName)/Shaders/</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/UbuntuCodelite/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/Shaders/ $(ProjectPath)/$(ConfigurationName)/Shaders/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
         
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/GPUCfg/$(ProjectName)/ $(ProjectPath)/$(ConfigurationName)/GPUCfg/</Command>
         <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Common_3/OS/Linux/steamdeck_gpu.data $(ProjectPath)/$(ConfigurationName)/gpu.data</Command>
@@ -107,7 +108,7 @@
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
         <Command Enabled="no"># Scripts</Command>
         <Command Enabled="yes">rsync -u -r --exclude='*/' $(WorkspacePath)/../../../Art/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
-        
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Scripts/$(ProjectName)/ $(ProjectPath)/$(ConfigurationName)/Scripts/$(ProjectName)/</Command>
         <Command Enabled="no"># Misc</Command>
         <Command Enabled="yes">rsync -u -r --include '*.so' --include '*.json' --exclude '*' $(WorkspacePath)/../../../Data/Libraries/VulkanSDK/bin/Linux/ $(ProjectPath)/$(ConfigurationName)/</Command>
       </PostBuild>
@@ -144,9 +145,9 @@ shaders:&#xD;
         <IncludePath Value="."/>
       </Compiler>
       <Linker Options="-ludev;-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
-        <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/UbuntuCodelite/OSBase/Release/"/>
-        <LibraryPath Value="$(ProjectPath)/../Renderer/Release/"/>
-        <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/UbuntuCodelite/SpirVTools/Release/"/>
+        <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/SteamOS_CodeLite/OSBase/Release/"/>
+        <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/SteamOS_CodeLite/Renderer/Release/"/>
+        <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/SteamOS_CodeLite/SpirVTools/Release/"/>
         <Library Value="libRenderer.a"/>
         <Library Value="libOS.a"/>
         <Library Value="libX11.a"/>
@@ -167,8 +168,8 @@ shaders:&#xD;
       <PreBuild/>
       <PostBuild>
         <Command Enabled="no"># Src</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/UbuntuCodelite/OSBase/$(ConfigurationName)/Shaders/ $(ProjectPath)/$(ConfigurationName)/Shaders/</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/UbuntuCodelite/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/Shaders/ $(ProjectPath)/$(ConfigurationName)/Shaders/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
         
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/GPUCfg/$(ProjectName)/ $(ProjectPath)/$(ConfigurationName)/GPUCfg/</Command>
         <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Common_3/OS/Linux/steamdeck_gpu.data $(ProjectPath)/$(ConfigurationName)/gpu.data</Command>
@@ -184,7 +185,7 @@ shaders:&#xD;
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
         <Command Enabled="no"># Scripts</Command>
         <Command Enabled="yes">rsync -u -r --exclude='*/' $(WorkspacePath)/../../../Art/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
-        
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Scripts/$(ProjectName)/ $(ProjectPath)/$(ConfigurationName)/Scripts/$(ProjectName)/</Command>
         <Command Enabled="no"># Misc</Command>
         <Command Enabled="yes">rsync -u -r --include '*.so' --include '*.json' --exclude '*' $(WorkspacePath)/../../../Data/Libraries/VulkanSDK/bin/Linux/ $(ProjectPath)/$(ConfigurationName)/</Command>
       </PostBuild>
