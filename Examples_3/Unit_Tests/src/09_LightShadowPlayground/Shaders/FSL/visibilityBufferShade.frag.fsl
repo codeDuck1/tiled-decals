@@ -647,18 +647,18 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	//Calculate pixel color using interpolated attributes
 	//reconstruct normal map Z from X and Y
 
-	float4 normalMapRG   = f4(0);
+	float4 normalMapData = f4(0);
 	float4 diffuseColor  = f4(0);
 	float4 specularColor = f4(0);
 	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		normalMapRG   = SampleGradTex2D(normalMaps[materialID],   textureSampler, texCoord, texCoordDX, texCoordDY);
+		normalMapData = SampleGradTex2D(normalMaps[materialID],   textureSampler, texCoord, texCoordDX, texCoordDY);
 		diffuseColor  = SampleGradTex2D(diffuseMaps[materialID],  textureSampler, texCoord, texCoordDX, texCoordDY);
 		specularColor = SampleGradTex2D(specularMaps[materialID], textureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
 	// reconstruct encoded normals...
 	float3 reconstructedNormalMap;
-	reconstructedNormalMap.xy = normalMapRG.ga * 2.f - 1.f;
+	reconstructedNormalMap.xy = normalMapData.ga * 2.f - 1.f;
 	reconstructedNormalMap.z = sqrt(saturate(1.f - dot(reconstructedNormalMap.xy, reconstructedNormalMap.xy)));
 
 	//Normal interpolation

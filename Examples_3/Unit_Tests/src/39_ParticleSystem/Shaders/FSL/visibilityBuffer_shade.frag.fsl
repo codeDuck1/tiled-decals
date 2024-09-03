@@ -174,18 +174,18 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	// http://asawicki.info/news_1608_direct3d_12_-_watch_out_for_non-uniform_resource_index.html
 
 	// Get textures from arrays.
-	float4 normalMapRG;
+	float4 normalMapData;
 	float4 diffuseColor;
 	float4 specularColor;
 	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		normalMapRG   = SampleGradTex2D(normalMaps[materialID],   textureSampler, texCoord, texCoordDX, texCoordDY);
+		normalMapData = SampleGradTex2D(normalMaps[materialID],   textureSampler, texCoord, texCoordDX, texCoordDY);
 		diffuseColor  = SampleGradTex2D(diffuseMaps[materialID],  textureSampler, texCoord, texCoordDX, texCoordDY);
 		specularColor = SampleGradTex2D(specularMaps[materialID], textureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
 	// reconstruct encoded normals...
 	float3 reconstructedNormalMap;
-	reconstructedNormalMap.xy = normalMapRG.ga * 2.0f - 1.0f;
+	reconstructedNormalMap.xy = normalMapData.ga * 2.0f - 1.0f;
 	reconstructedNormalMap.z = sqrt(1 - dot(reconstructedNormalMap.xy, reconstructedNormalMap.xy));
 
 	// NORMAL INTERPOLATION

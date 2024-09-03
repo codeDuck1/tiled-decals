@@ -1434,20 +1434,6 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
             textureDesc.mStartState = RESOURCE_STATE_COPY_DEST;
             textureDesc.mNodeIndex = pTextureDesc->mNodeIndex;
 
-            if (pTextureDesc->mFlags & TEXTURE_CREATION_FLAG_SRGB)
-            {
-                TinyImageFormat srgbFormat = TinyImageFormat_ToSRGB(textureDesc.mFormat);
-                if (srgbFormat != TinyImageFormat_UNDEFINED)
-                    textureDesc.mFormat = srgbFormat;
-                else
-                {
-                    LOGF(eWARNING,
-                         "Trying to load '%s' image using SRGB profile. "
-                         "But image has '%s' format, which doesn't have SRGB counterpart.",
-                         pTextureDesc->pFileName, TinyImageFormat_Name(textureDesc.mFormat));
-                }
-            }
-
 #if defined(VULKAN)
             if (pTextureDesc->pYcbcrSampler)
             {
