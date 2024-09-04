@@ -46,6 +46,7 @@
 #define STBIW_REALLOC tf_realloc
 #define STBIW_FREE    tf_free
 #define STBIW_ASSERT  ASSERT
+#define STBI_WRITE_NO_STDIO
 #include "../Utilities/ThirdParty/OpenSource/Nothings/stb_image_write.h"
 
 static Cmd*      gCmd = 0;

@@ -51,6 +51,10 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include "../../../Utilities/ThirdParty/OpenSource/Nothings/stb_image.h"
 #define STB_IMAGE_RESIZE_IMPLEMENTATION
+#define STBIR_ASSERT(x)     ASSERT(x)
+// Note: We don't use custom allocation contexts for stbi
+#define STBIR_MALLOC(sz, c) ((c) == NULL) ? tf_malloc(sz) : NULL
+#define STBIR_FREE(p, c)    ((c) == NULL) ? tf_free(p) : ((void)0)
 #include "../../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 #include "../../../Utilities/ThirdParty/OpenSource/Nothings/stb_image_resize.h"
 
