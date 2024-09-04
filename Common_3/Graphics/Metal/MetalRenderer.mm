@@ -1281,7 +1281,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
 static void internal_log(LogLevel level, const char* msg, const char* component) { LOGF(level, "%s ( %s )", component, msg); }
 
 // Resource allocation statistics.
-void addMemoryStats(Renderer* pRenderer, char** ppStats) { vmaBuildStatsString(pRenderer->pVmaAllocator, ppStats, VK_TRUE); }
+void logMemoryStats(Renderer* pRenderer) { vmaBuildStatsString(pRenderer->pVmaAllocator, VK_TRUE); }
 
 void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* totalAllocatedBytes)
 {
@@ -1290,8 +1290,6 @@ void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* tota
     *usedBytes = stats.total.statistics.allocationBytes;
     *totalAllocatedBytes = stats.total.statistics.blockBytes;
 }
-
-void        removeMemoryStats(Renderer* pRenderer, char* pStats) { vmaFreeStatsString(pRenderer->pVmaAllocator, pStats); }
 /************************************************************************/
 // Shader utility functions
 /************************************************************************/

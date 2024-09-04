@@ -3258,9 +3258,8 @@ void getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryInde
 /************************************************************************/
 // Stats Info Interface
 /************************************************************************/
-void addMemoryStats(Renderer* pRenderer, char** ppStats);
+void logMemoryStats(Renderer* pRenderer);
 void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* totalAllocatedBytes);
-void removeMemoryStats(Renderer* pRenderer, char* pStats);
 /************************************************************************/
 // Debug Marker Interface
 /************************************************************************/
