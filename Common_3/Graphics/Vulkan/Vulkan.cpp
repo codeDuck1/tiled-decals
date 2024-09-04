@@ -5308,7 +5308,7 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
                                                   &pBuffer->mVk.pAllocation, &alloc_info));
         CHECK_VKRESULT(vmaBindBufferMemory2(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation, 0, pBuffer->mVk.pBuffer, NULL));
 #if VMA_STATS_STRING_ENABLED
-        pBuffer->mVk.pAllocation->InitBufferImageUsage(add_info.usage);
+        pBuffer->mVk.pAllocation->InitBufferUsage(add_info, false);
 #endif
     }
 
@@ -5510,7 +5510,7 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
                 vmaAllocateMemoryForImage(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pImage, &mem_reqs, &pTexture->mVk.pAllocation, NULL));
             CHECK_VKRESULT(vmaBindImageMemory2(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pAllocation, 0, pTexture->mVk.pImage, NULL));
 #if VMA_STATS_STRING_ENABLED
-            pTexture->mVk.pAllocation->InitBufferImageUsage(add_info.usage);
+            pTexture->mVk.pAllocation->InitImageUsage(add_info);
 #endif
         }
 
@@ -9667,9 +9667,7 @@ void getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryInde
 /************************************************************************/
 // Memory Stats Implementation
 /************************************************************************/
-void addMemoryStats(Renderer* pRenderer, char** stats) { vmaBuildStatsString(pRenderer->mVk.pVmaAllocator, stats, VK_TRUE); }
-
-void removeMemoryStats(Renderer* pRenderer, char* stats) { vmaFreeStatsString(pRenderer->mVk.pVmaAllocator, stats); }
+void logMemoryStats(Renderer* pRenderer) { vmaBuildStatsString(pRenderer->mVk.pVmaAllocator, VK_TRUE); }
 
 void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* totalAllocatedBytes)
 {
