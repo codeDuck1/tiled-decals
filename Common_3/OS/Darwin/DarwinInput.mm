@@ -584,7 +584,8 @@ static inline FORGE_CONSTEXPR InputEnum GetKey(GCKeyCode key)
     return INPUT_NONE;
 }
 
-IOS14_API static GCMouseInput*    pMouseInput = {};
+static const uint32_t             MAX_MICE = 8;
+IOS14_API static GCMouseInput*    pMouseInputs[MAX_MICE] = {};
 IOS14_API static GCKeyboardInput* pKeyboardInput = {};
 #if !defined(ENABLE_FORGE_TOUCH_INPUT)
 static NSView*     pMainView = {};
@@ -611,14 +612,32 @@ void platformInitInput(WindowDesc* winDesc)
         initMutex(&gRumbleMutex);
 
         // Mouse
+        for (InputPortIndex c = 0; c < MAX_MICE; c++)
+        {
+            pMouseInputs[c] = nil;
+        }
+
         [[NSNotificationCenter defaultCenter]
             addObserverForName:GCMouseDidConnectNotification
                         object:nil
                          queue:[NSOperationQueue mainQueue]
                     usingBlock:^(NSNotification* note) {
-                        GCMouse* mouse = note.object;
-                        pMouseInput = [mouse mouseInput];
-                        [pMouseInput setMouseMovedHandler:^(GCMouseInput* _Nonnull mouse, float deltaX, float deltaY) {
+                        GCMouse*       mouse = note.object;
+                        InputPortIndex portIndex = PORT_INDEX_INVALID;
+                        for (InputPortIndex c = 0; c < MAX_MICE; c++)
+                        {
+                            if (pMouseInputs[c] == nil)
+                            {
+                                portIndex = c;
+                                pMouseInputs[c] = mouse.mouseInput;
+                                break;
+                            }
+                        }
+                        if (portIndex == PORT_INDEX_INVALID)
+                        {
+                            return;
+                        }
+                        [pMouseInputs[portIndex] setMouseMovedHandler:^(GCMouseInput* _Nonnull mouse, float deltaX, float deltaY) {
                             gRawMouseDelta[0] += deltaX;
                             gRawMouseDelta[1] += deltaY;
                         }];
@@ -627,7 +646,15 @@ void platformInitInput(WindowDesc* winDesc)
                                                           object:nil
                                                            queue:[NSOperationQueue mainQueue]
                                                       usingBlock:^(NSNotification* note) {
-                                                          pMouseInput = nil;
+                                                          GCMouse* mouse = note.object;
+                                                          for (InputPortIndex c = 0; c < MAX_MICE; ++c)
+                                                          {
+                                                              if (pMouseInputs[c] == mouse.mouseInput)
+                                                              {
+                                                                  pMouseInputs[c] = nil;
+                                                                  break;
+                                                              }
+                                                          }
                                                       }];
         // Keyboard
         [[NSNotificationCenter defaultCenter]
@@ -779,23 +806,35 @@ void platformUpdateInput(uint32_t width, uint32_t height, float dt)
 
     if (IOS14_RUNTIME)
     {
-        if (pMouseInput)
+        float wheelDelta = 0.0f;
+        bool  leftButtonPressed = false;
+        bool  rightButtonPressed = false;
+        bool  middleButtonPressed = false;
+        for (InputPortIndex c = 0; c < MAX_MICE; c++)
         {
-            // Ignore click on window title bar, ...
-            gInputValues[MOUSE_1] = isCursorInsideTrackingArea() && pMouseInput.leftButton.pressed;
-            gInputValues[MOUSE_2] = pMouseInput.rightButton.pressed;
-            gInputValues[MOUSE_3] = pMouseInput.middleButton.pressed;
-            gInputValues[MOUSE_WHEEL_UP] = false;
-            gInputValues[MOUSE_WHEEL_DOWN] = false;
-            const float wheelDelta = pMouseInput.scroll.yAxis.value;
-            if (wheelDelta > 0.0f)
+            GCMouseInput* pMouseInput = pMouseInputs[c];
+            if (pMouseInput != nil)
             {
-                gInputValues[MOUSE_WHEEL_UP] = true;
+                leftButtonPressed = leftButtonPressed || pMouseInput.leftButton.pressed;
+                rightButtonPressed = rightButtonPressed || pMouseInput.rightButton.pressed;
+                middleButtonPressed = middleButtonPressed || pMouseInput.middleButton.pressed;
+                wheelDelta += pMouseInput.scroll.yAxis.value;
             }
-            else if (wheelDelta < 0.0f)
-            {
-                gInputValues[MOUSE_WHEEL_DOWN] = true;
-            }
+        }
+        // Ignore click on window title bar, ...
+        gInputValues[MOUSE_1] = isCursorInsideTrackingArea() && leftButtonPressed;
+        gInputValues[MOUSE_2] = rightButtonPressed;
+        gInputValues[MOUSE_3] = middleButtonPressed;
+
+        gInputValues[MOUSE_WHEEL_UP] = false;
+        gInputValues[MOUSE_WHEEL_DOWN] = false;
+        if (wheelDelta > 0.0f)
+        {
+            gInputValues[MOUSE_WHEEL_UP] = true;
+        }
+        else if (wheelDelta < 0.0f)
+        {
+            gInputValues[MOUSE_WHEEL_DOWN] = true;
         }
     }
 
