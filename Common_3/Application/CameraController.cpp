@@ -312,7 +312,7 @@ ICameraController* initGuiCameraController(const vec3& startPosition, const vec3
     return cc;
 }
 
-void destroyGuiCameraController(ICameraController* pCamera)
+void exitGuiCameraController(ICameraController* pCamera)
 {
     pCamera->~ICameraController();
     tf_free(pCamera);

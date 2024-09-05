@@ -1914,8 +1914,8 @@ static void remove_default_resources(Renderer* pRenderer)
 
     removeSampler(pRenderer, pRenderer->pNullDescriptors->pDefaultSampler);
 
-    destroyMutex(&pRenderer->pNullDescriptors->mInitialTransitionMutex);
-    destroyMutex(&pRenderer->pNullDescriptors->mSubmitMutex);
+    exitMutex(&pRenderer->pNullDescriptors->mInitialTransitionMutex);
+    exitMutex(&pRenderer->pNullDescriptors->mSubmitMutex);
 }
 /************************************************************************/
 // Globals
@@ -4149,7 +4149,7 @@ void exitRendererContext(RendererContext* pContext)
 #endif
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
     hmfree(gDeviceMemStats.mMemoryMap);
-    destroyMutex(&gDeviceMemStats.mMemoryMapMutex);
+    exitMutex(&gDeviceMemStats.mMemoryMapMutex);
     gDeviceMemStats = {};
 #endif
 
@@ -4401,7 +4401,7 @@ void exitRenderer(Renderer* pRenderer)
 
     if (!pRenderer->pGpu->mSettings.mDynamicRenderingSupported)
     {
-        destroyMutex(&gRenderPassMutex[pRenderer->mUnlinkedRendererIndex]);
+        exitMutex(&gRenderPassMutex[pRenderer->mUnlinkedRendererIndex]);
 
         // Remove the renderpasses
         for (ptrdiff_t i = 0; i < hmlen(gRenderPassMap[pRenderer->mUnlinkedRendererIndex]); ++i)

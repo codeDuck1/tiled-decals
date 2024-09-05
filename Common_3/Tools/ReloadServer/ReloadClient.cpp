@@ -660,7 +660,7 @@ void platformExitReloadClient()
     platformStartStopReloadServerOnHost(RELOAD_SERVER_ACTION_KILL);
 #endif
 
-    destroyMutex(&gClient.mLock);
+    exitMutex(&gClient.mLock);
 
     for (UpdatedShader* cur = gClient.pUpdatedShaders; cur != nullptr;)
     {

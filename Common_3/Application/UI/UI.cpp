@@ -239,7 +239,7 @@ bool SliderIntWithSteps(const char* label, int32_t* v, int32_t v_min, int32_t v_
 static UIWidget* cloneWidget(const UIWidget* pWidget);
 static void      processWidgetCallbacks(UIWidget* pWidget, bool deferred = false);
 static void      processWidget(UIWidget* pWidget);
-static void      destroyWidget(UIWidget* pWidget, bool freeUnderlying);
+static void      removeWidget(UIWidget* pWidget, bool freeUnderlying);
 
 static void* alloc_func(size_t size, void* user_data)
 {
@@ -2080,7 +2080,7 @@ void processWidget(UIWidget* pWidget)
     }
 }
 
-void destroyWidget(UIWidget* pWidget, bool freeUnderlying)
+void removeWidget(UIWidget* pWidget, bool freeUnderlying)
 {
     if (freeUnderlying)
     {
@@ -2090,14 +2090,14 @@ void destroyWidget(UIWidget* pWidget, bool freeUnderlying)
         {
             CollapsingHeaderWidget* pOriginalWidget = (CollapsingHeaderWidget*)(pWidget->pWidget);
             for (uint32_t i = 0; i < pOriginalWidget->mWidgetsCount; ++i)
-                destroyWidget(pOriginalWidget->pGroupedWidgets[i], true);
+                removeWidget(pOriginalWidget->pGroupedWidgets[i], true);
             break;
         }
         case WIDGET_TYPE_COLUMN:
         {
             ColumnWidget* pOriginalWidget = (ColumnWidget*)(pWidget->pWidget);
             for (ptrdiff_t i = 0; i < pOriginalWidget->mWidgetsCount; ++i)
-                destroyWidget(pOriginalWidget->pPerColumnWidgets[i], true);
+                removeWidget(pOriginalWidget->pPerColumnWidgets[i], true);
             break;
         }
 
@@ -2205,7 +2205,7 @@ void uiRemoveDynamicWidgets(DynamicUIWidgets* pDynamicUI)
 #ifdef ENABLE_FORGE_UI
     for (ptrdiff_t i = 0; i < arrlen(pDynamicUI->mDynamicProperties); ++i)
     {
-        destroyWidget(pDynamicUI->mDynamicProperties[i], true);
+        removeWidget(pDynamicUI->mDynamicProperties[i], true);
     }
 
     arrfree(pDynamicUI->mDynamicProperties);
@@ -2368,7 +2368,7 @@ void uiRemoveComponentWidget(UIComponent* pGui, UIWidget* pWidget)
     if (i < arrlen(pGui->mWidgets))
     {
         UIWidget* iterWidget = pGui->mWidgets[i];
-        destroyWidget(iterWidget, pGui->mWidgetsClone[i]);
+        removeWidget(iterWidget, pGui->mWidgetsClone[i]);
         arrdel(pGui->mWidgetsClone, i);
         arrdel(pGui->mWidgets, i);
     }
@@ -2380,7 +2380,7 @@ void uiRemoveAllComponentWidgets(UIComponent* pGui)
 #ifdef ENABLE_FORGE_UI
     for (ptrdiff_t i = 0; i < arrlen(pGui->mWidgets); ++i)
     {
-        destroyWidget(pGui->mWidgets[i], pGui->mWidgetsClone[i]); //-V595
+        removeWidget(pGui->mWidgets[i], pGui->mWidgetsClone[i]); //-V595
     }
 
     arrfree(pGui->mWidgets);

@@ -771,7 +771,7 @@ void platformExitInput()
             dgpad.pExtPad = nil;
         }
 
-        destroyMutex(&gRumbleMutex);
+        exitMutex(&gRumbleMutex);
     }
 #if !defined(ENABLE_FORGE_TOUCH_INPUT)
     pMainView = nil;

@@ -420,7 +420,7 @@ void reset_descriptor_heap(DescriptorHeap* pHeap)
 static void remove_descriptor_heap(DescriptorHeap* pHeap)
 {
     SAFE_RELEASE(pHeap->pHeap);
-    destroyMutex(&pHeap->mMutex);
+    exitMutex(&pHeap->mMutex);
     SAFE_FREE(pHeap);
 }
 

@@ -61,7 +61,7 @@ static int thread_barrier_init(thread_barrier_t *barrier, const thread_barrierat
 		return -1;
 	}
 	if(!initConditionVariable(&barrier->cond)) {
-		destroyMutex(&barrier->mutex);
+		exitMutex(&barrier->mutex);
 		return -1;
 	}
 	barrier->trip_count = count;
@@ -72,8 +72,8 @@ static int thread_barrier_init(thread_barrier_t *barrier, const thread_barrierat
 
 static int thread_barrier_destroy(thread_barrier_t *barrier)
 {
-	destroyConditionVariable(&barrier->cond);
-	destroyMutex(&barrier->mutex);
+	exitConditionVariable(&barrier->cond);
+	exitMutex(&barrier->mutex);
 	return 0;
 }
 
@@ -174,8 +174,8 @@ static void free_hid_device(hid_device *dev)
 	/* Clean up the thread objects */
 	thread_barrier_destroy(&dev->shutdown_barrier);
 	thread_barrier_destroy(&dev->barrier);
-	destroyConditionVariable(&dev->condition);
-	destroyMutex(&dev->mutex);
+	exitConditionVariable(&dev->condition);
+	exitMutex(&dev->mutex);
 
 	/* Free the structure itself. */
 	tf_free(dev);
