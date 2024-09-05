@@ -204,7 +204,7 @@ bool socketAddrFromHostPort(SocketAddr* addr, const char* host, uint16_t port)
     return true;
 }
 
-#ifdef FORGE_TOOLS // Name resolution is only supported when running the UIRemoteControl tool
+#ifdef FORGE_TOOLS
 bool socketAddrFromHostnamePort(SocketAddr* addr, const char* hostname, uint16_t port)
 {
     ASSERT(addr);
