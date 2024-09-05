@@ -2452,7 +2452,7 @@ void exitRenderer(Renderer* pRenderer)
 
     if (pRenderer->pHeapMutex)
     {
-        destroyMutex(pRenderer->pHeapMutex);
+        exitMutex(pRenderer->pHeapMutex);
     }
 
     SAFE_FREE(pRenderer->pHeapMutex);

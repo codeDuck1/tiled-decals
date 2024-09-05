@@ -2288,12 +2288,12 @@ static void exitResourceLoader(ResourceLoader* pLoader)
         cleanupCopyEngine(renderer, &pLoader->pUploadEngines[nodeIndex]);
     }
 
-    destroyConditionVariable(&pLoader->mQueueCond);
-    destroyConditionVariable(&pLoader->mTokenCond);
-    destroyMutex(&pLoader->mQueueMutex);
-    destroyMutex(&pLoader->mTokenMutex);
-    destroyMutex(&pLoader->mSemaphoreMutex);
-    destroyMutex(&pLoader->mUploadEngineMutex);
+    exitConditionVariable(&pLoader->mQueueCond);
+    exitConditionVariable(&pLoader->mTokenCond);
+    exitMutex(&pLoader->mQueueMutex);
+    exitMutex(&pLoader->mTokenMutex);
+    exitMutex(&pLoader->mSemaphoreMutex);
+    exitMutex(&pLoader->mUploadEngineMutex);
 
     tf_delete(pLoader);
 }
