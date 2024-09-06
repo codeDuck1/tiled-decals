@@ -7111,14 +7111,7 @@ void getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryInde
 /************************************************************************/
 // Memory Stats Implementation
 /************************************************************************/
-void addMemoryStats(Renderer* pRenderer, char** stats)
-{
-    WCHAR* wstats = NULL;
-    pRenderer->mDx.pResourceAllocator->BuildStatsString(&wstats, TRUE);
-    *stats = (char*)tf_malloc(wcslen(wstats) * sizeof(char));
-    wcstombs(*stats, wstats, wcslen(wstats));
-    pRenderer->mDx.pResourceAllocator->FreeStatsString(wstats);
-}
+void logMemoryStats(Renderer* pRenderer) { pRenderer->mDx.pResourceAllocator->BuildStatsString(TRUE); }
 
 void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* totalAllocatedBytes)
 {
@@ -7126,12 +7119,6 @@ void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* tota
     pRenderer->mDx.pResourceAllocator->CalculateStatistics(&stats);
     *usedBytes = stats.Total.Stats.BlockBytes;
     *totalAllocatedBytes = stats.Total.Stats.AllocationBytes;
-}
-
-void removeMemoryStats(Renderer* pRenderer, char* stats)
-{
-    UNREF_PARAM(pRenderer);
-    tf_free(stats);
 }
 /************************************************************************/
 // Debug Marker Implementation
