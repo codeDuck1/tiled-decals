@@ -2008,9 +2008,7 @@ public:
             gWasOutputMode = gAppSettings.mOutputMode;
         }
 
-#if !defined(TARGET_IOS)
         pCameraController->update(deltaTime);
-#endif
 
         // Camera Walking Update
         if (gAppSettings.cameraWalking)
