@@ -147,7 +147,6 @@ enum
 // ------------------------------- gpu configuration rules ------------------------------- //
 
 struct GpuDesc;
-struct GPUCapBits;
 struct Renderer;
 typedef struct ExtendedSettings
 {
@@ -184,8 +183,8 @@ FORGE_API uint32_t util_select_best_gpu(struct GpuDesc* availableSettings, uint3
 FORGE_API GPUPresetLevel getDefaultPresetLevel();
 FORGE_API GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, const char* vendorName, const char* modelName);
 
-// apply the configuration rules stored in gpu.cfg to to a single GpuDesc
-FORGE_API void applyGPUConfigurationRules(struct GpuDesc* pGpuDesc);
+// apply the configuration rules stored in gpu.cfg to to a single GPUSettings and GPUCapBits
+FORGE_API void applyGPUConfigurationRules(struct GpuDesc* pGpuSettings);
 
 // apply the user extended configuration rules stored in gpu.cfg to the ExtendedSetting structure
 FORGE_API void setupGPUConfigurationExtendedSettings(ExtendedSettings* pExtendedSettings, const struct GpuDesc* pGpuDesc);
