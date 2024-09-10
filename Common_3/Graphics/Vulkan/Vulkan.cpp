@@ -4047,6 +4047,10 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
     instanceLayers[instanceLayerCount++] = "VK_LAYER_KHRONOS_validation";
 #endif
 
+#if defined(NX64) && defined(FORGE_DEBUG)
+    instanceLayers[instanceLayerCount++] = "VK_LAYER_RENDERDOC_Capture";
+#endif
+
     // Add user specified instance layers for instance creation
     for (uint32_t i = 0; i < (uint32_t)pDesc->mVk.mInstanceLayerCount; ++i)
         instanceLayers[instanceLayerCount++] = pDesc->mVk.ppInstanceLayers[i];
