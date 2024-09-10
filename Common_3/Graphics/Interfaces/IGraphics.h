@@ -2687,6 +2687,7 @@ typedef struct GPUVendorPreset
     uint32_t       mRTCoresCount;
 } GPUVendorPreset;
 
+// if you made change to this structure, please update GraphicsConfig.cpp FORMAT_CAPABILITY_COUNT
 typedef enum FormatCapability
 {
     FORMAT_CAP_NONE = 0,
