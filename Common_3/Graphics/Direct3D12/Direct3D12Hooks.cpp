@@ -59,7 +59,7 @@ void hook_enable_debug_layer(const RendererContextDesc* pDesc, RendererContext* 
 {
     UNREF_PARAM(pDesc);
     UNREF_PARAM(pContext);
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_VALIDATION)
     pContext->mDx.pDebug->EnableDebugLayer();
 
     ID3D12Debug1* pDebug1 = NULL;

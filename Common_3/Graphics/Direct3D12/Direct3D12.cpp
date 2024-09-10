@@ -44,10 +44,16 @@
 
 #include "../Interfaces/IGraphics.h"
 
+#if defined(FORGE_PROFILE)
+#define PROFILE_BUILD // This turns on USE_PIX so that we can set markers even in release build
+#endif
 #if defined(XBOX)
 #include <pix3.h>
 #else
 #include "../../../Data/Libraries/winpixeventruntime/Include/WinPixEventRuntime/pix3.h"
+#endif
+#if defined(FORGE_PROFILE)
+#undef PROFILE_BUILD
 #endif
 
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_base.h"
@@ -72,7 +78,7 @@
 #error "Windows is needed!"
 #endif
 
-#if defined(ENABLE_GRAPHICS_DEBUG) && !defined(XBOX)
+#if defined(ENABLE_GRAPHICS_VALIDATION) && !defined(XBOX)
 #include <dxgidebug.h>
 #endif
 
@@ -121,7 +127,7 @@ static void SetObjectName(ID3D12Object* pObject, const char* pName)
 {
     UNREF_PARAM(pObject);
     UNREF_PARAM(pName);
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (!pName)
     {
         return;
@@ -221,7 +227,7 @@ const D3D12_COMMAND_QUEUE_PRIORITY gDx12QueuePriorityTranslator[QueuePriority::M
 
 #if defined(RENDERER_IMPLEMENTATION)
 
-#if defined(ENABLE_GRAPHICS_DEBUG) && !defined(XBOX)
+#if defined(FORGE_DEBUG) && !defined(XBOX)
 #pragma comment(lib, "dxguid.lib")
 #endif
 
@@ -603,7 +609,7 @@ static inline FORGE_CONSTEXPR uint8_t ToColorWriteMask(ColorMask mask)
 constexpr D3D12_BLEND_DESC util_to_blend_desc(const BlendStateDesc* pDesc)
 {
     int blendDescIndex = 0;
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_RUNTIME_CHECK)
 
     for (int i = 0; i < MAX_RENDER_TARGET_ATTACHMENTS; ++i)
     {
@@ -1590,7 +1596,7 @@ DXGI_FORMAT util_to_dx12_uav_format(DXGI_FORMAT defaultFormat)
     case DXGI_FORMAT_R32_FLOAT:
         return DXGI_FORMAT_R32_FLOAT;
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_RUNTIME_CHECK)
     case DXGI_FORMAT_R32G8X24_TYPELESS:
     case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
     case DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS:
@@ -2273,7 +2279,7 @@ static void InitializeTextureDesc(Renderer* pRenderer, const TextureDesc* pDesc,
         *pStartResourceState = actualStartState;
 }
 
-#if defined(_WINDOWS) && defined(FORGE_DEBUG)
+#if defined(_WINDOWS) && defined(ENABLE_GRAPHICS_VALIDATION)
 void DebugMessageCallback(D3D12_MESSAGE_CATEGORY category, D3D12_MESSAGE_SEVERITY severity, D3D12_MESSAGE_ID id, LPCSTR pDescription,
                           void* pContext)
 {
@@ -2442,7 +2448,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     SetAftermathDevice(pRenderer->mDx.pDevice);
 #endif
 
-#if defined(_WINDOWS) && defined(FORGE_DEBUG)
+#if defined(_WINDOWS) && defined(ENABLE_GRAPHICS_VALIDATION)
     HRESULT hr = pRenderer->mDx.pDevice->QueryInterface(IID_ARGS(&pRenderer->mDx.pDebugValidation));
     pRenderer->mDx.mUseDebugCallback = true;
     if (!SUCCEEDED(hr))
@@ -2509,16 +2515,16 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     }
 #endif
 
-#ifdef ENABLE_GRAPHICS_DEBUG
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     SetObjectName(pRenderer->mDx.pDevice, "Main Device");
-#endif // ENABLE_GRAPHICS_DEBUG
+#endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 
     return true;
 }
 
 static void RemoveDevice(Renderer* pRenderer)
 {
-#if defined(_WINDOWS) && defined(FORGE_DEBUG)
+#if defined(_WINDOWS) && defined(ENABLE_GRAPHICS_VALIDATION)
     if (pRenderer->mDx.pDebugValidation && pRenderer->pGpu->mSuppressInvalidSubresourceStateAfterExit)
     {
         // bypass AMD driver issue with vk and dxgi swapchains resource states
@@ -2561,7 +2567,7 @@ void InitCommon(const RendererContextDesc* pDesc, RendererContext* pContext)
     // The D3D debug layer (as well as Microsoft PIX and other graphics debugger
     // tools using an injection library) is not compatible with Nsight Aftermath.
     // If Aftermath detects that any of these tools are present it will fail initialization.
-#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS) && !defined(USE_NSIGHT_AFTERMATH)
+#if defined(ENABLE_GRAPHICS_VALIDATION) && defined(_WINDOWS) && !defined(USE_NSIGHT_AFTERMATH)
     // add debug layer if in debug mode
     if (SUCCEEDED(d3d12dll_GetDebugInterface(IID_ARGS(&pContext->mDx.pDebug))))
     {
@@ -2571,7 +2577,7 @@ void InitCommon(const RendererContextDesc* pDesc, RendererContext* pContext)
 
 #if !defined(XBOX)
     UINT flags = 0;
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_VALIDATION)
     flags = DXGI_CREATE_FACTORY_DEBUG;
 #endif
 
@@ -2591,14 +2597,14 @@ void InitCommon(const RendererContextDesc* pDesc, RendererContext* pContext)
 void ExitCommon(RendererContext* pContext)
 {
     SAFE_RELEASE(pContext->mDx.pDXGIFactory);
-#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+#if defined(ENABLE_GRAPHICS_VALIDATION) && defined(_WINDOWS)
     SAFE_RELEASE(pContext->mDx.pDebug);
 #endif
 #if defined(USE_DRED)
     SAFE_RELEASE(pContext->pDredSettings);
 #endif
 
-#if defined(ENABLE_GRAPHICS_DEBUG) && !defined(XBOX)
+#if defined(ENABLE_GRAPHICS_VALIDATION) && !defined(XBOX)
     IDXGIDebug1* dxgiDebug = NULL;
     if (SUCCEEDED(d3d12dll_DXGIGetDebugInterface1(0, IID_PPV_ARGS(&dxgiDebug))))
     {
@@ -3169,12 +3175,12 @@ void initCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
     // to record yet. The main loop expects it to be closed, so close it now.
     CHECK_HRESULT(pCmd->mDx.pCmdList->Close());
 
-#ifdef ENABLE_GRAPHICS_DEBUG
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pDesc->pName)
         SetObjectName(pCmd->mDx.pCmdList, pDesc->pName);
-#endif // ENABLE_GRAPHICS_DEBUG
+#endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 
-#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+#if defined(ENABLE_GRAPHICS_VALIDATION) && defined(_WINDOWS)
     pCmd->mDx.pCmdList->QueryInterface(IID_ARGS(&pCmd->mDx.pDebugCmdList));
 #endif
 
@@ -3187,7 +3193,7 @@ void exitCmd(Renderer* pRenderer, Cmd* pCmd)
     ASSERT(pRenderer);
     ASSERT(pCmd);
 
-#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+#if defined(ENABLE_GRAPHICS_VALIDATION) && defined(_WINDOWS)
     SAFE_RELEASE(pCmd->mDx.pDebugCmdList);
 #endif
 
@@ -5044,7 +5050,7 @@ void removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
     SAFE_FREE(pDescriptorSet);
 }
 
-#if defined(ENABLE_GRAPHICS_DEBUG) || defined(PVS_STUDIO)
+#if defined(ENABLE_GRAPHICS_RUNTIME_CHECK) || defined(PVS_STUDIO)
 #define VALIDATE_DESCRIPTOR(descriptor, msgFmt, ...)                           \
     if (!VERIFYMSG((descriptor), "%s : " msgFmt, __FUNCTION__, ##__VA_ARGS__)) \
     {                                                                          \
@@ -6338,7 +6344,7 @@ void cmdDispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint32_t
     // dispatch given command
     ASSERT(pCmd->mDx.pCmdList != NULL);
 
-#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
+#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(ENABLE_GRAPHICS_VALIDATION)
     // Bug in validation when using acceleration structure in compute or graphics pipeline
     // D3D12 ERROR: ID3D12CommandList::Dispatch: Static Descriptor SRV resource dimensions (UNKNOWN (11)) differs from that expected by
     // shader (D3D12_SRV_DIMENSION_BUFFER) UNKNOWN (11) is D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE
@@ -6354,7 +6360,7 @@ void cmdDispatch(Cmd* pCmd, uint32_t groupCountX, uint32_t groupCountY, uint32_t
 
     hook_dispatch(pCmd, groupCountX, groupCountY, groupCountZ);
 
-#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
+#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(ENABLE_GRAPHICS_VALIDATION)
     if (pCmd->pRenderer->mDx.pDebugValidation && pCmd->mDx.pBoundRootSignature->mDx.mHasRayQueryAccelerationStructure)
     {
         pCmd->pRenderer->mDx.pDebugValidation->PopStorageFilter();
@@ -6369,7 +6375,7 @@ void cmdResourceBarrier(Cmd* pCmd, uint32_t numBufferBarriers, BufferBarrier* pB
         (D3D12_RESOURCE_BARRIER*)alloca((numBufferBarriers + numTextureBarriers + numRtBarriers) * sizeof(D3D12_RESOURCE_BARRIER));
     uint32_t transitionCount = 0;
 
-#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+#if defined(ENABLE_GRAPHICS_VALIDATION) && defined(_WINDOWS)
     ID3D12DebugCommandList* debugCmd = pCmd->mDx.pDebugCmdList;
 #endif
 
@@ -6423,7 +6429,7 @@ void cmdResourceBarrier(Cmd* pCmd, uint32_t numBufferBarriers, BufferBarrier* pB
 
                 ++transitionCount;
 
-#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+#if defined(ENABLE_GRAPHICS_VALIDATION) && defined(_WINDOWS)
                 if (debugCmd)
                 {
                     debugCmd->AssertResourceState(pBarrier->Transition.pResource, pBarrier->Transition.Subresource,
@@ -6476,7 +6482,7 @@ void cmdResourceBarrier(Cmd* pCmd, uint32_t numBufferBarriers, BufferBarrier* pB
 
             ++transitionCount;
 
-#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+#if defined(ENABLE_GRAPHICS_VALIDATION) && defined(_WINDOWS)
             if (debugCmd)
             {
                 debugCmd->AssertResourceState(pBarrier->Transition.pResource, pBarrier->Transition.Subresource,
@@ -6528,7 +6534,7 @@ void cmdResourceBarrier(Cmd* pCmd, uint32_t numBufferBarriers, BufferBarrier* pB
 
             ++transitionCount;
 
-#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+#if defined(ENABLE_GRAPHICS_VALIDATION) && defined(_WINDOWS)
             if (debugCmd)
             {
                 debugCmd->AssertResourceState(pBarrier->Transition.pResource, pBarrier->Transition.Subresource,
@@ -6718,7 +6724,7 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
         return;
     }
 
-#if defined(_WINDOWS) && defined(FORGE_DEBUG)
+#if defined(_WINDOWS) && defined(ENABLE_GRAPHICS_VALIDATION)
     decltype(pQueue->mDx.pRenderer->mDx)* pRenderer = &pQueue->mDx.pRenderer->mDx;
     if (pRenderer->pDebugValidation && pRenderer->mSuppressMismatchingCommandListDuringPresent)
     {
@@ -6738,7 +6744,7 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
     SwapChain* pSwapChain = pDesc->pSwapChain;
     HRESULT    hr = hook_queue_present(pQueue, pSwapChain, pDesc->mIndex);
 
-#if defined(_WINDOWS) && defined(FORGE_DEBUG)
+#if defined(_WINDOWS) && defined(ENABLE_GRAPHICS_VALIDATION)
     if (pRenderer->pDebugValidation && pRenderer->mSuppressMismatchingCommandListDuringPresent)
     {
         pRenderer->pDebugValidation->PopStorageFilter();
@@ -6866,7 +6872,7 @@ void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, uint maxCommandCou
 {
     ASSERT(pIndirectBuffer);
 
-#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
+#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(ENABLE_GRAPHICS_VALIDATION)
     if (pCmd->pRenderer->mDx.pDebugValidation && pCmd->mDx.pBoundRootSignature->mDx.mHasRayQueryAccelerationStructure)
     {
         D3D12_MESSAGE_ID        hide[] = { D3D12_MESSAGE_ID_COMMAND_LIST_STATIC_DESCRIPTOR_RESOURCE_DIMENSION_MISMATCH };
@@ -6914,7 +6920,7 @@ void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, uint maxCommandCou
                                             pCounterBuffer->mDx.pResource, counterBufferOffset);
     }
 
-#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(FORGE_DEBUG)
+#if defined(_WINDOWS) && defined(D3D12_RAYTRACING_AVAILABLE) && defined(ENABLE_GRAPHICS_VALIDATION)
     if (pCmd->pRenderer->mDx.pDebugValidation && pCmd->mDx.pBoundRootSignature->mDx.mHasRayQueryAccelerationStructure)
     {
         pCmd->pRenderer->mDx.pDebugValidation->PopStorageFilter();
@@ -7129,20 +7135,24 @@ void cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName
     UNREF_PARAM(g);
     UNREF_PARAM(b);
     UNREF_PARAM(pName);
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     // note: USE_PIX isn't the ideal test because we might be doing a debug build where pix
     // is not installed, or a variety of other reasons. It should be a separate #ifdef flag?
 #if defined(USE_PIX)
     // color is in B8G8R8X8 format where X is padding
     PIXBeginEvent(pCmd->mDx.pCmdList, PIX_COLOR((BYTE)(r * 255), (BYTE)(g * 255), (BYTE)(b * 255)), pName);
 #endif
+#endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 }
 
 void cmdEndDebugMarker(Cmd* pCmd)
 {
     UNREF_PARAM(pCmd);
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
 #if defined(USE_PIX)
     PIXEndEvent(pCmd->mDx.pCmdList);
 #endif
+#endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 }
 
 void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
@@ -7152,6 +7162,7 @@ void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
     UNREF_PARAM(g);
     UNREF_PARAM(b);
     UNREF_PARAM(pName);
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
 #if defined(USE_PIX)
     // color is in B8G8R8X8 format where X is padding
     PIXSetMarker(pCmd->mDx.pCmdList, PIX_COLOR((BYTE)(r * 255), (BYTE)(g * 255), (BYTE)(b * 255)), pName);
@@ -7159,6 +7170,7 @@ void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 #if defined(ENABLE_NSIGHT_AFTERMATH)
     SetAftermathMarker(&pCmd->pRenderer->mAftermathTracker, pCmd->mDx.pCmdList, pName);
 #endif
+#endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 }
 
 void cmdWriteMarker(Cmd* pCmd, const MarkerDesc* pDesc)
@@ -7191,7 +7203,7 @@ void setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName)
     UNREF_PARAM(pRenderer);
     UNREF_PARAM(pBuffer);
     UNREF_PARAM(pName);
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     ASSERT(pRenderer);
     ASSERT(pBuffer);
     ASSERT(pName);
@@ -7204,7 +7216,7 @@ void setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pName)
     UNREF_PARAM(pRenderer);
     UNREF_PARAM(pTexture);
     UNREF_PARAM(pName);
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     ASSERT(pRenderer);
     ASSERT(pTexture);
     ASSERT(pName);
@@ -7222,7 +7234,7 @@ void setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char* pName
     UNREF_PARAM(pRenderer);
     UNREF_PARAM(pPipeline);
     UNREF_PARAM(pName);
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     ASSERT(pRenderer);
     ASSERT(pPipeline);
     ASSERT(pName);

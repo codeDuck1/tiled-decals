@@ -1722,9 +1722,9 @@ typedef struct CmdDesc
     uint32_t mMaxSize;
 #endif
     bool mSecondary;
-#ifdef ENABLE_GRAPHICS_DEBUG
+#ifdef ENABLE_GRAPHICS_DEBUG_ANNOTATION
     const char* pName;
-#endif // ENABLE_GRAPHICS_DEBUG
+#endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 } CmdDesc;
 
 typedef enum MarkerFlags
@@ -1768,7 +1768,7 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
             DmaCmd mDma;
 #endif
             ID3D12GraphicsCommandList1* pCmdList;
-#if defined(ENABLE_GRAPHICS_DEBUG) && defined(_WINDOWS)
+#if defined(ENABLE_GRAPHICS_VALIDATION) && defined(_WINDOWS)
             // For resource state validation
             ID3D12DebugCommandList* pDebugCmdList;
 #endif
@@ -1844,7 +1844,7 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
             uint32_t mStrides[MAX_VERTEX_BINDINGS];
             uint32_t mFirstVertex;
 #endif
-#ifdef ENABLE_GRAPHICS_DEBUG
+#ifdef ENABLE_GRAPHICS_DEBUG_ANNOTATION
             char mDebugMarker[MAX_DEBUG_NAME_LENGTH];
 #endif
         };
@@ -2889,7 +2889,7 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
 #elif defined(DIRECT3D12)
             ID3D12Device*                            pDevice;
 #endif
-#if defined(_WINDOWS) && defined(FORGE_DEBUG)
+#if defined(_WINDOWS) && defined(ENABLE_GRAPHICS_VALIDATION)
             ID3D12InfoQueue1* pDebugValidation;
             DWORD             mCallbackCookie;
             bool              mUseDebugCallback;

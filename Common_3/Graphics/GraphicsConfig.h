@@ -110,7 +110,19 @@ enum
 
 // Enable graphics debug if general debug is turned on
 #ifdef FORGE_DEBUG
-#define ENABLE_GRAPHICS_DEBUG
+// Runtime checks by Forge itself
+#define ENABLE_GRAPHICS_RUNTIME_CHECK
+// Graphics API Validation
+#define ENABLE_GRAPHICS_VALIDATION
+// Object names, markers and labels
+#define ENABLE_GRAPHICS_DEBUG_ANNOTATION
+#endif
+
+#ifdef FORGE_PROFILE
+// If configuration is profile, this disables validation while keeping debug annotation on
+#undef ENABLE_GRAPHICS_RUNTIME_CHECK
+#undef ENABLE_GRAPHICS_VALIDATION
+#define ENABLE_GRAPHICS_DEBUG_ANNOTATION
 #endif
 
 #ifdef NSIGHT_AFTERMATH_AVAILABLE

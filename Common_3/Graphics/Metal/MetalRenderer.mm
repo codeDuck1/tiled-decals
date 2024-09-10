@@ -579,7 +579,7 @@ void cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32_t par
     util_bind_push_constant(pCmd, pDesc, pConstants);
 }
 
-#if defined(ENABLE_GRAPHICS_DEBUG) || defined(PVS_STUDIO)
+#if defined(ENABLE_GRAPHICS_RUNTIME_CHECK) || defined(PVS_STUDIO)
 #define VALIDATE_DESCRIPTOR(descriptor, msgFmt, ...)                           \
     if (!VERIFYMSG((descriptor), "%s : " msgFmt, __FUNCTION__, ##__VA_ARGS__)) \
     {                                                                          \
@@ -707,7 +707,7 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
         ShaderStage shaderStages =
             (pRootSignature->mPipelineType == PIPELINE_TYPE_COMPUTE ? SHADER_STAGE_COMP : (SHADER_STAGE_VERT | SHADER_STAGE_FRAG));
 
-#ifdef ENABLE_GRAPHICS_DEBUG
+#ifdef ENABLE_GRAPHICS_VALIDATION
         // to circumvent a metal validation bug which overwrites the arguments array, we make a local copy
         NSMutableArray<MTLArgumentDescriptor*>* descriptorsCopy = [[NSMutableArray alloc] init];
         for (MTLArgumentDescriptor* myArrayElement in descriptors)
@@ -734,7 +734,8 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
         bufferDesc.mAlignment = 256;
         bufferDesc.mSize = argumentBufferSize * pDesc->mMaxSets;
         bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-#if defined(ENABLE_GRAPHICS_DEBUG)
+
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
         char debugName[FS_MAX_PATH] = {};
         snprintf(debugName, sizeof debugName, "Argument Buffer %u", pDesc->mUpdateFrequency);
         bufferDesc.pName = debugName;
@@ -1797,7 +1798,7 @@ VkResult vkAllocateMemory(VkDevice device, const VkMemoryAllocateInfo* pAllocate
         memset(memory, 0, sizeof(VkDeviceMemory_T));
         memory->pHeap = [device->pDevice newHeapWithDescriptor:heapDesc];
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
         switch (pAllocateInfo->memoryTypeIndex)
         {
         case MEMORY_TYPE_GPU_ONLY:
@@ -2427,7 +2428,7 @@ void initRenderer(const char* appName, const RendererDesc* settings, Renderer** 
 
     if (IOS14_RUNTIME)
     {
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_VALIDATION)
         pRenderer->pContext->mMtl.mExtendedEncoderDebugReport = true;
 #else
         pRenderer->pContext->mMtl.mExtendedEncoderDebugReport = settings->mEnableGpuBasedValidation;
@@ -2997,7 +2998,7 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
     pBuffer->mMemoryUsage = pDesc->mMemoryUsage;
     pBuffer->mNodeIndex = pDesc->mNodeIndex;
     pBuffer->mDescriptors = pDesc->mDescriptors;
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pDesc->pName)
     {
         setBufferName(pRenderer, pBuffer, pDesc->pName);
@@ -3790,7 +3791,7 @@ void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const Graph
 #endif
     }
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pName)
     {
         renderPipelineDesc.label = [NSString stringWithUTF8String:pName];
@@ -3853,7 +3854,7 @@ void addComputePipelineImpl(Renderer* pRenderer, const char* pName, const Comput
 
     MTLComputePipelineDescriptor* pipelineDesc = [[MTLComputePipelineDescriptor alloc] init];
     pipelineDesc.computeFunction = pDesc->pShaderProgram->pComputeShader;
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pName)
     {
         pipelineDesc.label = [NSString stringWithUTF8String:pName];
@@ -3948,7 +3949,7 @@ void beginCmd(Cmd* pCmd)
         pCmd->pBlitEncoder = nil;
         pCmd->pBoundPipeline = NULL;
         pCmd->mBoundIndexBuffer = nil;
-#ifdef ENABLE_GRAPHICS_DEBUG
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
         pCmd->mDebugMarker[0] = '\0';
 #endif
 
@@ -4200,7 +4201,7 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         util_end_current_encoders(pCmd, false);
         pCmd->pRenderEncoder = [pCmd->pCommandBuffer renderCommandEncoderWithDescriptor:renderPassDesc];
 
-#ifdef ENABLE_GRAPHICS_DEBUG
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
         util_set_debug_group(pCmd);
         if (pCmd->mDebugMarker[0])
         {
@@ -4346,7 +4347,7 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 
                     util_end_current_encoders(pCmd, barrierRequired);
                     pCmd->pComputeEncoder = [pCmd->pCommandBuffer computeCommandEncoderWithDescriptor:computePassDescriptor];
-#ifdef ENABLE_GRAPHICS_DEBUG
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
                     util_set_debug_group(pCmd);
                     if (pCmd->mDebugMarker[0])
                     {
@@ -5033,7 +5034,7 @@ void queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
         if (waitCommandBufferRequired)
         {
             id<MTLCommandBuffer> waitCommandBuffer = [pQueue->pCommandQueue commandBufferWithUnretainedReferences];
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
             waitCommandBuffer.label = @"WAIT_COMMAND_BUFFER";
 #endif
             for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
@@ -5149,22 +5150,29 @@ void getRawTextureHandle(Renderer* pRenderer, Texture* pTexture, void** ppHandle
 /************************************************************************/
 void cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
-#ifdef ENABLE_GRAPHICS_DEBUG
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     snprintf(pCmd->mDebugMarker, MAX_DEBUG_NAME_LENGTH, "%s", pName);
     util_set_debug_group(pCmd);
 #endif
 }
 
-void cmdEndDebugMarker(Cmd* pCmd) { util_unset_debug_group(pCmd); }
+void cmdEndDebugMarker(Cmd* pCmd)
+{
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
+    util_unset_debug_group(pCmd);
+#endif
+}
 
 void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pCmd->pRenderEncoder)
         [pCmd->pRenderEncoder insertDebugSignpost:[NSString stringWithFormat:@"%s", pName]];
     else if (pCmd->pComputeEncoder)
         [pCmd->pComputeEncoder insertDebugSignpost:[NSString stringWithFormat:@"%s", pName]];
     else if (pCmd->pBlitEncoder)
         [pCmd->pBlitEncoder insertDebugSignpost:[NSString stringWithFormat:@"%s", pName]];
+#endif
 }
 
 void cmdWriteMarker(Cmd* pCmd, const MarkerDesc* pDesc)
@@ -5407,7 +5415,7 @@ void setBufferName(Renderer* pRenderer, Buffer* pBuffer, const char* pName)
     ASSERT(pBuffer);
     ASSERT(pName);
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pBuffer->pBuffer)
     {
         NSString* str = [NSString stringWithUTF8String:pName];
@@ -5432,7 +5440,7 @@ void setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pName)
     ASSERT(pTexture);
     ASSERT(pName);
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     NSString* str = [NSString stringWithUTF8String:pName];
     pTexture->pTexture.label = str;
 #endif
@@ -5802,7 +5810,7 @@ void util_barrier_required(Cmd* pCmd, const QueueType& encoderType)
 
 void util_set_debug_group(Cmd* pCmd)
 {
-#ifdef ENABLE_GRAPHICS_DEBUG
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pCmd->mDebugMarker[0] == '\0')
     {
         return;
@@ -5824,7 +5832,7 @@ void util_set_debug_group(Cmd* pCmd)
 
 void util_unset_debug_group(Cmd* pCmd)
 {
-#ifdef ENABLE_GRAPHICS_DEBUG
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     pCmd->mDebugMarker[0] = '\0';
     if (nil != pCmd->pRenderEncoder)
     {
@@ -6093,7 +6101,7 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
             pTexture->pTexture = [pRenderer->pDevice newTextureWithDescriptor:textureDesc];
             pTexture->mLazilyAllocated = true;
             ASSERT(pTexture->pTexture);
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
             setTextureName(pRenderer, pTexture, "Memoryless Texture");
 #endif
         }
@@ -6188,7 +6196,7 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
     pTexture->mArraySizeMinusOne = pDesc->mArraySize - 1;
     pTexture->mFormat = pDesc->mFormat;
     pTexture->mSampleCount = pDesc->mSampleCount;
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pDesc->pName)
     {
         setTextureName(pRenderer, pTexture, pDesc->pName);
