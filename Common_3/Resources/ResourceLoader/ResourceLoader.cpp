@@ -814,12 +814,12 @@ static void setupCopyEngine(Renderer* pRenderer, CopyEngineDesc* pDesc, CopyEngi
 
         CmdDesc cmdDesc = {};
         cmdDesc.pPool = resourceSet.pCmdPool;
-#ifdef ENABLE_GRAPHICS_DEBUG
+#ifdef ENABLE_GRAPHICS_DEBUG_ANNOTATION
         static char buffer[MAX_DEBUG_NAME_LENGTH];
         const char* engineName = pDesc->pQueueName ? pDesc->pQueueName : "Unnamed";
         snprintf(buffer, sizeof(buffer), "Node %u %s CopyEngine buffer %u Cmd", pDesc->mNodeIndex, engineName, i);
         cmdDesc.pName = buffer;
-#endif // ENABLE_GRAPHICS_DEBUG
+#endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
         initCmd(pRenderer, &cmdDesc, &resourceSet.pCmd);
 
         initSemaphore(pRenderer, &resourceSet.pSemaphore);
@@ -2220,11 +2220,11 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
                 initCmdPool(pLoader->ppRenderers[i], &poolDesc, &resourceSet.pPostCopyBarrierCmdPool);
                 CmdDesc cmdDesc = {};
                 cmdDesc.pPool = resourceSet.pPostCopyBarrierCmdPool;
-#ifdef ENABLE_GRAPHICS_DEBUG
+#ifdef ENABLE_GRAPHICS_DEBUG_ANNOTATION
                 static char buffer[MAX_DEBUG_NAME_LENGTH];
                 snprintf(buffer, sizeof(buffer), "Node %u Strict Queue buffer %u Cmd", i, b);
                 cmdDesc.pName = buffer;
-#endif // ENABLE_GRAPHICS_DEBUG
+#endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
                 initCmd(pLoader->ppRenderers[i], &cmdDesc, &resourceSet.pPostCopyBarrierCmd);
                 initFence(pLoader->ppRenderers[i], &resourceSet.pPostCopyBarrierFence);
             }

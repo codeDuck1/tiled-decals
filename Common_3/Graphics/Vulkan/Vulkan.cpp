@@ -1366,7 +1366,7 @@ static void internal_log(LogLevel level, const char* msg, const char* component)
 #endif
 }
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_VALIDATION)
 // gAssertOnVkValidationError is used to work around a bug in the ovr mobile sdk.
 // There is a fence creation struct that is not initialized in the sdk.
 bool gAssertOnVkValidationError = true;
@@ -1511,7 +1511,7 @@ static inline VkPipelineColorBlendStateCreateInfo util_to_blend_desc(const Blend
                                                                      VkPipelineColorBlendAttachmentState* pAttachments)
 {
     int blendDescIndex = 0;
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_RUNTIME_CHECK)
 
     for (uint32_t i = 0; i < MAX_RENDER_TARGET_ATTACHMENTS; ++i)
     {
@@ -3427,7 +3427,7 @@ void CreateInstance(const char* app_name, const RendererContextDesc* pDesc, uint
     volkLoadInstance(pContext->mVk.pInstance);
 
     // Debug
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_VALIDATION)
     VkResult debugCallbackRes = VK_ERROR_UNKNOWN;
     if (pContext->mVk.mDebugUtilsExtension)
     {
@@ -4042,7 +4042,7 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
     initMutex(&gDeviceMemStats.mMemoryMapMutex);
 #endif
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_VALIDATION)
     // this turns on all validation layers
     instanceLayers[instanceLayerCount++] = "VK_LAYER_KHRONOS_validation";
 #endif
@@ -5395,7 +5395,7 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
         }
     }
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pDesc->pName)
     {
         setBufferName(pRenderer, pBuffer, pDesc->pName);
@@ -5648,7 +5648,7 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
     pTexture->mFormat = pDesc->mFormat;
     pTexture->mSampleCount = pDesc->mSampleCount;
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pDesc->pName)
     {
         setTextureName(pRenderer, pTexture, pDesc->pName);
@@ -5874,7 +5874,7 @@ void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderT
     }
 #endif
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pDesc->pName)
     {
         setRenderTargetName(pRenderer, pRenderTarget, pDesc->pName);
@@ -6221,7 +6221,7 @@ void removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
     SAFE_FREE(pDescriptorSet);
 }
 
-#if defined(ENABLE_GRAPHICS_DEBUG) || defined(PVS_STUDIO)
+#if defined(ENABLE_GRAPHICS_RUNTIME_CHECK) || defined(PVS_STUDIO)
 #define VALIDATE_DESCRIPTOR(descriptor, msgFmt, ...)                           \
     if (!VERIFYMSG((descriptor), "%s : " msgFmt, __FUNCTION__, ##__VA_ARGS__)) \
     {                                                                          \
@@ -6340,7 +6340,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
         {
             VALIDATE_DESCRIPTOR(pParam->ppTextures, "NULL Texture (%s)", pDesc->pName);
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_VALIDATION)
             DescriptorIndexMap* pNode = shgetp_null(pRootSignature->pDescriptorNameToIndexMap, pDesc->pName);
             if (!pNode)
             {
@@ -6473,16 +6473,15 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                 if (pParam->pRanges)
                 {
                     DescriptorDataRange range = pParam->pRanges[arr];
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_VALIDATION)
                     uint32_t maxRange = DESCRIPTOR_TYPE_UNIFORM_BUFFER == type
                                             ? pRenderer->pGpu->mVk.mGpuProperties.properties.limits.maxUniformBufferRange
                                             : pRenderer->pGpu->mVk.mGpuProperties.properties.limits.maxStorageBufferRange;
-#endif
 
                     VALIDATE_DESCRIPTOR(range.mSize, "Descriptor (%s) - pRanges[%u].mSize is zero", pDesc->pName, arr);
                     VALIDATE_DESCRIPTOR(range.mSize <= maxRange, "Descriptor (%s) - pRanges[%u].mSize is %ull which exceeds max size %u",
                                         pDesc->pName, arr, range.mSize, maxRange);
-
+#endif
                     currUpdateData->offset = range.mOffset;
                     currUpdateData->range = range.mSize;
                 }
@@ -6615,7 +6614,7 @@ void cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSet* 
             VALIDATE_DESCRIPTOR(pDesc, "Invalid descriptor with param name (%s)", pParam->pName);
         }
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_RUNTIME_CHECK)
         const uint32_t maxRange = DESCRIPTOR_TYPE_UNIFORM_BUFFER == pDesc->mType
                                       ? //-V522
                                       pCmd->pRenderer->pGpu->mVk.mGpuProperties.properties.limits.maxUniformBufferRange
@@ -9682,6 +9681,7 @@ void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* tota
 /************************************************************************/
 void cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pCmd->pRenderer->pContext->mVk.mDebugUtilsExtension)
     {
         VkDebugUtilsLabelEXT markerInfo = {};
@@ -9704,10 +9704,12 @@ void cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName
         markerInfo.pMarkerName = pName;
         vkCmdDebugMarkerBeginEXT(pCmd->mVk.pCmdBuf, &markerInfo);
     }
+#endif
 }
 
 void cmdEndDebugMarker(Cmd* pCmd)
 {
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pCmd->pRenderer->pContext->mVk.mDebugUtilsExtension)
     {
         vkCmdEndDebugUtilsLabelEXT(pCmd->mVk.pCmdBuf);
@@ -9716,10 +9718,12 @@ void cmdEndDebugMarker(Cmd* pCmd)
     {
         vkCmdDebugMarkerEndEXT(pCmd->mVk.pCmdBuf);
     }
+#endif
 }
 
 void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pCmd->pRenderer->pContext->mVk.mDebugUtilsExtension)
     {
         VkDebugUtilsLabelEXT markerInfo = {};
@@ -9749,6 +9753,7 @@ void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
         vkCmdSetCheckpointNV(pCmd->mVk.pCmdBuf, pName);
     }
 #endif
+#endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 }
 
 void cmdWriteMarker(Cmd* pCmd, const MarkerDesc* pDesc)
@@ -9789,7 +9794,7 @@ static void SetVkObjectName(Renderer* pRenderer, uint64_t handle, VkObjectType t
     UNREF_PARAM(type);
     UNREF_PARAM(typeExt);
     UNREF_PARAM(pName);
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     // #NOTE: Some drivers dont like empty names - VK_ERROR_OUT_OF_HOST_MEMORY
     if (!pName || !strcmp(pName, ""))
     {
