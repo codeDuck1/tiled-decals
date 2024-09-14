@@ -340,7 +340,6 @@ def PrintResults():
 	if len(failedTests) > 0:
 		print ("Failed Tests list:")
 		for test in failedTests:
-			timeStr = ""
 			if test['gpu'] == "":
 				print(test['name'], test['reason'], 'in', FormatTime(test['time']))
 			else:
@@ -770,15 +769,23 @@ def GetLogFile(exeFilePath):
 	logFile = exeFileWithoutExt + ".log"
 	return logFile
 
-def tryPrintLog(logFilePath):
-	try:
-		if os.path.exists(logFilePath):
-			with open(logFilePath) as f:
-				print(f.read())
-		else:
-			print(f"DNE: {logFilePath}")
-	except TypeError:
-		print("Failed to print log file:" + logFilePath)
+LOG_HEADER_SIZE = 73
+TIMESTAMP_SIZE = 19
+TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
+# Used for some platforms that reads directly from stdout
+def checkLogStr(str, startTime, hasHeader):
+    timestampStart = 0
+    if hasHeader:
+        timestampStart = LOG_HEADER_SIZE
+    timestampStr = str[timestampStart:timestampStart + TIMESTAMP_SIZE]
+
+    try: 
+        logTime = time.mktime(time.strptime(timestampStr, TIMESTAMP_FORMAT))
+    except Exception as e:
+        print(f"Failed to extract timestamp: {e}, timestamp str: {timestampStr}, expected format: {TIMESTAMP_FORMAT}")
+        return False
+
+    return logTime > startTime
 
 def tryReadLog(logFilePath):
 	try:
@@ -1066,8 +1073,8 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 		phoneDirName = trimmedDir[0]
 		phoneName = phoneDirName.removeprefix("bs_res_").replace('_', ' ')
 		print(f'--- {phoneName} ---')
-
-		tryPrintLog("files/" + logFile)
+		logStr = tryReadLog("files/" + logFile)
+		print(logStr)
 		leaksDetected = FindMemoryLeaks("files/" + memleakFile)
 		if leaksDetected:
 			errLeak = True
@@ -1184,6 +1191,8 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 
 	for app in appsToTest:
 		app = str(Path(app).absolute())
+		startTime = time.time() - 1.0 # Account for percision error.
+		logCheckPassed = True
 		leaksDetected = False
 		screenshotTestingPassed = True
 		#get working directory (excluding the xcodeproj in path)
@@ -1300,7 +1309,10 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 					logDownloaded = ExecuteCommand(logDownloadCommand, sys.stdout)[0]
 					if logDownloaded == 0:
 						iosLogFile = "Documents/" + logFile
-						tryPrintLog(iosLogFile)
+						logStr = tryReadLog(iosLogFile);
+						if logStr:
+							print(logStr)
+							logCheckPassed = checkLogStr(logStr, startTime, True)
 					else:
 						print("[Error] Log file could not be downloaded for:" + bundleID)
 
@@ -1352,8 +1364,10 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 			subprocess.check_output(cmd_str, shell=True)
 
 			retCode = ExecuteTest(command, filename, False, check_ub_error=True)
-
-			tryPrintLog(logFile)
+			logStr = tryReadLog(logFile)
+			if logStr:
+				print(logStr)
+				logCheckPassed = checkLogStr(logStr, startTime, True)
 			if retCode != 0:
 				loadedLog = False
 				# It takes a bit of time to generate a crash report.
@@ -1395,20 +1409,22 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 		if not sanitizer_pass and not browserstackTesting:
 			screenshotTestingPassed = TestScreenshots(currDir, utPath, config, is_iOS)
 
-		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False):
+		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
 			reason = ""
 			if leaksDetected == True:
 				reason += "Memory Leaks"
 			if screenshotTestingPassed == False:
 				reason += ", Screenshot testing failed"
-
+			if logCheckPassed == False:
+				reason += ", Log file is outdated"
+			
 			# Warn (but not fail build step) if screenshot testing fails
 			if not screenshotTestingPassed:
 				shouldWarn = True
 
 			lastSuccess = successfulTests.pop()
 			failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason': reason, 'time':lastSuccess['time']})
-			errorOccured = leaksDetected
+			errorOccured = leaksDetected or logCheckPassed == False
 
 		if retCode != RET_CODE_NORMAL:
 			errorOccured = True
@@ -1893,6 +1909,7 @@ def TestAssetPipeline():
 			continue
 
 		leaksDetected = False
+		logCheckPassed = True
 
 		#save current work dir
 		currDir = os.getcwd()
@@ -1901,16 +1918,25 @@ def TestAssetPipeline():
 		retCode = -1
 
 		#don't time test for now
+		startTime = time.time() - 1.0 # Account for percision error.
 		retCode = ExecuteTest(command["Command"], f"{filename} {command['Label']}", False, "", False)
 
-		tryPrintLog(logFile)
+		logStr = tryReadLog(logFile)
+		if logStr:
+			print(logStr)
+			logCheckPassed = checkLogStr(logStr, startTime, True)
 		memleaksFilename = os.path.join(os.getcwd(),memleakFile)
 		leaksDetected = FindMemoryLeaks(memleaksFilename)
 		print("")
 
-		if retCode == 0 and leaksDetected == True:
+		if retCode == 0 and (leaksDetected == True or logCheckPassed == False):
+			reason = ""
+			if leaksDetected:
+				reason += "Memory Leaks"
+			if not logCheckPassed:
+				reason += ", Log file is outdated"
 			lastSuccess = successfulTests.pop()
-			failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':"Memory Leaks", 'time':lastSuccess['time']})
+			failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
 			errorOccured = True
 
 		if retCode != 0:
@@ -1973,6 +1999,7 @@ def TestLinuxProjects(benchmarkFrames):
 					ubuntuProjectDirs.append(child.attrib["Path"][:-len(child.attrib["Name"] + ".project")])
 
 			for projIndex, proj in enumerate(ubuntuProjects):
+				logCheckPassed = True
 				leaksDetected = False	
 				screenshotTestingPassed = True
 
@@ -1986,7 +2013,7 @@ def TestLinuxProjects(benchmarkFrames):
 
 				if not ShouldRunStep(f'{proj}|{conf}'):
 					continue
-
+				startTime = time.time() - 1.0 # Account for percision error
 				retCode = ExecuteTest(command, proj, False, "", True)
 
 				#strip ./ from path (excluding ../ for Custom-Middleware projects)
@@ -1996,27 +2023,34 @@ def TestLinuxProjects(benchmarkFrames):
 
 				if retCode != 0:
 					errorOccured = True
-
+				
+				logFilename = os.path.join(os.getcwd(),proj,conf,GetLogFile(proj))
+				logStr = tryReadLog(logFilename)
+				if logStr:
+					print(logStr)
+					logCheckPassed = checkLogStr(logStr, startTime, True)
 				memleaksFilename = os.path.join(os.getcwd(),proj,conf,GetMemLeakFile(proj))
 				leaksDetected = FindMemoryLeaks(memleaksFilename)
 
-				#Test screenshots
+				#Test screenshot
 				screenshotTestingPassed = TestScreenshots(currDir, utPath, conf, False)
 
-				if not errorOccured and (leaksDetected == True or screenshotTestingPassed == False):
+				if not errorOccured and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
 					reason = ""
 					if leaksDetected == True:
 						reason += "Memory Leaks"
 					if screenshotTestingPassed == False:
 						reason += ", Screenshot testing failed"
-
+					if logCheckPassed == False:
+						reason += ", Log file is outdated"
+					
 					if not screenshotTestingPassed:
 						shouldWarn = True
 
 					lastSuccess = successfulTests.pop()
 					failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
-					errorOccured = leaksDetected
-
+					errorOccured = leaksDetected or logCheckPassed == False
+				
 				if not errorOccured and benchmarkFrames > 0:
 					benchmarkData = RecordBenchmarkFilePath("Manjaro", proj, os.path.join(os.getcwd(),proj,conf))
 					print(benchmarkData)
@@ -2054,10 +2088,11 @@ def GetWinDbgLogFile(exeFilePath) -> str:
 	return logFile
 
 def PrintAndCheckWindowsLog(exeFilePath) -> int:
-	logFile = GetWinDbgLogFile(exeFilePath)
-	if not os.path.exists(logFile):
-		print(f"Log file doesn't exist: {logFile}")
+	winDbgLogFile = GetWinDbgLogFile(exeFilePath)
+	if not os.path.exists(winDbgLogFile):
+		print(f"Log file doesn't exist: {winDbgLogFile}")
 		return RET_CODE_CRITICAL_ERROR
+
 
 	hasException = False
 	hasValidationErrors = False
@@ -2066,10 +2101,10 @@ def PrintAndCheckWindowsLog(exeFilePath) -> int:
 	isVulkanAPI = False
 	numDxValidationErrors = 0 # total D3D errors 
 
-	with open(logFile) as f:
+	with open(winDbgLogFile) as f:
 		for line in f:
 			print(line, end="")
-
+		
 			if("Vulkan" in line): 
 				isVulkanAPI = True
 
@@ -2174,7 +2209,7 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		# delete the memory leak file before execute the app
 		if os.path.exists(memleakFile):
 			os.remove(memleakFile)
-
+		
 		if useActiveGpuConfig == True and "hlslparser" not in proj:
 			currentGpuRun = 0
 			resultGpu = selectActiveGpuConfig(currDir, parentFolder,origFilename,currentGpuRun)
@@ -2801,6 +2836,7 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 		except subprocess.TimeoutExpired:
 			readLogProc.kill()
 			log = str(readLogProc.communicate()[0])
+
 		print(log)
 
 		# Test screenshots
@@ -2817,7 +2853,6 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 				reason += ", Screenshot testing failed"
 
 			shouldWarn = True
-
 			lastSuccess = successfulTests.pop()
 			failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
 
@@ -2880,12 +2915,14 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 
 	for filename in fileList:
 		screenshotTestingPassed = True
-
+		logCheckPassed = True
+        
 		workingDir = os.path.dirname(filename)
 		appName = os.path.splitext(os.path.basename(filename))[0]
 		if not ShouldRunStep(appName):
 			continue
-
+		
+		startTime = time.time() - 1.0 # Account for percision error
 		memleakFile = os.path.join(workingDir, appName + ".memleaks")
 		logFilePath = os.path.join(workingDir, appName + ".log")
 		# delete the memory leak file before execute the app
@@ -2908,12 +2945,10 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 
 		logFileData = ""
 		if not arguments.printsteps:
-			try:
-				with open(logFilePath) as f:
-					logFileData = f.read()
-					print(logFileData)
-			except Exception as e:
-				print(f"Failed to load log file due to {e}")
+			logStr = tryReadLog(logFilePath)
+			if logStr:
+				print(logStr)
+				logCheckPassed = checkLogStr(logStr, startTime, True)
 
 		if retCode != 0:
 			processIdBegin = logFileData.find("Process ID: ")
@@ -2969,19 +3004,21 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False)
 
 		leaksDetected = FindMemoryLeaks(memleakFile)
-		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False):
+		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
 			reason = ""
 			if leaksDetected == True:
 				reason += "Memory Leaks"
 			if screenshotTestingPassed == False:
 				reason += ", Screenshot testing failed"
-
+			if logCheckPassed == False:
+				reason += ", Log file is outdated"
+            
 			if not screenshotTestingPassed:
 				shouldWarn = True
 
 			lastSuccess = successfulTests.pop()
 			failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
-			errorOccured = leaksDetected
+			errorOccured = leaksDetected or logCheckPassed == False
 
 	if errorOccured == True:
 		return RET_CODE_CRITICAL_ERROR
@@ -3011,12 +3048,14 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 
 	for filename in fileList:
 		screenshotTestingPassed = True
+		logCheckPassed = True
 
 		workingDir = os.path.dirname(filename)
 		appName = os.path.splitext(os.path.basename(filename))[0]
 		if not ShouldRunStep(appName):
 			continue
-
+		
+		startTime = time.time() - 1.0 # Account for percision error
 		memleakFile = os.path.join(workingDir, appName + ".memleaks")
 		logFilePath = os.path.join(workingDir, appName + ".log")
 		elfName = appName + ".elf"
@@ -3034,32 +3073,29 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 		utPath = workingDir
 		utPath = utPath.replace("/",os.sep)
 
-		logFileData = ""
 		if not arguments.printsteps:
-			try:
-				with open(logFilePath) as f:
-					logFileData = f.read()
-					print(logFileData)
-			except Exception as e:
-				print(f"Failed to load log file due to {e}")
-
+			logStr = tryReadLog(logFilePath)
+			if logStr:
+				print(logStr)
+				logCheckPassed = checkLogStr(logStr, startTime, True)
 		if not sanitizer_pass:
 			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False)
 
 		leaksDetected = FindMemoryLeaks(memleakFile)
-		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False):
+		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
 			reason = ""
 			if leaksDetected == True:
 				reason += "Memory Leaks"
 			if screenshotTestingPassed == False:
 				reason += ", Screenshot testing failed"
-
+			if logCheckPassed == False:
+				reason += ", Log file is outdated"
 			if not screenshotTestingPassed:
 				shouldWarn = True
 
 			lastSuccess = successfulTests.pop()
 			failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
-			errorOccured = leaksDetected
+			errorOccured = leaksDetected or logCheckPassed == False
 
 		if retCode != 0:
 			if not os.path.exists(dumpDir):
@@ -3333,7 +3369,9 @@ class AndroidTester:
 				logFilePath = logFiles[0]
 				#remove extension and get base name of path (everything to left of last // gets remoed)
 				appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))
-			tryPrintLog(f'files/{appName}.log')
+			logStr = tryReadLog(f'files/{appName}.log')
+			if logStr:
+				print(logStr)
 			memleakFiles = GetFilesPathByExtension("./files", "memleaks", False, 1)
 			leaksDetected = False
 			if len(memleakFiles) > 0:
@@ -3453,21 +3491,24 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 				failedTests.append({'name':filenameNoExt, 'gpu':"", 'reason':str(e), 'time':time.time() - startTime})
 				retCode = 1
 
-			#get log file to extract actuall app name unrelated to apk name.
-			logFiles = GetFilesPathByExtension("./files", "log", False, 1)
-			appName = filenameNoExt
-			if len(logFiles) > 0:
-				logFilePath = logFiles[0]
-				#remove extension and get base name of path (everything to left of last // gets remoed)
-				appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))
-
-			try:
-				print('\nAPP LOG:\n')
-				appLogText = Path(f'files/{appName}.log').read_text()
-				print(appLogText)
-			except Exception as e:
-				print(f'Failed to print app log: {e}')
-				retCode = 1
+		logCheckPassed = True
+		#get log file to extract actuall app name unrelated to apk name.
+		logFiles = GetFilesPathByExtension("./files", "log", False, 1)
+		appName = filenameNoExt
+		if len(logFiles) > 0:
+			logFilePath = logFiles[0]
+			#remove extension and get base name of path (everything to left of last // gets remoed)
+			appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))
+		
+		try:
+			print('\nAPP LOG:\n')
+			appLogText = Path(f'files/{appName}.log').read_text()
+			if not browserstackTesting:
+				logCheckPassed = checkLogStr(appLogText, startTime, True)
+			print(appLogText)
+		except Exception as e:
+			print(f'Failed to print app log: {e}')
+			retCode = 1
 
 			#strip ./ from path and replace it with os separator (excluding ../ for Custom-Middleware projects)
 			utPath = os.path.dirname(proj)
@@ -3479,39 +3520,41 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 
 			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False)
 
-			if retCode == 0:
-				#get log file to extract actuall app name unrelated to apk name.
-				logFiles = GetFilesPathByExtension("./files", "log", False, 1)
-				appName = filenameNoExt
-				if len(logFiles) > 0:
-					logFilePath = logFiles[0]
-					#remove extension and get base name of path (everything to left of last // gets remoed)
-					appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))
-				#get memleak file
-				memleakFiles = GetFilesPathByExtension("./files", "memleaks", False, 1)
-				if len(memleakFiles) > 0:
-					memleakFile = memleakFiles[0]
-					leaksDetected = FindMemoryLeaks(memleakFile)
-				else:
-					print("Couldn't find mem leak file")
+		if retCode == 0:
+			#get log file to extract actuall app name unrelated to apk name.
+			logFiles = GetFilesPathByExtension("./files", "log", False, 1)
+			appName = filenameNoExt
+			if len(logFiles) > 0:
+				logFilePath = logFiles[0]
+				#remove extension and get base name of path (everything to left of last // gets remoed)
+				appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))				
+			#get memleak file
+			memleakFiles = GetFilesPathByExtension("./files", "memleaks", False, 1)
+			if len(memleakFiles) > 0:
+				memleakFile = memleakFiles[0]
+				leaksDetected = FindMemoryLeaks(memleakFile)
+			else:
+				print("Couldn't find mem leak file")
+			
+			if (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
+				reason = ""
+				if leaksDetected == True:
+					reason += "Memory Leaks"
+				if screenshotTestingPassed == False:
+					reason += ", Screenshot testing failed"
+				if logCheckPassed == False:
+					reason += ", Log file is outdated"
+				
+				if not screenshotTestingPassed:
+					shouldWarn = True
 
-				if (leaksDetected == True or screenshotTestingPassed == False):
-					reason = ""
-					if leaksDetected == True:
-						reason += "Memory Leaks"
-					if screenshotTestingPassed == False:
-						reason += ", Screenshot testing failed"
+				lastSuccess = successfulTests.pop()
+				failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
+				retCode = 1 if (leaksDetected or logCheckPassed == False) else 0
+			print()
 
-					if not screenshotTestingPassed:
-						shouldWarn = True
-
-					lastSuccess = successfulTests.pop()
-					failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
-					retCode = 1 if leaksDetected else 0
-				print()
-
-				benchmarkData = RecordBenchmarkFilePath("Android", appName, "./files")
-				print(benchmarkData)
+			benchmarkData = RecordBenchmarkFilePath("Android", appName, "./files")
+			print(benchmarkData)
 
 		if retCode != 0:
 			print("Error while running " + filenameNoExt)
