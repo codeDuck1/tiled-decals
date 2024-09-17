@@ -7381,9 +7381,16 @@ public:
         shadowRTDesc.mClearValue.depth = depthStencilClear.depth;
         shadowRTDesc.mDepth = 1;
         shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        shadowRTDesc.mFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_D32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
-                                   ? TinyImageFormat_D32_SFLOAT
-                                   : TinyImageFormat_D24_UNORM_S8_UINT;
+        shadowRTDesc.mFormat = TinyImageFormat_D32_SFLOAT;
+        TinyImageFormat depthFormats[] = { TinyImageFormat_D32_SFLOAT, TinyImageFormat_D24_UNORM_S8_UINT, TinyImageFormat_D16_UNORM };
+        for (uint32_t i = 0; i < TF_ARRAY_COUNT(depthFormats); ++i)
+        {
+            if (pRenderer->pGpu->mFormatCaps[depthFormats[i]] & FORMAT_CAP_LINEAR_FILTER)
+            {
+                shadowRTDesc.mFormat = depthFormats[i];
+                break;
+            }
+        }
         shadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
         shadowRTDesc.mWidth = ESM_SHADOWMAP_RES;
         shadowRTDesc.mHeight = ESM_SHADOWMAP_RES;
