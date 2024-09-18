@@ -88,7 +88,6 @@ fi
 set +e 
     git submodule update --init --recursive --remote "Documents"
     git submodule update --init --recursive --remote "Jenkins"
-    git submodule update --init --recursive --remote "Middleware_3/PixelPuzzle"
     git submodule update --init --recursive --remote "PS4"
     git submodule update --init --recursive --remote "Switch" 
     git submodule update --init --recursive --remote "Xbox"
