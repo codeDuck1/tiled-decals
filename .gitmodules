@@ -26,10 +26,6 @@
 	path = Xbox
 	url = ../../Private/Xbox.git
 	branch = master
-[submodule "Middleware_3/PixelPuzzle"]
-	path = Middleware_3/PixelPuzzle
-	url = ../PixelPuzzle.git
-	branch = master
 [submodule "Common_3/Graphics/ThirdParty/PrivateNvidia"]
 	path = Common_3/Graphics/ThirdParty/PrivateNvidia
 	url = ../../Private/PrivateNvidia.git
