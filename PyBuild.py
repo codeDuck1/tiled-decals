@@ -1748,7 +1748,7 @@ def BuildLinuxProjects(args):
 		#change dir to workspace location
 		os.chdir(rootPath)
 		configurations = ["Debug", "Release"]
-		listOfDependenciesToSkip = [ "OSBase", "OS", "Renderer","SpirVTools","PaniniProjection",
+		listOfDependenciesToSkip = [ "OSBase", "OS", "Renderer","SpirVTools",
 									 "LuaManager","AssetPipeline", "astc-encoder", "ozz_base",
 									 "ozz_animation","ozz_animation_offline" ]
 
@@ -1986,7 +1986,7 @@ def TestLinuxProjects(benchmarkFrames):
 			xmlTree = ET.parse("./"+filename + ".workspace")
 			xmlRoot = xmlTree.getroot()
 
-			projsToIgnore = [ "OSBase", "OS", "Renderer", "SpirVTools", "PaniniProjection", 
+			projsToIgnore = [ "OSBase", "OS", "Renderer", "SpirVTools", 
 			"ozz_base", "ozz_animation", "ozz_animation_offline", "Assimp", "zlib", "LuaManager", 
 			"AssetPipeline", "AssetPipelineCmd", "MeshOptimizer", "19a_CodeHotReload_Game" ]
 

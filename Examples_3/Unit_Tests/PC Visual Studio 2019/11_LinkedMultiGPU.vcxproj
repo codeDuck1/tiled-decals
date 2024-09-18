@@ -11,15 +11,13 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\Middleware_3\PaniniProjection\Panini.cpp" />
     <ClCompile Include="..\src\11_LinkedMultiGPU\11_MultiGPU.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="..\..\..\Middleware_3\PaniniProjection\Panini.h" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\basic.frag.fsl" />
     <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\basic.vert.fsl" />
+    <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\copyQuad.frag.fsl" />
+    <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\copyQuad.vert.fsl" />
     <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\ShaderList.fsl" />
     <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\skybox.frag.fsl" />
     <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\skybox.vert.fsl" />
