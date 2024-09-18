@@ -22,19 +22,19 @@
  * under the License.
 */
 
-#include "resources.h"
-
-STRUCT(VSOut)
+STRUCT(VSOutput)
 {
-	DATA(float4, position,  SV_Position);
-	// TODO: noperspective on texcoord
-	DATA(float2, texcoord, TEXCOORD0);
+    DATA(float4, Position, SV_Position);
+    DATA(float2, TexCoords, TEXCOORD0);
 };
 
-float4 PS_MAIN(VSOut In)
+RES(SamplerState, uCopyQuadSampler, UPDATE_FREQ_NONE, s0, binding = 0);
+RES(Tex2D(float4), uTex, UPDATE_FREQ_NONE, t0, binding = 1);
+
+float4 PS_MAIN( VSOutput In )
 {
 	INIT_MAIN;
 	float4 Out;
-	Out = SampleTex2D(uTex, uSampler, In.texcoord);
+    Out = SampleTex2D(uTex, uCopyQuadSampler, In.TexCoords);
 	RETURN(Out);
 }
