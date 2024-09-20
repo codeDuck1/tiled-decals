@@ -458,18 +458,3 @@ FORGE_API void errorMessagePopup(const char* title, const char* msg, WindowHandl
 // Custom processing of OS pipe messages
 typedef int32_t (*CustomMessageProcessor)(WindowDesc* pWindow, void* msg);
 FORGE_API void setCustomMessageProcessor(CustomMessageProcessor proc);
-
-// Shell commands
-
-#ifdef __cplusplus
-extern "C"
-{
-#endif
-    /// @param stdOutFile The file to which the output of the command should be written. May be NULL.
-    FORGE_API int systemRun(const char* command, const char** arguments, size_t argumentCount, const char* stdOutFile);
-#ifdef __cplusplus
-}
-#endif
-//
-// failure research ...
-//

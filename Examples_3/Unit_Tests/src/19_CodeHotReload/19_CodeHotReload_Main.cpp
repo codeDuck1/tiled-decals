@@ -51,6 +51,14 @@
 #include "IGamePlugin.h"
 #if FORGE_CODE_HOT_RELOAD
 #define CR_HOST
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+    FORGE_API int systemRun(const char* command, const char** arguments, size_t argumentCount, const char* stdOutFile);
+#ifdef __cplusplus
+}
+#endif
 #endif
 #include "../../../../Common_3/Application/ThirdParty/OpenSource/cr/cr.h"
 
@@ -792,8 +800,7 @@ public:
 #if FORGE_CODE_HOT_RELOAD
 #if defined(__APPLE__)
             LabelWidget labelWidget;
-            uiAddComponentWidget(pGUIWindow, "Use Command+B in XCode to rebuild the hot-reloadable library.", &labelWidget,
-                                 WIDGET_TYPE_LABEL);
+            uiAddComponentWidget(pGUIWindow, "Use Command+B in XCode to rebuild CodeHotReload_Main.", &labelWidget, WIDGET_TYPE_LABEL);
 #else
             ButtonWidget       button;
             UIWidget*          widget = uiAddComponentWidget(pGUIWindow, "Rebuild Game", &button, WIDGET_TYPE_BUTTON);
@@ -806,7 +813,8 @@ public:
                 snprintf(buildLogFile, sizeof(buildLogFile), "%s\\%s", logDirectory, "CodeReloadBuild.log");
 
                 const char* buildCommand = NULL;
-                const char* args[3] = {};
+                const char* args[4] = {};
+                size_t      buildArgUsed;
 
 #if defined(_WINDOWS)
                 buildCommand = findMsBuildPath();
@@ -835,23 +843,27 @@ public:
 #else
                 args[2] = "-property:Configuration=Release";
 #endif
+                buildArgUsed = 3;
 #elif defined(__linux__)
 
                 // No need to set the configuration in linux CodeLite updates the makefile based on the configuration,
                 // running with this makefile will compile for the same configuration we are currently working on.
 
                 buildCommand = "make";
-                args[0] = "all -j 8";                      // Build using 8 jobs (magic number)
+                args[0] = "all";
+                args[1] = "--jobs=8";
+                // args[0] = "all -j 8";                      // Build using 8 jobs (magic number)
 #if defined(AUTOMATED_TESTING)
-                args[1] = "--directory=19_CodeHotReload/"; // Makefile is stored one down the codelite directory
+                args[2] = "--directory=19_CodeHotReload/"; // Makefile is stored one down the codelite directory
 #else
-                args[1] = "--directory=../"; // Makefile is stored one up the debug directory
+                args[2] = "--directory=../"; // Makefile is stored one up the debug directory
 #endif
-                args[2] = "-f " GAME_PLUGIN_NAME ".mk";    // Automated testing path to makefile
+                args[3] = "--file=" GAME_PLUGIN_NAME ".mk";
+                buildArgUsed = 4;
 #endif
 
                 ASSERT(buildCommand);
-                const int buildResult = systemRun(buildCommand, args, 3, buildLogFile);
+                const int buildResult = systemRun(buildCommand, args, buildArgUsed, buildLogFile);
                 if (buildResult != 0)
                 {
                     LOGF(eWARNING, "Couldn't rebuild the project. Build log file is '%s'", buildLogFile);

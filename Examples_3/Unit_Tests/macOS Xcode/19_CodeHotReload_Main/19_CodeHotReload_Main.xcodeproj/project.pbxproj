@@ -560,7 +560,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/19_CodeHotReload\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\n# Src\n\n# Manual GPUCfg copy\nmkdir -p \"$DST/GPUCfg/\"\nrsync -u -r \"$ASSETS/GPUCfg/19_CodeHotReload_Main/\" \"$DST/GPUCfg/\"\n# Textures\nrsync -u -r \"$ASSETS/Textures/dds/sprites.tex\" \"$DST/Textures/\"\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"19_CodeHotReload\"\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/19_CodeHotReload\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\n# Src\n\n# Manual GPUCfg copy\nmkdir -p \"$DST/GPUCfg/\"\nrsync -u -r \"$ASSETS/GPUCfg/19_CodeHotReload_Main/\" \"$DST/GPUCfg/\"\n# Textures\nrsync -u -r \"$ASSETS/Textures/dds/sprites.tex\" \"$DST/Textures/\"\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"19_CodeHotReload\"\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 		5C61B5A924D2E72000EF5D20 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;

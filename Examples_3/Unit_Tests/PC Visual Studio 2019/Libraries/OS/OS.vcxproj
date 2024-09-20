@@ -68,7 +68,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\OS\WindowSystem\WindowSystem.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Windows\WindowsInput.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\FileSystem.c" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\SystemRun.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Log\Log.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Math\Algorithms.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Math\StbDs.c" />
