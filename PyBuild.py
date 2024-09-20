@@ -1497,7 +1497,7 @@ def ListDirs(path):
 	return [dir for dir in os.listdir(path) if os.path.isdir(os.path.join(path,dir))]
 
 
-def BuildIOSForBrowserstack(binBuildPath, projName):
+def BuildIOSForBrowserstack(forgePath, binBuildPath, projName):
 
 	partwisePath = binBuildPath.split(os.sep)
 	projPath = os.sep.join(partwisePath[0:-2])
@@ -1506,7 +1506,7 @@ def BuildIOSForBrowserstack(binBuildPath, projName):
 	archiveFileName = scheme + ".xcarchive"
 	archivePath = os.sep.join([ binBuildPath, "BS_Archive" ])
 	archiveFilePath = os.sep.join([ archivePath, archiveFileName ])
-	pListPath = os.sep.join([ projPath, scheme, "Info.plist" ])
+	pListPath = os.sep.join([ forgePath, "Examples_3", "Build_Props", "XCode", "iOS", "Info.plist" ])
 	exportPath = os.sep.join([ binBuildPath, "BS_Exported" ])
 	# for reseting the *.app file
 	appName = projName + '.app'
@@ -1711,7 +1711,7 @@ def BuildXcodeProjects(args):
 							app = str(Path(app).absolute())
 							rootPath = os.sep.join(app.split(os.sep)[0:-1])
 							filename = app.split(os.sep)[-1].split(os.extsep)[0]
-							sucess = BuildIOSForBrowserstack(rootPath, filename)
+							sucess = BuildIOSForBrowserstack(currDir, rootPath, filename)
 							if sucess != 0:
 								errorOccured = True
 
@@ -3491,24 +3491,23 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 				failedTests.append({'name':filenameNoExt, 'gpu':"", 'reason':str(e), 'time':time.time() - startTime})
 				retCode = 1
 
-		logCheckPassed = True
-		#get log file to extract actuall app name unrelated to apk name.
-		logFiles = GetFilesPathByExtension("./files", "log", False, 1)
-		appName = filenameNoExt
-		if len(logFiles) > 0:
-			logFilePath = logFiles[0]
-			#remove extension and get base name of path (everything to left of last // gets remoed)
-			appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))
-		
-		try:
-			print('\nAPP LOG:\n')
-			appLogText = Path(f'files/{appName}.log').read_text()
-			if not browserstackTesting:
-				logCheckPassed = checkLogStr(appLogText, startTime, True)
-			print(appLogText)
-		except Exception as e:
-			print(f'Failed to print app log: {e}')
-			retCode = 1
+			logCheckPassed = True
+			#get log file to extract actuall app name unrelated to apk name.
+			logFiles = GetFilesPathByExtension("./files", "log", False, 1)
+			appName = filenameNoExt
+			if len(logFiles) > 0:
+				logFilePath = logFiles[0]
+				#remove extension and get base name of path (everything to left of last // gets remoed)
+				appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))
+			
+			try:
+				print('\nAPP LOG:\n')
+				appLogText = Path(f'files/{appName}.log').read_text()
+				if not browserstackTesting:
+					logCheckPassed = checkLogStr(appLogText, startTime, True)
+				print(appLogText)
+			except Exception as e:
+				print(f'Failed to print app log: {e}')
 
 			#strip ./ from path and replace it with os separator (excluding ../ for Custom-Middleware projects)
 			utPath = os.path.dirname(proj)
@@ -3520,41 +3519,41 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 
 			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False)
 
-		if retCode == 0:
-			#get log file to extract actuall app name unrelated to apk name.
-			logFiles = GetFilesPathByExtension("./files", "log", False, 1)
-			appName = filenameNoExt
-			if len(logFiles) > 0:
-				logFilePath = logFiles[0]
-				#remove extension and get base name of path (everything to left of last // gets remoed)
-				appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))				
-			#get memleak file
-			memleakFiles = GetFilesPathByExtension("./files", "memleaks", False, 1)
-			if len(memleakFiles) > 0:
-				memleakFile = memleakFiles[0]
-				leaksDetected = FindMemoryLeaks(memleakFile)
-			else:
-				print("Couldn't find mem leak file")
-			
-			if (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
-				reason = ""
-				if leaksDetected == True:
-					reason += "Memory Leaks"
-				if screenshotTestingPassed == False:
-					reason += ", Screenshot testing failed"
-				if logCheckPassed == False:
-					reason += ", Log file is outdated"
+			if retCode == 0:
+				#get log file to extract actuall app name unrelated to apk name.
+				logFiles = GetFilesPathByExtension("./files", "log", False, 1)
+				appName = filenameNoExt
+				if len(logFiles) > 0:
+					logFilePath = logFiles[0]
+					#remove extension and get base name of path (everything to left of last // gets remoed)
+					appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))				
+				#get memleak file
+				memleakFiles = GetFilesPathByExtension("./files", "memleaks", False, 1)
+				if len(memleakFiles) > 0:
+					memleakFile = memleakFiles[0]
+					leaksDetected = FindMemoryLeaks(memleakFile)
+				else:
+					print("Couldn't find mem leak file")
 				
-				if not screenshotTestingPassed:
-					shouldWarn = True
+				if (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
+					reason = ""
+					if leaksDetected == True:
+						reason += "Memory Leaks"
+					if screenshotTestingPassed == False:
+						reason += ", Screenshot testing failed"
+					if logCheckPassed == False:
+						reason += ", Log file is outdated"
+					
+					if not screenshotTestingPassed:
+						shouldWarn = True
 
-				lastSuccess = successfulTests.pop()
-				failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
-				retCode = 1 if (leaksDetected or logCheckPassed == False) else 0
-			print()
+					lastSuccess = successfulTests.pop()
+					failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
+					retCode = 1 if (leaksDetected or logCheckPassed == False) else 0
+				print()
 
-			benchmarkData = RecordBenchmarkFilePath("Android", appName, "./files")
-			print(benchmarkData)
+				benchmarkData = RecordBenchmarkFilePath("Android", appName, "./files")
+				print(benchmarkData)
 
 		if retCode != 0:
 			print("Error while running " + filenameNoExt)
