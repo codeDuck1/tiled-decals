@@ -29,7 +29,7 @@ import subprocess
 import sys
 
 scriptDirPath = os.path.dirname(os.path.abspath(__file__))
-theForgePath = os.path.dirname(os.path.dirname(os.path.dirname(scriptDirPath)))
+theForgePath = os.path.dirname(os.path.dirname(scriptDirPath))
 customMiddlewarePath = os.path.join(os.path.dirname(theForgePath), "Custom-Middleware")
 gitmodulesPath = os.path.join(theForgePath, ".gitmodules")
 filesToFormatFilePath = os.path.join(scriptDirPath, "clang-format-files.txt")

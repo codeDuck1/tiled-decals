@@ -61,8 +61,8 @@
 #endif
 
 #include "../ThirdParty/OpenSource/VulkanMemoryAllocator/VulkanMemoryAllocator.h"
-#include "../../../Data/Libraries/ags/AgsHelper.h"
-#include "../../../Data/Libraries/nvapi/NvApiHelper.h"
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/ags/AgsHelper.h"
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/nvapi/NvApiHelper.h"
 #if defined(__clang__)
 #pragma clang diagnostic pop
 #elif defined(__GNUC__)
