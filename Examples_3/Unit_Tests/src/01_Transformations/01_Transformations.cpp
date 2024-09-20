@@ -1014,14 +1014,13 @@ public:
         cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw Planets");
-
         cmdBindPipeline(cmd, pSpherePipeline);
         cmdBindDescriptorSet(cmd, gFrameIndex * 2 + 1, pDescriptorSetUniforms);
         cmdBindVertexBuffer(cmd, 1, &pSphereVertexBuffer, &gSphereVertexLayout.mBindings[0].mStride, nullptr);
         cmdBindIndexBuffer(cmd, pSphereIndexBuffer, INDEX_TYPE_UINT16, 0);
-
         cmdDrawIndexedInstanced(cmd, gSphereIndexCount, 0, gNumPlanets, 0, 0);
         cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
+
         cmdEndGpuTimestampQuery(cmd, gGpuProfileToken); // Draw Skybox/Planets
         cmdBindRenderTargets(cmd, NULL);
 
