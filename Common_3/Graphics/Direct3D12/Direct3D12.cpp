@@ -50,7 +50,7 @@
 #if defined(XBOX)
 #include <pix3.h>
 #else
-#include "../../../Data/Libraries/winpixeventruntime/Include/WinPixEventRuntime/pix3.h"
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/winpixeventruntime/Include/WinPixEventRuntime/pix3.h"
 #endif
 #if defined(FORGE_PROFILE)
 #undef PROFILE_BUILD
@@ -58,8 +58,8 @@
 
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_base.h"
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
-#include "../../../Data/Libraries/ags/AgsHelper.h"
-#include "../../../Data/Libraries/nvapi/NvApiHelper.h"
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/ags/AgsHelper.h"
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/nvapi/NvApiHelper.h"
 #include "../ThirdParty/OpenSource/renderdoc/renderdoc_app.h"
 
 #include "../../Utilities/Interfaces/ILog.h"

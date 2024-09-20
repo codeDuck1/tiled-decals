@@ -1,5 +1,5 @@
 #pragma once
-#include "../../../Common_3/Graphics/GraphicsConfig.h"
+#include "../../../GraphicsConfig.h"
 
 #if defined(_WINDOWS) && !defined(DURANGO)
 #include "ags_lib/inc/amd_ags.h"
