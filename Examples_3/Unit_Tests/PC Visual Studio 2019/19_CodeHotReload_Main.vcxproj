@@ -13,6 +13,7 @@
   <ItemGroup>
     <ClCompile Include="..\..\..\Common_3\Game\ThirdParty\OpenSource\flecs\flecs.c" />
     <ClCompile Include="..\src\19_CodeHotReload\19_CodeHotReload_Main.cpp" />
+    <ClCompile Include="..\src\19_CodeHotReload\SystemRun.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Common_3\Game\ThirdParty\OpenSource\flecs\flecs.h" />

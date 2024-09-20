@@ -39,7 +39,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Timer.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\FileSystem.c" />
-    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\SystemRun.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\UnixFileSystem.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Fonts\FontSystem.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Fonts\stbtt.cpp" />

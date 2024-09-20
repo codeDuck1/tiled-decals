@@ -278,7 +278,7 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.9f);
     uiAddComponent("Reload Control", &uiDesc, &pReloadShaderComponent);
 
-    platformReloadClientAddReloadShadersButton(pReloadShaderComponent);
+    platformReloadClientAddReloadShadersWidgets(pReloadShaderComponent);
 #endif
 
     // GPU SWITCHING

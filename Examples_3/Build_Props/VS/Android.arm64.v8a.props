@@ -96,6 +96,13 @@
         %(AdditionalDependencies)
       </AdditionalDependencies>
     </Link>
+    <PostBuildEvent>
+      <Command>
+        %(Command)
+        cd "$(TheForgeRoot)"
+        powershell start-process ".\Common_3\Tools\ReloadServer\ReloadServer.bat" -WindowStyle Hidden
+      </Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
 
   <ImportGroup Condition="'$(UseQuest)' == ''" Label="PropertySheets">

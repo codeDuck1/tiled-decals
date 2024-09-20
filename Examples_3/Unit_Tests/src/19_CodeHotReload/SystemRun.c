@@ -25,12 +25,8 @@
 #include <errno.h>
 #include <stdlib.h>
 
-#include "../ThirdParty/OpenSource/Nothings/stb_ds.h"
-#include "../ThirdParty/OpenSource/bstrlib/bstrlib.h"
-
-#include "../../OS/Interfaces/IOperatingSystem.h"
-#include "../../Utilities/Interfaces/IFileSystem.h"
-#include "../../Utilities/Interfaces/ILog.h"
+#include "../../../../Common_3/Utilities/Interfaces/ILog.h"
+#include "../../../../Common_3/Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
 #ifdef __APPLE__
 #include <TargetConditionals.h>
@@ -66,7 +62,7 @@ int systemRun(const char* command, const char** arguments, size_t argumentCount,
     UNREF_PARAM(argumentCount);
     UNREF_PARAM(stdOutFile);
 #if defined(XBOX)
-    ASSERT(!"UNIMPLEMENTED");
+    ASSERT(false && "processRun is unsupported on Xbox");
     return -1;
 
 #elif defined(_WINDOWS)

@@ -8,6 +8,7 @@
   <Description/>
   <Dependencies/>
   <VirtualDirectory Name="src">
+    <File Name="../../src/19_CodeHotReload/SystemRun.c"/>
     <File Name="../../src/19_CodeHotReload/19_CodeHotReload_Main.cpp" ExcludeProjConfig=""/>
   </VirtualDirectory>
   <VirtualDirectory Name="Shaders">
