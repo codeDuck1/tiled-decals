@@ -125,12 +125,6 @@ enum
 #define ENABLE_GRAPHICS_DEBUG_ANNOTATION
 #endif
 
-#ifdef NSIGHT_AFTERMATH_AVAILABLE
-#ifdef FORGE_DEBUG
-// #define ENABLE_NSIGHT_AFTERMATH
-#endif
-#endif
-
 #if (defined(DIRECT3D12) + defined(DIRECT3D11) + defined(VULKAN) + defined(METAL) + defined(ORBIS) + defined(PROSPERO) + defined(NX64)) == 0
 #error "No rendering API defined"
 #endif

@@ -141,11 +141,6 @@ const GPUProperty availableGpuProperties[] = {
 #if defined(QUEST_VR)
     GPU_CONFIG_PROPERTY("multiviewextension", mMultiviewExtension),
 #endif
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    GPU_CONFIG_PROPERTY("mnvdevicediagnosticscheckpointextension", mNVDeviceDiagnosticsCheckpointExtension),
-    GPU_CONFIG_PROPERTY("nvdevicediagnosticsconfigextension", mNVDeviceDiagnosticsConfigExtension),
-    GPU_CONFIG_PROPERTY("aftermathsupport", mAftermathSupport),
-#endif
 
 #endif
     GPU_CONFIG_PROPERTY("indirectcommandbuffer", mIndirectCommandBuffer),
@@ -266,11 +261,6 @@ void setDefaultGPUProperties(GpuDesc* pGpuDesc)
 #endif
 #if defined(QUEST_VR)
     pGpuDesc->mMultiviewExtension = 0;
-#endif
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    pGpuDesc->mNVDeviceDiagnosticsCheckpointExtension = 0;
-    pGpuDesc->mNVDeviceDiagnosticsConfigExtension = 0;
-    pGpuDesc->mAftermathSupport = 0;
 #endif
 
 #endif

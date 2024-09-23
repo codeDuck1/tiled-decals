@@ -333,13 +333,7 @@ const char* gVkWantedDeviceExtensions[] =
 	VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME,  // Required by VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME
 	VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME,	  // Required by VK_KHR_DEPTH_STENCIL_RESOLVE_EXTENSION_NAME
 	VK_KHR_MULTIVIEW_EXTENSION_NAME,			  // Required by VK_KHR_CREATE_RENDERPASS_2_EXTENSION_NAME
-    /************************************************************************/
-	// Nsight Aftermath
-	/************************************************************************/
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-	VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME,
-	VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME,
-#endif
+
 	VK_EXT_ASTC_DECODE_MODE_EXTENSION_NAME,
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
     VK_EXT_DEVICE_MEMORY_REPORT_EXTENSION_NAME,
@@ -2753,12 +2747,6 @@ static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pCon
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_MULTIVIEW_EXTENSION_NAME) == 0)
                             pGpuDesc->mMultiviewExtension = true;
 #endif
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-                        if (strcmp(wantedDeviceExtensions[k], VK_NV_DEVICE_DIAGNOSTIC_CHECKPOINTS_EXTENSION_NAME) == 0)
-                            pGpuDesc->mNVDeviceDiagnosticsCheckpointExtension = true;
-                        if (strcmp(wantedDeviceExtensions[k], VK_NV_DEVICE_DIAGNOSTICS_CONFIG_EXTENSION_NAME) == 0)
-                            pGpuDesc->mNVDeviceDiagnosticsConfigExtension = true;
-#endif
                         break;
                     }
                 }
@@ -2869,10 +2857,6 @@ static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pCon
 
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
     pGpuDesc->mExternalMemoryExtension = pGpuDesc->mExternalMemoryExtension && pGpuDesc->mExternalMemoryWin32Extension;
-#endif
-
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    pGpuDesc->mAftermathSupport = pGpuDesc->mNVDeviceDiagnosticsCheckpointExtension && pGpu->mNVDeviceDiagnosticsConfigExtension;
 #endif
 
     pGpuDesc->mUniformBufferAlignment = (uint32_t)gpuProperties.properties.limits.minUniformBufferOffsetAlignment;
@@ -3861,21 +3845,6 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     create_info.ppEnabledExtensionNames = deviceExtensionCache;
     create_info.pEnabledFeatures = NULL;
 
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    VkDeviceDiagnosticsConfigCreateInfoNV diagnosticsNV = { VK_STRUCTURE_TYPE_DEVICE_DIAGNOSTICS_CONFIG_CREATE_INFO_NV };
-    if (pRenderer->pGpu->mVk.mAftermathSupport)
-    {
-        LOGF(LogLevel::eINFO, "Successfully loaded Aftermath extensions");
-        diagnosticsNV.flags = VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_SHADER_DEBUG_INFO_BIT_NV |
-                              VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_RESOURCE_TRACKING_BIT_NV |
-                              VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_AUTOMATIC_CHECKPOINTS_BIT_NV;
-        ADD_TO_NEXT_CHAIN(true, diagnosticsNV);
-        // Enable Nsight Aftermath GPU crash dump creation.
-        // This needs to be done before the Vulkan device is created.
-        CreateAftermathTracker(pRenderer->pName, &pRenderer->mAftermathTracker);
-    }
-#endif
-
     /************************************************************************/
     // Add Device Group Extension if requested and available
     /************************************************************************/
@@ -3973,14 +3942,6 @@ static void RemoveDevice(Renderer* pRenderer)
     vkDestroyDescriptorPool(pRenderer->mVk.pDevice, pRenderer->mVk.pEmptyDescriptorPool,
                             GetAllocationCallbacks(VK_OBJECT_TYPE_DESCRIPTOR_POOL));
     vkDestroyDevice(pRenderer->mVk.pDevice, GetAllocationCallbacks(VK_OBJECT_TYPE_DEVICE));
-
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    if (pRenderer->pGpu->mVk.mAftermathSupport)
-    {
-        ASSERT(pRenderer->mOwnsContext);
-        DestroyAftermathTracker(&pRenderer->mAftermathTracker);
-    }
-#endif
 }
 
 VkDeviceMemory get_vk_device_memory(Renderer* pRenderer, Buffer* pBuffer)
@@ -9272,22 +9233,7 @@ void waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences)
 
     if (numValidFences)
     {
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-        VkResult result = vkWaitForFences(pRenderer->mVk.pDevice, numValidFences, fences, VK_TRUE, UINT64_MAX);
-        if (pRenderer->pGpu->mVk.mAftermathSupport)
-        {
-            if (VK_ERROR_DEVICE_LOST == result)
-            {
-                OnVkDeviceLost(pRenderer);
-                // Device lost notification is asynchronous to the NVIDIA display
-                // driver's GPU crash handling. Give the Nsight Aftermath GPU crash dump
-                // thread some time to do its work before terminating the process.
-                threadSleep(3000);
-            }
-        }
-#else
         CHECK_VKRESULT(vkWaitForFences(pRenderer->mVk.pDevice, numValidFences, fences, VK_TRUE, UINT64_MAX));
-#endif
     }
 }
 
@@ -9746,13 +9692,6 @@ void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
         markerInfo.pMarkerName = pName;
         vkCmdDebugMarkerInsertEXT(pCmd->mVk.pCmdBuf, &markerInfo);
     }
-
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    if (pCmd->pRenderer->pGpu->mVk.mAftermathSupport)
-    {
-        vkCmdSetCheckpointNV(pCmd->mVk.pCmdBuf, pName);
-    }
-#endif
 #endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 }
 

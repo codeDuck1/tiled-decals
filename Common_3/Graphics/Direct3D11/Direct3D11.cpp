@@ -862,17 +862,8 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
     // Create the actual device
     DWORD deviceFlags = 0;
 
-    // The D3D debug layer (as well as Microsoft PIX and other graphics debugger
-    // tools using an injection library) is not compatible with Nsight Aftermath.
-    // If Aftermath detects that any of these tools are present it will fail initialization.
-#if defined(ENABLE_GRAPHICS_VALIDATION) && !defined(ENABLE_NSIGHT_AFTERMATH)
+#if defined(ENABLE_GRAPHICS_VALIDATION)
     deviceFlags |= D3D11_CREATE_DEVICE_DEBUG;
-#endif
-
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    // Enable Nsight Aftermath GPU crash dump creation.
-    // This needs to be done before the Vulkan device is created.
-    CreateAftermathTracker(pRenderer->pName, &pRenderer->mAftermathTracker);
 #endif
 
     D3D_FEATURE_LEVEL featureLevel;
@@ -908,10 +899,6 @@ static bool AddDevice(Renderer* pRenderer, const RendererDesc* pDesc)
         LOGF(LogLevel::eINFO, "Device supports ID3D11DeviceContext1.");
     }
 
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    SetAftermathDevice(pRenderer->mDx11.pDevice);
-#endif
-
 #if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     hr = pRenderer->mDx11.pContext->QueryInterface(__uuidof(pRenderer->mDx11.pUserDefinedAnnotation),
                                                    (void**)(&pRenderer->mDx11.pUserDefinedAnnotation));
@@ -931,7 +918,7 @@ static void RemoveDevice(Renderer* pRenderer)
 #endif
     SAFE_RELEASE(pRenderer->mDx11.pContext1);
     SAFE_RELEASE(pRenderer->mDx11.pContext);
-#if defined(ENABLE_GRAPHICS_VALIDATION) && !defined(ENABLE_NSIGHT_AFTERMATH)
+#if defined(ENABLE_GRAPHICS_VALIDATION)
     ID3D11Debug* pDebugDevice = NULL;
     pRenderer->mDx11.pDevice->QueryInterface(&pDebugDevice);
     SAFE_RELEASE(pRenderer->mDx11.pDevice);
@@ -948,10 +935,6 @@ static void RemoveDevice(Renderer* pRenderer)
     }
 #else
     SAFE_RELEASE(pRenderer->mDx11.pDevice);
-#endif
-
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    DestroyAftermathTracker(&pRenderer->mAftermathTracker);
 #endif
 }
 /************************************************************************/
@@ -4158,13 +4141,6 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
             }
 #endif
 
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-            // DXGI_ERROR error notification is asynchronous to the NVIDIA display
-            // driver's GPU crash handling. Give the Nsight Aftermath GPU crash dump
-            // thread some time to do its work before terminating the process.
-            threadSleep(3000);
-#endif
-
             ASSERT(false);
         }
     }
@@ -4521,10 +4497,6 @@ void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
         MultiByteToWideChar(0, 0, pName, nameLen, markerName, nameLen);
         pCmd->pRenderer->mDx11.pUserDefinedAnnotation->SetMarker(markerName);
     }
-
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    SetAftermathMarker(&pCmd->pRenderer->mAftermathTracker, pCmd->pRenderer->mDx11.pContext, pName);
-#endif
 #endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 }
 /************************************************************************/
