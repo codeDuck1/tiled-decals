@@ -26,10 +26,6 @@
 
 #include "../GraphicsConfig.h"
 
-#ifdef ENABLE_NSIGHT_AFTERMATH
-#include "../ThirdParty/PrivateNvidia/NsightAftermath/include/AftermathTracker.h"
-#endif
-
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_base.h"
 
 #include "../../OS/Interfaces/IOperatingSystem.h"
@@ -2846,11 +2842,6 @@ typedef struct GpuDesc
 #if defined(QUEST_VR)
     uint32_t mMultiviewExtension : 1;
 #endif
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    uint32_t mNVDeviceDiagnosticsCheckpointExtension : 1;
-    uint32_t mNVDeviceDiagnosticsConfigExtension : 1;
-    uint32_t mAftermathSupport : 1;
-#endif
 
 #endif
     uint32_t mMaxBoundTextures;
@@ -2948,10 +2939,6 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
     };
 #endif
 
-#if defined(ENABLE_NSIGHT_AFTERMATH)
-    // GPU crash dump tracker using Nsight Aftermath instrumentation
-    AftermathTracker mAftermathTracker;
-#endif
     struct NullDescriptors* pNullDescriptors;
     struct RendererContext* pContext;
     const struct GpuDesc*   pGpu;
