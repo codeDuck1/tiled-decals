@@ -24,10 +24,9 @@
 
 
 #include "shader_defs.h.fsl"
+#include "light_cull_resources.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/particle_sets.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/particle_packing.h.fsl"
-#include "light_cull_resources.h.fsl"
-
 
 // This compute shader determines if a light of index groupId overlaps
 // the cluster (thread.x,thread.y). Then the light is added to the cluster.
@@ -38,20 +37,20 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId
 	INIT_MAIN;
 
 	// Don't exceed the amount of lights
-	uint lightId = groupId.y * uint(ceil(sqrt(float(LIGHT_COUNT)))) + groupId.x;
-	if (lightId > LIGHT_COUNT)
+	uint lightId = groupId.y * uint(ceil(sqrt(float(MAX_LIGHT_COUNT)))) + groupId.x;
+	if (lightId > MAX_LIGHT_COUNT)
 	{
 		RETURN();
 	}
 
 	// Don't consider dead or invisible particles
 	uint Bitfield = BitfieldBuffer[lightId];
-	if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) < 1 || (Bitfield & PARTICLE_BITFIELD_LIGHT_CULLED) > 0)
+	if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) < 1 || (Bitfield & PARTICLE_BITFIELD_LIGHT_CULLED) > 0 || (Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) < 1)
 	{
 		RETURN();
 	}
 
-	ParticleSet particleSet = GetParticleSet(Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK);
+	ParticleSet particleSet = ParticleSetsBuffer[Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK];
 	ParticleData lightData = ParticlesDataBuffer[lightId];
 	float3 lightPos = UnpackParticlePosition(particleSet, ParticlesDataBuffer[lightId]);
 
