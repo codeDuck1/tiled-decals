@@ -96,12 +96,12 @@ int systemRun(const char* command, const char** arguments, size_t argumentCount,
     memset(&startupInfo, 0, sizeof startupInfo);
     memset(&processInfo, 0, sizeof processInfo);
     startupInfo.cb = sizeof(STARTUPINFO);
-    startupInfo.dwFlags |= STARTF_USESTDHANDLES;
+    startupInfo.dwFlags |= STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
     startupInfo.hStdOutput = stdOut;
     startupInfo.hStdError = stdOut;
+    startupInfo.wShowWindow = FALSE;
 
-    if (!CreateProcessA(NULL, (LPSTR)commandLine.data, NULL, NULL, stdOut ? TRUE : FALSE, CREATE_NO_WINDOW, NULL, NULL, &startupInfo,
-                        &processInfo))
+    if (!CreateProcessA(NULL, (LPSTR)commandLine.data, NULL, NULL, stdOut ? TRUE : FALSE, 0, NULL, NULL, &startupInfo, &processInfo))
     {
         bdestroy(&commandLine);
         DWORD err = GetLastError();
@@ -115,7 +115,7 @@ int systemRun(const char* command, const char** arguments, size_t argumentCount,
         return -1;
     }
 
-    WaitForSingleObject(processInfo.hProcess, INFINITE);
+    WaitForSingleObject(processInfo.hProcess, 10000);
     DWORD exitCode;
     GetExitCodeProcess(processInfo.hProcess, &exitCode);
 
