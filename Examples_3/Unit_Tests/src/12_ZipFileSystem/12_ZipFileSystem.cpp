@@ -989,8 +989,6 @@ public:
 
         pCameraController = initFpsCameraController(camPos, lookAt);
 
-        extern bool gVirtualJoystickEnable;
-        gVirtualJoystickEnable = false;
         AddCustomInputBindings();
 
         gFrameIndex = 0;
