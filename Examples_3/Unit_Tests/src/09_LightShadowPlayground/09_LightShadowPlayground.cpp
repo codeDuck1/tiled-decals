@@ -7462,7 +7462,6 @@ public:
     {
         cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Draw UI");
 
-#if !defined(TARGET_IOS)
         BindRenderTargetsDesc bindRenderTargets = {};
         bindRenderTargets.mRenderTargetCount = 1;
         bindRenderTargets.mRenderTargets[0] = { pSwapChain->ppRenderTargets[frameIdx], LOAD_ACTION_LOAD };
@@ -7478,7 +7477,6 @@ public:
         cmdDrawGpuProfile(cmd, float2(8.0f, txtSize.y + 75.f), gCurrentGpuProfileToken, &gFrameTimeDraw);
 
         cmdDrawUserInterface(cmd);
-#endif
 
         cmdBindRenderTargets(cmd, NULL);
 

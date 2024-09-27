@@ -629,7 +629,6 @@ uint32_t         gFontID = 0;
 
 UIComponent*              pHistogramWindow = NULL;
 bool                      gScaleGeometryPlots = false;
-UIWidget*                 pOldPlotSelector = NULL;
 UIWidget*                 pPlotSelector = NULL;
 UIWidget*                 pIndicesPlot = NULL;
 UIWidget*                 pVerticesPlot[MAX_VERTEX_BINDINGS] = {};
@@ -1398,10 +1397,6 @@ public:
 
         removeResource(pSkyboxTri);
         removeTriangleFilteringBuffers();
-        uiRemoveDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
-        uiRemoveDynamicWidgets(&gAppSettings.mLinearScale);
-        uiRemoveDynamicWidgets(&gAppSettings.mSCurve);
-        uiRemoveDynamicWidgets(&gAppSettings.mDisplaySetting);
 
         exitProfiler();
 
@@ -1942,6 +1937,11 @@ public:
 
             uiRemoveComponent(pHistogramWindow);
             uiRemoveComponent(pGuiWindow);
+            uiRemoveDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
+            uiRemoveDynamicWidgets(&gAppSettings.mLinearScale);
+            uiRemoveDynamicWidgets(&gAppSettings.mSCurve);
+            uiRemoveDynamicWidgets(&gAppSettings.mDisplaySetting);
+
             unloadProfilerUI();
         }
 
@@ -4406,21 +4406,6 @@ public:
         }
 
         prevOutputMode = gAppSettings.mOutputMode;
-
-        static bool wasGREnabled = gAppSettings.mEnableGodray;
-
-        if (gAppSettings.mEnableGodray != wasGREnabled)
-        {
-            wasGREnabled = gAppSettings.mEnableGodray;
-            if (wasGREnabled)
-            {
-                uiShowDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, pGuiWindow);
-            }
-            else
-            {
-                uiHideDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, pGuiWindow);
-            }
-        }
 
         uiSetComponentActive(pDebugTexturesWindow, gAppSettings.mDrawDebugTargets);
 

@@ -1035,15 +1035,6 @@ public:
         memcpy(directionalLightBuffUpdateDesc.pMappedData, &gUniformDataDirectionalLights, sizeof(gUniformDataDirectionalLights));
         endUpdateResource(&directionalLightBuffUpdateDesc);
 
-        if (gReflectionType == PP_REFLECTION)
-        {
-            uiShowDynamicWidgets(&PPR_Widgets, pGui);
-        }
-        else if (gReflectionType == SSS_REFLECTION)
-        {
-            uiShowDynamicWidgets(&SSSR_Widgets, pGui);
-        }
-
         // We need to allocate enough indices for the entire scene
         uint32_t visibilityBufferFilteredIndexCount[NUM_GEOMETRY_SETS] = {};
 
@@ -1716,6 +1707,15 @@ public:
             UIWidget*    pRunScript = uiAddComponentWidget(pGui, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
             uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
             luaRegisterWidget(pRunScript);
+
+            if (gReflectionType == PP_REFLECTION)
+            {
+                uiShowDynamicWidgets(&PPR_Widgets, pGui);
+            }
+            else if (gReflectionType == SSS_REFLECTION)
+            {
+                uiShowDynamicWidgets(&SSSR_Widgets, pGui);
+            }
 
             if (!addSwapChain())
                 return false;
