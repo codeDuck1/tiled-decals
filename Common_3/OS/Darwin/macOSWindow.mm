@@ -596,7 +596,7 @@ NSWindowStyleMask PrepareStyleMask(WindowDesc* winDesc)
     }
 
     NSWindowStyleMask fullScreenStyleMask = NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable;
-    NSWindowStyleMask borderlessStyleMask = NSWindowStyleMaskBorderless;
+    NSWindowStyleMask borderlessStyleMask = NSWindowStyleMaskBorderless | NSWindowStyleMaskMiniaturizable;
     NSWindowStyleMask windowedStyleMask = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable;
 
     if (gCurrentWindow.fullScreen)

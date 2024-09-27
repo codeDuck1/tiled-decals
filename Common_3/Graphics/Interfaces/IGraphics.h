@@ -1775,12 +1775,17 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
             // Command buffer state
             const RootSignature* pBoundRootSignature;
             DescriptorSet*       pBoundDescriptorSets[DESCRIPTOR_UPDATE_FREQ_COUNT];
-            uint16_t             mBoundDescriptorSetIndices[DESCRIPTOR_UPDATE_FREQ_COUNT];
-            uint32_t             mNodeIndex : 4;
-            uint32_t             mType : 3;
+#if defined(XBOX)
+            D3D12_SAMPLE_POSITION mSampleLocations[MAX_SAMPLE_LOCATIONS];
+#endif
+            uint16_t mBoundDescriptorSetIndices[DESCRIPTOR_UPDATE_FREQ_COUNT];
+            uint32_t mNodeIndex : 4;
+            uint32_t mType : 3;
 #if defined(XBOX)
             // Required for setting occlusion query control
             uint32_t mSampleCount : 5;
+            // Required for setting sample locations
+            uint32_t mNumPixel : 3;
 #endif
             CmdPool* pCmdPool;
         } mDx;
@@ -1791,10 +1796,16 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
             VkCommandBuffer  pCmdBuf;
             VkRenderPass     pActiveRenderPass;
             VkPipelineLayout pBoundPipelineLayout;
+            // VkSampleLocationEXT is 8 byte each. Choose to store SampleLocation instead.
+            SampleLocations  mSampleLocations[MAX_SAMPLE_LOCATIONS];
             CmdPool*         pCmdPool;
             uint32_t         mNodeIndex : 4;
             uint32_t         mType : 3;
             uint32_t         mIsRendering : 1;
+            // Required for vkSetSampleLocations
+            uint32_t         mGridSizeX : 2;
+            uint32_t         mGridSizeY : 2;
+            uint32_t         mSampleCount : 5;
         } mVk;
 #endif
 #if defined(METAL)
@@ -1824,11 +1835,8 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
             // Stored in cmdBindPipeline and used in all draw functions (primitive type does not go in PSO but specified in the draw call)
             uint32_t             mSelectedPrimitiveType : 4;
             uint32_t             mPipelineType : 3;
-            // To store sample locations provided by cmdSetSampleLocations and used in cmdBindRenderTargets
-            uint32_t             mSampleLocationsCount : 5;
             uint32_t             mShouldRebindDescriptorSets: DESCRIPTOR_UPDATE_FREQ_COUNT;
             uint32_t             mShouldRebindPipeline : 1;
-            MTLSamplePosition    mSamplePositions[MAX_SAMPLE_LOCATIONS];
             const RootSignature* pUsedRootSignature;
             DescriptorSet*       mBoundDescriptorSets[DESCRIPTOR_UPDATE_FREQ_COUNT];
             uint32_t             mBoundDescriptorSetIndices[DESCRIPTOR_UPDATE_FREQ_COUNT];
@@ -3105,11 +3113,20 @@ typedef struct BindDepthTargetDesc
     uint32_t        mUseMipSlice : 1;
 } BindDepthTargetDesc;
 
+// Uses render targets' sample count in bindRenderTargetsDesc
+typedef struct SampleLocationDesc
+{
+    SampleLocations* pLocations;
+    uint32_t         mGridSizeX;
+    uint32_t         mGridSizeY;
+} SampleLocationDesc;
+
 typedef struct BindRenderTargetsDesc
 {
     uint32_t             mRenderTargetCount;
     BindRenderTargetDesc mRenderTargets[MAX_RENDER_TARGET_ATTACHMENTS];
     BindDepthTargetDesc  mDepthStencil;
+    SampleLocationDesc   mSampleLocation;
     // Explicit viewport for empty render pass
     uint32_t             mExtent[2];
 } BindRenderTargetsDesc;
@@ -3189,7 +3206,6 @@ void resetCmdPool(Renderer* pRenderer, CmdPool* pCmdPool);
 void beginCmd(Cmd* pCmd);
 void endCmd(Cmd* pCmd);
 void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc);
-void cmdSetSampleLocations(Cmd* pCmd, SampleCount samplesCount, uint32_t gridSizeX, uint32_t gridSizeY, SampleLocations* plocations);
 void cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth);
 void cmdSetScissor(Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 void cmdSetStencilReferenceValue(Cmd* pCmd, uint32_t val);

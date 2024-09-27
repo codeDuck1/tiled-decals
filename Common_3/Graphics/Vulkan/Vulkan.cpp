@@ -7950,6 +7950,19 @@ void removePipelineStats(Renderer* pRenderer, PipelineStats* pStats)
 /************************************************************************/
 // Command buffer functions
 /************************************************************************/
+void util_cache_sample_location_state(Cmd* pCmd, const SampleLocationDesc* pDesc, SampleCount sampleCount)
+{
+    uint32_t sampleLocationsCount = pDesc->mGridSizeX * pDesc->mGridSizeY * sampleCount;
+    ASSERT(sampleLocationsCount <= MAX_SAMPLE_LOCATIONS);
+    pCmd->mVk.mGridSizeX = pDesc->mGridSizeX;
+    pCmd->mVk.mGridSizeY = pDesc->mGridSizeY;
+    pCmd->mVk.mSampleCount = sampleCount;
+    for (uint32_t i = 0; i < sampleLocationsCount; i++)
+    {
+        pCmd->mVk.mSampleLocations[i] = pDesc->pLocations[i];
+    }
+}
+
 void resetCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
 {
     ASSERT(pRenderer);
@@ -8020,7 +8033,8 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         return;
     }
 
-    bool vrFoveatedRendering = false;
+    SampleCount sampleCount = SAMPLE_COUNT_1;
+    bool        vrFoveatedRendering = false;
     UNREF_PARAM(vrFoveatedRendering);
     VkRenderingAttachmentInfo colorAttachments[MAX_RENDER_TARGET_ATTACHMENTS] = {};
     VkRenderingAttachmentInfo depthAttachment = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
@@ -8033,7 +8047,7 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[i];
         vrFoveatedRendering |= desc->pRenderTarget->mVRFoveatedRendering;
         const LoadActionType loadAction = desc->mLoadAction;
-
+        sampleCount = desc->pRenderTarget->mSampleCount;
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
         StoreActionType storeAction;
         bool            resolveAttachment = IsStoreActionResolve(desc->mStoreAction);
@@ -8102,7 +8116,7 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     if (hasDepth)
     {
         const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
-
+        sampleCount = desc->pDepthStencil->mSampleCount;
         vrFoveatedRendering |= desc->pDepthStencil->mVRFoveatedRendering;
         const LoadActionType depthLoadAction = desc->mLoadAction;
         const LoadActionType stencilLoadAction = desc->mLoadActionStencil;
@@ -8266,6 +8280,8 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 
     vkCmdBeginRenderingKHR(pCmd->mVk.pCmdBuf, &renderingInfo);
     pCmd->mVk.mIsRendering = true;
+
+    util_cache_sample_location_state(pCmd, &pDesc->mSampleLocation, sampleCount);
 }
 
 void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
@@ -8473,25 +8489,8 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 
     vkCmdBeginRenderPass(pCmd->mVk.pCmdBuf, &begin_info, VK_SUBPASS_CONTENTS_INLINE);
     pCmd->mVk.pActiveRenderPass = pRenderPass->pRenderPass;
-}
 
-void cmdSetSampleLocations(Cmd* pCmd, SampleCount samples_count, uint32_t grid_size_x, uint32_t grid_size_y, SampleLocations* locations)
-{
-    uint32_t sampleLocationsCount = samples_count * grid_size_x * grid_size_y;
-    ASSERT(sampleLocationsCount <= 16);
-
-    VkSampleLocationEXT sampleLocations[16] = {};
-    for (uint32_t i = 0; i < sampleLocationsCount; ++i)
-        sampleLocations[i] = util_to_vk_locations(locations[i]);
-
-    VkSampleLocationsInfoEXT sampleLocationsInfo = {};
-    sampleLocationsInfo.sType = VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT;
-    sampleLocationsInfo.sampleLocationsPerPixel = util_to_vk_sample_count(samples_count);
-    sampleLocationsInfo.sampleLocationGridSize = { grid_size_x, grid_size_y };
-    sampleLocationsInfo.sampleLocationsCount = sampleLocationsCount;
-    sampleLocationsInfo.pSampleLocations = sampleLocations;
-
-    vkCmdSetSampleLocationsEXT(pCmd->mVk.pCmdBuf, &sampleLocationsInfo);
+    util_cache_sample_location_state(pCmd, &pDesc->mSampleLocation, sampleCount);
 }
 
 void cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
@@ -8537,6 +8536,23 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 
     VkPipelineBindPoint pipeline_bind_point = gPipelineBindPoint[pPipeline->mVk.mType];
     vkCmdBindPipeline(pCmd->mVk.pCmdBuf, pipeline_bind_point, pPipeline->mVk.pPipeline);
+
+    uint32_t sampleLocationsCount = pCmd->mVk.mGridSizeX * pCmd->mVk.mGridSizeY * pCmd->mVk.mSampleCount;
+    if (sampleLocationsCount)
+    {
+        VkSampleLocationEXT sampleLocations[MAX_SAMPLE_LOCATIONS] = {};
+        for (uint32_t i = 0; i < sampleLocationsCount; i++)
+        {
+            sampleLocations[i] = util_to_vk_locations(pCmd->mVk.mSampleLocations[i]);
+        }
+        VkSampleLocationsInfoEXT sampleLocationInfo = {};
+        sampleLocationInfo.sType = VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT;
+        sampleLocationInfo.pSampleLocations = sampleLocations;
+        sampleLocationInfo.sampleLocationsPerPixel = util_to_vk_sample_count((SampleCount)pCmd->mVk.mSampleCount);
+        sampleLocationInfo.sampleLocationGridSize = { pCmd->mVk.mGridSizeX, pCmd->mVk.mGridSizeY };
+        sampleLocationInfo.sampleLocationsCount = sampleLocationsCount;
+        vkCmdSetSampleLocationsEXT(pCmd->mVk.pCmdBuf, &sampleLocationInfo);
+    }
 }
 
 void cmdBindIndexBuffer(Cmd* pCmd, Buffer* pBuffer, uint32_t indexType, uint64_t offset)
