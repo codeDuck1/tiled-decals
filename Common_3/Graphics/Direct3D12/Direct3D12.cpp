@@ -6062,10 +6062,12 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     D3D12_CPU_DESCRIPTOR_HANDLE dsv = {};
     D3D12_CPU_DESCRIPTOR_HANDLE rtvs[MAX_RENDER_TARGET_ATTACHMENTS] = {};
     const bool                  hasDepth = pDesc->mDepthStencil.pDepthStencil;
+    SampleCount                 sampleCount = SAMPLE_COUNT_1;
 
     for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
     {
         const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[i];
+        sampleCount = desc->pRenderTarget->mSampleCount;
 #if defined(XBOX)
         pCmd->mDx.mSampleCount = desc->pRenderTarget->mSampleCount;
 #endif
@@ -6102,6 +6104,31 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
             const float* clearValue = desc->mOverrideClearValue ? &desc->mClearValue.r : &desc->pRenderTarget->mClearValue.r;
             pCmd->mDx.pCmdList->ClearRenderTargetView(rtvs[i], clearValue, 0, NULL);
         }
+    }
+
+    // SetSamplePositions() needs to be called before potential depth clear. Read / write sample positions needs to match with clear.
+    const SampleLocationDesc* pSampleLocation = &pDesc->mSampleLocation;
+    uint32_t                  numPixels = pSampleLocation->mGridSizeX * pSampleLocation->mGridSizeY;
+    uint32_t                  sampleLocationsCount = sampleCount * numPixels;
+#if defined(XBOX)
+    pCmd->mDx.mNumPixel = numPixels;
+#endif
+    if (sampleLocationsCount)
+    {
+        ASSERT(sampleLocationsCount <= MAX_SAMPLE_LOCATIONS);
+        ASSERT(pSampleLocation->pLocations);
+
+        D3D12_SAMPLE_POSITION* pLocs;
+#if defined(XBOX)
+        pLocs = pCmd->mDx.mSampleLocations;
+#elif defined(_WINDOWS)
+        D3D12_SAMPLE_POSITION sampleLocations[MAX_SAMPLE_LOCATIONS];
+        pLocs = sampleLocations;
+#endif
+        for (uint32_t i = 0; i < sampleLocationsCount; ++i)
+            pLocs[i] = { pDesc->mSampleLocation.pLocations[i].mX, pDesc->mSampleLocation.pLocations[i].mY };
+
+        pCmd->mDx.pCmdList->SetSamplePositions(sampleCount, numPixels, pLocs);
     }
 
     if (hasDepth)
@@ -6203,21 +6230,6 @@ void cmdSetStencilReferenceValue(Cmd* pCmd, uint32_t val)
     pCmd->mDx.pCmdList->OMSetStencilRef(val);
 }
 
-void cmdSetSampleLocations(Cmd* pCmd, SampleCount samples_count, uint32_t grid_size_x, uint32_t grid_size_y, SampleLocations* locations)
-{
-    ASSERT(pCmd);
-    ASSERT(pCmd->mDx.pCmdList);
-
-    uint32_t sampleLocationsCount = samples_count * grid_size_x * grid_size_y;
-    ASSERT(sampleLocationsCount <= 16);
-
-    D3D12_SAMPLE_POSITION samplePositions[16] = {};
-    for (uint32_t i = 0; i < sampleLocationsCount; ++i)
-        samplePositions[i] = { locations[i].mX, locations[i].mY };
-
-    pCmd->mDx.pCmdList->SetSamplePositions(samples_count, grid_size_x * grid_size_y, samplePositions);
-}
-
 void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 {
     ASSERT(pCmd);
@@ -6239,6 +6251,13 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
         ResetRootSignature(pCmd, pPipeline->mDx.mType, pPipeline->mDx.pRootSignature);
         pCmd->mDx.pCmdList->SetPipelineState(pPipeline->mDx.pPipelineState);
     }
+
+#if defined(XBOX)
+    if (pCmd->mDx.mNumPixel * pCmd->mDx.mSampleCount)
+    {
+        pCmd->mDx.pCmdList->SetSamplePositions(pCmd->mDx.mSampleCount, pCmd->mDx.mNumPixel, pCmd->mDx.mSampleLocations);
+    }
+#endif
 }
 
 void cmdBindIndexBuffer(Cmd* pCmd, Buffer* pBuffer, uint32_t indexType, uint64_t offset)

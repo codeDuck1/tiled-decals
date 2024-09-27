@@ -4469,12 +4469,12 @@ public:
         bindRenderTargets.mRenderTargetCount = 1;
         bindRenderTargets.mRenderTargets[0] = { pHistoryRenderTarget[frameIdx], LOAD_ACTION_LOAD };
         bindRenderTargets.mDepthStencil = { pDepthBuffer, LOAD_ACTION_LOAD, LOAD_ACTION_LOAD };
+        bindRenderTargets.mSampleLocation = { gLocations, 1, 1 };
         cmdBindRenderTargets(cmd, &bindRenderTargets);
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDepthBuffer->mWidth, (float)pDepthBuffer->mHeight, 0.0f, 1.0f);
         cmdSetScissor(cmd, 0, 0, pDepthBuffer->mWidth, pDepthBuffer->mHeight);
 
         cmdBindPipeline(cmd, pPipelineFillStencil);
-        cmdSetSampleLocations(cmd, SAMPLE_COUNT_4, 1, 1, gLocations);
         cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetFillStencil[0]);
         cmdBindDescriptorSet(cmd, 1 - frameIdx, pDescriptorSetFillStencil[1]);
 
@@ -4525,14 +4525,6 @@ public:
         BufferBarrier bufferBarrier = { pHeadIndexBufferOIT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
         cmdResourceBarrier(cmd, 1, &bufferBarrier, 0, NULL, 0, NULL);
 
-        if (gAppSettings.mEnableVRS
-#if defined(VULKAN)
-            && pRenderer->mRendererApi != RENDERER_API_VULKAN
-#endif
-        )
-        {
-            cmdSetSampleLocations(cmd, SAMPLE_COUNT_4, 1, 1, gLocations);
-        }
         /************************************************************************/
         // Visibility Buffer Pass
         /************************************************************************/
@@ -4544,6 +4536,11 @@ public:
         bindRenderTargets.mRenderTargetCount = 1;
         bindRenderTargets.mRenderTargets[0] = { pRenderTargetVBPass, LOAD_ACTION_CLEAR };
         bindRenderTargets.mDepthStencil = { pDepthBuffer, LOAD_ACTION_CLEAR, LOAD_ACTION_CLEAR };
+        if (gAppSettings.mEnableVRS)
+        {
+            bindRenderTargets.mSampleLocation = { gLocations, 1, 1 };
+        }
+
         cmdBindRenderTargets(cmd, &bindRenderTargets);
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight, 0.0f, 1.0f);
         cmdSetScissor(cmd, 0, 0, pRenderTargetVBPass->mWidth, pRenderTargetVBPass->mHeight);
@@ -4565,12 +4562,6 @@ public:
             }
 
             cmdBindPipeline(cmd, pPipelineVisibilityBufferPass[i]);
-
-            if (i != GEOMSET_ALPHA_BLEND)
-            {
-                if (gAppSettings.mEnableVRS)
-                    cmdSetSampleLocations(cmd, SAMPLE_COUNT_4, 1, 1, gLocations);
-            }
 
             cmdBindDescriptorSet(cmd, 0, pDescriptorSetVBPass[0]);
             cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetVBPass[1]);

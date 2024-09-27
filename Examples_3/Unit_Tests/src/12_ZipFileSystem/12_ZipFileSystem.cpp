@@ -1128,12 +1128,12 @@ public:
 
             //--------------------------------
 
-            UIComponentDesc guiOcclusionDesc = {};
-            guiOcclusionDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * .3f);
-            uiAddComponent("Occlusion Test", &guiOcclusionDesc, &pGui_OcclusionData);
-
             if (pRenderer->pGpu->mOcclusionQueries)
             {
+                UIComponentDesc guiOcclusionDesc = {};
+                guiOcclusionDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * .3f);
+                uiAddComponent("Occlusion Test", &guiOcclusionDesc, &pGui_OcclusionData);
+
                 DynamicTextWidget occlusionRedWidget;
                 occlusionRedWidget.pText = &gOcclusionbstr;
                 occlusionRedWidget.pColor = &gOccluion1Color;
@@ -1191,7 +1191,10 @@ public:
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTarget(pRenderer, pDepthBuffer);
             uiRemoveComponent(pGui_TextData);
-            uiRemoveComponent(pGui_OcclusionData);
+            if (pGui_OcclusionData)
+            {
+                uiRemoveComponent(pGui_OcclusionData);
+            }
             unloadProfilerUI();
         }
 

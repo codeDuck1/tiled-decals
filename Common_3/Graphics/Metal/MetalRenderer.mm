@@ -4158,11 +4158,19 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
             renderPassDesc.stencilAttachment.storeAction = MTLStoreActionDontCare;
         }
 
-        if (pCmd->mSampleLocationsCount > 0 && pDesc->mRenderTargetCount > 0)
+        SampleCount sampleCount = pDesc->mRenderTargetCount > 0 ? pDesc->mRenderTargets[0].pRenderTarget->mSampleCount : SAMPLE_COUNT_1;
+        uint32_t    sampleLocationsCount = pDesc->mSampleLocation.mGridSizeX * pDesc->mSampleLocation.mGridSizeY * sampleCount;
+        ASSERT(sampleLocationsCount < MAX_SAMPLE_LOCATIONS);
+        if (sampleLocationsCount > 0)
         {
-            if (pDesc->mRenderTargets[0].pRenderTarget->mSampleCount > SAMPLE_COUNT_1)
+            MTLSamplePosition samplePositions[MAX_SAMPLE_LOCATIONS];
+            for (uint32_t i = 0; i < sampleLocationsCount; i++)
             {
-                [renderPassDesc setSamplePositions:pCmd->mSamplePositions count:pCmd->mSampleLocationsCount];
+                samplePositions[i] = util_to_mtl_locations(pDesc->mSampleLocation.pLocations[i]);
+            }
+            if (sampleCount > SAMPLE_COUNT_1)
+            {
+                [renderPassDesc setSamplePositions:samplePositions count:sampleLocationsCount];
             }
         }
 
@@ -4213,20 +4221,6 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 
         util_set_heaps_graphics(pCmd);
     }
-}
-
-// Note: setSamplePositions in Metal is incosistent with other APIs: it cannot be called inside the renderpass
-void cmdSetSampleLocations(Cmd* pCmd, SampleCount samples_count, uint32_t grid_size_x, uint32_t grid_size_y, SampleLocations* locations)
-{
-    uint32_t sampleLocationsCount = samples_count * grid_size_x * grid_size_y;
-    ASSERT(sampleLocationsCount <= MAX_SAMPLE_LOCATIONS);
-
-    for (int i = 0; i < sampleLocationsCount; ++i)
-    {
-        pCmd->mSamplePositions[i] = util_to_mtl_locations(locations[i]);
-        ;
-    }
-    pCmd->mSampleLocationsCount = sampleLocationsCount;
 }
 
 void cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
