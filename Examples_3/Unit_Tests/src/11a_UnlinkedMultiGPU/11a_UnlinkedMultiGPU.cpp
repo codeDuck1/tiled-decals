@@ -1587,7 +1587,8 @@ public:
             {
                 DescriptorData copyQuadParams[1] = {};
                 copyQuadParams[0].pName = "uTex";
-                copyQuadParams[0].ppTextures = (view == 0) ? &pRenderTargets[f][view]->pTexture : &pRenderResult[f][view - 1];
+                copyQuadParams[0].ppTextures =
+                    (view == 0 || !gMultiGPUCurrent) ? &pRenderTargets[f][view]->pTexture : &pRenderResult[f][view - 1];
                 updateDescriptorSet(pRenderer[0], f * gViewCount + view, pDescriptorSetCopyQuad, 1, copyQuadParams);
             }
         }
