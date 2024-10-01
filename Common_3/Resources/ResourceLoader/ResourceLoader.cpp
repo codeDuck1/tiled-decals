@@ -4029,13 +4029,18 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 #if defined(METAL)
     bool bIsICBCompatible = true;
 #endif
-#define SHADER_STAGE_INDEX_VERT 0
-#define SHADER_STAGE_INDEX_TESC 1
-#define SHADER_STAGE_INDEX_TESE 2
-#define SHADER_STAGE_INDEX_GEOM 3
-#define SHADER_STAGE_INDEX_FRAG 4
-#define SHADER_STAGE_INDEX_COMP 5
-    const ShaderStageLoadDesc* stages[] = { &pDesc->mVert, &pDesc->mHull, &pDesc->mDomain, &pDesc->mGeom, &pDesc->mFrag, &pDesc->mComp };
+#define SHADER_STAGE_INDEX_VERT      0
+#define SHADER_STAGE_INDEX_TESC      1
+#define SHADER_STAGE_INDEX_TESE      2
+#define SHADER_STAGE_INDEX_GEOM      3
+#define SHADER_STAGE_INDEX_FRAG      4
+#define SHADER_STAGE_INDEX_COMP      5
+#define SHADER_STAGE_INDEX_WORKGRAPH 6
+    const ShaderStageLoadDesc* stages[] = { &pDesc->mVert, &pDesc->mHull, &pDesc->mDomain, &pDesc->mGeom, &pDesc->mFrag, &pDesc->mComp,
+#if defined(ENABLE_WORKGRAPH)
+        &pDesc->mGraph
+#endif
+    };
 
     for (uint32_t i = 0; i < TF_ARRAY_COUNT(stages); ++i)
     {
@@ -4073,6 +4078,12 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
             stage = SHADER_STAGE_GEOM;
             pBinaryStageDesc = &binaryDesc.mGeom;
             break;
+#if defined(ENABLE_WORKGRAPH)
+        case SHADER_STAGE_INDEX_WORKGRAPH:
+            stage = SHADER_STAGE_WORKGRAPH;
+            pBinaryStageDesc = &binaryDesc.mComp;
+            break;
+#endif
         default:
             ASSERTMSG(false, "Unkown shader stage.");
             break;
@@ -4142,9 +4153,9 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 #else
     if (SHADER_STAGE_COMP == binaryDesc.mStages)
     {
-        pShader->mNumThreadsPerGroup[0] = pShader->pReflection->mStageReflections[0].mNumThreadsPerGroup[0];
-        pShader->mNumThreadsPerGroup[1] = pShader->pReflection->mStageReflections[0].mNumThreadsPerGroup[1];
-        pShader->mNumThreadsPerGroup[2] = pShader->pReflection->mStageReflections[0].mNumThreadsPerGroup[2];
+        pShader->mNumThreadsPerGroup[0] = pShader->pReflection->mNumThreadsPerGroup[0];
+        pShader->mNumThreadsPerGroup[1] = pShader->pReflection->mNumThreadsPerGroup[1];
+        pShader->mNumThreadsPerGroup[2] = pShader->pReflection->mNumThreadsPerGroup[2];
     }
 #endif
 

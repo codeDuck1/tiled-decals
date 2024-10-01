@@ -102,6 +102,10 @@ enum
 #define ENABLE_RAYTRACING
 #endif
 
+#if defined(D3D12_WORKGRAPH_AVAILABLE)
+#define ENABLE_WORKGRAPH
+#endif
+
 #ifdef ENABLE_PROFILER
 #if defined(DIRECT3D12) || defined(VULKAN) || defined(DIRECT3D11) || defined(METAL) || defined(ORBIS) || defined(PROSPERO)
 #define ENABLE_GPU_PROFILER

@@ -6852,6 +6852,11 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
 
     addPipelineReflection(stageReflections, counter, pShaderProgram->pReflection);
 
+    for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
+    {
+        removeShaderReflection(&stageReflections[i]);
+    }
+
 #if defined(QUEST_VR)
     pShaderProgram->mIsMultiviewVR = pDesc->mIsMultiviewVR;
 #endif
@@ -7463,40 +7468,35 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
                 {
                 case SHADER_STAGE_VERT:
                 {
-                    stages[stage_count].pName =
-                        pShaderProgram->pReflection->mStageReflections[pShaderProgram->pReflection->mVertexStageIndex].pEntryPoint;
+                    stages[stage_count].pName = pShaderProgram->mVk.pEntryNames[pShaderProgram->pReflection->mVertexStageIndex];
                     stages[stage_count].stage = VK_SHADER_STAGE_VERTEX_BIT;
                     stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mVertexStageIndex];
                 }
                 break;
                 case SHADER_STAGE_TESC:
                 {
-                    stages[stage_count].pName =
-                        pShaderProgram->pReflection->mStageReflections[pShaderProgram->pReflection->mHullStageIndex].pEntryPoint;
+                    stages[stage_count].pName = pShaderProgram->mVk.pEntryNames[pShaderProgram->pReflection->mHullStageIndex];
                     stages[stage_count].stage = VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT;
                     stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mHullStageIndex];
                 }
                 break;
                 case SHADER_STAGE_TESE:
                 {
-                    stages[stage_count].pName =
-                        pShaderProgram->pReflection->mStageReflections[pShaderProgram->pReflection->mDomainStageIndex].pEntryPoint;
+                    stages[stage_count].pName = pShaderProgram->mVk.pEntryNames[pShaderProgram->pReflection->mDomainStageIndex];
                     stages[stage_count].stage = VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
                     stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mDomainStageIndex];
                 }
                 break;
                 case SHADER_STAGE_GEOM:
                 {
-                    stages[stage_count].pName =
-                        pShaderProgram->pReflection->mStageReflections[pShaderProgram->pReflection->mGeometryStageIndex].pEntryPoint;
+                    stages[stage_count].pName = pShaderProgram->mVk.pEntryNames[pShaderProgram->pReflection->mGeometryStageIndex];
                     stages[stage_count].stage = VK_SHADER_STAGE_GEOMETRY_BIT;
                     stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mGeometryStageIndex];
                 }
                 break;
                 case SHADER_STAGE_FRAG:
                 {
-                    stages[stage_count].pName =
-                        pShaderProgram->pReflection->mStageReflections[pShaderProgram->pReflection->mPixelStageIndex].pEntryPoint;
+                    stages[stage_count].pName = pShaderProgram->mVk.pEntryNames[pShaderProgram->pReflection->mPixelStageIndex];
                     stages[stage_count].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
                     stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mPixelStageIndex];
                 }
@@ -7612,8 +7612,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
             ts.sType = VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO;
             ts.pNext = NULL;
             ts.flags = 0;
-            ts.patchControlPoints =
-                pShaderProgram->pReflection->mStageReflections[pShaderProgram->pReflection->mHullStageIndex].mNumControlPoint;
+            ts.patchControlPoints = pShaderProgram->pReflection->mNumControlPoint;
         }
 
         DECLARE_ZERO(VkPipelineViewportStateCreateInfo, vs);
@@ -7746,7 +7745,7 @@ static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDes
         stage.flags = 0;
         stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
         stage.module = pDesc->pShaderProgram->mVk.pShaderModules[0];
-        stage.pName = pDesc->pShaderProgram->pReflection->mStageReflections[0].pEntryPoint;
+        stage.pName = pDesc->pShaderProgram->mVk.pEntryNames[0];
         stage.pSpecializationInfo = pDesc->pShaderProgram->mVk.pSpecializationInfo;
 
         DECLARE_ZERO(VkComputePipelineCreateInfo, create_info);

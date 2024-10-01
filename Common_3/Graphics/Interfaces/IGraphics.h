@@ -335,7 +335,12 @@ typedef enum ShaderStage
                                  (uint32_t)SHADER_STAGE_GEOM | (uint32_t)SHADER_STAGE_FRAG),
     SHADER_STAGE_HULL = SHADER_STAGE_TESC,
     SHADER_STAGE_DOMN = SHADER_STAGE_TESE,
+#if defined(ENABLE_WORKGRAPH)
+    SHADER_STAGE_WORKGRAPH = 0x40,
+    SHADER_STAGE_COUNT = 7,
+#else
     SHADER_STAGE_COUNT = 6,
+#endif
 } ShaderStage;
 MAKE_ENUM_FLAG(uint32_t, ShaderStage)
 
@@ -493,6 +498,9 @@ typedef enum PipelineType
     PIPELINE_TYPE_UNDEFINED = 0,
     PIPELINE_TYPE_COMPUTE,
     PIPELINE_TYPE_GRAPHICS,
+#if defined(ENABLE_WORKGRAPH)
+    PIPELINE_TYPE_WORKGRAPH,
+#endif
     PIPELINE_TYPE_COUNT,
 } PipelineType;
 
@@ -2063,12 +2071,12 @@ typedef struct BinaryShaderStageDesc
     ProsperoBinaryShaderStageDesc mStruct;
 #else
     /// Byte code array
-    void*       pByteCode;
-    uint32_t    mByteCodeSize;
+    void* pByteCode;
+    uint32_t mByteCodeSize;
     const char* pEntryPoint;
 #if defined(METAL)
-    uint32_t    mNumThreadsPerGroup[3];
-    uint32_t    mOutputRenderTargetTypesMask;
+    uint32_t mNumThreadsPerGroup[3];
+    uint32_t mOutputRenderTargetTypesMask;
 #endif
 #endif
 } BinaryShaderStageDesc;
@@ -2273,12 +2281,24 @@ typedef struct ComputePipelineDesc
     RootSignature* pRootSignature;
 } ComputePipelineDesc;
 
+#if defined(ENABLE_WORKGRAPH)
+typedef struct WorkgraphPipelineDesc
+{
+    Shader*        pShaderProgram;
+    RootSignature* pRootSignature;
+    const char*    pWorkgraphName;
+} WorkgraphPipelineDesc;
+#endif
+
 typedef struct PipelineDesc
 {
     union
     {
         ComputePipelineDesc  mComputeDesc;
         GraphicsPipelineDesc mGraphicsDesc;
+#if defined(ENABLE_WORKGRAPH)
+        WorkgraphPipelineDesc mWorkgraphDesc;
+#endif
     };
     PipelineCache* pCache;
     void*          pPipelineExtensions;
@@ -2296,7 +2316,17 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
 #if defined(DIRECT3D12)
         struct
         {
-            ID3D12PipelineState*   pPipelineState;
+            union
+            {
+                ID3D12PipelineState* pPipelineState;
+#if defined(ENABLE_WORKGRAPH)
+                struct
+                {
+                    ID3D12StateObject* pStateObject;
+                    WCHAR*             pWorkgraphName;
+                };
+#endif
+            };
             const RootSignature*   pRootSignature;
             PipelineType           mType;
             D3D_PRIMITIVE_TOPOLOGY mPrimitiveTopology;
@@ -2463,6 +2493,49 @@ typedef struct PipelineStats
     ShaderStats mFrag;
     ShaderStats mComp;
 } PipelineStats;
+#endif
+
+#if defined(ENABLE_WORKGRAPH)
+typedef struct WorkgraphDesc
+{
+    Pipeline* pPipeline;
+} WorkgraphDesc;
+
+typedef struct Workgraph
+{
+    Buffer*   pBackingBuffer;
+    Pipeline* pPipeline;
+#if defined(DIRECT3D12)
+    D3D12_PROGRAM_IDENTIFIER mId;
+#endif
+} Workgraph;
+
+typedef enum DispatchGraphInputType
+{
+    DISPATCH_GRAPH_INPUT_CPU = 0,
+    DISPATCH_GRAPH_INPUT_GPU,
+    DISPATCH_GRAPH_INPUT_COUNT,
+} DispatchGraphInputType;
+
+typedef struct DispatchGraphDesc
+{
+    Workgraph* pWorkgraph;
+    union
+    {
+        struct
+        {
+            void*    pInput;
+            uint32_t mInputStride;
+        };
+        struct
+        {
+            Buffer*  pInputBuffer;
+            uint32_t mInputBufferOffset;
+        };
+    };
+    DispatchGraphInputType mInputType;
+    bool                   mInitialize;
+} DispatchGraphDesc;
 #endif
 
 typedef enum SwapChainCreationFlags
@@ -2801,6 +2874,7 @@ typedef struct GpuDesc
     uint32_t mUnifiedMemorySupported : 1;
     uint32_t mRayPipelineSupported : 1;
     uint32_t mRayQuerySupported : 1;
+    uint32_t mWorkgraphSupported : 1;
     uint32_t mSoftwareVRSSupported : 1;
     uint32_t mPrimitiveIdSupported : 1;
     uint32_t mPrimitiveIdPsSupported : 1;
@@ -3244,6 +3318,12 @@ uint32_t getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHand
 //indirect Draw functions
 void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, unsigned int maxCommandCount, Buffer* pIndirectBuffer, uint64_t bufferOffset, Buffer* pCounterBuffer, uint64_t counterBufferOffset);
 
+// Workgraph functions
+#if defined(ENABLE_WORKGRAPH)
+void addWorkgraph(Renderer* pRenderer, const WorkgraphDesc* pDesc, Workgraph** ppWorkgraph);
+void removeWorkgraph(Renderer* pRenderer, Workgraph* pWorkgraph);
+void cmdDispatchWorkgraph(Cmd* pCmd, const DispatchGraphDesc* pDesc);
+#endif
 /************************************************************************/
 // GPU Query Interface
 /************************************************************************/
