@@ -1773,6 +1773,13 @@ D3D12_SHADER_VISIBILITY util_to_dx12_shader_visibility(ShaderStage stages)
     {
         return D3D12_SHADER_VISIBILITY_ALL;
     }
+#if defined(ENABLE_WORKGRAPH)
+    else if (stages == SHADER_STAGE_WORKGRAPH)
+    {
+        return D3D12_SHADER_VISIBILITY_ALL;
+    }
+#endif
+
     if (stages & SHADER_STAGE_VERT)
     {
         res = D3D12_SHADER_VISIBILITY_VERTEX;
@@ -2009,6 +2016,21 @@ static void QueryRaytracingSupport(ID3D12Device* pDevice, GpuDesc* pGpuDesc)
 #endif
 }
 
+static void QueryWorkGraphSupport(ID3D12Device* pDevice, GpuDesc* pGpuDesc)
+{
+    UNREF_PARAM(pDevice);
+    UNREF_PARAM(pGpuDesc);
+#if defined(ENABLE_WORKGRAPH)
+    ASSERT(pDevice);
+    D3D12_FEATURE_DATA_D3D12_OPTIONS21 opts21 = {};
+    HRESULT                            hres = pDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS21, &opts21, sizeof(opts21));
+    if (SUCCEEDED(hres))
+    {
+        pGpuDesc->mWorkgraphSupported = (opts21.WorkGraphsTier != D3D12_WORK_GRAPHS_TIER_NOT_SUPPORTED);
+    }
+#endif
+}
+
 static void Query64BitAtomicsSupport(ID3D12Device* pDevice, GpuDesc* pGpuDesc)
 {
     ASSERT(pDevice);
@@ -2126,6 +2148,7 @@ void QueryGpuDesc(ID3D12Device* pDevice, const DXGPUInfo* pDXGPUInfo, GpuDesc* p
     gpuDesc.mMaxBoundTextures = UINT32_MAX;
 
     QueryRaytracingSupport(pDevice, pGpuDesc);
+    QueryWorkGraphSupport(pDevice, pGpuDesc);
     Query64BitAtomicsSupport(pDevice, pGpuDesc);
 }
 
@@ -4270,6 +4293,9 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
                 pStage = &pDesc->mFrag;
                 break;
             case SHADER_STAGE_COMP:
+#if defined(ENABLE_WORKGRAPH)
+            case SHADER_STAGE_WORKGRAPH:
+#endif
                 pStage = &pDesc->mComp;
                 break;
             default:
@@ -4279,7 +4305,7 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
 
             totalSize += sizeof(ID3DBlob*);
             totalSize += sizeof(LPCWSTR);
-            totalSize += (strlen(pStage->pEntryPoint) + 1) * sizeof(WCHAR); //-V522
+            totalSize += pStage->pEntryPoint ? (strlen(pStage->pEntryPoint) + 1) * sizeof(WCHAR) : 0; //-V522
             ++reflectionCount;
         }
     }
@@ -4295,6 +4321,8 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
     uint8_t* mem = (uint8_t*)(pShaderProgram->mDx.pEntryNames + reflectionCount);
 
     reflectionCount = 0;
+
+    ShaderReflection stageReflections[SHADER_STAGE_COUNT] = {};
 
     for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
     {
@@ -4320,9 +4348,11 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
                 pStage = &pDesc->mFrag;
                 break;
             case SHADER_STAGE_COMP:
+#if defined(ENABLE_WORKGRAPH)
+            case SHADER_STAGE_WORKGRAPH:
+#endif
                 pStage = &pDesc->mComp;
                 break;
-
             default:
                 LOGF(LogLevel::eERROR, "Unknown shader stage %i", stage_mask);
                 break;
@@ -4336,7 +4366,7 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
 
             d3d12_addShaderReflection((uint8_t*)(pShaderProgram->mDx.pShaderBlobs[reflectionCount]->GetBufferPointer()),
                                       (uint32_t)pShaderProgram->mDx.pShaderBlobs[reflectionCount]->GetBufferSize(), stage_mask,
-                                      &pShaderProgram->pReflection->mStageReflections[reflectionCount]);
+                                      &stageReflections[reflectionCount]);
 
             WCHAR* entryPointName = (WCHAR*)mem;
             mbstowcs((WCHAR*)entryPointName, pStage->pEntryPoint, strlen(pStage->pEntryPoint));
@@ -4347,7 +4377,12 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
         }
     }
 
-    addPipelineReflection(pShaderProgram->pReflection->mStageReflections, reflectionCount, pShaderProgram->pReflection);
+    addPipelineReflection(stageReflections, reflectionCount, pShaderProgram->pReflection);
+
+    for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
+    {
+        removeShaderReflection(&stageReflections[i]);
+    }
 
     *ppShaderProgram = pShaderProgram;
 }
@@ -4413,13 +4448,23 @@ void addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSignatu
         shaderStages |= pReflection->mShaderStages;
 
         if (pReflection->mShaderStages & SHADER_STAGE_COMP)
+        {
             pipelineType = PIPELINE_TYPE_COMPUTE;
+        }
+#if defined(ENABLE_WORKGRAPH)
+        else if (pReflection->mShaderStages & SHADER_STAGE_WORKGRAPH)
+        {
+            pipelineType = PIPELINE_TYPE_WORKGRAPH;
+        }
+#endif
         else
+        {
             pipelineType = PIPELINE_TYPE_GRAPHICS;
+        }
 
         if (pReflection->mShaderStages & SHADER_STAGE_VERT)
         {
-            if (pReflection->mStageReflections[pReflection->mVertexStageIndex].mVertexInputsCount)
+            if (pReflection->mVertexInputsCount)
             {
                 useInputLayout = true;
             }
@@ -5322,9 +5367,13 @@ static bool ResetRootSignature(Cmd* pCmd, PipelineType type, const RootSignature
     pCmd->mDx.pBoundRootSignature = pRootSignature;
 
     if (type == PIPELINE_TYPE_GRAPHICS)
+    {
         pCmd->mDx.pCmdList->SetGraphicsRootSignature(pRootSignature->mDx.pRootSignature);
+    }
     else
+    {
         pCmd->mDx.pCmdList->SetComputeRootSignature(pRootSignature->mDx.pRootSignature);
+    }
 
     for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
     {
@@ -5465,7 +5514,7 @@ void cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSet* 
 /************************************************************************/
 // Pipeline State Functions
 /************************************************************************/
-void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipeline** ppPipeline)
+static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipeline** ppPipeline)
 {
     ASSERT(pRenderer);
     ASSERT(ppPipeline);
@@ -5788,7 +5837,7 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
     case PRIMITIVE_TOPO_PATCH_LIST:
     {
         const PipelineReflection* pReflection = pDesc->pShaderProgram->pReflection;
-        uint32_t                  controlPoint = pReflection->mStageReflections[pReflection->mHullStageIndex].mNumControlPoint;
+        uint32_t                  controlPoint = pReflection->mNumControlPoint;
         topology = (D3D_PRIMITIVE_TOPOLOGY)(D3D_PRIMITIVE_TOPOLOGY_1_CONTROL_POINT_PATCHLIST + (controlPoint - 1));
     }
     break;
@@ -5803,7 +5852,7 @@ void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pip
     *ppPipeline = pPipeline;
 }
 
-void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipeline** ppPipeline)
+static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipeline** ppPipeline)
 {
     ASSERT(pRenderer);
     ASSERT(ppPipeline);
@@ -5875,20 +5924,31 @@ void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipe
     *ppPipeline = pPipeline;
 }
 
+#if defined(ENABLE_WORKGRAPH)
+static void addWorkgraphPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipeline** ppPipeline);
+#endif
+
 void addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** ppPipeline)
 {
     switch (pDesc->mType)
     {
-    case (PIPELINE_TYPE_COMPUTE):
+    case PIPELINE_TYPE_COMPUTE:
     {
         addComputePipeline(pRenderer, pDesc, ppPipeline);
         break;
     }
-    case (PIPELINE_TYPE_GRAPHICS):
+    case PIPELINE_TYPE_GRAPHICS:
     {
         addGraphicsPipeline(pRenderer, pDesc, ppPipeline);
         break;
     }
+#if defined(ENABLE_WORKGRAPH)
+    case PIPELINE_TYPE_WORKGRAPH:
+    {
+        addWorkgraphPipeline(pRenderer, pDesc, ppPipeline);
+        break;
+    }
+#endif
     default:
     {
         ASSERTFAIL("Unknown pipeline type %i", pDesc->mType);
@@ -6922,6 +6982,172 @@ void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, uint maxCommandCou
     }
 #endif
 }
+/************************************************************************/
+// Workgraph Implementation
+/************************************************************************/
+#if defined(ENABLE_WORKGRAPH)
+static void addWorkgraphPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipeline** ppPipeline)
+{
+    ASSERT(pRenderer);
+    ASSERT(pMainDesc);
+    ASSERT(ppPipeline);
+
+    const WorkgraphPipelineDesc* desc = &pMainDesc->mWorkgraphDesc;
+
+    size_t    extSize = sizeof(WCHAR) * (strlen(desc->pWorkgraphName) + 1);
+    Pipeline* pipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline) + extSize);
+    ASSERT(pipeline);
+
+    pipeline->mDx.mType = PIPELINE_TYPE_WORKGRAPH;
+    pipeline->mDx.pRootSignature = desc->pRootSignature;
+    pipeline->mDx.pWorkgraphName = (WCHAR*)(pipeline + 1);
+
+    D3D12_STATE_SUBOBJECT subobjects[3] = {};
+    uint32_t              subobjectCount = 0;
+    subobjects[subobjectCount++] = { D3D12_STATE_SUBOBJECT_TYPE_GLOBAL_ROOT_SIGNATURE, &desc->pRootSignature->mDx.pRootSignature };
+
+    D3D12_DXIL_LIBRARY_DESC dxilDesc = {};
+    dxilDesc.DXILLibrary.BytecodeLength = desc->pShaderProgram->mDx.pShaderBlobs[0]->GetBufferSize();
+    dxilDesc.DXILLibrary.pShaderBytecode = desc->pShaderProgram->mDx.pShaderBlobs[0]->GetBufferPointer();
+    subobjects[subobjectCount++] = { D3D12_STATE_SUBOBJECT_TYPE_DXIL_LIBRARY, &dxilDesc };
+
+    D3D12_WORK_GRAPH_DESC workgraphDesc = {};
+    workgraphDesc.Flags = D3D12_WORK_GRAPH_FLAG_INCLUDE_ALL_AVAILABLE_NODES;
+    mbstowcs(pipeline->mDx.pWorkgraphName, desc->pWorkgraphName, strlen(desc->pWorkgraphName));
+    workgraphDesc.ProgramName = pipeline->mDx.pWorkgraphName;
+    subobjects[subobjectCount++] = { D3D12_STATE_SUBOBJECT_TYPE_WORK_GRAPH, &workgraphDesc };
+
+    ID3D12Device9* device = NULL;
+    HRESULT        hres = pRenderer->mDx.pDevice->QueryInterface(&device);
+    if (!SUCCEEDED(hres))
+    {
+        ASSERTFAIL("ID3D12Device9 query failed");
+        return;
+    }
+
+    ASSERT(subobjectCount <= TF_ARRAY_COUNT(subobjects));
+
+    D3D12_STATE_OBJECT_DESC stateDesc = {};
+    stateDesc.Type = D3D12_STATE_OBJECT_TYPE_EXECUTABLE;
+    stateDesc.NumSubobjects = subobjectCount;
+    stateDesc.pSubobjects = subobjects;
+    hres = device->CreateStateObject(&stateDesc, IID_ARGS(&pipeline->mDx.pStateObject));
+    if (!SUCCEEDED(hres))
+    {
+        ASSERTFAIL("CreateStateObject failed");
+        return;
+    }
+
+    SAFE_RELEASE(device);
+
+    *ppPipeline = pipeline;
+}
+
+void addWorkgraph(Renderer* pRenderer, const WorkgraphDesc* pDesc, Workgraph** ppWorkgraph)
+{
+    ASSERT(pRenderer);
+    ASSERT(pDesc);
+    ASSERT(ppWorkgraph);
+
+    Workgraph* workgraph = (Workgraph*)tf_calloc_memalign(1, alignof(Workgraph), sizeof(Workgraph));
+    ASSERT(workgraph);
+
+    workgraph->pPipeline = pDesc->pPipeline;
+
+    ID3D12StateObjectProperties1* stateObjProps = NULL;
+    ID3D12WorkGraphProperties*    workgraphProps = NULL;
+    CHECK_HRESULT(pDesc->pPipeline->mDx.pStateObject->QueryInterface(&stateObjProps));
+    CHECK_HRESULT(pDesc->pPipeline->mDx.pStateObject->QueryInterface(&workgraphProps));
+
+    const WCHAR*                         workgraphName = pDesc->pPipeline->mDx.pWorkgraphName;
+    D3D12_PROGRAM_IDENTIFIER             id = stateObjProps->GetProgramIdentifier(workgraphName);
+    uint32_t                             workgraphIndex = workgraphProps->GetWorkGraphIndex(workgraphName);
+    D3D12_WORK_GRAPH_MEMORY_REQUIREMENTS memReqs = {};
+    workgraphProps->GetWorkGraphMemoryRequirements(workgraphIndex, &memReqs);
+    ASSERT(memReqs.MaxSizeInBytes);
+
+    if (memReqs.MaxSizeInBytes != 0) //-V547 - MaxSizeInBytes can be zero. PVS false positive
+    {
+        BufferDesc backingDesc = {};
+        backingDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+        backingDesc.mFlags |= BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION;
+        backingDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER;
+        backingDesc.mStartState = RESOURCE_STATE_COMMON;
+        backingDesc.mSize = memReqs.MaxSizeInBytes;
+        addBuffer(pRenderer, &backingDesc, &workgraph->pBackingBuffer);
+    }
+
+    workgraph->mId = id;
+
+    SAFE_RELEASE(stateObjProps);
+    SAFE_RELEASE(workgraphProps);
+
+    *ppWorkgraph = workgraph;
+}
+
+void removeWorkgraph(Renderer* pRenderer, Workgraph* pWorkgraph)
+{
+    ASSERT(pRenderer);
+    ASSERT(pWorkgraph);
+
+    if (pWorkgraph->pBackingBuffer)
+    {
+        removeBuffer(pRenderer, pWorkgraph->pBackingBuffer);
+    }
+
+    SAFE_FREE(pWorkgraph);
+}
+
+void cmdDispatchWorkgraph(Cmd* pCmd, const DispatchGraphDesc* pDesc)
+{
+    ID3D12GraphicsCommandList10* cmd = NULL;
+    HRESULT                      hres = pCmd->mDx.pCmdList->QueryInterface(&cmd);
+    if (!SUCCEEDED(hres))
+    {
+        ASSERTFAIL("ID3D12GraphicsCommandList10 query failed");
+        return;
+    }
+
+    D3D12_SET_WORK_GRAPH_DESC workgraphDesc = {};
+    workgraphDesc.BackingMemory = { pDesc->pWorkgraph->pBackingBuffer->mDx.mGpuAddress, pDesc->pWorkgraph->pBackingBuffer->mSize };
+    workgraphDesc.Flags |= pDesc->mInitialize ? D3D12_SET_WORK_GRAPH_FLAG_INITIALIZE : D3D12_SET_WORK_GRAPH_FLAG_NONE;
+    workgraphDesc.ProgramIdentifier = pDesc->pWorkgraph->mId;
+
+    D3D12_SET_PROGRAM_DESC programDesc = {};
+    programDesc.Type = D3D12_PROGRAM_TYPE_WORK_GRAPH;
+    programDesc.WorkGraph = workgraphDesc;
+    cmd->SetProgram(&programDesc);
+
+    D3D12_DISPATCH_GRAPH_DESC    dispatchDesc = {};
+    const DispatchGraphInputType input = pDesc->mInputType;
+    switch (input)
+    {
+    case DISPATCH_GRAPH_INPUT_CPU:
+    {
+        dispatchDesc.Mode = D3D12_DISPATCH_MODE_NODE_CPU_INPUT;
+        dispatchDesc.NodeCPUInput.NumRecords = 1;
+        dispatchDesc.NodeCPUInput.pRecords = pDesc->pInput;
+        dispatchDesc.NodeCPUInput.RecordStrideInBytes = pDesc->mInputStride;
+        break;
+    }
+    case DISPATCH_GRAPH_INPUT_GPU:
+    {
+        dispatchDesc.Mode = D3D12_DISPATCH_MODE_NODE_GPU_INPUT;
+        dispatchDesc.NodeGPUInput = pDesc->pInputBuffer->mDx.mGpuAddress + pDesc->mInputBufferOffset;
+        break;
+    }
+    default:
+        ASSERTFAIL("Invalid DispatchGraphInputType");
+        break;
+    }
+
+    ResetRootSignature(pCmd, PIPELINE_TYPE_WORKGRAPH, pDesc->pWorkgraph->pPipeline->mDx.pRootSignature);
+
+    cmd->DispatchGraph(&dispatchDesc);
+
+    SAFE_RELEASE(cmd);
+}
+#endif
 /************************************************************************/
 // Query Heap Implementation
 /************************************************************************/

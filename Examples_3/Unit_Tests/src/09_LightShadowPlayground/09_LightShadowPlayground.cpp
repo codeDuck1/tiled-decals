@@ -6610,7 +6610,7 @@ public:
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetUpdateSDFVolumeTextureAtlas[0]);
         cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetUpdateSDFVolumeTextureAtlas[1]);
 
-        uint32_t* threadGroup = pShaderUpdateSDFVolumeTextureAtlas->pReflection->mStageReflections[0].mNumThreadsPerGroup;
+        uint32_t* threadGroup = pShaderUpdateSDFVolumeTextureAtlas->mNumThreadsPerGroup;
 
         cmdDispatch(cmd, SDF_VOLUME_TEXTURE_ATLAS_WIDTH / threadGroup[0], SDF_VOLUME_TEXTURE_ATLAS_HEIGHT / threadGroup[1],
                     SDF_VOLUME_TEXTURE_ATLAS_DEPTH / threadGroup[2]);

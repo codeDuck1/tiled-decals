@@ -3210,7 +3210,9 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
     pShaderProgram->mStages = pDesc->mStages;
     pShaderProgram->pReflection = (PipelineReflection*)(pShaderProgram + 1);
 
-    uint32_t reflectionCount = 0;
+    uint32_t         reflectionCount = 0;
+    ShaderReflection stageReflections[SHADER_STAGE_COUNT] = {};
+
     for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
     {
         ShaderStage                  stage_mask = (ShaderStage)(1 << i);
@@ -3268,24 +3270,22 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
 
             *compiled_code = function;
 
-            mtl_addShaderReflection(pRenderer, pShaderProgram, stage_mask,
-                                    &pShaderProgram->pReflection->mStageReflections[reflectionCount++]);
+            mtl_addShaderReflection(pRenderer, pShaderProgram, stage_mask, &stageReflections[reflectionCount++]);
 
             if (pShaderProgram->mStages & SHADER_STAGE_FRAG)
             {
-                pShaderProgram->pReflection->mStageReflections[reflectionCount].mOutputRenderTargetTypesMask =
-                    pDesc->mFrag.mOutputRenderTargetTypesMask;
+                stageReflections[reflectionCount].mOutputRenderTargetTypesMask = pDesc->mFrag.mOutputRenderTargetTypesMask;
             }
         }
     }
 
-    addPipelineReflection(pShaderProgram->pReflection->mStageReflections, reflectionCount, pShaderProgram->pReflection);
+    addPipelineReflection(stageReflections, reflectionCount, pShaderProgram->pReflection);
 
     if (pShaderProgram->mStages & SHADER_STAGE_COMP)
     {
         for (size_t i = 0; i < 3; ++i)
         {
-            pShaderProgram->pReflection->mStageReflections[0].mNumThreadsPerGroup[i] = pDesc->mComp.mNumThreadsPerGroup[i];
+            pShaderProgram->pReflection->mNumThreadsPerGroup[i] = pDesc->mComp.mNumThreadsPerGroup[i];
             pShaderProgram->mNumThreadsPerGroup[i] = pDesc->mComp.mNumThreadsPerGroup[i];
             // ASSERT(pShaderProgram->mNumThreadsPerGroup[i]);
         }
@@ -3294,6 +3294,11 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
     if (pShaderProgram->pVertexShader)
     {
         pShaderProgram->mTessellation = pShaderProgram->pVertexShader.patchType != MTLPatchTypeNone;
+    }
+
+    for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
+    {
+        removeShaderReflection(&stageReflections[i]);
     }
 
     *ppShaderProgram = pShaderProgram;

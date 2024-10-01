@@ -1438,7 +1438,7 @@ public:
         params[0].ppTextures = &pBRDFIntegrationMap;
         updateDescriptorSet(pRenderer, 0, pDescriptorSetBRDF, 1, params);
         cmdBindDescriptorSet(pCmd, 0, pDescriptorSetBRDF);
-        const uint32_t* pThreadGroupSize = pBRDFIntegrationShader->pReflection->mStageReflections[0].mNumThreadsPerGroup;
+        const uint32_t* pThreadGroupSize = pBRDFIntegrationShader->mNumThreadsPerGroup;
         cmdDispatch(pCmd, gBRDFIntegrationSize / pThreadGroupSize[0], gBRDFIntegrationSize / pThreadGroupSize[1], pThreadGroupSize[2]);
 
         TextureBarrier srvBarrier[1] = { { pBRDFIntegrationMap, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE } };
@@ -1457,7 +1457,7 @@ public:
         params[1].ppTextures = &pIrradianceMap;
         updateDescriptorSet(pRenderer, 0, pDescriptorSetIrradiance, 2, params);
         cmdBindDescriptorSet(pCmd, 0, pDescriptorSetIrradiance);
-        pThreadGroupSize = pIrradianceShader->pReflection->mStageReflections[0].mNumThreadsPerGroup;
+        pThreadGroupSize = pIrradianceShader->mNumThreadsPerGroup;
         cmdDispatch(pCmd, gIrradianceSize / pThreadGroupSize[0], gIrradianceSize / pThreadGroupSize[1], 6);
 
         /************************************************************************/
@@ -1486,7 +1486,7 @@ public:
             params[0].mUAVMipSlice = (uint16_t)i;
             updateDescriptorSet(pRenderer, i, pDescriptorSetSpecular[1], 1, params);
             cmdBindDescriptorSet(pCmd, i, pDescriptorSetSpecular[1]);
-            pThreadGroupSize = pIrradianceShader->pReflection->mStageReflections[0].mNumThreadsPerGroup;
+            pThreadGroupSize = pIrradianceShader->mNumThreadsPerGroup;
             cmdDispatch(pCmd, max(1u, (gSpecularSize >> i) / pThreadGroupSize[0]), max(1u, (gSpecularSize >> i) / pThreadGroupSize[1]), 6);
         }
         /************************************************************************/
@@ -2156,7 +2156,7 @@ public:
             cmdBindPipeline(cmd, pPPR_ProjectionPipeline);
             cmdBindDescriptorSet(cmd, 0, pDescriptorSetPPR_Projection[0]);
             cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPPR_Projection[1]);
-            const uint32_t* pThreadGroupSize = pPPR_ProjectionShader->pReflection->mStageReflections[0].mNumThreadsPerGroup;
+            const uint32_t* pThreadGroupSize = pPPR_ProjectionShader->mNumThreadsPerGroup;
             cmdDispatch(cmd, (mSettings.mWidth * mSettings.mHeight / pThreadGroupSize[0]) + 1, 1, 1);
 
             cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
