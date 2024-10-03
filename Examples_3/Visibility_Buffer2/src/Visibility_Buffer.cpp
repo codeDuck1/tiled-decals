@@ -1769,7 +1769,7 @@ public:
         ++gFrameCount;
     }
 
-    const char* GetName() { return "Visibility_Buffer"; }
+    const char* GetName() { return "Visibility_Buffer2"; }
 
     bool addDescriptorSets()
     {

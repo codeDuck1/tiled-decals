@@ -1588,6 +1588,7 @@ def BuildXcodeProjects(args):
 	xcodeProjects = ["/../Custom-Middleware/Examples_3/Ephemeris/macOS Xcode/Ephemeris.xcodeproj",
 					"/../Custom-Middleware/Examples_3/Aura/macOS Xcode/Aura.xcodeproj",
 					"/Examples_3/Visibility_Buffer/macOS Xcode/Visibility_Buffer.xcodeproj",
+					"/Examples_3/Visibility_Buffer2/macOS Xcode/Visibility_Buffer2.xcodeproj",
 					"/Examples_3/Unit_Tests/macOS Xcode/Unit_Tests.xcworkspace"]
 
 	if not sanitizer_pass:
