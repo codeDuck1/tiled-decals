@@ -278,6 +278,7 @@ void setDefaultGPUProperties(GpuDesc* pGpuDesc)
 #endif
 #endif
     pGpuDesc->mAmdAsicFamily = 0;
+    pGpuDesc->mFrameBufferSamplesCount = SAMPLE_COUNT_ALL_BITS;
 }
 
 /* ------------------------ gpu.data ------------------------ */

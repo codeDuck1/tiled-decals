@@ -5916,6 +5916,19 @@ public:
                 {
                     gAppSettings.mMsaaIndex = gAppSettings.mMsaaIndexRequested;
                     gAppSettings.mMsaaLevel = (SampleCount)(1 << gAppSettings.mMsaaIndex);
+
+                    while (gAppSettings.mMsaaIndex > 0)
+                    {
+                        if ((pRenderer->pGpu->mFrameBufferSamplesCount & gAppSettings.mMsaaLevel) == 0)
+                        {
+                            gAppSettings.mMsaaIndex--;
+                            gAppSettings.mMsaaLevel = (SampleCount)(gAppSettings.mMsaaLevel / 2);
+                        }
+                        else
+                        {
+                            break;
+                        }
+                    }
                 }
             }
 
