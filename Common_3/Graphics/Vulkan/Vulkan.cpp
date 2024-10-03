@@ -811,7 +811,7 @@ void OnVkDeviceLost(Renderer* pRenderer)
 }
 
 // Internal utility functions (may become external one day)
-VkSampleCountFlagBits util_to_vk_sample_count(SampleCount sampleCount);
+VkSampleCountFlagBits util_to_vk_sample_count(Renderer* pRenderer, SampleCount sampleCount);
 
 VkColorSpaceKHR util_to_vk_colorspace(ColorSpace colorSpace);
 ColorSpace      util_from_vk_colorspace(VkColorSpaceKHR colorSpace);
@@ -954,7 +954,7 @@ static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, Rend
     VkAttachmentReference dsAttachmentRef = {};
     uint32_t              attachmentCount = 0;
 
-    VkSampleCountFlagBits sampleCount = util_to_vk_sample_count(pDesc->mSampleCount);
+    VkSampleCountFlagBits sampleCount = util_to_vk_sample_count(pRenderer, pDesc->mSampleCount);
 
     // Fill out attachment descriptions and references
     {
@@ -1962,9 +1962,23 @@ VkSamplerAddressMode util_to_vk_address_mode(AddressMode addressMode)
     }
 }
 
-VkSampleCountFlagBits util_to_vk_sample_count(SampleCount sampleCount)
+VkSampleCountFlagBits util_to_vk_sample_count(Renderer* pRenderer, SampleCount sampleCount)
 {
     VkSampleCountFlagBits result = VK_SAMPLE_COUNT_1_BIT;
+
+    while (sampleCount > 0)
+    {
+        if ((pRenderer->pGpu->mFrameBufferSamplesCount & sampleCount) == 0)
+        {
+            LOGF(LogLevel::eWARNING, "Sample Count (%u) not supported. Trying a lower sample count (%u)", sampleCount, sampleCount / 2);
+            sampleCount = (SampleCount)(sampleCount / 2);
+        }
+        else
+        {
+            break;
+        }
+    }
+
     switch (sampleCount)
     {
     case SAMPLE_COUNT_1:
@@ -2941,6 +2955,7 @@ static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pCon
 #if defined(AMDAGS)
     pGpuDesc->mAmdAsicFamily = agsGetAsicFamily(gpuProperties.properties.deviceID);
 #endif
+    pGpuDesc->mFrameBufferSamplesCount = (uint32_t)gpuProperties.properties.limits.framebufferColorSampleCounts;
 #if defined(ANDROID) || defined(NX64)
     pGpuDesc->mUnifiedMemorySupported = true;
 #endif
@@ -3101,7 +3116,7 @@ void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, Vk
     add_info.extent.depth = pDesc->mDepth;
     add_info.mipLevels = pDesc->mMipLevels;
     add_info.arrayLayers = arraySize;
-    add_info.samples = util_to_vk_sample_count(pDesc->mSampleCount);
+    add_info.samples = util_to_vk_sample_count(pRenderer, pDesc->mSampleCount);
     add_info.tiling = VK_IMAGE_TILING_OPTIMAL;
     add_info.usage = util_to_vk_image_usage(descriptors);
     add_info.usage |= additionalFlags;
@@ -7629,7 +7644,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
         ms.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
         ms.pNext = NULL;
         ms.flags = 0;
-        ms.rasterizationSamples = util_to_vk_sample_count(pDesc->mSampleCount);
+        ms.rasterizationSamples = util_to_vk_sample_count(pRenderer, pDesc->mSampleCount);
         ms.sampleShadingEnable = VK_FALSE;
         ms.minSampleShading = 0.0f;
         ms.pSampleMask = 0;
@@ -8547,7 +8562,7 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
         VkSampleLocationsInfoEXT sampleLocationInfo = {};
         sampleLocationInfo.sType = VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT;
         sampleLocationInfo.pSampleLocations = sampleLocations;
-        sampleLocationInfo.sampleLocationsPerPixel = util_to_vk_sample_count((SampleCount)pCmd->mVk.mSampleCount);
+        sampleLocationInfo.sampleLocationsPerPixel = util_to_vk_sample_count(pCmd->pRenderer, (SampleCount)pCmd->mVk.mSampleCount);
         sampleLocationInfo.sampleLocationGridSize = { pCmd->mVk.mGridSizeX, pCmd->mVk.mGridSizeY };
         sampleLocationInfo.sampleLocationsCount = sampleLocationsCount;
         vkCmdSetSampleLocationsEXT(pCmd->mVk.pCmdBuf, &sampleLocationInfo);

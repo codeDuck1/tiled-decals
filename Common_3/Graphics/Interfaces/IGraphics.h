@@ -320,6 +320,8 @@ typedef enum SampleCount
     SAMPLE_COUNT_8 = 8,
     SAMPLE_COUNT_16 = 16,
     SAMPLE_COUNT_COUNT = 5,
+    SAMPLE_COUNT_ALL_BITS = ((uint32_t)SAMPLE_COUNT_1 | (uint32_t)SAMPLE_COUNT_2 | (uint32_t)SAMPLE_COUNT_4 | (uint32_t)SAMPLE_COUNT_8 |
+                             (uint32_t)SAMPLE_COUNT_16),
 } SampleCount;
 
 typedef enum ShaderStage
@@ -2940,6 +2942,7 @@ typedef struct GpuDesc
 #endif
 #endif
     uint32_t mAmdAsicFamily;
+    uint32_t mFrameBufferSamplesCount;
 } GpuDesc;
 
 typedef struct DEFINE_ALIGNED(Renderer, 64)
