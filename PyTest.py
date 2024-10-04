@@ -1161,7 +1161,8 @@ class TestReloadServer(TestExample):
         # Lua test scripts interfere with ReloadServer tests.
         # The easiest way to disable lua scripts without additional
         # is to overwrite them before running the test.
-        for path in files_with_ext('lua', in_dir=self.exe.parent):
+        script_dir = self.exe if self.platform == Platform.MacOS else self.exe.parent
+        for path in files_with_ext('lua', in_dir=script_dir):
             with open(path, 'w') as f:
                 f.flush()
         time.sleep(2.0)
