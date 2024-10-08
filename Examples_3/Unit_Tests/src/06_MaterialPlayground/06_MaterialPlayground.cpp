@@ -916,6 +916,19 @@ public:
                                     cameraLocalPtr->moveTo(vec3(x, y, z));
                                     return 0; // return amount of arguments
                                 });
+        gLuaManager.SetFunction("CameraLookAtFromEye",
+                                [cameraLocalPtr](ILuaStateWrap* state) -> int
+                                {
+                                    float px = (float)state->GetNumberArg(1); // in Lua indexing starts from 1!
+                                    float py = (float)state->GetNumberArg(2);
+                                    float pz = (float)state->GetNumberArg(3);
+                                    float lx = (float)state->GetNumberArg(4); // in Lua indexing starts from 1!
+                                    float ly = (float)state->GetNumberArg(5);
+                                    float lz = (float)state->GetNumberArg(6);
+                                    cameraLocalPtr->moveTo(vec3(px, py, pz));
+                                    cameraLocalPtr->lookAt(vec3(lx, ly, lz));
+                                    return 0; // return amount of arguments
+                                });
         gLuaManager.SetFunction("LookAtWorldOrigin",
                                 [cameraLocalPtr](ILuaStateWrap* state) -> int
                                 {
@@ -3061,7 +3074,16 @@ public:
             hairParams[0].ppBuffers = &pUniformBufferPointLights;
             hairParams[1].pName = "cbHairGlobal";
             hairParams[1].ppBuffers = &pUniformBufferHairGlobal;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetHairFillColors[0], 2, hairParams);
+            hairParams[2].pName = "DepthsTexture";
+            hairParams[2].ppBuffers = &pBufferHairDepth;
+            if (gSupportTextureAtomics)
+            {
+                updateDescriptorSet(pRenderer, 0, pDescriptorSetHairFillColors[0], 2, hairParams);
+            }
+            else
+            {
+                updateDescriptorSet(pRenderer, 0, pDescriptorSetHairFillColors[0], 3, hairParams);
+            }
 
             hairParams[0].pName = "ColorsTexture";
             hairParams[0].ppTextures = &pRenderTargetFillColors->pTexture;
@@ -4345,7 +4367,14 @@ public:
         pipelineSettings = {};
         pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         pipelineSettings.mRenderTargetCount = 1;
-        pipelineSettings.pDepthState = &depthStateNoWriteDesc;
+        if (gSupportTextureAtomics)
+        {
+            pipelineSettings.pDepthState = &depthStateNoWriteDesc;
+        }
+        else
+        {
+            pipelineSettings.pDepthState = &depthStateDisableDesc;
+        }
         pipelineSettings.pColorFormats = &fillColorsFormat;
         pipelineSettings.mSampleCount = SAMPLE_COUNT_1;
         pipelineSettings.mSampleQuality = 0;
