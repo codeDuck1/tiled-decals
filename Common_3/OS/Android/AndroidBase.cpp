@@ -93,6 +93,8 @@ extern IApp* pWindowAppRef;
 extern bool  windowReady;
 extern bool  isActive;
 extern bool  isLoaded;
+extern bool  initWindowSystem(android_app* pAndroidApp, JNIEnv* pJavaEnv);
+extern void  exitWindowSystem();
 
 JNIEnv* pMainJavaEnv = {};
 
@@ -547,7 +549,6 @@ void setRefreshRate(JNIEnv* pJNI, android_app* android_app, float refreshRateInM
 
 // AndroidWindow.cpp
 extern void handleMessages(WindowDesc*);
-extern void getDisplayMetrics(android_app*, JNIEnv*);
 extern void handle_cmd(android_app*, int32_t);
 
 static void OnBackKeyPressed(android_app* app)
@@ -659,7 +660,10 @@ int AndroidMain(void* param, IApp* app)
     HiresTimer      deltaTimer;
     initHiresTimer(&deltaTimer);
 
-    getDisplayMetrics(android_app, pMainJavaEnv);
+    if (!initWindowSystem(android_app, pMainJavaEnv))
+        return EXIT_FAILURE;
+
+    pSettings->mMonitorIndex = 0;
 
 #if defined(QUEST_VR)
     initVrApi(android_app, pMainJavaEnv);
@@ -961,6 +965,8 @@ int AndroidMain(void* param, IApp* app)
     pApp->Exit();
 
     exitBaseSubsystems();
+
+    exitWindowSystem();
 
     exitLog();
 
