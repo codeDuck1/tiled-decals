@@ -1728,7 +1728,7 @@ public:
         ++gFrameCount;
     }
 
-    const char* GetName() { return "Particle_System"; }
+    const char* GetName() { return "39_ParticleSystem"; }
 
     bool addDescriptorSets()
     {

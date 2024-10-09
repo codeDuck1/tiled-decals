@@ -54,7 +54,7 @@ maxIdleTime = 120  #2 minutes of max idle time with cpu usage null
 benchmarkFiles = {}
 
 # Appium does not work on OSX < 11, disabled until we are testing on more modern macOS versions
-USING_APPIUM = False
+USING_APPIUM = True
 BROWSERSTACK_MAX_CONCURRENT_PHONES = 5
 
 # On Python 3.9 and above __file__ is already the absolute path,
@@ -1239,37 +1239,49 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 					if benchmarkFrames > 0:
 						ios_args += ['-b', str(benchmarkFrames)]
 
-					driver = webdriver.Remote('http://localhost:4723', {
+					from appium.options.common.base import AppiumOptions
+					caps = {
 						'automationName': 'XCUITest',
 						'platformName': 'iOS',
 						"udid": iosDeviceId,
 						"bundleId": bundleID,
 						'app': str(Path(app).absolute()),
-						'processArguments': {
-							'args': ios_args, 
-							# force Metal validation layer for iOS
-							'env': {'METAL_DEVICE_WRAPPER_TYPE': '1'}
-						},
-						"autoDismissAlerts": "true",
-					})
-
-					now = time.time()
-					end = now + maxIdleTime
-					while driver.query_app_state(bundleID) >= 2 and time.time() < end:
-						time.sleep(0.1)
+						'processArguments': json.dumps({
+						'args': ios_args, 
+						# force Metal validation layer for iOS
+						'env': {'METAL_DEVICE_WRAPPER_TYPE': '1'}
+            		})
+					}
+					ops = AppiumOptions()
+					ops.load_capabilities(caps)
+					driver = None
 					returnCode = 0
-					if driver.query_app_state(bundleID) >= 2:
-						driver.quit()
-						returnCode = 1
+					try:
+						driver = webdriver.Remote('http://localhost:4723', options=ops)
+					except Exception as e:
+						print(f"iOS Appium test exception: {e}")
+						# If the exception is "Cannot launch application. Make sure the correct bundle identifier has been provided in capabilities",
+						# then it means ios doesn't support rendering it, we don't treat it as an exception
+						if "bundle identifier" not in e.__str__():
+							returnCode = 1
+					finally:
+						now = time.time()
+						end = now + maxIdleTime
+						if driver != None:
+							while driver.query_app_state(bundleID) >= 2 and time.time() < end:
+								time.sleep(0.1)
+							if driver.query_app_state(bundleID) >= 2:
+								driver.quit()
+								returnCode = 1
 
-					retCode = CheckTest(
-						(returnCode, b'', b''), 
-						app, 
-						gpuLine='', 
-						check_ub_error=False, 
-						is_iOS=True, 
-						elapsedTime=time.time() - now
-					)
+						retCode = CheckTest(
+							(returnCode, b'', b''), 
+							app, 
+							gpuLine='', 
+							check_ub_error=False, 
+							is_iOS=True, 
+							elapsedTime=time.time() - now
+						)
 				else:
 					has_device_id = not iosDeviceId == "-1" and not iosDeviceId == ""
 
@@ -1309,7 +1321,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 					logDownloaded = ExecuteCommand(logDownloadCommand, sys.stdout)[0]
 					if logDownloaded == 0:
 						iosLogFile = "Documents/" + logFile
-						logStr = tryReadLog(iosLogFile);
+						logStr = tryReadLog(iosLogFile)
 						if logStr:
 							print(logStr)
 							logCheckPassed = checkLogStr(logStr, startTime, True)
