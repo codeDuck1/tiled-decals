@@ -93,6 +93,8 @@ extern bool         gCursorVisible;
 extern bool         gCursorInsideRectangle;
 extern MonitorDesc* gMonitors;
 extern uint32_t     gMonitorCount;
+extern bool         initWindowSystem();
+extern void         exitWindowSystem();
 
 // WindowsLog.c
 extern "C" HWND* gLogWindowHandle;
@@ -338,10 +340,6 @@ void togglePlatformUI()
 // APP ENTRY POINT
 //------------------------------------------------------------------------
 
-// WindowsWindow.cpp
-extern void initWindowClass();
-extern void exitWindowClass();
-
 int          IApp::argc;
 const char** IApp::argv;
 
@@ -382,7 +380,10 @@ int WindowsMain(int argc, char** argv, IApp* app)
     pApp = app;
     pWindowAppRef = app;
 
-    initWindowClass();
+    if (!initWindowSystem())
+    {
+        return EXIT_FAILURE;
+    }
 
     // Used for automated testing, if enabled app will exit after DEFAULT_AUTOMATION_FRAME_COUNT (240) frames
 #if defined(AUTOMATED_TESTING)
@@ -417,15 +418,17 @@ int WindowsMain(int argc, char** argv, IApp* app)
     MonitorDesc* monitor = getMonitor(pSettings->mMonitorIndex);
     ASSERT(monitor != nullptr);
 
-    gWindow->clientRect = { (int)pSettings->mWindowX + monitor->monitorRect.left, (int)pSettings->mWindowY + monitor->monitorRect.top,
-                            (int)pSettings->mWidth, (int)pSettings->mHeight };
+    gWindow->clientRect = {};
+    gWindow->clientRect.left = (int)pSettings->mWindowX + monitor->monitorRect.left;
+    gWindow->clientRect.top = (int)pSettings->mWindowY + monitor->monitorRect.top;
+    gWindow->clientRect.right = gWindow->clientRect.left + pSettings->mWidth;
+    gWindow->clientRect.bottom = gWindow->clientRect.top + pSettings->mHeight;
 
     gWindow->windowedRect = gWindow->clientRect;
     gWindow->fullScreen = pSettings->mFullScreen;
     gWindow->maximized = false;
     gWindow->noresizeFrame = !pSettings->mDragToResize;
     gWindow->borderlessWindow = pSettings->mBorderlessWindow;
-    gWindow->centered = false; // pSettings->mCentered;
     gWindow->forceLowDPI = pSettings->mForceLowDPI;
     gWindow->overrideDefaultPosition = true;
     gWindow->cursorCaptured = false;
@@ -693,13 +696,13 @@ int WindowsMain(int argc, char** argv, IApp* app)
     pApp->Unload(&gReloadDescriptor);
     pApp->Exit();
 
-    exitWindowClass();
-
 #ifdef ENABLE_FORGE_STACKTRACE_DUMP
     WindowsStackTrace::Exit();
 #endif
 
     exitBaseSubsystems();
+
+    exitWindowSystem();
 
     exitLog();
 

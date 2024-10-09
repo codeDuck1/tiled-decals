@@ -413,8 +413,8 @@ int LinuxMain(int argc, char** argv, IApp* app)
         pSettings->mHeight = getRectHeight(&rect);
     }
 
-    gWindow.windowedRect = { 0, 0, (int)pSettings->mWidth, (int)pSettings->mHeight };
-    gWindow.clientRect = rect;
+    gWindow.windowedRect = {};
+    gWindow.clientRect = { 0, 0, (int)pSettings->mWidth, (int)pSettings->mHeight };
     gWindow.fullScreen = pSettings->mFullScreen;
     gWindow.cursorCaptured = false;
     openWindow(pApp->GetName(), &gWindow);
