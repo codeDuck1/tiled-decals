@@ -44,8 +44,6 @@
 		EC417E162C94F0BC00950982 /* iOSAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = EC417E132C94F0B900950982 /* iOSAppDelegate.m */; };
 		EC417E202C94F0EF00950982 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EC417E172C94F0D100950982 /* Assets.xcassets */; };
 		EC417E222C94F0F600950982 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = EC417E1D2C94F0EA00950982 /* LaunchScreen.storyboard */; };
-		EC66B8C92C935DFA0004DC3B /* Shaders in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8C82C935DFA0004DC3B /* Shaders */; };
-		EC66B8CA2C935DFA0004DC3B /* Shaders in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8C82C935DFA0004DC3B /* Shaders */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -539,7 +537,6 @@
 			files = (
 				EC417E202C94F0EF00950982 /* Assets.xcassets in Resources */,
 				EC417E222C94F0F600950982 /* LaunchScreen.storyboard in Resources */,
-				EC66B8CA2C935DFA0004DC3B /* Shaders in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -549,7 +546,6 @@
 			files = (
 				EC417E0B2C94F06A00950982 /* Info.plist in Resources */,
 				EC417E0C2C94F06A00950982 /* Assets.xcassets in Resources */,
-				EC66B8C92C935DFA0004DC3B /* Shaders in Resources */,
 				EC417E122C94F09700950982 /* MainMenu.xib in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -592,7 +588,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nART=\"$SRCROOT/../../../../Art\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/15a_VisibilityBufferOIT\"\nMID=\"$SRCROOT/../../../Middleware_3\"\n# Src\n# Textures\nrsync -u -rv --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs \"$ART/Textures/dds/\" \"$DST/Textures/\"\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n# Meshes\nrsync -u -r \"$ART/Meshes/\" \"$DST/Meshes\"\n#Animation\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n\n# Stormtrooper\nmkdir -p \"$DST/Animation/stormtrooper/\"\nmkdir -p \"$DST/Meshes/stormtrooper/\"\nrsync -u -r \"$ART/Animation/stormtrooper\" \"$DST/Animation/\"\nrsync -u \"$ASSETS/Meshes/stormtrooper/riggedMesh.bin\" \"$DST/Meshes/stormtrooper/\"\nrsync -u \"$ASSETS/Textures/dds/Stormtrooper_D.tex\" \"$DST/Textures/\"\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nART=\"$SRCROOT/../../../../Art\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/15a_VisibilityBufferOIT\"\nMID=\"$SRCROOT/../../../Middleware_3\"\n\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\" \"TRUE\"\n\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 		64E7CB752BA315F7001228C4 /* Run Script */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -610,7 +606,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nART=\"$SRCROOT/../../../../Art\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/15a_VisibilityBufferOIT\"\nMID=\"$SRCROOT/../../../Middleware_3\"\n# Src\n# Textures\nrsync -u -rv --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs \"$ART/Textures/ktx/\" \"$DST/Textures/\"\nrsync -u -r \"$ASSETS/Textures/ktx/circlepad.tex\" \"$DST/Textures/\"\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n# Meshes\nrsync -u -r \"$ART/Meshes/\" \"$DST/Meshes\"\n# Stormtrooper\nmkdir -p \"$DST/Animation/stormtrooper/\"\nmkdir -p \"$DST/Meshes/stormtrooper/\"\nrsync -u -r \"$ART/Animation/stormtrooper\" \"$DST/Animation/\"\nrsync -u \"$ASSETS/Meshes/stormtrooper/riggedMesh.bin\" \"$DST/Meshes/stormtrooper/\"\nrsync -u \"$ASSETS/Textures/ktx/Stormtrooper_D.tex\" \"$DST/Textures/\"\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nART=\"$SRCROOT/../../../../Art\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/15a_VisibilityBufferOIT\"\nMID=\"$SRCROOT/../../../Middleware_3\"\n\n# Textures\nrsync -u -rv --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs \"$ART/Textures/ktx/\" \"$DST/Textures/\"\n\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n\n# Meshes\nrsync -u -r \"$ART/Meshes/\" \"$DST/Meshes\"\n\n# Stormtrooper\nmkdir -p \"$DST/Animation/stormtrooper/\"\nmkdir -p \"$DST/Meshes/stormtrooper/\"\nrsync -u -r \"$ART/Animation/stormtrooper\" \"$DST/Animation/\"\nrsync -u \"$ASSETS/Meshes/stormtrooper/riggedMesh.bin\" \"$DST/Meshes/stormtrooper/\"\nrsync -u \"$ASSETS/Textures/ktx/Stormtrooper_D.tex\" \"$DST/Textures/\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 		64E7CB762BA315F7001228C4 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;

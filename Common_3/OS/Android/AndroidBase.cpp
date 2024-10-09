@@ -615,9 +615,6 @@ int AndroidMain(void* param, IApp* app)
         return EXIT_FAILURE;
     }
 
-    fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_LOG, "");
-    fsSetPathForResourceDir(pSystemFileIO, RM_SYSTEM, RD_SYSTEM, "");
-
     initLog(app->GetName(), DEFAULT_LOG_LEVEL);
 
     snprintf(gOsInfo.osName, 256, "Android");
@@ -677,10 +674,16 @@ int AndroidMain(void* param, IApp* app)
 #endif
 
 #ifdef AUTOMATED_TESTING
-    int             frameCountArgs;
+    int frameCountArgs;
+
+#ifdef ENABLE_FORGE_RELOAD_SHADER
     extern uint32_t gReloadServerRequestRecompileAfter;
-    char            benchmarkOutput[1024] = { "\0" };
-    bool            benchmarkArgs =
+#else
+    uint32_t gReloadServerRequestRecompileAfter = 0;
+#endif
+
+    char benchmarkOutput[1024] = { "\0" };
+    bool benchmarkArgs =
         getBenchmarkArguments(android_app, pMainJavaEnv, frameCountArgs, gReloadServerRequestRecompileAfter, &benchmarkOutput[0]);
     if (benchmarkArgs)
     {
