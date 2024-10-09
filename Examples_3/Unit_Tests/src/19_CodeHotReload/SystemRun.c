@@ -55,12 +55,12 @@ static const char* GetErrorMessage(DWORD err)
 }
 #endif
 
-int systemRun(const char* command, const char** arguments, size_t argumentCount, const char* stdOutFile)
+int systemRun(const char* command, const char** arguments, size_t argumentCount, FileStream* pFs)
 {
     UNREF_PARAM(command);
     UNREF_PARAM(arguments);
     UNREF_PARAM(argumentCount);
-    UNREF_PARAM(stdOutFile);
+    UNREF_PARAM(pFs);
 #if defined(XBOX)
     ASSERT(false && "processRun is unsupported on Xbox");
     return -1;
@@ -77,18 +77,9 @@ int systemRun(const char* command, const char** arguments, size_t argumentCount,
     ASSERT(bisvalid(&commandLine) && biscstr(&commandLine));
 
     HANDLE stdOut = NULL;
-    if (stdOutFile)
+    if (pFs)
     {
-        SECURITY_ATTRIBUTES sa;
-        sa.nLength = sizeof(sa);
-        sa.lpSecurityDescriptor = NULL;
-        sa.bInheritHandle = TRUE;
-
-        size_t  pathLength = strlen(stdOutFile) + 1;
-        wchar_t buffer[4096];
-        ASSERT(pathLength <= 4096);
-        MultiByteToWideChar(CP_UTF8, 0, stdOutFile, (int)pathLength, buffer, (int)pathLength);
-        stdOut = CreateFileW(buffer, GENERIC_ALL, FILE_SHARE_WRITE | FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        stdOut = (HANDLE)fsGetSystemHandle(pFs);
     }
 
     STARTUPINFOA        startupInfo;
@@ -121,11 +112,6 @@ int systemRun(const char* command, const char** arguments, size_t argumentCount,
 
     CloseHandle(processInfo.hProcess);
     CloseHandle(processInfo.hThread);
-
-    if (stdOut)
-    {
-        CloseHandle(stdOut);
-    }
 
     bdestroy(&commandLine);
     return exitCode;
@@ -161,21 +147,18 @@ int systemRun(const char* command, const char** arguments, size_t argumentCount,
 
     if (pid == 0)
     {
-        // child
-        int fd = open(stdOutFile, O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
-        if (fd < 0)
+        if (pFs)
         {
-            LOGF(eWARNING, "Can't open stdout file: %s", stdOutFile);
-            exit(1);
+            // windows return a HANDLE which is 64bits unix use
+            // fd which is int so cast to ssize_t then int
+            int fd = (int)(ssize_t)fsGetSystemHandle(pFs);
+            if (dup2(fd, STDOUT_FILENO) < 0)
+            {
+                LOGF(eWARNING, "Can't redirect stdout to the file");
+                exit(1);
+            }
         }
 
-        if (dup2(fd, STDOUT_FILENO) < 0)
-        {
-            LOGF(eWARNING, "Can't redirect stdout to the file: %s", stdOutFile);
-            exit(1);
-        }
-
-        close(fd);
         execvp(argPtrs[0], (char**)&argPtrs[0]);
         exit(1);
     }

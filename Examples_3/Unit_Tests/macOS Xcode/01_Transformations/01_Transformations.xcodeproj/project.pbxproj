@@ -31,16 +31,6 @@
 		EC417DE42C94E4F000950982 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = EC417DDB2C94E39C00950982 /* LaunchScreen.storyboard */; };
 		EC417DE52C94E4F300950982 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EC417DD62C94E38600950982 /* Assets.xcassets */; };
 		EC417DE82C94E50200950982 /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = EC417DC82C94E1CE00950982 /* Info.plist */; };
-		EC66B83E2C9268B80004DC3B /* TestFullScreen.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B83A2C9268B80004DC3B /* TestFullScreen.lua */; };
-		EC66B83F2C9268B80004DC3B /* TestCenteredWindow.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B83B2C9268B80004DC3B /* TestCenteredWindow.lua */; };
-		EC66B8402C9268B80004DC3B /* TestNonCenteredWindow.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B83C2C9268B80004DC3B /* TestNonCenteredWindow.lua */; };
-		EC66B8412C9268B80004DC3B /* TestBorderless.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B83D2C9268B80004DC3B /* TestBorderless.lua */; };
-		EC66B8512C926A540004DC3B /* basic.vert.fsl in Resources */ = {isa = PBXBuildFile; fileRef = EC66B84B2C926A540004DC3B /* basic.vert.fsl */; };
-		EC66B8522C926A540004DC3B /* ShaderList.fsl in Resources */ = {isa = PBXBuildFile; fileRef = EC66B84C2C926A540004DC3B /* ShaderList.fsl */; };
-		EC66B8532C926A540004DC3B /* skybox.vert.fsl in Resources */ = {isa = PBXBuildFile; fileRef = EC66B84D2C926A540004DC3B /* skybox.vert.fsl */; };
-		EC66B8542C926A540004DC3B /* basic.frag.fsl in Resources */ = {isa = PBXBuildFile; fileRef = EC66B84E2C926A540004DC3B /* basic.frag.fsl */; };
-		EC66B8552C926A540004DC3B /* resources.h.fsl in Resources */ = {isa = PBXBuildFile; fileRef = EC66B84F2C926A540004DC3B /* resources.h.fsl */; };
-		EC66B8562C926A540004DC3B /* skybox.frag.fsl in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8502C926A540004DC3B /* skybox.frag.fsl */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -346,7 +336,7 @@
 				EA463C881EF81E8F005AC8C7 /* Frameworks */,
 				EA463C891EF81E8F005AC8C7 /* Resources */,
 				5C589FF324D066DF00D1D6F3 /* Run Script */,
-				09934170284E89DB00215997 /* ShellScript */,
+				09934170284E89DB00215997 /* Run Script */,
 			);
 			buildRules = (
 			);
@@ -434,18 +424,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EC66B8522C926A540004DC3B /* ShaderList.fsl in Resources */,
-				EC66B8552C926A540004DC3B /* resources.h.fsl in Resources */,
-				EC66B8532C926A540004DC3B /* skybox.vert.fsl in Resources */,
-				EC66B8562C926A540004DC3B /* skybox.frag.fsl in Resources */,
-				EC66B8412C9268B80004DC3B /* TestBorderless.lua in Resources */,
 				EC417DCE2C94E28E00950982 /* Assets.xcassets in Resources */,
 				EC417DCC2C94E27100950982 /* MainMenu.xib in Resources */,
-				EC66B8512C926A540004DC3B /* basic.vert.fsl in Resources */,
-				EC66B8542C926A540004DC3B /* basic.frag.fsl in Resources */,
-				EC66B83F2C9268B80004DC3B /* TestCenteredWindow.lua in Resources */,
-				EC66B8402C9268B80004DC3B /* TestNonCenteredWindow.lua in Resources */,
-				EC66B83E2C9268B80004DC3B /* TestFullScreen.lua in Resources */,
 				EC417DE82C94E50200950982 /* Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -453,7 +433,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		09934170284E89DB00215997 /* ShellScript */ = {
+		09934170284E89DB00215997 /* Run Script */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -463,6 +443,7 @@
 			);
 			inputPaths = (
 			);
+			name = "Run Script";
 			outputFileListPaths = (
 			);
 			outputPaths = (
@@ -508,7 +489,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\n\n# Textures\nrsync -u -rv --include '*/' --include 'Skybox_*.tex' --exclude '*' --prune-empty-dirs \"$ASSETS/Textures/dds/\" \"$DST/Textures\"\n# Noesis\nrsync -u -r --include '*.xaml' --exclude '*' \"$ASSETS/../Common_3/Application/UI/\" \"$DST/Noesis\"\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"01_Transformations\"\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n\n\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"01_Transformations\" \"TRUE\"\n # Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n\n\n";
 			showEnvVarsInLog = 0;
 		};
 		5C589FF424D06E0B00D1D6F3 /* ShellScript */ = {
@@ -526,7 +507,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\n# Textures\nrsync -u -rv --include '*/' --include 'Skybox_*.tex' --exclude '*' --prune-empty-dirs \"$ASSETS/Textures/ktx/\" \"$DST/Textures\"\nrsync -u \"$ASSETS/Textures/ktx/circlepad.tex\" \"$DST/Textures/\"\n# Noesis\nrsync -u -r --include '*.xaml' --exclude '*' \"$ASSETS/../Common_3/Application/UI/\" \"$DST/Noesis\"\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"01_Transformations\"\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\n# Textures\nrsync -u -rv --include '*/' --include 'Skybox_*.tex' --exclude '*' --prune-empty-dirs \"$ASSETS/Textures/ktx/\" \"$DST/Textures\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"01_Transformations\"\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

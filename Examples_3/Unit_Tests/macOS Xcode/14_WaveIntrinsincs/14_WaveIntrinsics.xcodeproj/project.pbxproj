@@ -33,16 +33,6 @@
 		D2E631E11F3472DF005BFBA7 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = D2E631DF1F3472DF005BFBA7 /* MainMenu.xib */; };
 		EC417DFD2C94EE8000950982 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EC417DFC2C94EE8000950982 /* Assets.xcassets */; };
 		EC417DFF2C94EE9300950982 /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = EC417DFE2C94EE9300950982 /* Info.plist */; };
-		EC66B8A82C935BD20004DC3B /* Shaders in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8A72C935BD20004DC3B /* Shaders */; };
-		EC66B8B52C935C320004DC3B /* Test_QuadReadAcross.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8AC2C935C320004DC3B /* Test_QuadReadAcross.lua */; };
-		EC66B8B62C935C320004DC3B /* Test_WaveGetLaneIndex.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8AD2C935C320004DC3B /* Test_WaveGetLaneIndex.lua */; };
-		EC66B8B72C935C320004DC3B /* Test_WaveIsFirstLane.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8AE2C935C320004DC3B /* Test_WaveIsFirstLane.lua */; };
-		EC66B8B82C935C320004DC3B /* Test_WavePrefixSum.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8AF2C935C320004DC3B /* Test_WavePrefixSum.lua */; };
-		EC66B8B92C935C320004DC3B /* Test_WaveActiveBallot.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8B02C935C320004DC3B /* Test_WaveActiveBallot.lua */; };
-		EC66B8BA2C935C320004DC3B /* Test_Normal.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8B12C935C320004DC3B /* Test_Normal.lua */; };
-		EC66B8BB2C935C320004DC3B /* Test_WaveActiveSum.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8B22C935C320004DC3B /* Test_WaveActiveSum.lua */; };
-		EC66B8BC2C935C320004DC3B /* Test_WaveReadLaneFirst.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8B32C935C320004DC3B /* Test_WaveReadLaneFirst.lua */; };
-		EC66B8BD2C935C320004DC3B /* Test_WaveGetMaxActiveIndex.lua in Resources */ = {isa = PBXBuildFile; fileRef = EC66B8B42C935C320004DC3B /* Test_WaveGetMaxActiveIndex.lua */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -426,18 +416,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EC66B8B72C935C320004DC3B /* Test_WaveIsFirstLane.lua in Resources */,
-				EC66B8B82C935C320004DC3B /* Test_WavePrefixSum.lua in Resources */,
-				EC66B8BC2C935C320004DC3B /* Test_WaveReadLaneFirst.lua in Resources */,
-				EC66B8BB2C935C320004DC3B /* Test_WaveActiveSum.lua in Resources */,
 				D2E631E11F3472DF005BFBA7 /* MainMenu.xib in Resources */,
-				EC66B8BD2C935C320004DC3B /* Test_WaveGetMaxActiveIndex.lua in Resources */,
-				EC66B8A82C935BD20004DC3B /* Shaders in Resources */,
-				EC66B8B92C935C320004DC3B /* Test_WaveActiveBallot.lua in Resources */,
-				EC66B8B52C935C320004DC3B /* Test_QuadReadAcross.lua in Resources */,
-				EC66B8B62C935C320004DC3B /* Test_WaveGetLaneIndex.lua in Resources */,
 				EC417DFD2C94EE8000950982 /* Assets.xcassets in Resources */,
-				EC66B8BA2C935C320004DC3B /* Test_Normal.lua in Resources */,
 				EC417DFF2C94EE9300950982 /* Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -498,7 +478,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\n# Src\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\n# Src\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\" \"TRUE\"\n # Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 		5C61B5A124D2E3F200EF5D20 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -515,7 +495,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\n# Src\nrsync -u \"$ASSETS/Textures/ktx/circlepad.tex\" \"$DST/Textures/\"\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

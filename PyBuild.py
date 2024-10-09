@@ -1,4 +1,4 @@
-﻿#!/usr/bin/python
+#!/usr/bin/python
 # Copyright (c) 2017-2024 The Forge Interactive Inc.
 #
 # This file is part of The-Forge
@@ -282,6 +282,11 @@ def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
 	outputImages = os.listdir(resultsUTDirectory) if os.path.exists(resultsUTDirectory) else []
 	referenceImageSet = set(refImgsList)
 	for outputImage in outputImages:
+		#skip other UT screenshots and other files
+		if outputImage.endswith(".png") == False:
+			continue
+		if outputImage.startswith(utName) == False:
+			continue
 		# Copy screenshot to artifacts directory
 		outputImagePath = os.path.join(resultsUTDirectory, outputImage)
 		shutil.copy(outputImagePath, shotImagesDir)
@@ -1488,7 +1493,7 @@ def CreateXcodeBuildCommand(skipMacos, skipIos, skipIosCodeSigning,path,scheme,c
 		"CODE_SIGNING_ALLOWED=\"NO\""])
 
 	if ubsan or asan or tsan:
-		command.append(f'CONFIGURATION_BUILD_DIR=BinSanitizers')
+		command.append(f'CONFIGURATION_BUILD_DIR=BinSanitizers/{configuration}')
 		command.append('ONLY_ACTIVE_ARCH=NO')
 
 	return command
@@ -1587,8 +1592,8 @@ def BuildXcodeProjects(args):
 	#macSourceFolders = FindFolderPathByName("Examples_3/","macOS Xcode", -1)
 	xcodeProjects = ["/../Custom-Middleware/Examples_3/Ephemeris/macOS Xcode/Ephemeris.xcodeproj",
 					"/../Custom-Middleware/Examples_3/Aura/macOS Xcode/Aura.xcodeproj",
-					"/Examples_3/Visibility_Buffer/macOS Xcode/Visibility_Buffer.xcodeproj",
-					"/Examples_3/Visibility_Buffer2/macOS Xcode/Visibility_Buffer2.xcodeproj",
+					"/Examples_3/Visibility_Buffer/macOS Xcode/Visibility_Buffer/Visibility_Buffer.xcodeproj",
+					"/Examples_3/Visibility_Buffer2/macOS Xcode/Visibility_Buffer2/Visibility_Buffer2.xcodeproj",
 					"/Examples_3/Unit_Tests/macOS Xcode/Unit_Tests.xcworkspace"]
 
 	if not sanitizer_pass:
@@ -1999,11 +2004,13 @@ def TestLinuxProjects(benchmarkFrames):
 					# get the directory where the project is stored, remove 'projectName.project' from the end
 					ubuntuProjectDirs.append(child.attrib["Path"][:-len(child.attrib["Name"] + ".project")])
 
+			workingDir = os.getcwd();
 			for projIndex, proj in enumerate(ubuntuProjects):
 				logCheckPassed = True
 				leaksDetected = False	
 				screenshotTestingPassed = True
 
+				exeFolder = os.path.join(os.getcwd(),ubuntuProjectDirs[projIndex],conf)
 				exePath = os.path.join(os.getcwd(),ubuntuProjectDirs[projIndex],conf,proj)
 				command = [exePath]
 
@@ -2014,8 +2021,11 @@ def TestLinuxProjects(benchmarkFrames):
 
 				if not ShouldRunStep(f'{proj}|{conf}'):
 					continue
+
+				os.chdir(exeFolder)
 				startTime = time.time() - 1.0 # Account for percision error
 				retCode = ExecuteTest(command, proj, False, "", True)
+				os.chdir(workingDir)
 
 				#strip ./ from path (excluding ../ for Custom-Middleware projects)
 				utPath = os.path.join(rootPath,ubuntuProjectDirs[projIndex],conf)

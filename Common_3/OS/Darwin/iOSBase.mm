@@ -464,7 +464,6 @@ char     benchmarkOutput[1024] = { "\0" };
             exit(1);
         }
 
-        fsSetPathForResourceDir(pSystemFileIO, RM_DEBUG, RD_LOG, "");
         initLog(pApp->GetName(), DEFAULT_LOG_LEVEL);
 
         NSString* strSysName = [[UIDevice currentDevice] systemName];
