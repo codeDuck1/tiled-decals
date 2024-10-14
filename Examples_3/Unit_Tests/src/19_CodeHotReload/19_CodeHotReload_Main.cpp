@@ -141,6 +141,8 @@ ECS_COMPONENT_DECLARE(PositionComponent);
 ECS_COMPONENT_DECLARE(SpriteComponent);
 ECS_COMPONENT_DECLARE(MoveComponent);
 
+const ResourceDirectory RD_PLUGIN = RD_MIDDLEWARE_0;
+
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
 
@@ -407,6 +409,9 @@ class CodeHotReload: public IApp
 public:
     bool Init()
     {
+        // Resource Directory's path needs to be empty
+        fsSetPathForResourceDir(pSystemFileIO, RD_PLUGIN, "");
+
         RendererDesc settings;
         memset(&settings, 0, sizeof(settings));
         initGPUConfiguration(settings.pExtendedSettings);
@@ -533,7 +538,7 @@ public:
         // whether we're distributing (should be in bundle)
         // or development (should be external to support hot reloading)
         char gamePluginPath[FS_MAX_PATH] = "./" GAME_PLUGIN_ADD_EXTENSION(GAME_PLUGIN_NAME);
-        if (!cr_plugin_open(gCrGamePlugin, gamePluginPath))
+        if (!cr_plugin_open(gCrGamePlugin, RD_PLUGIN, gamePluginPath))
         {
             ASSERT(false);
             return false;
@@ -877,7 +882,8 @@ public:
         }
 
         gGamePlugin.mGame->UpdateCamera(&gGamePlugin, deltaTime);
-        gGamePlugin.mAppData->cameraMovementDir = {};
+        // Needs explicit assignment otherwise when gdb is attached, it sets movement dir to {-nan, 0};
+        gGamePlugin.mAppData->cameraMovementDir = { 0, 0 };
         gGamePlugin.mAppData->cameraZoom = {};
 
         WorldBoundsComponent* bounds = ecs_singleton_get_mut(gECSWorld, WorldBoundsComponent);
