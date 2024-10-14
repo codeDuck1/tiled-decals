@@ -16,6 +16,18 @@
     <Filter Include="Common_3">
       <UniqueIdentifier>{3797735f-1809-4284-bc38-540af4192ba3}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Common_3\OS\Windows">
+      <UniqueIdentifier>{538d10fd-1a55-45e0-8dbd-e27f9ce2ce62}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\OS">
+      <UniqueIdentifier>{24bdff93-9f6e-405b-8154-cd00a8ba094b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Utilities\FileSystem">
+      <UniqueIdentifier>{c3fe82a7-e83a-4abf-967a-183348452fec}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Utilities">
+      <UniqueIdentifier>{d6891853-1171-46b8-bfd2-af1f2489c727}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\19_CodeHotReload">
       <UniqueIdentifier>{8d4687db-1d2c-4bfe-8170-739b9b0c5ab5}</UniqueIdentifier>
     </Filter>
@@ -47,6 +59,12 @@
   <ItemGroup>
     <ClCompile Include="..\..\..\Common_3\Game\ThirdParty\OpenSource\flecs\flecs.c">
       <Filter>Common_3\Game\ThirdParty\OpenSource\flecs</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\Common_3\OS\Windows\WindowsToolsFileSystem.cpp">
+      <Filter>Common_3\OS\Windows</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\Common_3\Utilities\FileSystem\ToolFileSystem.c">
+      <Filter>Common_3\Utilities\FileSystem</Filter>
     </ClCompile>
     <ClCompile Include="..\src\19_CodeHotReload\19_CodeHotReload_Main.cpp">
       <Filter>Examples_3\Unit_Tests\src\19_CodeHotReload</Filter>

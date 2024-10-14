@@ -181,6 +181,11 @@ extern "C"
 
     /// Get `path`'s parent path, excluding the end seperator.
     /// `output` buffer size required to be >= FS_MAX_PATH
+    /// outParentDir, outBaseName, outExt is NULL if not found.
+    FORGE_TOOL_API void fsSplitPath(const char* path, char* output, char** outParentDir, char** outBaseName, char** outExt);
+
+    /// Get `path`'s parent path, excluding the end seperator.
+    /// `output` buffer size required to be >= FS_MAX_PATH
     FORGE_TOOL_API void fsGetParentPath(const char* path, char* output);
 
     /// Get `path`'s file name, without extension or parent path.

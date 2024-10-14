@@ -17,6 +17,8 @@
 		64A4D5902C98AFF900B6B629 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2087DD221421A13006F372D /* Metal.framework */; };
 		64A4D5922C98B00300B6B629 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64A4D5912C98B00300B6B629 /* UIKit.framework */; };
 		64A4D5942C98B00B00B6B629 /* CoreVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64A4D5932C98B00B00B6B629 /* CoreVideo.framework */; };
+		64C20DF52CACAABE0050262E /* ToolFileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = 64C20DF42CACAABE0050262E /* ToolFileSystem.c */; };
+		64C20DF92CACAAF60050262E /* CocoaToolsFileSystem.mm in Sources */ = {isa = PBXBuildFile; fileRef = 64C20DF82CACAAF60050262E /* CocoaToolsFileSystem.mm */; };
 		650CCC7F2223CE11003533D9 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 650CCC7E2223CE11003533D9 /* MetalPerformanceShaders.framework */; };
 		7F6E00D32A93F81B00981E7B /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7F6E00D22A93F81B00981E7B /* QuartzCore.framework */; };
 		7F6E00D52A93F81F00981E7B /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7F6E00D42A93F81F00981E7B /* AppKit.framework */; };
@@ -116,6 +118,8 @@
 		5C55833721413EE30019960B /* The-Forge.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = "The-Forge.xcodeproj"; path = "../The-Forge/The-Forge.xcodeproj"; sourceTree = "<group>"; };
 		64A4D5912C98B00300B6B629 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS17.4.sdk/System/Library/Frameworks/UIKit.framework; sourceTree = DEVELOPER_DIR; };
 		64A4D5932C98B00B00B6B629 /* CoreVideo.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreVideo.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS17.4.sdk/System/Library/Frameworks/CoreVideo.framework; sourceTree = DEVELOPER_DIR; };
+		64C20DF42CACAABE0050262E /* ToolFileSystem.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = ToolFileSystem.c; path = ../../../../Common_3/Utilities/FileSystem/ToolFileSystem.c; sourceTree = "<group>"; };
+		64C20DF82CACAAF60050262E /* CocoaToolsFileSystem.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = CocoaToolsFileSystem.mm; path = ../../../../Common_3/OS/Darwin/CocoaToolsFileSystem.mm; sourceTree = "<group>"; };
 		650CCC7E2223CE11003533D9 /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = SDKROOT; };
 		7F6E005D2A93DA5800981E7B /* Debug_iOS.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Debug_iOS.xcconfig; path = ../../../../Examples_3/Build_Props/XCode/Debug_iOS.xcconfig; sourceTree = "<group>"; };
 		7F6E005E2A93DA5800981E7B /* Release_MacOS.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release_MacOS.xcconfig; path = ../../../../Examples_3/Build_Props/XCode/Release_MacOS.xcconfig; sourceTree = "<group>"; };
@@ -216,6 +220,47 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		64C20DF12CACA9A30050262E /* Common_3 */ = {
+			isa = PBXGroup;
+			children = (
+				64C20DF62CACAACE0050262E /* OS */,
+				64C20DF22CACAA900050262E /* Utilities */,
+			);
+			name = Common_3;
+			sourceTree = "<group>";
+		};
+		64C20DF22CACAA900050262E /* Utilities */ = {
+			isa = PBXGroup;
+			children = (
+				64C20DF32CACAA9F0050262E /* FileSystem */,
+			);
+			name = Utilities;
+			sourceTree = "<group>";
+		};
+		64C20DF32CACAA9F0050262E /* FileSystem */ = {
+			isa = PBXGroup;
+			children = (
+				64C20DF42CACAABE0050262E /* ToolFileSystem.c */,
+			);
+			name = FileSystem;
+			sourceTree = "<group>";
+		};
+		64C20DF62CACAACE0050262E /* OS */ = {
+			isa = PBXGroup;
+			children = (
+				64C20DF72CACAADC0050262E /* Darwin */,
+			);
+			name = OS;
+			sourceTree = "<group>";
+		};
+		64C20DF72CACAADC0050262E /* Darwin */ = {
+			isa = PBXGroup;
+			children = (
+				64C20DF82CACAAF60050262E /* CocoaToolsFileSystem.mm */,
+			);
+			name = Darwin;
+			sourceTree = "<group>";
+		};
 		7F6E000E2A93D9E400981E7B /* BuildConfigs */ = {
 			isa = PBXGroup;
 			children = (
@@ -263,6 +308,7 @@
 		EA463C821EF81E8F005AC8C7 = {
 			isa = PBXGroup;
 			children = (
+				64C20DF12CACA9A30050262E /* Common_3 */,
 				EC66B8ED2C936C180004DC3B /* Art */,
 				EC66B8E52C936B770004DC3B /* Examples_3 */,
 				7F6E000E2A93D9E400981E7B /* BuildConfigs */,
@@ -588,7 +634,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				64C20DF52CACAABE0050262E /* ToolFileSystem.c in Sources */,
 				EC2460672C94F51B0002AE10 /* macOSAppDelegate.m in Sources */,
+				64C20DF92CACAAF60050262E /* CocoaToolsFileSystem.mm in Sources */,
 				B22BBEB121C432DC0071950F /* 19_CodeHotReload_Main.cpp in Sources */,
 				B2DA9AB6274E942200617414 /* flecs.c in Sources */,
 			);
