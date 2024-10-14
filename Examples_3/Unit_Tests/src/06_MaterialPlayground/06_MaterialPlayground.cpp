@@ -916,6 +916,15 @@ public:
                                     cameraLocalPtr->lookAt(vec3(lx, ly, lz));
                                     return 0; // return amount of arguments
                                 });
+        gLuaManager.SetFunction("ResetCamera",
+                                [cameraLocalPtr](ILuaStateWrap* state) -> int
+                                {
+                                    UNREF_PARAM(state);
+                                    // Same as the default value.
+                                    cameraLocalPtr->moveTo(vec3(-0.21f, 12.2564745f, 59.3652649f));
+                                    cameraLocalPtr->lookAt(vec3(0, 0, 0));
+                                    return 0;
+                                });
         gLuaManager.SetFunction("LookAtWorldOrigin",
                                 [cameraLocalPtr](ILuaStateWrap* state) -> int
                                 {
