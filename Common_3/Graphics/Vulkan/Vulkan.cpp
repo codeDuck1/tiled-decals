@@ -8399,7 +8399,8 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         vrFoveatedRendering |= desc->pDepthStencil->mVRFoveatedRendering;
     }
 
-    SampleCount sampleCount = SAMPLE_COUNT_1;
+    SampleCount sampleCount =
+        hasDepth ? pDesc->mDepthStencil.pDepthStencil->mSampleCount : pDesc->mRenderTargets[0].pRenderTarget->mSampleCount;
 
     // Need pointer to pointer in order to reassign hash map when it is resized
     RenderPassNode**  pRenderPassMap = get_render_pass_map(pCmd->pRenderer->mUnlinkedRendererIndex);
