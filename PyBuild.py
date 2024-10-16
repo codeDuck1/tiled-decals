@@ -1,4 +1,4 @@
-#!/usr/bin/python
+﻿#!/usr/bin/python
 # Copyright (c) 2017-2024 The Forge Interactive Inc.
 #
 # This file is part of The-Forge
@@ -986,13 +986,14 @@ def MakeBrowserStackYaml(deviceTypeName, ext, testName, phoneListFile):
 					ind = line_lower.find(deviceTypeName)
 					doAdd = ind != -1
 
+					if doAdd:
+						phonesAdded = phonesAdded + 1
+						if phonesAdded > BROWSERSTACK_MAX_CONCURRENT_PHONES:
+							break
+
 				if doAdd:
 					if line_lower.find("platformname") != -1 or line_lower.find("devicename") != -1 or line_lower.find("platformversion") != -1:
 						bstackYaml = bstackYaml + line
-
-						phonesAdded = phonesAdded + 1
-						if phonesAdded >= BROWSERSTACK_MAX_CONCURRENT_PHONES:
-							break
 
 			f.close()
 
