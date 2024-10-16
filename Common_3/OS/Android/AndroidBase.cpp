@@ -111,6 +111,8 @@ OSInfo* getOsInfo() { return &gOsInfo; }
 extern "C"
 {
     JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeThermalEvent)(JNIEnv* env, jobject obj, jint status);
+    JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeLog)(JNIEnv* env, jobject obj, jint logLevel,
+                                                                                      jstring jMessage);
     JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeOnAlertClosed)(JNIEnv* env, jobject obj);
     JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, initializeJni)(JNIEnv* env, jobject obj);
 }
@@ -122,6 +124,14 @@ void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeThermalEvent)
 
     LOGF(eINFO, "Thermal status event: %s (%d)", getThermalStatusString(thermalStatus), thermalStatus);
     gThermalStatus = thermalStatus;
+}
+
+void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeLog)(JNIEnv* env, jobject obj, jint level, jstring jMessage)
+{
+    LogLevel    logLevel = (LogLevel)level;
+    const char* nativeMessage = env->GetStringUTFChars(jMessage, NULL);
+    LOGF(logLevel, "TheForgeJava: %s", nativeMessage);
+    env->ReleaseStringUTFChars(jMessage, nativeMessage);
 }
 
 void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeOnAlertClosed)(JNIEnv* env, jobject obj)
