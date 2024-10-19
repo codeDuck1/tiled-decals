@@ -80,6 +80,7 @@ VULKAN_SDK = Path('Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK')
 FSL_ROOT = Path('Common_3/Tools/ForgeShadingLanguage')
 SERVER_ROOT = Path('Common_3/Tools/ReloadServer')
 MAX_IDLE_TIME = 10
+DEFAULT_RELOADSERVER_PORT = 6543
 
 
 class ProcessResult(object):
@@ -297,7 +298,14 @@ class Platform(Enum):
             return Path(f'//{ip}/SystemScratch')
         else:
             raise RuntimeError(f'Platform does not have output dir: `{self}`')
-
+    
+    def shader_dir(self, exe: Path) -> Path:
+        if self == Platform.MacOS or self == Platform.IOS:
+            return exe / "CompiledShaders"
+        elif self == Platform.Android:
+            return exe.parents[4] / 'assets' / 'CompiledShaders'
+        else:
+            return exe.parent / 'CompiledShaders'
 
 class Project(Enum):
     Aura = 'Aura'
@@ -1136,6 +1144,7 @@ class TestReloadServer(TestExample):
         self,
         platform: Platform,
         exe: Path,
+        port: int,
         print_logs: bool = True,
         is_sanitizer: bool = False,
         device: Optional[Device] = None,
@@ -1149,6 +1158,7 @@ class TestReloadServer(TestExample):
             is_sanitizer=is_sanitizer,
             device=device,
         )
+        self.port = port 
         self.args = f'{self.args} --request-recompile-after {request_recompile_after}'
 
     def name(self) -> str:
@@ -1161,14 +1171,27 @@ class TestReloadServer(TestExample):
         # Lua test scripts interfere with ReloadServer tests.
         # The easiest way to disable lua scripts without additional
         # is to overwrite them before running the test.
-        script_dir = self.exe if self.platform == Platform.MacOS else self.exe.parent
-        for path in files_with_ext('lua', in_dir=script_dir):
+        exe_dir = self.exe if self.platform == Platform.MacOS else self.exe.parent
+        for path in files_with_ext('lua', in_dir=exe_dir):
             with open(path, 'w') as f:
                 f.flush()
+
+        reloadServerPort = DEFAULT_RELOADSERVER_PORT
+        reloadServerTxt = self.platform.shader_dir(self.exe) / "reload-server.txt"
+        try:
+            with open(reloadServerTxt, 'r+') as f:
+                lines = f.readlines()
+                lines[1] = f'{self.port}\n'
+                f.seek(0)
+                f.writelines(lines)
+            reloadServerPort = self.port
+        except Exception as e:
+            print(f'Failed to rewrite {reloadServerTxt}, using default port: {DEFAULT_RELOADSERVER_PORT}, error: {e}')
+
         time.sleep(2.0)
-        execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py'), '--kill'], capture=False)
+        execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py'), '--kill', '--port', f'{reloadServerPort}'], capture=False)
         time.sleep(2.0)
-        child = execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py')], wait=False, capture=False)
+        child = execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py'), '--port', f'{reloadServerPort}'], wait=False, capture=False)
         try:
             super().run()
         finally:
@@ -2084,6 +2107,7 @@ def test_all(
     test_asset_pipeline: bool = True,
     test_examples: bool = True,
     test_reload_server: bool = True,
+    port: int = DEFAULT_RELOADSERVER_PORT,
     print_logs: bool = True,
     print_benches: bool = True,
     device_id: str = '',
@@ -2146,6 +2170,7 @@ def test_all(
         tests.append(TestReloadServer(
             platform,
             exes[0],
+            port=port,
             device=device,
             request_recompile_after=request_recompile_after,
         ))
@@ -2218,6 +2243,12 @@ def parse_args() -> argparse.Namespace:
         '--reload-server',
         action='store_true',
         help='Test ReloadServer for selected projects'
+    )
+    parser.add_argument(
+        '--port',
+        type=int,
+        default=DEFAULT_RELOADSERVER_PORT,
+        help='ReloadServer port used during Test ReloadServer'
     )
     parser.add_argument(
         '--quiet',
@@ -2302,6 +2333,7 @@ def main() -> int:
             test_asset_pipeline=args.asset_pipeline and i == 0,
             test_examples=args.examples,
             test_reload_server=args.reload_server,
+            port=args.port,
             print_logs=not args.quiet,
             print_benches=not args.quiet,
             device_id=args.device_id,
