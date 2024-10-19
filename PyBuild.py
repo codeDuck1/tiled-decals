@@ -148,7 +148,7 @@ def GetScreenshotPaths(basePath, utPath, config, iOSPath):
 
 	return resultsUTDirectory, referenceUTDirectory, platformName, utName
 
-def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
+def TestScreenshots(basePath, utPath, conf, isIOS, phoneName="") -> bool:
 	print()
 	print("-------------------------------------")
 	print("-------Screenshot test results-------")
@@ -197,8 +197,8 @@ def TestScreenshots(basePath, utPath, conf, isIOS) -> bool:
 	print(f'Screenshot dirs - results: `{resultsUTDirectory}` reference: `{referenceUTDirectory}`')
 	#add a directory to collect all images failed and diffs.
 	resultsImagesDir = os.path.join(basePath, "Results")
-	failedImagesDir   = os.path.join(resultsImagesDir, "Diffs", platformName)
-	shotImagesDir    = os.path.join(resultsImagesDir, "Screenshots", platformName, utName)
+	failedImagesDir   = os.path.join(resultsImagesDir, "Diffs", platformName, phoneName)
+	shotImagesDir    = os.path.join(resultsImagesDir, "Screenshots", platformName, utName, phoneName)
 	if not os.path.exists(failedImagesDir):
 		os.makedirs(failedImagesDir)
 	if not os.path.exists(shotImagesDir):
@@ -985,7 +985,6 @@ def MakeBrowserStackYaml(deviceTypeName, ext, testName, phoneListFile):
 				if cnt >= 3 and line[2] == '-':
 					ind = line_lower.find(deviceTypeName)
 					doAdd = ind != -1
-
 					if doAdd:
 						phonesAdded = phonesAdded + 1
 						if phonesAdded > BROWSERSTACK_MAX_CONCURRENT_PHONES:
@@ -1007,6 +1006,23 @@ def MakeBrowserStackYaml(deviceTypeName, ext, testName, phoneListFile):
 	)
 
 	return bstackYaml, phonesAdded
+
+def GetGPUNameFromLog(logStr):
+	for line in logStr.splitlines():
+		substr = "Name of selected gpu: "
+		strInd = line.find(substr)
+		if strInd != -1:
+			gpuStrStart = strInd + len(substr)
+			return line[gpuStrStart:]
+	return "<gpu name not found>"
+
+def GetAppUnsupportedFromLog(logStr):
+	for line in logStr.splitlines():
+		if "Application unsupported" in line:
+			return True
+		if "does not work on this device" in line:
+			return True
+	return False
 
 def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, config, memleakFile, logFile, phoneListFile):
 	bstackYaml, phoneCount = MakeBrowserStackYaml("ios", "ipa", projName, phoneListFile)
@@ -1055,6 +1071,7 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 	error = False
 	errLeak = False
 	sucShotCnt = 0
+	numUnsupported = 0
 
 	print("")
 	print("Showing results for tests in: " + os.getcwd())
@@ -1081,6 +1098,11 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 		print(f'--- {phoneName} ---')
 		logStr = tryReadLog("files/" + logFile)
 		print(logStr)
+		gpuName = "<gpu unknown>"
+		isUnsupported = False
+		if logStr:
+			gpuName = GetGPUNameFromLog(logStr)
+			isUnsupported = GetAppUnsupportedFromLog(logStr)
 		leaksDetected = FindMemoryLeaks("files/" + memleakFile)
 		if leaksDetected:
 			errLeak = True
@@ -1090,19 +1112,22 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 		utPath = utPath.strip("/") if utPath.startswith("/") else utPath
 		utPath = utPath.replace("/", os.sep)
 		utPath = utPath + "/files"
-		screenshotTestingPassed = TestScreenshots(basePath, utPath, config, True)
+		screenshotTestingPassed = TestScreenshots(basePath, utPath, config, True, phoneName)
 
 		if screenshotTestingPassed:
 			sucShotCnt = sucShotCnt + 1
 
-		if (leaksDetected == True or screenshotTestingPassed == False):
+		if (leaksDetected == True or screenshotTestingPassed == False or isUnsupported):
 			reason = ""
+			if isUnsupported:
+				reason += "App Unsupported"
+				numUnsupported += 1
 			if leaksDetected == True:
-				reason += "Memory Leaks"
+				reason += ", Memory Leaks"
 			if screenshotTestingPassed == False:
 				reason += ", Screenshot testing failed"
 
-			failedTests.append({'name': "[browserstack] " + phoneName, 'gpu': "<gpu unknown>", 'reason': reason, 'time': elapsedTime / len(dirs)})
+			failedTests.append({'name': "[browserstack] " + phoneName, 'gpu': gpuName, 'reason': reason, 'time': elapsedTime / len(dirs)})
 
 		print()
 		print('==============================================')
@@ -1112,7 +1137,7 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 
 	print('**********************************************')
 	print()
-	return ((-1 if error else 0), errLeak, sucShotCnt == len(dirs))
+	return ((-1 if error else 0), errLeak, sucShotCnt == len(dirs), numUnsupported)
 
 def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId, benchmarkFrames, sanitizer_pass):
 	errorOccured = False
@@ -1225,13 +1250,15 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 			bundleID = GetBundleIDFromIOSApp(filename + ".app")
 
 			if browserstackTesting:
-				retCode, leaksDetected, screenshotTestingPassed = TestIOSBrowserstack(bStackIosPythonPath, currDir, rootPath, filename, config, memleakFile, logFile, phoneListFile)
-
-				if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False):
+				retCode, leaksDetected, screenshotTestingPassed, numUnsupported = TestIOSBrowserstack(bStackIosPythonPath, currDir, rootPath, filename, config, memleakFile, logFile, phoneListFile)
+				if retCode == 0:
 					# Warn (but not fail build step) if screenshot testing fails
 					if not screenshotTestingPassed:
 						shouldWarn = True
-					errorOccured = leaksDetected
+					if leaksDetected:
+						errorOccured = True
+					if numUnsupported:
+						errorOccured = True
 
 				if retCode != RET_CODE_NORMAL:
 					errorOccured = True
@@ -3360,6 +3387,8 @@ class AndroidTester:
 
 		error = False
 		errLeak = False
+		numCrashed = 0
+		numUnsupported = 0
 		sucShotCnt = 0
 
 		print("")
@@ -3386,6 +3415,12 @@ class AndroidTester:
 			phoneName = phoneDirName.removeprefix("bs_res_").replace('_', ' ')
 			print(f'--- {phoneName} ---')
 
+			crashed = False
+			errFiles = GetFilesPathByExtension("./", "err", False, 1)
+			if len(errFiles) > 0:
+				crashed = True
+				numCrashed += 1
+
 			#get log file to extract actuall app name unrelated to apk name.
 			logFiles = GetFilesPathByExtension("./files", "log", False, 1)
 			appName = self.UNIT_TEST_NAME
@@ -3394,8 +3429,17 @@ class AndroidTester:
 				#remove extension and get base name of path (everything to left of last // gets remoed)
 				appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))
 			logStr = tryReadLog(f'files/{appName}.log')
+
+			isUnsupported = False
+			gpuName = "<gpu unknown>"
 			if logStr:
+				gpuName = GetGPUNameFromLog(logStr)
+				print("gpu: " + gpuName)
+				if GetAppUnsupportedFromLog(logStr):
+					isUnsupported = True
+					numUnsupported += 1
 				print(logStr)
+
 			memleakFiles = GetFilesPathByExtension("./files", "memleaks", False, 1)
 			leaksDetected = False
 			if len(memleakFiles) > 0:
@@ -3404,19 +3448,23 @@ class AndroidTester:
 					errLeak = True
 
 			utPath = os.path.join(absDir, "files")
-			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False)
+			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False, phoneName)
 
 			if screenshotTestingPassed:
 				sucShotCnt = sucShotCnt + 1
 
-			if (leaksDetected == True or screenshotTestingPassed == False):
+			if (leaksDetected == True or screenshotTestingPassed == False or isUnsupported or crashed):
 				reason = ""
 				if leaksDetected == True:
 					reason += "Memory Leaks"
 				if screenshotTestingPassed == False:
 					reason += ", Screenshot testing failed"
+				if isUnsupported:
+					reason += ", Application unsupported"
+				if crashed:
+					reason += ", Application crashed"
 
-				failedTests.append({'name': "[browserstack] " + phoneName, 'gpu': "<gpu unknown>", 'reason': reason, 'time': elapsedTime / len(dirs)})
+				failedTests.append({'name': "[browserstack] " + phoneName, 'gpu': gpuName, 'reason': reason, 'time': elapsedTime / len(dirs)})
 
 			print()
 			print('==============================================')
@@ -3426,7 +3474,7 @@ class AndroidTester:
 
 		print('**********************************************')
 		print()
-		return ((-1 if error else 0), errLeak, sucShotCnt == len(dirs))
+		return ((-1 if error else 0), errLeak, sucShotCnt == len(dirs), numUnsupported, numCrashed)
 
 def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 	errorOccured = False
@@ -3490,13 +3538,18 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 		if browserstackTesting:
 			# Output will be stored in <apk folder>\browserstack_results\
 			try:
-				retCode, leaksDetected, screenshotTestingPassed = AndroidTester(filenameNoExt).RunBrowserStackTest(bStackAndroidPythonPath, basePath, "Release" if "Release" in proj else "Debug", phoneListFile)
+				retCode, leaksDetected, screenshotTestingPassed, numUnsupported, numCrashed = AndroidTester(filenameNoExt).RunBrowserStackTest(bStackAndroidPythonPath, basePath, "Release" if "Release" in proj else "Debug", phoneListFile)
 
-				if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False):
+				if retCode == 0:
 					# Warn (but not fail build step) if screenshot testing fails
 					if not screenshotTestingPassed:
 						shouldWarn = True
-					errorOccured = leaksDetected
+					if leaksDetected:
+						errorOccured = True
+					if numUnsupported:
+						errorOccured = True
+					if numCrashed:
+						errorOccured = True
 
 				if retCode != RET_CODE_NORMAL:
 					errorOccured = True
