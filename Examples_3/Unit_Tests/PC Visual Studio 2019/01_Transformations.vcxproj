@@ -26,6 +26,8 @@
     <None Include="..\..\..\Art\Scripts\TestCenteredWindow.lua" />
     <None Include="..\..\..\Art\Scripts\TestFullScreen.lua" />
     <None Include="..\..\..\Art\Scripts\TestNonCenteredWindow.lua" />
+    <None Include="..\..\..\Art\Scripts\TestReloadShader.lua" />
+    <None Include="..\..\..\Art\Scripts\TestReloadShaderCapture.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{5938554B-1112-4A6D-9CA0-EDEA01CB7F3F}</ProjectGuid>

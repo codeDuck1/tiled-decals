@@ -308,7 +308,7 @@ void setupPlatformUI()
     UIComponentDesc desc = {};
     desc.mStartPosition = vec2(pApp->mSettings.mWidth * 0.6f, pApp->mSettings.mHeight * 0.90f);
     uiAddComponent("Reload Control", &desc, &pReloadShaderComponent);
-    platformReloadClientAddReloadShadersWidgets(pReloadShaderComponent);
+    platformSetupReloadClientUI(pReloadShaderComponent);
 #endif
 
     // MICROPROFILER UI
@@ -514,12 +514,6 @@ char     benchmarkOutput[1024] = { "\0" };
                 if (i + 1 < pApp->argc && isdigit(*(pApp->argv[i + 1])))
                     targetFrameCount = min(max(atoi(pApp->argv[i + 1]), 32), 512);
             }
-            else if (strcmp(pApp->argv[i], "--request-recompile-after") == 0)
-            {
-                extern uint32_t gReloadServerRequestRecompileAfter;
-                if (i + 1 < pApp->argc && isdigit(*pApp->argv[i + 1]))
-                    gReloadServerRequestRecompileAfter = atoi(pApp->argv[i + 1]);
-            }
             else if (strcmp(pApp->argv[i], "--no-auto-exit") == 0)
             {
                 targetFrameCount = UINT32_MAX;
@@ -673,17 +667,15 @@ char     benchmarkOutput[1024] = { "\0" };
     }
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
-    if (platformReloadClientShouldQuit())
-    {
-        [self shutdown];
-        exit(0);
-    }
+    platformUpdateReloadClient();
 #endif
 
 #ifdef AUTOMATED_TESTING
     extern bool gAutomatedTestingScriptsFinished;
     // wait for the automated testing if it hasn't managed to finish in time
-    if (gAutomatedTestingScriptsFinished && frameCounter >= targetFrameCount)
+    extern bool gCaptureFlag;
+    // wait for taking captures & the automated testing if it hasn't managed to finish in time
+    if (!gCaptureFlag && gAutomatedTestingScriptsFinished && frameCounter >= targetFrameCount)
     {
         [self shutdown];
         exit(0);

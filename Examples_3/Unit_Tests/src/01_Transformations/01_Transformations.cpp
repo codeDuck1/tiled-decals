@@ -177,6 +177,8 @@ void reloadRequest(void*)
 
 const char* gWindowTestScripts[] = { "TestFullScreen.lua", "TestCenteredWindow.lua", "TestNonCenteredWindow.lua", "TestBorderless.lua" };
 
+const char* gReloadServerTestScripts[] = { "TestReloadShader.lua", "TestReloadShaderCapture.lua" };
+
 static void add_attribute(VertexLayout* layout, ShaderSemantic semantic, TinyImageFormat format, uint32_t offset)
 {
     uint32_t n_attr = layout->mAttribCount++;
@@ -544,9 +546,13 @@ public:
 
         const uint32_t numScripts = TF_ARRAY_COUNT(gWindowTestScripts);
         LuaScriptDesc  scriptDescs[numScripts] = {};
-        for (uint32_t i = 0; i < numScripts; ++i)
-            scriptDescs[i].pScriptFileName = gWindowTestScripts[i];
-        DEFINE_LUA_SCRIPTS(scriptDescs, numScripts);
+        uint32_t       numScriptsFinal = numScripts;
+        // For reload server test, use reload server test scripts
+        if (!mSettings.mBenchmarking)
+            numScriptsFinal = TF_ARRAY_COUNT(gReloadServerTestScripts);
+        for (uint32_t i = 0; i < numScriptsFinal; ++i)
+            scriptDescs[i].pScriptFileName = mSettings.mBenchmarking ? gWindowTestScripts[i] : gReloadServerTestScripts[i];
+        DEFINE_LUA_SCRIPTS(scriptDescs, numScriptsFinal);
 
         waitForAllResourceLoads();
 
