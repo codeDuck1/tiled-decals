@@ -34,7 +34,7 @@ import argparse #Used for argument parsing
 import traceback
 import signal #used for handling ctrl+c keyboard interrupt
 import xml.etree.ElementTree as ET  #used for parsing XML ubuntu project file
-from distutils.dir_util import copy_tree #used for copying directories
+import shutil #used for deleting directories
 import re # Used for retrieving console IP
 import json
 import base64
@@ -43,6 +43,12 @@ import zipfile
 import traceback  # Used to capture callstacks and detect nested calls to ShouldRunStep()
 import glob
 import re
+
+#create global variable for interrupt handler
+setDefines = False
+setMemTracker = False
+sanitizers_cleanup = False
+arguments = None
 
 successfulBuilds = [] #holds all successfull builds
 failedBuilds = [] #holds all failed builds
@@ -108,16 +114,17 @@ config_file_args = [
 	('profiler', 'ENABLE_PROFILER'),
 ]
 
-def GetScreenshotPaths(basePath, utPath, config, iOSPath):
+def GetScreenshotPaths(basePath, utPath, config, device):
 	#get the full path to the results UT directory
 	resultsUTDirectory = os.path.join(basePath, utPath, 'Screenshots')
 
 	platformName = ""
 
 	systemOS = platform.system()
-	if systemOS == "Darwin":
+
+	if systemOS.lower() == "darwin":
 		print(f'GetScreenshotPaths(Darwin): os.uname().machine = {os.uname().machine}')
-		if iOSPath == True:
+		if device == "ios":
 			platformName = "iOS"
 		elif os.uname().machine == "arm64":
 			platformName = "MacOS_arm64"
@@ -125,18 +132,18 @@ def GetScreenshotPaths(basePath, utPath, config, iOSPath):
 			platformName = "MacOS"
 	elif systemOS.lower() == "linux" or systemOS.lower() == "linux2":
 		platformName = "Linux"
-	elif systemOS == "Windows":
-		if arguments.orbis == True:
+	elif systemOS.lower() == "windows":
+		if device == "orbis":
 			platformName = "Orbis"
-		elif arguments.prospero == True:
+		elif device == "prospero":
 			platformName = "Prospero"
-		elif arguments.xbox == True:
+		elif device == "xbox":
 			platformName = "Xbox"
-		elif arguments.switchNX == True:
+		elif device == "switch":
 			platformName = "Switch"
-		elif arguments.android == True:
+		elif device == "android":
 			platformName = "Android"
-		elif arguments.quest == True:
+		elif device == "quest":
 			platformName = "Quest"
 		else:
 			platformName = "Windows"
@@ -148,7 +155,7 @@ def GetScreenshotPaths(basePath, utPath, config, iOSPath):
 
 	return resultsUTDirectory, referenceUTDirectory, platformName, utName
 
-def TestScreenshots(basePath, utPath, conf, isIOS, phoneName="") -> bool:
+def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignoreCmp = "", phoneName="") -> bool:
 	print()
 	print("-------------------------------------")
 	print("-------Screenshot test results-------")
@@ -175,25 +182,24 @@ def TestScreenshots(basePath, utPath, conf, isIOS, phoneName="") -> bool:
 	# TODO: Remove special cases once fixed - see issue #753 for details
 	systemOS = platform.system().lower()
 	print(f'Unit test name: {utName.lower()}, systemOS: {systemOS}')
-	if arguments.switchNX == True:
+	if device == "switch":
 		psnrThreshold = 40.0  # Switch has a few random pixels
-	if arguments.browserstack == True:
+	if device == "browserstack":
 		psnrThreshold = 35.0  # The remote phones are quite variable in quality of device
-	if utName.lower() == "06_materialplayground" and arguments.xbox == True:
+	if utName.lower() == "06_materialplayground" and device == "xbox":
 		psnrThreshold = 20.0
-	if utName.lower() == "15a_visibilitybufferoit" and (arguments.macos or systemOS == "linux" or systemOS == "linux2" or systemOS == "windows"):
+	if utName.lower() == "15a_visibilitybufferoit" and (device == "macos" or systemOS == "linux" or systemOS == "linux2" or systemOS == "windows"):
 		psnrThreshold = 20.0
 	if utName.lower() == "10_screenspacereflections":
 		psnrThreshold = 25.0  # SSR is often nondeterministic
-	if utName.lower() == "21_animations" and arguments.ios == True:
+	if utName.lower() == "21_animations" and device == "ios":
 		psnrThreshold = 55.0  # A couple aliasing pixels on the joint "spheres"
-	if utName.lower() == '09_lightshadowplayground' and ( arguments.macos or arguments.ios ):
+	if utName.lower() == '09_lightshadowplayground' and ( device == "macos" or device == "ios" ):
 		psnrThreshold = 60.0
-
 
 	systemOS = platform.system()
 
-	resultsUTDirectory, referenceUTDirectory, platformName, utName = GetScreenshotPaths(basePath, utPath, conf, isIOS)
+	resultsUTDirectory, referenceUTDirectory, platformName, utName = GetScreenshotPaths(basePath, utPath, conf, device)
 	print(f'Screenshot dirs - results: `{resultsUTDirectory}` reference: `{referenceUTDirectory}`')
 	#add a directory to collect all images failed and diffs.
 	resultsImagesDir = os.path.join(basePath, "Results")
@@ -208,6 +214,9 @@ def TestScreenshots(basePath, utPath, conf, isIOS, phoneName="") -> bool:
 	#find images with same name. if not found return false
 	refImgsList = os.listdir(referenceUTDirectory) if os.path.exists(referenceUTDirectory) else []
 	for img in refImgsList:
+		# skip reference with ignore keywords if using ignore
+		if useIgnoreCmp and ignoreCmp in img:
+			continue
 		print("Testing image: ", img)
 		refImagePath = os.path.join(referenceUTDirectory, img)
 		outputImagePath = os.path.join(resultsUTDirectory, img)
@@ -292,7 +301,7 @@ def TestScreenshots(basePath, utPath, conf, isIOS, phoneName="") -> bool:
 		shutil.copy(outputImagePath, shotImagesDir)
 		# Check if an image is not part of the reference set.
 		if outputImage not in referenceImageSet and outputImage.lower().endswith(".png"):
-			if arguments.browserstack == True:
+			if device == "browserstack":
 				print("WARNING:", outputImage, "not in reference set, this phone is more capable than our primary test phone.")
 			else:
 				print("FAILED:", outputImage, "not in reference set. Add it to JenkinsReferenceImages.")
@@ -1112,7 +1121,7 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 		utPath = utPath.strip("/") if utPath.startswith("/") else utPath
 		utPath = utPath.replace("/", os.sep)
 		utPath = utPath + "/files"
-		screenshotTestingPassed = TestScreenshots(basePath, utPath, config, True, phoneName)
+		screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "ios", True, "ReloadShader", phoneName)
 
 		if screenshotTestingPassed:
 			sucShotCnt = sucShotCnt + 1
@@ -1238,7 +1247,8 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 		os.chdir(rootPath)
 		command = []
 		retCode = -1
-		is_iOS = "_iOS" in filename
+		is_iOS = True if "_iOS" in filename else False
+		xcode_device = "ios" if "_iOS" in filename else "macos"
 		# get the memory leak file path
 		memleakFile = GetMemLeakFile(filename.split("_iOS")[0])
 		logFile = GetLogFile(filename.split("_iOS")[0])
@@ -1452,7 +1462,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 
 		#Test screenshots
 		if not sanitizer_pass and not browserstackTesting:
-			screenshotTestingPassed = TestScreenshots(currDir, utPath, config, is_iOS)
+			screenshotTestingPassed = TestScreenshots(currDir, utPath, config, xcode_device, True, "ReloadShader")
 
 		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
 			reason = ""
@@ -2083,8 +2093,8 @@ def TestLinuxProjects(benchmarkFrames):
 				memleaksFilename = os.path.join(os.getcwd(),proj,conf,GetMemLeakFile(proj))
 				leaksDetected = FindMemoryLeaks(memleaksFilename)
 
-				#Test screenshot
-				screenshotTestingPassed = TestScreenshots(currDir, utPath, conf, False)
+				#Test screenshots
+				screenshotTestingPassed = TestScreenshots(currDir, utPath, conf, "linux", True, "ReloadShader")
 
 				if not errorOccured and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
 					reason = ""
@@ -2290,7 +2300,7 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		config = "Release" if "Release" in proj else "Debug"
 
 		# Test screenshots
-		if returnCode != RET_CODE_CRITICAL_ERROR and not TestScreenshots(basePath, utPath, config, False):
+		if returnCode != RET_CODE_CRITICAL_ERROR and not TestScreenshots(basePath, utPath, config, "windows", True, "ReloadShader"):
 			returnCode = RET_CODE_CRITICAL_ERROR
 
 		if returnCode != RET_CODE_NORMAL:
@@ -2717,7 +2727,7 @@ def TestXboxProjects(benchmarkFrames):
 		# Without this, the tests will sometimes pass
 
 		#Test screenshots
-		screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False)
+		screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "xbox", True, "ReloadShader")
 
 		if testingComplete and (leaksDetected == True or screenshotTestingPassed == False):
 			reason = ""
@@ -2766,7 +2776,7 @@ def TestXboxProjects(benchmarkFrames):
 		try:
 			command = ["xcopy", crashdump_path, "C:\\dumptemp\\", "/s", "/e"]
 			subprocess.run(command, check=True)
-			copy_tree("C:\\dumptemp", "C:\\XboxOneCrashDumps")
+			shutil.copytree("C:\\dumptemp", "C:\\XboxOneCrashDumps")
 			shutil.rmtree("C:\\dumptemp")
 			shutil.rmtree(crashdump_path)
 			os.makedirs(crashdump_path)
@@ -2896,7 +2906,7 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 			utPath = outputDir
 			utPath = utPath.strip('./')
 			utPath = utPath.replace("/", os.sep)
-			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False)
+			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "switch", True, "ReloadShader")
 
 		if retCode == 0 and screenshotTestingPassed == False:
 			reason = ""
@@ -3052,7 +3062,7 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 
 		# Test screenshots
 		if not sanitizer_pass:
-			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False)
+			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "orbis", True, "ReloadShader")
 
 		leaksDetected = FindMemoryLeaks(memleakFile)
 		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
@@ -3130,7 +3140,7 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 				print(logStr)
 				logCheckPassed = checkLogStr(logStr, startTime, True)
 		if not sanitizer_pass:
-			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False)
+			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "prospero", True, "ReloadShader")
 
 		leaksDetected = FindMemoryLeaks(memleakFile)
 		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
@@ -3448,7 +3458,7 @@ class AndroidTester:
 					errLeak = True
 
 			utPath = os.path.join(absDir, "files")
-			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False, phoneName)
+			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "browserstack", True, "ReloadShader", phoneName)
 
 			if screenshotTestingPassed:
 				sucShotCnt = sucShotCnt + 1
@@ -3594,7 +3604,7 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 
 			config = "Release" if "Release" in proj else "Debug"
 
-			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, False)
+			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "android", True, "ReloadShader")
 
 			if retCode == 0:
 				#get log file to extract actuall app name unrelated to apk name.
@@ -4468,11 +4478,6 @@ def SanitizersSupported(arguments, darwin):
 
 	return True
 
-#create global variable for interrupt handler
-setDefines = False
-setMemTracker = False
-sanitizers_cleanup = False
-arguments = None
 
 def MainLogic():
 	global setDefines
@@ -4529,6 +4534,7 @@ def MainLogic():
 
 	#TODO: remove the test in parse_args
 	arguments = parser.parse_args()
+
 	systemOS = platform.system()
 
 	# filter out arguments

@@ -60,5 +60,11 @@
     <None Include="..\..\..\..\Art\Scripts\TestNonCenteredWindow.lua">
       <Filter>Art\Scripts</Filter>
     </None>
+    <None Include="..\..\..\..\Art\Scripts\TestReloadShader.lua">
+      <Filter>Art\Scripts</Filter>
+    </None>
+    <None Include="..\..\..\..\Art\Scripts\TestReloadShaderCapture.lua">
+      <Filter>Art\Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

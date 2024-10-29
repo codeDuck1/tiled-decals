@@ -184,8 +184,7 @@ void memoryStateWatcherCallback(MemoryAdvice_MemoryState state, void* userData)
     gMemoryState = tfState;
 }
 
-bool getBenchmarkArguments(android_app* pAndroidApp, JNIEnv* pJavaEnv, int& frameCount, uint32_t& requestRecompileAfter,
-                           char* benchmarkOutput)
+bool getBenchmarkArguments(android_app* pAndroidApp, JNIEnv* pJavaEnv, int& frameCount, char* benchmarkOutput)
 {
     if (!pAndroidApp || !pAndroidApp->activity || !pAndroidApp->activity->vm || !pJavaEnv)
         return false;
@@ -210,18 +209,6 @@ bool getBenchmarkArguments(android_app* pAndroidApp, JNIEnv* pJavaEnv, int& fram
         frameCount = (int)strtol(benchParamCstr, NULL, 10);
         // When done with it, or when you've made a copy
         pJavaEnv->ReleaseStringUTFChars(benchmarkParam, benchParamCstr);
-        argumentsPassed = true;
-    }
-
-    jstring recompileAfterParam = (jstring)pJavaEnv->CallObjectMethod(intent, gseid, pJavaEnv->NewStringUTF("--request-recompile-after"));
-    if (recompileAfterParam != 0x0)
-    {
-        // get c string for value of parameter
-        const char* benchParamCstr = pJavaEnv->GetStringUTFChars(recompileAfterParam, 0);
-        // convert to int.
-        requestRecompileAfter = (int)strtol(benchParamCstr, NULL, 10);
-        // When done with it, or when you've made a copy
-        pJavaEnv->ReleaseStringUTFChars(recompileAfterParam, benchParamCstr);
         argumentsPassed = true;
     }
 
@@ -457,7 +444,7 @@ void setupPlatformUI(int32_t width, int32_t height)
     UIComponentDesc = {};
     UIComponentDesc.mStartPosition = vec2(width * 0.6f, height * 0.90f);
     uiAddComponent("Reload Control", &UIComponentDesc, &pReloadShaderComponent);
-    platformReloadClientAddReloadShadersWidgets(pReloadShaderComponent);
+    platformSetupReloadClientUI(pReloadShaderComponent);
 #endif
 
     // MICROPROFILER UI
@@ -688,17 +675,9 @@ int AndroidMain(void* param, IApp* app)
 #endif
 
 #ifdef AUTOMATED_TESTING
-    int frameCountArgs;
-
-#ifdef ENABLE_FORGE_RELOAD_SHADER
-    extern uint32_t gReloadServerRequestRecompileAfter;
-#else
-    uint32_t gReloadServerRequestRecompileAfter = 0;
-#endif
-
+    int  frameCountArgs;
     char benchmarkOutput[1024] = { "\0" };
-    bool benchmarkArgs =
-        getBenchmarkArguments(android_app, pMainJavaEnv, frameCountArgs, gReloadServerRequestRecompileAfter, &benchmarkOutput[0]);
+    bool benchmarkArgs = getBenchmarkArguments(android_app, pMainJavaEnv, frameCountArgs, &benchmarkOutput[0]);
     if (benchmarkArgs)
     {
         pSettings->mBenchmarking = true;
@@ -933,11 +912,7 @@ int AndroidMain(void* param, IApp* app)
         }
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
-        if (platformReloadClientShouldQuit())
-        {
-            ANativeActivity_finish(android_app->activity);
-            pApp->mSettings.mQuit = true;
-        }
+        platformUpdateReloadClient();
 #endif
 
 #ifdef AUTOMATED_TESTING

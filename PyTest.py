@@ -66,6 +66,7 @@ from typing import List, Tuple, Optional, Union, Callable
 from os import PathLike
 from subprocess import Popen, CompletedProcess
 from xml.etree import ElementTree
+from PyBuild import TestScreenshots
 
 # NOTE: Globals go here and are SNAKE_CASE
 CWD = os.getcwd()
@@ -79,9 +80,8 @@ WINDOWS_KD = Path('C:\\Program Files (x86)\\Windows Kits\\10\\Debuggers\\x64\\kd
 VULKAN_SDK = Path('Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK')
 FSL_ROOT = Path('Common_3/Tools/ForgeShadingLanguage')
 SERVER_ROOT = Path('Common_3/Tools/ReloadServer')
+SHADER_ROOT = Path('Examples_3/Unit_Tests/src/01_Transformations/Shaders/FSL')
 MAX_IDLE_TIME = 10
-DEFAULT_RELOADSERVER_PORT = 6543
-
 
 class ProcessResult(object):
     def __init__(self, start_time: float, proc: CompletedProcess):
@@ -162,6 +162,8 @@ class Platform(Enum):
     Quest = 'Quest'
     SteamDeck = 'SteamDeck'
 
+    def __str__(self):
+        return self.name
     def is_pc(self) -> bool:
         return self == Platform.Win10 \
             or self == Platform.Linux \
@@ -271,7 +273,9 @@ class Platform(Enum):
             return 'SCARLETT'
         elif self == Platform.XboxOne:
             return 'XBOX'
-        elif self == Platform.Android or self == Platform.Quest or self == Platform.Linux:
+        elif self == Platform.Android: 
+            return 'ANDROID_VULKAN'
+        elif self == Platform.Quest or self == Platform.Linux:
             return 'VULKAN'
         elif self == Platform.MacOS:
             return 'MACOS'
@@ -298,14 +302,42 @@ class Platform(Enum):
             return Path(f'//{ip}/SystemScratch')
         else:
             raise RuntimeError(f'Platform does not have output dir: `{self}`')
-    
     def shader_dir(self, exe: Path) -> Path:
-        if self == Platform.MacOS or self == Platform.IOS:
-            return exe / "CompiledShaders"
+        if self == Platform.IOS:
+            return exe / 'CompiledShaders'
+        elif self == Platform.MacOS:
+            return exe / 'Contents' / 'Resources' / 'CompiledShaders'
         elif self == Platform.Android:
             return exe.parents[4] / 'assets' / 'CompiledShaders'
+        elif self == Platform.Switch:
+            return exe.parents[1] / 'Contents' / 'CompiledShaders'
         else:
             return exe.parent / 'CompiledShaders'
+
+    def device_name(self) -> str:
+        if self == Platform.Win10:
+            return 'windows'
+        elif self == Platform.PS4:
+            return 'orbis'
+        elif self == Platform.PS5:
+            return 'prospero'
+        elif self == Platform.Switch:
+            return 'switch'
+        elif self == Platform.XboxS or self == Platform.XboxOne:
+            return 'xbox'
+        elif self == Platform.Android:
+            return 'android' 
+        elif self == Platform.Quest:
+            return 'quest' 
+        elif self == Platform.Linux:
+            return 'linux'
+        elif self == Platform.MacOS:
+            return 'macos'
+        elif self == Platform.IOS:
+            return 'ios'
+        else:
+            raise RuntimeError(f'Invalid platform `{self}`') 
+
 
 class Project(Enum):
     Aura = 'Aura'
@@ -1144,22 +1176,18 @@ class TestReloadServer(TestExample):
         self,
         platform: Platform,
         exe: Path,
-        port: int,
         print_logs: bool = True,
         is_sanitizer: bool = False,
         device: Optional[Device] = None,
-        request_recompile_after: int = 100,
     ):
         super().__init__(
             platform,
             exe,
-            n_frames=-1,
+            n_frames=0,
             print_logs=print_logs,
             is_sanitizer=is_sanitizer,
             device=device,
         )
-        self.port = port 
-        self.args = f'{self.args} --request-recompile-after {request_recompile_after}'
 
     def name(self) -> str:
         return 'ReloadServer'
@@ -1168,35 +1196,39 @@ class TestReloadServer(TestExample):
         return None
 
     def run(self):
-        # Lua test scripts interfere with ReloadServer tests.
-        # The easiest way to disable lua scripts without additional
-        # is to overwrite them before running the test.
-        exe_dir = self.exe if self.platform == Platform.MacOS else self.exe.parent
-        for path in files_with_ext('lua', in_dir=exe_dir):
-            with open(path, 'w') as f:
-                f.flush()
-
-        reloadServerPort = DEFAULT_RELOADSERVER_PORT
-        reloadServerTxt = self.platform.shader_dir(self.exe) / "reload-server.txt"
-        try:
-            with open(reloadServerTxt, 'r+') as f:
-                lines = f.readlines()
-                lines[1] = f'{self.port}\n'
-                f.seek(0)
-                f.writelines(lines)
-            reloadServerPort = self.port
-        except Exception as e:
-            print(f'Failed to rewrite {reloadServerTxt}, using default port: {DEFAULT_RELOADSERVER_PORT}, error: {e}')
-
+        execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py'), '--kill'], capture=False)
         time.sleep(2.0)
-        execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py'), '--kill', '--port', f'{reloadServerPort}'], capture=False)
-        time.sleep(2.0)
-        child = execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py'), '--port', f'{reloadServerPort}'], wait=False, capture=False)
+        child = execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py')], wait=False, capture=False)
+        # modify the shader
+        shader_path = SHADER_ROOT / 'basic.frag.fsl'
+        updated_shader_path = SHADER_ROOT / 'basic_rs_test.frag.fsl'
+
+        original = shader_path.read_text()
+        modified = updated_shader_path.read_text()
+        shader_path.write_text(modified)
+
+        utPath = self.exe.parent
+        if self.platform == Platform.Switch:
+            utPath = utPath.parent / "Contents"
+        if self.platform == Platform.Android:
+            self.device.isRecording = False
         try:
             super().run()
         finally:
             child.send_signal(signal.SIGTERM)
             child.wait()
+            shader_path.write_text(original)
+            log = self.device.get_log_path(self.exe) if self.platform == Platform.IOS or self.platform == Platform.Android else (self.output_dir / self.exe.name).with_suffix('.log')
+            if log.exists():
+                log_content = log.read_text()
+                assert 'ReloadServer recompile success!' in log_content, 'Reload server fails to recompile'
+                updated_log = 'Updated shader ' + self.platform.shader_lang() + '/basic.frag'
+                assert updated_log in log_content , 'No updated shaders'
+                config = 'Release'
+                resPath = utPath.resolve() if self.platform != Platform.IOS else utPath.resolve() / 'Documents'
+                if self.platform == Platform.Android:
+                    resPath = utPath.resolve() / 'files'
+                assert TestScreenshots(os.getcwd(), str(resPath), config, self.platform.device_name()), "Screen shots test failed"
 
 
 class PC(Device):
@@ -1490,7 +1522,7 @@ class Xbox(Device):
     def run(self, exe: Path, args: str) -> ProcessResult:
         if not self.app:
             raise RuntimeError('Please install app on Xbox before running executable')
-
+        
         self.ensure_home_screen(MAX_IDLE_TIME, sleep=0.5)
         dump_count = self.dump_count()
 
@@ -1505,7 +1537,9 @@ class Xbox(Device):
                     self.dump_file = dump
                     break
             raise RuntimeError(f'Detected crash dump for Xbox at path `{self.dump_file}`')
-
+        
+        self.copy_screenshots_to_host_pc(exe.parent)
+        
         return r
 
     def kill(self, exe: Path):
@@ -1575,6 +1609,12 @@ class Xbox(Device):
         shutil.copytree(dump_path, dst)
         shutil.rmtree(dump_path)
         dump_path.mkdir(exist_ok=True, parents=True)
+
+    def copy_screenshots_to_host_pc(self, basePath: Path):
+        screenshots_path = '\\\\'+self.get_ip()+"\SystemScratch\Screenshots"
+        dst = basePath / "Screenshots"
+        command = ["xcopy", screenshots_path, dst, "/s", "/e", "/Y", "/i"]
+        subprocess.run(command, check=True)
 
     def ensure_home_screen(self, timeout: float, sleep: float = 0.5):
         ip = self.get_ip()
@@ -1673,20 +1713,27 @@ class Android(Device):
         self.pid = 0
         self.driver = None
         self.output = []
+        self.isRecording = True
 
     def delete_scripts(self):
         execute('adb shell rm')
 
     def run(self, exe: Path, args: str) -> ProcessResult:
         from appium import webdriver
+        from appium.options.common.base import AppiumOptions
         self.name = exe.stem
         self.package = f'com.forge.unittest.{self.name}'
+        # On android we don't support `--no-auto-exit` nor do we clamp benchmark frame count,
+        # so we can emulate `--no-auto-exit` with `-b 1000000000`
+        optionalIntentArguments = ''
+        if args != '':
+            optionalIntentArguments = f'-e {args}' if args != '--no-auto-exit' else '-e -b 1000000000'
 
         start = time.time()
         interrupted = False
         print(f'Installing and launching {self.name}...')
         try:
-            self.driver = webdriver.Remote('http://localhost:4723', {
+            caps = {
                 'platformName': 'Android',
                 'automationName': 'uiautomator2',
                 'deviceName': 'Android',
@@ -1696,13 +1743,15 @@ class Android(Device):
                 # Some unsupported UTs instantly close (visbuf) which makes appium think they never started
                 'appium:appWaitForLaunch': False,
                 'appium:clearDeviceLogsOnStart': True,
-                # On android we don't support `--no-auto-exit` nor do we clamp benchmark frame count,
-                # so we can emulate `--no-auto-exit` with `-b 1000000000`
-                'appium:optionalIntentArguments': f'-e {args}' if args != '--no-auto-exit' else '-e -b 1000000000',
+                'appium:optionalIntentArguments': optionalIntentArguments,
                 'language': 'en',
                 'locale': 'US'
-            })
-            self.driver.start_recording_screen()
+            }
+            ops = AppiumOptions()
+            ops.load_capabilities(caps)
+            self.driver = webdriver.Remote('http://localhost:4723', options=ops)
+            if self.isRecording == True:
+                self.driver.start_recording_screen()
 
             self.wait(self.wait_launch, 'to open', timeout=60, poll_freq=5)
             print(f'{self.package} PID = {self.pid}')
@@ -1724,11 +1773,15 @@ class Android(Device):
                     if not interrupted:
                         print('Grabbing memleaks/applog files...')
                         self.pull_folder(f'/sdcard/Android/data/{self.package}.release/files', out)
+                        logFilePath = self.get_log_path(exe)
+                        if logFilePath.exists():
+                            print(logFilePath.read_text())
                 finally:
                     if not interrupted:
-                        print('Stopping data captures...')
-                        video = self.driver.stop_recording_screen()
-                        (out / f'{self.name}.mp4').write_bytes(base64.b64decode(video))
+                        if self.isRecording == True:
+                            print('Stopping data captures...')
+                            video = self.driver.stop_recording_screen()
+                            (out / f'{self.name}.mp4').write_bytes(base64.b64decode(video))
 
                         print('Saving logcat...')
                         self.output.extend(self.driver.get_log('logcat'))
@@ -1810,14 +1863,19 @@ class Android(Device):
         # NOTE: We need a lambda here so that closures work correctly. It is done on purpose.
         w.until(lambda d: func(), f'Timed out after waiting {timeout} seconds for {self.package} {timeout_msg}')
 
+    @staticmethod
+    def get_log_path(exe: Path) -> Path:
+        filename = exe.stem
+        logFile = exe.parent / 'files' / f"{filename.replace('UT', '')}.log"
+        return logFile
 
 class IOS(Device):
     def __init__(self):
         self.device_id = None
 
     def run(self, exe: Path, args: str) -> ProcessResult:
-        import tempfile
         from appium import webdriver
+        from appium.options.common.base import AppiumOptions
 
         bundle_id = IOS.get_bundle_id(exe)
 
@@ -1830,46 +1888,62 @@ class IOS(Device):
             else:
                 msg = "\n".join(lines)
                 raise RuntimeError(f'Failed to find suitable iOS device from output: \n{msg}')
-        
-        driver = webdriver.Remote('http://localhost:4723', {
-            'automationName': 'XCUITest',
-            'platformName': 'iOS',
+            
+        caps = {
+			'automationName': 'XCUITest',
+			'platformName': 'iOS',
             "udid": self.device_id,
             "bundleId": bundle_id,
             'app': str(exe.absolute()),
             'processArguments': {'args': args.split(), 'env': {'METAL_DEVICE_WRAPPER_TYPE': '1'}},
-            "autoDismissAlerts": "true",
-        })
+            "autoAcceptAlerts": "true",
+		}
+        ops = AppiumOptions()
+        ops.load_capabilities(caps)
+        driver = None
+        try:
+            driver = webdriver.Remote('http://localhost:4723', options=ops)
+        except Exception as e:
+            print(f"iOS Appium test exception: {e}")
+        finally:
+            now = time.time()
+            end = now + MAX_IDLE_TIME
+            if driver != None:
+                while driver.query_app_state(bundle_id) >= 2 and time.time() < end:
+                    time.sleep(0.1)
+                if driver.query_app_state(bundle_id) >= 2:
+                    driver.quit()
+
+        # get the memory leak / log file path
+        filename = exe.stem.split("_iOS")[0] 
+        memleakFile = exe.parent / 'Documents' / f'{filename}.memleak'
+        logFile = self.get_log_path(exe)
         
-        now = time.time()
-        end = now + MAX_IDLE_TIME
-        while driver.query_app_state(bundle_id) >= 2 and time.time() < end:
-            time.sleep(0.1)
-        if driver.query_app_state(bundle_id) >= 2:
-            driver.quit()
+        if bundle_id != "":
+            libPath = Path('./Library')
+            if libPath.exists():
+                shutil.rmtree(libPath)
+            # Downloads log and prints it
+            logDownloadCommand = ["ios-deploy","--bundle_id",bundle_id,"--download=/Documents","--to",str(exe.parent)]
+            if self.device_id != "-1" and self.device_id != "":
+                logDownloadCommand.append("--id")
+                logDownloadCommand.append(self.device_id)
+            logDownloaded = subprocess.run(logDownloadCommand).returncode
+            if logDownloaded == 0:
+                logStr = logFile.read_text()
+                if logStr:
+                    print(logStr)
+            else:
+                print("[Error] Log file could not be downloaded for:" + bundle_id)
+            # detect memory leaks
+            detect_memory_leaks(memleakFile)
+            # uninstall bundle if bundle id was found
+            command = ["ios-deploy","--uninstall_only","--bundle_id",bundle_id]
+            subprocess.run(command)
+        else:
+            print("[Error] Bundle ID NOT found:" + bundle_id)
 
-        local_app_support = Path('./Library/Application Support')
-        shutil.rmtree(local_app_support, ignore_errors=True)
-
-        execute([
-            'ios-deploy',
-            '--bundle_id',
-            bundle_id,
-            '--download=/Library/Application Support',
-            '--to',
-            './',
-            *(['--id', self.device_id] if self.device_id is not None else [])
-        ])
-
-        execute([
-            'ios-deploy',
-            '--uninstall_only',
-            '--bundle_id',
-            bundle_id
-        ])
-        
-        log_file = next(local_app_support.glob('*.log'))
-        return log_file.read_text()
+        return logStr
 
     @staticmethod
     def get_bundle_id(app: Path) -> str:
@@ -1886,7 +1960,12 @@ class IOS(Device):
             str(path),
         ]).stdout_json()
         return plist['CFBundleIdentifier']
-
+    
+    @staticmethod
+    def get_log_path(exe: Path) -> Path:
+        filename = exe.stem.split("_iOS")[0]
+        logFile = exe.parent / 'Documents' / f'{filename}.log'
+        return logFile
 
 def format_time(t: float) -> str:
     return time.strftime("%H:%M:%S", time.gmtime(t))
@@ -2107,11 +2186,9 @@ def test_all(
     test_asset_pipeline: bool = True,
     test_examples: bool = True,
     test_reload_server: bool = True,
-    port: int = DEFAULT_RELOADSERVER_PORT,
     print_logs: bool = True,
     print_benches: bool = True,
     device_id: str = '',
-    request_recompile_after: int = 100,
 ) -> int:
     if not test_asset_pipeline and not test_examples and not test_reload_server:
         print('Did not select any tests to run')
@@ -2170,9 +2247,7 @@ def test_all(
         tests.append(TestReloadServer(
             platform,
             exes[0],
-            port=port,
             device=device,
-            request_recompile_after=request_recompile_after,
         ))
 
     try:
@@ -2245,12 +2320,6 @@ def parse_args() -> argparse.Namespace:
         help='Test ReloadServer for selected projects'
     )
     parser.add_argument(
-        '--port',
-        type=int,
-        default=DEFAULT_RELOADSERVER_PORT,
-        help='ReloadServer port used during Test ReloadServer'
-    )
-    parser.add_argument(
         '--quiet',
         action='store_true',
         help='Do not print logs or benchmark results'
@@ -2275,12 +2344,6 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default='',
         help='Use a specific iOS/Android device. Id taken from `ios-deploy --detect` and `adb devices`.'
-    )
-    parser.add_argument(
-        '--request-recompile-after',
-        type=int,
-        default=100,
-        help='Specify the number of frames to wait before requesting dynamic recompile from ReloadServer'
     )
     return parser.parse_args()
 
@@ -2333,11 +2396,9 @@ def main() -> int:
             test_asset_pipeline=args.asset_pipeline and i == 0,
             test_examples=args.examples,
             test_reload_server=args.reload_server,
-            port=args.port,
             print_logs=not args.quiet,
             print_benches=not args.quiet,
             device_id=args.device_id,
-            request_recompile_after=args.request_recompile_after,
         ):
             return 1
 

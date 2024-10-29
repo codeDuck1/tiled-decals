@@ -50,6 +50,7 @@
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Utilities/Interfaces/IThread.h"
 #include "../../Utilities/Interfaces/ITime.h"
+#include "../../Application/Interfaces/IScreenshot.h"
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
 #include "../../Tools/ReloadServer/ReloadClient.h"
@@ -280,7 +281,7 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.9f);
     uiAddComponent("Reload Control", &uiDesc, &pReloadShaderComponent);
 
-    platformReloadClientAddReloadShadersWidgets(pReloadShaderComponent);
+    platformSetupReloadClientUI(pReloadShaderComponent);
 #endif
 
     // GPU SWITCHING
@@ -452,12 +453,6 @@ int WindowsMain(int argc, char** argv, IApp* app)
             pSettings->mBenchmarking = true;
             if (i + 1 < argc && isdigit(*argv[i + 1]))
                 targetFrameCount = min(max(atoi(argv[i + 1]), 32), 512);
-        }
-        else if (strcmp(argv[i], "--request-recompile-after") == 0)
-        {
-            extern uint32_t gReloadServerRequestRecompileAfter;
-            if (i + 1 < argc && isdigit(*argv[i + 1]))
-                gReloadServerRequestRecompileAfter = atoi(argv[i + 1]);
         }
         // Run forever, this is useful when the app will control when the automated tests are over
         else if (strcmp(argv[i], "--no-auto-exit") == 0)
@@ -670,8 +665,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
             togglePlatformUI();
         }
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
-        if (platformReloadClientShouldQuit())
-            quit = true;
+        platformUpdateReloadClient();
 #endif
 
 #ifdef AUTOMATED_TESTING
