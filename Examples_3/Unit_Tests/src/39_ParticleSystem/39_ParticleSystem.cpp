@@ -63,8 +63,11 @@
 #define RESOLUTION_FACTOR 1.0f
 #endif
 
+#define CUBE_FACE_SIZE              6
+
 #define DEFAULT_PARTICLE_SETS_COUNT 8
-#define PARTICLE_TEXTURES_COUNT     2
+#define PARTICLE_TEXTURES_COUNT     5
+#define STATS_COLLECTION_FREQUENCY  30
 
 #define pack2Floats(x, y)           (half(x).sh | (half(y).sh << 16))
 
@@ -180,7 +183,7 @@ bool gAsyncComputeEnabled = DEFAULT_ASYNC_COMPUTE;
 // True after 10 seconds since the start of the app
 bool gParticlesLoaded = false;
 
-#if defined(FORGE_DEBUG)
+#if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
 bstring gParticleStatsText = bempty();
 #endif
 
@@ -606,11 +609,20 @@ public:
         // Particle textures
         TextureLoadDesc particleTexLoad = {};
         particleTexLoad.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-        particleTexLoad.pFileName = "Particles/FireflyTmp.tex";
+        particleTexLoad.pFileName = "Particles/FireflyParticle.tex";
         particleTexLoad.ppTexture = &ppParticleTextures[0];
         addResource(&particleTexLoad, NULL);
         particleTexLoad.pFileName = "Particles/smoke_01.tex";
         particleTexLoad.ppTexture = &ppParticleTextures[1];
+        addResource(&particleTexLoad, NULL);
+        particleTexLoad.pFileName = "Particles/SwarmParticle.tex";
+        particleTexLoad.ppTexture = &ppParticleTextures[2];
+        addResource(&particleTexLoad, NULL);
+        particleTexLoad.pFileName = "Particles/RainParticle.tex";
+        particleTexLoad.ppTexture = &ppParticleTextures[3];
+        addResource(&particleTexLoad, NULL);
+        particleTexLoad.pFileName = "Particles/WaterSplash.tex";
+        particleTexLoad.ppTexture = &ppParticleTextures[4];
         addResource(&particleTexLoad, NULL);
         waitForAllResourceLoads();
 
@@ -677,14 +689,15 @@ public:
         swarmBase.BoidsSeparationFleeStrength = pack2Floats(gBoidsSeparation, gBoidsFlee);
         swarmBase.SteeringStrengthMinSpeed = pack2Floats(gSteeringStrength, 1.5f);
         swarmBase.SpawnVolume = uint2(pack2Floats(1.0f, 1.0f), pack2Floats(1.0f, 0.001f));
-        swarmBase.MaxSizeAndSpeed = pack2Floats(0.014f, 1.5f);
+        swarmBase.MaxSizeAndSpeed = pack2Floats(0.005f, 1.5f);
         swarmBase.LightRadiusAndVelocityNoise = 0;
         swarmBase.StartSizeAndTime = pack2Floats(0.0f, 0.3f);
         swarmBase.EndSizeAndTime = pack2Floats(0.0f, 0.7f);
-        swarmBase.TextureIndices = 0;
+        swarmBase.TextureIndices = 2 << 16;
         swarmBase.Allocated = 1;
         swarmBase.AttractorIndex = (uint32_t)-1;
         swarmBase.MinAndMaxAlpha = pack2Floats(1.0f, 1.0f);
+        swarmBase.VelocityStretch = 2.0f;
 
         ParticleSet lightSet = {};
         lightSet.ParticleSetBitfield = PARTICLE_BITFIELD_LIGHTING_MODE_LIGHT | PARTICLE_BITFIELD_MODULATION_TYPE_LIFETIME;
@@ -694,9 +707,9 @@ public:
         lightSet.InitialAge = 10.0;
         lightSet.LightRadiusAndVelocityNoise = pack2Floats(0.5f, 0.01f);
         lightSet.LightPulseSpeedAndOffset = pack2Floats(1.0f, 0.5f);
-        lightSet.SpawnVolume = uint2(pack2Floats(10, 6), pack2Floats(8.0f, 0.002f));
+        lightSet.SpawnVolume = uint2(pack2Floats(10, 6), pack2Floats(8.0f, 0.01f));
         lightSet.Position = float4(2.0f, 8.0f, 5.0f, 0.0f);
-        lightSet.MaxSizeAndSpeed = pack2Floats(0.15f, 0.25f);
+        lightSet.MaxSizeAndSpeed = pack2Floats(0.1f, 0.25f);
         lightSet.ParticlesPerSecond = 1500;
         lightSet.StartSizeAndTime = pack2Floats(0.0f, 0.1f);
         lightSet.EndSizeAndTime = pack2Floats(0.0f, 0.9f);
@@ -870,7 +883,7 @@ public:
         }
 
         // Destroy scene buffers
-#if defined(FORGE_DEBUG)
+#if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
         bdestroy(&gParticleStatsText);
 #endif
         removeResource(pGeom);
@@ -927,11 +940,11 @@ public:
             // Setup the UI components
             UIComponentDesc guiDesc = {};
             guiDesc.mStartPosition = vec2((float)(gAppResolution.x - 500.0f), 0.0f);
-            guiDesc.mStartSize = vec2(500, 150);
+            guiDesc.mStartSize = vec2(600, 200);
             uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
             uiSetComponentFlags(pGuiWindow, GUI_COMPONENT_FLAGS_NO_COLLAPSE | GUI_COMPONENT_FLAGS_NO_RESIZE);
 
-#if defined(FORGE_DEBUG)
+#if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
             DynamicTextWidget textWidget;
             textWidget.pText = &gParticleStatsText;
             textWidget.pColor = &gTextColor;
@@ -1282,6 +1295,27 @@ public:
             ::toggleVSync(pRenderer, &pSwapChain);
         }
 
+#if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
+        static Fence* pPrevFence = NULL;
+
+        if ((gFrameCount % STATS_COLLECTION_FREQUENCY) == 0 && pPrevFence != NULL)
+        {
+            FenceStatus fenceStatus;
+            getFenceStatus(pRenderer, pPrevFence, &fenceStatus);
+            if (fenceStatus == FENCE_STATUS_INCOMPLETE)
+                waitForFences(pRenderer, 1, &pPrevFence);
+
+            ParticleSystemStats particleSystemStats = particleSystemGetStats();
+            bassignliteral(&gParticleStatsText, "");
+            bformat(&gParticleStatsText,
+                    "Allocated particles\nShadow + light: %d, Light: %d, Standard: %d\nAlive particles\nShadow + light: %d, Light: %d, "
+                    "Standard: %d\nVisible lights: %d\nVisible particles: %d\n",
+                    particleSystemStats.AllocatedCount[0], particleSystemStats.AllocatedCount[1], particleSystemStats.AllocatedCount[2],
+                    particleSystemStats.AliveCount[0], particleSystemStats.AliveCount[1], particleSystemStats.AliveCount[2],
+                    particleSystemStats.VisibleLightsCount, particleSystemStats.VisibleParticlesCount);
+        }
+#endif
+
         /*****************************************/
         // ASYNC COMPUTE PASS
         /*****************************************/
@@ -1345,7 +1379,7 @@ public:
             }
             resetCmdPool(pRenderer, graphicsElem.pCmdPool);
 
-#if defined(FORGE_DEBUG)
+#if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
             ParticleSystemStats particleSystemStats = particleSystemGetStats();
             bassignliteral(&gParticleStatsText, "");
             bformat(&gParticleStatsText,
@@ -1705,10 +1739,12 @@ public:
                 // streamServerEncodeAndPackFrame(pSwapChain, presentIndex);
                 streamFrame(pSwapChain, presentIndex);
 #endif
-
                 queuePresent(pGraphicsQueue, &presentDesc);
                 flipProfiler();
 
+#if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
+                pPrevFence = graphicsElem.pFence;
+#endif
                 gJustLoaded = false;
             }
         }
@@ -2077,7 +2113,7 @@ public:
 
         // Cube depth faces
         RenderTargetDesc faceDesc = {};
-        faceDesc.mArraySize = 6 * MAX_SHADOW_COUNT;
+        faceDesc.mArraySize = CUBE_FACE_SIZE * MAX_SHADOW_COUNT;
         faceDesc.mClearValue = optimizedDepthClear;
         faceDesc.mDepth = 1;
         faceDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_TEXTURE_CUBE | DESCRIPTOR_TYPE_RENDER_TARGET_DEPTH_SLICES;
@@ -2912,7 +2948,7 @@ public:
             // Bind cubemap face
             for (uint32_t c = 0; c < 6; c++)
             {
-                bindDesc.mDepthStencil.mArraySlice = s * 6 + c;
+                bindDesc.mDepthStencil.mArraySlice = s * CUBE_FACE_SIZE + c;
 
                 cmdBindRenderTargets(cmd, &bindDesc);
                 cmdSetViewport(cmd, 0.0f, 0.0f, CUBE_SHADOWS_FACE_SIZE, CUBE_SHADOWS_FACE_SIZE, 0.0f, 1.0f);
