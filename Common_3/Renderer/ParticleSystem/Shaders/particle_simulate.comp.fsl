@@ -223,11 +223,15 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 				{
 					if (allocationChanged < 0)
 					{
-						BitfieldBuffer[particleIdx] &= ~PARTICLE_BITFIELD_IS_ALLOCATED;
 #ifdef _DEBUG
-						uint foo;
-						AtomicAdd(StatsBuffer[0].AllocatedCount[currBufferSection], -1, foo);
+						if ((BitfieldBuffer[particleIdx] & PARTICLE_BITFIELD_IS_ALLOCATED) > 0)
+						{
+							uint foo;
+							AtomicAdd(StatsBuffer[0].AllocatedCount[currBufferSection], -1, foo);
+						}
 #endif
+						BitfieldBuffer[particleIdx] &= ~PARTICLE_BITFIELD_IS_ALLOCATED;
+
 					}
 					else if (particleAmountChanged < 0)
 					{
@@ -237,8 +241,11 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 						if (deallocated >= ParticleBufferState[0].ParticleSectionsIndices[CURR_BOUND(currBufferSection)])
 						{
 #ifdef _DEBUG
-							uint foo;
-							AtomicAdd(StatsBuffer[0].AllocatedCount[currBufferSection], -1, foo);
+							if ((BitfieldBuffer[particleIdx] & PARTICLE_BITFIELD_IS_ALLOCATED) > 0)
+							{
+								uint foo;
+								AtomicAdd(StatsBuffer[0].AllocatedCount[currBufferSection], -1, foo);
+							}
 #endif
 							BitfieldBuffer[particleIdx] &= ~PARTICLE_BITFIELD_IS_ALLOCATED;
 						}
@@ -558,6 +565,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		animationTime += deltaTime * UnpackAnimationSpeed(particleSet);
 	}
 
+
 	switch (particleSet.ParticleSetBitfield & PARTICLE_BITFIELD_TYPE_BITS_MASK)
 	{
 		case PARTICLE_BITFIELD_TYPE_NONE:
@@ -679,12 +687,19 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 
 	SaveParticle(particleSet, particleIdx, Bitfield, Position, Age, velocityAge.xyz, animationTime);
 
+	if (animationTime >= 1.0f)
+	{
+		RETURN();
+	}
+
 	/*********************************/
 	// RASTERIZATION
 	/*********************************/
 	float scale = UnpackParticleSize(particleSet, particleIdx, 1.0 - (Age / particleSet.InitialAge));
 	if ((Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHT) > 0)
 		scale *= blinkFactor;
+	if ((Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0 && (Bitfield & PARTICLE_BITFIELD_TYPE_RAIN) > 0)
+		scale *= 15.0f;
 
 	float4 quadVertices[QUAD_VERTEX_COUNT] = {
 		float4(-scale, -scale, 0.0f, 1.0f),

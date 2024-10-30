@@ -73,6 +73,8 @@ typedef struct UserInterface
     uint32_t mMaxDynamicUIUpdatesPerBatch = 20u;
     uint32_t mMaxUIFonts = 10u;
     uint32_t mFrameCount = 2;
+    float2   mFramePadding = float2(0.0f, 0.0f);
+    float2   mWindowPadding = float2(0.0f, 0.0f);
 
     // Following var is useful for seeing UI capabilities and tweaking style settings.
     // Will only take effect if at least one GUI Component is active.
@@ -2524,6 +2526,8 @@ bool platformInitUserInterface()
     InputFillImguiKeyMap(gKeyMap);
 
     pUserInterface = pAppUI;
+    pUserInterface->mFramePadding = float2(ImGui::GetStyle().FramePadding.x, ImGui::GetStyle().FramePadding.y);
+    pUserInterface->mWindowPadding = float2(ImGui::GetStyle().WindowPadding.x, ImGui::GetStyle().WindowPadding.y);
 #endif
 
     return true;
@@ -2570,8 +2574,14 @@ void platformUpdateUserInterface(float deltaTime)
     io.DisplaySize.y = pUserInterface->mDisplayHeight;
     io.DisplayFramebufferScale.x = pUserInterface->mWidth / pUserInterface->mDisplayWidth;
     io.DisplayFramebufferScale.y = pUserInterface->mHeight / pUserInterface->mDisplayHeight;
-    io.FontGlobalScale = min(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+
+    float displayScale = min(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+    io.FontGlobalScale = displayScale;
     io.DeltaTime = deltaTime;
+
+    ImGuiStyle& style = ImGui::GetStyle();
+    style.FramePadding = { pUserInterface->mFramePadding.x * displayScale, pUserInterface->mFramePadding.y * displayScale };
+    style.WindowPadding = { pUserInterface->mWindowPadding.x * displayScale, pUserInterface->mWindowPadding.y * displayScale };
 
     for (uint32_t k = ImGuiKey_NamedKey_BEGIN; k <= ImGuiKey_GamepadR3; ++k)
     {

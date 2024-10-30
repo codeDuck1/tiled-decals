@@ -57,6 +57,9 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 	UnpackParticle(ParticleSetsBuffer[particleSetIdx], particleData, position, VelocityAge);
 
 	float scale = UnpackParticleSize(ParticleSetsBuffer[Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK], particleIdx, UnpackParticleAgeOverMaxAge(particleData));
+	if ((Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0)
+		scale *= 20.0f;
+
 	const float3 vertexPosCache_indexed[4] =
 	{
 		float3(-scale, -scale, 0.0f),
@@ -140,14 +143,15 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 	float ageOverMaxAge = UnpackParticleAgeOverMaxAge(particleData);
 	float2 minMaxSpeed = float2(unpack2Floats(ParticleSetsBuffer[particleSetIdx].SteeringStrengthMinSpeed).y, unpack2Floats(ParticleSetsBuffer[particleSetIdx].MaxSizeAndSpeed).y);
 	float speedOverMaxSpeed = UnpackParticleSpeedOverMaxSpeed(particleData, ParticleSetsBuffer[particleSetIdx], minMaxSpeed.x, minMaxSpeed.y);
+	float4 col = (ParticleSetsBuffer[particleSetIdx].ParticleSetBitfield & PARTICLE_BITFIELD_MODULATION_TYPE_LIFETIME) > 0 ?
+		UnpackParticleColorLifetime(ParticleSetsBuffer[particleSetIdx].StartColor, ParticleSetsBuffer[particleSetIdx].EndColor, ageOverMaxAge) : 
+		UnpackParticleColorSpeed(ParticleSetsBuffer[particleSetIdx].StartColor, ParticleSetsBuffer[particleSetIdx].EndColor, 
+			ageOverMaxAge, pow(speedOverMaxSpeed, PARTICLE_COLOR_OVER_SPEED_STRENGTH));
+	col *= float4(1,1,1,UnpackAlpha(ParticleSetsBuffer[particleSetIdx], particleIdx));
 
 	result.Position = mul(ParticleConstantBuffer.ProjTransform, result.Position);
 	result.TexCoord = vertexTexCache_indexed[vertIndex] / float2(tileAmount) + tileOffset;
-	result.Color = packUnorm4x8((ParticleSetsBuffer[particleSetIdx].ParticleSetBitfield & PARTICLE_BITFIELD_MODULATION_TYPE_LIFETIME) > 0 ?
-		UnpackParticleColorLifetime(ParticleSetsBuffer[particleSetIdx].StartColor, ParticleSetsBuffer[particleSetIdx].EndColor, ageOverMaxAge) : 
-		UnpackParticleColorSpeed(ParticleSetsBuffer[particleSetIdx].StartColor, ParticleSetsBuffer[particleSetIdx].EndColor, 
-			ageOverMaxAge, pow(speedOverMaxSpeed, PARTICLE_COLOR_OVER_SPEED_STRENGTH)) * 
-			float4(1,1,1,UnpackAlpha(ParticleSetsBuffer[particleSetIdx], particleIdx)));
+	result.Color = packUnorm4x8(col);
 	result.TexIndex = texIndex;
 
 	RETURN(result);

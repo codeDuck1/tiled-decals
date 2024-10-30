@@ -120,6 +120,9 @@
     <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_defs.h.fsl">
       <Filter>Renderer\ParticleSystem\Shaders</Filter>
     </None>
+    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_packing.h.fsl">
+      <Filter>Renderer\ParticleSystem\Shaders</Filter>
+    </None>
     <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_random.h.fsl">
       <Filter>Renderer\ParticleSystem\Shaders</Filter>
     </None>
