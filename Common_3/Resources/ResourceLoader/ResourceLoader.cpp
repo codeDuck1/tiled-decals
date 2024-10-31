@@ -640,14 +640,8 @@ typedef enum UploadFunctionResult
 
 struct UpdateRequest
 {
-    UpdateRequest(const BufferLoadDescInternal& buffer): mType(UPDATE_REQUEST_LOAD_BUFFER), bufLoadDesc(buffer) {}
-    UpdateRequest(const TextureLoadDescInternal& texture): mType(UPDATE_REQUEST_LOAD_TEXTURE), texLoadDesc(texture) {}
-    UpdateRequest(const GeometryLoadDesc& geom): mType(UPDATE_REQUEST_LOAD_GEOMETRY), geomLoadDesc(geom) {}
-    UpdateRequest(const TextureBarrier& barrier): mType(UPDATE_REQUEST_TEXTURE_BARRIER), textureBarrier(barrier) {}
-    UpdateRequest(const TextureCopyDesc& texture): mType(UPDATE_REQUEST_COPY_TEXTURE), texCopyDesc(texture) {}
-
-    UpdateRequestType mType = UPDATE_REQUEST_INVALID;
-    uint64_t          mWaitIndex = 0;
+    UpdateRequestType mType;
+    uint64_t          mWaitIndex;
     union
     {
         BufferLoadDescInternal  bufLoadDesc;
@@ -2295,14 +2289,11 @@ static void exitResourceLoader(ResourceLoader* pLoader)
     tf_delete(pLoader);
 }
 
-static void queueBufferLoad(ResourceLoader* pLoader, BufferLoadDescInternal* pBufferLoad, SyncToken* token)
+static void queueRequest(ResourceLoader* pLoader, uint32_t nodeIndex, UpdateRequest* request, SyncToken* token)
 {
-    uint32_t nodeIndex = pBufferLoad->pBuffer->mNodeIndex;
     acquireMutex(&pLoader->mQueueMutex);
-
     SyncToken t = tfrg_atomic64_add_relaxed(&pLoader->mTokenCounter, 1) + 1;
-
-    arrpush(pLoader->mRequestQueue[nodeIndex], UpdateRequest(*pBufferLoad));
+    arrpush(pLoader->mRequestQueue[nodeIndex], *request);
     UpdateRequest* pLastRequest = arrback(pLoader->mRequestQueue[nodeIndex]);
     if (pLastRequest)
         pLastRequest->mWaitIndex = t;
@@ -2310,100 +2301,7 @@ static void queueBufferLoad(ResourceLoader* pLoader, BufferLoadDescInternal* pBu
     releaseMutex(&pLoader->mQueueMutex);
     wakeOneConditionVariable(&pLoader->mQueueCond);
     if (token)
-        *token = max(t, *token);
-
-    if (pResourceLoader->mDesc.mSingleThreaded)
-    {
-        streamerThreadFunc(pResourceLoader);
-    }
-}
-
-static void queueTextureLoad(ResourceLoader* pLoader, TextureLoadDescInternal* pTextureLoad, SyncToken* token)
-{
-    uint32_t nodeIndex = pTextureLoad->mNodeIndex;
-    acquireMutex(&pLoader->mQueueMutex);
-
-    SyncToken t = tfrg_atomic64_add_relaxed(&pLoader->mTokenCounter, 1) + 1;
-
-    arrpush(pLoader->mRequestQueue[nodeIndex], UpdateRequest(*pTextureLoad));
-    UpdateRequest* pLastRequest = arrback(pLoader->mRequestQueue[nodeIndex]);
-    if (pLastRequest)
-        pLastRequest->mWaitIndex = t;
-
-    releaseMutex(&pLoader->mQueueMutex);
-    wakeOneConditionVariable(&pLoader->mQueueCond);
-    if (token)
-        *token = max(t, *token);
-
-    if (pResourceLoader->mDesc.mSingleThreaded)
-    {
-        streamerThreadFunc(pResourceLoader);
-    }
-}
-
-static void queueGeometryLoad(ResourceLoader* pLoader, GeometryLoadDesc* pGeometryLoad, SyncToken* token)
-{
-    uint32_t nodeIndex = pGeometryLoad->mNodeIndex;
-    acquireMutex(&pLoader->mQueueMutex);
-
-    SyncToken t = tfrg_atomic64_add_relaxed(&pLoader->mTokenCounter, 1) + 1;
-
-    arrpush(pLoader->mRequestQueue[nodeIndex], UpdateRequest(*pGeometryLoad));
-    UpdateRequest* pLastRequest = arrback(pLoader->mRequestQueue[nodeIndex]);
-    if (pLastRequest)
-        pLastRequest->mWaitIndex = t;
-
-    releaseMutex(&pLoader->mQueueMutex);
-    wakeOneConditionVariable(&pLoader->mQueueCond);
-    if (token)
-        *token = max(t, *token);
-
-    if (pResourceLoader->mDesc.mSingleThreaded)
-    {
-        streamerThreadFunc(pResourceLoader);
-    }
-}
-
-static void queueTextureBarrier(ResourceLoader* pLoader, Texture* pTexture, ResourceState state, SyncToken* token)
-{
-    uint32_t nodeIndex = pTexture->mNodeIndex;
-    acquireMutex(&pLoader->mQueueMutex);
-
-    SyncToken t = tfrg_atomic64_add_relaxed(&pLoader->mTokenCounter, 1) + 1;
-
-    arrpush(pLoader->mRequestQueue[nodeIndex], UpdateRequest(TextureBarrier{ pTexture, RESOURCE_STATE_UNDEFINED, state }));
-    UpdateRequest* pLastRequest = arrback(pLoader->mRequestQueue[nodeIndex]);
-    if (pLastRequest)
-        pLastRequest->mWaitIndex = t;
-
-    releaseMutex(&pLoader->mQueueMutex);
-    wakeOneConditionVariable(&pLoader->mQueueCond);
-    if (token)
-        *token = max(t, *token);
-
-    if (pResourceLoader->mDesc.mSingleThreaded)
-    {
-        streamerThreadFunc(pResourceLoader);
-    }
-}
-
-static void queueTextureCopy(ResourceLoader* pLoader, TextureCopyDesc* pTextureCopy, SyncToken* token)
-{
-    ASSERT(pTextureCopy->pTexture->mNodeIndex == pTextureCopy->pBuffer->mNodeIndex);
-    uint32_t nodeIndex = pTextureCopy->pTexture->mNodeIndex;
-    acquireMutex(&pLoader->mQueueMutex);
-
-    SyncToken t = tfrg_atomic64_add_relaxed(&pLoader->mTokenCounter, 1) + 1;
-
-    arrpush(pLoader->mRequestQueue[nodeIndex], UpdateRequest(*pTextureCopy));
-    UpdateRequest* pLastRequest = arrback(pLoader->mRequestQueue[nodeIndex]);
-    if (pLastRequest)
-        pLastRequest->mWaitIndex = t;
-
-    releaseMutex(&pLoader->mQueueMutex);
-    wakeOneConditionVariable(&pLoader->mQueueCond);
-    if (token)
-        *token = max(t, *token);
+        *token = t;
 
     if (pResourceLoader->mDesc.mSingleThreaded)
     {
@@ -3114,11 +3012,6 @@ void getResourceSizeAlign(const TextureLoadDesc* pDesc, ResourceSizeAlign* pOut)
 
 void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 {
-    if (token)
-    {
-        *token = max<uint64_t>(0, *token);
-    }
-
     if (pBufferDesc->pData && !token)
     {
         LOADER_LOGF(eWARNING,
@@ -3154,7 +3047,11 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 
     if (update)
     {
-        BufferLoadDescInternal loadDesc = {};
+        UpdateRequest updateRequest = {};
+        updateRequest.mType = UPDATE_REQUEST_LOAD_BUFFER;
+        updateRequest.bufLoadDesc = {};
+
+        BufferLoadDescInternal& loadDesc = updateRequest.bufLoadDesc;
         loadDesc.mForceReset = pBufferDesc->mForceReset;
         loadDesc.mStartState = startState;
         loadDesc.pBuffer = *pBufferDesc->ppBuffer;
@@ -3171,18 +3068,14 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
             loadDesc.pSrcBuffer = loadDesc.pBuffer;
             loadDesc.mSrcOffset = 0;
         }
-        queueBufferLoad(pResourceLoader, &loadDesc, token);
+
+        queueRequest(pResourceLoader, loadDesc.pBuffer->mNodeIndex, &updateRequest, token);
     }
 }
 
 void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
 {
     ASSERT(pTextureDesc->ppTexture);
-
-    if (token)
-    {
-        *token = max<uint64_t>(0, *token);
-    }
 
     if (!pTextureDesc->pFileName && pTextureDesc->pDesc)
     {
@@ -3225,7 +3118,11 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
             loadDesc.ppTexture = pTextureDesc->ppTexture;
             loadDesc.mForceReset = true;
             loadDesc.mStartState = pTextureDesc->pDesc->mStartState;
-            queueTextureLoad(pResourceLoader, &loadDesc, token);
+
+            UpdateRequest updateRequest = {};
+            updateRequest.mType = UPDATE_REQUEST_LOAD_TEXTURE;
+            updateRequest.texLoadDesc = loadDesc;
+            queueRequest(pResourceLoader, loadDesc.mNodeIndex, &updateRequest, token);
 #endif
             return;
         }
@@ -3238,19 +3135,27 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
             {
                 startState = ResourceStartState(pTextureDesc->pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE);
             }
-            queueTextureBarrier(pResourceLoader, *pTextureDesc->ppTexture, startState, token);
+            UpdateRequest updateRequest = {};
+            updateRequest.mType = UPDATE_REQUEST_TEXTURE_BARRIER;
+            updateRequest.textureBarrier = { *pTextureDesc->ppTexture, RESOURCE_STATE_UNDEFINED, startState };
+            queueRequest(pResourceLoader, pTextureDesc->mNodeIndex, &updateRequest, token);
         }
     }
     else
     {
-        TextureLoadDescInternal loadDesc = {};
+        UpdateRequest updateRequest = {};
+        updateRequest.mType = UPDATE_REQUEST_LOAD_TEXTURE;
+        updateRequest.texLoadDesc = {};
+
+        TextureLoadDescInternal& loadDesc = updateRequest.texLoadDesc;
         loadDesc.ppTexture = pTextureDesc->ppTexture;
         loadDesc.mContainer = pTextureDesc->mContainer;
         loadDesc.mFlags = pTextureDesc->mCreationFlag;
         loadDesc.mNodeIndex = pTextureDesc->mNodeIndex;
         loadDesc.pFileName = pTextureDesc->pFileName;
         loadDesc.pYcbcrSampler = pTextureDesc->pYcbcrSampler;
-        queueTextureLoad(pResourceLoader, &loadDesc, token);
+
+        queueRequest(pResourceLoader, loadDesc.mNodeIndex, &updateRequest, token);
     }
 }
 
@@ -3268,7 +3173,10 @@ void addResource(GeometryLoadDesc* pDesc, SyncToken* token)
     memcpy(pCopyVertexLayout, pDesc->pVertexLayout, sizeof(VertexLayout));
     updateDesc.pVertexLayout = pCopyVertexLayout;
 
-    queueGeometryLoad(pResourceLoader, &updateDesc, token);
+    UpdateRequest updateRequest = {};
+    updateRequest.mType = UPDATE_REQUEST_LOAD_GEOMETRY;
+    updateRequest.geomLoadDesc = updateDesc;
+    queueRequest(pResourceLoader, updateDesc.mNodeIndex, &updateRequest, token);
 }
 
 void removeResource(Buffer* pBuffer) { removeBuffer(pResourceLoader->ppRenderers[pBuffer->mNodeIndex], pBuffer); }
@@ -3778,7 +3686,14 @@ void endUpdateResource(TextureUpdateDesc* pTextureUpdate)
     pTextureUpdate->mInternal = {};
 }
 
-void copyResource(TextureCopyDesc* pTextureDesc, SyncToken* token) { queueTextureCopy(pResourceLoader, pTextureDesc, token); }
+void copyResource(TextureCopyDesc* pTextureDesc, SyncToken* token)
+{
+    ASSERT(pTextureDesc->pTexture->mNodeIndex == pTextureDesc->pBuffer->mNodeIndex);
+    UpdateRequest updateRequest = {};
+    updateRequest.mType = UPDATE_REQUEST_COPY_TEXTURE;
+    updateRequest.texCopyDesc = *pTextureDesc;
+    queueRequest(pResourceLoader, pTextureDesc->pTexture->mNodeIndex, &updateRequest, token);
+}
 
 void flushResourceUpdates(FlushResourceUpdateDesc* pDesc)
 {
