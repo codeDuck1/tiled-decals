@@ -658,7 +658,7 @@ public:
 
         // App Actions
         AddCustomInputBindings();
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
+        initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
         return true;
     }
 
@@ -843,7 +843,7 @@ public:
         exitStreamServer();
 #endif
 
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
         exitCameraController(pCameraController);
 
         tf_free(gCameraPathData);
@@ -1181,14 +1181,7 @@ public:
 #if defined(AUTOMATED_TESTING)
         deltaTime = 0.016f;
 #endif
-        // On Apple platforms, Screenshots.cpp currently has to wait one frame after the capture is requested in order to take a
-        // screenshot. Since the app is closed after 240 frames have passed and all scripts have been launched, if a script finishes
-        // after 240 frames, then no screenshot is taken. For this reason we only wait 210 frames on Apple platforms.
-#if defined(__APPLE__)
-        if (gCurrTime >= 3.5f)
-#else
         if (gCurrTime >= 10.0f)
-#endif
         {
             gParticlesLoaded = true;
         }

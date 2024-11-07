@@ -1036,7 +1036,7 @@ public:
         gCurrentGpuProfileToken = gMetalWoodGpuProfileToken;
 
         AddCustomInputBindings();
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
+        initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
         gFrameIndex = 0;
 
         return true;
@@ -1044,7 +1044,7 @@ public:
 
     void Exit() override
     {
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
         exitAnimations();
 
         gLuaManager.Exit();

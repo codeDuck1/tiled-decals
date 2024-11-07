@@ -1,0 +1,99 @@
+/*
+ * Copyright (c) 2017-2024 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#include "../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+
+STRUCT(RootConstants)
+{
+	DATA(uint, saveAsHDR, None);
+	DATA(uint, convertToSrgb, None);
+	DATA(uint, flipRedBlue, None);
+};
+
+RES(ROOT_CONSTANT(RootConstants), copyRootConstant, UPDATE_FREQ_NONE, b0, binding = 0);
+// Hack to make sure static sampler is bound.
+RES(SamplerState, pointSampler, UPDATE_FREQ_PER_FRAME, s3, binding = 3);
+RES(Tex2D(float4), inputTexture, UPDATE_FREQ_PER_FRAME, t1, binding = 1);
+RES(RWByteBuffer, outputBuffer, UPDATE_FREQ_PER_FRAME, u2, binding = 2);
+
+float linearToSrgbf(float val)
+{
+	if( val < 0.0031308f )
+        return val *= 12.92f;
+    return 1.055f * pow(val,1.0f/2.4f) - 0.055f;
+}
+
+float4 linear4ToSrgb4(float4 v)
+{
+	v.x = linearToSrgbf(saturate(v.x));
+	v.y = linearToSrgbf(saturate(v.y));
+	v.z = linearToSrgbf(saturate(v.z));
+	v.w = saturate(v.w);
+	return v;
+}
+
+NUM_THREADS(8, 8, 1)
+void CS_MAIN( SV_DispatchThreadID(uint3) DTid) 
+{
+	INIT_MAIN;
+
+	uint2 inputDims = uint2(GetDimensions(inputTexture, NO_SAMPLER));
+	if (DTid.x >= inputDims.x || DTid.y >= inputDims.y)
+	{
+		RETURN();
+	}
+	// To be optimized, should improve cache usage by swizzling
+	// Use a sampler to ensure we always have linear color
+	float2 uv = float2(float(DTid.x + 0.5f) / inputDims.x, float(DTid.y + 0.5f) / inputDims.y);
+	float4 color = SampleLvlTex2D(inputTexture, pointSampler, uv, 0);
+	uint offset = DTid.x + DTid.y * inputDims.x;
+
+	if (copyRootConstant.flipRedBlue > 0)
+	{
+		float temp = color.r;
+		color.r = color.b;
+		color.b = temp;
+	}
+
+	if (copyRootConstant.convertToSrgb > 0) 
+	{
+		color = linear4ToSrgb4(color);
+	}
+
+	if (copyRootConstant.saveAsHDR > 0)
+	{
+		uint4 uintColor = asuint(color);
+		StoreByte(outputBuffer, (offset * 4 + 0) << 2, uintColor.r);
+		StoreByte(outputBuffer, (offset * 4 + 1) << 2, uintColor.g);
+		StoreByte(outputBuffer, (offset * 4 + 2) << 2, uintColor.b);
+		StoreByte(outputBuffer, (offset * 4 + 3) << 2, uintColor.a);
+	}
+	else
+	{
+		uint packedColor = packUnorm4x8(color);
+		StoreByte(outputBuffer, offset << 2, packedColor);
+	}
+	
+	RETURN();
+}

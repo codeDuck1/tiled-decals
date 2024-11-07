@@ -407,7 +407,7 @@ public:
 
         // App Actions
         AddCustomInputBindings();
-        initScreenshotInterface(pRenderer, pQueue);
+        initScreenshotCapturer(pRenderer, pQueue, GetName());
         mFrameIdx = 0;
 
         waitForAllResourceLoads();
@@ -417,7 +417,7 @@ public:
 
     void Exit()
     {
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
 
         exitCameraController(pCameraController);
 

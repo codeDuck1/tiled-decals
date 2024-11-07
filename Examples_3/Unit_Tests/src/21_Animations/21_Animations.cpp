@@ -2460,14 +2460,14 @@ public:
         tf_free(pJointPoints);
         tf_free(pBonePoints);
         tf_free(pCuboidPoints);
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
+        initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
 
         return true;
     }
 
     void Exit() override
     {
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
         threadSystemWaitIdle(gThreadSystem);
 
         exitCameraController(pCameraController);

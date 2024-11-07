@@ -4944,6 +4944,9 @@ void acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSi
     @autoreleasepool
     {
         CAMetalLayer* layer = (CAMetalLayer*)pSwapChain->pForgeView.layer;
+#ifdef AUTOMATED_TESTING
+        layer.framebufferOnly = !isScreenshotCaptureRequested();
+#endif
         pSwapChain->mMTKDrawable = [layer nextDrawable];
 
         pSwapChain->mIndex = (pSwapChain->mIndex + 1) % pSwapChain->mImageCount;
@@ -5074,7 +5077,17 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
         ASSERT(pQueue->pCommandQueue != nil);
 
 #if defined(AUTOMATED_TESTING)
-        captureScreenshot(pSwapChain, pDesc->mIndex, true, false);
+        if (isScreenshotCaptureRequested())
+        {
+            ScreenshotDesc desc = {};
+            desc.pRenderTarget = pSwapChain->ppRenderTargets[pDesc->mIndex];
+            desc.mColorSpace = pSwapChain->mColorSpace;
+            desc.ppWaitSemaphores = pDesc->ppWaitSemaphores;
+            desc.mWaitSemaphoresCount = pDesc->mWaitSemaphoreCount;
+            desc.flipRedBlue = false;
+            desc.discardAlpha = true;
+            captureScreenshot(&desc);
+        }
 #endif
 
         // after committing a command buffer no more commands can be encoded on it: create a new command buffer for future commands

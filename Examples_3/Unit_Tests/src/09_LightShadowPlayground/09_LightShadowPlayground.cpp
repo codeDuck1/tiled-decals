@@ -5515,7 +5515,7 @@ public:
         waitForAllResourceLoads();
 
         tf_free(meshConstants);
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
+        initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
         gFrameIndex = 0;
 
         return true;
@@ -5640,7 +5640,7 @@ public:
 
     void Exit() override
     {
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
         threadSystemWaitIdle(gThreadSystem);
 
         threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);

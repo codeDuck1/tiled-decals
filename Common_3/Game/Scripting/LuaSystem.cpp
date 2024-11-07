@@ -39,6 +39,7 @@
 #ifdef AUTOMATED_TESTING
 #define AUTOMATEDSCRIPTING_WAIT_INTERVAL 5
 #endif
+#include "../../Application/Interfaces/IScreenshot.h"
 
 typedef struct ScriptInfo
 {
@@ -623,6 +624,18 @@ static void RegisterDefaultLuaFunctions(LuaManager* pManager)
 #endif
                               return 1;
                           });
+#ifdef AUTOMATED_TESTING
+    pManager->SetFunction("RequestScreenshotCapture",
+                          [](ILuaStateWrap* state) -> int
+                          {
+                              const char* name;
+                              state->GetStringArg(1, &name);
+                              if (!name)
+                                  name = "";
+                              requestScreenshotCapture(name);
+                              return 0;
+                          });
+#endif
 }
 
 ////////////////////////////////
