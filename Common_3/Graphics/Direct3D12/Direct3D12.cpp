@@ -3369,6 +3369,9 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
     descColor.pNativeHandle = NULL;
     descColor.mFlags = TEXTURE_CREATION_FLAG_ALLOW_DISPLAY_TARGET;
     descColor.mStartState = RESOURCE_STATE_PRESENT;
+#ifdef AUTOMATED_TESTING
+    descColor.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+#endif
 #if defined(XBOX)
     descColor.mFlags |= TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
     pSwapChain->mDx.pPresentQueue = pDesc->mPresentQueueCount ? pDesc->ppPresentQueues[0] : NULL;
@@ -3596,9 +3599,22 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
     {
         LOGF(LogLevel::eINFO, "Allocated memory in device-specific RAM");
     }
+    else if (D3D12_HEAP_TYPE_READBACK == alloc_desc.HeapType && (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS))
+    {
+        ASSERT(!pDesc->pPlacement);
+        LOGF(eWARNING, "Creating RWBuffer in Readback Heap. GPU access might be slower than default");
+        D3D12_HEAP_PROPERTIES heapProps = {};
+        heapProps.Type = D3D12_HEAP_TYPE_CUSTOM;
+        heapProps.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_WRITE_BACK;
+        heapProps.MemoryPoolPreference = D3D12_MEMORY_POOL_L0;
+        heapProps.VisibleNodeMask = alloc_desc.VisibleNodeMask;
+        heapProps.CreationNodeMask = alloc_desc.CreationNodeMask;
+        CHECK_HRESULT(pRenderer->mDx.pDevice->CreateCommittedResource(
+            &heapProps, alloc_desc.ExtraHeapFlags, &desc, D3D12_RESOURCE_STATE_COMMON, NULL, IID_ARGS(&pBuffer->mDx.pResource)));
+    }
     // #TODO: This is not at all good but seems like virtual textures are using this
     // Remove as soon as possible
-    else if (D3D12_HEAP_TYPE_DEFAULT != alloc_desc.HeapType && (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS))
+    else if (D3D12_HEAP_TYPE_UPLOAD == alloc_desc.HeapType && (desc.Flags & D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS))
     {
         ASSERT(!pDesc->pPlacement);
         LOGF(eWARNING, "Creating RWBuffer in Upload heap. GPU access might be slower than default");
@@ -3608,8 +3624,8 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
         heapProps.MemoryPoolPreference = D3D12_MEMORY_POOL_L0;
         heapProps.VisibleNodeMask = alloc_desc.VisibleNodeMask;
         heapProps.CreationNodeMask = alloc_desc.CreationNodeMask;
-        CHECK_HRESULT(pRenderer->mDx.pDevice->CreateCommittedResource(&heapProps, alloc_desc.ExtraHeapFlags, &desc, res_states, NULL,
-                                                                      IID_ARGS(&pBuffer->mDx.pResource)));
+        CHECK_HRESULT(pRenderer->mDx.pDevice->CreateCommittedResource(
+            &heapProps, alloc_desc.ExtraHeapFlags, &desc, D3D12_RESOURCE_STATE_COMMON, NULL, IID_ARGS(&pBuffer->mDx.pResource)));
     }
     else
     {
@@ -3867,7 +3883,11 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
     else
     {
         desc = pTexture->mDx.pResource->GetDesc();
-        dxFormat = desc.Format;
+        if (pDesc->mFormat == TinyImageFormat_UNDEFINED)
+        {
+            LOGF(eWARNING, "Unsupported format is passed in. If requested,  views will be created in backing resource's format.");
+            dxFormat = desc.Format;
+        }
     }
 
     D3D12_SHADER_RESOURCE_VIEW_DESC  srvDesc = {};
@@ -6798,13 +6818,22 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
     }
 #endif
 
+    SwapChain* pSwapChain = pDesc->pSwapChain;
 #if defined(AUTOMATED_TESTING)
-    // take a screenshot
-    captureScreenshot(pDesc->pSwapChain, pDesc->mIndex, true, false);
+    if (isScreenshotCaptureRequested())
+    {
+        ScreenshotDesc desc = {};
+        desc.pRenderTarget = pSwapChain->ppRenderTargets[pDesc->mIndex];
+        desc.ppWaitSemaphores = pDesc->ppWaitSemaphores;
+        desc.mWaitSemaphoresCount = pDesc->mWaitSemaphoreCount;
+        desc.mColorSpace = pSwapChain->mColorSpace;
+        desc.discardAlpha = true;
+        desc.flipRedBlue = false;
+        captureScreenshot(&desc);
+    }
 #endif
 
-    SwapChain* pSwapChain = pDesc->pSwapChain;
-    HRESULT    hr = hook_queue_present(pQueue, pSwapChain, pDesc->mIndex);
+    HRESULT hr = hook_queue_present(pQueue, pSwapChain, pDesc->mIndex);
 
 #if defined(_WINDOWS) && defined(ENABLE_GRAPHICS_VALIDATION)
     if (pRenderer->pDebugValidation && pRenderer->mSuppressMismatchingCommandListDuringPresent)

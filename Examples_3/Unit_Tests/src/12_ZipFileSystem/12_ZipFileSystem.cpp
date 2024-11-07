@@ -877,7 +877,7 @@ public:
 
         gFrameIndex = 0;
         waitForAllResourceLoads();
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
+        initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
         return true;
     }
 
@@ -888,7 +888,7 @@ public:
             tf_free(pSpherePoints);
             pSpherePoints = nullptr;
         }
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
         fsArchiveClose(&gArchiveFileSystem);
 
         bdestroy(&gText);

@@ -645,7 +645,7 @@ public:
         pCameraController->setMotionParameters(cmp);
 
         AddCustomInputBindings();
-        initScreenshotInterface(pRenderer[0], pGraphicsQueue[0]);
+        initScreenshotCapturer(pRenderer[0], pGraphicsQueue[0], GetName());
         gFrameIndex = 0;
         gMultiGPURestart = false;
 
@@ -660,7 +660,7 @@ public:
         // In case if SwapRenderer, this decides what scripts get executed...
         gNumResetsFromTestScripts++;
 #endif
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
         const uint32_t rendererCount = gMultiGPUCurrent ? gViewCount : 1;
 
         exitCameraController(pCameraController);

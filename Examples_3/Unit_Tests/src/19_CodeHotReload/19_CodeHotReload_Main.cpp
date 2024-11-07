@@ -620,7 +620,7 @@ public:
         extern bool gVirtualJoystickEnable;
         gVirtualJoystickEnable = false;
         AddCustomInputBindings();
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
+        initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
         gFrameIndex = 0;
         waitForAllResourceLoads();
 
@@ -629,7 +629,7 @@ public:
 
     void Exit()
     {
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
 #if FORGE_CODE_HOT_RELOAD
         cr_plugin_close(gCrGamePlugin);
 #else

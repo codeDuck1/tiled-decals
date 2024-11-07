@@ -4127,8 +4127,18 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
     if (pDesc->pSwapChain)
     {
 #if defined(AUTOMATED_TESTING)
-        // take a screenshot
-        captureScreenshot(pDesc->pSwapChain, pDesc->mIndex, true, false);
+        SwapChain* pSwapChain = pDesc->pSwapChain;
+        if (isScreenshotCaptureRequested())
+        {
+            ScreenshotDesc desc = {};
+            desc.pRenderTarget = pSwapChain->ppRenderTargets[pDesc->mIndex];
+            desc.ppWaitSemaphores = pDesc->ppWaitSemaphores;
+            desc.mWaitSemaphoresCount = pDesc->mWaitSemaphoreCount;
+            desc.mColorSpace = pSwapChain->mColorSpace;
+            desc.discardAlpha = true;
+            desc.flipRedBlue = false;
+            captureScreenshot(&desc);
+        }
 #endif
 
         HRESULT hr = pDesc->pSwapChain->mDx11.pSwapChain->Present(pDesc->pSwapChain->mDx11.mSyncInterval, 0);

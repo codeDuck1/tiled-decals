@@ -979,13 +979,13 @@ public:
         // App Actions
         AddCustomInputBindings();
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
+        initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
         return true;
     }
 
     void Exit()
     {
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
         threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
 
         tf_free(gCameraPathData);

@@ -502,7 +502,7 @@ public:
         pCameraController->setMotionParameters(cmp);
 
         AddCustomInputBindings();
-        initScreenshotInterface(pRenderer, pGraphicsQueue[0]);
+        initScreenshotCapturer(pRenderer, pGraphicsQueue[0], GetName());
         gFrameIndex = 0;
         gMultiGPURestart = false;
 
@@ -513,7 +513,7 @@ public:
 
     void Exit()
     {
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
 
         exitCameraController(pCameraController);
 

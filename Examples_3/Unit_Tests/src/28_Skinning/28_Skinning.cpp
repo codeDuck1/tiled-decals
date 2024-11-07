@@ -486,7 +486,7 @@ public:
 
         // App Actions
         AddCustomInputBindings();
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
+        initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
         gFrameIndex = 0;
         waitForAllResourceLoads();
 
@@ -503,7 +503,7 @@ public:
         gClip.Exit();
         gAnimation.Exit();
         gStickFigureAnimObject.Exit();
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
         exitCameraController(pCameraController);
 
         exitProfiler();

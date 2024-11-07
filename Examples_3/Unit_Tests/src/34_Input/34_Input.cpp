@@ -685,13 +685,13 @@ public:
     x = inputGetCustomBindingEnum(#x);
         DECL_INPUTS(BINDING_ACTION)
 
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
+        initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
         return true;
     }
 
     void Exit()
     {
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
         waitQueueIdle(pGraphicsQueue);
 
         exitUserInterface();

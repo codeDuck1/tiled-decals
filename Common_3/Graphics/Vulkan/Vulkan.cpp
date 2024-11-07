@@ -5031,6 +5031,9 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
     swapChainCreateInfo.imageExtent = extent;
     swapChainCreateInfo.imageArrayLayers = 1;
     swapChainCreateInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+#ifdef AUTOMATED_TESTING
+    swapChainCreateInfo.imageUsage |= VK_IMAGE_USAGE_SAMPLED_BIT;
+#endif
     swapChainCreateInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     swapChainCreateInfo.queueFamilyIndexCount = 0;
     swapChainCreateInfo.pQueueFamilyIndices = NULL;
@@ -9172,13 +9175,20 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
     Semaphore** ppWaitSemaphores = pDesc->ppWaitSemaphores;
     if (pDesc->pSwapChain)
     {
-#if defined(AUTOMATED_TESTING)
-        // take a screenshot
-        captureScreenshot(pDesc->pSwapChain, pDesc->mIndex, true, false);
-#endif
-
         SwapChain* pSwapChain = pDesc->pSwapChain;
-
+#if defined(AUTOMATED_TESTING)
+        if (isScreenshotCaptureRequested())
+        {
+            ScreenshotDesc desc = {};
+            desc.pRenderTarget = pSwapChain->ppRenderTargets[pDesc->mIndex];
+            desc.ppWaitSemaphores = pDesc->ppWaitSemaphores;
+            desc.mWaitSemaphoresCount = pDesc->mWaitSemaphoreCount;
+            desc.mColorSpace = pSwapChain->mColorSpace;
+            desc.discardAlpha = true;
+            desc.flipRedBlue = false;
+            captureScreenshot(&desc);
+        }
+#endif
         ASSERT(pQueue);
         if (waitSemaphoreCount > 0)
         {

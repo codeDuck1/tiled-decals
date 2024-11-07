@@ -1132,13 +1132,13 @@ public:
         waitForToken(&token);
 
         tf_free(meshConstants);
-        initScreenshotInterface(pRenderer, pGraphicsQueue);
+        initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
         return true;
     }
 
     void Exit()
     {
-        exitScreenshotInterface();
+        exitScreenshotCapturer();
         exitCameraController(pCameraController);
         tf_free(gInitializeVal);
         gInitializeVal = NULL;

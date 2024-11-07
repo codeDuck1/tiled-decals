@@ -1,0 +1,3 @@
+#comp copy.comp
+#include "copy.comp.fsl"
+#end

@@ -7,6 +7,9 @@
     <Filter Include="Application\Profiler">
       <UniqueIdentifier>{a4136fae-ec06-4b27-9513-3b0867ff08b9}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Application\Screenshot">
+      <UniqueIdentifier>{7deb4c09-f77d-41c5-9ae8-c307147d5e95}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Application\ThirdParty\OpenSource\imgui">
       <UniqueIdentifier>{1fc9fc4d-290c-4ffe-b832-0dc5c83c6469}</UniqueIdentifier>
     </Filter>
@@ -142,6 +145,12 @@
     <Filter Include="Graphics">
       <UniqueIdentifier>{5292483a-979d-41cf-b195-9b910dbf9a3c}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Application\Screenshot\Shaders\FSL">
+      <UniqueIdentifier>{959a9912-3114-4865-9cb4-5f877d6574a3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Application\Screenshot\Shaders">
+      <UniqueIdentifier>{7b7947c4-8f6a-4b45-9800-c2e8a8fdbcbe}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Application\UI\Shaders\FSL">
       <UniqueIdentifier>{ec98f7d2-1ed6-44d0-8420-aa8a4edb35fc}</UniqueIdentifier>
     </Filter>
@@ -165,8 +174,8 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Profiler\ProfilerBase.cpp">
       <Filter>Application\Profiler</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\Screenshot.cpp">
-      <Filter>Application</Filter>
+    <ClCompile Include="..\..\..\..\..\Common_3\Application\Screenshot\Screenshot.cpp">
+      <Filter>Application\Screenshot</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui.cpp">
       <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
@@ -594,6 +603,12 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.h">
       <Filter>Utilities\Threading</Filter>
     </ClInclude>
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\Screenshot\Shaders\FSL\copy.comp.fsl">
+      <Filter>Application\Screenshot\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\Screenshot\Shaders\FSL\Screenshot_ShaderList.fsl">
+      <Filter>Application\Screenshot\Shaders\FSL</Filter>
+    </FSLShader>
     <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\imgui.frag.fsl">
       <Filter>Application\UI\Shaders\FSL</Filter>
     </FSLShader>
