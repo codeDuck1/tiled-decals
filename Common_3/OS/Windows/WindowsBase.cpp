@@ -216,6 +216,8 @@ void updateBaseSubsystems(float deltaTime, bool appDrawn)
 
 #ifdef ENABLE_FORGE_SCRIPTING
     platformUpdateLuaScriptingSystem(appDrawn);
+#else
+    (void)appDrawn;
 #endif
 
 #ifdef ENABLE_FORGE_UI
@@ -318,6 +320,8 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     }
     luaDefineScripts(scriptDescs, numScripts);
 #endif
+#else
+    (void)pSettings;
 #endif
 }
 

@@ -522,6 +522,9 @@ inline void uiSetCollapsingHeaderWidgetCollapsed(CollapsingHeaderWidget* pWidget
 #ifdef ENABLE_FORGE_UI
     pWidget->mCollapsed = collapsed;
     pWidget->mPreviousCollapsed = !collapsed;
+#else
+    (void)pWidget;
+    (void)collapsed;
 #endif
 }
 
