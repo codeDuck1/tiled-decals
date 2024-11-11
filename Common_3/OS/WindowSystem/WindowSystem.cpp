@@ -256,6 +256,8 @@ static void wndUpdateResolutionsList(void* pWindowResWidget)
     *pDropdown->pData = activeResIdx;
 }
 
+#ifdef ENABLE_FORGE_UI
+
 static void wndUpdateResolution(void* pUserData)
 {
     ASSERT(pUserData);
@@ -311,6 +313,28 @@ static void wndSelectRecommendedWindowResolution(void* pUserData, const MonitorD
     wndUpdateResolution(pWidget);
 }
 
+static void monitorUpdateResolutionUICallback(void* pUserData)
+{
+    UNREF_PARAM(pUserData);
+    uint32_t monitorCount = getMonitorCount();
+    for (uint32_t i = 0; i < monitorCount; ++i)
+    {
+        if (gMonitorResolution[i] != gMonitorLastResolution[i])
+        {
+            MonitorDesc* pMonitor = getMonitor(i);
+            setResolution(pMonitor, &pMonitor->resolutions[gMonitorResolution[i]]);
+
+            gMonitorLastResolution[i] = gMonitorResolution[i];
+            if (i == getActiveMonitorIdx() && !pWindowRef->fullScreen)
+            {
+                wndUpdateResolutionsList(pUserData);
+                wndSelectRecommendedWindowResolution(pUserData, getMonitor(i));
+            }
+        }
+    }
+}
+#endif
+
 void wndSetWindowed(void* pUserData)
 {
     setWindowed(pWindowRef);
@@ -360,27 +384,6 @@ void wndShowWindow()
     WindowDesc* pWindow = pWindowRef;
 
     showWindow(pWindow);
-}
-
-static void monitorUpdateResolution(void* pUserData)
-{
-    UNREF_PARAM(pUserData);
-    uint32_t monitorCount = getMonitorCount();
-    for (uint32_t i = 0; i < monitorCount; ++i)
-    {
-        if (gMonitorResolution[i] != gMonitorLastResolution[i])
-        {
-            MonitorDesc* pMonitor = getMonitor(i);
-            setResolution(pMonitor, &pMonitor->resolutions[gMonitorResolution[i]]);
-
-            gMonitorLastResolution[i] = gMonitorResolution[i];
-            if (i == getActiveMonitorIdx() && !pWindowRef->fullScreen)
-            {
-                wndUpdateResolutionsList(pUserData);
-                wndSelectRecommendedWindowResolution(pUserData, getMonitor(i));
-            }
-        }
-    }
 }
 
 void wndMoveWindow(void* pUserData)
@@ -883,7 +886,7 @@ void platformSetupWindowSystemUI(IApp* pApp)
                 gMonitorLastResolution[i] = (int32_t)j;
             }
 
-            uiSetWidgetOnEditedCallback(monitorWidgets[j], pWindowResDropdown, monitorUpdateResolution);
+            uiSetWidgetOnEditedCallback(monitorWidgets[j], pWindowResDropdown, monitorUpdateResolutionUICallback);
             uiSetWidgetDeferred(monitorWidgets[j], false);
         }
 
@@ -948,6 +951,8 @@ void platformSetupWindowSystemUI(IApp* pApp)
 
     REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Cursor", &inputControlsWidget, WIDGET_TYPE_COLLAPSING_HEADER));
 #endif
+#else
+    (void)pApp;
 #endif
 }
 
@@ -955,5 +960,7 @@ void platformToggleWindowSystemUI(bool active)
 {
 #ifdef ENABLE_FORGE_UI
     uiSetComponentActive(pWindowControlsComponent, active);
+#else
+    (void)active;
 #endif
 }

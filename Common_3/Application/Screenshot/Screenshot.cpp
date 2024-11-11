@@ -68,8 +68,70 @@ typedef struct ScreenshotRootConstant
 
 static ScreenshotCapturer* pScreenshotCapturer = NULL;
 
+#ifdef ENABLE_SCREENSHOT
+typedef struct stbiw_ctx
+{
+    uint8_t* pBuffer;
+    int      mOffset;
+} stbiw_ctx;
+
+static void stbiw_func(void* context, void* data, int size)
+{
+    stbiw_ctx* ctx = (stbiw_ctx*)context;
+    memcpy(ctx->pBuffer + ctx->mOffset, data, size);
+    ctx->mOffset += size;
+}
+
 // stbi ignores Alpha channel for HDR. DiscardAlpha is only meaningful when saveAsHDR == false
-static void saveScreenshotToDisk(const char* name, Buffer* pBuffer, bool saveAsHDR, bool discardAlpha, uint32_t width, uint32_t height);
+static void saveScreenshotToDisk(const char* name, Buffer* pBuffer, bool saveAsHDR, bool discardAlpha, uint32_t width, uint32_t height)
+{
+    char        screenshotFileName[FS_MAX_PATH] = {};
+    const char* ext = saveAsHDR ? ".hdr" : ".png";
+    size_t      nameLen = strlen(name);
+    memcpy(screenshotFileName, name, nameLen);
+    memcpy(screenshotFileName + nameLen, ext, 4);
+    screenshotFileName[nameLen + 4] = '\0';
+
+    void* pEncodedImage;
+    int   encodedSize = 0;
+
+    if (!saveAsHDR)
+    {
+        // Using a cpu buffer speeds things up greatly here even with extra memcpy.
+        int            numComponents = discardAlpha ? 3 : 4;
+        unsigned char* cpuBuffer = (unsigned char*)tf_malloc(width * height * numComponents);
+        unsigned char* gpuBuffer = (unsigned char*)pBuffer->pCpuMappedAddress;
+        for (uint32_t i = 0; i < width * height; i++)
+        {
+            memcpy(cpuBuffer + i * numComponents, gpuBuffer + i * 4, numComponents);
+        }
+        stbi_write_png_compression_level = 4;
+        pEncodedImage = stbi_write_png_to_mem(cpuBuffer, width * numComponents, width, height, numComponents, &encodedSize);
+        tf_free(cpuBuffer);
+    }
+    else
+    {
+        // stbi does not offer a write_hdr_to_mem, we need to allocate memory ourselves.
+        pEncodedImage = tf_malloc(width * height * sizeof(float4));
+        stbiw_ctx ctx = { (uint8_t*)pEncodedImage };
+        stbi_write_hdr_to_func(stbiw_func, &ctx, width, height, 4, (float*)pBuffer->pCpuMappedAddress);
+        encodedSize = ctx.mOffset;
+    }
+    FileStream fs = {};
+    if (fsOpenStreamFromPath(RD_SCREENSHOTS, screenshotFileName, FM_WRITE, &fs))
+    {
+        LOGF(eINFO, "Writing screenshot to %s", screenshotFileName);
+        VERIFY(fsWriteToStream(&fs, pEncodedImage, (size_t)encodedSize) == (size_t)encodedSize);
+        VERIFY(fsCloseStream(&fs));
+    }
+    else
+    {
+        LOGF(eERROR, "Failed to open file for a screenshot: %s", screenshotFileName);
+    }
+
+    tf_free(pEncodedImage);
+}
+#endif
 
 void initScreenshotCapturer(Renderer* pRenderer, Queue* pGraphicsQueue, const char* appName)
 {
@@ -147,6 +209,10 @@ void initScreenshotCapturer(Renderer* pRenderer, Queue* pGraphicsQueue, const ch
     copyPipelineDesc->pRootSignature = pScreenshotCapturer->pCopyRootSignature;
     copyPipelineDesc->pShaderProgram = pScreenshotCapturer->pCopyShader;
     addPipeline(pRenderer, &pipelineDesc, &pScreenshotCapturer->pCopyPipeline);
+#else
+    (void)pRenderer;
+    (void)pGraphicsQueue;
+    (void)appName;
 #endif
 }
 
@@ -175,13 +241,13 @@ void exitScreenshotCapturer()
 #endif
 }
 
+#ifdef ENABLE_SCREENSHOT
 static void updateUIVisibility()
 {
-#ifdef ENABLE_SCREENSHOT
     uiToggleRendering(!pScreenshotCapturer->mScreenshotCaptureRequested);
     toggleProfilerDrawing(!pScreenshotCapturer->mScreenshotCaptureRequested);
-#endif
 }
+#endif
 
 void requestScreenshotCapture(const char* name)
 {
@@ -200,6 +266,8 @@ void requestScreenshotCapture(const char* name)
     }
     pScreenshotCapturer->mScreenshotCaptureRequested = true;
     updateUIVisibility();
+#else
+    (void)name;
 #endif
 }
 
@@ -208,6 +276,8 @@ bool isScreenshotCaptureRequested()
 #ifdef ENABLE_SCREENSHOT
     ASSERT(pScreenshotCapturer);
     return pScreenshotCapturer->mScreenshotCaptureRequested;
+#else
+    return false;
 #endif
 }
 
@@ -314,67 +384,7 @@ void captureScreenshot(ScreenshotDesc* pDesc)
 
     pScreenshotCapturer->mScreenshotCaptureRequested = false;
     updateUIVisibility();
+#else
+    (void)pDesc;
 #endif
-}
-
-typedef struct stbiw_ctx
-{
-    uint8_t* pBuffer;
-    int      mOffset;
-} stbiw_ctx;
-
-static void stbiw_func(void* context, void* data, int size)
-{
-    stbiw_ctx* ctx = (stbiw_ctx*)context;
-    memcpy(ctx->pBuffer + ctx->mOffset, data, size);
-    ctx->mOffset += size;
-}
-
-void saveScreenshotToDisk(const char* name, Buffer* pBuffer, bool saveAsHDR, bool discardAlpha, uint32_t width, uint32_t height)
-{
-    char        screenshotFileName[FS_MAX_PATH] = {};
-    const char* ext = saveAsHDR ? ".hdr" : ".png";
-    size_t      nameLen = strlen(name);
-    memcpy(screenshotFileName, name, nameLen);
-    memcpy(screenshotFileName + nameLen, ext, 4);
-    screenshotFileName[nameLen + 4] = '\0';
-
-    void* pEncodedImage;
-    int   encodedSize = 0;
-
-    if (!saveAsHDR)
-    {
-        // Using a cpu buffer speeds things up greatly here even with extra memcpy.
-        int            numComponents = discardAlpha ? 3 : 4;
-        unsigned char* cpuBuffer = (unsigned char*)tf_malloc(width * height * numComponents);
-        unsigned char* gpuBuffer = (unsigned char*)pBuffer->pCpuMappedAddress;
-        for (uint32_t i = 0; i < width * height; i++)
-        {
-            memcpy(cpuBuffer + i * numComponents, gpuBuffer + i * 4, numComponents);
-        }
-        stbi_write_png_compression_level = 4;
-        pEncodedImage = stbi_write_png_to_mem(cpuBuffer, width * numComponents, width, height, numComponents, &encodedSize);
-        tf_free(cpuBuffer);
-    }
-    else
-    {
-        // stbi does not offer a write_hdr_to_mem, we need to allocate memory ourselves.
-        pEncodedImage = tf_malloc(width * height * sizeof(float4));
-        stbiw_ctx ctx = { (uint8_t*)pEncodedImage };
-        stbi_write_hdr_to_func(stbiw_func, &ctx, width, height, 4, (float*)pBuffer->pCpuMappedAddress);
-        encodedSize = ctx.mOffset;
-    }
-    FileStream fs = {};
-    if (fsOpenStreamFromPath(RD_SCREENSHOTS, screenshotFileName, FM_WRITE, &fs))
-    {
-        LOGF(eINFO, "Writing screenshot to %s", screenshotFileName);
-        VERIFY(fsWriteToStream(&fs, pEncodedImage, (size_t)encodedSize) == (size_t)encodedSize);
-        VERIFY(fsCloseStream(&fs));
-    }
-    else
-    {
-        LOGF(eERROR, "Failed to open file for a screenshot: %s", screenshotFileName);
-    }
-
-    tf_free(pEncodedImage);
 }

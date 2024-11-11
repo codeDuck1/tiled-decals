@@ -2174,6 +2174,10 @@ UIWidget* uiAddDynamicWidgets(DynamicUIWidgets* pDynamicUI, const char* pLabel, 
 
     return arrpush(pDynamicUI->mDynamicProperties, cloneWidget(&widget));
 #else
+    (void)pDynamicUI;
+    (void)pLabel;
+    (void)pWidget;
+    (void)type;
     return NULL;
 #endif
 }
@@ -2187,6 +2191,9 @@ void uiShowDynamicWidgets(const DynamicUIWidgets* pDynamicUI, UIComponent* pGui)
         UIWidget* pNewWidget = uiAddComponentWidget(pGui, pWidget->mLabel, pWidget->pWidget, pWidget->mType, false);
         cloneWidgetBase(pNewWidget, pWidget);
     }
+#else
+    (void)pDynamicUI;
+    (void)pGui;
 #endif
 }
 
@@ -2199,6 +2206,9 @@ void uiHideDynamicWidgets(const DynamicUIWidgets* pDynamicUI, UIComponent* pGui)
         // in mDynamicPropHandles will not match once  UIComponent::mWidgets changes size.
         uiRemoveComponentWidget(pGui, pDynamicUI->mDynamicProperties[i]);
     }
+#else
+    (void)pDynamicUI;
+    (void)pGui;
 #endif
 }
 
@@ -2211,6 +2221,8 @@ void uiRemoveDynamicWidgets(DynamicUIWidgets* pDynamicUI)
     }
 
     arrfree(pDynamicUI->mDynamicProperties);
+#else
+    (void)pDynamicUI;
 #endif
 }
 
@@ -2229,12 +2241,12 @@ void uiAddComponent(const char* pTitle, const UIComponentDesc* pDesc, UIComponen
     pComponent->mFlags |= GUI_COMPONENT_FLAGS_START_COLLAPSED;
 #endif
 
+    bool useDefaultFallbackFont = false;
+
 #ifdef ENABLE_FORGE_FONTS
     // Functions not accessible via normal interface header
     extern void*    fntGetRawFontData(uint32_t fontID);
     extern uint32_t fntGetRawFontDataSize(uint32_t fontID);
-
-    bool useDefaultFallbackFont = false;
 
     // Use Requested Forge Font
     void*    pFontBuffer = fntGetRawFontData(pDesc->mFontID);
@@ -2297,6 +2309,10 @@ void uiAddComponent(const char* pTitle, const UIComponentDesc* pDesc, UIComponen
     arrpush(pUserInterface->mComponents, pComponent);
 
     *ppUIComponent = pComponent;
+#else
+    (void)pTitle;
+    (void)pDesc;
+    (void)ppUIComponent;
 #endif
 }
 
@@ -2323,6 +2339,8 @@ void uiRemoveComponent(UIComponent* pGui)
     }
 
     tf_free(pGui);
+#else
+    (void)pGui;
 #endif
 }
 
@@ -2331,6 +2349,9 @@ void uiSetComponentActive(UIComponent* pUIComponent, bool active)
 #ifdef ENABLE_FORGE_UI
     ASSERT(pUIComponent);
     pUIComponent->mActive = active;
+#else
+    (void)pUIComponent;
+    (void)active;
 #endif
 }
 
@@ -2354,6 +2375,11 @@ UIWidget* uiAddComponentWidget(UIComponent* pGui, const char* pLabel, const void
 
     return pGui->mWidgets[arrlen(pGui->mWidgets) - 1];
 #else
+    (void)pGui;
+    (void)pLabel;
+    (void)pWidget;
+    (void)type;
+    (void)clone;
     return NULL;
 #endif
 }
@@ -2374,6 +2400,9 @@ void uiRemoveComponentWidget(UIComponent* pGui, UIWidget* pWidget)
         arrdel(pGui->mWidgetsClone, i);
         arrdel(pGui->mWidgets, i);
     }
+#else
+    (void)pGui;
+    (void)pWidget;
 #endif
 }
 
@@ -2387,6 +2416,8 @@ void uiRemoveAllComponentWidgets(UIComponent* pGui)
 
     arrfree(pGui->mWidgets);
     arrfree(pGui->mWidgetsClone);
+#else
+    (void)pGui;
 #endif
 }
 
@@ -2400,6 +2431,9 @@ void uiSetComponentFlags(UIComponent* pGui, int32_t flags)
     ASSERT(pGui);
 
     pGui->mFlags = flags;
+#else
+    (void)pGui;
+    (void)flags;
 #endif
 }
 
@@ -2409,6 +2443,9 @@ void uiSetWidgetDeferred(UIWidget* pWidget, bool deferred)
     ASSERT(pWidget);
 
     pWidget->mDeferred = deferred;
+#else
+    (void)pWidget;
+    (void)deferred;
 #endif
 }
 
@@ -2419,6 +2456,10 @@ void uiSetWidgetOnHoverCallback(UIWidget* pWidget, void* pUserData, WidgetCallba
 
     pWidget->pOnHoverUserData = pUserData;
     pWidget->pOnHover = callback;
+#else
+    (void)pWidget;
+    (void)pUserData;
+    (void)callback;
 #endif
 }
 
@@ -2429,6 +2470,10 @@ void uiSetWidgetOnActiveCallback(UIWidget* pWidget, void* pUserData, WidgetCallb
 
     pWidget->pOnActiveUserData = pUserData;
     pWidget->pOnActive = callback;
+#else
+    (void)pWidget;
+    (void)pUserData;
+    (void)callback;
 #endif
 }
 
@@ -2439,6 +2484,10 @@ void uiSetWidgetOnFocusCallback(UIWidget* pWidget, void* pUserData, WidgetCallba
 
     pWidget->pOnFocusUserData = pUserData;
     pWidget->pOnFocus = callback;
+#else
+    (void)pWidget;
+    (void)pUserData;
+    (void)callback;
 #endif
 }
 
@@ -2449,6 +2498,10 @@ void uiSetWidgetOnEditedCallback(UIWidget* pWidget, void* pUserData, WidgetCallb
 
     pWidget->pOnEditedUserData = pUserData;
     pWidget->pOnEdited = callback;
+#else
+    (void)pWidget;
+    (void)pUserData;
+    (void)callback;
 #endif
 }
 
@@ -2459,6 +2512,10 @@ void uiSetWidgetOnDeactivatedCallback(UIWidget* pWidget, void* pUserData, Widget
 
     pWidget->pOnDeactivatedUserData = pUserData;
     pWidget->pOnDeactivated = callback;
+#else
+    (void)pWidget;
+    (void)pUserData;
+    (void)callback;
 #endif
 }
 
@@ -2469,6 +2526,10 @@ void uiSetWidgetOnDeactivatedAfterEditCallback(UIWidget* pWidget, void* pUserDat
 
     pWidget->pOnDeactivatedAfterEditUserData = pUserData;
     pWidget->pOnDeactivatedAfterEdit = callback;
+#else
+    (void)pWidget;
+    (void)pUserData;
+    (void)callback;
 #endif
 }
 
@@ -2477,6 +2538,9 @@ FORGE_API void uiSetSameLine(UIWidget* pGuiComponent, bool sameLine)
 {
 #ifdef ENABLE_FORGE_UI
     pGuiComponent->mSameLine = sameLine;
+#else
+    (void)pGuiComponent;
+    (void)sameLine;
 #endif
 }
 
@@ -2798,6 +2862,8 @@ void platformUpdateUserInterface(float deltaTime)
 
     extern void updateProfilerUI();
     updateProfilerUI();
+#else
+    (void)deltaTime;
 #endif
 }
 
@@ -2994,6 +3060,8 @@ void initUserInterface(UserInterfaceDesc* pDesc)
     // Add a default fallback font (at index 0)
     uint32_t fallbackFontTexId = addImguiFont(NULL, 0, NULL, UINT_MAX, 0.f, &pUserInterface->pDefaultFallbackFont);
     ASSERT(fallbackFontTexId == FALLBACK_FONT_TEXTURE_INDEX);
+#else
+    (void)pDesc;
 #endif
 }
 
@@ -3344,6 +3412,8 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
     loadVirtualJoystick((ReloadType)pDesc->mLoadType, (TinyImageFormat)pDesc->mColorFormat);
 #endif
+#else
+    (void)pDesc;
 #endif
 }
 
@@ -3373,6 +3443,8 @@ void unloadUserInterface(uint32_t unloadType)
             removeRootSignature(pUserInterface->pRenderer, pUserInterface->pRootSignatureTexturedMs);
         }
     }
+#else
+    (void)unloadType;
 #endif
 }
 
@@ -3490,6 +3562,8 @@ void cmdDrawUserInterface(Cmd* pCmd)
     float4 color{ 1.0f, 1.0f, 1.0f, 1.0f };
     drawVirtualJoystick(pCmd, &color, vtxDst);
 #endif
+#else
+    (void)pCmd;
 #endif
 }
 
@@ -3501,6 +3575,8 @@ void uiOnText(const wchar_t* pText)
     uint32_t len = (uint32_t)wcslen(pText);
     for (uint32_t i = 0; i < len; ++i)
         io.AddInputCharacter(pText[i]);
+#else
+    (void)pText;
 #endif
 }
 
@@ -3557,6 +3633,8 @@ void uiToggleRendering(bool enabled)
 #ifdef ENABLE_FORGE_UI
     ASSERT(pUserInterface);
     pUserInterface->mEnableRendering = enabled;
+#else
+    (void)enabled;
 #endif
 }
 

@@ -342,6 +342,8 @@ bool initFontSystem(FontSystemDesc* pDesc)
     /************************************************************************/
     /************************************************************************/
     gFontstash.mRenderInitialized = true;
+#else
+    (void)pDesc;
 #endif
     return true;
 }
@@ -464,6 +466,8 @@ void loadFontSystem(const FontSystemLoadDesc* pDesc)
         gFontstash.mScaleBias = { 2.0f / (float)pDesc->mWidth, -2.0f / (float)pDesc->mHeight };
     }
 
+#else
+    (void)pDesc;
 #endif
 }
 
@@ -492,6 +496,8 @@ void unloadFontSystem(ReloadType unloadType)
             }
         }
     }
+#else
+    (void)unloadType;
 #endif
 }
 
@@ -532,6 +538,10 @@ void cmdDrawTextWithFont(Cmd* pCmd, float2 screenCoordsInPx, const FontDrawDesc*
     // the render target is already scaled up (w/ retina) and the (x,y) position given to this function
     // is expected to be in the render target's area. Hence, we don't scale up the position again.
     fonsDrawText(fs, x /** gFontstash.mDpiScale.x*/, y /** gFontstash.mDpiScale.y*/, message, NULL);
+#else
+    (void)pCmd;
+    (void)screenCoordsInPx;
+    (void)pDesc;
 #endif
 }
 
@@ -573,6 +583,11 @@ void cmdDrawWorldSpaceTextWithFont(Cmd* pCmd, const mat4* pMatWorld, const Camer
     fonsSetBlur(fs, blur);
     fonsSetAlign(fs, FONS_ALIGN_CENTER | FONS_ALIGN_MIDDLE);
     fonsDrawText(fs, 0.0f, 0.0f, message, NULL);
+#else
+    (void)pCmd;
+    (void)pMatWorld;
+    (void)pMatProjView;
+    (void)pDesc;
 #endif
 }
 
@@ -588,6 +603,9 @@ void cmdDrawDebugFontAtlas(Cmd* pCmd, float2 screenCoordInPx)
     FONScontext* fs = gFontstash.pContext;
     fs->params.userPtr = &draw; // -V506 (draw only used inside this function)
     fonsDrawDebug(fs, screenCoordInPx.x, screenCoordInPx.y);
+#else
+    (void)pCmd;
+    (void)screenCoordInPx;
 #endif
 }
 
@@ -631,6 +649,10 @@ void fntDefineFonts(const FontDesc* pDescs, uint32_t count, uint32_t* pOutIDs)
 
         pOutIDs[i] = id;
     }
+#else
+    (void)pDescs;
+    (void)count;
+    (void)pOutIDs;
 #endif
 }
 
@@ -664,6 +686,8 @@ void fntResetFontAtlas(int2 newAtlasSize)
     }
     FONScontext* fs = gFontstash.pContext;
     fonsResetAtlas(fs, newAtlasSize.x, newAtlasSize.y);
+#else
+    (void)newAtlasSize;
 #endif
 }
 
@@ -674,6 +698,8 @@ void fntExpandAtlas(int2 additionalSize)
 
     FONScontext* fs = gFontstash.pContext;
     fonsExpandAtlas(fs, additionalSize.x, additionalSize.y);
+#else
+    (void)additionalSize;
 #endif
 }
 
@@ -685,6 +711,7 @@ void* fntGetRawFontData(uint32_t fontID)
     else
         return NULL;
 #else
+    (void)fontID;
     return NULL;
 #endif
 }
@@ -697,6 +724,7 @@ uint32_t fntGetRawFontDataSize(uint32_t fontID)
     else
         return UINT_MAX;
 #else
+    (void)fontID;
     return 0;
 #endif
 }
@@ -723,6 +751,8 @@ float2 fntMeasureFontText(const char* pText, const FontDrawDesc* pDrawDesc)
 
     return float2(textBounds[2] - textBounds[0], textBounds[3] - textBounds[1]);
 #else
+    (void)pText;
+    (void)pDrawDesc;
     return float2(0, 0);
 #endif
 }

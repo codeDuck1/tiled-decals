@@ -98,6 +98,8 @@ void SkeletonBatcher::Initialize(const SkeletonRenderDesc& skeletonRenderDesc)
         }
     }
 
+#else
+    (void)skeletonRenderDesc;
 #endif
 }
 
@@ -239,6 +241,8 @@ void SkeletonBatcher::Load(const SkeletonBatcherLoadDesc* pDesc)
         pipelineSettings.pVertexLayout = &boneVertexLayout;
         addPipeline(mRenderer, &desc, &mBonePipeline);
     }
+#else
+    (void)pDesc;
 #endif
 }
 void SkeletonBatcher::Unload(ReloadType reloadType)
@@ -258,6 +262,8 @@ void SkeletonBatcher::Unload(ReloadType reloadType)
         removeShader(mRenderer, mBoneShader);
         removeShader(mRenderer, mJointShader);
     }
+#else
+    (void)reloadType;
 #endif
 }
 
@@ -300,6 +306,11 @@ void SkeletonBatcher::SetSharedUniforms(const CameraMatrix& projViewMat, const m
         mUniformDataJoints[i].mLightPosition = Vector4(lightPos);
         mUniformDataJoints[i].mLightColor = Vector4(lightColor);
     }
+#else
+    (void)projViewMat;
+    (void)viewMat;
+    (void)lightPos;
+    (void)lightColor;
 #endif
 }
 
@@ -307,6 +318,8 @@ void SkeletonBatcher::SetActiveRigs(uint32_t activeRigs)
 {
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
     mNumActiveAnimatedObjects = min(activeRigs, mNumAnimatedObjects);
+#else
+    (void)activeRigs;
 #endif
 }
 
@@ -321,6 +334,8 @@ void SkeletonBatcher::PreSetInstanceUniforms(const uint32_t frameIndex)
     {
         tfrg_atomic32_store_relaxed(&pFrameBatchSize[i], 0);
     }
+#else
+    (void)frameIndex;
 #endif
 }
 
@@ -403,6 +418,10 @@ void SkeletonBatcher::SetPerInstanceUniforms(const uint32_t frameIndex, int32_t 
             }
         }
     }
+#else
+    (void)frameIndex;
+    (void)numObjects;
+    (void)objectsOffset;
 #endif
 }
 
@@ -423,6 +442,8 @@ void SkeletonBatcher::AddAnimatedObject(AnimatedObject* animatedObject)
     ++mNumAnimatedObjects;
     ++mNumActiveAnimatedObjects;
     mCumulativeAnimatedObjectInstanceCount[mNumAnimatedObjects] = joints;
+#else
+    (void)animatedObject;
 #endif
 }
 
@@ -462,7 +483,8 @@ void SkeletonBatcher::RemoveAnimatedObject(AnimatedObject* animatedObject)
 
         ASSERT(mNumActiveAnimatedObjects <= mNumAnimatedObjects);
     }
-
+#else
+    (void)animatedObject;
 #endif
 }
 
@@ -526,5 +548,8 @@ void SkeletonBatcher::Draw(Cmd* cmd, const uint32_t frameIndex)
         }
         cmdEndDebugMarker(cmd);
     }
+#else
+    (void)cmd;
+    (void)frameIndex;
 #endif
 }
