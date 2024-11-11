@@ -102,6 +102,7 @@ const GPUProperty availableGpuProperties[] = {
 #if defined(VULKAN)
     GPU_CONFIG_PROPERTY("dynamicrenderingenabled", mDynamicRenderingSupported),
     GPU_CONFIG_PROPERTY("xclipsetransferqueueworkaroundenabled", mXclipseTransferQueueWorkaround),
+    GPU_CONFIG_PROPERTY("devicememoryreportcrashworkaround", mDeviceMemoryReportCrashWorkaround),
 
     GPU_CONFIG_PROPERTY("ycbcrextension", mYCbCrExtension),
     GPU_CONFIG_PROPERTY("fillmodenonSolid", mFillModeNonSolid),
@@ -224,6 +225,7 @@ void setDefaultGPUProperties(GpuDesc* pGpuDesc)
 #if defined(VULKAN)
     pGpuDesc->mDynamicRenderingSupported = 0;
     pGpuDesc->mXclipseTransferQueueWorkaround = 0;
+    pGpuDesc->mDeviceMemoryReportCrashWorkaround = 0;
     pGpuDesc->mYCbCrExtension = 0;
     pGpuDesc->mFillModeNonSolid = 0;
     pGpuDesc->mKHRRayQueryExtension = 0;
