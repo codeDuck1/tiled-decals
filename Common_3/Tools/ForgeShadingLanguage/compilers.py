@@ -104,10 +104,12 @@ def util_shadertarget_dx(stage, features):
     }
     return stage_dx[stage] + level_dx
 
-def util_spirv_target(features):
+def util_spirv_target(features, binary: ShaderBinary):
     if Features.RAYTRACING in features:
         return 'spirv1.4'
-    return 'spirv1.3' # vulkan1.1 default
+    if WaveopsFlags.WAVE_OPS_NONE != binary.waveops_flags:
+        return 'spirv1.3' # vulkan1.1 default
+    return 'spirv1.0' # vulkan1.0 default
 
 def util_shadertarget_metal(platform : Platforms, binary: ShaderBinary):
     if Features.RAYTRACING in binary.features or \
@@ -159,7 +161,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             if debug: params += ['-g']
             params += ['-V', src, '-o', compiled_filepath, '-I'+fsl_basepath]
             params += ['-S', binary.stage.name.lower()]
-            params += ['--target-env', util_spirv_target(binary.features)]
+            params += ['--target-env', util_spirv_target(binary.features, binary)]
             
             # spirv_opt = bin.replace('glslangValidator.exe', 'spirv-opt.exe')
             # spirv_opt_filepath = compiled_filepath + '_opt'

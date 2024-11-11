@@ -175,8 +175,13 @@ typedef enum ResourceState
     RESOURCE_STATE_COMMON = 0x2000,
     RESOURCE_STATE_ACCELERATION_STRUCTURE_READ = 0x4000,
     RESOURCE_STATE_ACCELERATION_STRUCTURE_WRITE = 0x8000,
+#if defined(VULKAN) || defined(PROSPERO)
+    RESOURCE_STATE_UNORDERED_ACCESS_PIXEL = 0x10000,
+#else
+    RESOURCE_STATE_UNORDERED_ACCESS_PIXEL = RESOURCE_STATE_UNORDERED_ACCESS,
+#endif
 #if defined(QUEST_VR)
-    RESOURCE_STATE_SHADING_RATE_SOURCE = 0x10000,
+    RESOURCE_STATE_SHADING_RATE_SOURCE = 0x20000,
 #endif
 } ResourceState;
 MAKE_ENUM_FLAG(uint32_t, ResourceState)
@@ -2888,6 +2893,7 @@ typedef struct GpuDesc
 #if defined(VULKAN)
     uint32_t mDynamicRenderingSupported : 1;
     uint32_t mXclipseTransferQueueWorkaround : 1;
+    uint32_t mDeviceMemoryReportCrashWorkaround : 1;
     uint32_t mYCbCrExtension : 1;
     uint32_t mFillModeNonSolid : 1;
     uint32_t mKHRRayQueryExtension : 1;

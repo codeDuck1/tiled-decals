@@ -2134,7 +2134,7 @@ VkAccessFlags util_to_vk_access_flags(ResourceState state)
     {
         ret |= VK_ACCESS_INDEX_READ_BIT;
     }
-    if (state & RESOURCE_STATE_UNORDERED_ACCESS)
+    if (state & (RESOURCE_STATE_UNORDERED_ACCESS | RESOURCE_STATE_UNORDERED_ACCESS_PIXEL))
     {
         ret |= VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
     }
@@ -2197,7 +2197,7 @@ VkImageLayout util_to_vk_image_layout(ResourceState usage)
     else if (usage & RESOURCE_STATE_DEPTH_READ)
         return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
 
-    if (usage & RESOURCE_STATE_UNORDERED_ACCESS)
+    if (usage & (RESOURCE_STATE_UNORDERED_ACCESS | RESOURCE_STATE_UNORDERED_ACCESS_PIXEL))
         return VK_IMAGE_LAYOUT_GENERAL;
 
     if (usage & RESOURCE_STATE_SHADER_RESOURCE)
@@ -2304,7 +2304,9 @@ static inline FORGE_CONSTEXPR VkPipelineStageFlags ToPipelineStageFlags(Renderer
         if (state & RESOURCE_STATE_UNORDERED_ACCESS)
         {
             flags |= VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
-            // #TODO: Split into different state
+        }
+        if (state & RESOURCE_STATE_UNORDERED_ACCESS_PIXEL)
+        {
             flags |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
         }
         if (state & RESOURCE_STATE_RENDER_TARGET)
@@ -2844,9 +2846,6 @@ static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pCon
     VkPhysicalDeviceProperties2KHR     gpuProperties = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2_KHR, &subgroupProperties };
     vkGetPhysicalDeviceProperties2KHR(pGpuDesc->mVk.pGpu, &gpuProperties);
 
-#if defined(GFX_DEVICE_MEMORY_TRACKING)
-    gEnableDeviceMemoryTracking &= pGpuDesc->mDeviceMemoryReportExtension;
-#endif
     pGpuDesc->mDynamicRenderingSupported = dynamicRenderingFeatures.dynamicRendering;
 
     const bool bufferDeviceAddressFeature = bufferDeviceAddressFeatures.bufferDeviceAddress;
@@ -3782,6 +3781,9 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     vkGetPhysicalDeviceFeatures2KHR(pRenderer->pGpu->mVk.pGpu, &gpuFeatures2);
 
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
+    // Note: on some devices this extention causes crash on swapchain creation even though it is reported as supported
+    gEnableDeviceMemoryTracking &= !pRenderer->pGpu->mDeviceMemoryReportCrashWorkaround;
+
     VkDeviceDeviceMemoryReportCreateInfoEXT memoryReport = {};
     memoryReport.flags = 0;
     memoryReport.pfnUserCallback = MemoryReportCallback;
