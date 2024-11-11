@@ -140,7 +140,7 @@
         xcopy /Y /S /D "$(TheForgeArtDir)Scripts\$(ProjectName)\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\$(ProjectName)\"
         xcopy /Y /S /D  "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
 
-        xcopy /Y /S /D "$(TheForgeArtDir)Animation\stormtrooper\animations\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stormtrooper\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Animation\stormtrooper\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stormtrooper\"
         xcopy /Y /S /D "$(TheForgeArtDir)Animation\stormtrooper\skeleton.ozz" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stormtrooper\"
         xcopy /Y /S /D "$(TheForgeArtDir)Meshes\stormtrooper\riggedMesh.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\stormtrooper\"
         xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\Stormtrooper_D.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
@@ -207,7 +207,7 @@
         xcopy /Y /S /D "$(TheForgeArtDir)Scripts\$(ProjectName)\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\$(ProjectName)\"
         xcopy /Y /S /D  "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
 
-        xcopy /Y /S /D "$(TheForgeArtDir)Animation\stormtrooper\animations\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stormtrooper\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Animation\stormtrooper\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stormtrooper\"
         xcopy /Y /S /D "$(TheForgeArtDir)Animation\stormtrooper\skeleton.ozz" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stormtrooper\"
         xcopy /Y /S /D "$(TheForgeArtDir)Meshes\stormtrooper\riggedMesh.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\stormtrooper\"
         xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\Stormtrooper_D.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
