@@ -48,7 +48,7 @@
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\renderSceneBRDF_resources.h.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\renderSceneShadows.frag.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\renderSceneShadows.vert.fsl" />
-    <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\ShaderList.fsl" />
+    <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\shaders.list" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\showCapsules.frag.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\showCapsules.vert.fsl" />
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\skybox.frag.fsl" />
@@ -67,7 +67,6 @@
     <ProjectReference Include="..\Libraries\Renderer\Renderer.vcxproj">
       <Project>{db6193e0-3c12-450f-b344-dc4daed8c421}</Project>
     </ProjectReference>
-
     <ProjectReference Include="..\Libraries\Tools\SpirvTools\SpirvTools.vcxproj">
       <Project>{5e22ffea-7871-4e40-96b0-269809340c5f}</Project>
     </ProjectReference>

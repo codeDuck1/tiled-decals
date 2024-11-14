@@ -18,7 +18,7 @@
     <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\basic.vert.fsl" />
     <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\copyQuad.frag.fsl" />
     <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\copyQuad.vert.fsl" />
-    <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\ShaderList.fsl" />
+    <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\shaders.list" />
     <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\skybox.frag.fsl" />
     <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\skybox.vert.fsl" />
   </ItemGroup>

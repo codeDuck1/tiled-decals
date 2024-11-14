@@ -141,7 +141,7 @@
     <FSLShader Include="..\src\21_Animations\Shaders\FSL\cube.vert.fsl" />
     <FSLShader Include="..\src\21_Animations\Shaders\FSL\plane.frag.fsl" />
     <FSLShader Include="..\src\21_Animations\Shaders\FSL\plane.vert.fsl" />
-    <FSLShader Include="..\src\21_Animations\Shaders\FSL\ShaderList.fsl" />
+    <FSLShader Include="..\src\21_Animations\Shaders\FSL\shaders.list" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\21_Animations\21_Animations.cpp" />

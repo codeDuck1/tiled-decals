@@ -57,7 +57,7 @@
     <FSLShader Include="..\src\Shaders\FSL\rasterizer.h.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\ShaderList.fsl">
+    <FSLShader Include="..\src\Shaders\FSL\shaders.list">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\skybox.frag.fsl">

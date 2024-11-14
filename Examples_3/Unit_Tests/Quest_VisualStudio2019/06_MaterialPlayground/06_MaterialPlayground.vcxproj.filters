@@ -108,7 +108,7 @@
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\renderSceneShadows.vert.fsl">
       <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\ShaderList.fsl">
+    <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\shaders.list">
       <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\showCapsules.frag.fsl">

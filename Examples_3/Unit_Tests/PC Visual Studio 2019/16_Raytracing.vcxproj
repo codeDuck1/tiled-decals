@@ -24,7 +24,7 @@
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\DisplayTexture.frag.fsl" />
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\DisplayTexture.vert.fsl" />
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\RayQuery.comp.fsl" />
-    <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\ShaderList.fsl" />
+    <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\shaders.list" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\Art\Scripts\16_Raytracing\Test_RaytracingTechnique_RayQuery.lua" />

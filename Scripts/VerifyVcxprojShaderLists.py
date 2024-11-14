@@ -53,20 +53,20 @@ def verifyVcxprojShaderList(vcxprojPath: str) -> None:
     with open(vcxprojPath, "r") as f:
         vcxprojDirPath = os.path.dirname(vcxprojPath)
         for line in f:
-            if "ShaderList.fsl" in line:
+            if "shaders.list" in line:
                 shaderListPaths.append(normalizeQuotedFilepath(line, vcxprojDirPath))
             elif ".fsl" in line:
                 vcxprojShadersSet.add(normalizeQuotedFilepath(line, vcxprojDirPath))
 
     if not shaderListPaths:
-        print("No ShaderList.fsl found for project", vcxprojPath)
+        print("No shaders.list found for project", vcxprojPath)
         return
 
     global shaderListsCount
     shaderListsCount += len(shaderListPaths)
 
     for shaderListPath in shaderListPaths:
-        print("Found ShaderList.fsl at", shaderListPath, "for project", vcxprojPath)
+        print("Found shaders.list at", shaderListPath, "for project", vcxprojPath)
         
         with open(shaderListPath, "r") as f:
             shaderListDirPath = os.path.dirname(shaderListPath)
@@ -86,7 +86,7 @@ def verifyVcxprojShaderList(vcxprojPath: str) -> None:
                         missingShadersPerProject[vcxprojRelPath].add(shaderName)
                     
 if __name__ == "__main__":
-    print("Started .vcxproj ShaderList.fsl verification")
+    print("Started .vcxproj shaders.list verification")
 
     for dirpath, dirnames, filenames in os.walk(theForgePath):
         if(dirExcludeRegex.search(dirpath)):
@@ -105,7 +105,7 @@ if __name__ == "__main__":
             printDict(missingShadersPerProject, f)
     
     if shaderListsCount == 0:
-        print("No ShaderList.fsl files found. Something is wrong, fix this script: {}.".format(__file__), file=sys.stderr)
+        print("No shaders.list files found. Something is wrong, fix this script: {}.".format(__file__), file=sys.stderr)
         exit(1)
 
     exit(len(missingShadersPerProject) != 0)

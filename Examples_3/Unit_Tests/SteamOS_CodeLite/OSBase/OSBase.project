@@ -9,7 +9,7 @@
     <VirtualDirectory Name="Shaders">
       <VirtualDirectory Name="FSL">
         <File Name="../../../../Common_3/Application/Screenshot/Shaders/FSL/copy.comp.fsl"/>
-        <File Name="../../../../Common_3/Application/Screenshot/Shaders/FSL/Screenshot_ShaderList.fsl"/>
+        <File Name="../../../../Common_3/Application/Screenshot/Shaders/FSL/screenshot_shaders.list"/>
       </VirtualDirectory>
     </VirtualDirectory>
     <File Name="../../../../Common_3/Application/Screenshot/Screenshot.cpp"/>
@@ -28,7 +28,7 @@
     <VirtualDirectory Name="Animation">
       <VirtualDirectory Name="Shaders">
         <VirtualDirectory Name="FSL">
-          <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/Animation_ShaderList.fsl"/>
+          <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/animation_shaders.list"/>
           <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/joint.vert.fsl"/>
           <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/joint.frag.fsl"/>
           <File Name="../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/bone.vert.fsl"/>
@@ -320,9 +320,13 @@ fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -
 &#xD;
 shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC_UI)/*.fsl), $(fsl) $(file);)&#xD;
+	$(foreach file, $(wildcard $(SRC_UI)/*.list), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_TEXT)/*.fsl), $(fsl) $(file);)&#xD;
+	$(foreach file, $(wildcard $(SRC_TEXT)/*.list), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.list), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.fsl), $(fsl) $(file);)&#xD;
+	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.list), $(fsl) $(file);)&#xD;
 
 AS=$(CC) -O3 -c</CustomPreBuild>
       </AdditionalRules>
@@ -373,9 +377,13 @@ fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -
 &#xD;
 shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC_UI)/*.fsl), $(fsl) $(file);)&#xD;
+	$(foreach file, $(wildcard $(SRC_UI)/*.list), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_TEXT)/*.fsl), $(fsl) $(file);)&#xD;
+	$(foreach file, $(wildcard $(SRC_TEXT)/*.list), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.list), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.fsl), $(fsl) $(file);)&#xD;
+	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.list), $(fsl) $(file);)&#xD;
 
 AS=$(CC) -O3 -c
 </CustomPreBuild>

@@ -45,7 +45,7 @@
     <FSLShader Include="..\src\21_Animations\Shaders\FSL\plane.vert.fsl">
       <Filter>Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\src\21_Animations\Shaders\FSL\ShaderList.fsl">
+    <FSLShader Include="..\src\21_Animations\Shaders\FSL\shaders.list">
       <Filter>Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL</Filter>
     </FSLShader>
     <None Include="..\..\..\Art\Scripts\21_Animations\Test0.lua">

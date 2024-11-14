@@ -21,7 +21,7 @@
   <ItemGroup>
     <FSLShader Include="..\src\34_Input\Shaders\FSL\basic.frag.fsl" />
     <FSLShader Include="..\src\34_Input\Shaders\FSL\basic.vert.fsl" />
-    <FSLShader Include="..\src\34_Input\Shaders\FSL\ShaderList.fsl" />
+    <FSLShader Include="..\src\34_Input\Shaders\FSL\shaders.list" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\34_Input\ButtonDefs.h" />

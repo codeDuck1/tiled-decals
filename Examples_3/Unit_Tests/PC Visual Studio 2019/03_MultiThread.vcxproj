@@ -18,7 +18,7 @@
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Graph.vert.fsl" />
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Particle.frag.fsl" />
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Particle.vert.fsl" />
-    <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\ShaderList.fsl" />
+    <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\shaders.list" />
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Skybox.frag.fsl" />
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Skybox.vert.fsl" />
   </ItemGroup>

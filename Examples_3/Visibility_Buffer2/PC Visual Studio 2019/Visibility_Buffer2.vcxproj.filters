@@ -57,6 +57,9 @@
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h">
       <Filter>Examples_3\Visibility_Buffer\src</Filter>
     </ClInclude>
+    <FSLShader Include="..\src\Shaders\FSL\shaders.list">
+      <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
+    </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\triangle_binning.h.fsl">
       <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
     </FSLShader>
@@ -94,9 +97,6 @@
       <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\bin_rasterizer.comp.fsl">
-      <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\ShaderList.fsl">
       <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\shader_defs.h.fsl">

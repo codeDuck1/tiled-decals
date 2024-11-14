@@ -143,7 +143,7 @@
   <ItemGroup>
     <FSLShader Include="..\src\28_Skinning\Shaders\FSL\plane.frag.fsl" />
     <FSLShader Include="..\src\28_Skinning\Shaders\FSL\plane.vert.fsl" />
-    <FSLShader Include="..\src\28_Skinning\Shaders\FSL\ShaderList.fsl" />
+    <FSLShader Include="..\src\28_Skinning\Shaders\FSL\shaders.list" />
     <FSLShader Include="..\src\28_Skinning\Shaders\FSL\resources.h.fsl" />
     <FSLShader Include="..\src\28_Skinning\Shaders\FSL\skinning.frag.fsl" />
     <FSLShader Include="..\src\28_Skinning\Shaders\FSL\skinning.h.fsl" />

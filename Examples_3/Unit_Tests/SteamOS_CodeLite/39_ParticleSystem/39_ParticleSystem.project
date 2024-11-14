@@ -51,7 +51,7 @@
       <File Name="../../src/39_ParticleSystem/Shaders/FSL/shadow_pass.frag.fsl"/>
       <File Name="../../src/39_ParticleSystem/Shaders/FSL/shadow_filtering.comp.fsl"/>
       <File Name="../../src/39_ParticleSystem/Shaders/FSL/shading.h.fsl"/>
-      <File Name="../../src/39_ParticleSystem/Shaders/FSL/ShaderList.fsl"/>
+      <File Name="../../src/39_ParticleSystem/Shaders/FSL/shaders.list"/>
       <File Name="../../src/39_ParticleSystem/Shaders/FSL/shader_defs.h.fsl"/>
       <File Name="../../src/39_ParticleSystem/Shaders/FSL/resolve.frag.fsl"/>
       <File Name="../../src/39_ParticleSystem/Shaders/FSL/light_cull_resources.h.fsl"/>
@@ -165,7 +165,9 @@ DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
 fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile&#xD;
 &#xD;
 shaders:&#xD;
-	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
+	</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
@@ -250,7 +252,9 @@ DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
 fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile&#xD;
 &#xD;
 shaders:&#xD;
-	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
+	</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
