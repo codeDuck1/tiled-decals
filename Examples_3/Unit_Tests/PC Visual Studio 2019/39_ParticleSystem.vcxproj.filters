@@ -153,7 +153,7 @@
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\light_cull_resources.h.fsl">
       <Filter>Examples_3\Unit_Tests\src\39_ParticleSystem\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\ShaderList.fsl">
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\shaders.list">
       <Filter>Examples_3\Unit_Tests\src\39_ParticleSystem\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\shader_defs.h.fsl">

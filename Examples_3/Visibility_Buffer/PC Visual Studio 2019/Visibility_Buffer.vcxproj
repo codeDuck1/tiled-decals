@@ -32,7 +32,7 @@
     <FSLShader Include="..\src\Shaders\FSL\godray_blur.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\resolve.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\resolve.vert.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\ShaderList.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\shaders.list" />
     <FSLShader Include="..\src\Shaders\FSL\shadow_pass.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\shadow_pass_alpha.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\shadow_pass_alpha.vert.fsl" />

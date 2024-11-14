@@ -44,7 +44,7 @@
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\resolve.vert.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\screenSpaceShadows.comp.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\SDF_Constant.h.fsl" />
-    <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\ShaderList.fsl" />
+    <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\shaders.list" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\Shader_Defs.h.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\skybox.frag.fsl" />
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\skybox.vert.fsl" />

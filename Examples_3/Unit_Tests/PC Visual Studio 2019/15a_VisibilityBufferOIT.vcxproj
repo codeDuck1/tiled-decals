@@ -36,7 +36,7 @@
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\resolve.vert.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\triangle_filtering_impl.h.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\vrs_resources.h.fsl" />
-    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\ShaderList.fsl" />
+    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\shaders.list" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\shader_defs.h.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\shadow_pass.vert.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\shadow_pass_alpha.frag.fsl" />

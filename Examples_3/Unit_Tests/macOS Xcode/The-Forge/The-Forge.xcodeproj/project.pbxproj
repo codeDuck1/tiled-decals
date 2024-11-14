@@ -375,7 +375,6 @@
 		641F52EB2AE68DB6005B8EC1 /* particle_simulate.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = particle_simulate.comp.fsl; path = ../../../Renderer/ParticleSystem/Shaders/particle_simulate.comp.fsl; sourceTree = "<group>"; };
 		641F52ED2AE68DB6005B8EC1 /* particle_clear_sorting_structs.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = particle_clear_sorting_structs.comp.fsl; path = ../../../Renderer/ParticleSystem/Shaders/particle_clear_sorting_structs.comp.fsl; sourceTree = "<group>"; };
 		645A51002CD2AA4000129D7D /* copy.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = copy.comp.fsl; sourceTree = "<group>"; };
-		645A51012CD2AA4000129D7D /* Screenshot_ShaderList.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = Screenshot_ShaderList.fsl; sourceTree = "<group>"; };
 		645A51042CD2AA4000129D7D /* Screenshot.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = Screenshot.cpp; sourceTree = "<group>"; };
 		64A4D6102C98D87E00B6B629 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/iOSSupport/System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		654D978621E922F300113964 /* ClipController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ClipController.h; sourceTree = "<group>"; };
@@ -481,7 +480,6 @@
 		B288C5372A3C94E500FEA5B3 /* bone.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = bone.frag.fsl; sourceTree = "<group>"; };
 		B288C5382A3C94E500FEA5B3 /* bone.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = bone.vert.fsl; sourceTree = "<group>"; };
 		B288C5392A3C94E500FEA5B3 /* joint.vert.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = joint.vert.fsl; sourceTree = "<group>"; };
-		B288C53A2A3C94E500FEA5B3 /* Animation_ShaderList.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = Animation_ShaderList.fsl; sourceTree = "<group>"; };
 		B2B2F1C12472F7BF00B483FF /* rmem_get_module_info.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = rmem_get_module_info.cpp; path = Utilities/ThirdParty/OpenSource/rmem/src/rmem_get_module_info.cpp; sourceTree = "<group>"; };
 		B2B2F1C22472F7BF00B483FF /* rmem_hook.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = rmem_hook.cpp; path = Utilities/ThirdParty/OpenSource/rmem/src/rmem_hook.cpp; sourceTree = "<group>"; };
 		B2B2F1C52472F7D200B483FF /* rmem_lib.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = rmem_lib.cpp; path = Utilities/ThirdParty/OpenSource/rmem/src/rmem_lib.cpp; sourceTree = "<group>"; };
@@ -490,8 +488,6 @@
 		B2DE327727ACBD4900FB8676 /* WindowSystem.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = WindowSystem.cpp; path = WindowSystem/WindowSystem.cpp; sourceTree = "<group>"; };
 		B2DE327E27ACBF4500FB8676 /* macOSWindow.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = macOSWindow.mm; sourceTree = "<group>"; };
 		B2DE340C27ADFDE100FB8676 /* iOSWindow.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = iOSWindow.mm; sourceTree = "<group>"; };
-		B2F25549283454A800E0468E /* UI_ShaderList.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = UI_ShaderList.fsl; path = FSL/UI_ShaderList.fsl; sourceTree = "<group>"; };
-		B2F2554A283454C100E0468E /* Fonts_ShaderList.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = Fonts_ShaderList.fsl; path = Shaders/FSL/Fonts_ShaderList.fsl; sourceTree = "<group>"; };
 		C91D461A1FD9974F00564C8B /* MemoryTracking.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = MemoryTracking.c; path = ../Utilities/MemoryTracking/MemoryTracking.c; sourceTree = "<group>"; };
 		D09CF41A22968419001D13F2 /* Interfaces */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Interfaces; sourceTree = "<group>"; };
 		D20D92111F3879C4004B3A42 /* CameraController.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = CameraController.cpp; sourceTree = "<group>"; };
@@ -526,6 +522,10 @@
 		EDA02B84291D01440067A459 /* VisibilityBuffer.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = VisibilityBuffer.cpp; sourceTree = "<group>"; };
 		EDA02B87291D01570067A459 /* IVisibilityBuffer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IVisibilityBuffer.h; path = ../Renderer/Interfaces/IVisibilityBuffer.h; sourceTree = "<group>"; };
 		EDB830712940CC970036C51E /* vb_shading_utilities.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = vb_shading_utilities.h.fsl; sourceTree = "<group>"; };
+		F24F1A042CDEAEF300AD4AAD /* screenshot_shaders.list */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = screenshot_shaders.list; sourceTree = "<group>"; };
+		F24F1A052CDEAF0D00AD4AAD /* ui_shaders.list */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = ui_shaders.list; path = FSL/ui_shaders.list; sourceTree = "<group>"; };
+		F24F1A062CDEAF2600AD4AAD /* font_shaders.list */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = font_shaders.list; path = Shaders/FSL/font_shaders.list; sourceTree = "<group>"; };
+		F24F1A072CDEAFA500AD4AAD /* animation_shaders.list */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = animation_shaders.list; sourceTree = "<group>"; };
 		FA7B2F9F249C15B4007B9D2F /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -676,8 +676,8 @@
 		645A51022CD2AA4000129D7D /* FSL */ = {
 			isa = PBXGroup;
 			children = (
+				F24F1A042CDEAEF300AD4AAD /* screenshot_shaders.list */,
 				645A51002CD2AA4000129D7D /* copy.comp.fsl */,
-				645A51012CD2AA4000129D7D /* Screenshot_ShaderList.fsl */,
 			);
 			path = FSL;
 			sourceTree = "<group>";
@@ -813,7 +813,7 @@
 		B23498212693B70C00504010 /* FSL */ = {
 			isa = PBXGroup;
 			children = (
-				B2F25549283454A800E0468E /* UI_ShaderList.fsl */,
+				F24F1A052CDEAF0D00AD4AAD /* ui_shaders.list */,
 				B23498222693B71B00504010 /* imgui.frag.fsl */,
 				B23498232693B71B00504010 /* imgui.vert.fsl */,
 				B23498242693B71B00504010 /* textured_mesh.frag.fsl */,
@@ -886,7 +886,7 @@
 		B234985A2693B7A400504010 /* FSL */ = {
 			isa = PBXGroup;
 			children = (
-				B2F2554A283454C100E0468E /* Fonts_ShaderList.fsl */,
+				F24F1A062CDEAF2600AD4AAD /* font_shaders.list */,
 				B234985D2693B7BE00504010 /* fontstash.frag.fsl */,
 				B234985E2693B7BE00504010 /* fontstash2D.vert.fsl */,
 				B234985C2693B7BE00504010 /* fontstash3D.vert.fsl */,
@@ -930,11 +930,11 @@
 		B288C5352A3C94E500FEA5B3 /* FSL */ = {
 			isa = PBXGroup;
 			children = (
+				F24F1A072CDEAFA500AD4AAD /* animation_shaders.list */,
 				B288C5362A3C94E500FEA5B3 /* joint.frag.fsl */,
 				B288C5372A3C94E500FEA5B3 /* bone.frag.fsl */,
 				B288C5382A3C94E500FEA5B3 /* bone.vert.fsl */,
 				B288C5392A3C94E500FEA5B3 /* joint.vert.fsl */,
-				B288C53A2A3C94E500FEA5B3 /* Animation_ShaderList.fsl */,
 			);
 			path = FSL;
 			sourceTree = "<group>";
@@ -1363,7 +1363,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.fsl; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.fsl; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.fsl; do\n\techo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\n";
+			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.list; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.list; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.list; do\n\techo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\n";
 		};
 		97C908C225BF3B47003C978D /* Run Script */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -1381,7 +1381,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.fsl; do\n\techo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.fsl; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\n";
+			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.list; do\n\techo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

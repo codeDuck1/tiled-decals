@@ -42,7 +42,7 @@
     <File Name="../../src/Shaders/FSL/visibilityBuffer_pass_alpha.frag.fsl"/>
     <File Name="../../src/Shaders/FSL/visibilityBuffer_shade.frag.fsl"/>
     <File Name="../../src/Shaders/FSL/visibilityBuffer_shade.vert.fsl"/>
-    <File Name="../../src/Shaders/FSL/ShaderList.fsl"/>
+    <File Name="../../src/Shaders/FSL/shaders.list"/>
   </VirtualDirectory>
   <Dependencies Name="Release">
     <Project Name="OS"/>
@@ -124,6 +124,7 @@ fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -
 &#xD;
 shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
 </CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
@@ -194,7 +195,9 @@ DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
 fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders/ --verbose -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile&#xD;
 &#xD;
 shaders:&#xD;
-	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
+	</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>

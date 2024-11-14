@@ -22,7 +22,7 @@
   <VirtualDirectory Name="Shaders">
     <File Name="../../src/19_CodeHotReload/Shaders/FSL/basic.frag.fsl"/>
     <File Name="../../src/19_CodeHotReload/Shaders/FSL/basic.vert.fsl"/>
-    <File Name="../../src/19_CodeHotReload/Shaders/FSL/ShaderList.fsl"/>
+    <File Name="../../src/19_CodeHotReload/Shaders/FSL/shaders.list"/>
   </VirtualDirectory>
   <VirtualDirectory Name="flecs">
     <File Name="../../../../Common_3/Game/ThirdParty/OpenSource/flecs/flecs.c"/>
@@ -108,6 +108,7 @@ fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -
 &#xD;
 shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
 </CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
@@ -176,7 +177,9 @@ DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
 fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile&#xD;
 &#xD;
 shaders:&#xD;
-	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
+	</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
