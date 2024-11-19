@@ -4923,6 +4923,7 @@ public:
         // On Mac with AMD Gpu, doesn't allow ReadWrite on texture formats with 2 component then use float4 format
         gFloat2RWTextureSupported = (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16_UNORM] & FORMAT_CAP_READ_WRITE) &&
                                     (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16_SNORM] & FORMAT_CAP_READ_WRITE) &&
+                                    (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16_SFLOAT] & FORMAT_CAP_READ_WRITE) &&
                                     (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R32G32_SFLOAT] & FORMAT_CAP_READ_WRITE);
 
         gAppSettings.mMsaaLevel = (SampleCount)min(1u, gGpuSettings.mMSAASampleCount);
@@ -7603,15 +7604,23 @@ public:
         /************************************************************************/
         // VSM Render Target
         /************************************************************************/
-        TinyImageFormat vsmFloat4RTFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16B16A16_UNORM] & FORMAT_CAP_READ_WRITE
-                                                ? TinyImageFormat_R16G16B16A16_UNORM
-                                                : TinyImageFormat_R32G32B32A32_SFLOAT;
+        TinyImageFormat vsmFloat2RTFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16_UNORM] & FORMAT_CAP_LINEAR_FILTER
+                                                ? TinyImageFormat_R16G16_UNORM
+                                                : TinyImageFormat_R16G16_SFLOAT;
+        TinyImageFormat vsmFloat4RTFormat =
+            ((FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER) ==
+             (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16B16A16_UNORM] & (FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER)))
+                ? TinyImageFormat_R16G16B16A16_UNORM
+            : ((FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER) ==
+               (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16B16A16_SFLOAT] & (FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER)))
+                ? TinyImageFormat_R16G16B16A16_SFLOAT
+                : TinyImageFormat_R32G32B32A32_SFLOAT;
 
         RenderTargetDesc VSMRTDesc = {};
         VSMRTDesc.mArraySize = 1;
         VSMRTDesc.mClearValue.depth = lessEqualDepthStencilClear.depth;
         VSMRTDesc.mDepth = 1;
-        VSMRTDesc.mFormat = gFloat2RWTextureSupported ? TinyImageFormat_R16G16_UNORM : vsmFloat4RTFormat;
+        VSMRTDesc.mFormat = gFloat2RWTextureSupported ? vsmFloat2RTFormat : vsmFloat4RTFormat;
         VSMRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
         VSMRTDesc.mWidth = VSM_SHADOWMAP_RES;
         VSMRTDesc.mHeight = VSM_SHADOWMAP_RES;
@@ -7630,9 +7639,7 @@ public:
         MSMRTDesc.mArraySize = 1;
         MSMRTDesc.mClearValue.depth = lessEqualDepthStencilClear.depth;
         MSMRTDesc.mDepth = 1;
-        MSMRTDesc.mFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16B16A16_UNORM] & FORMAT_CAP_READ_WRITE
-                                ? TinyImageFormat_R16G16B16A16_UNORM
-                                : TinyImageFormat_R32G32B32A32_SFLOAT;
+        MSMRTDesc.mFormat = vsmFloat4RTFormat;
         MSMRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
         MSMRTDesc.mWidth = SHADOWMAP_RES;
         MSMRTDesc.mHeight = SHADOWMAP_RES;

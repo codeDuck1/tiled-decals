@@ -105,7 +105,17 @@
 #include "clear_light_clusters.comp.fsl"
 #end
 
+#comp clear_light_clusters_relaxed.comp
+#define USE_RELAXED_LOCAL_GROUP 1
+#include "clear_light_clusters.comp.fsl"
+#end
+
 #comp cluster_lights.comp
+#include "cluster_lights.comp.fsl"
+#end
+
+#comp cluster_lights_relaxed.comp
+#define USE_RELAXED_LOCAL_GROUP 1
 #include "cluster_lights.comp.fsl"
 #end
 
@@ -113,7 +123,17 @@
 #include "compute_depth_bounds.comp.fsl"
 #end
 
+#comp compute_depth_bounds_relaxed.comp
+#define USE_RELAXED_LOCAL_GROUP 1
+#include "compute_depth_bounds.comp.fsl"
+#end
+
 #comp compute_depth_clusters.comp
+#include "compute_depth_clusters.comp.fsl"
+#end
+
+#comp compute_depth_clusters_relaxed.comp
+#define USE_RELAXED_LOCAL_GROUP 1
 #include "compute_depth_clusters.comp.fsl"
 #end
 
@@ -128,6 +148,12 @@
 // We should have a better way of generating these
 #frag visibilityBuffer_shade_SAMPLE_1.frag
 #define SAMPLE_COUNT 1
+#include "visibilityBuffer_shade.frag.fsl"
+#end
+
+#frag visibilityBuffer_shade_SAMPLE_1_relaxed.frag
+#define SAMPLE_COUNT 1
+#define USE_RELAXED_LOCAL_GROUP 1
 #include "visibilityBuffer_shade.frag.fsl"
 #end
 

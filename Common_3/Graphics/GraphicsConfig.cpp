@@ -147,6 +147,7 @@ const GPUProperty availableGpuProperties[] = {
     GPU_CONFIG_PROPERTY("indirectcommandbuffer", mIndirectCommandBuffer),
     GPU_CONFIG_PROPERTY("indirectrootconstant", mIndirectRootConstant),
     GPU_CONFIG_PROPERTY("maxboundtextures", mMaxBoundTextures),
+    GPU_CONFIG_PROPERTY("maxtotalcomputethreads", mMaxTotalComputeThreads),
 #if defined(DIRECT3D12)
     GPU_CONFIG_PROPERTY("maxrootsignaturedwords", mMaxRootSignatureDWORDS),
 #endif
