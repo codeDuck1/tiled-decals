@@ -51,7 +51,6 @@
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
-
 #include "Shaders/FSL/shader_defs.h.fsl"
 #include "../../../../Common_3/Utilities/Math/ShaderUtilities.h"
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h" // Must be the last include in a cpp file
@@ -87,7 +86,8 @@
 #define FOREACH_SETTING(X)       \
     X(BindlessSupported, 1)      \
     X(AddGeometryPassThrough, 0) \
-    X(OITSupported, 1)
+    X(OITSupported, 1)           \
+    X(UseRelaxedThreadGroups, 0)
 
 #define GENERATE_ENUM(x, y)   x,
 #define GENERATE_STRING(x, y) #x,
@@ -117,6 +117,13 @@ struct ConfigSettings
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
 uint2          gAppResolution;
+
+// Thread local group sizes
+#define RELAXED_LOCAL_GROUP_SIZE 16
+bool gUseLocalGroupRelaxed = false;
+
+uint32_t gLightClusterWidth = LIGHT_CLUSTER_WIDTH;
+uint32_t gLightClusterHeight = LIGHT_CLUSTER_HEIGHT;
 
 /*****************************************************/
 /****************Particle System data*****************/
@@ -421,6 +428,25 @@ public:
             return false;
         }
 
+        if (gGpuSettings.mUseRelaxedThreadGroups)
+        {
+            LOGF(LogLevel::eWARNING,
+                 "Product of local group sizes exceeds allowed limit of %u. Using relaxed (16, 16) local "
+                 "group size instead",
+                 pRenderer->pGpu->mMaxTotalComputeThreads);
+
+            gUseLocalGroupRelaxed = true;
+
+            gLightClusterWidth = RELAXED_LOCAL_GROUP_SIZE;
+            gLightClusterHeight = RELAXED_LOCAL_GROUP_SIZE;
+
+            if (pRenderer->pGpu->mMaxTotalComputeThreads < 256)
+            {
+                ShowUnsupportedMessage("Allowed limit of total compute threads is lower than supported by this application.");
+                return false;
+            }
+        }
+
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_COMPUTE;
         queueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
@@ -630,7 +656,7 @@ public:
         BufferLoadDesc bufferBoundsLoad = {};
         bufferBoundsLoad.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
         bufferBoundsLoad.mDesc.mElementCount =
-            LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT * LIGHT_CLUSTER_HEIGHT * HORIZONTAL_SUBCLUSTER_COUNT * DEPTH_BOUNDS_ENTRY_SIZE;
+            gLightClusterWidth * VERTICAL_SUBCLUSTER_COUNT * gLightClusterHeight * HORIZONTAL_SUBCLUSTER_COUNT * DEPTH_BOUNDS_ENTRY_SIZE;
         bufferBoundsLoad.mDesc.mStructStride = sizeof(uint);
         bufferBoundsLoad.mDesc.mFirstElement = 0;
         bufferBoundsLoad.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
@@ -999,12 +1025,12 @@ public:
             // Setup lights cluster data
             BufferLoadDesc lightClustersCountBufferDesc = {};
             lightClustersCountBufferDesc.mDesc.mSize =
-                LIGHT_CLUSTER_WIDTH * LIGHT_CLUSTER_HEIGHT * HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT * sizeof(uint32_t);
+                gLightClusterWidth * gLightClusterHeight * HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT * sizeof(uint32_t);
             lightClustersCountBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
             lightClustersCountBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
             lightClustersCountBufferDesc.mDesc.mFirstElement = 0;
             lightClustersCountBufferDesc.mDesc.mElementCount =
-                LIGHT_CLUSTER_WIDTH * LIGHT_CLUSTER_HEIGHT * HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT;
+                gLightClusterWidth * gLightClusterHeight * HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT;
             lightClustersCountBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
             lightClustersCountBufferDesc.pData = NULL;
             lightClustersCountBufferDesc.mDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
@@ -1014,8 +1040,8 @@ public:
             addResource(&lightClustersCountBufferDesc, NULL);
 
             BufferLoadDesc lightClustersDataBufferDesc = {};
-            lightClustersDataBufferDesc.mDesc.mElementCount = MAX_LIGHTS_PER_CLUSTER * LIGHT_CLUSTER_WIDTH * LIGHT_CLUSTER_HEIGHT *
-                                                              HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT;
+            lightClustersDataBufferDesc.mDesc.mElementCount =
+                MAX_LIGHTS_PER_CLUSTER * gLightClusterWidth * gLightClusterHeight * HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT;
             lightClustersDataBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
             lightClustersDataBufferDesc.mDesc.mSize =
                 lightClustersDataBufferDesc.mDesc.mElementCount * lightClustersDataBufferDesc.mDesc.mStructStride;
@@ -2301,24 +2327,25 @@ public:
         }
 
         vbShade.mVert.pFileName = "visibilityBuffer_shade.vert";
-        vbShade.mFrag.pFileName = "visibilityBuffer_shade_SAMPLE_1.frag";
+        vbShade.mFrag.pFileName =
+            gUseLocalGroupRelaxed ? "visibilityBuffer_shade_SAMPLE_1_relaxed.frag" : "visibilityBuffer_shade_SAMPLE_1.frag";
 
         // Triangle culling compute shader
         triangleCulling.mComp.pFileName = "triangle_filtering.comp";
         // Clear buffers compute shader
         clearBuffer.mComp.pFileName = "clear_buffers.comp";
         // Clear light clusters compute shader
-        clearLights.mComp.pFileName = "clear_light_clusters.comp";
+        clearLights.mComp.pFileName = gUseLocalGroupRelaxed ? "clear_light_clusters_relaxed.comp" : "clear_light_clusters.comp";
         // Cluster lights compute shader
-        clusterLights.mComp.pFileName = "cluster_lights.comp";
+        clusterLights.mComp.pFileName = gUseLocalGroupRelaxed ? "cluster_lights_relaxed.comp" : "cluster_lights.comp";
         // Shadow filtering compute shader
         filterShadows.mComp.pFileName = "shadow_filtering.comp";
         // Texture clearing shader
         clearTexture.mComp.pFileName = "clear_texture.comp";
         // Depth bounds shader
-        depthBounds.mComp.pFileName = "compute_depth_bounds.comp";
+        depthBounds.mComp.pFileName = gUseLocalGroupRelaxed ? "compute_depth_bounds_relaxed.comp" : "compute_depth_bounds.comp";
         // Depth clusters shader
-        depthClusters.mComp.pFileName = "compute_depth_clusters.comp";
+        depthClusters.mComp.pFileName = gUseLocalGroupRelaxed ? "compute_depth_clusters_relaxed.comp" : "compute_depth_clusters.comp";
         // Downsample depth shader
         downsampleDepth.mVert.pFileName = "fsq.vert";
         downsampleDepth.mFrag.pFileName = "downsample_depth.frag";
@@ -3051,8 +3078,9 @@ public:
     {
         downsampleDepthBuffer(cmd);
 
-        uint2 dispatchSize = uint2((uint32_t)ceil((float)pRenderTargetDownsampleDepth->mWidth / DEPTH_BOUNDS_GROUP_AMOUNT_X),
-                                   (uint32_t)ceil((float)pRenderTargetDownsampleDepth->mHeight / DEPTH_BOUNDS_GROUP_AMOUNT_Y));
+        uint2 dispatchSize =
+            uint2((uint32_t)ceil((float)pRenderTargetDownsampleDepth->mWidth / pShaderComputeDepthBounds->mNumThreadsPerGroup[0]),
+                  (uint32_t)ceil((float)pRenderTargetDownsampleDepth->mHeight / pShaderComputeDepthBounds->mNumThreadsPerGroup[1]));
 
         cmdBindPipeline(cmd, pPipelineComputeDepthBounds);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetLightClusters[0]);
@@ -3062,8 +3090,10 @@ public:
         BufferBarrier bb = { pDepthBoundsBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
         cmdResourceBarrier(cmd, 1, &bb, 0, NULL, 0, NULL);
 
-        dispatchSize = uint2((uint32_t)ceil((float)pDepthBuffer->mWidth / (DEPTH_BOUNDS_GROUP_AMOUNT_X * DEPTH_ClUSTERS_KERNEL_SIZE)),
-                             (uint32_t)ceil((float)pDepthBuffer->mHeight / (DEPTH_BOUNDS_GROUP_AMOUNT_Y * DEPTH_ClUSTERS_KERNEL_SIZE)));
+        dispatchSize = uint2(
+            (uint32_t)ceil((float)pDepthBuffer->mWidth / (pShaderComputeDepthCluster->mNumThreadsPerGroup[0] * DEPTH_ClUSTERS_KERNEL_SIZE)),
+            (uint32_t)ceil((float)pDepthBuffer->mHeight /
+                           (pShaderComputeDepthCluster->mNumThreadsPerGroup[1] * DEPTH_ClUSTERS_KERNEL_SIZE)));
         cmdBindPipeline(cmd, pPipelineComputeDepthCluster);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetLightClusters[0]);
         cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetLightClusters[1]);
