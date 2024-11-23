@@ -2836,7 +2836,8 @@ typedef struct GpuDesc
 #if defined(METAL)
     id<MTLDevice>     pGPU;
     id<MTLCounterSet> pCounterSetTimestamp;
-    uint32_t          mCounterTimestampEnabled : 1;
+    uint32_t          mDrawBoundarySamplingSupported : 1;
+    uint32_t          mStageBoundarySamplingSupported : 1;
 #endif
 
     FormatCapability mFormatCaps[TinyImageFormat_Count];
@@ -3012,6 +3013,9 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
             uint32_t            mHeapCapacity;
             // To synchronize resource allocation done through automatic heaps
             Mutex*              pHeapMutex;
+            double              mGpuToCpuTimestampFactor;
+            MTLTimestamp        mPrevCpuTimestamp;
+            MTLTimestamp        mPrevGpuTimestamp;
         };
 #endif
 #if defined(DIRECT3D11)

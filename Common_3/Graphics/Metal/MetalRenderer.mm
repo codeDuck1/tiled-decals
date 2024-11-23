@@ -97,20 +97,28 @@ typedef struct DescriptorIndexMap
     uint32_t value;
 } DescriptorIndexMap;
 
-typedef struct QuerySampleRange
+typedef struct QuerySampleDesc
 {
-    // Sample start in sample buffer
-    uint32_t mRenderStartIndex;
-    // Number of samples from 'RenderStartIndex'
-    uint32_t mRenderSamples;
+    union
+    {
+        struct
+        {
+            // Sample start in sample buffer
+            uint32_t mRenderStartIndex;
+            // Number of samples from 'RenderStartIndex'
+            uint32_t mRenderSamples;
 
-    uint32_t mComputeStartIndex;
-    uint32_t mComputeSamples;
-} QuerySampleRange;
+            uint32_t mComputeStartIndex;
+            uint32_t mComputeSamples;
+        };
+        bool mHasBeginSample;
+    };
+} QuerySampleDesc;
 
 // MAX: 4
 #define NUM_RENDER_STAGE_BOUNDARY_COUNTERS  4
 #define NUM_COMPUTE_STAGE_BOUNDARY_COUNTERS 2
+#define NUM_DRAW_BOUNDARY_COUNTERS          2
 
 bool gIssuedQueryIgnoredWarning = false;
 
@@ -296,7 +304,7 @@ void util_unset_debug_group(Cmd* pCmd);
 id<MTLCounterSet>          util_get_counterset(id<MTLDevice> device);
 MTLCounterResultTimestamp* util_resolve_counter_sample_buffer(uint32_t startSample, uint32_t sampleCount,
                                                               id<MTLCounterSampleBuffer> pSampleBuffer);
-
+void                       util_update_gpu_to_cpu_timestamp_factor(Renderer* pRenderer);
 // GPU frame time accessor for macOS and iOS
 #define GPU_FREQUENCY 1000000000.0 // nanoseconds
 
@@ -2211,9 +2219,16 @@ static void QueryGpuDesc(GpuDesc* pGpuDesc)
 #endif // ENABLE_GPU_FAMILY_8
 
     // Get the supported counter set.
-    // We only support timestamps at stage boundary..
-    pGpuDesc->pCounterSetTimestamp = util_get_counterset(gpu);
-    pGpuDesc->mCounterTimestampEnabled = pGpuDesc->pCounterSetTimestamp != nil;
+
+    if (IOS14_RUNTIME)
+    {
+        pGpuDesc->pCounterSetTimestamp = util_get_counterset(gpu);
+        // Mutually exclusive
+        pGpuDesc->mStageBoundarySamplingSupported =
+            pGpuDesc->pCounterSetTimestamp && [gpu supportsCounterSampling:MTLCounterSamplingPointAtStageBoundary];
+        pGpuDesc->mDrawBoundarySamplingSupported =
+            pGpuDesc->pCounterSetTimestamp && [gpu supportsCounterSampling:MTLCounterSamplingPointAtDrawBoundary];
+    }
 }
 
 static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
@@ -2421,6 +2436,10 @@ void initRenderer(const char* appName, const RendererDesc* settings, Renderer** 
 
         // Create default resources.
         add_default_resources(pRenderer);
+
+        pRenderer->mGpuToCpuTimestampFactor = 0;
+        pRenderer->mPrevCpuTimestamp = 0;
+        pRenderer->mPrevGpuTimestamp = 0;
 
         // Renderer is good! Assign it to result!
         *(ppRenderer) = pRenderer;
@@ -4189,11 +4208,11 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         // Add a sampler buffer attachment
         if (IOS14_RUNTIME)
         {
-            if (pCmd->pRenderer->pGpu->mCounterTimestampEnabled && pCmd->pCurrentQueryPool != nil)
+            if (pCmd->pRenderer->pGpu->mStageBoundarySamplingSupported && pCmd->pCurrentQueryPool != nil)
             {
                 MTLRenderPassSampleBufferAttachmentDescriptor* sampleAttachmentDesc = renderPassDesc.sampleBufferAttachments[0];
                 QueryPool*                                     pQueryPool = pCmd->pCurrentQueryPool;
-                QuerySampleRange* pSample = &((QuerySampleRange*)pQueryPool->pQueries)[pCmd->mCurrentQueryIndex];
+                QuerySampleDesc* pSample = &((QuerySampleDesc*)pQueryPool->pQueries)[pCmd->mCurrentQueryIndex];
 
                 uint32_t sampleStartIndex = pSample->mRenderStartIndex + (pSample->mRenderSamples * NUM_RENDER_STAGE_BOUNDARY_COUNTERS);
 
@@ -4324,10 +4343,10 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
                 {
                     MTLComputePassDescriptor* computePassDescriptor = [MTLComputePassDescriptor computePassDescriptor];
                     MTLComputePassSampleBufferAttachmentDescriptor* sampleAttachmentDesc = computePassDescriptor.sampleBufferAttachments[0];
-                    if (pCmd->pRenderer->pGpu->mCounterTimestampEnabled && pCmd->pCurrentQueryPool != nil)
+                    if (pCmd->pRenderer->pGpu->mStageBoundarySamplingSupported && pCmd->pCurrentQueryPool != nil)
                     {
-                        QueryPool*        pQueryPool = pCmd->pCurrentQueryPool;
-                        QuerySampleRange* pSample = &((QuerySampleRange*)pQueryPool->pQueries)[pCmd->mCurrentQueryIndex];
+                        QueryPool*       pQueryPool = pCmd->pCurrentQueryPool;
+                        QuerySampleDesc* pSample = &((QuerySampleDesc*)pQueryPool->pQueries)[pCmd->mCurrentQueryIndex];
 
                         uint32_t sampleStartIndex =
                             pSample->mComputeStartIndex + (pSample->mComputeSamples * NUM_COMPUTE_STAGE_BOUNDARY_COUNTERS);
@@ -5238,39 +5257,41 @@ void initQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** 
     ASSERT(pQueryPool);
 
     pQueryPool->mCount = pDesc->mQueryCount;
-    pQueryPool->mStride = sizeof(QuerySampleRange);
 
     // Create counter sampler buffer
     if (pDesc->mType == QUERY_TYPE_TIMESTAMP)
     {
-        if (pRenderer->pGpu->mCounterTimestampEnabled)
+        NSUInteger sampleCount = 0;
+        pQueryPool->pQueries = (void*)tf_calloc(pQueryPool->mCount, sizeof(QuerySampleDesc));
+        if (pRenderer->pGpu->mStageBoundarySamplingSupported)
         {
-            pQueryPool->pQueries = (void*)tf_calloc(pQueryPool->mCount, sizeof(QuerySampleRange));
-            memset(pQueryPool->pQueries, 0, sizeof(QuerySampleRange) * pQueryPool->mCount);
+            sampleCount =
+                NUM_RENDER_STAGE_BOUNDARY_COUNTERS * pDesc->mQueryCount + NUM_COMPUTE_STAGE_BOUNDARY_COUNTERS * pDesc->mQueryCount;
+        }
+        else if (pRenderer->pGpu->mDrawBoundarySamplingSupported)
+        {
+            sampleCount = NUM_DRAW_BOUNDARY_COUNTERS * pDesc->mQueryCount;
+        }
+        @autoreleasepool
+        {
+            MTLCounterSampleBufferDescriptor* pDescriptor;
+            pDescriptor = [[MTLCounterSampleBufferDescriptor alloc] init];
 
-            @autoreleasepool
+            // This counter set instance belongs to the `device` instance.
+            pDescriptor.counterSet = pRenderer->pGpu->pCounterSetTimestamp;
+
+            // Set the buffer to use shared memory so the CPU and GPU can directly access its contents.
+            pDescriptor.storageMode = MTLStorageModeShared;
+
+            // Add Stage (4) and Compute (2) encoder counters..
+            pDescriptor.sampleCount = sampleCount;
+            // Create the sample buffer by passing the descriptor to the device's factory method.
+            NSError* error = nil;
+            pQueryPool->pSampleBuffer = [pRenderer->pGpu->pGPU newCounterSampleBufferWithDescriptor:pDescriptor error:&error];
+
+            if (error != nil)
             {
-                MTLCounterSampleBufferDescriptor* pDescriptor;
-                pDescriptor = [[MTLCounterSampleBufferDescriptor alloc] init];
-
-                // This counter set instance belongs to the `device` instance.
-                pDescriptor.counterSet = pRenderer->pGpu->pCounterSetTimestamp;
-
-                // Set the buffer to use shared memory so the CPU and GPU can directly access its contents.
-                pDescriptor.storageMode = MTLStorageModeShared;
-
-                // Add Stage (4) and Compute (2) encoder counters..
-                pDescriptor.sampleCount =
-                    (NUM_RENDER_STAGE_BOUNDARY_COUNTERS * pDesc->mQueryCount) + (NUM_COMPUTE_STAGE_BOUNDARY_COUNTERS * pDesc->mQueryCount);
-
-                // Create the sample buffer by passing the descriptor to the device's factory method.
-                NSError* error = nil;
-                pQueryPool->pSampleBuffer = [pRenderer->pGpu->pGPU newCounterSampleBufferWithDescriptor:pDescriptor error:&error];
-
-                if (error != nil)
-                {
-                    LOGF(LogLevel::eERROR, "Device failed to create a counter sample buffer: %s", [error.description UTF8String]);
-                }
+                LOGF(LogLevel::eERROR, "Device failed to create a counter sample buffer: %s", [error.description UTF8String]);
             }
         }
     }
@@ -5296,15 +5317,25 @@ void cmdBeginQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
         {
             pQueryPool->mRenderSamplesOffset = 0;
             pQueryPool->mComputeSamplesOffset = pQueryPool->mCount * NUM_RENDER_STAGE_BOUNDARY_COUNTERS;
+            util_update_gpu_to_cpu_timestamp_factor(pCmd->pRenderer);
         }
 
-        if (pQueryPool->pQueries)
+        if (pCmd->pRenderer->pGpu->mStageBoundarySamplingSupported)
         {
-            QuerySampleRange* pSample = &((QuerySampleRange*)pQueryPool->pQueries)[pQuery->mIndex];
+            QuerySampleDesc* pSample = &((QuerySampleDesc*)pQueryPool->pQueries)[pQuery->mIndex];
             pSample->mRenderSamples = 0;
             pSample->mComputeSamples = 0;
             pSample->mRenderStartIndex = pQueryPool->mRenderSamplesOffset;
             pSample->mComputeStartIndex = pQueryPool->mComputeSamplesOffset;
+        }
+        else if (pCmd->pRenderer->pGpu->mDrawBoundarySamplingSupported)
+        {
+            QuerySampleDesc* pSample = &((QuerySampleDesc*)pQueryPool->pQueries)[pQuery->mIndex];
+            if (pCmd->pRenderEncoder)
+            {
+                [pCmd->pRenderEncoder sampleCountersInBuffer:pQueryPool->pSampleBuffer atSampleIndex:pQuery->mIndex * 2 withBarrier:NO];
+                pSample->mHasBeginSample = true;
+            }
         }
     }
 }
@@ -5316,13 +5347,30 @@ void cmdEndQuery(Cmd* pCmd, QueryPool* pQueryPool, QueryDesc* pQuery)
 
     if (pQueryPool->mType == QUERY_TYPE_TIMESTAMP)
     {
-        if (!gIssuedQueryIgnoredWarning && pQueryPool->pQueries)
+        if (pCmd->pRenderer->pGpu->mDrawBoundarySamplingSupported)
         {
-            QuerySampleRange* pSample = &((QuerySampleRange*)pQueryPool->pQueries)[pQuery->mIndex];
-            if (pSample->mRenderSamples == 0 && pSample->mComputeSamples == 0)
+            QuerySampleDesc* pSample = &((QuerySampleDesc*)pQueryPool->pQueries)[pQuery->mIndex];
+            if (!gIssuedQueryIgnoredWarning && !pSample->mHasBeginSample)
             {
                 gIssuedQueryIgnoredWarning = true;
-                LOGF(eWARNING, "A BeginQuery() is being ignored: Try moving it above cmdBindRenderTarget() or cmdBindPipeline(Compute). "
+                LOGF(eWARNING,
+                     "A draw boundary BeginQuery() is being ignored: Try moving it above cmdBindRenderTarget(). Warning only issued once.");
+                return;
+            }
+
+            if (pCmd->pRenderEncoder)
+            {
+                [pCmd->pRenderEncoder sampleCountersInBuffer:pQueryPool->pSampleBuffer atSampleIndex:pQuery->mIndex * 2 + 1 withBarrier:NO];
+            }
+        }
+        else if (pCmd->pRenderer->pGpu->mStageBoundarySamplingSupported)
+        {
+            QuerySampleDesc* pSample = &((QuerySampleDesc*)pQueryPool->pQueries)[pQuery->mIndex];
+            if (!gIssuedQueryIgnoredWarning && pSample->mRenderSamples == 0 && pSample->mComputeSamples == 0)
+            {
+                gIssuedQueryIgnoredWarning = true;
+                LOGF(eWARNING, "A stage boundary BeginQuery() is being ignored: Try moving it above cmdBindRenderTarget() or "
+                               "cmdBindPipeline(Compute). "
                                "Warning only issued once.");
             }
         }
@@ -5343,80 +5391,96 @@ void getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryInde
 
     if (pQueryPool->pSampleBuffer != nil)
     {
-        QuerySampleRange* pSample = &((QuerySampleRange*)pQueryPool->pQueries)[queryIndex];
-
-        uint32_t numSamples = pSample->mRenderSamples;
-        uint32_t startSampleIndex = pSample->mRenderStartIndex;
-        uint32_t sampleCount = numSamples * NUM_RENDER_STAGE_BOUNDARY_COUNTERS;
-
-        // Cast the data's bytes property to the counter's result type.
-        MTLCounterResultTimestamp* timestamps =
-            util_resolve_counter_sample_buffer(startSampleIndex, sampleCount, pQueryPool->pSampleBuffer);
-
-        if (timestamps != nil)
+        QuerySampleDesc*           pSample = &((QuerySampleDesc*)pQueryPool->pQueries)[queryIndex];
+        MTLCounterResultTimestamp* timestamps;
+        if (pRenderer->pGpu->mStageBoundarySamplingSupported)
         {
-            uint64_t maxVertTime = 0, minFragTime = UINT64_MAX;
-            // Check for invalid values within the (resolved) data from the counter sample buffer.
-            for (int index = 0; index < numSamples; ++index)
+            uint32_t numSamples = pSample->mRenderSamples;
+            uint32_t startSampleIndex = pSample->mRenderStartIndex;
+            uint32_t sampleCount = numSamples * NUM_RENDER_STAGE_BOUNDARY_COUNTERS;
+
+            // Cast the data's bytes property to the counter's result type.
+            timestamps = util_resolve_counter_sample_buffer(startSampleIndex, sampleCount, pQueryPool->pSampleBuffer);
+
+            if (timestamps != nil)
             {
-                uint32_t currentSampleIdx = index * NUM_RENDER_STAGE_BOUNDARY_COUNTERS;
-
-                // Start and end of vertex stage.
-                MTLTimestamp sVertTime = timestamps[currentSampleIdx].timestamp;
-                MTLTimestamp eVertTime = timestamps[currentSampleIdx + 1].timestamp;
-
-                // Start and end of fragment stage.
-                MTLTimestamp sFragTime = timestamps[currentSampleIdx + 2].timestamp;
-                MTLTimestamp eFragTime = timestamps[currentSampleIdx + 3].timestamp;
-
-                if (sVertTime == MTLCounterErrorValue || eVertTime == MTLCounterErrorValue || sFragTime == MTLCounterErrorValue ||
-                    eFragTime == MTLCounterErrorValue)
+                uint64_t maxVertTime = 0, minFragTime = UINT64_MAX;
+                // Check for invalid values within the (resolved) data from the counter sample buffer.
+                for (int index = 0; index < numSamples; ++index)
                 {
-                    LOGF(eWARNING, "Render encoder timestamp sample %u (of %u) has an error value.", currentSampleIdx, sampleCount);
-                    continue;
+                    uint32_t currentSampleIdx = index * NUM_RENDER_STAGE_BOUNDARY_COUNTERS;
+
+                    // Start and end of vertex stage.
+                    MTLTimestamp sVertTime = timestamps[currentSampleIdx].timestamp;
+                    MTLTimestamp eVertTime = timestamps[currentSampleIdx + 1].timestamp;
+
+                    // Start and end of fragment stage.
+                    MTLTimestamp sFragTime = timestamps[currentSampleIdx + 2].timestamp;
+                    MTLTimestamp eFragTime = timestamps[currentSampleIdx + 3].timestamp;
+
+                    if (sVertTime == MTLCounterErrorValue || eVertTime == MTLCounterErrorValue || sFragTime == MTLCounterErrorValue ||
+                        eFragTime == MTLCounterErrorValue)
+                    {
+                        LOGF(eWARNING, "Render encoder timestamp sample %u (of %u) has an error value.", currentSampleIdx, sampleCount);
+                        continue;
+                    }
+
+                    sumEncoderTimestamps += (eFragTime - sFragTime) + (eVertTime - sVertTime);
+
+                    maxVertTime = max(maxVertTime, eVertTime);
+                    minFragTime = min(minFragTime, sFragTime);
                 }
 
-                sumEncoderTimestamps += (eFragTime - sFragTime) + (eVertTime - sVertTime);
-
-                maxVertTime = max(maxVertTime, eVertTime);
-                minFragTime = min(minFragTime, sFragTime);
+                // Subtract overlap delta..
+                if (minFragTime != UINT64_MAX)
+                    sumEncoderTimestamps -= (maxVertTime > minFragTime) ? maxVertTime - minFragTime : 0;
             }
 
-            // Subtract overlap delta..
-            if (minFragTime != UINT64_MAX)
-                sumEncoderTimestamps -= (maxVertTime > minFragTime) ? maxVertTime - minFragTime : 0;
-        }
+            numSamples = pSample->mComputeSamples;
+            startSampleIndex = pSample->mComputeStartIndex;
+            sampleCount = numSamples * NUM_COMPUTE_STAGE_BOUNDARY_COUNTERS;
 
-        numSamples = pSample->mComputeSamples;
-        startSampleIndex = pSample->mComputeStartIndex;
-        sampleCount = numSamples * NUM_COMPUTE_STAGE_BOUNDARY_COUNTERS;
+            timestamps = util_resolve_counter_sample_buffer(startSampleIndex, sampleCount, pQueryPool->pSampleBuffer);
 
-        timestamps = util_resolve_counter_sample_buffer(startSampleIndex, sampleCount, pQueryPool->pSampleBuffer);
-
-        if (timestamps != nil)
-        {
-            // Check for invalid values within the (resolved) data from the counter sample buffer.
-            for (int index = 0; index < numSamples; ++index)
+            if (timestamps != nil)
             {
-                uint32_t currentSampleIdx = index * NUM_COMPUTE_STAGE_BOUNDARY_COUNTERS;
-
-                // Start and end of vertex stage.
-                MTLTimestamp startTimestamp = timestamps[currentSampleIdx].timestamp;
-                MTLTimestamp endTimestamp = timestamps[currentSampleIdx + 1].timestamp;
-
-                if (startTimestamp == MTLCounterErrorValue || endTimestamp == MTLCounterErrorValue)
+                // Check for invalid values within the (resolved) data from the counter sample buffer.
+                for (int index = 0; index < numSamples; ++index)
                 {
-                    LOGF(eWARNING, "Compute encoder timestamp sample %u (of %u) has an error value.", currentSampleIdx, sampleCount);
-                    continue;
-                }
+                    uint32_t currentSampleIdx = index * NUM_COMPUTE_STAGE_BOUNDARY_COUNTERS;
 
-                sumEncoderTimestamps += endTimestamp - startTimestamp;
+                    // Start and end of vertex stage.
+                    MTLTimestamp startTimestamp = timestamps[currentSampleIdx].timestamp;
+                    MTLTimestamp endTimestamp = timestamps[currentSampleIdx + 1].timestamp;
+
+                    if (startTimestamp == MTLCounterErrorValue || endTimestamp == MTLCounterErrorValue)
+                    {
+                        LOGF(eWARNING, "Compute encoder timestamp sample %u (of %u) has an error value.", currentSampleIdx, sampleCount);
+                        continue;
+                    }
+
+                    sumEncoderTimestamps += endTimestamp - startTimestamp;
+                }
+            }
+            pOutData->mBeginTimestamp = 0;
+            pOutData->mEndTimestamp = sumEncoderTimestamps * pRenderer->mGpuToCpuTimestampFactor;
+        }
+        else if (pRenderer->pGpu->mDrawBoundarySamplingSupported)
+        {
+            if (!pSample->mHasBeginSample)
+            {
+                pOutData->mBeginTimestamp = 0;
+                pOutData->mEndTimestamp = 0;
+                return;
+            }
+            timestamps = util_resolve_counter_sample_buffer(queryIndex * 2, NUM_DRAW_BOUNDARY_COUNTERS, pQueryPool->pSampleBuffer);
+            if (timestamps != nil)
+            {
+                pOutData->mBeginTimestamp = timestamps[0].timestamp * pRenderer->mGpuToCpuTimestampFactor;
+                pOutData->mEndTimestamp = timestamps[1].timestamp * pRenderer->mGpuToCpuTimestampFactor;
             }
         }
     }
-
-    pOutData->mBeginTimestamp = 0;
-    pOutData->mEndTimestamp = sumEncoderTimestamps;
 }
 /************************************************************************/
 // Resource Debug Naming Interface
@@ -5865,12 +5929,6 @@ id<MTLCounterSet> util_get_counterset(id<MTLDevice> device)
 {
     if (IOS14_RUNTIME)
     {
-        if (![device supportsCounterSampling:MTLCounterSamplingPointAtStageBoundary])
-        {
-            LOGF(eINFO, "Timestamp sampling not supported at Stage Boundaries.");
-            return nil;
-        }
-
         id<MTLCounterSet> pCounterSet = nil;
         for (id<MTLCounterSet> set in device.counterSets)
         {
@@ -5914,6 +5972,22 @@ MTLCounterResultTimestamp* util_resolve_counter_sample_buffer(uint32_t startSamp
 
     // Cast the data's bytes property to the counter's result type.
     return (MTLCounterResultTimestamp*)(data.bytes);
+}
+
+void util_update_gpu_to_cpu_timestamp_factor(Renderer* pRenderer)
+{
+    MTLTimestamp currentCpuTimestamp;
+    MTLTimestamp currentGpuTimestamp;
+
+    [pRenderer->pGpu->pGPU sampleTimestamps:&currentCpuTimestamp gpuTimestamp:&currentGpuTimestamp];
+    if (currentCpuTimestamp > pRenderer->mPrevCpuTimestamp && currentGpuTimestamp > pRenderer->mPrevGpuTimestamp)
+    {
+        double cpuDelta = currentCpuTimestamp - pRenderer->mPrevCpuTimestamp;
+        double gpuDelta = currentGpuTimestamp - pRenderer->mPrevGpuTimestamp;
+        pRenderer->mGpuToCpuTimestampFactor = cpuDelta / gpuDelta;
+    }
+    pRenderer->mPrevCpuTimestamp = currentCpuTimestamp;
+    pRenderer->mPrevGpuTimestamp = currentGpuTimestamp;
 }
 
 void initialize_texture_desc(Renderer* pRenderer, const TextureDesc* pDesc, const bool isRT, MTLPixelFormat pixelFormat,
