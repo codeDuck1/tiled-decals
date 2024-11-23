@@ -190,22 +190,18 @@ void getRecommendedResolution(RectDesc* rect)
 
 #if defined(WINDOW_UI_ENABLED)
 
-static bool wndValidateWindowPos(int32_t x, int32_t y)
+static bool wndValidateClientRectPos(int32_t x, int32_t y)
 {
     WindowDesc* winDesc = pWindowRef;
-    int         clientWidthStart = (getRectWidth(&winDesc->windowedRect) - getRectWidth(&winDesc->clientRect)) >> 1;
-    int         clientHeightStart = getRectHeight(&winDesc->windowedRect) - getRectHeight(&winDesc->clientRect) - clientWidthStart;
-
-    if ((abs(x - winDesc->windowedRect.left - clientWidthStart) > 1) || (abs(y - winDesc->windowedRect.top - clientHeightStart) > 1))
+    if ((abs(x - winDesc->clientRect.left) > 1) || (abs(y - winDesc->clientRect.top) > 1))
         return false;
 
     return true;
 }
 
-static bool wndValidateWindowSize(int32_t width, int32_t height)
+static bool wndValidateClientRectSize(int32_t width, int32_t height)
 {
-    RectDesc windowRect = pWindowRef->windowedRect;
-    if ((abs(getRectWidth(&windowRect) - width) > 1) || (abs(getRectHeight(&windowRect) - height) > 1))
+    if ((abs(getRectWidth(&pWindowRef->clientRect) - width) > 1) || (abs(getRectHeight(&pWindowRef->clientRect) - height) > 1))
         return false;
     return true;
 }
@@ -389,15 +385,22 @@ void wndShowWindow()
 void wndMoveWindow(void* pUserData)
 {
     WindowDesc* pWindow = pWindowRef;
+    int32_t     expectedClientWidth = pWindowRef->mWndW;
+    int32_t     expectedClientHeight = pWindowRef->mWndH;
+    int32_t     expectedClientX = pWindowRef->mWndX;
+    int32_t     expectedClientY = pWindowRef->mWndY;
 
-    wndSetWindowed(pUserData);
-    int clientWidthStart = (getRectWidth(&pWindow->windowedRect) - getRectWidth(&pWindow->clientRect)) >> 1,
-        clientHeightStart = getRectHeight(&pWindow->windowedRect) - getRectHeight(&pWindow->clientRect) - clientWidthStart;
+    if (pWindow->mWindowMode == WM_FULLSCREEN)
+    {
+        setWindowed(pWindow);
+    }
+    wndUpdateResolutionsList(pUserData);
     RectDesc rectDesc{ pWindowRef->mWndX, pWindowRef->mWndY, pWindowRef->mWndX + pWindowRef->mWndW, pWindowRef->mWndY + pWindowRef->mWndH };
-    setWindowRect(pWindow, &rectDesc);
+    setWindowClientRect(pWindow, &rectDesc);
     LOGF(LogLevel::eINFO, "MoveWindow() Position check: %s",
-         wndValidateWindowPos(pWindowRef->mWndX + clientWidthStart, pWindowRef->mWndY + clientHeightStart) ? "SUCCESS" : "FAIL");
-    LOGF(LogLevel::eINFO, "MoveWindow() Size check: %s", wndValidateWindowSize(pWindowRef->mWndW, pWindowRef->mWndH) ? "SUCCESS" : "FAIL");
+         wndValidateClientRectPos(expectedClientX, expectedClientY) ? "SUCCESS" : "FAIL");
+    LOGF(LogLevel::eINFO, "MoveWindow() Size check: %s",
+         wndValidateClientRectSize(expectedClientWidth, expectedClientHeight) ? "SUCCESS" : "FAIL");
 }
 
 void wndSetRecommendedWindowSize(void* pUserData)
@@ -616,35 +619,37 @@ void platformSetupWindowSystemUI(IApp* pApp)
     setRectSliderX.pData = &pWindowRef->mWndX;
     setRectSliderX.mMin = 0;
     setRectSliderX.mMax = recWidth;
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Window X Offset", &setRectSliderX, WIDGET_TYPE_SLIDER_INT));
+    REGISTER_LUA_WIDGET(
+        uiAddComponentWidget(pWindowControlsComponent, "Client Rectangle X Offset", &setRectSliderX, WIDGET_TYPE_SLIDER_INT));
 
     SliderIntWidget setRectSliderY;
     setRectSliderY.pData = &pWindowRef->mWndY;
     setRectSliderY.mMin = 0;
     setRectSliderY.mMax = recHeight;
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Window Y Offset", &setRectSliderY, WIDGET_TYPE_SLIDER_INT));
+    REGISTER_LUA_WIDGET(
+        uiAddComponentWidget(pWindowControlsComponent, "Client Rectangle Y Offset", &setRectSliderY, WIDGET_TYPE_SLIDER_INT));
 
     SliderIntWidget setRectSliderW;
     setRectSliderW.pData = &pWindowRef->mWndW;
     setRectSliderW.mMin = 144;
     setRectSliderW.mMax = getRectWidth(&pWindowRef->fullscreenRect);
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Window Width", &setRectSliderW, WIDGET_TYPE_SLIDER_INT));
+    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Client Rectangle Width", &setRectSliderW, WIDGET_TYPE_SLIDER_INT));
 
     SliderIntWidget setRectSliderH;
     setRectSliderH.pData = &pWindowRef->mWndH;
     setRectSliderH.mMin = 144;
     setRectSliderH.mMax = getRectHeight(&pWindowRef->fullscreenRect);
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Window Height", &setRectSliderH, WIDGET_TYPE_SLIDER_INT));
+    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Client Rectangle Height", &setRectSliderH, WIDGET_TYPE_SLIDER_INT));
 
     ButtonWidget bSetRect;
-    UIWidget*    pSetRect = uiAddComponentWidget(pWindowControlsComponent, "Set window rectangle", &bSetRect, WIDGET_TYPE_BUTTON);
+    UIWidget*    pSetRect = uiAddComponentWidget(pWindowControlsComponent, "Set client rectangle", &bSetRect, WIDGET_TYPE_BUTTON);
     // Note: user pointer is set after "Window resolution" creation
     uiSetWidgetOnEditedCallback(pSetRect, nullptr, wndMoveWindow);
     uiSetWidgetDeferred(pSetRect, true);
 
     ButtonWidget bRecWndSize;
     UIWidget*    pRecWndSize =
-        uiAddComponentWidget(pWindowControlsComponent, "Set recommended window rectangle", &bRecWndSize, WIDGET_TYPE_BUTTON);
+        uiAddComponentWidget(pWindowControlsComponent, "Set recommended client rectangle", &bRecWndSize, WIDGET_TYPE_BUTTON);
     // Note: user pointer is set after "Window resolution" creation
     uiSetWidgetOnEditedCallback(pRecWndSize, nullptr, wndSetRecommendedWindowSize);
     uiSetWidgetDeferred(pRecWndSize, true);
