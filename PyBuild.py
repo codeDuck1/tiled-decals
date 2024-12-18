@@ -942,8 +942,8 @@ def GetBrowserStackFilePhoneCount(deviceTypeName, phoneListFile):
 
 def MakeBrowserStackYaml(deviceTypeName, ext, testName, phoneListFile):
 
-	user = os.environ['BROWSERSTACK_USER']
-	key = os.environ['BROWSERSTACK_KEY']
+	user = os.getenv('BROWSERSTACK_USER')
+	key = os.getenv('BROWSERSTACK_KEY')
 
 	bstackYaml = (
 		f'userName: {user}\n'
