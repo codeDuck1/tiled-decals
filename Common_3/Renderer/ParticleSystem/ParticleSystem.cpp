@@ -62,14 +62,12 @@ struct ParticleSystemSettings
 
     Shader* pParticleRenderShader = NULL;
     Shader* pParticleSimulateShader = NULL;
-    Shader* pResetSortingShader = NULL;
 
     RootSignature* pParticleRenderRootSignature = NULL;
     RootSignature* pParticleSimulateRootSignature = NULL;
 
     Pipeline* pParticleRenderPipeline = NULL;
     Pipeline* pParticleSimulatePipeline = NULL;
-    Pipeline* pResetSortingPipeline = NULL;
 
     // Passed by the user
     Buffer** ppParticleConstantBuffer = NULL;
@@ -83,8 +81,6 @@ struct ParticleSystemSettings
 #endif
 
     // Managed by the PS
-    Buffer* pParticleSetVisibilityFlagBuffer = NULL;
-    Buffer* pParticleStateBuffer = NULL;
     Buffer* pParticlesToRasterize = NULL;
     Buffer* pBufferParticleRenderIndirectData = NULL;
 
@@ -125,23 +121,7 @@ bool particleSystemInit(const ParticleSystemInitDesc* pDesc)
     bufferLoadDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
     bufferLoadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
     bufferLoadDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
-    bufferLoadDesc.mDesc.mStructStride = sizeof(ParticleBufferStateData);
-    bufferLoadDesc.mDesc.mElementCount = 1;
-    bufferLoadDesc.mDesc.mSize = sizeof(ParticleBufferStateData);
-    bufferLoadDesc.mDesc.pName = "ParticleBufferState";
     bufferLoadDesc.pData = NULL;
-    bufferLoadDesc.ppBuffer = &gPSSettings.pParticleStateBuffer;
-    addResource(&bufferLoadDesc, NULL);
-
-    bufferLoadDesc.mDesc.mStructStride = sizeof(uint);
-    // 2 elements for visibility, one for the previous frame, one for the current frame
-    // 2 elements for allocation, one for the previous frame, one for the current frame
-    bufferLoadDesc.mDesc.mElementCount = MAX_PARTICLE_SET_COUNT * 4;
-    bufferLoadDesc.mDesc.mSize = bufferLoadDesc.mDesc.mStructStride * bufferLoadDesc.mDesc.mElementCount;
-    bufferLoadDesc.mDesc.pName = "ParticleSetVisibility";
-    bufferLoadDesc.ppBuffer = &gPSSettings.pParticleSetVisibilityFlagBuffer;
-    addResource(&bufferLoadDesc, NULL);
-
     bufferLoadDesc.mDesc.mStructStride = sizeof(uint);
     bufferLoadDesc.mDesc.mElementCount = MAX_PARTICLES_COUNT / 10;
     bufferLoadDesc.mDesc.mSize = bufferLoadDesc.mDesc.mStructStride * bufferLoadDesc.mDesc.mElementCount;
@@ -202,8 +182,6 @@ bool particleSystemInit(const ParticleSystemInitDesc* pDesc)
 #endif
 
         addShader(gPSSettings.pRenderer, &shaderDesc, &gPSSettings.pParticleSimulateShader);
-        shaderDesc.mComp = { "particle_clear_sorting_structs.comp" };
-        addShader(gPSSettings.pRenderer, &shaderDesc, &gPSSettings.pResetSortingShader);
     }
 
     // root signature and cmd signature
@@ -219,7 +197,7 @@ bool particleSystemInit(const ParticleSystemInitDesc* pDesc)
         rootDesc.mStaticSamplerCount = 2;
         addRootSignature(gPSSettings.pRenderer, &rootDesc, &gPSSettings.pParticleRenderRootSignature);
 
-        Shader* simulateShaders[] = { gPSSettings.pParticleSimulateShader, gPSSettings.pResetSortingShader };
+        Shader* simulateShaders[] = { gPSSettings.pParticleSimulateShader };
         rootDesc = { simulateShaders, sizeof(simulateShaders) / sizeof(*simulateShaders) };
         rootDesc.ppStaticSamplerNames = pStaticSamplerNames;
         rootDesc.ppStaticSamplers = pStaticSamplers;
@@ -255,9 +233,6 @@ bool particleSystemInit(const ParticleSystemInitDesc* pDesc)
     pipelineDesc.mComputeDesc.pRootSignature = gPSSettings.pParticleSimulateRootSignature;
     pipelineDesc.mComputeDesc.pShaderProgram = gPSSettings.pParticleSimulateShader;
     addPipeline(gPSSettings.pRenderer, &pipelineDesc, &gPSSettings.pParticleSimulatePipeline);
-
-    pipelineDesc.mComputeDesc.pShaderProgram = gPSSettings.pResetSortingShader;
-    addPipeline(gPSSettings.pRenderer, &pipelineDesc, &gPSSettings.pResetSortingPipeline);
 
     // descriptor sets
     {
@@ -318,16 +293,12 @@ bool particleSystemInit(const ParticleSystemInitDesc* pDesc)
             params[descriptorCount++].ppTextures = &gPSSettings.pDepthBuffer;
             params[descriptorCount].pName = "ParticlesDataBuffer";
             params[descriptorCount++].ppBuffers = &gPSSettings.pParticlesData;
-            params[descriptorCount].pName = "ParticleBufferState";
-            params[descriptorCount++].ppBuffers = &gPSSettings.pParticleStateBuffer;
             params[descriptorCount].pName = "TransparencyList";
             params[descriptorCount++].ppBuffers = &gPSSettings.pTransparencyListBuffer;
             params[descriptorCount].pName = "BitfieldBuffer";
             params[descriptorCount++].ppBuffers = &gPSSettings.pBitfieldData;
             params[descriptorCount].pName = "ParticleSetsBuffer";
             params[descriptorCount++].ppBuffers = &gPSSettings.pParticleSetsBuffer;
-            params[descriptorCount].pName = "ParticleSetVisibility";
-            params[descriptorCount++].ppBuffers = &gPSSettings.pParticleSetVisibilityFlagBuffer;
             params[descriptorCount].pName = "ParticlesToRasterize";
             params[descriptorCount++].ppBuffers = &gPSSettings.pParticlesToRasterize;
             params[descriptorCount].pName = "TransparencyListHeads";
@@ -362,14 +333,12 @@ void particleSystemExit()
 {
     removeShader(gPSSettings.pRenderer, gPSSettings.pParticleRenderShader);
     removeShader(gPSSettings.pRenderer, gPSSettings.pParticleSimulateShader);
-    removeShader(gPSSettings.pRenderer, gPSSettings.pResetSortingShader);
 
     removeRootSignature(gPSSettings.pRenderer, gPSSettings.pParticleRenderRootSignature);
     removeRootSignature(gPSSettings.pRenderer, gPSSettings.pParticleSimulateRootSignature);
 
     removePipeline(gPSSettings.pRenderer, gPSSettings.pParticleRenderPipeline);
     removePipeline(gPSSettings.pRenderer, gPSSettings.pParticleSimulatePipeline);
-    removePipeline(gPSSettings.pRenderer, gPSSettings.pResetSortingPipeline);
 
     removeDescriptorSet(gPSSettings.pRenderer, gPSSettings.pParticleRenderDescriptorSet_PerFrame);
     removeDescriptorSet(gPSSettings.pRenderer, gPSSettings.pParticleRenderDescriptorSet_None);
@@ -379,8 +348,6 @@ void particleSystemExit()
     removeSampler(gPSSettings.pRenderer, gPSSettings.pNearestClampSampler);
     removeSampler(gPSSettings.pRenderer, gPSSettings.pLinearClampSampler);
 
-    removeResource(gPSSettings.pParticleStateBuffer);
-    removeResource(gPSSettings.pParticleSetVisibilityFlagBuffer);
     removeResource(gPSSettings.pBufferParticleRenderIndirectData);
     removeResource(gPSSettings.pParticlesToRasterize);
 #if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
@@ -400,24 +367,14 @@ void particleSystemUpdateConstantBuffers(uint32_t frameIndex, ParticleConstantBu
     endUpdateResource(&bufferUpdateDesc);
 }
 
-void particleSystemCmdBegin(Cmd* pCmd, uint32_t frameIndex)
+void particleSystemCmdSimulate(Cmd* pCmd, uint32_t frameIndex)
 {
     ASSERT(pCmd);
-    ASSERT(frameIndex < gPSSettings.mFramesInFlight);
 
 #if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
     BufferBarrier bb = { gPSSettings.pStatsBuffer, RESOURCE_STATE_GENERIC_READ, RESOURCE_STATE_UNORDERED_ACCESS };
     cmdResourceBarrier(pCmd, 1, &bb, 0, NULL, 0, NULL);
 #endif
-    cmdBindPipeline(pCmd, gPSSettings.pResetSortingPipeline);
-    cmdBindDescriptorSet(pCmd, 0, gPSSettings.pParticleSimulateDescriptorSet_None);
-    cmdBindDescriptorSet(pCmd, frameIndex, gPSSettings.pParticleSimulateDescriptorSet_PerFrame);
-    cmdDispatch(pCmd, 1, 1, 1);
-}
-
-void particleSystemCmdSimulate(Cmd* pCmd, uint32_t frameIndex)
-{
-    ASSERT(pCmd);
 
     BufferBarrier resetBarriers[] = { { gPSSettings.pParticlesToRasterize, RESOURCE_STATE_UNORDERED_ACCESS,
                                         RESOURCE_STATE_UNORDERED_ACCESS } };

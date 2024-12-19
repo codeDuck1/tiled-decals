@@ -29,11 +29,6 @@
 RES(RWBuffer(uint), BitfieldBuffer, UPDATE_FREQ_NONE, u53, binding = 10);
 RES(RWBuffer(ParticleData), ParticlesDataBuffer, UPDATE_FREQ_NONE, u52, binding = 11);
 
-RES(RWBuffer(ParticleBufferStateData), ParticleBufferState, UPDATE_FREQ_NONE, u55, binding = 12);
-
-// For each particle set, y tells whether it is visible, x if it was visible in the last frame
-RES(RWBuffer(uint), ParticleSetVisibility, UPDATE_FREQ_NONE, u57, binding = 14);
-
 /** Indirect data to send to the rasterizer for big particles
 
     typedef struct IndirectDrawArguments

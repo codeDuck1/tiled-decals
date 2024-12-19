@@ -142,7 +142,8 @@ Buffer* pTransparencyListHeadBuffer = NULL;
 
 // Default ParticleSets that are uploaded once to start the simulation and never touched again
 #if !defined(ENABLE_REMOTE_STREAMING)
-ParticleSet* pParticleSets = NULL;
+ParticleSet* pDefaultParticleSets = NULL;
+uint32_t*    pDefaultBitfields = NULL;
 #endif
 
 // Particle textures
@@ -606,29 +607,38 @@ public:
         addResource(&bufferLoadDesc, NULL);
 
         // Buffer containing the bitfields of the particles
-        bufferLoadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
-        bufferLoadDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-        bufferLoadDesc.mDesc.mStructStride = sizeof(uint32_t);
-        bufferLoadDesc.mDesc.mSize = sizeof(uint32_t) * (uint64_t)bufferLoadDesc.mDesc.mElementCount;
-        bufferLoadDesc.mDesc.pName = "ParticlesBitfields";
-        bufferLoadDesc.ppBuffer = &pParticleBitfields;
-        bufferLoadDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        addResource(&bufferLoadDesc, NULL);
+        BufferLoadDesc bitfieldDesc = bufferLoadDesc;
+        bitfieldDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+        bitfieldDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+        bitfieldDesc.mDesc.mStructStride = sizeof(uint32_t);
+        bitfieldDesc.mDesc.mSize = sizeof(uint32_t) * (uint64_t)bitfieldDesc.mDesc.mElementCount;
+        bitfieldDesc.mDesc.pName = "ParticlesBitfields";
+        bitfieldDesc.ppBuffer = &pParticleBitfields;
+        bitfieldDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+        bitfieldDesc.pData = NULL;
+        // Buffer containing the particle sets
+        BufferLoadDesc particleSetsDesc = bufferLoadDesc;
 
 #if !defined(ENABLE_REMOTE_STREAMING)
-        pParticleSets = (ParticleSet*)tf_malloc(sizeof(ParticleSet) * MAX_PARTICLE_SET_COUNT);
-        initDefaultParticleSets(pParticleSets);
-        bufferLoadDesc.pData = pParticleSets;
+        pDefaultParticleSets = (ParticleSet*)tf_malloc(sizeof(ParticleSet) * MAX_PARTICLE_SET_COUNT);
+        pDefaultBitfields = (uint32_t*)tf_malloc(sizeof(uint32_t) * MAX_PARTICLES_COUNT);
+
+        initDefaultParticleSets(pDefaultParticleSets, pDefaultBitfields);
+        particleSetsDesc.pData = pDefaultParticleSets;
+        bitfieldDesc.pData = pDefaultBitfields;
+
 #endif
-        bufferLoadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
-        bufferLoadDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-        bufferLoadDesc.mDesc.mStructStride = sizeof(ParticleSet);
-        bufferLoadDesc.mDesc.mElementCount = MAX_PARTICLE_SET_COUNT;
-        bufferLoadDesc.mDesc.mSize = bufferLoadDesc.mDesc.mStructStride * (uint64_t)bufferLoadDesc.mDesc.mElementCount;
-        bufferLoadDesc.mDesc.pName = "ParticleSetsBuffer";
-        bufferLoadDesc.ppBuffer = &pParticleSetsBuffer;
-        bufferLoadDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        addResource(&bufferLoadDesc, NULL);
+        addResource(&bitfieldDesc, NULL);
+
+        particleSetsDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
+        particleSetsDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+        particleSetsDesc.mDesc.mStructStride = sizeof(ParticleSet);
+        particleSetsDesc.mDesc.mElementCount = MAX_PARTICLE_SET_COUNT;
+        particleSetsDesc.mDesc.mSize = particleSetsDesc.mDesc.mStructStride * (uint64_t)particleSetsDesc.mDesc.mElementCount;
+        particleSetsDesc.mDesc.pName = "ParticleSetsBuffer";
+        particleSetsDesc.ppBuffer = &pParticleSetsBuffer;
+        particleSetsDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+        addResource(&particleSetsDesc, NULL);
         /************************************************************************/
         // Load textures
         /************************************************************************/
@@ -689,8 +699,13 @@ public:
     }
 
 #if !defined(ENABLE_REMOTE_STREAMING)
-    void initDefaultParticleSets(ParticleSet* particleSets)
+    void initDefaultParticleSets(ParticleSet* pParticleSets, uint32_t* pBitfields)
     {
+        const uint32_t maxSwarmParticles = 1000000;
+        const uint32_t maxSmokeParticles = 40;
+        const uint32_t maxShadowParticles = 8;
+        const uint32_t maxLightParticles = 15000;
+
         const float gSteeringStrength = 3.1f;
         const float gBoidsSeek = 2.0f;
         const float gBoidsAvoid = 1.0;
@@ -704,12 +719,11 @@ public:
         swarmBase.ParticleSetBitfield =
             PARTICLE_BITFIELD_TYPE_BOIDS | PARTICLE_BITFIELD_LIGHTING_MODE_NONE | PARTICLE_BITFIELD_MODULATION_TYPE_SPEED;
 #if defined(AUTOMATED_TESTING)
-        swarmBase.ParticlesPerSecond = 400000;
         swarmBase.InitialAge = 2.5;
 #else
-        swarmBase.ParticlesPerSecond = 100000;
         swarmBase.InitialAge = 10.0;
 #endif
+        swarmBase.ParticlesPerSecond = maxSwarmParticles / swarmBase.InitialAge;
         swarmBase.BoidsAvoidSeekStrength = pack2Floats(gBoidsAvoid, gBoidsSeek);
         swarmBase.BoidsCohesionAlignmentStrength = pack2Floats(gBoidsCohesion, gBoidsAlignment);
         swarmBase.BoidsSeparationFleeStrength = pack2Floats(gBoidsSeparation, gBoidsFlee);
@@ -736,81 +750,103 @@ public:
         lightSet.SpawnVolume = uint2(pack2Floats(10, 6), pack2Floats(8.0f, 0.01f));
         lightSet.Position = float4(2.0f, 8.0f, 5.0f, 0.0f);
         lightSet.MaxSizeAndSpeed = pack2Floats(0.1f, 0.25f);
-        lightSet.ParticlesPerSecond = 1500;
+        lightSet.ParticlesPerSecond = maxLightParticles / lightSet.InitialAge;
         lightSet.StartSizeAndTime = pack2Floats(0.0f, 0.1f);
         lightSet.EndSizeAndTime = pack2Floats(0.0f, 0.9f);
         lightSet.TextureIndices = 0;
         lightSet.MinAndMaxAlpha = pack2Floats(1.0f, 1.0f);
 
         for (uint32_t i = 0; i < DEFAULT_PARTICLE_SETS_COUNT; i++)
-            particleSets[i] = swarmBase;
+            pParticleSets[i] = swarmBase;
 
         uint32_t particleSetIdx = 0;
-        // Red particles
-        particleSets[particleSetIdx].Position = float4(6.0f, 6.0f, 10.0f, 0.0f);
-        particleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.0f, 0.1f, 0.0f, 0.2f));
-        particleSets[particleSetIdx].EndColor = packUnorm4x8(float4(1.0f, 0.1f, 0.0f, 0.8f));
-        particleSets[particleSetIdx].AttractorIndex = 0;
-        particleSets[particleSetIdx++].SpawnVolume = uint2(pack2Floats(4.0f, 4.0f), pack2Floats(4.0f, 0.001f));
-
-        // Green particles
-        particleSets[particleSetIdx].Position = float4(-6.0f, 6.0f, 10.0f, 0.0f);
-        particleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.5f, 1.0f, 0.0f, 0.1f));
-        particleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.5f, 1.0f, 0.0f, 0.9f));
-        particleSets[particleSetIdx++].SteeringStrengthMinSpeed = pack2Floats(0.5f, 1.0f);
-
-        // White particles
-        particleSets[particleSetIdx].Position = float4(6.0f, 6.0f, -2.0f, 0.0f);
-        particleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(0.5f, 1.0f);
-        particleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.0f, 1.0f, 1.0f, 0.1f));
-        particleSets[particleSetIdx++].EndColor = packUnorm4x8(float4(1.0f, 1.0f, 1.0f, 0.9f));
-
-        // Yellow particles
-        particleSets[particleSetIdx].Position = float4(-6.0f, 6.0f, -2.0f, 0.0f);
-        particleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.0f, 1.0f, 0.5f, 0.1f));
-        particleSets[particleSetIdx].EndColor = packUnorm4x8(float4(1.0f, 1.0f, 0.5f, 0.9f));
-        particleSets[particleSetIdx++].SteeringStrengthMinSpeed = pack2Floats(0.5f, 1.0f);
-
-        // Fireflies
-        particleSets[particleSetIdx++] = lightSet;
-
-        // Smoke 1
-        particleSets[particleSetIdx].Position = float4(4.0f, 3.0f, 4.0f, 0.0f);
-        particleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.0f, 0.5f, 0.8f, 0.3f));
-        particleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.6f, 0.1f, 0.1f, 0.8f));
-        particleSets[particleSetIdx].ParticleSetBitfield = PARTICLE_BITFIELD_MODULATION_TYPE_LIFETIME;
-        particleSets[particleSetIdx].ParticlesPerSecond = 2;
-        particleSets[particleSetIdx].InitialAge = 20.0f;
-        particleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(0.0f, 0.05f);
-        particleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(4, 1), pack2Floats(4.0f, 1.5f));
-        particleSets[particleSetIdx].MaxSizeAndSpeed = pack2Floats(2.0f, 0.1f);
-        particleSets[particleSetIdx].StartSizeAndTime = pack2Floats(0.75f, 0.2f);
-        particleSets[particleSetIdx].TextureIndices = 1 << 16;
-        particleSets[particleSetIdx++].EndSizeAndTime = pack2Floats(0.75f, 0.8f);
-
-        // Smoke 2
-        particleSets[particleSetIdx] = particleSets[particleSetIdx - 1];
-        particleSets[particleSetIdx].Position = float4(8.0f, 3.0f, 4.0f, 0.0f);
-        particleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.0f, 0.0f, 1.0f, 0.3f));
-        particleSets[particleSetIdx++].EndColor = packUnorm4x8(float4(0.0f, 1.0f, 0.5f, 0.8f));
 
         // Shadow casting
-        particleSets[particleSetIdx] = lightSet;
-        particleSets[particleSetIdx].Position = float4(5.0f, 7.0f, 5.0f, 0.0f);
-        particleSets[particleSetIdx].ParticleSetBitfield = PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW;
-        particleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.8f, 1.0f, 0.1f, 0.2f));
-        particleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.8f, 1.0f, 0.1f, 0.8f));
-        particleSets[particleSetIdx].LightRadiusAndVelocityNoise = pack2Floats(3.0f, 0.0f);
-        particleSets[particleSetIdx].ParticlesPerSecond = float(8) / 10.0f;
-        particleSets[particleSetIdx].InitialAge = 10.0f;
-        particleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(10.0f, 6.0f), pack2Floats(8.0f, 0.1f));
-        particleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(gSteeringStrength, 1.0f);
-        particleSets[particleSetIdx].LightPulseSpeedAndOffset = pack2Floats(0.0f, 1.0f);
+        pParticleSets[particleSetIdx] = lightSet;
+        pParticleSets[particleSetIdx].StartIdx = 0;
+        pParticleSets[particleSetIdx].Position = float4(5.0f, 7.0f, 5.0f, 0.0f);
+        pParticleSets[particleSetIdx].ParticleSetBitfield = PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW;
+        pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.8f, 1.0f, 0.1f, 0.2f));
+        pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.8f, 1.0f, 0.1f, 0.8f));
+        pParticleSets[particleSetIdx].LightRadiusAndVelocityNoise = pack2Floats(3.0f, 0.0f);
+        pParticleSets[particleSetIdx].InitialAge = 10.0f;
+        pParticleSets[particleSetIdx].ParticlesPerSecond = maxShadowParticles / pParticleSets[particleSetIdx].InitialAge;
+        pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(10.0f, 6.0f), pack2Floats(8.0f, 0.1f));
+        pParticleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(gSteeringStrength, 1.0f);
+        pParticleSets[particleSetIdx++].LightPulseSpeedAndOffset = pack2Floats(0.0f, 1.0f);
+
+        // Fireflies
+        pParticleSets[particleSetIdx] = lightSet;
+        pParticleSets[particleSetIdx++].StartIdx = MAX_SHADOW_COUNT;
+
+        // Red particles
+        pParticleSets[particleSetIdx].Position = float4(6.0f, 6.0f, 10.0f, 0.0f);
+        pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.0f, 0.1f, 0.0f, 0.2f));
+        pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(1.0f, 0.1f, 0.0f, 0.8f));
+        pParticleSets[particleSetIdx].AttractorIndex = 0;
+        pParticleSets[particleSetIdx].StartIdx = MAX_LIGHT_COUNT + MAX_SHADOW_COUNT;
+        pParticleSets[particleSetIdx++].SpawnVolume = uint2(pack2Floats(4.0f, 4.0f), pack2Floats(4.0f, 0.001f));
+
+        // Green particles
+        pParticleSets[particleSetIdx].Position = float4(-6.0f, 6.0f, 10.0f, 0.0f);
+        pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.5f, 1.0f, 0.0f, 0.1f));
+        pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.5f, 1.0f, 0.0f, 0.9f));
+        pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxSwarmParticles;
+        pParticleSets[particleSetIdx++].SteeringStrengthMinSpeed = pack2Floats(0.5f, 1.0f);
+
+        // White particles
+        pParticleSets[particleSetIdx].Position = float4(6.0f, 6.0f, -2.0f, 0.0f);
+        pParticleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(0.5f, 1.0f);
+        pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.0f, 1.0f, 1.0f, 0.1f));
+        pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxSwarmParticles;
+        pParticleSets[particleSetIdx++].EndColor = packUnorm4x8(float4(1.0f, 1.0f, 1.0f, 0.9f));
+
+        // Yellow particles
+        pParticleSets[particleSetIdx].Position = float4(-6.0f, 6.0f, -2.0f, 0.0f);
+        pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.0f, 1.0f, 0.5f, 0.1f));
+        pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(1.0f, 1.0f, 0.5f, 0.9f));
+        pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxSwarmParticles;
+        pParticleSets[particleSetIdx++].SteeringStrengthMinSpeed = pack2Floats(0.5f, 1.0f);
+
+        // Smoke 1
+        pParticleSets[particleSetIdx].Position = float4(4.0f, 3.0f, 4.0f, 0.0f);
+        pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.0f, 0.5f, 0.8f, 0.3f));
+        pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.6f, 0.1f, 0.1f, 0.8f));
+        pParticleSets[particleSetIdx].ParticleSetBitfield = PARTICLE_BITFIELD_MODULATION_TYPE_LIFETIME;
+        pParticleSets[particleSetIdx].InitialAge = 20.0f;
+        pParticleSets[particleSetIdx].ParticlesPerSecond = maxSmokeParticles / pParticleSets[particleSetIdx].InitialAge;
+        pParticleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(0.0f, 0.05f);
+        pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(4, 1), pack2Floats(4.0f, 1.5f));
+        pParticleSets[particleSetIdx].MaxSizeAndSpeed = pack2Floats(2.0f, 0.1f);
+        pParticleSets[particleSetIdx].StartSizeAndTime = pack2Floats(0.75f, 0.2f);
+        pParticleSets[particleSetIdx].TextureIndices = 1 << 16;
+        pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxSmokeParticles;
+        pParticleSets[particleSetIdx++].EndSizeAndTime = pack2Floats(0.75f, 0.8f);
+
+        // Smoke 2
+        pParticleSets[particleSetIdx] = pParticleSets[particleSetIdx - 1];
+        pParticleSets[particleSetIdx].Position = float4(8.0f, 3.0f, 4.0f, 0.0f);
+        pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxSmokeParticles;
+        pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.0f, 0.0f, 1.0f, 0.3f));
+        pParticleSets[particleSetIdx++].EndColor = packUnorm4x8(float4(0.0f, 1.0f, 0.5f, 0.8f));
+
+        memset((void*)pBitfields, 0, sizeof(uint32_t) * MAX_PARTICLES_COUNT);
 
         for (uint32_t i = 0; i < DEFAULT_PARTICLE_SETS_COUNT; i++)
-            particleSets[i].Allocated = 1;
+        {
+            pParticleSets[i].Allocated = 1;
+
+            for (uint32_t j = pParticleSets[i].StartIdx;
+                 j < pParticleSets[i].StartIdx + (uint32_t)ceil(pParticleSets[i].InitialAge * pParticleSets[i].ParticlesPerSecond); j++)
+            {
+                pBitfields[j] = PARTICLE_BITFIELD_REQUIRES_INIT | i;
+            }
+        }
+
         for (uint32_t i = DEFAULT_PARTICLE_SETS_COUNT; i < MAX_PARTICLE_SET_COUNT; i++)
-            particleSets[i].Allocated = 0;
+        {
+            pParticleSets[i].Allocated = 0;
+        }
     }
 #endif
     Scene* LoadGeometry()
@@ -919,7 +955,8 @@ public:
         tf_free(gNormalMapsStorage);
         tf_free(gSpecularMapsStorage);
 #if !defined(ENABLE_REMOTE_STREAMING)
-        tf_free(pParticleSets);
+        tf_free(pDefaultParticleSets);
+        tf_free(pDefaultBitfields);
 #endif
 
         /************************************************************************/
@@ -1253,28 +1290,10 @@ public:
 #ifdef REMOTE_SERVER
         if (streamServerIsConnected())
         {
-            // streamServerGetLastReceiveInputData(pCameraController);
-            //
-            // RemoteStreamBufferType bufferType;
-            // uint32_t               bufferSize;
-            // uint32_t               bufferOffset;
-            // void*                  bufferData = streamServerGetLastReceiveBufferData(&bufferType, &bufferSize, &bufferOffset);
-            // if (bufferData && bufferType == REMOTE_STREAM_BUFFER_TYPE_PARTICLE_SETS)
-            //{
-            //    // update the GPU buffer using resource manager
-            //    BufferUpdateDesc bufferUpdateDesc = {};
-            //    bufferUpdateDesc.mDstOffset = bufferOffset;
-            //    bufferUpdateDesc.mSize = bufferSize;
-            //    bufferUpdateDesc.pBuffer = pParticleSetsBuffer;
-            //
-            //    beginUpdateResource(&bufferUpdateDesc);
-            //    if (bufferUpdateDesc.pMappedData)
-            //        memcpy(bufferUpdateDesc.pMappedData, bufferData, bufferSize);
-            //    endUpdateResource(&bufferUpdateDesc);
-            //}
             if (!userInput)
                 streamServerReceiveInputData(pCameraController);
-            streamServerReceiveParticleSetsData(pParticleSetsBuffer);
+            streamServerReceiveBuffer(REMOTE_STREAM_BUFFER_TYPE_PARTICLE_SETS, pParticleSetsBuffer);
+            streamServerReceiveBuffer(REMOTE_STREAM_BUFFER_TYPE_PARTICLE_BITFIELDS, pParticleBitfields);
         }
 #endif
 
@@ -1519,12 +1538,6 @@ public:
                     { pParticlesBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS }
                 };
                 cmdResourceBarrier(graphicsCmd, 2, particlesBarriers, 0, NULL, 0, NULL);
-
-                cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "ParticleSystemBegin");
-                {
-                    particleSystemCmdBegin(graphicsCmd, frameIdx);
-                }
-                cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
                 cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "ParticleSystemSimulate");
                 {

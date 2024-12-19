@@ -50,7 +50,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId
 		RETURN();
 	}
 
-	ParticleSet particleSet = ParticleSetsBuffer[Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK];
+	const ParticleSet particleSet = ParticleSetsBuffer[Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK];
 	ParticleData lightData = ParticlesDataBuffer[lightId];
 	float3 lightPos = UnpackParticlePosition(particleSet, ParticlesDataBuffer[lightId]);
 
