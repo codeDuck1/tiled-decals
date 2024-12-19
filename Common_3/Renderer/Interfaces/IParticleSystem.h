@@ -67,6 +67,5 @@ FORGE_RENDERER_API void                particleSystemExit();
 
 FORGE_RENDERER_API void particleSystemUpdateConstantBuffers(uint32_t frameIndex, ParticleConstantBufferData* cameraConstantBufferData);
 
-FORGE_RENDERER_API void particleSystemCmdBegin(Cmd* pCmd, uint32_t frameIndex);
 FORGE_RENDERER_API void particleSystemCmdSimulate(Cmd* pCmd, uint32_t frameIndex);
 FORGE_RENDERER_API void particleSystemCmdRender(Cmd* pCmd, uint32_t frameIndex);

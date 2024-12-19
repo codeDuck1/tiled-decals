@@ -29,7 +29,6 @@
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle.frag.fsl" />
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle.vert.fsl" />
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_boids.h.fsl" />
-    <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_clear_sorting_structs.comp.fsl" />
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_defs.h.fsl" />
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_packing.h.fsl" />
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_random.h.fsl" />

@@ -29,14 +29,9 @@
 #include "particle_random.h.fsl"
 #include "particle_utils.h.fsl"
 
-GroupShared(uint, SwappedCount);
-GroupShared(uint, HelpSuccess);
-GroupShared(uint, HelpIndices[PARTICLE_SWAP_HELP_THRESHOLD]);
-GroupShared(uint, HelpIndicesWriteIdx);
-GroupShared(uint, HelpIndicesReadIdx);
-GroupShared(uint, HelpBufferSection);
 
-STATIC const float2 quadUVs[QUAD_VERTEX_COUNT] = {
+STATIC const float2 quadUVs[QUAD_VERTEX_COUNT] = 
+{
 	float2(0.0f, 0.0f),
 	float2(1.0f, 0.0f),
 	float2(1.0f, 1.0f),
@@ -59,45 +54,26 @@ INLINE bool IsPointInTriangle(float2 p, float2 a, float2 b, float2 c, inout(floa
     return false;
 }
 
-uint AllocateParticle(uint particleIdx, const uint particleSetIdx, uint particleSection, uint indexInSet)
-{
-	// Set the allocation flag, the lighting mode, the particle set to which 
-	// the particle belongs and the type of particle (firefly, rain...)
-	uint Bitfield = particleSetIdx | ParticleSetsBuffer[particleSetIdx].ParticleSetBitfield;
-	// Light isn't visible at the beginning
-	Bitfield |= PARTICLE_BITFIELD_LIGHT_CULLED | PARTICLE_BITFIELD_IS_ALLOCATED;
-	
-	float Age = (float(indexInSet) / -ParticleSetsBuffer[particleSetIdx].ParticlesPerSecond);
-	SaveParticle(ParticleSetsBuffer[particleSetIdx], particleIdx, Bitfield, float3(0, 0, 0), Age, float3(0, 0, 0), 0);
-
-#ifdef _DEBUG
-		uint foo;
-		AtomicAdd(StatsBuffer[0].AllocatedCount[GetBufferSectionFromBitfield(Bitfield)], 1, foo);
-#endif
-
-	return Bitfield;
-}
-
 // Current batch size is 32x1, each thread simulates and renders 1 particle
 NUM_THREADS(PARTICLES_BATCH_X, PARTICLES_BATCH_Y, 1)
 void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3) inDispatchThreadId)
 {
 	INIT_MAIN;
 
-    uint threadCount = uint(ceil(sqrt(float(MAX_PARTICLES_COUNT) / (PARTICLES_BATCH_X * PARTICLES_BATCH_Y))));
+	uint threadCount = uint(ceil(sqrt(float(MAX_PARTICLES_COUNT) / (PARTICLES_BATCH_X * PARTICLES_BATCH_Y))));
 	uint particleIdx = inDispatchThreadId.y * threadCount * PARTICLES_BATCH_X + inDispatchThreadId.x;
 	uint groupIdx = inGroupThreadId.x + inGroupThreadId.y * PARTICLES_BATCH_X;
 
-	// Reset help system when sorting particles
-	if (groupIdx == 0)
+	if (particleIdx == 0)
 	{
-		SwappedCount = 0;
-		HelpSuccess = 0;
-		HelpIndicesWriteIdx = 0;
-		HelpIndicesReadIdx = 0;
-
-		for (uint i=0; i<PARTICLE_SWAP_HELP_THRESHOLD; i++)
-			AtomicStore(HelpIndices[i], MAX_PARTICLES_COUNT);
+		ParticleRenderIndirectData[0] = 6;
+		ParticleRenderIndirectData[1] = 0;
+		ParticleRenderIndirectData[2] = 0;
+		ParticleRenderIndirectData[3] = 0;
+#ifdef _DEBUG
+		StatsBuffer[0].VisibleParticlesCount = 0;
+		StatsBuffer[0].VisibleLightsCount = 0;
+#endif
 	}
 
 	GroupMemoryBarrier();
@@ -107,330 +83,52 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		RETURN();
 	}
 
-	uint changedSetIndex = MAX_PARTICLE_SET_COUNT;
-	uint changedSectionIndex = PARTICLE_BUFFER_SECTION_COUNT;
-	bool isInInactiveSection = false;
-
 	uint rngSeed = ParticleConstantBuffer.Seed * particleIdx;
 	uint particleCount;
 	uint particleBufferOffset;
 
-	// Find the section where we are
-	uint currBufferSection;
+#ifdef _DEBUG
+	// Find the section where we are for debug purposes
+	uint currBufferSection = GetCurrentBufferSection(particleIdx);
+#endif
 
-	// If the app has just been loaded, reset all the particles by clearing the bitfield and allocating particles
-	if (ParticleConstantBuffer.ResetParticles > 0)
+	uint Bitfield = BitfieldBuffer[particleIdx];
+	uint setIndex = Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK;
+	if (Bitfield == 0)
 	{
-		// Particle allocation: find the particle range to which this particle belongs and initialize it consequently.
-		uint3 startIndices = uint3(0, MAX_SHADOW_COUNT, MAX_SHADOW_COUNT + MAX_LIGHT_COUNT);
+		RETURN();
+	}
 
-		uint3 endIndices = uint3(ParticleBufferState[0].ParticleCounts[0], MAX_SHADOW_COUNT +
-			ParticleBufferState[0].ParticleCounts[1], MAX_SHADOW_COUNT + MAX_LIGHT_COUNT + ParticleBufferState[0].ParticleCounts[2]);
+	if (particleIdx - ParticleSetsBuffer[setIndex].StartIdx > ceil(ParticleSetsBuffer[setIndex].ParticlesPerSecond * ParticleSetsBuffer[setIndex].InitialAge))
+	{
+		BitfieldBuffer[particleIdx] = 0;
+		RETURN();
+	}
 
-		uint3 bitfields = uint3(PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW, PARTICLE_BITFIELD_LIGHTING_MODE_LIGHT, PARTICLE_BITFIELD_LIGHTING_MODE_NONE);
-
-		// For each lighting type
-		UNROLL_N(3)
-		for (uint i=0; i<PARTICLE_TYPES_COUNT; i++)
-		{
-			// Find the beginning of the current buffer section
-			particleBufferOffset = startIndices[i];
-
-			// Allocate all particle sets that are of that type
-			for (uint j=0; j<ParticleBufferState[0].LastParticleSetIndex; j++)
-			{
-				if (ParticleSetsBuffer[j].Allocated > 0 && (ParticleSetsBuffer[j].ParticleSetBitfield & PARTICLE_BITFIELD_LIGHTING_MODE_BITS_MASK) == bitfields[i])
-				{
-					ParticleSet currParticleSet = ParticleSetsBuffer[j];
-					particleCount = uint(UnpackMaxParticles(currParticleSet));
-					uint Bitfield = j | currParticleSet.ParticleSetBitfield;
-					// Light isn't visible at the beginning
-					Bitfield |= PARTICLE_BITFIELD_LIGHT_CULLED | PARTICLE_BITFIELD_IS_ALLOCATED;
+	// Initialize particle if it has just been uploaded
+	if ((Bitfield & PARTICLE_BITFIELD_REQUIRES_INIT) > 0)
+	{
+		Bitfield &= ~PARTICLE_BITFIELD_REQUIRES_INIT;
+		Bitfield |= PARTICLE_BITFIELD_LIGHT_CULLED | PARTICLE_BITFIELD_IS_ALLOCATED | ParticleSetsBuffer[setIndex].ParticleSetBitfield;
 	
-					float Age = (float(particleIdx - particleBufferOffset) / -currParticleSet.ParticlesPerSecond);
-	
-					// If the particle that we are allocating sits in the current area of the 
-					// buffer, allocate it
-					if (particleIdx >= particleBufferOffset && particleIdx < particleBufferOffset + particleCount)
-					{
-						SaveParticle(currParticleSet, particleIdx, Bitfield, float3(0, 0, 0), Age, float3(0, 0, 0), 0);
+		float Age = (float(particleIdx - ParticleSetsBuffer[setIndex].StartIdx) / -ParticleSetsBuffer[setIndex].ParticlesPerSecond);
+		SaveParticle(ParticleSetsBuffer[setIndex], particleIdx, Bitfield, float3(0, 0, 0), Age, float3(0, 0, 0), 0);
 
 #ifdef _DEBUG
-						uint foo;
-						AtomicAdd(StatsBuffer[0].AllocatedCount[i], 1, foo);
+		uint foo;
+		AtomicAdd(StatsBuffer[0].AllocatedCount[setIndex], 1, foo);
 #endif
-						RETURN();
-					}
-
-					particleBufferOffset += particleCount;
-				}
-			}
-		}
-
 		RETURN();
 	}
-	
-	// 0: activity didn't change, -1: set became inactive, 1: set became active
-	int activityChanged = 0;
-	int allocationChanged = 0;
-	int particleAmountChanged = 0;
-	bool currentSectionChanged = false;
-	currBufferSection = GetCurrentBufferSection(particleIdx);
 
-	// Check which set changed state
-	for (uint i=0; i<max(ParticleBufferState[0].PrevLastParticleSetIndex, ParticleBufferState[0].LastParticleSetIndex) && activityChanged == 0 && allocationChanged == 0; i++)
-	{
-		activityChanged = int(ParticleSetVisibility[CURR_VISIBILITY(i)]) - int(ParticleSetVisibility[PREV_VISIBILITY(i)]);
-		allocationChanged = int(ParticleSetVisibility[CURR_ALLOCATION(i)]) - int(ParticleSetVisibility[PREV_ALLOCATION(i)]);
-		changedSetIndex = (activityChanged != 0 || allocationChanged != 0) ? i : changedSetIndex;
-	}
-
-	// Check which section(s) changed state
-	if (ParticleBufferState[0].ParticleSectionsIndices[CURR_BOUND(currBufferSection)] != ParticleBufferState[0].ParticleSectionsIndices[PREV_BOUND(currBufferSection)])
-	{
-		changedSectionIndex = currBufferSection;
-		currentSectionChanged = true;
-	}
-
-	if (activityChanged == 0 && allocationChanged == 0 && (ParticleBufferState[0].ChangedAttributesBitmask & PARTICLE_CHANGED_BITFIELD_PARTICLE_AMOUNT) > 0)
-	{
-		changedSetIndex = ParticleBufferState[0].ChangedAttributesBitmask & PARTICLE_BITFIELD_SET_INDEX_MASK;
-		particleAmountChanged = int(ParticleBufferState[0].ParticleSectionsIndices[CURR_BOUND(changedSectionIndex)]) - int(ParticleBufferState[0].ParticleSectionsIndices[PREV_BOUND(changedSectionIndex)]);
-	}
-
-	if (activityChanged == 0 && allocationChanged == 0 && particleAmountChanged == 0 && 
-		particleIdx >= ParticleBufferState[0].ParticleSectionsIndices[CURR_BOUND(currBufferSection)])
+	if ((Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) == 0 || !IsParticleSetVisible(ParticleSetsBuffer[setIndex]))
 	{
 		RETURN();
 	}
 
-	ParticleData particleData;
-	uint Bitfield = 0;
-	uint setIndex = 0;
+	ParticleData particleData = ParticlesDataBuffer[particleIdx];
 	float Age;
 
-	// Try to avoid simulating
-	{
-		// We are in the inactive area, so particles shouldn't be simulated
-		if (particleIdx >= ParticleBufferState[0].ParticleSectionsIndices[CURR_BOUND(currBufferSection)] && (activityChanged <= 0 || particleAmountChanged < 0))
-		{
-			// Deallocate if the visibility change was due to a deallocation
-			if ((allocationChanged < 0 || particleAmountChanged < 0) && currentSectionChanged)
-			{
-				setIndex = BitfieldBuffer[particleIdx] & PARTICLE_BITFIELD_SET_INDEX_MASK;
-
-				if (setIndex == changedSetIndex)
-				{
-					if (allocationChanged < 0)
-					{
-#ifdef _DEBUG
-						if ((BitfieldBuffer[particleIdx] & PARTICLE_BITFIELD_IS_ALLOCATED) > 0)
-						{
-							uint foo;
-							AtomicAdd(StatsBuffer[0].AllocatedCount[currBufferSection], -1, foo);
-						}
-#endif
-						BitfieldBuffer[particleIdx] &= ~PARTICLE_BITFIELD_IS_ALLOCATED;
-
-					}
-					else if (particleAmountChanged < 0)
-					{
-						uint deallocated;
-						AtomicAdd(ParticleBufferState[0].ParticleSectionsIndices[PREV_BOUND(currBufferSection)], -1, deallocated);
-
-						if (deallocated >= ParticleBufferState[0].ParticleSectionsIndices[CURR_BOUND(currBufferSection)])
-						{
-#ifdef _DEBUG
-							if ((BitfieldBuffer[particleIdx] & PARTICLE_BITFIELD_IS_ALLOCATED) > 0)
-							{
-								uint foo;
-								AtomicAdd(StatsBuffer[0].AllocatedCount[currBufferSection], -1, foo);
-							}
-#endif
-							BitfieldBuffer[particleIdx] &= ~PARTICLE_BITFIELD_IS_ALLOCATED;
-						}
-					}
-				}
-			}
-
-			RETURN();
-		}
-		
-		// If a set became active, we need to go through the inactive area to find particles that became 
-		// active and swap them in the right place
-		if ((activityChanged == 1 || particleAmountChanged > 0) && particleIdx >= ParticleBufferState[0].ParticleSectionsIndices[PREV_BOUND(currBufferSection)])
-		{
-			// Avoid double swapping
-			if (particleIdx < ParticleBufferState[0].ParticleSectionsIndices[CURR_BOUND(currBufferSection)])
-			{
-				// If an allocation occurred and the particle belongs to a deallocated set, it must be reallocated
-				if (currentSectionChanged && (BitfieldBuffer[particleIdx] & PARTICLE_BITFIELD_IS_ALLOCATED) < 1)
-				{
-					uint counter;
-					AtomicAdd(ParticleBufferState[0].AllocationCounter, 1, counter);
-
-					if (counter < UnpackMaxParticles(ParticleSetsBuffer[changedSetIndex]))
-					{
-						AllocateParticle(particleIdx, changedSetIndex, currBufferSection, counter);
-					}
-				}
-
-				RETURN();
-			}
-			isInInactiveSection = true;
-		}
-	}
-
-	Bitfield = BitfieldBuffer[particleIdx];
-	setIndex = Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK;
-
-	// If we are in the inactive area, check if the current particle is visible. If so, swap it with the beginning of the previous
-	// inactive start index.
-	bool swapped = true;
-    bool isActive = false;
-
-	if (isInInactiveSection && bool(ParticleSetVisibility[CURR_VISIBILITY(setIndex)]) && particleAmountChanged == 0)
-	{
-		// Allocate if requested
-		if ((allocationChanged == 1 || particleAmountChanged > 0) && (BitfieldBuffer[particleIdx] & PARTICLE_BITFIELD_IS_ALLOCATED) < 1 && currentSectionChanged)
-		{
-			// limit to particle count
-			uint counter;
-			AtomicAdd(ParticleBufferState[0].AllocationCounter, 1, counter);
-
-			if (counter < UnpackMaxParticles(ParticleSetsBuffer[changedSetIndex]))
-			{
-				Bitfield = AllocateParticle(particleIdx, changedSetIndex, currBufferSection, counter);
-
-				isActive = true;
-				swapped = TrySwappingActivity(isActive, currBufferSection, PARTICLE_SWAP_ATTEMPTS_COUNT, particleIdx, uint(UnpackMaxParticles(ParticleSetsBuffer[changedSetIndex])), Bitfield, particleData, true);
-			}
-		}
-		else if (allocationChanged == 0)
-		{
-			isActive = true;
-			swapped = TrySwappingActivity(isActive, currBufferSection, PARTICLE_SWAP_ATTEMPTS_COUNT, particleIdx, uint(UnpackMaxParticles(ParticleSetsBuffer[changedSetIndex])), Bitfield, particleData, false);
-		}
-	}
-	// If a set became inactive or some of its particles were removed, the inactive area expands: swap particles in the same lighting region
-	else if ((activityChanged == -1 || particleAmountChanged < 0) && currentSectionChanged)
-	{
-		// Check if the particle belongs to the set that just became inactive
-		if (setIndex == changedSetIndex)
-		{
-			// Deallocate if requested
-			if (allocationChanged == -1 || particleAmountChanged < 0)
-			{
-				Bitfield &= ~PARTICLE_BITFIELD_IS_ALLOCATED;
-#ifdef _DEBUG
-				uint foo;
-				AtomicAdd(StatsBuffer[0].AllocatedCount[currBufferSection], -1, foo);
-#endif
-			}
-
-			swapped = TrySwappingActivity(isActive, currBufferSection, MAX_PARTICLES_COUNT, particleIdx, uint(UnpackMaxParticles(ParticleSetsBuffer[changedSetIndex])), Bitfield, particleData, false);
-			isActive = false;
-		}
-		else
-		{
-			particleData = ParticlesDataBuffer[particleIdx];
-		}
-	}
-	// The particle is in the right place, simulate normally
-	else
-	{
-		particleData = ParticlesDataBuffer[particleIdx];
-	}
-
-	if (!swapped)
-	{
-		uint tmp;
-		AtomicAdd(SwappedCount, 1, tmp);
-		HelpBufferSection = currBufferSection;
-	}
-
-	if (!swapped)
-	{
-		// We have enough threads to finalize the swap on our own
-		if (SwappedCount > PARTICLE_SWAP_SELF_RESOLVE_THRESHOLD)
-		{
-			swapped = TrySwappingActivity(isActive, currBufferSection, MAX_PARTICLES_COUNT, particleIdx, uint(UnpackMaxParticles(ParticleSetsBuffer[changedSetIndex])), Bitfield, particleData, allocationChanged == 1);
-		}
-		// Otherwise we need to rely on other threads for some help
-		else
-		{
-			// Acquire a read index
-			uint readIdx;
-			AtomicAdd(HelpIndicesReadIdx, 1, readIdx);
-
-			while (!swapped)
-			{
-				swapped = TrySwappingActivity(isActive, currBufferSection, PARTICLE_SWAP_FAILURE_ATTEMPTS_COUNT, particleIdx, uint(UnpackMaxParticles(ParticleSetsBuffer[changedSetIndex])), Bitfield, particleData, allocationChanged == 1);
-
-				if (!swapped && SwappedCount <= PARTICLE_SWAP_HELP_THRESHOLD)
-				{
-					uint candidateIdx;
-					AtomicExchange(HelpIndices[readIdx], MAX_PARTICLES_COUNT, candidateIdx);
-					// Helper threads found a valid index
-					if (candidateIdx != MAX_PARTICLES_COUNT)
-					{
-						Bitfield = SwapParticles(Bitfield, particleIdx, candidateIdx, particleData);
-						swapped = true;
-					}
-				}
-			}
-
-			uint tmp;
-			AtomicAdd(HelpSuccess, 1, tmp);
-		}
-	}
-	else if (SwappedCount <= PARTICLE_SWAP_HELP_THRESHOLD && SwappedCount > 0)
-	{
-		bool finished = false;
-		uint tmp;
-
-		// Help the threads that didn't manage to swap to find their particles without stuttering
-		for (uint j=0; j<MAX_PARTICLES_COUNT / (PARTICLE_SWAP_FAILURE_ATTEMPTS_COUNT * (PARTICLES_BATCH_X * PARTICLES_BATCH_Y - SwappedCount)) && !finished; j++)
-		{
-			for (uint i=0; i<PARTICLE_SWAP_FAILURE_ATTEMPTS_COUNT && !finished; i++)
-			{
-				uint currIdx = 0;
-				int sign = isActive ? 1 : -1;
-
-				AtomicAdd(ParticleBufferState[0].ParticleSectionsIndices[PREV_BOUND(HelpBufferSection)], isActive ? 1 : -1, currIdx);
-
-				if (sign*int(currIdx) >= sign*int(ParticleBufferState[0].ParticleSectionsIndices[CURR_BOUND(HelpBufferSection)]))
-				{
-					finished = true;
-					AtomicAdd(HelpSuccess, PARTICLE_SWAP_HELP_THRESHOLD, tmp);
-				}
-				else if (bool(ParticleSetVisibility[CURR_VISIBILITY(BitfieldBuffer[currIdx] & PARTICLE_BITFIELD_SET_INDEX_MASK)]) != isActive)
-				{
-					uint insertIdx;
-
-					AtomicAdd(HelpIndicesWriteIdx, 1, insertIdx);
-					AtomicExchange(HelpIndices[insertIdx], currIdx, tmp);
-
-					finished = true;
-				}
-
-				if (HelpSuccess == SwappedCount)
-					break;
-			}
-
-			if (HelpSuccess == SwappedCount)
-				break;
-		}
-	}
-
-	// We were in the inactive or swap area and we had an active particle. Swapping has finished, so we now have
-	// an inactive particle, which shouldn't be simulated.
-	if (isInInactiveSection)
-	{
-		RETURN();
-	}
-
-	setIndex = Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK;
 	// Particle set attributes
 	const ParticleSet particleSet = ParticleSetsBuffer[setIndex];
 	particleCount = uint(UnpackMaxParticles(particleSet));
@@ -442,27 +140,16 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 	UnpackParticle(particleSet, particleData, Position, velocityAge);
 	Age = velocityAge.w;
 
-	// If the amount of particles of the current set changed, adjust their age
-	if (particleAmountChanged != 0 && changedSetIndex == setIndex && currentSectionChanged)
-	{
-		uint allocIndex;
-		AtomicAdd(ParticleBufferState[0].AllocationCounter, 1, allocIndex);
-		Age = (float(allocIndex) / -ParticleSetsBuffer[setIndex].ParticlesPerSecond);
-		Bitfield &= ~PARTICLE_BITFIELD_IS_ALIVE;
-	}
-	
 	float2 steeringSpeed = unpack2Floats(particleSet.SteeringStrengthMinSpeed);
 	float maxSpeed = unpack2Floats(particleSet.MaxSizeAndSpeed).y;
 	float minSpeed = steeringSpeed.y;
 	steeringSpeed.y = UnpackSpeed(particleSet, particleIdx);
 
-	bool isAlive = (Bitfield & PARTICLE_BITFIELD_IS_ALIVE) > 0;
-	int sign = isAlive ? -1 : 1;
 	// Worst case simulate at 15 FPS
 	float deltaTime = min(0.066, ParticleConstantBuffer.TimeDelta);
-	Age += sign * deltaTime;
+	Age += (Bitfield & PARTICLE_BITFIELD_IS_ALIVE) == 0 ? deltaTime : -deltaTime;
 
-	if (!isAlive)
+	if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) == 0)
 	{
 		if (Age >= 0.0f)
 		{
@@ -472,7 +159,6 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 #endif
 
 			// Initialize particle.
-			isAlive = true;
 			Age = particleSet.InitialAge - Age;
 
 			switch (particleSet.ParticleSetBitfield & PARTICLE_BITFIELD_TYPE_BITS_MASK)
@@ -489,15 +175,14 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 
 				case PARTICLE_BITFIELD_TYPE_RAIN:
 					Position = particleSet.Position.xyz + randFloat3_negOneToPlusOne(rngSeed) * UnpackParticleSetSize(particleSet.SpawnVolume);
-					Bitfield |= PARTICLE_BITFIELD_IS_ACCELERATING
-						| PARTICLE_BITFIELD_COLLIDE_WITH_DEPTH_BUFFER;
+					Bitfield |= PARTICLE_BITFIELD_IS_ACCELERATING | PARTICLE_BITFIELD_COLLIDE_WITH_DEPTH_BUFFER;
 					velocityAge.xyz = float3(5.0f, -10.0f, 0.0f);
 					break;
 				default:
 					break;
 			}
 
-			Bitfield |= PARTICLE_BITFIELD_IS_ALIVE | particleSet.ParticleSetBitfield;
+			Bitfield |= PARTICLE_BITFIELD_IS_ALIVE;
 			Bitfield &= ~PARTICLE_BITFIELD_HAS_COLLIDED;
 
 			SaveParticle(particleSet, particleIdx, Bitfield, Position, Age, velocityAge.xyz, 0);
@@ -561,10 +246,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 
 	float animationTime = particleData.AnimationTime;
 	if ((Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0)
-	{
 		animationTime += deltaTime * UnpackAnimationSpeed(particleSet);
-	}
-
 
 	switch (particleSet.ParticleSetBitfield & PARTICLE_BITFIELD_TYPE_BITS_MASK)
 	{
@@ -575,6 +257,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 			velocityAge.xyz += acceleration.xyz * deltaTime;
 		}
 		break;
+
 		case PARTICLE_BITFIELD_TYPE_RAIN:
 		{
 			// Accelerate

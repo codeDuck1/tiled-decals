@@ -75,9 +75,6 @@
     <FSLShader Include="..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_boids.h.fsl">
       <Filter>Common_3\Renderer\ParticleSystem\Shaders</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_clear_sorting_structs.comp.fsl">
-      <Filter>Common_3\Renderer\ParticleSystem\Shaders</Filter>
-    </FSLShader>
     <FSLShader Include="..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_defs.h.fsl">
       <Filter>Common_3\Renderer\ParticleSystem\Shaders</Filter>
     </FSLShader>

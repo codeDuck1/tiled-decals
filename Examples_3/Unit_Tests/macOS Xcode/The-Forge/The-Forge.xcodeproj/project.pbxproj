@@ -373,7 +373,6 @@
 		641F52E92AE68DB6005B8EC1 /* particle_packing.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = particle_packing.h.fsl; path = ../../../Renderer/ParticleSystem/Shaders/particle_packing.h.fsl; sourceTree = "<group>"; };
 		641F52EA2AE68DB6005B8EC1 /* particle_defs.h.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = particle_defs.h.fsl; path = ../../../Renderer/ParticleSystem/Shaders/particle_defs.h.fsl; sourceTree = "<group>"; };
 		641F52EB2AE68DB6005B8EC1 /* particle_simulate.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = particle_simulate.comp.fsl; path = ../../../Renderer/ParticleSystem/Shaders/particle_simulate.comp.fsl; sourceTree = "<group>"; };
-		641F52ED2AE68DB6005B8EC1 /* particle_clear_sorting_structs.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = particle_clear_sorting_structs.comp.fsl; path = ../../../Renderer/ParticleSystem/Shaders/particle_clear_sorting_structs.comp.fsl; sourceTree = "<group>"; };
 		645A51002CD2AA4000129D7D /* copy.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = copy.comp.fsl; sourceTree = "<group>"; };
 		645A51042CD2AA4000129D7D /* Screenshot.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = Screenshot.cpp; sourceTree = "<group>"; };
 		64A4D6102C98D87E00B6B629 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/iOSSupport/System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
@@ -659,7 +658,6 @@
 			isa = PBXGroup;
 			children = (
 				641F52E42AE68DB6005B8EC1 /* particle_boids.h.fsl */,
-				641F52ED2AE68DB6005B8EC1 /* particle_clear_sorting_structs.comp.fsl */,
 				641F52E92AE68DB6005B8EC1 /* particle_packing.h.fsl */,
 				641F52E22AE68DB6005B8EC1 /* particle_sets.h.fsl */,
 				641F52E72AE68DB6005B8EC1 /* particle_utils.h.fsl */,
