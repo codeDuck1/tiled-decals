@@ -375,9 +375,60 @@ if ($AllProjectFiles) {
         Write-Error " `n `n==========`nYou are missing Custom-Middleware. You need to git clone git@www.bytesmiths.dev:internal/public/Custom-Middleware.git next to the The-Forge directory, and it must be named Custom-Middleware.`n==========`n "
         throw "Custom-Middleware is missing"
     }
+    if (-Not(Test-Path "$PSScriptRoot\..\..\Remote-Editor")) {
+        Write-Error " `n `n==========`nYou are missing Remote-Editor. You need to git clone git@www.bytesmiths.dev:internal/public/Remote-Editor.git next to the The-Forge directory, and it must be named Remote-Editor.`n==========`n "
+        throw "Remote-Editor is missing"
+    }
 
+    # The-Forge/
     try {
         Push-Location "$PSScriptRoot\..\"
+        Get-ChildItem -ErrorAction Continue -Recurse *.vcxproj | Foreach-Object {
+            $fullName = $_.FullName
+
+            if ($GenerateMissingFilters -or (Test-Path "$fullName.filters")) {
+                switch ($_.BaseName)
+                {
+                    # CMake projects
+                    "ALL_BUILD" { return }
+                    "INSTALL" { return }
+                    "ZERO_CHECK" { return }
+
+                    default { ProcessProjectFile $fullName }
+                }
+            }
+        }
+    }
+    finally {
+        Pop-Location
+    }
+    
+    # Custom-Middleware
+    try {
+        Push-Location "$PSScriptRoot\..\..\Custom-Middleware"
+        Get-ChildItem -ErrorAction Continue -Recurse *.vcxproj | Foreach-Object {
+            $fullName = $_.FullName
+
+            if ($GenerateMissingFilters -or (Test-Path "$fullName.filters")) {
+                switch ($_.BaseName)
+                {
+                    # CMake projects
+                    "ALL_BUILD" { return }
+                    "INSTALL" { return }
+                    "ZERO_CHECK" { return }
+
+                    default { ProcessProjectFile $fullName }
+                }
+            }
+        }
+    }
+    finally {
+        Pop-Location
+    }
+    
+    # Remote-Editor
+    try {
+        Push-Location "$PSScriptRoot\..\..\Remote-Editor"
         Get-ChildItem -ErrorAction Continue -Recurse *.vcxproj | Foreach-Object {
             $fullName = $_.FullName
 

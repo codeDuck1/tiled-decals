@@ -153,6 +153,13 @@ def GetScreenshotPaths(basePath, utPath, config, device):
 	#get the path to the reference UT directory
 	referenceUTDirectory = os.path.join(os.path.dirname(basePath), 'JenkinsReferenceImages', platformName, utName)
 
+	# note(charlie): special case when the ut39 is the remote server
+	# version. Then we need to compare with remote server screenshots.
+	# This will need to change once we have automated testing for
+	# connecting a client as well. Right now this is the bare minimum.
+	if "39_particlesystem" in utName.lower() and "RemoteServer" in utPath:
+		referenceUTDirectory = os.path.join(os.path.dirname(basePath), 'JenkinsReferenceImages', platformName, "39_ParticleSystem_Server")
+
 	return resultsUTDirectory, referenceUTDirectory, platformName, utName
 
 def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignoreCmp = "", phoneName="") -> bool:
@@ -259,6 +266,13 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 		sk_img_diff = compare_images(refImage, outputImage, method='diff')
 		different_pixel_count = numpy.count_nonzero(sk_img_diff)
 
+		#note(charlie) When building ut39 as remoteserver, we need the
+		# name of the written files to be different, otherwise they
+		# collide with regular ut39 screenshots
+		resultNameSuffix = "";
+		if "39_particlesystem" in utName.lower() and "RemoteServer" in utPath:
+			resultNameSuffix += "_server";
+
 		if different_pixel_count > 0:
 			print(f'\t{different_pixel_count} pixels are different.')
 			sk_psnr_result = psnr(refImage, outputImage)
@@ -281,8 +295,8 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 
 			build_url = os.environ.get('BUILD_URL', 'NotJenkins')
 			print(f'\tAfter this platform finishes, these links will be valid:')
-			print(f'\tResult: {build_url}artifact/Results/Screenshots/{platformName}/{utName}/{img}')
-			print(f'\tDiff:   {build_url}artifact/Results/Diffs/{platformName}/{img}')
+			print(f'\tResult: {build_url}artifact/Results/Screenshots/{platformName}/{utName}/{img.replace(".png", resultNameSuffix + ".png")}')
+			print(f'\tDiff:   {build_url}artifact/Results/Diffs/{platformName}/{img+resultNameSuffix}')
 
 		else:
 			print(f'\tOutput screenshot is a 100% identical match with reference image.')
@@ -298,7 +312,7 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 			continue
 		# Copy screenshot to artifacts directory
 		outputImagePath = os.path.join(resultsUTDirectory, outputImage)
-		shutil.copy(outputImagePath, shotImagesDir)
+		shutil.copy(outputImagePath, os.path.join(shotImagesDir, outputImage.replace(".png", resultNameSuffix + ".png")))
 		# Check if an image is not part of the reference set.
 		if outputImage not in referenceImageSet and outputImage.lower().endswith(".png"):
 			if device == "browserstack":
@@ -1155,6 +1169,8 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 	projects = GetFilesPathByExtension("./Examples_3/","app", True)
 	# Add Aura and Ephemeris
 	projects.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","app", True))
+	# Remote editor
+	projects.extend(GetFilesPathByExtension("../Remote-Editor/","app", False));
 	iosApps = []
 	osxApps = []
 	appsToTest = []
@@ -1786,6 +1802,8 @@ def BuildLinuxProjects(args):
 	projsToBuild = GetFilesPathByExtension("./Examples_3/","workspace", False)
 	# Add Aura and Ephemeris
 	projsToBuild.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","workspace", False));
+	# Remote editor
+	projsToBuild.extend(GetFilesPathByExtension("../Remote-Editor/","workspace", False));
 
 	# Add Asset pipeline project
 	if args.assetpipeline:
@@ -2026,6 +2044,8 @@ def TestLinuxProjects(benchmarkFrames):
 	projsToTest = GetFilesPathByExtension("./Examples_3/","workspace", False)
 	# Add Aura and Ephemeris
 	projsToTest.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","workspace", False));
+	# Remote editor
+	projsToTest.extend(GetFilesPathByExtension("../Remote-Editor/","workspace", False));
 
 	for projectPath in projsToTest:
 		#get working directory (excluding the workspace in path)
@@ -2209,6 +2229,8 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 	projects = GetFilesPathByExtension("./Examples_3","exe",False)
 	# Add Aura and Ephemeris
 	projects.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","exe", False));
+	# Remote editor
+	projects.extend(f for f in GetFilesPathByExtension("../Remote-Editor/","exe", False) if  "adb.exe" not in f.lower());
 	fileList = []
 
 	for proj in projects:
@@ -3098,6 +3120,9 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 
 	#get paths for exe in Loose folder
 	projects = GetFilesPathByExtension("Prospero/Examples_3","elf",False)
+	# Remote editor
+	projects.extend(GetFilesPathByExtension("Prospero/Common_3/Tools/RemoteServer", "elf", False))
+
 	fileList = []
 	errorOccured = False
 
@@ -3494,6 +3519,8 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 	solutionDir = "Android_VisualStudio2019" if not quest else "Quest_VisualStudio2019"
 
 	projects = GetFilesPathByExtension(solutionPath,"apk",False)
+	
+	projects.extend(GetFilesPathByExtension("../Remote-Editor/", "apk", False));
 
 	if not quest:
 		vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2019"
@@ -3869,6 +3896,8 @@ def BuildWindowsProjects(args):
 		projects = GetFilesPathByExtension("./Examples_3/","sln",False)
 		# Add Aura and Ephemeris
 		projects.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","sln", False));
+		# Remote editor
+		projects.extend(GetFilesPathByExtension("../Remote-Editor/","sln", False));
 
 	fileList = []
 	msbuildVerbosity = "/verbosity:minimal"
