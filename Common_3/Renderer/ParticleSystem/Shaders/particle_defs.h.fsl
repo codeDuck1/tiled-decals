@@ -177,11 +177,11 @@ STRUCT(ParticleSet)
 	// First 16 bits: amount of horizontal tiles, last 16 bits: amount of vertical tiles
 	DATA(uint, AnimationTiling, None);
 
-	// Start index in the particle buffer
-    DATA(uint, Pad1, None);
-    DATA(uint, Pad2, None);
-    DATA(uint, Pad3, None);
+	// float4 packed into a uint2. X,Y,Z: visibility volume of the particle set, W: unused
+	DATA(uint2, VisibilityVolume, None);
 	DATA(uint, StartIdx, None);
+    DATA(uint, Pad3, None);
+	
 };
 
 STRUCT(PackedParticleTransparencyNode)

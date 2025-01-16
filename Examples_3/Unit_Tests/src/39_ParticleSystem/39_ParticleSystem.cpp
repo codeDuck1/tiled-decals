@@ -729,6 +729,7 @@ public:
         swarmBase.BoidsSeparationFleeStrength = pack2Floats(gBoidsSeparation, gBoidsFlee);
         swarmBase.SteeringStrengthMinSpeed = pack2Floats(gSteeringStrength, 1.5f);
         swarmBase.SpawnVolume = uint2(pack2Floats(1.0f, 1.0f), pack2Floats(1.0f, 0.001f));
+        swarmBase.VisibilityVolume = uint2(pack2Floats(2.0f, 2.0f), pack2Floats(2.0f, 0.0f));
         swarmBase.MaxSizeAndSpeed = pack2Floats(0.005f, 1.5f);
         swarmBase.LightRadiusAndVelocityNoise = 0;
         swarmBase.StartSizeAndTime = pack2Floats(0.0f, 0.3f);
@@ -748,6 +749,7 @@ public:
         lightSet.LightRadiusAndVelocityNoise = pack2Floats(0.5f, 0.01f);
         lightSet.LightPulseSpeedAndOffset = pack2Floats(1.0f, 0.5f);
         lightSet.SpawnVolume = uint2(pack2Floats(10, 6), pack2Floats(8.0f, 0.01f));
+        lightSet.VisibilityVolume = lightSet.SpawnVolume;
         lightSet.Position = float4(2.0f, 8.0f, 5.0f, 0.0f);
         lightSet.MaxSizeAndSpeed = pack2Floats(0.1f, 0.25f);
         lightSet.ParticlesPerSecond = maxLightParticles / lightSet.InitialAge;
@@ -785,6 +787,7 @@ public:
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(1.0f, 0.1f, 0.0f, 0.8f));
         pParticleSets[particleSetIdx].AttractorIndex = 0;
         pParticleSets[particleSetIdx].StartIdx = MAX_LIGHT_COUNT + MAX_SHADOW_COUNT;
+        pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(10.0f, 10.0f), pack2Floats(10.0f, 0.001f));
         pParticleSets[particleSetIdx++].SpawnVolume = uint2(pack2Floats(4.0f, 4.0f), pack2Floats(4.0f, 0.001f));
 
         // Green particles
@@ -817,6 +820,7 @@ public:
         pParticleSets[particleSetIdx].ParticlesPerSecond = maxSmokeParticles / pParticleSets[particleSetIdx].InitialAge;
         pParticleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(0.0f, 0.05f);
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(4, 1), pack2Floats(4.0f, 1.5f));
+        pParticleSets[particleSetIdx].VisibilityVolume = pParticleSets[particleSetIdx].SpawnVolume;
         pParticleSets[particleSetIdx].MaxSizeAndSpeed = pack2Floats(2.0f, 0.1f);
         pParticleSets[particleSetIdx].StartSizeAndTime = pack2Floats(0.75f, 0.2f);
         pParticleSets[particleSetIdx].TextureIndices = 1 << 16;

@@ -41,7 +41,7 @@ bool IsParticleSetVisible(ParticleSet particleSet)
 	float3 ndcPos = clipSpacePos.xyz / clipSpacePos.w;
 
 	float fov = 2.0 * atan(1.0 / ParticleConstantBuffer.ProjTransform[1][1]);
-	float3 particleSetScale = UnpackParticleSetSize(particleSet.SpawnVolume);
+	float3 particleSetScale = UnpackParticleSetSize(particleSet.VisibilityVolume);
 	float setRadius = 2.0 * max(particleSetScale.x, max(particleSetScale.y, particleSetScale.z)) * (1 / tan(fov * 0.5f)) / clipSpacePos.w;
 	float ratio = float(ParticleConstantBuffer.ScreenSize.x) / float(ParticleConstantBuffer.ScreenSize.y);
 
