@@ -217,7 +217,7 @@ bool initFileSystem(FileSystemInitDesc* pDesc)
     }
 
 #if defined(AUTOMATED_TESTING) && defined(ENABLE_SCREENSHOT)
-    mkdir(gResourceDirectories[RD_SCREENSHOTS].mPath, 0700);
+    mkdir(gResourceDirectories[RD_SCREENSHOTS].mPath, ACCESSPERMS);
 #endif
 
     gInitialized = true;

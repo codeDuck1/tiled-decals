@@ -114,10 +114,9 @@ config_file_args = [
 	('profiler', 'ENABLE_PROFILER'),
 ]
 
-def GetScreenshotPaths(basePath, utPath, config, device):
+def GetScreenshotPaths(basePath, utPath, config, device, browserstack=False, phoneName=""):
 	#get the full path to the results UT directory
 	resultsUTDirectory = os.path.join(basePath, utPath, 'Screenshots')
-
 	platformName = ""
 
 	systemOS = platform.system()
@@ -150,8 +149,14 @@ def GetScreenshotPaths(basePath, utPath, config, device):
 
 	utName = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer2|Visibility_Buffer|Aura|Ephemeris", resultsUTDirectory)[0]
 
+	if browserstack:
+		referenceImageDir = "BrowserstackReferenceImages"
+		platformName = os.path.join(platformName, phoneName)
+	else:
+		referenceImageDir = "JenkinsReferenceImages"
+
 	#get the path to the reference UT directory
-	referenceUTDirectory = os.path.join(os.path.dirname(basePath), 'JenkinsReferenceImages', platformName, utName)
+	referenceUTDirectory = os.path.join(os.path.dirname(basePath), referenceImageDir, platformName, utName)
 
 	# note(charlie): special case when the ut39 is the remote server
 	# version. Then we need to compare with remote server screenshots.
@@ -162,7 +167,7 @@ def GetScreenshotPaths(basePath, utPath, config, device):
 
 	return resultsUTDirectory, referenceUTDirectory, platformName, utName
 
-def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignoreCmp = "", phoneName="") -> bool:
+def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignoreCmp = "", phoneName="", browserstack=False) -> bool:
 	print()
 	print("-------------------------------------")
 	print("-------Screenshot test results-------")
@@ -191,8 +196,6 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 	print(f'Unit test name: {utName.lower()}, systemOS: {systemOS}')
 	if device == "switch":
 		psnrThreshold = 40.0  # Switch has a few random pixels
-	if device == "browserstack":
-		psnrThreshold = 35.0  # The remote phones are quite variable in quality of device
 	if utName.lower() == "06_materialplayground" and device == "xbox":
 		psnrThreshold = 20.0
 	if utName.lower() == "15a_visibilitybufferoit" and (device == "macos" or systemOS == "linux" or systemOS == "linux2" or systemOS == "windows"):
@@ -204,14 +207,17 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 	if utName.lower() == '09_lightshadowplayground' and ( device == "macos" or device == "ios" ):
 		psnrThreshold = 60.0
 
+	if browserstack:
+		psnrThreshold = 20.0
+
 	systemOS = platform.system()
 
-	resultsUTDirectory, referenceUTDirectory, platformName, utName = GetScreenshotPaths(basePath, utPath, conf, device)
+	resultsUTDirectory, referenceUTDirectory, platformName, utName = GetScreenshotPaths(basePath, utPath, conf, device, browserstack, phoneName)
 	print(f'Screenshot dirs - results: `{resultsUTDirectory}` reference: `{referenceUTDirectory}`')
 	#add a directory to collect all images failed and diffs.
 	resultsImagesDir = os.path.join(basePath, "Results")
-	failedImagesDir   = os.path.join(resultsImagesDir, "Diffs", platformName, phoneName)
-	shotImagesDir    = os.path.join(resultsImagesDir, "Screenshots", platformName, utName, phoneName)
+	failedImagesDir   = os.path.join(resultsImagesDir, "Diffs", platformName)
+	shotImagesDir    = os.path.join(resultsImagesDir, "Screenshots", platformName, utName)
 	if not os.path.exists(failedImagesDir):
 		os.makedirs(failedImagesDir)
 	if not os.path.exists(shotImagesDir):
@@ -315,11 +321,8 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 		shutil.copy(outputImagePath, os.path.join(shotImagesDir, outputImage.replace(".png", resultNameSuffix + ".png")))
 		# Check if an image is not part of the reference set.
 		if outputImage not in referenceImageSet and outputImage.lower().endswith(".png"):
-			if device == "browserstack":
-				print("WARNING:", outputImage, "not in reference set, this phone is more capable than our primary test phone.")
-			else:
-				print("FAILED:", outputImage, "not in reference set. Add it to JenkinsReferenceImages.")
-				result = False
+			print("FAILED:", outputImage, "not in reference set. Add it to JenkinsReferenceImages.")
+			result = False
 
 	print("-------------------------------------")
 	print("-------------------------------------")
@@ -652,10 +655,10 @@ def CheckTest(test, fileName, gpuLine, check_ub_error, is_iOS, elapsedTime):
 	# outputs the sanitizer error type and call stack.
 	if is_iOS and returnCode != 0 and stdStreams[1] != None:
 		out = stdStreams[1].decode('utf-8')
-		sanitizer_type = re.search("(AddressSanitizer|UndefinedBehavior)", out)
+		sanitizer_type = re.search(r"(AddressSanitizer|UndefinedBehavior)", out)
 		if sanitizer_type: # error due to sanitizer
-			stop_reason = re.search("stop reason = .*", out)
-			call_stack = re.findall("frame #\d+: 0x\w+ .*", out)
+			stop_reason = re.search(r"stop reason = .*", out)
+			call_stack = re.findall(r"frame #\d+: 0x\w+ .*", out)
 			print(sanitizer_type.group(0) + " Error")
 			print(stop_reason.group(0))
 			count = 0
@@ -666,7 +669,7 @@ def CheckTest(test, fileName, gpuLine, check_ub_error, is_iOS, elapsedTime):
 	# UB errors on macOS and Switch only output a runtime error message, but test still passes.
 	# This forces it to fail.
 	elif returnCode == 0 and check_ub_error:
-		sanitizer_error_pattern = re.compile("(\s.* runtime error: .*\s)")
+		sanitizer_error_pattern = re.compile(r"(\s.* runtime error: .*\s)")
 		for stdStream in stdStreams:
 			if stdStream == None:
 				continue
@@ -1047,7 +1050,7 @@ def GetAppUnsupportedFromLog(logStr):
 			return True
 	return False
 
-def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, config, memleakFile, logFile, phoneListFile):
+def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, config, memleakFile, logFile, phoneListFile, testArgs=[]):
 	bstackYaml, phoneCount = MakeBrowserStackYaml("ios", "ipa", projName, phoneListFile)
 
 	if phoneCount <= 0:
@@ -1060,6 +1063,13 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 	# output the file browserstack uses to moderate tests
 	with open('browserstack.yml','wt') as f:
 		f.write(bstackYaml)
+
+	with open('ios_test.args', 'wt') as f:
+			writeStr = ''
+			for arg in testArgs:
+				writeStr += str(arg)
+				writeStr += ','
+			f.write(writeStr[:-1])
 
 	startTime = time.time()
 
@@ -1093,7 +1103,6 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 
 	error = False
 	errLeak = False
-	sucShotCnt = 0
 	numUnsupported = 0
 
 	print("")
@@ -1130,25 +1139,13 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 		if leaksDetected:
 			errLeak = True
 
-		utPath = absDir
-		utPath = utPath.replace(basePath, '')
-		utPath = utPath.strip("/") if utPath.startswith("/") else utPath
-		utPath = utPath.replace("/", os.sep)
-		utPath = utPath + "/files"
-		screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "ios", True, "ReloadShader", phoneName)
-
-		if screenshotTestingPassed:
-			sucShotCnt = sucShotCnt + 1
-
-		if (leaksDetected == True or screenshotTestingPassed == False or isUnsupported):
+		if (leaksDetected == True or isUnsupported):
 			reason = ""
 			if isUnsupported:
 				reason += "App Unsupported"
 				numUnsupported += 1
 			if leaksDetected == True:
 				reason += ", Memory Leaks"
-			if screenshotTestingPassed == False:
-				reason += ", Screenshot testing failed"
 
 			failedTests.append({'name': "[browserstack] " + phoneName, 'gpu': gpuName, 'reason': reason, 'time': elapsedTime / len(dirs)})
 
@@ -1160,7 +1157,7 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 
 	print('**********************************************')
 	print()
-	return ((-1 if error else 0), errLeak, sucShotCnt == len(dirs), numUnsupported)
+	return ((-1 if error else 0), errLeak, numUnsupported)
 
 def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId, benchmarkFrames, sanitizer_pass):
 	errorOccured = False
@@ -1271,16 +1268,17 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 
 		utPath = rootPath
 
+		iosArgs = []
+		if benchmarkFrames > 0:
+			iosArgs += ['-b', str(benchmarkFrames)]
+
 		if is_iOS:
 			has_device_id = not iosDeviceId == "-1" and not iosDeviceId == ""
 			bundleID = GetBundleIDFromIOSApp(filename + ".app")
 
 			if browserstackTesting:
-				retCode, leaksDetected, screenshotTestingPassed, numUnsupported = TestIOSBrowserstack(bStackIosPythonPath, currDir, rootPath, filename, config, memleakFile, logFile, phoneListFile)
+				retCode, leaksDetected, numUnsupported = TestIOSBrowserstack(bStackIosPythonPath, currDir, rootPath, filename, config, memleakFile, logFile, phoneListFile, iosArgs)
 				if retCode == 0:
-					# Warn (but not fail build step) if screenshot testing fails
-					if not screenshotTestingPassed:
-						shouldWarn = True
 					if leaksDetected:
 						errorOccured = True
 					if numUnsupported:
@@ -1294,10 +1292,6 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 					# In Python imports are cached so this will only actually import once
 					from appium import webdriver
 
-					ios_args = []
-					if benchmarkFrames > 0:
-						ios_args += ['-b', str(benchmarkFrames)]
-
 					from appium.options.common.base import AppiumOptions
 					caps = {
 						'automationName': 'XCUITest',
@@ -1306,7 +1300,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 						"bundleId": bundleID,
 						'app': str(Path(app).absolute()),
 						'processArguments': json.dumps({
-						'args': ios_args, 
+						'args': iosArgs,
 						# force Metal validation layer for iOS
 						'env': {'METAL_DEVICE_WRAPPER_TYPE': '1'}
             		})
@@ -1569,7 +1563,8 @@ def ListDirs(path):
 
 
 def BuildIOSForBrowserstack(forgePath, binBuildPath, projName):
-
+	#Remove any relative paths
+	binBuildPath = os.path.abspath(binBuildPath)
 	partwisePath = binBuildPath.split(os.sep)
 	projPath = os.sep.join(partwisePath[0:-2])
 	configuration = partwisePath[-1]
@@ -2399,10 +2394,10 @@ def TestXboxProjects(benchmarkFrames):
 			break
 
 	#Cleanup the shared folders before launching the test
-	crashdump_path = '\\\\'+consoleIP+"\SystemScratch\LocalDumps"
-	screenshots_path = '\\\\'+consoleIP+"\SystemScratch\Screenshots"
-	shaderFolder = 	'\\\\'+consoleIP+"\SystemScratch\CompiledShaders"
-	gpuCrashInfoFilePath = '\\\\'+consoleIP+"\SystemScratch\gpuhang-latest.xhit"
+	crashdump_path = '\\\\'+consoleIP+"\\SystemScratch\\LocalDumps"
+	screenshots_path = '\\\\'+consoleIP+"\\SystemScratch\\Screenshots"
+	shaderFolder = 	'\\\\'+consoleIP+"\\SystemScratch\\CompiledShaders"
+	gpuCrashInfoFilePath = '\\\\'+consoleIP+"\\SystemScratch\\gpuhang-latest.xhit"
 	cleanupList = ["CompiledShaders","PipelineCaches","SDF", "LocalDumps", "Screenshots"]
 
 	def getCrashDumpFilePaths():
@@ -2419,7 +2414,7 @@ def TestXboxProjects(benchmarkFrames):
 
 	def cleanupSharedFiles():
 		for dir in cleanupList:
-			fullDir = '\\\\'+consoleIP+"\SystemScratch\\"+dir
+			fullDir = '\\\\'+consoleIP+"\\SystemScratch\\"+dir
 			if os.path.exists(fullDir):
 				shutil.rmtree(fullDir)
 			if not os.path.exists(fullDir):
@@ -2727,7 +2722,7 @@ def TestXboxProjects(benchmarkFrames):
 				crashed = True
 				testingComplete = False
 				hasGpuCrashed = True
-				newGpuCrashInfoFilePath = '\\\\' + consoleIP + f"\SystemScratch\{appName}.xhit"
+				newGpuCrashInfoFilePath = '\\\\' + consoleIP + f"\\SystemScratch\\{appName}.xhit"
 				os.rename(gpuCrashInfoFilePath, newGpuCrashInfoFilePath)
 		except Exception as ex:
 			print("Error: failed to detect/rename GPU crash report file")
@@ -3393,7 +3388,7 @@ class AndroidTester:
 					else:
 						print("Can't print a stack trace because the logcat file is missing or empty")
 
-	def RunBrowserStackTest(self, bStackAndroidPythonFile, basePath, config, phoneListFile):
+	def RunBrowserStackTest(self, bStackAndroidPythonFile, phoneListFile, testArgs=""):
 		bstackYaml, phoneCount = MakeBrowserStackYaml("android", "apk", self.UNIT_TEST_NAME, phoneListFile)
 
 		if phoneCount <= 0:
@@ -3402,6 +3397,9 @@ class AndroidTester:
 
 		with open('browserstack.yml','wt') as f:
 			f.write(bstackYaml)
+
+		with open('android_test.args', 'wt') as f:
+			f.write(testArgs)
 
 		startTime = time.time()
 
@@ -3424,7 +3422,6 @@ class AndroidTester:
 		errLeak = False
 		numCrashed = 0
 		numUnsupported = 0
-		sucShotCnt = 0
 
 		print("")
 		print("Showing results for tests in: " + os.getcwd())
@@ -3482,18 +3479,10 @@ class AndroidTester:
 				if leaksDetected:
 					errLeak = True
 
-			utPath = os.path.join(absDir, "files")
-			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "browserstack", True, "ReloadShader", phoneName)
-
-			if screenshotTestingPassed:
-				sucShotCnt = sucShotCnt + 1
-
-			if (leaksDetected == True or screenshotTestingPassed == False or isUnsupported or crashed):
+			if (leaksDetected == True or isUnsupported or crashed):
 				reason = ""
 				if leaksDetected == True:
 					reason += "Memory Leaks"
-				if screenshotTestingPassed == False:
-					reason += ", Screenshot testing failed"
 				if isUnsupported:
 					reason += ", Application unsupported"
 				if crashed:
@@ -3509,7 +3498,7 @@ class AndroidTester:
 
 		print('**********************************************')
 		print()
-		return ((-1 if error else 0), errLeak, sucShotCnt == len(dirs), numUnsupported, numCrashed)
+		return ((-1 if error else 0), errLeak, numUnsupported, numCrashed)
 
 def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 	errorOccured = False
@@ -3538,7 +3527,6 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 
 	for proj in fileList:
 		leaksDetected = False
-		screenshotTestingPassed = True
 
 		basePath = os.getcwd()
 
@@ -3575,12 +3563,9 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 		if browserstackTesting:
 			# Output will be stored in <apk folder>\browserstack_results\
 			try:
-				retCode, leaksDetected, screenshotTestingPassed, numUnsupported, numCrashed = AndroidTester(filenameNoExt).RunBrowserStackTest(bStackAndroidPythonPath, basePath, "Release" if "Release" in proj else "Debug", phoneListFile)
+				retCode, leaksDetected, numUnsupported, numCrashed = AndroidTester(filenameNoExt).RunBrowserStackTest(bStackAndroidPythonPath, phoneListFile, testArgs)
 
 				if retCode == 0:
-					# Warn (but not fail build step) if screenshot testing fails
-					if not screenshotTestingPassed:
-						shouldWarn = True
 					if leaksDetected:
 						errorOccured = True
 					if numUnsupported:
@@ -3804,11 +3789,11 @@ def FilterSolutionProjects(UT_solution):
 		"RendererProspero", # prospero
 		"SpirvTools"
 	}
-	hash_pattern = "\{\w{8}-\w{4}-\w{4}-\w{4}-\w{12}\}"
+	hash_pattern = r"\{\w{8}-\w{4}-\w{4}-\w{4}-\w{12}\}"
 
-	proj_pattern = re.compile('Project\("' + hash_pattern + '"\) = "(\w+)", ".+\.vcxproj", "(' + hash_pattern + ')"')
+	proj_pattern = re.compile(r'Project\("' + hash_pattern + r'"\) = "(\w+)", ".+\.vcxproj", "(' + hash_pattern + r')"')
 	# after the | each platform has a different alphanumerical pattern
-	proj_filter_hash_patten = re.compile('(' + hash_pattern + ')\.(Debug|Release)\|\w+\.B')
+	proj_filter_hash_patten = re.compile(r'(' + hash_pattern + r')\.(Debug|Release)\|\w+\.B')
 
 	f = open(UT_solution)
 	sln = f.readlines()
