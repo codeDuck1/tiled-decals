@@ -32,6 +32,7 @@
 #include <ctime>
 #include <mach/clock.h>
 #include <mach/mach.h>
+#include <syslog.h> // for use with AUTOMATED_TESTING
 
 #include "../../Application/Interfaces/IApp.h"
 #include "../../Application/Interfaces/IFont.h"
@@ -710,6 +711,10 @@ char     benchmarkOutput[1024] = { "\0" };
     exitFileSystem();
 
     exitMemAlloc();
+
+#ifdef AUTOMATED_TESTING
+    syslog(LOG_NOTICE, "The-Forge: Success terminating application");
+#endif
 }
 @end
 
