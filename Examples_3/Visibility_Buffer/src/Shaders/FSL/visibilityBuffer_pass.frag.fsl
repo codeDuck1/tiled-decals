@@ -22,9 +22,11 @@
  * under the License.
 */
 
-#include "shader_defs.h.fsl"
-#include "vb_resources.h.fsl"
 
+#include "vb_resources.h.fsl"
+#include "srt.h"
+
+ROOT_SIGNATURE(DefaultRootSignature)
 float4 PS_MAIN( PsInOpaque In, SV_PrimitiveID(uint) primitiveId )
 {
     INIT_MAIN;

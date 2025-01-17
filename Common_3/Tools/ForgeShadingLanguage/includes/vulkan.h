@@ -91,25 +91,6 @@
 #define CAT(a, b) a ## b
 #define XCAT(a, b) CAT(a, b)
 
-#ifndef UPDATE_FREQ_NONE
-    #define UPDATE_FREQ_NONE      set = 0
-#endif
-#ifndef UPDATE_FREQ_PER_FRAME
-    #define UPDATE_FREQ_PER_FRAME set = 1
-#endif
-#ifndef UPDATE_FREQ_PER_BATCH
-    #define UPDATE_FREQ_PER_BATCH set = 2
-#endif
-#ifndef UPDATE_FREQ_PER_DRAW
-    #define UPDATE_FREQ_PER_DRAW  set = 3
-#endif
-#define UPDATE_FREQ_USER      UPDATE_FREQ_NONE
-#define space4                UPDATE_FREQ_NONE
-#define space5                UPDATE_FREQ_NONE
-#define space6                UPDATE_FREQ_NONE
-#define space10                UPDATE_FREQ_NONE
-
-
 #define STRUCT(NAME) struct NAME
 #define DATA(TYPE, NAME, SEM) TYPE NAME
 
@@ -191,7 +172,9 @@ bool allGreaterThan(const vec4 a, const vec4 b)
 #define AtomicCompareExchange(DEST, COMPARE_VALUE, VALUE, ORIGINAL_VALUE) \
     ORIGINAL_VALUE = atomicCompSwap((DEST), (COMPARE_VALUE), (VALUE))
 
-#define CBUFFER(T)
+#define CBUFFER(T) T
+#define Buffer(T) T
+#define RWBuffer(T) T
 #define PUSH_CONSTANT(NAME, REG) layout(push_constant) uniform NAME##Block
 
 // #define mul(a, b) (a * b)

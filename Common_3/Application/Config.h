@@ -378,6 +378,12 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 #endif
 #endif
 
+#if defined(FORGE_DEBUG)
+#define IF_FORGE_DEBUG(...) __VA_ARGS__
+#else
+#define IF_FORGE_DEBUG(...)
+#endif
+
 #define ENABLE_LOGGING
 #define DEFAULT_LOG_LEVEL eALL
 #if !defined(NDEBUG)

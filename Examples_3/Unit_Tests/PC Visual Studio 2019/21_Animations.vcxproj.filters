@@ -2,37 +2,40 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\21_Animations">
-      <UniqueIdentifier>{deaab311-b298-41ef-8f54-d382952dfb09}</UniqueIdentifier>
+      <UniqueIdentifier>{5bbbc465-cc4f-437c-b7a0-89d20a79e7b3}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{e060bb74-e237-4296-ba94-0dc440cf6fb4}</UniqueIdentifier>
+      <UniqueIdentifier>{32fe8180-e4db-4e04-97be-5f991deb129c}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{335ad844-1ebc-49a8-9f7a-e421566c92d1}</UniqueIdentifier>
+      <UniqueIdentifier>{1d7d3107-98c5-420a-af40-03750bb047e7}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{1e37465c-a196-432e-908d-41a7613e5345}</UniqueIdentifier>
+      <UniqueIdentifier>{fab1e9bb-e6dc-4867-bad0-b0630dcf7db8}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL">
-      <UniqueIdentifier>{c2b4a49f-19d3-4727-bafa-5bb41adf4d90}</UniqueIdentifier>
+      <UniqueIdentifier>{88e941b9-996c-4105-81c4-b0881750227a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\21_Animations\Shaders">
-      <UniqueIdentifier>{a15e423e-243f-49da-af6f-6ad169d1aaad}</UniqueIdentifier>
+      <UniqueIdentifier>{f29f1372-0648-4467-af75-d117f71682c0}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\21_Animations">
-      <UniqueIdentifier>{39180727-e3cd-46f3-aa21-58709e64c3df}</UniqueIdentifier>
+      <UniqueIdentifier>{2e72c36f-cc49-4bac-b7a9-fbb40fdc1949}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{e25aaad5-6ab8-46a0-8c7d-562cd0273fb4}</UniqueIdentifier>
+      <UniqueIdentifier>{9ec80ad3-ec42-41cd-9b62-5ce9d65b102a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{f22cf6ac-b2e6-4534-ba2a-e46af12a42b9}</UniqueIdentifier>
+      <UniqueIdentifier>{b4d2fe36-68d4-4a3c-bfef-ff525b244fb4}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\21_Animations\21_Animations.cpp">
       <Filter>Examples_3\Unit_Tests\src\21_Animations</Filter>
     </ClCompile>
+    <ClInclude Include="..\src\21_Animations\Shaders\FSL\srt.h">
+      <Filter>Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL</Filter>
+    </ClInclude>
     <FSLShader Include="..\src\21_Animations\Shaders\FSL\cube.frag.fsl">
       <Filter>Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL</Filter>
     </FSLShader>

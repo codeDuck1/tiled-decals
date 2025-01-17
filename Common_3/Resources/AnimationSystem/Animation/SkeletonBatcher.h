@@ -124,11 +124,10 @@ public:
     // Instance draw all the skeletons
     void Draw(Cmd* cmd, const uint32_t frameIndex);
 
-    Shader*        mJointShader = NULL;
-    Shader*        mBoneShader = NULL;
-    Pipeline*      mJointPipeline = NULL;
-    Pipeline*      mBonePipeline = NULL;
-    RootSignature* mRootSignature = NULL;
+    Shader*   mJointShader = NULL;
+    Shader*   mBoneShader = NULL;
+    Pipeline* mJointPipeline = NULL;
+    Pipeline* mBonePipeline = NULL;
 
 private:
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG

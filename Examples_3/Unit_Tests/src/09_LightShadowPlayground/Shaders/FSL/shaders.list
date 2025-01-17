@@ -1,3 +1,11 @@
+#include "../../../../../../Common_3/Graphics/FSL/defaults.h"
+
+#rootsig default.rootsig
+#end
+
+#rootsig compute.rootsig
+#end
+
 #comp FT_MULTIVIEW bakedSDFMeshShadow_SAMPLE_COUNT_1.comp
 #define SAMPLE_COUNT 1
 #include "bakedSDFMeshShadow.comp.fsl"

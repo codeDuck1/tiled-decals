@@ -25,6 +25,7 @@
 #include "Shader_Defs.h.fsl"
 #define MESH_PASS
 #include "vb_resources.h.fsl"
+#include "srt.h"
 
 
 STRUCT(PsOut)
@@ -40,6 +41,7 @@ STRUCT(PsOut)
 SET_OUTPUT_FORMAT(default, FMT_UNORM16_ABGR)
 #endif
 
+ROOT_SIGNATURE(DefaultRootSignature)
 PsOut PS_MAIN( PsInOpaque In )
 {
 	INIT_MAIN;

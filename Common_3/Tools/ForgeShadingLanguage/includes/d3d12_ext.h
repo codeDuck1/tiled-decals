@@ -24,7 +24,7 @@
 
 #pragma once
 
-#if FT_RAYTRACING && !defined(TARGET_SCARLETT)
+#if FT_RAYTRACING && !defined(TARGET_SCARLETT) && !defined(TARGET_XBOX)
 
 // Ray query interface
 

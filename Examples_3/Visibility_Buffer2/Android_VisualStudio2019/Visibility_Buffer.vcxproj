@@ -16,9 +16,16 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\SanMiguel.h" />
-    <ClInclude Include="..\src\Shaders\FSL\light_cull_resources.h.fsl" />
+    <ClInclude Include="..\src\Shaders\FSL\cluster_lights.srt.h" />
+    <ClInclude Include="..\src\Shaders\FSL\display.srt.h" />
+    <ClInclude Include="..\src\Shaders\FSL\godray_blur.srt.h" />
+    <ClInclude Include="..\src\Shaders\FSL\perframe_set.h" />
+    <ClInclude Include="..\src\Shaders\FSL\persistent_set.h" />
     <ClInclude Include="..\src\Shaders\FSL\shader_defs.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\shading.h.fsl" />
+    <ClInclude Include="..\src\Shaders\FSL\srt.h" />
+    <ClInclude Include="..\src\Shaders\FSL\structs.h" />
+    <ClInclude Include="..\src\Shaders\FSL\triangle_filtering.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\vb_resources.h.fsl" />
   </ItemGroup>
   <ItemGroup>

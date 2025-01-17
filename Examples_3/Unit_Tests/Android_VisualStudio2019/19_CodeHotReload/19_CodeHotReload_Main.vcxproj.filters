@@ -35,13 +35,13 @@
       <UniqueIdentifier>{dcc496b5-2a68-4f05-90c3-c42ab627bde8}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\19_CodeHotReload">
-      <UniqueIdentifier>{be625bbb-7fc9-483a-bfb5-d87b12fbdbd5}</UniqueIdentifier>
+      <UniqueIdentifier>{7b87bf85-5ebb-407e-b504-1d70b7ff3caf}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{5a794add-5cb6-4479-a2a7-bda302b229cb}</UniqueIdentifier>
+      <UniqueIdentifier>{4f5dc462-8cd6-4b37-bf22-9e398e89d0b1}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{8cd06d77-fb3a-4bd3-aee4-bac4d6ba92f0}</UniqueIdentifier>
+      <UniqueIdentifier>{df044df6-8746-44d3-96ad-af5c46b08bcd}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

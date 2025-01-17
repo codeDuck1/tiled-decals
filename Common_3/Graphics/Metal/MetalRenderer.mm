@@ -294,8 +294,6 @@ void initialize_texture_desc(Renderer* pRenderer, const TextureDesc* pDesc, cons
                              MTLTextureDescriptor* textureDesc);
 void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture, const bool isRT);
 
-void mtl_addShaderReflection(Renderer* pRenderer, Shader* shader, ShaderStage shaderStage, ShaderReflection* pOutReflection);
-
 void util_end_current_encoders(Cmd* pCmd, bool forceBarrier);
 void util_barrier_required(Cmd* pCmd, const QueueType& encoderType);
 void util_set_debug_group(Cmd* pCmd);
@@ -332,25 +330,6 @@ static id<MTLDepthStencilState> pDefaultDepthState = nil;
 static RasterizerStateDesc      gDefaultRasterizerState = {};
 
 /************************************************************************/
-// Descriptor Set Structure
-/************************************************************************/
-const DescriptorInfo* get_descriptor(const RootSignature* pRootSignature, const char* pResName)
-{
-    const DescriptorIndexMap* pMap = pRootSignature->pDescriptorNameToIndexMap;
-
-    const DescriptorIndexMap* pNode = shgetp_null(pMap, pResName);
-
-    if (pNode != NULL)
-    {
-        return &pRootSignature->pDescriptors[pNode->value];
-    }
-    else
-    {
-        LOGF(LogLevel::eERROR, "Invalid descriptor param (%s)", pResName);
-        return NULL;
-    }
-}
-/************************************************************************/
 // Misc
 /************************************************************************/
 enum BarrierFlag
@@ -367,7 +346,8 @@ typedef struct RootDescriptorHandle
     NSUInteger* pOffsets;
     uint16_t    mCount;
     uint32_t    mStage : 5;
-    uint32_t    mBinding : 26;
+    uint32_t    mBinding : 25;
+    uint32_t    mNonABResource : 1;
     uint32_t    mAccelerationStructure : 1;
 } RootDescriptorHandle;
 
@@ -406,8 +386,7 @@ struct UntrackedResourceData
 void util_end_current_encoders(Cmd* pCmd, bool forceBarrier);
 void util_barrier_update(Cmd* pCmd, const QueueType& encoderType);
 void util_barrier_required(Cmd* pCmd, const QueueType& encoderType);
-void util_bind_push_constant(Cmd* pCmd, const DescriptorInfo* pDesc, const void* pConstants);
-void util_bind_root_cbv(Cmd* pCmd, const RootDescriptorHandle* pHandle);
+void util_bind_root_buffer(Cmd* pCmd, const RootDescriptorHandle* pHandle, uint32_t stages);
 
 void cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet)
 {
@@ -415,19 +394,9 @@ void cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorS
     ASSERT(pDescriptorSet);
     ASSERT(index < pDescriptorSet->mMaxSets);
 
-    if (pDescriptorSet->pRootSignature != pCmd->pUsedRootSignature)
-    {
-        pCmd->mShouldRebindDescriptorSets = 0;
-        pCmd->pUsedRootSignature = pDescriptorSet->pRootSignature;
-        for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; i++)
-        {
-            pCmd->mBoundDescriptorSets[i] = NULL;
-        }
-    }
-    pCmd->mBoundDescriptorSets[pDescriptorSet->mUpdateFrequency] = pDescriptorSet;
-    pCmd->mBoundDescriptorSetIndices[pDescriptorSet->mUpdateFrequency] = index;
-    pCmd->mShouldRebindDescriptorSets &= ~(1 << (int)pDescriptorSet->mUpdateFrequency);
-
+    pCmd->mBoundDescriptorSets[pDescriptorSet->mNodeIndex] = pDescriptorSet;
+    pCmd->mBoundDescriptorSetIndices[pDescriptorSet->mNodeIndex] = index;
+    uint8_t stages = (pCmd->pBoundPipeline->mType == PIPELINE_TYPE_COMPUTE) ? SHADER_STAGE_COMP : SHADER_STAGE_VERT | SHADER_STAGE_FRAG;
     if (pDescriptorSet->pRootDescriptorData)
     {
         RootDescriptorData* pData = pDescriptorSet->pRootDescriptorData + index;
@@ -461,188 +430,113 @@ void cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorS
                 }
 #endif
             }
-            else
+            else if (pHandle->mNonABResource)
             {
-                util_bind_root_cbv(pCmd, pHandle);
+                util_bind_root_buffer(pCmd, pHandle, stages);
             }
         }
 
         for (uint32_t i = 0; i < pDescriptorSet->mRootTextureCount; ++i)
         {
             const RootDescriptorHandle* pHandle = &pData->pTextures[i];
-            if (pHandle->mStage & SHADER_STAGE_VERT)
+            if (pHandle->mNonABResource)
             {
-                [pCmd->pRenderEncoder setVertexTextures:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
-            }
-            if (pData->pTextures[i].mStage & SHADER_STAGE_FRAG)
-            {
-                [pCmd->pRenderEncoder setFragmentTextures:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
-            }
-            if (pData->pTextures[i].mStage & SHADER_STAGE_COMP)
-            {
-                [pCmd->pComputeEncoder setTextures:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
+                if (stages & SHADER_STAGE_VERT)
+                {
+                    [pCmd->pRenderEncoder setVertexTextures:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
+                }
+                if (stages & SHADER_STAGE_FRAG)
+                {
+                    [pCmd->pRenderEncoder setFragmentTextures:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
+                }
+                if (stages & SHADER_STAGE_COMP)
+                {
+                    [pCmd->pComputeEncoder setTextures:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
+                }
             }
         }
 
         for (uint32_t i = 0; i < pDescriptorSet->mRootSamplerCount; ++i)
         {
             const RootDescriptorHandle* pHandle = &pData->pSamplers[i];
-            if (pHandle->mStage & SHADER_STAGE_VERT)
+            if (pHandle->mNonABResource)
             {
-                [pCmd->pRenderEncoder setVertexSamplerStates:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
-            }
-            if (pData->pSamplers[i].mStage & SHADER_STAGE_FRAG)
-            {
-                [pCmd->pRenderEncoder setFragmentSamplerStates:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
-            }
-            if (pData->pSamplers[i].mStage & SHADER_STAGE_COMP)
-            {
-                [pCmd->pComputeEncoder setSamplerStates:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
+                if (stages & SHADER_STAGE_VERT)
+                {
+                    [pCmd->pRenderEncoder setVertexSamplerStates:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
+                }
+                if (stages & SHADER_STAGE_FRAG)
+                {
+                    [pCmd->pRenderEncoder setFragmentSamplerStates:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
+                }
+                if (stages & SHADER_STAGE_COMP)
+                {
+                    [pCmd->pComputeEncoder setSamplerStates:pHandle->pArr withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
+                }
             }
         }
     }
 
-    if (!pDescriptorSet->mArgumentBuffer)
+    if (pDescriptorSet->mArgumentBuffer)
     {
-        return;
-    }
+        const id<MTLBuffer> buffer = pDescriptorSet->mArgumentBuffer->pBuffer;
+        const uint64_t      offset = pDescriptorSet->mArgumentBuffer->mOffset + index * pDescriptorSet->mStride;
 
-    const id<MTLBuffer> buffer = pDescriptorSet->mArgumentBuffer->pBuffer;
-    const uint64_t      offset = pDescriptorSet->mArgumentBuffer->mOffset + index * pDescriptorSet->mStride;
-
-    // argument buffers
-    if (pDescriptorSet->mStages & SHADER_STAGE_VERT)
-    {
-        [pCmd->pRenderEncoder setVertexBuffer:buffer offset:offset atIndex:pDescriptorSet->mUpdateFrequency];
-    }
-
-    if (pDescriptorSet->mStages & SHADER_STAGE_FRAG)
-    {
-        [pCmd->pRenderEncoder setFragmentBuffer:buffer offset:offset atIndex:pDescriptorSet->mUpdateFrequency];
-    }
-
-    if (pDescriptorSet->mStages & SHADER_STAGE_COMP)
-    {
-        [pCmd->pComputeEncoder setBuffer:buffer offset:offset atIndex:pDescriptorSet->mUpdateFrequency];
-    }
-
-    // useResource on the untracked resources (UAVs, RTs)
-    // useHeap doc
-    // You may only read or sample resources within the specified heaps. This method ignores render targets (textures that specify a
-    // MTLTextureUsageRenderTarget usage option) and writable textures (textures that specify a MTLTextureUsageShaderWrite usage option)
-    // within the array of heaps. To use these resources, you must call the useResource:usage:stages: method instead.
-    if (pDescriptorSet->ppUntrackedData[index])
-    {
-        const UntrackedResourceData* untracked = pDescriptorSet->ppUntrackedData[index];
-        if (pDescriptorSet->mStages & SHADER_STAGE_COMP)
+        // argument buffers
+        if (stages & SHADER_STAGE_VERT)
         {
-            if (untracked->mData.mCount)
+            [pCmd->pRenderEncoder setVertexBuffer:buffer offset:offset atIndex:pDescriptorSet->mNodeIndex];
+        }
+
+        if (stages & SHADER_STAGE_FRAG)
+        {
+            [pCmd->pRenderEncoder setFragmentBuffer:buffer offset:offset atIndex:pDescriptorSet->mNodeIndex];
+        }
+
+        if (stages & SHADER_STAGE_COMP)
+        {
+            [pCmd->pComputeEncoder setBuffer:buffer offset:offset atIndex:pDescriptorSet->mNodeIndex];
+        }
+
+        // useResource on the untracked resources (UAVs, RTs)
+        // useHeap doc
+        // You may only read or sample resources within the specified heaps. This method ignores render targets (textures that specify a
+        // MTLTextureUsageRenderTarget usage option) and writable textures (textures that specify a MTLTextureUsageShaderWrite usage option)
+        // within the array of heaps. To use these resources, you must call the useResource:usage:stages: method instead.
+        if (pDescriptorSet->ppUntrackedData[index])
+        {
+            const UntrackedResourceData* untracked = pDescriptorSet->ppUntrackedData[index];
+            if (stages & SHADER_STAGE_COMP)
             {
-                [pCmd->pComputeEncoder useResources:untracked->mData.pResources count:untracked->mData.mCount usage:MTLResourceUsageRead];
+                if (untracked->mData.mCount)
+                {
+                    [pCmd->pComputeEncoder useResources:untracked->mData.pResources
+                                                  count:untracked->mData.mCount
+                                                  usage:MTLResourceUsageRead];
+                }
+                if (untracked->mRWData.mCount)
+                {
+                    [pCmd->pComputeEncoder useResources:untracked->mRWData.pResources
+                                                  count:untracked->mRWData.mCount
+                                                  usage:MTLResourceUsageRead | MTLResourceUsageWrite];
+                }
             }
-            if (untracked->mRWData.mCount)
+            else
             {
-                [pCmd->pComputeEncoder useResources:untracked->mRWData.pResources
-                                              count:untracked->mRWData.mCount
-                                              usage:MTLResourceUsageRead | MTLResourceUsageWrite];
+                if (untracked->mData.mCount)
+                {
+                    [pCmd->pRenderEncoder useResources:untracked->mData.pResources
+                                                 count:untracked->mData.mCount
+                                                 usage:MTLResourceUsageRead];
+                }
+                if (untracked->mRWData.mCount)
+                {
+                    [pCmd->pRenderEncoder useResources:untracked->mRWData.pResources
+                                                 count:untracked->mRWData.mCount
+                                                 usage:MTLResourceUsageRead | MTLResourceUsageWrite];
+                }
             }
         }
-        else
-        {
-            if (untracked->mData.mCount)
-            {
-                [pCmd->pRenderEncoder useResources:untracked->mData.pResources count:untracked->mData.mCount usage:MTLResourceUsageRead];
-            }
-            if (untracked->mRWData.mCount)
-            {
-                [pCmd->pRenderEncoder useResources:untracked->mRWData.pResources
-                                             count:untracked->mRWData.mCount
-                                             usage:MTLResourceUsageRead | MTLResourceUsageWrite];
-            }
-        }
-    }
-}
-
-//
-// Push Constants
-//
-void cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32_t paramIndex, const void* pConstants)
-{
-    ASSERT(pCmd);
-    ASSERT(pRootSignature);
-    ASSERT(paramIndex >= 0 && paramIndex < pRootSignature->mDescriptorCount);
-
-    const DescriptorInfo* pDesc = pRootSignature->pDescriptors + paramIndex;
-    ASSERT(pDesc);
-    ASSERT(DESCRIPTOR_TYPE_ROOT_CONSTANT == pDesc->mType);
-    if (pRootSignature != pCmd->pUsedRootSignature)
-    {
-        pCmd->mShouldRebindDescriptorSets = 0;
-        pCmd->pUsedRootSignature = pRootSignature;
-        for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; i++)
-        {
-            pCmd->mBoundDescriptorSets[i] = NULL;
-        }
-    }
-    util_bind_push_constant(pCmd, pDesc, pConstants);
-}
-
-#if defined(ENABLE_GRAPHICS_RUNTIME_CHECK) || defined(PVS_STUDIO)
-#define VALIDATE_DESCRIPTOR(descriptor, msgFmt, ...)                           \
-    if (!VERIFYMSG((descriptor), "%s : " msgFmt, __FUNCTION__, ##__VA_ARGS__)) \
-    {                                                                          \
-        continue;                                                              \
-    }
-#else
-#define VALIDATE_DESCRIPTOR(descriptor, ...)
-#endif
-
-void cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count,
-                                      const DescriptorData* pParams)
-{
-    cmdBindDescriptorSet(pCmd, index, pDescriptorSet);
-
-    const RootSignature* pRootSignature = pDescriptorSet->pRootSignature;
-
-    for (uint32_t i = 0; i < count; ++i)
-    {
-        const DescriptorData* pParam = pParams + i;
-        uint32_t              paramIndex = pParam->mBindByIndex ? pParam->mIndex : UINT32_MAX;
-
-        const DescriptorInfo* pDesc =
-            (paramIndex != UINT32_MAX) ? (pRootSignature->pDescriptors + paramIndex) : get_descriptor(pRootSignature, pParam->pName);
-        if (!pDesc)
-        {
-            continue;
-        }
-        if (paramIndex != UINT32_MAX)
-        {
-            VALIDATE_DESCRIPTOR(pDesc, "Invalid descriptor with param index (%u)", paramIndex);
-        }
-        else
-        {
-            VALIDATE_DESCRIPTOR(pDesc, "Invalid descriptor with param name (%s)", pParam->pName);
-        }
-
-        VALIDATE_DESCRIPTOR(pDesc->mRootDescriptor, "Descriptor (%s) - must be a root cbv", pDesc->pName);
-        VALIDATE_DESCRIPTOR(pParam->mCount <= 1, "Descriptor (%s) - cmdBindDescriptorSetWithRootCbvs does not support arrays",
-                            pDesc->pName);
-        VALIDATE_DESCRIPTOR(pParam->pRanges, "Descriptor (%s) - pRanges must be provided for cmdBindDescriptorSetWithRootCbvs",
-                            pDesc->pName);
-
-        DescriptorDataRange range = pParam->pRanges[0];
-
-        VALIDATE_DESCRIPTOR(range.mSize > 0, "Descriptor (%s) - pRanges->mSize is zero", pDesc->pName);
-
-        RootDescriptorHandle handle = {};
-        handle.mBinding = pDesc->mReg;
-        handle.mStage = pDesc->mUsedStages;
-        NOREFS id  resource = pParam->ppBuffers[0]->pBuffer;
-        NSUInteger offset = pParam->ppBuffers[0]->mOffset + range.mOffset;
-        handle.pArr = &resource;
-        handle.pOffsets = &offset;
-        handle.mCount = 1;
-        util_bind_root_cbv(pCmd, &handle);
     }
 }
 
@@ -655,70 +549,141 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
     ASSERT(pRenderer);
     ASSERT(pDesc);
     ASSERT(ppDescriptorSet);
-
-    const RootSignature* pRootSignature(pDesc->pRootSignature);
-    const uint32_t       updateFreq(pDesc->mUpdateFrequency + DESCRIPTOR_UPDATE_FREQ_PADDING);
-    const uint32_t       nodeIndex = pDesc->mNodeIndex;
-    const bool           needRootData = (pRootSignature->mRootBufferCounts[updateFreq] || pRootSignature->mRootTextureCounts[updateFreq] ||
-                               pRootSignature->mRootSamplerCounts[updateFreq]);
+    ASSERT(pDesc->mDescriptorCount > 0);
 
     uint32_t totalSize = sizeof(DescriptorSet);
+    uint32_t rootTextureCount = 0;
+    uint32_t rootBufferCount = 0;
+    uint32_t rootSamplerCount = 0;
+    uint32_t bindingsCount = pDesc->mDescriptorCount;
+    uint32_t abResourcesCount = 0;
 
-    if (needRootData)
+    for (uint32_t i = 0; i < pDesc->mDescriptorCount; ++i)
     {
-        totalSize += pDesc->mMaxSets * sizeof(RootDescriptorData);
-        totalSize += pDesc->mMaxSets * pRootSignature->mRootTextureCounts[updateFreq] * sizeof(RootDescriptorHandle);
-        totalSize += pDesc->mMaxSets * pRootSignature->mRootBufferCounts[updateFreq] * sizeof(RootDescriptorHandle);
-        totalSize += pDesc->mMaxSets * pRootSignature->mRootSamplerCounts[updateFreq] * sizeof(RootDescriptorHandle);
+        const Descriptor* pResourceDesc = &pDesc->pDescriptors[i];
+        if (pResourceDesc->mUseArgumentBuffer || pDesc->mForceArgumentBuffer)
+        {
+            abResourcesCount++;
+        }
+        switch (pResourceDesc->mType)
+        {
+        case DESCRIPTOR_TYPE_SAMPLER:
+            rootSamplerCount++;
+            break;
+        case DESCRIPTOR_TYPE_RW_TEXTURE:
+        case DESCRIPTOR_TYPE_TEXTURE:
+            rootTextureCount += pResourceDesc->mCount;
+            break;
+        case DESCRIPTOR_TYPE_RW_BUFFER:
+        case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
+        case DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER:
+        case DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+        case DESCRIPTOR_TYPE_BUFFER:
+        case DESCRIPTOR_TYPE_BUFFER_RAW:
+        case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
+            rootBufferCount += pResourceDesc->mCount;
+            break;
+        default:
+            break;
+        }
     }
 
-    if (pRootSignature->mArgumentDescriptors[pDesc->mUpdateFrequency].count)
-    {
-        totalSize += pDesc->mMaxSets * sizeof(UntrackedResourceData*);
-    }
+    uint32_t totalDescriptorsCount = rootSamplerCount + rootTextureCount + rootBufferCount;
+    totalSize += pDesc->mMaxSets * sizeof(RootDescriptorData);
+    totalSize += pDesc->mMaxSets * totalDescriptorsCount * sizeof(RootDescriptorHandle);
+    totalSize += pDesc->mMaxSets * sizeof(UntrackedResourceData*);
+    totalSize += sizeof(uint32_t) * bindingsCount * 2;
 
     DescriptorSet* pDescriptorSet = (DescriptorSet*)tf_calloc_memalign(1, alignof(DescriptorSet), totalSize);
     ASSERT(pDescriptorSet);
 
-    pDescriptorSet->pRootSignature = pRootSignature;
-    pDescriptorSet->mUpdateFrequency = updateFreq;
-    pDescriptorSet->mNodeIndex = nodeIndex;
+    pDescriptorSet->pDescriptors = pDesc->pDescriptors;
+    pDescriptorSet->mNodeIndex = pDesc->mIndex;
     pDescriptorSet->mMaxSets = pDesc->mMaxSets;
-    pDescriptorSet->mRootTextureCount = pRootSignature->mRootTextureCounts[updateFreq];
-    pDescriptorSet->mRootBufferCount = pRootSignature->mRootBufferCounts[updateFreq];
-    pDescriptorSet->mRootSamplerCount = pRootSignature->mRootSamplerCounts[updateFreq];
+    pDescriptorSet->mForceArgumentBuffer = pDesc->mForceArgumentBuffer;
 
     uint8_t* mem = (uint8_t*)(pDescriptorSet + 1);
+    pDescriptorSet->pRootDescriptorData = (RootDescriptorData*)mem;
+    mem += pDesc->mMaxSets * sizeof(RootDescriptorData);
 
-    if (needRootData)
+    for (uint32_t i = 0; i < pDesc->mMaxSets; ++i)
     {
-        pDescriptorSet->pRootDescriptorData = (RootDescriptorData*)mem;
-        mem += pDesc->mMaxSets * sizeof(RootDescriptorData);
-
-        for (uint32_t i = 0; i < pDesc->mMaxSets; ++i)
-        {
-            pDescriptorSet->pRootDescriptorData[i].pTextures = (RootDescriptorHandle*)mem;
-            mem += pRootSignature->mRootTextureCounts[updateFreq] * sizeof(RootDescriptorHandle);
-
-            pDescriptorSet->pRootDescriptorData[i].pBuffers = (RootDescriptorHandle*)mem;
-            mem += pRootSignature->mRootBufferCounts[updateFreq] * sizeof(RootDescriptorHandle);
-
-            pDescriptorSet->pRootDescriptorData[i].pSamplers = (RootDescriptorHandle*)mem;
-            mem += pRootSignature->mRootSamplerCounts[updateFreq] * sizeof(RootDescriptorHandle);
-        }
+        pDescriptorSet->pRootDescriptorData[i].pTextures = (RootDescriptorHandle*)mem;
+        mem += rootTextureCount * sizeof(RootDescriptorHandle);
+        pDescriptorSet->pRootDescriptorData[i].pBuffers = (RootDescriptorHandle*)mem;
+        mem += rootBufferCount * sizeof(RootDescriptorHandle);
+        pDescriptorSet->pRootDescriptorData[i].pSamplers = (RootDescriptorHandle*)mem;
+        mem += rootSamplerCount * sizeof(RootDescriptorHandle);
     }
+    pDescriptorSet->ppUntrackedData = (UntrackedResourceData**)mem;
+    mem += pDesc->mMaxSets * sizeof(UntrackedResourceData*);
+    pDescriptorSet->pBindings = (uint32_t*)mem;
+    mem += bindingsCount * sizeof(uint32_t);
+    pDescriptorSet->pResourceIndices = (uint32_t*)mem;
 
-    NSMutableArray<MTLArgumentDescriptor*>* descriptors = pRootSignature->mArgumentDescriptors[pDesc->mUpdateFrequency];
+    pDescriptorSet->mRootTextureCount = rootTextureCount;
+    pDescriptorSet->mRootBufferCount = rootBufferCount;
+    pDescriptorSet->mRootSamplerCount = rootSamplerCount;
 
-    if (descriptors.count)
+    if (abResourcesCount > 0)
     {
-        ShaderStage shaderStages =
-            (pRootSignature->mPipelineType == PIPELINE_TYPE_COMPUTE ? SHADER_STAGE_COMP : (SHADER_STAGE_VERT | SHADER_STAGE_FRAG));
+        NSMutableArray<MTLArgumentDescriptor*>* argumentDescriptors = [[NSMutableArray alloc] init];
+        uint32_t                                argumentMemberIndex = 0;
+        for (uint32_t i = 0; i < pDesc->mDescriptorCount; ++i)
+        {
+            const Descriptor* desc = &pDesc->pDescriptors[i];
+            if ((desc->mUseArgumentBuffer == 0) && (pDesc->mForceArgumentBuffer == 0))
+            {
+                continue;
+            }
+            MTLArgumentDescriptor* argDescriptor = [[MTLArgumentDescriptor alloc] init];
+            argDescriptor.textureType = MTLTextureType2D;
+            argDescriptor.access = MTLArgumentAccessReadOnly;
 
+            switch (desc->mType)
+            {
+            case DESCRIPTOR_TYPE_SAMPLER:
+                argDescriptor.dataType = MTLDataTypeSampler;
+                argDescriptor.index = argumentMemberIndex;
+                break;
+
+            case DESCRIPTOR_TYPE_TEXTURE:
+            case DESCRIPTOR_TYPE_RW_TEXTURE:
+                argDescriptor.dataType = MTLDataTypeTexture;
+                argDescriptor.arrayLength = desc->mCount;
+                argDescriptor.index = argumentMemberIndex;
+                break;
+
+            case DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER:
+            case DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+            case DESCRIPTOR_TYPE_BUFFER:
+            case DESCRIPTOR_TYPE_BUFFER_RAW:
+            case DESCRIPTOR_TYPE_RW_BUFFER:
+            case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
+                argDescriptor.dataType = MTLDataTypePointer;
+                argDescriptor.arrayLength = desc->mCount;
+                argDescriptor.index = argumentMemberIndex;
+                break;
+            case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
+                if (IOS17_RUNTIME)
+                {
+                    argDescriptor.dataType = MTLDataTypeInstanceAccelerationStructure;
+                    argDescriptor.arrayLength = desc->mCount;
+                    argDescriptor.index = argumentMemberIndex;
+                    break;
+                }
+
+            default:
+                ASSERT(false); // unsupported descriptor type
+                break;
+            }
+            argumentMemberIndex += desc->mCount;
+            [argumentDescriptors addObject:argDescriptor];
+        }
 #ifdef ENABLE_GRAPHICS_VALIDATION
         // to circumvent a metal validation bug which overwrites the arguments array, we make a local copy
         NSMutableArray<MTLArgumentDescriptor*>* descriptorsCopy = [[NSMutableArray alloc] init];
-        for (MTLArgumentDescriptor* myArrayElement in descriptors)
+        for (MTLArgumentDescriptor* myArrayElement in argumentDescriptors)
         {
             MTLArgumentDescriptor* argDescriptor = [MTLArgumentDescriptor argumentDescriptor];
             argDescriptor.access = myArrayElement.access;
@@ -729,11 +694,11 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
             argDescriptor.textureType = myArrayElement.textureType;
             [descriptorsCopy addObject:argDescriptor];
         }
-        descriptors = descriptorsCopy;
+        argumentDescriptors = descriptorsCopy;
 #endif
 
         // create encoder
-        pDescriptorSet->mArgumentEncoder = [pRenderer->pDevice newArgumentEncoderWithArguments:descriptors];
+        pDescriptorSet->mArgumentEncoder = [pRenderer->pDevice newArgumentEncoderWithArguments:argumentDescriptors];
         ASSERT(pDescriptorSet->mArgumentEncoder);
 
         // Create argument buffer
@@ -745,87 +710,172 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
 
 #if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
         char debugName[FS_MAX_PATH] = {};
-        snprintf(debugName, sizeof debugName, "Argument Buffer %u", pDesc->mUpdateFrequency);
+        snprintf(debugName, sizeof debugName, "Argument Buffer %u", pDesc->mIndex);
         bufferDesc.pName = debugName;
 #endif
         addBuffer(pRenderer, &bufferDesc, &pDescriptorSet->mArgumentBuffer);
-
         pDescriptorSet->mStride = argumentBufferSize;
-        pDescriptorSet->mStages = shaderStages;
 
-        pDescriptorSet->ppUntrackedData = (UntrackedResourceData**)mem;
-        mem += pDesc->mMaxSets * sizeof(UntrackedResourceData*);
-    }
-
-    // bind static samplers
-    for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
-    {
-        const DescriptorInfo* desc = &pRootSignature->pDescriptors[i];
-
-        if (desc->mType == DESCRIPTOR_TYPE_SAMPLER && desc->pStaticSampler)
+        for (uint32_t index = 0; index < pDescriptorSet->mMaxSets; ++index)
         {
-            if (desc->mIsArgumentBufferField)
+            [pDescriptorSet->mArgumentEncoder setArgumentBuffer:pDescriptorSet->mArgumentBuffer->pBuffer
+                                                         offset:pDescriptorSet->mArgumentBuffer->mOffset + index * pDescriptorSet->mStride];
+        }
+    }
+    uint32_t textureBindingIndex = METAL_TEXTURE_BIND_START_INDEX;
+    uint32_t bufferBindingIndex = METAL_BUFFER_BIND_START_INDEX;
+    uint32_t samplerBindingIndex = 0;
+    uint32_t abMemberIndex = 0;
+    uint32_t samplerResIndex = 0;
+    uint32_t textureResIndex = 0;
+    uint32_t bufferResIndex = 0;
+
+    // for devices with limited AB support : aka iPhone7 :
+    // extract the correct texture and buffer binding points here
+    // only when there is no support for argument buffers
+    MetalDescriptorSet* pSrtSets = (MetalDescriptorSet*)pDesc->pSrtSets;
+    if (pDesc->mIndex > 0)
+    {
+        for (uint32_t i = 0; i < pDesc->mIndex; i++)
+        {
+            MetalDescriptorSet* currSet = pSrtSets + i;
+            for (uint32_t j = 0; j < currSet->mDescriptorCount; j++)
             {
-                if (desc->mReg != updateFreq)
+                Descriptor* pCurrDesc = currSet->pDescriptors + j;
+                // skip AB
+                if (pCurrDesc->mUseArgumentBuffer || pCurrDesc->mCount > 1)
                 {
                     continue;
                 }
-
-                for (uint32_t j = 0; j < pDescriptorSet->mMaxSets; ++j)
+                if (pCurrDesc->mType == DESCRIPTOR_TYPE_TEXTURE || pCurrDesc->mType == DESCRIPTOR_TYPE_RW_TEXTURE)
                 {
-                    [pDescriptorSet->mArgumentEncoder
-                        setArgumentBuffer:pDescriptorSet->mArgumentBuffer->pBuffer
-                                   offset:pDescriptorSet->mArgumentBuffer->mOffset + j * pDescriptorSet->mStride];
-                    [pDescriptorSet->mArgumentEncoder setSamplerState:desc->pStaticSampler atIndex:desc->mHandleIndex];
+                    textureBindingIndex++;
                 }
-            }
-            else if (desc->mUpdateFrequency == updateFreq)
-            {
-                for (uint32_t i = 0; i < pDescriptorSet->mMaxSets; ++i)
+                if (pCurrDesc->mType == DESCRIPTOR_TYPE_BUFFER || pCurrDesc->mType == DESCRIPTOR_TYPE_BUFFER_RAW ||
+                    pCurrDesc->mType == DESCRIPTOR_TYPE_RW_BUFFER || pCurrDesc->mType == DESCRIPTOR_TYPE_RW_BUFFER_RAW ||
+                    pCurrDesc->mType == DESCRIPTOR_TYPE_UNIFORM_BUFFER)
                 {
-                    RootDescriptorHandle* handle = &pDescriptorSet->pRootDescriptorData[i].pSamplers[desc->mHandleIndex];
-                    handle->mBinding = desc->mReg;
-                    handle->mStage = desc->mUsedStages;
-                    resize_roothandle(handle, 1);
-                    handle->pArr[0] = desc->pStaticSampler;
+                    bufferBindingIndex++;
                 }
             }
         }
-        else if (desc->mIsArgumentBufferField)
+    }
+
+    for (uint32_t i = 0; i < pDesc->mDescriptorCount; ++i)
+    {
+        const Descriptor* desc = &pDesc->pDescriptors[i];
+        const uint32_t    arrayCount = desc->mCount;
+        bool              useArgumentBuffer = desc->mUseArgumentBuffer || pDesc->mForceArgumentBuffer;
+        switch (desc->mType)
         {
-            if (desc->mUpdateFrequency != updateFreq)
+        case DESCRIPTOR_TYPE_SAMPLER:
+        case DESCRIPTOR_TYPE_TEXTURE:
+        case DESCRIPTOR_TYPE_RW_TEXTURE:
+            if (useArgumentBuffer)
             {
-                continue;
+                pDescriptorSet->pBindings[i] = abMemberIndex;
+                abMemberIndex += arrayCount;
+                if (desc->mType == DESCRIPTOR_TYPE_SAMPLER)
+                {
+                    pDescriptorSet->pResourceIndices[i] = samplerResIndex;
+                    samplerResIndex += arrayCount;
+                }
+                else
+                {
+                    pDescriptorSet->pResourceIndices[i] = textureResIndex;
+                    textureResIndex += arrayCount;
+                }
+            }
+            else
+            {
+                if (desc->mType == DESCRIPTOR_TYPE_SAMPLER)
+                {
+                    pDescriptorSet->pBindings[i] = samplerBindingIndex;
+                    samplerBindingIndex += arrayCount;
+                    pDescriptorSet->pResourceIndices[i] = samplerResIndex;
+                    samplerResIndex += arrayCount;
+                }
+                else
+                {
+                    pDescriptorSet->pBindings[i] = textureBindingIndex;
+                    textureBindingIndex += arrayCount;
+                    pDescriptorSet->pResourceIndices[i] = textureResIndex;
+                    textureResIndex += arrayCount;
+                }
+            }
+            break;
+
+        case DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER:
+        case DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+        case DESCRIPTOR_TYPE_BUFFER:
+        case DESCRIPTOR_TYPE_BUFFER_RAW:
+        case DESCRIPTOR_TYPE_RW_BUFFER:
+        case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
+            if (useArgumentBuffer)
+            {
+                pDescriptorSet->pBindings[i] = abMemberIndex;
+                abMemberIndex += arrayCount;
+                pDescriptorSet->pResourceIndices[i] = bufferResIndex;
+                bufferResIndex += arrayCount;
+            }
+            else
+            {
+                pDescriptorSet->pBindings[i] = bufferBindingIndex;
+                bufferBindingIndex += arrayCount;
+                pDescriptorSet->pResourceIndices[i] = bufferResIndex;
+                bufferResIndex += arrayCount;
+            }
+            break;
+        case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
+            if (IOS17_RUNTIME)
+            {
+                pDescriptorSet->pBindings[i] = abMemberIndex++;
+                break;
             }
 
+        default:
+            pDescriptorSet->pBindings[i] = abMemberIndex++;
+            break;
+        }
+    }
+
+    uint32_t argumentMemberIndex = 0;
+
+    for (uint32_t i = 0; i < pDesc->mDescriptorCount; ++i)
+    {
+        const Descriptor* desc = &pDesc->pDescriptors[i];
+        {
+            bool useArgumentBuffer = desc->mUseArgumentBuffer || pDesc->mForceArgumentBuffer;
             for (uint32_t index = 0; index < pDescriptorSet->mMaxSets; ++index)
             {
-                [pDescriptorSet->mArgumentEncoder
-                    setArgumentBuffer:pDescriptorSet->mArgumentBuffer->pBuffer
-                               offset:pDescriptorSet->mArgumentBuffer->mOffset + index * pDescriptorSet->mStride];
-
                 const DescriptorType type((DescriptorType)desc->mType);
                 const uint32_t       arrayStart = 0;
-                const uint32_t       arrayCount = desc->mSize;
-
+                const uint32_t       arrayCount = desc->mCount;
                 switch (type)
                 {
                 case DESCRIPTOR_TYPE_SAMPLER:
                 {
-                    for (uint32_t j = 0; j < arrayCount; ++j)
+                    if (useArgumentBuffer)
                     {
-                        [pDescriptorSet->mArgumentEncoder setSamplerState:pDefaultSampler->pSamplerState
-                                                                  atIndex:desc->mHandleIndex + arrayStart + j];
+                        for (uint32_t j = 0; j < arrayCount; ++j)
+                        {
+                            [pDescriptorSet->mArgumentEncoder setSamplerState:pDefaultSampler->pSamplerState
+                                                                      atIndex:argumentMemberIndex + arrayStart + j];
+                        }
                     }
                     break;
                 }
                 case DESCRIPTOR_TYPE_TEXTURE:
                 case DESCRIPTOR_TYPE_RW_TEXTURE:
                 {
-                    for (uint32_t j = 0; j < arrayCount; ++j)
+                    if (useArgumentBuffer)
                     {
-                        const Texture* texture = pDefaultTextures[desc->mDim];
-                        [pDescriptorSet->mArgumentEncoder setTexture:texture->pTexture atIndex:desc->mHandleIndex + arrayStart + j];
+                        for (uint32_t j = 0; j < arrayCount; ++j)
+                        {
+                            // #TODO: desc->dim
+                            const Texture* texture = pDefaultTextures[TEXTURE_DIM_2D];
+                            [pDescriptorSet->mArgumentEncoder setTexture:texture->pTexture atIndex:argumentMemberIndex + arrayStart + j];
+                        }
                     }
                     break;
                 }
@@ -836,29 +886,30 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
                 case DESCRIPTOR_TYPE_RW_BUFFER:
                 case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
                 {
-                    if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
+                    if (useArgumentBuffer)
                     {
-                        if (pRenderer->pGpu->mIndirectCommandBuffer)
+                        if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
+                        {
+                            if (pRenderer->pGpu->mIndirectCommandBuffer)
+                            {
+                                for (uint32_t j = 0; j < arrayCount; ++j)
+                                {
+                                    [pDescriptorSet->mArgumentEncoder setIndirectCommandBuffer:pDefaultICB->pIndirectCommandBuffer
+                                                                                       atIndex:argumentMemberIndex + arrayStart + j];
+                                }
+                            }
+                        }
+                        else
                         {
                             for (uint32_t j = 0; j < arrayCount; ++j)
                             {
-                                [pDescriptorSet->mArgumentEncoder setIndirectCommandBuffer:pDefaultICB->pIndirectCommandBuffer
-                                                                                   atIndex:desc->mHandleIndex + arrayStart + j];
+                                Buffer* buffer = pDefaultBuffer;
+                                [pDescriptorSet->mArgumentEncoder setBuffer:buffer->pBuffer
+                                                                     offset:j
+                                                                    atIndex:argumentMemberIndex + arrayStart];
                             }
                         }
                     }
-                    else
-                    {
-                        for (uint32_t j = 0; j < arrayCount; ++j)
-                        {
-                            Buffer* buffer = pDefaultBuffer;
-
-                            [pDescriptorSet->mArgumentEncoder setBuffer:buffer->pBuffer
-                                                                 offset:0
-                                                                atIndex:desc->mHandleIndex + arrayStart + j];
-                        }
-                    }
-
                     break;
                 }
                 case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
@@ -870,6 +921,10 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
                 }
                 }
             }
+            if (useArgumentBuffer)
+            {
+                argumentMemberIndex++;
+            }
         }
     }
 
@@ -879,7 +934,6 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
 void removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 {
     pDescriptorSet->mArgumentEncoder = nil;
-
     if (pDescriptorSet->mArgumentBuffer)
     {
         removeBuffer(pRenderer, pDescriptorSet->mArgumentBuffer);
@@ -954,13 +1008,13 @@ static void TrackUntrackedResource(DescriptorSet* pDescriptorSet, uint32_t index
     dataArray->pResources[dataArray->mCount++] = resource;
 }
 
-static void BindICBDescriptor(DescriptorSet* pDescriptorSet, uint32_t index, const DescriptorInfo* pDesc, uint32_t arrayStart,
+static void BindICBDescriptor(DescriptorSet* pDescriptorSet, uint32_t index, const Descriptor* pDesc, uint32_t arrayStart,
                               uint32_t arrayCount, const DescriptorData* pParam)
 {
     for (uint32_t j = 0; j < arrayCount; ++j)
     {
         [pDescriptorSet->mArgumentEncoder setIndirectCommandBuffer:pParam->ppBuffers[j]->pIndirectCommandBuffer
-                                                           atIndex:pDesc->mHandleIndex + arrayStart + j];
+                                                           atIndex:pDesc->mOffset + arrayStart + j];
 
         TrackUntrackedResource(pDescriptorSet, index, MTLResourceUsageWrite, pParam->ppBuffers[j]->pIndirectCommandBuffer);
     }
@@ -971,8 +1025,6 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
     ASSERT(pRenderer);
     ASSERT(pDescriptorSet);
     ASSERT(index < pDescriptorSet->mMaxSets);
-
-    const RootSignature* pRootSignature = pDescriptorSet->pRootSignature;
 
     if (pDescriptorSet->mArgumentEncoder)
     {
@@ -989,55 +1041,49 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
 
     for (uint32_t i = 0; i < count; ++i)
     {
-        const DescriptorData* pParam(pParams + i);
-        const uint32_t        paramIndex = pParam->mBindByIndex ? pParam->mIndex : UINT32_MAX;
-
-        const DescriptorInfo* pDesc = NULL;
-
-        if (paramIndex != UINT32_MAX)
-        {
-            pDesc = &pRootSignature->pDescriptors[paramIndex];
-        }
-        else
-        {
-            pDesc = get_descriptor(pRootSignature, pParam->pName);
-        }
-
+        const DescriptorData* pParam = pParams + i;
+        const uint32_t        paramIndex = pParam->mIndex;
+        const Descriptor*     pDesc = pDescriptorSet->pDescriptors + paramIndex;
+        uint32_t              bindIndex = pDescriptorSet->pBindings[paramIndex];
+        uint32_t              resIndex = pDescriptorSet->pResourceIndices[paramIndex];
         if (pDesc)
         {
             const DescriptorType type((DescriptorType)pDesc->mType);
             const uint32_t       arrayStart = pParam->mArrayOffset;
             const uint32_t       arrayCount(max(1U, pParam->mCount));
 
+            bool useArgumentBuffer = pDesc->mUseArgumentBuffer || pDescriptorSet->mForceArgumentBuffer;
+
             switch (type)
             {
             case DESCRIPTOR_TYPE_SAMPLER:
             {
-                if (pDesc->mIsArgumentBufferField)
+                if (useArgumentBuffer)
                 {
                     for (uint32_t j = 0; j < arrayCount; ++j)
                     {
                         [pDescriptorSet->mArgumentEncoder setSamplerState:pParam->ppSamplers[j]->pSamplerState
-                                                                  atIndex:pDesc->mHandleIndex + arrayStart + j];
+                                                                  atIndex:bindIndex + arrayStart + j];
                     }
                 }
                 else
                 {
-                    RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pSamplers[pDesc->mHandleIndex];
-                    pData->mBinding = pDesc->mReg;
-                    pData->mStage = pDesc->mUsedStages;
+                    RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pSamplers[resIndex];
+                    pData->mBinding = bindIndex;
                     resize_roothandle(pData, arrayCount);
+                    pData->mCount = arrayCount;
+                    pData->mNonABResource = 1;
                     for (uint32_t j = 0; j < arrayCount; ++j)
                     {
-                        pData->pArr[j] = pParam->ppSamplers[j]->pSamplerState;
+                        Sampler* sampler = pParam->ppSamplers[j];
+                        pData->pArr[j] = sampler->pSamplerState;
                     }
                 }
-
                 break;
             }
             case DESCRIPTOR_TYPE_TEXTURE:
             {
-                if (pDesc->mIsArgumentBufferField)
+                if (useArgumentBuffer)
                 {
                     for (uint32_t j = 0; j < arrayCount; ++j)
                     {
@@ -1046,37 +1092,42 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
 
                         if (pParam->mBindStencilResource)
                         {
-                            [pDescriptorSet->mArgumentEncoder setTexture:texture->pStencilTexture
-                                                                 atIndex:pDesc->mHandleIndex + arrayStart + j];
+                            [pDescriptorSet->mArgumentEncoder setTexture:texture->pStencilTexture atIndex:bindIndex + arrayStart + j];
                             untracked = texture->pStencilTexture;
                         }
                         else if (pParam->mUAVMipSlice)
                         {
                             [pDescriptorSet->mArgumentEncoder setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
-                                                                 atIndex:pDesc->mHandleIndex + arrayStart + j];
+                                                                 atIndex:bindIndex + arrayStart + j];
                             untracked = texture->pUAVDescriptors[pParam->mUAVMipSlice];
                         }
                         else
                         {
-                            [pDescriptorSet->mArgumentEncoder setTexture:texture->pTexture atIndex:pDesc->mHandleIndex + arrayStart + j];
+                            [pDescriptorSet->mArgumentEncoder setTexture:texture->pTexture atIndex:bindIndex + arrayStart + j];
                             untracked = texture->pTexture;
                         }
 
                         bool isRT = texture->pTexture.usage & MTLTextureUsageRenderTarget;
                         if (isRT || texture->mUav || !texture->pAllocation)
                         {
-                            TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, untracked);
+                            // TODO: pDesc->mUsage?
+                            MTLResourceUsage usage = MTLResourceUsageRead;
+
+                            TrackUntrackedResource(pDescriptorSet, index, usage, untracked);
                         }
                     }
                 }
                 else
                 {
-                    RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pTextures[pDesc->mHandleIndex];
-                    pData->mBinding = pDesc->mReg;
-                    pData->mStage = pDesc->mUsedStages;
+                    RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pTextures[resIndex];
+
                     resize_roothandle(pData, arrayCount);
+                    pData->mCount = arrayCount;
+                    pData->mBinding = bindIndex;
+                    pData->mNonABResource = 1;
                     for (uint32_t j = 0; j < arrayCount; ++j)
                     {
+                        Texture* texture = pParam->ppTextures[j];
                         if (pParam->mBindStencilResource)
                         {
                             pData->pArr[j] = pParam->ppTextures[j]->pStencilTexture;
@@ -1087,24 +1138,25 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                         }
                         else
                         {
-                            pData->pArr[j] = pParam->ppTextures[j]->pTexture;
+                            pData->pArr[j] = texture->pTexture;
                         }
                     }
                 }
+
                 break;
             }
             case DESCRIPTOR_TYPE_RW_TEXTURE:
             {
-                if (pDesc->mIsArgumentBufferField)
+                if (useArgumentBuffer)
                 {
                     if (pParam->mBindMipChain)
                     {
                         for (uint32_t j = 0; j < pParam->ppTextures[0]->mMipLevels; ++j)
                         {
                             const Texture* texture = pParam->ppTextures[0];
-                            [pDescriptorSet->mArgumentEncoder setTexture:texture->pUAVDescriptors[j]
-                                                                 atIndex:pDesc->mHandleIndex + arrayStart + j];
-                            TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, texture->pUAVDescriptors[j]);
+                            [pDescriptorSet->mArgumentEncoder setTexture:texture->pUAVDescriptors[j] atIndex:bindIndex + arrayStart + j];
+                            MTLResourceUsage usage = MTLResourceUsageRead | MTLResourceUsageWrite;
+                            TrackUntrackedResource(pDescriptorSet, index, usage, texture->pUAVDescriptors[j]);
                         }
                     }
                     else
@@ -1113,16 +1165,17 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                         {
                             const Texture* texture = pParam->ppTextures[j];
                             [pDescriptorSet->mArgumentEncoder setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
-                                                                 atIndex:pDesc->mHandleIndex + arrayStart + j];
-                            TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, texture->pUAVDescriptors[pParam->mUAVMipSlice]);
+                                                                 atIndex:bindIndex + arrayStart + j];
+                            MTLResourceUsage usage = MTLResourceUsageRead | MTLResourceUsageWrite;
+                            TrackUntrackedResource(pDescriptorSet, index, usage, texture->pUAVDescriptors[j]);
                         }
                     }
                 }
                 else
                 {
-                    RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pTextures[pDesc->mHandleIndex];
-                    pData->mBinding = pDesc->mReg;
-                    pData->mStage = pDesc->mUsedStages;
+                    RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pTextures[resIndex];
+                    pData->mBinding = bindIndex;
+                    pData->mNonABResource = 1;
                     resize_roothandle(pData, arrayCount);
                     for (uint32_t j = 0; j < arrayCount; ++j)
                     {
@@ -1138,7 +1191,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
             case DESCRIPTOR_TYPE_RW_BUFFER:
             case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
             {
-                if (pDesc->mIsArgumentBufferField)
+                if (useArgumentBuffer)
                 {
                     if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
                     {
@@ -1153,32 +1206,26 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                         {
                             Buffer*  buffer = pParam->ppBuffers[j];
                             uint64_t offset = pParam->ppBuffers[j]->mOffset;
+                            offset = offset + (pParam->pRanges ? pParam->pRanges[j].mOffset : 0);
+                            uint64_t bufferIndex = bindIndex + arrayStart + j;
 
-                            [pDescriptorSet->mArgumentEncoder
-                                setBuffer:buffer->pBuffer
-                                   offset:offset + (pParam->pRanges ? pParam->pRanges[j].mOffset : 0)atIndex:pDesc->mHandleIndex +
-                                          arrayStart + j];
+                            [pDescriptorSet->mArgumentEncoder setBuffer:buffer->pBuffer offset:offset atIndex:bufferIndex];
 
-                            if ((pDesc->mUsage & MTLResourceUsageWrite) || !buffer->pAllocation)
+                            MTLResourceUsage usage = MTLResourceUsageRead;
+                            if (type == DESCRIPTOR_TYPE_RW_BUFFER || type == DESCRIPTOR_TYPE_RW_BUFFER_RAW)
                             {
-                                TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, buffer->pBuffer);
+                                usage |= MTLResourceUsageWrite;
+                            }
+
+                            if ((usage & MTLResourceUsageWrite) || !buffer->pAllocation)
+                            {
+                                const Buffer* buffer = pParam->ppBuffers[j];
+                                TrackUntrackedResource(pDescriptorSet, index, usage, buffer->pBuffer);
                             }
                         }
 
                         if (pRenderer->pGpu->mIndirectCommandBuffer && pParam->mBindICB)
                         {
-                            const uint32_t        paramIndex = pParam->mBindByIndex ? pParam->mICBIndex : UINT32_MAX;
-                            const DescriptorInfo* pDesc = NULL;
-
-                            if (paramIndex != UINT32_MAX)
-                            {
-                                pDesc = &pRootSignature->pDescriptors[paramIndex];
-                            }
-                            else
-                            {
-                                pDesc = get_descriptor(pRootSignature, pParam->pICBName);
-                            }
-
                             if (pDesc)
                             {
                                 BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
@@ -1188,10 +1235,11 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                 }
                 else
                 {
-                    RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pBuffers[pDesc->mHandleIndex];
-                    pData->mBinding = pDesc->mReg;
-                    pData->mStage = pDesc->mUsedStages;
+                    RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pBuffers[resIndex];
+                    pData->mBinding = bindIndex;
+                    pData->mNonABResource = 1;
                     resize_roothandle(pData, arrayCount);
+                    pData->mCount = arrayCount;
                     for (uint32_t j = 0; j < arrayCount; ++j)
                     {
                         pData->pArr[j] = pParam->ppBuffers[j]->pBuffer;
@@ -1204,19 +1252,8 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                         {
                             BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
                         }
-                        else if (pParam->mBindICB)
-                        {
-                            const uint32_t        paramIndex = pParam->mBindByIndex ? pParam->mICBIndex : UINT32_MAX;
-                            const DescriptorInfo* pDesc = (paramIndex != UINT32_MAX) ? pRootSignature->pDescriptors + paramIndex
-                                                                                     : get_descriptor(pRootSignature, pParam->pICBName);
-                            if (pDesc)
-                            {
-                                BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
-                            }
-                        }
                     }
                 }
-
                 break;
             }
 #if defined(MTL_RAYTRACING_AVAILABLE)
@@ -1224,53 +1261,31 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
             {
                 if (MTL_RAYTRACING_SUPPORTED)
                 {
-                    if (pDesc->mIsArgumentBufferField)
-                    {
-                        ASSERT(pParam->ppAccelerationStructures);
+                    ASSERT(pParam->ppAccelerationStructures);
 
-                        for (uint32_t j = 0; j < arrayCount; ++j)
-                        {
-                            ASSERT(pParam->ppAccelerationStructures[j]);
-                            extern id<MTLAccelerationStructure> getMTLAccelerationStructure(AccelerationStructure*);
-                            id                                  as = getMTLAccelerationStructure(pParam->ppAccelerationStructures[j]);
-                            [pDescriptorSet->mArgumentEncoder setAccelerationStructure:as atIndex:pDesc->mHandleIndex + arrayStart + j];
-
-                            TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, as);
-                            extern void getMTLAccelerationStructureBottomReferences(
-                                AccelerationStructure * pAccelerationStructure, uint32_t * pOutReferenceCount, NOREFS id * *pOutReferences);
-                            uint32_t bottomRefCount = 0;
-                            NOREFS id* bottomRefs = NULL;
-                            // Mark primitive acceleration structures as used since only the instance acceleration structure references
-                            // them.
-                            getMTLAccelerationStructureBottomReferences(pParam->ppAccelerationStructures[j], &bottomRefCount, &bottomRefs);
-                            for (uint32_t ref = 0; ref < bottomRefCount; ++ref)
-                            {
-                                TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, bottomRefs[ref]);
-                            }
-                        }
-                    }
-                    else
+                    for (uint32_t j = 0; j < arrayCount; ++j)
                     {
-                        ASSERT(arrayCount == 1 && "Array not supported");
+                        ASSERT(pParam->ppAccelerationStructures[j]);
                         extern id<MTLAccelerationStructure> getMTLAccelerationStructure(AccelerationStructure*);
-                        RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pBuffers[pDesc->mHandleIndex];
-                        pData->mAccelerationStructure = true;
-                        pData->mBinding = pDesc->mReg;
-                        pData->mStage = pDesc->mUsedStages;
-                        resize_roothandle(pData, arrayCount);
-                        pData->pArr[0] = getMTLAccelerationStructure(pParam->ppAccelerationStructures[0]);
+                        id                                  as = getMTLAccelerationStructure(pParam->ppAccelerationStructures[j]);
+                        [pDescriptorSet->mArgumentEncoder setAccelerationStructure:as atIndex:bindIndex + arrayStart + j];
 
+                        MTLResourceUsage usage = MTLResourceUsageRead;
+                        TrackUntrackedResource(pDescriptorSet, index, usage, as);
                         extern void getMTLAccelerationStructureBottomReferences(AccelerationStructure * pAccelerationStructure,
                                                                                 uint32_t * pOutReferenceCount, NOREFS id * *pOutReferences);
                         uint32_t    bottomRefCount = 0;
                         NOREFS id* bottomRefs = NULL;
-                        getMTLAccelerationStructureBottomReferences(pParam->ppAccelerationStructures[0], &bottomRefCount, &bottomRefs);
+                        // Mark primitive acceleration structures as used since only the instance acceleration structure references
+                        // them.
+                        getMTLAccelerationStructureBottomReferences(pParam->ppAccelerationStructures[j], &bottomRefCount, &bottomRefs);
                         for (uint32_t ref = 0; ref < bottomRefCount; ++ref)
                         {
-                            TrackUntrackedResource(pDescriptorSet, index, pDesc->mUsage, bottomRefs[ref]);
+                            TrackUntrackedResource(pDescriptorSet, index, usage, bottomRefs[ref]);
                         }
                     }
                 }
+
                 break;
             }
 #endif
@@ -1571,7 +1586,6 @@ void remove_default_resources(Renderer* pRenderer)
     removeSampler(pRenderer, pDefaultSampler);
 
     pDefaultDepthState = nil;
-
     pRenderer->pFillBufferPipeline = nil;
 }
 
@@ -3288,13 +3302,6 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             }
 
             *compiled_code = function;
-
-            mtl_addShaderReflection(pRenderer, pShaderProgram, stage_mask, &stageReflections[reflectionCount++]);
-
-            if (pShaderProgram->mStages & SHADER_STAGE_FRAG)
-            {
-                stageReflections[reflectionCount].mOutputRenderTargetTypesMask = pDesc->mFrag.mOutputRenderTargetTypesMask;
-            }
         }
     }
 
@@ -3334,343 +3341,12 @@ void removeShader(Renderer* pRenderer, Shader* pShaderProgram)
     removePipelineReflection(pShaderProgram->pReflection);
     SAFE_FREE(pShaderProgram);
 }
-
-void addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSignatureDesc, RootSignature** ppRootSignature)
-{
-    ASSERT(pRenderer);
-    ASSERT(pRenderer->pDevice != nil);
-    ASSERT(ppRootSignature);
-
-    ShaderResource* shaderResources = NULL;
-
-    // Collect static samplers
-    typedef struct SamplerMap
-    {
-        char*    key;
-        Sampler* value;
-    } SamplerMap;
-    SamplerMap*         staticSamplerMap = NULL;
-    DescriptorIndexMap* indexMap = NULL;
-    ShaderStage         shaderStages = SHADER_STAGE_NONE;
-    PipelineType        pipelineType = PIPELINE_TYPE_UNDEFINED;
-    sh_new_arena(indexMap);
-    sh_new_arena(staticSamplerMap);
-
-    for (uint32_t i = 0; i < pRootSignatureDesc->mStaticSamplerCount; ++i)
-    {
-        shput(staticSamplerMap, pRootSignatureDesc->ppStaticSamplerNames[i], pRootSignatureDesc->ppStaticSamplers[i]);
-    }
-
-    // Collect all unique shader resources in the given shaders
-    // Resources are parsed by name (two resources named "XYZ" in two shaders will be considered the same resource)
-    for (uint32_t sh = 0; sh < pRootSignatureDesc->mShaderCount; ++sh)
-    {
-        PipelineReflection const* pReflection = pRootSignatureDesc->ppShaders[sh]->pReflection;
-
-        // Keep track of the used pipeline stages
-        shaderStages |= pReflection->mShaderStages;
-
-        if (pReflection->mShaderStages & SHADER_STAGE_COMP)
-        {
-            pipelineType = PIPELINE_TYPE_COMPUTE;
-        }
-        else
-        {
-            pipelineType = PIPELINE_TYPE_GRAPHICS;
-        }
-
-        for (uint32_t i = 0; i < pReflection->mShaderResourceCount; ++i)
-        {
-            ShaderResource const* pRes = &pReflection->pShaderResources[i];
-
-            // All bindless resources will go in the static descriptor table
-            if (pRes->type == DESCRIPTOR_TYPE_UNDEFINED)
-            {
-                continue;
-            }
-
-            // Find all unique resources
-            DescriptorIndexMap* pNode = shgetp_null(indexMap, pRes->name);
-            if (pNode == NULL)
-            {
-                ShaderResource* it = NULL;
-                for (ptrdiff_t i = 0; i < arrlen(shaderResources); ++i)
-                {
-                    ShaderResource*       a = &shaderResources[i];
-                    const ShaderResource* b = pRes;
-                    // HLSL - Every type has different register type unlike Vulkan where all registers are shared by all types
-                    if (a->mIsArgumentBufferField != b->mIsArgumentBufferField)
-                    {
-                        continue;
-                    }
-                    else if (!a->mIsArgumentBufferField && !b->mIsArgumentBufferField)
-                    {
-                        if ((a->type == b->type) && (a->used_stages == b->used_stages) && (((a->reg ^ b->reg) | (a->set ^ b->set)) == 0))
-                        {
-                            it = a;
-                            break;
-                        }
-                    }
-                    else if ((a->type == b->type) && ((((uint64_t)a->mArgumentDescriptor.mArgumentIndex << 32) |
-                                                       ((uint64_t)a->mArgumentDescriptor.mBufferIndex & 0xFFFFFFFF)) ==
-                                                      (((uint64_t)b->mArgumentDescriptor.mArgumentIndex << 32) |
-                                                       ((uint64_t)b->mArgumentDescriptor.mBufferIndex & 0xFFFFFFFF))))
-                    {
-                        it = a;
-                        break;
-                    }
-                }
-
-                if (it == NULL)
-                {
-                    shput(indexMap, pRes->name, (uint32_t)arrlen(shaderResources));
-
-                    arrpush(shaderResources, *pRes);
-                }
-                else
-                {
-                    ASSERT(pRes->type == it->type);
-                    if (pRes->type != it->type)
-                    {
-                        LOGF(LogLevel::eERROR,
-                             "\nFailed to create root signature\n"
-                             "Shared shader resources %s and %s have mismatching types (%u) and (%u). All shader resources "
-                             "sharing the same register and space addRootSignature "
-                             "must have the same type",
-                             pRes->name, it->name, (uint32_t)pRes->type, (uint32_t)it->type);
-                        ASSERT(false);
-                        return;
-                    }
-
-                    uint32_t val = shgetp_null(indexMap, it->name)->value;
-                    shput(indexMap, pRes->name, val);
-
-                    it->used_stages |= pRes->used_stages;
-                }
-            }
-            // If the resource was already collected, just update the shader stage mask in case it is used in a different
-            // shader stage in this case
-            else
-            {
-                if (shaderResources[pNode->value].reg != pRes->reg)
-                {
-                    LOGF(LogLevel::eERROR,
-                         "\nFailed to create root signature\n"
-                         "Shared shader resource %s has mismatching register. All shader resources "
-                         "shared by multiple shaders specified in addRootSignature "
-                         "have the same register and space",
-                         pRes->name);
-                    ASSERT(false);
-                    return;
-                }
-                if (shaderResources[pNode->value].set != pRes->set)
-                {
-                    LOGF(LogLevel::eERROR,
-                         "\nFailed to create root signature\n"
-                         "Shared shader resource %s has mismatching space. All shader resources "
-                         "shared by multiple shaders specified in addRootSignature "
-                         "have the same register and space",
-                         pRes->name);
-                    ASSERT(false);
-                    return;
-                }
-
-                for (ptrdiff_t i = 0; i < arrlen(shaderResources); ++i)
-                {
-                    ShaderResource* pCur = &shaderResources[i];
-                    if (strcmp(pCur->name, pNode->key) == 0)
-                    {
-                        pCur->used_stages |= pRes->used_stages;
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
-    size_t totalSize = sizeof(RootSignature);
-    totalSize += arrlenu(shaderResources) * sizeof(DescriptorInfo);
-    RootSignature* pRootSignature = (RootSignature*)tf_calloc_memalign(1, alignof(RootSignature), totalSize);
-    ASSERT(pRootSignature);
-
-    pRootSignature->mPipelineType = pipelineType;
-    pRootSignature->mDescriptorCount = (uint32_t)arrlen(shaderResources);
-    pRootSignature->pDescriptors = (DescriptorInfo*)(pRootSignature + 1);
-    pRootSignature->pDescriptorNameToIndexMap = indexMap;
-    ASSERT(pRootSignature->pDescriptorNameToIndexMap);
-
-    // Collect all shader resources in the given shaders
-    {
-        for (ptrdiff_t i = 0; i < arrlen(shaderResources); ++i)
-        {
-            ShaderResource const* pRes = &shaderResources[i];
-
-            //
-            DescriptorInfo* pDesc = &pRootSignature->pDescriptors[i];
-
-            uint32_t                        setIndex = pRes->mIsArgumentBufferField ? pRes->reg : pRes->set;
-            const DescriptorUpdateFrequency updateFreq((DescriptorUpdateFrequency)setIndex);
-
-            shgetp_null(pRootSignature->pDescriptorNameToIndexMap, pRes->name)->value = (uint32_t)i;
-
-            pDesc->mReg = pRes->reg;
-            //                pDesc->mDesc.set = pRes->set;
-            pDesc->mSize = pRes->size;
-            //                pDesc->mDesc.alignment = pRes->alignment;
-            pDesc->mType = pRes->type;
-            pDesc->mUsedStages = pRes->used_stages;
-            pDesc->mIsArgumentBufferField = pRes->mIsArgumentBufferField;
-            pDesc->pName = pRes->name;
-            pDesc->mUpdateFrequency = updateFreq;
-            pDesc->mDim = pRes->dim;
-            if (pDesc->mIsArgumentBufferField)
-            {
-                pDesc->mHandleIndex = pRes->mArgumentDescriptor.mArgumentIndex;
-                pDesc->mSize = max(1u, pRes->mArgumentDescriptor.mArrayLength);
-            }
-            else if (pDesc->mType != DESCRIPTOR_TYPE_ROOT_CONSTANT)
-            {
-                pDesc->mRootDescriptor = 1;
-
-                if (isDescriptorRootCbv(pDesc->pName))
-                {
-                    continue;
-                }
-
-                switch (pDesc->mType)
-                {
-                case DESCRIPTOR_TYPE_SAMPLER:
-                    pDesc->mHandleIndex = pRootSignature->mRootSamplerCounts[updateFreq]++;
-                    break;
-                case DESCRIPTOR_TYPE_TEXTURE:
-                case DESCRIPTOR_TYPE_RW_TEXTURE:
-                    pDesc->mHandleIndex = pRootSignature->mRootTextureCounts[updateFreq]++;
-                    break;
-                    // Everything else is a buffer
-                case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
-                default:
-                    pDesc->mHandleIndex = pRootSignature->mRootBufferCounts[updateFreq]++;
-                    break;
-                }
-            }
-
-            pDesc->pStaticSampler = nil;
-
-            if (MTLArgumentAccessWriteOnly == pRes->mArgumentDescriptor.mAccessType)
-            {
-                pDesc->mUsage = MTLResourceUsageWrite;
-            }
-            else if (MTLArgumentAccessReadWrite == pRes->mArgumentDescriptor.mAccessType)
-            {
-                pDesc->mUsage = MTLResourceUsageRead | MTLResourceUsageWrite;
-            }
-            else
-            {
-                pDesc->mUsage = MTLResourceUsageRead;
-            }
-
-            // In case we're binding a texture, we need to specify the texture type so the bound resource type matches the one defined in
-            // the shader.
-            if (pRes->type == DESCRIPTOR_TYPE_TEXTURE || pRes->type == DESCRIPTOR_TYPE_RW_TEXTURE)
-            {
-                //                    pDesc->mDesc.pTextureType = pRes->pTextureType;
-            }
-
-            // static samplers
-            if (pRes->type == DESCRIPTOR_TYPE_SAMPLER)
-            {
-                SamplerMap* pNode = shgetp_null(staticSamplerMap, pRes->name);
-                if (pNode != NULL)
-                {
-                    pDesc->pStaticSampler = pNode->value->pSamplerState;
-                }
-            }
-        }
-    }
-
-    NSMutableArray<MTLArgumentDescriptor*>* argumentDescriptors[DESCRIPTOR_UPDATE_FREQ_COUNT] = {};
-    for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
-    {
-        argumentDescriptors[i] = [[NSMutableArray alloc] init];
-    }
-
-    // Create argument buffer descriptors (update template)
-    for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
-    {
-        const DescriptorInfo& descriptorInfo(pRootSignature->pDescriptors[i]);
-
-        if (descriptorInfo.mIsArgumentBufferField)
-        {
-            const ArgumentDescriptor& memberDescriptor(shaderResources[i].mArgumentDescriptor);
-
-            DescriptorUpdateFrequency updateFreq =
-                (DescriptorUpdateFrequency)(memberDescriptor.mBufferIndex - DESCRIPTOR_UPDATE_FREQ_PADDING);
-
-            if (updateFreq < (uint32_t)DESCRIPTOR_UPDATE_FREQ_COUNT)
-            {
-                MTLArgumentDescriptor* argDescriptor = [MTLArgumentDescriptor argumentDescriptor];
-                argDescriptor.access = memberDescriptor.mAccessType;
-                argDescriptor.arrayLength = memberDescriptor.mArrayLength;
-                argDescriptor.constantBlockAlignment = memberDescriptor.mAlignment;
-                argDescriptor.dataType = memberDescriptor.mDataType;
-                argDescriptor.index = memberDescriptor.mArgumentIndex;
-                argDescriptor.textureType = memberDescriptor.mTextureType;
-
-                ASSERT(argDescriptor.dataType != MTLDataTypeNone);
-
-                [argumentDescriptors[updateFreq] addObject:argDescriptor];
-            }
-        }
-    }
-
-    for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
-    {
-        pRootSignature->mArgumentDescriptors[i] = [[argumentDescriptors[i] sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
-            MTLArgumentDescriptor* first = a;
-            MTLArgumentDescriptor* second = b;
-            return (NSComparisonResult)(first.index > second.index);
-        }] mutableCopy];
-    }
-
-    *ppRootSignature = pRootSignature;
-    arrfree(shaderResources);
-    shfree(staticSamplerMap);
-}
-
-void removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
-{
-    ASSERT(pRenderer);
-    ASSERT(pRootSignature);
-
-    for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; ++i)
-    {
-        pRootSignature->mArgumentDescriptors[i] = nil;
-    }
-
-    shfree(pRootSignature->pDescriptorNameToIndexMap);
-    SAFE_FREE(pRootSignature);
-}
-
-uint32_t getDescriptorIndexFromName(const RootSignature* pRootSignature, const char* pName)
-{
-    for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
-    {
-        if (!strcmp(pName, pRootSignature->pDescriptors[i].pName))
-        {
-            return i;
-        }
-    }
-
-    return UINT32_MAX;
-}
-
 void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const GraphicsPipelineDesc* pDesc, Pipeline** ppPipeline)
 {
     ASSERT(pRenderer);
     ASSERT(pRenderer->pDevice != nil);
     ASSERT(pDesc);
     ASSERT(pDesc->pShaderProgram);
-    ASSERT(pDesc->pRootSignature);
     ASSERT(ppPipeline);
 
     Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
@@ -3866,7 +3542,6 @@ void addComputePipelineImpl(Renderer* pRenderer, const char* pName, const Comput
     ASSERT(pRenderer->pDevice != nil);
     ASSERT(pDesc);
     ASSERT(pDesc->pShaderProgram);
-    ASSERT(pDesc->pRootSignature);
     ASSERT(ppPipeline);
 
     Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
@@ -3997,13 +3672,10 @@ void beginCmd(Cmd* pCmd)
         [pCmd->pCommandBuffer setLabel:[pCmd->pQueue->pCommandQueue label]];
     }
 
-    for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; i++)
+    for (uint32_t i = 0; i < MAX_DESCRIPTOR_SETS; i++)
     {
         pCmd->mBoundDescriptorSets[i] = NULL;
-        pCmd->mBoundDescriptorSetIndices[i] = UINT32_MAX;
     }
-    pCmd->pUsedRootSignature = NULL;
-    pCmd->mShouldRebindDescriptorSets = false;
     pCmd->mShouldRebindPipeline = false;
     pCmd->mPipelineType = PIPELINE_TYPE_UNDEFINED;
 }
@@ -4025,14 +3697,6 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         return;
     }
 
-    for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; i++)
-    {
-        if (pCmd->mBoundDescriptorSets[i])
-        {
-            ASSERT(pCmd->mBoundDescriptorSets[i]->pRootSignature == pCmd->pUsedRootSignature);
-            pCmd->mShouldRebindDescriptorSets |= 1 << i;
-        }
-    }
     if (pCmd->pBoundPipeline)
     {
         pCmd->mShouldRebindPipeline = 1;
@@ -4245,6 +3909,14 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 
         util_set_heaps_graphics(pCmd);
     }
+
+    for (uint32_t i = 0; i < MAX_DESCRIPTOR_SETS; i++)
+    {
+        if (pCmd->mBoundDescriptorSets[i])
+        {
+            cmdBindDescriptorSet(pCmd, pCmd->mBoundDescriptorSetIndices[i], pCmd->mBoundDescriptorSets[i]);
+        }
+    }
 }
 
 void cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
@@ -4432,18 +4104,10 @@ void cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers, co
 
 void RebindState(Cmd* pCmd)
 {
-    for (uint32_t i = 0; i < DESCRIPTOR_UPDATE_FREQ_COUNT; i++)
-    {
-        if (pCmd->mShouldRebindDescriptorSets & (1 << i))
-        {
-            cmdBindDescriptorSet(pCmd, pCmd->mBoundDescriptorSetIndices[i], pCmd->mBoundDescriptorSets[i]);
-        }
-    }
     if (pCmd->mShouldRebindPipeline)
     {
         cmdBindPipeline(pCmd, pCmd->pBoundPipeline);
     }
-    pCmd->mShouldRebindDescriptorSets = 0;
     pCmd->mShouldRebindPipeline = 0;
 }
 
@@ -5536,41 +5200,23 @@ void setPipelineName(Renderer*, Pipeline*, const char*) {}
 // Internal utility functions
 // -------------------------------------------------------------------------------------------------
 
-void util_bind_push_constant(Cmd* pCmd, const DescriptorInfo* pDesc, const void* pConstants)
+void util_bind_root_buffer(Cmd* pCmd, const RootDescriptorHandle* pHandle, uint32_t stages)
 {
-    if (pDesc->mUsedStages & SHADER_STAGE_VERT)
-    {
-        [pCmd->pRenderEncoder setVertexBytes:pConstants length:pDesc->mSize atIndex:pDesc->mReg];
-    }
-
-    if (pDesc->mUsedStages & SHADER_STAGE_FRAG)
-    {
-        [pCmd->pRenderEncoder setFragmentBytes:pConstants length:pDesc->mSize atIndex:pDesc->mReg];
-    }
-
-    if (pDesc->mUsedStages & SHADER_STAGE_COMP)
-    {
-        [pCmd->pComputeEncoder setBytes:pConstants length:pDesc->mSize atIndex:pDesc->mReg];
-    }
-}
-
-void util_bind_root_cbv(Cmd* pCmd, const RootDescriptorHandle* pHandle)
-{
-    if (pHandle->mStage & SHADER_STAGE_VERT)
+    if (stages & SHADER_STAGE_VERT)
     {
         [pCmd->pRenderEncoder setVertexBuffers:pHandle->pArr
                                        offsets:pHandle->pOffsets
                                      withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
     }
 
-    if (pHandle->mStage & SHADER_STAGE_FRAG)
+    if (stages & SHADER_STAGE_FRAG)
     {
         [pCmd->pRenderEncoder setFragmentBuffers:pHandle->pArr
                                          offsets:pHandle->pOffsets
                                        withRange:NSMakeRange(pHandle->mBinding, pHandle->mCount)];
     }
 
-    if (pHandle->mStage & SHADER_STAGE_COMP)
+    if (stages & SHADER_STAGE_COMP)
     {
         [pCmd->pComputeEncoder setBuffers:pHandle->pArr
                                   offsets:pHandle->pOffsets

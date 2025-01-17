@@ -2,37 +2,37 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\16_Raytracing">
-      <UniqueIdentifier>{04d92fcc-7c56-408e-b722-37a9f9afc84d}</UniqueIdentifier>
+      <UniqueIdentifier>{5d48f183-6ec4-42be-8dd6-128af4f70699}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{93be7171-0131-4912-be73-51fe3beaa41a}</UniqueIdentifier>
+      <UniqueIdentifier>{d3b8787e-5d72-46e5-9c6e-2ff8123fdf38}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{0c9ba5c2-3e80-4f66-b56e-31818358e0a0}</UniqueIdentifier>
+      <UniqueIdentifier>{026bd05a-64f9-488a-80ef-41d58f6ae259}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{1aee8770-1796-4172-9fe4-7b1dab9b3630}</UniqueIdentifier>
+      <UniqueIdentifier>{eb533550-d681-434e-bdd0-d77f039a1b84}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Visibility_Buffer\src">
-      <UniqueIdentifier>{5c60c011-0540-4ef4-98ee-742cdf9b1f34}</UniqueIdentifier>
+      <UniqueIdentifier>{870d7e3c-7d7d-4df6-94cb-4061d301f9ea}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Visibility_Buffer">
-      <UniqueIdentifier>{96ce9938-0ce0-4b12-a75c-c4afcefa7d85}</UniqueIdentifier>
+      <UniqueIdentifier>{595c0865-8b42-447d-bed1-d82946137970}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL">
-      <UniqueIdentifier>{eeed9df1-df1a-4fc0-ab76-b4a81437a116}</UniqueIdentifier>
+      <UniqueIdentifier>{0fb992be-298c-476c-b1fa-df2b9f4c4016}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\16_Raytracing\Shaders">
-      <UniqueIdentifier>{cf4ae46d-d2b8-48fa-ae2e-01fa790942cd}</UniqueIdentifier>
+      <UniqueIdentifier>{4bc26402-69e3-443b-b587-f229cab9db9f}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\16_Raytracing">
-      <UniqueIdentifier>{24d772d1-7114-4d8b-9b08-0548ae98dca0}</UniqueIdentifier>
+      <UniqueIdentifier>{a85211a6-ff37-4118-9174-05153d49526c}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{8e18c09c-6a6e-4d9d-acf6-9d21d797e42e}</UniqueIdentifier>
+      <UniqueIdentifier>{2e119be2-526e-485b-a5cc-cc898180dae1}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{47aca8b4-08fd-43d1-91a4-3ed53dbcc272}</UniqueIdentifier>
+      <UniqueIdentifier>{ca84b31d-fb50-403e-9482-a6e45d398687}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -47,6 +47,9 @@
     </ClInclude>
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h">
       <Filter>Examples_3\Visibility_Buffer\src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\srt.h">
+      <Filter>Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
     </ClInclude>
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DenoiserInputsPass.frag.fsl">
       <Filter>Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>

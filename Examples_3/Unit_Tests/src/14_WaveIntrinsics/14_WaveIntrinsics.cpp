@@ -47,6 +47,10 @@
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
+// fsl
+#include "../../../../Common_3/Graphics/FSL/defaults.h"
+#include "./Shaders/FSL/srt.h"
+
 /// Demo structures
 struct SceneConstantBuffer
 {
@@ -72,11 +76,10 @@ Semaphore* pImageAcquiredSemaphore = NULL;
 
 RenderTarget* pRenderTargetIntermediate = NULL;
 
-Shader*        pShaderWave = NULL;
-Pipeline*      pPipelineWave = NULL;
-Shader*        pShaderMagnify = NULL;
-Pipeline*      pPipelineMagnify = NULL;
-RootSignature* pRootSignature = NULL;
+Shader*   pShaderWave = NULL;
+Pipeline* pPipelineWave = NULL;
+Shader*   pShaderMagnify = NULL;
+Pipeline* pPipelineMagnify = NULL;
 
 DescriptorSet* pDescriptorSetUniforms = NULL;
 DescriptorSet* pDescriptorSetTexture = NULL;
@@ -190,6 +193,10 @@ public:
         initSemaphore(pRenderer, &pImageAcquiredSemaphore);
 
         initResourceLoaderInterface(pRenderer);
+
+        RootSignatureDesc rootDesc = {};
+        INIT_RS_DESC(rootDesc, "default.rootsig", "compute.rootsig");
+        initRootSignature(pRenderer, &rootDesc);
 
         SamplerDesc samplerDesc = { FILTER_NEAREST,      FILTER_NEAREST,      MIPMAP_MODE_NEAREST,
                                     ADDRESS_MODE_REPEAT, ADDRESS_MODE_REPEAT, ADDRESS_MODE_CLAMP_TO_BORDER };
@@ -329,7 +336,7 @@ public:
 
         exitSemaphore(pRenderer, pImageAcquiredSemaphore);
         exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
-
+        exitRootSignature(pRenderer);
         exitResourceLoaderInterface(pRenderer);
         exitQueue(pRenderer, pGraphicsQueue);
         exitRenderer(pRenderer);
@@ -348,7 +355,6 @@ public:
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
         {
             addShaders();
-            addRootSignatures();
             addDescriptorSets();
         }
 
@@ -443,7 +449,6 @@ public:
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
         {
             removeDescriptorSets();
-            removeRootSignatures();
             removeShaders();
         }
     }
@@ -645,9 +650,9 @@ public:
 
     void addDescriptorSets()
     {
-        DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+        DescriptorSetDesc setDesc = SRT_SET_DESC(SrtData, Persistent, 1, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTexture);
-        setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+        setDesc = SRT_SET_DESC(SrtData, PerFrame, gDataBufferCount, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUniforms);
     }
 
@@ -656,21 +661,6 @@ public:
         removeDescriptorSet(pRenderer, pDescriptorSetUniforms);
         removeDescriptorSet(pRenderer, pDescriptorSetTexture);
     }
-
-    void addRootSignatures()
-    {
-        Shader*           pShaders[] = { pShaderMagnify, pShaderWave };
-        const char*       pStaticSamplers[] = { "g_sampler" };
-        RootSignatureDesc rootDesc = {};
-        rootDesc.mStaticSamplerCount = 1;
-        rootDesc.ppStaticSamplerNames = pStaticSamplers;
-        rootDesc.ppStaticSamplers = &pSamplerPointWrap;
-        rootDesc.mShaderCount = 2;
-        rootDesc.ppShaders = pShaders;
-        addRootSignature(pRenderer, &rootDesc, &pRootSignature);
-    }
-
-    void removeRootSignatures() { removeRootSignature(pRenderer, pRootSignature); }
 
     void addShaders()
     {
@@ -737,6 +727,7 @@ public:
         DepthStateDesc depthStateDesc = {};
 
         PipelineDesc desc = {};
+        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(SrtData, Persistent), SRT_LAYOUT_DESC(SrtData, PerFrame), NULL, NULL);
         desc.mType = PIPELINE_TYPE_GRAPHICS;
         GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
         pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
@@ -745,7 +736,6 @@ public:
         pipelineSettings.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
         pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
         pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-        pipelineSettings.pRootSignature = pRootSignature;
         pipelineSettings.pShaderProgram = pShaderWave;
         pipelineSettings.pVertexLayout = &vertexLayout;
         pipelineSettings.pRasterizerState = &rasterizerStateDesc;
@@ -773,15 +763,17 @@ public:
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             DescriptorData params[1] = {};
-            params[0].pName = "SceneConstantBuffer";
+            params[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gSceneConstantBuffer);
             params[0].ppBuffers = &pUniformBuffer[i];
             updateDescriptorSet(pRenderer, i, pDescriptorSetUniforms, 1, params);
         }
 
-        DescriptorData magnifyParams[1] = {};
-        magnifyParams[0].pName = "g_texture";
+        DescriptorData magnifyParams[2] = {};
+        magnifyParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gTexture);
         magnifyParams[0].ppTextures = &pRenderTargetIntermediate->pTexture;
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetTexture, 1, magnifyParams);
+        magnifyParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gSampler);
+        magnifyParams[1].ppSamplers = &pSamplerPointWrap;
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetTexture, 2, magnifyParams);
     }
 
     bool addIntermediateRenderTarget()

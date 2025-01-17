@@ -10,6 +10,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\28_Skinning\28_Skinning.cpp" />
+    <ClInclude Include="..\src\28_Skinning\Shaders\FSL\srt.h">
+      <Filter>Shaders\FSL</Filter>
+    </ClInclude>
     <FSLShader Include="..\src\28_Skinning\Shaders\FSL\plane.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>

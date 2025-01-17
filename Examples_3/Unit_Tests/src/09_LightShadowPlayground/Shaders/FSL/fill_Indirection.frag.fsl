@@ -32,6 +32,7 @@ STRUCT(VSOutput)
 SET_OUTPUT_FORMAT(default, FMT_32_ABGR)
 #endif
 
+ROOT_SIGNATURE(DefaultRootSignature)
 float4 PS_MAIN( VSOutput In )
 {
 	INIT_MAIN;

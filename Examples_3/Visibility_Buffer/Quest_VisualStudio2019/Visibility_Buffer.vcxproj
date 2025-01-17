@@ -12,7 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\SanMiguel.h" />
-    <ClInclude Include="..\src\Shaders\FSL\light_cull_resources.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\shader_defs.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\shading.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\vb_resources.h.fsl" />

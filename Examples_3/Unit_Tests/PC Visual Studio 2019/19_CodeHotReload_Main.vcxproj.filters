@@ -47,13 +47,13 @@
       <UniqueIdentifier>{41e6ba3e-0379-452e-b50e-b15fdd4a39fa}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\19_CodeHotReload">
-      <UniqueIdentifier>{fce91de4-1b08-42bc-9f35-085812ae2463}</UniqueIdentifier>
+      <UniqueIdentifier>{13f0508c-efa6-46c5-b0db-21628f60505f}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{e11ec344-2948-49ed-bdb0-4f3c33353b5c}</UniqueIdentifier>
+      <UniqueIdentifier>{6fcdecd4-f7b9-48ed-bc0b-07326ddf015a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{d9b86e08-8ef8-41e3-a5a8-7c95ec277173}</UniqueIdentifier>
+      <UniqueIdentifier>{7d1a6edd-1f05-48df-ba66-75ce070a15a5}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -77,6 +77,12 @@
     </ClInclude>
     <ClInclude Include="..\src\19_CodeHotReload\IGamePlugin.h">
       <Filter>Examples_3\Unit_Tests\src\19_CodeHotReload</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\19_CodeHotReload\Shaders\FSL\srt.h">
+      <Filter>Examples_3\Unit_Tests\src\19_CodeHotReload\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\19_CodeHotReload\Shaders\FSL\structs.h">
+      <Filter>Examples_3\Unit_Tests\src\19_CodeHotReload\Shaders\FSL</Filter>
     </ClInclude>
     <FSLShader Include="..\src\19_CodeHotReload\Shaders\FSL\basic.frag.fsl">
       <Filter>Examples_3\Unit_Tests\src\19_CodeHotReload\Shaders\FSL</Filter>

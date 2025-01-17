@@ -1,3 +1,11 @@
+#include "../../../../../../Common_3/Graphics/FSL/defaults.h"
+
+#rootsig default.rootsig
+#end
+
+#rootsig compute.rootsig
+#end
+
 #comp clear_buffers.comp
 #include "clear_buffers.comp.fsl"
 #end

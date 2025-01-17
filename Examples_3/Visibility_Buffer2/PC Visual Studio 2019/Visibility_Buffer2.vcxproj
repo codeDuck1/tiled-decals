@@ -18,6 +18,14 @@
   <ItemGroup>
     <ClInclude Include="..\..\..\Common_3\Renderer\Interfaces\IVisibilityBuffer2.h" />
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
+    <ClInclude Include="..\src\Shaders\FSL\cluster_lights.srt.h" />
+    <ClInclude Include="..\src\Shaders\FSL\display.srt.h" />
+    <ClInclude Include="..\src\Shaders\FSL\godray_blur.srt.h" />
+    <ClInclude Include="..\src\Shaders\FSL\persistent_set.h" />
+    <ClInclude Include="..\src\Shaders\FSL\perframe_set.h" />
+    <ClInclude Include="..\src\Shaders\FSL\srt.h" />
+    <ClInclude Include="..\src\Shaders\FSL\structs.h" />
+    <ClInclude Include="..\src\Shaders\FSL\triangle_filtering.srt.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\Common_3\Renderer\VisibilityBuffer2\Shaders\FSL\clear_buffers.h.fsl" />
@@ -38,7 +46,6 @@
     <FSLShader Include="..\src\Shaders\FSL\display.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\godray.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\godray_blur.comp.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\light_cull_resources.h.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\rasterizer.h.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\bin_rasterizer.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\shader_defs.h.fsl" />

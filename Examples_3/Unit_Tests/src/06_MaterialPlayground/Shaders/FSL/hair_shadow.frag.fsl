@@ -47,8 +47,8 @@
 #define HAIR_SHADOW
 
 #include "hair.h.fsl"
-
 EARLY_FRAGMENT_TESTS
+ROOT_SIGNATURE(DefaultRootSignature)
 void PS_MAIN( SV_SampleIndex(uint) _ )
 {
 	INIT_MAIN;

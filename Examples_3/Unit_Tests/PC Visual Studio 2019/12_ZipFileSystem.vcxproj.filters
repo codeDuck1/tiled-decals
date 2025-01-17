@@ -10,6 +10,12 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\12_ZipFileSystem\12_ZipFileSystem.cpp" />
+    <ClInclude Include="..\src\12_ZipFileSystem\Shaders\FSL\srt.h">
+      <Filter>Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\12_ZipFileSystem\Shaders\FSL\structs.h">
+      <Filter>Shaders\FSL</Filter>
+    </ClInclude>
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\basic.frag.fsl">
       <Filter>Shaders\FSL</Filter>
     </FSLShader>

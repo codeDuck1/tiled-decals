@@ -2,28 +2,28 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\01_Transformations">
-      <UniqueIdentifier>{1dac3941-d0a5-46ea-b46e-f3df5405c31f}</UniqueIdentifier>
+      <UniqueIdentifier>{21e9185f-9e3e-40d9-b83a-19055832d538}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{b1fc9f52-114b-4256-8dc1-b653aff96745}</UniqueIdentifier>
+      <UniqueIdentifier>{1ccdb0e8-aec1-41ae-9852-7ef8049aed99}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{3ae5cb35-b238-4e40-a0e5-c3909b9352c7}</UniqueIdentifier>
+      <UniqueIdentifier>{5666176b-00ad-4166-adaa-82395bb5971f}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{d20aee0a-e176-4d3c-bf5e-c0e0b3d0df9f}</UniqueIdentifier>
+      <UniqueIdentifier>{88a6cfb6-8dec-4c51-8169-705d398d3a74}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\01_Transformations\Shaders\FSL">
-      <UniqueIdentifier>{010602ac-d486-4519-bfa3-3cf6ece38145}</UniqueIdentifier>
+      <UniqueIdentifier>{d86af127-943e-4cd2-99bd-40bec78a44da}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\01_Transformations\Shaders">
-      <UniqueIdentifier>{c4dd5e85-e756-42d8-98b2-d698b87563d0}</UniqueIdentifier>
+      <UniqueIdentifier>{d4c88bcd-e931-4c53-90dc-05391c5c573f}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{1438e3db-034e-4434-9ff5-e77585d0f2e1}</UniqueIdentifier>
+      <UniqueIdentifier>{1d241194-4003-4c9b-82d4-c7f9c20c9d81}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{65847494-7b6f-4691-9b90-0d64b84c9c0b}</UniqueIdentifier>
+      <UniqueIdentifier>{9c9778c6-2c8d-4d6d-b33c-89a73876fba8}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

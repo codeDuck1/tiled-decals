@@ -1,3 +1,10 @@
+#include "../../../../../../Common_3/Graphics/FSL/defaults.h"
+
+#rootsig default.rootsig
+#end
+
+#rootsig compute.rootsig
+#end
 
 #frag DisplayTexture.frag
 #define DENOISER_ENABLED 0

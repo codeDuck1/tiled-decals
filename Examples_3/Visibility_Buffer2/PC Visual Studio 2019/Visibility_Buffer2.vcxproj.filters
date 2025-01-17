@@ -57,6 +57,30 @@
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h">
       <Filter>Examples_3\Visibility_Buffer\src</Filter>
     </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\cluster_lights.srt.h">
+      <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\display.srt.h">
+      <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\godray_blur.srt.h">
+      <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\persistent_set.h">
+      <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\perframe_set.h">
+      <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\srt.h">
+      <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\structs.h">
+      <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\triangle_filtering.srt.h">
+      <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
+    </ClInclude>
     <FSLShader Include="..\src\Shaders\FSL\shaders.list">
       <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
     </FSLShader>
@@ -88,9 +112,6 @@
       <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\godray_blur.comp.fsl">
-      <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\light_cull_resources.h.fsl">
       <Filter>Examples_3\Visibility_Buffer2\src\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\rasterizer.h.fsl">

@@ -108,6 +108,7 @@
 		EC66B84E2C926A540004DC3B /* basic.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = basic.frag.fsl; sourceTree = "<group>"; };
 		EC66B84F2C926A540004DC3B /* resources.h.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = resources.h.fsl; sourceTree = "<group>"; };
 		EC66B8502C926A540004DC3B /* skybox.frag.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = skybox.frag.fsl; sourceTree = "<group>"; };
+		F2C054512D02813700C81C33 /* srt.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = srt.h; sourceTree = "<group>"; };
 		F2E84A9E2CDF5075002AA211 /* shaders.list */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = shaders.list; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -297,6 +298,7 @@
 		EC66B84A2C926A3E0004DC3B /* FSL */ = {
 			isa = PBXGroup;
 			children = (
+				F2C054512D02813700C81C33 /* srt.h */,
 				F2E84A9E2CDF5075002AA211 /* shaders.list */,
 				EC66B84E2C926A540004DC3B /* basic.frag.fsl */,
 				EC66B84B2C926A540004DC3B /* basic.vert.fsl */,

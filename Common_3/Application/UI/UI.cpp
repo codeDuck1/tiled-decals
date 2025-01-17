@@ -37,6 +37,13 @@
 
 #include "../../Utilities/Interfaces/IMemory.h"
 
+#include "../../Graphics/FSL/fsl_srt.h"
+#include "../../Graphics/FSL/defaults.h"
+#include "./Shaders/FSL/imgui_srt.h"
+#if defined(ENABLE_FORGE_TOUCH_INPUT)
+#include "./Shaders/FSL/textured_srt.h"
+#endif
+
 #define FALLBACK_FONT_TEXTURE_INDEX 0
 
 #define MAX_LABEL_LENGTH            128
@@ -55,6 +62,13 @@ struct GUIDriverUpdate
     float         width = 0.f;
     float         height = 0.f;
     bool          showDemoWindow = false;
+};
+
+struct TexturedConstants
+{
+    float4 color;
+    float2 scaleBias;
+    int    _pad[2];
 };
 
 struct UIAppImpl
@@ -105,26 +119,25 @@ typedef struct UserInterface
     }* pTextureHashmap = NULL;
     uint32_t       mDynamicTexturesCount = 0;
     Shader*        pShaderTextured[SAMPLE_COUNT_COUNT] = { NULL };
-    RootSignature* pRootSignatureTextured = NULL;
-    RootSignature* pRootSignatureTexturedMs = NULL;
-    DescriptorSet* pDescriptorSetUniforms = NULL;
-    DescriptorSet* pDescriptorSetTexture = NULL;
+    DescriptorSet* pDescriptorSet = NULL;
+    // DescriptorSet* pDescriptorSetTexture = NULL;
     Pipeline*      pPipelineTextured[SAMPLE_COUNT_COUNT] = { NULL };
     Buffer*        pVertexBuffer = NULL;
     Buffer*        pIndexBuffer = NULL;
     Buffer*        pUniformBuffer[MAX_FRAMES] = { NULL };
     /// Default states
-    Sampler*       pDefaultSampler = NULL;
     VertexLayout   mVertexLayoutTextured = {};
 
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
     // Virtual joystick UI
-    Shader*        pVJShader = {};
-    RootSignature* pVJRootSignature = {};
+    Shader* pVJShader = {};
+
     DescriptorSet* pVJDescriptorSet = {};
     Pipeline*      pVJPipeline = {};
     Texture*       pVJTexture = {};
     uint32_t       mVJRootConstantIndex = {};
+
+    Buffer* pVJUniformBuffer[MAX_FRAMES] = { NULL };
 #endif
 
     uint32_t mLastUpdateCount = 0;
@@ -2899,7 +2912,7 @@ static void cmdPrepareRenderingForUI(Cmd* pCmd, const float2& displayPos, const 
     cmdBindIndexBuffer(pCmd, pUserInterface->pIndexBuffer, sizeof(ImDrawIdx) == sizeof(uint16_t) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32,
                        iOffset);
     cmdBindVertexBuffer(pCmd, 1, &pUserInterface->pVertexBuffer, &vertexStride, &vOffset);
-    cmdBindDescriptorSet(pCmd, pUserInterface->frameIdx, pUserInterface->pDescriptorSetUniforms);
+    cmdBindDescriptorSet(pCmd, pUserInterface->frameIdx, pUserInterface->pDescriptorSet);
 }
 
 static void cmdDrawUICommand(Cmd* pCmd, const ImDrawCmd* pImDrawCmd, const float2& displayPos, const float2& displaySize,
@@ -2945,12 +2958,14 @@ static void cmdDrawUICommand(Cmd* pCmd, const ImDrawCmd* pImDrawCmd, const float
         }
         Texture* tex = hmgetp(pUserInterface->pTextureHashmap, id)->value;
 
-        DescriptorData params[1] = {};
-        params[0].pName = "uTex";
+        DescriptorData params[2] = {};
+        params[0].mIndex = SRT_RES_IDX(ImguiSrtData, PerBatch, gTexture);
         params[0].ppTextures = &tex;
-        updateDescriptorSet(pUserInterface->pRenderer, setIndex, pUserInterface->pDescriptorSetTexture, 1, params);
+        params[1].mIndex = SRT_RES_IDX(ImguiSrtData, PerBatch, gUniformBlock);
+        params[1].ppBuffers = &pUserInterface->pUniformBuffer[0];
+        updateDescriptorSet(pUserInterface->pRenderer, setIndex, pUserInterface->pDescriptorSet, 2, params);
 
-        uint32_t pipelineIndex = (uint32_t)log2(params[0].ppTextures[0]->mSampleCount);
+        uint32_t pipelineIndex = (uint32_t)log2((float)params[0].ppTextures[0]->mSampleCount);
         *ppPipelineInOut = pUserInterface->pPipelineTextured[pipelineIndex];
     }
     else
@@ -2966,7 +2981,7 @@ static void cmdDrawUICommand(Cmd* pCmd, const ImDrawCmd* pImDrawCmd, const float
 
     if (setIndex != prevSetIndexInOut)
     {
-        cmdBindDescriptorSet(pCmd, setIndex, pUserInterface->pDescriptorSetTexture);
+        cmdBindDescriptorSet(pCmd, setIndex, pUserInterface->pDescriptorSet);
         prevSetIndexInOut = setIndex;
     }
 
@@ -2995,14 +3010,6 @@ void initUserInterface(UserInterfaceDesc* pDesc)
     /************************************************************************/
     // Rendering resources
     /************************************************************************/
-    SamplerDesc samplerDesc = { FILTER_LINEAR,
-                                FILTER_LINEAR,
-                                MIPMAP_MODE_NEAREST,
-                                ADDRESS_MODE_CLAMP_TO_EDGE,
-                                ADDRESS_MODE_CLAMP_TO_EDGE,
-                                ADDRESS_MODE_CLAMP_TO_EDGE };
-    addSampler(pUserInterface->pRenderer, &samplerDesc, &pUserInterface->pDefaultSampler);
-
     BufferLoadDesc vbDesc = {};
     vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
     vbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
@@ -3068,8 +3075,6 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 void exitUserInterface()
 {
 #ifdef ENABLE_FORGE_UI
-    removeSampler(pUserInterface->pRenderer, pUserInterface->pDefaultSampler);
-
     removeResource(pUserInterface->pVertexBuffer);
     removeResource(pUserInterface->pIndexBuffer);
     for (uint32_t i = 0; i < pUserInterface->mFrameCount; ++i)
@@ -3120,6 +3125,18 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat)
     addResource(&loadDesc, &token);
     waitForToken(&token);
 
+    BufferLoadDesc ubDesc = {};
+    ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+    ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+    ubDesc.mDesc.mSize = sizeof(TexturedConstants);
+    ubDesc.mDesc.pName = "VJ Uniform Buffer";
+    for (uint32_t i = 0; i < MAX_FRAMES; ++i)
+    {
+        ubDesc.ppBuffer = &pUserInterface->pVJUniformBuffer[i];
+        addResource(&ubDesc, NULL);
+    }
+
     Renderer* pRenderer = pUserInterface->pRenderer;
     if (loadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
@@ -3133,15 +3150,7 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat)
             texturedShaderDesc.mFrag.pFileName = "textured_mesh.frag";
             addShader(pRenderer, &texturedShaderDesc, &pUserInterface->pVJShader);
 
-            const char*       pStaticSamplerNames[] = { "uSampler" };
-            RootSignatureDesc textureRootDesc = { &pUserInterface->pVJShader, 1 };
-            textureRootDesc.mStaticSamplerCount = 1;
-            textureRootDesc.ppStaticSamplerNames = pStaticSamplerNames;
-            textureRootDesc.ppStaticSamplers = &pUserInterface->pDefaultSampler;
-            addRootSignature(pRenderer, &textureRootDesc, &pUserInterface->pVJRootSignature);
-            pUserInterface->mVJRootConstantIndex = getDescriptorIndexFromName(pUserInterface->pVJRootSignature, "uRootConstants");
-
-            DescriptorSetDesc descriptorSetDesc = { pUserInterface->pVJRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+            DescriptorSetDesc descriptorSetDesc = SRT_SET_DESC(SrtTexturedData, PerDraw, pUserInterface->mFrameCount, 0);
             addDescriptorSet(pRenderer, &descriptorSetDesc, &pUserInterface->pVJDescriptorSet);
         }
 
@@ -3178,6 +3187,8 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat)
         rasterizerStateDesc.mScissor = true;
 
         PipelineDesc desc = {};
+        PIPELINE_LAYOUT_DESC(desc, NULL, NULL, NULL, SRT_LAYOUT_DESC(SrtTexturedData, PerDraw));
+        desc.pCache = pUserInterface->pPipelineCache;
         desc.mType = PIPELINE_TYPE_GRAPHICS;
         GraphicsPipelineDesc& pipelineDesc = desc.mGraphicsDesc;
         pipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_STRIP;
@@ -3189,16 +3200,21 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat)
         pipelineDesc.pColorFormats = &colorFormat;
         pipelineDesc.pDepthState = &depthStateDesc;
         pipelineDesc.pRasterizerState = &rasterizerStateDesc;
-        pipelineDesc.pRootSignature = pUserInterface->pVJRootSignature;
         pipelineDesc.pShaderProgram = pUserInterface->pVJShader;
         pipelineDesc.pVertexLayout = &vertexLayout;
         addPipeline(pRenderer, &desc, &pUserInterface->pVJPipeline);
     }
 
-    DescriptorData params[1] = {};
-    params[0].pName = "uTex";
+    DescriptorData params[2] = {};
+    params[0].mIndex = SRT_RES_IDX(SrtTexturedData, PerDraw, gTexture);
     params[0].ppTextures = &pUserInterface->pVJTexture;
-    updateDescriptorSet(pRenderer, 0, pUserInterface->pVJDescriptorSet, 1, params);
+
+    for (uint32_t i = 0; i < pUserInterface->mFrameCount; ++i)
+    {
+        params[1].mIndex = SRT_RES_IDX(SrtTexturedData, PerDraw, gUniformBlock);
+        params[1].ppBuffers = &pUserInterface->pVJUniformBuffer[i];
+        updateDescriptorSet(pUserInterface->pRenderer, i, pUserInterface->pVJDescriptorSet, 2, params);
+    }
 
     return true;
 }
@@ -3221,9 +3237,13 @@ void unloadVirtualJoystick(ReloadType unloadType)
         if (unloadType & RELOAD_TYPE_SHADER)
         {
             removeDescriptorSet(pRenderer, pUserInterface->pVJDescriptorSet);
-            removeRootSignature(pRenderer, pUserInterface->pVJRootSignature);
             removeShader(pRenderer, pUserInterface->pVJShader);
         }
+    }
+
+    for (uint32_t i = 0; i < MAX_FRAMES; ++i)
+    {
+        removeResource(pUserInterface->pVJUniformBuffer[i]);
     }
 }
 
@@ -3240,25 +3260,26 @@ void drawVirtualJoystick(Cmd* pCmd, const float4* color, uint64_t vOffset)
     {
         return;
     }
-    struct RootConstants
-    {
-        float4 color;
-        float2 scaleBias;
-        int    _pad[2];
-    } data = {};
+
+    TexturedConstants data = {};
 
     float2 renderSize = { (float)pUserInterface->mWidth, (float)pUserInterface->mHeight };
     float2 renderScale = { (float)pUserInterface->mWidth / pUserInterface->mDisplayWidth,
                            (float)pUserInterface->mHeight / pUserInterface->mDisplayHeight };
 
+    data.color = *color;
+    data.scaleBias = { 2.0f / (float)renderSize[0], -2.0f / (float)renderSize[1] };
+
+    BufferUpdateDesc update = { pUserInterface->pVJUniformBuffer[pUserInterface->frameIdx] };
+    beginUpdateResource(&update);
+    memcpy(update.pMappedData, &data, sizeof(TexturedConstants));
+    endUpdateResource(&update);
+
     cmdSetViewport(pCmd, 0.0f, 0.0f, renderSize[0], renderSize[1], 0.0f, 1.0f);
     cmdSetScissor(pCmd, 0u, 0u, (uint32_t)renderSize[0], (uint32_t)renderSize[1]);
 
     cmdBindPipeline(pCmd, pUserInterface->pVJPipeline);
-    cmdBindDescriptorSet(pCmd, 0, pUserInterface->pVJDescriptorSet);
-    data.color = *color;
-    data.scaleBias = { 2.0f / (float)renderSize[0], -2.0f / (float)renderSize[1] };
-    cmdBindPushConstants(pCmd, pUserInterface->pVJRootSignature, pUserInterface->mVJRootConstantIndex, &data);
+    cmdBindDescriptorSet(pCmd, pUserInterface->frameIdx, pUserInterface->pVJDescriptorSet);
 
     float extSide = radius;
     float intSide = radius * 0.5f;
@@ -3322,30 +3343,18 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
                 addShader(pUserInterface->pRenderer, &texturedShaderDesc, &pUserInterface->pShaderTextured[s]);
             }
 
-            const char*       pStaticSamplerNames[] = { "uSampler" };
-            RootSignatureDesc textureRootDesc = { pUserInterface->pShaderTextured, 1 };
-            textureRootDesc.mStaticSamplerCount = 1;
-            textureRootDesc.ppStaticSamplerNames = pStaticSamplerNames;
-            textureRootDesc.ppStaticSamplers = &pUserInterface->pDefaultSampler;
-            addRootSignature(pUserInterface->pRenderer, &textureRootDesc, &pUserInterface->pRootSignatureTextured);
-
-            textureRootDesc.mShaderCount = TF_ARRAY_COUNT(pUserInterface->pShaderTextured) - 1;
-            textureRootDesc.ppShaders = pUserInterface->pShaderTextured + 1;
-            addRootSignature(pUserInterface->pRenderer, &textureRootDesc, &pUserInterface->pRootSignatureTexturedMs);
-
-            DescriptorSetDesc setDesc = { pUserInterface->pRootSignatureTextured, DESCRIPTOR_UPDATE_FREQ_PER_BATCH,
-                                          pUserInterface->mMaxUIFonts +
-                                              (pUserInterface->mMaxDynamicUIUpdatesPerBatch * pUserInterface->mFrameCount) };
-            addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetTexture);
-            setDesc = { pUserInterface->pRootSignatureTextured, DESCRIPTOR_UPDATE_FREQ_NONE, pUserInterface->mFrameCount };
-            addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetUniforms);
+            // deduction of set index from frequency
+            const uint32_t maxSets =
+                pUserInterface->mMaxUIFonts + (pUserInterface->mMaxDynamicUIUpdatesPerBatch * pUserInterface->mFrameCount);
+            DescriptorSetDesc setDesc = SRT_SET_DESC(ImguiSrtData, PerBatch, maxSets, 0);
+            addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSet);
 
             for (uint32_t i = 0; i < pUserInterface->mFrameCount; ++i)
             {
                 DescriptorData params[1] = {};
-                params[0].pName = "uniformBlockVS";
+                params[0].mIndex = SRT_RES_IDX(ImguiSrtData, PerBatch, gUniformBlock);
                 params[0].ppBuffers = &pUserInterface->pUniformBuffer[i];
-                updateDescriptorSet(pUserInterface->pRenderer, i, pUserInterface->pDescriptorSetUniforms, 1, params);
+                updateDescriptorSet(pUserInterface->pRenderer, i, pUserInterface->pDescriptorSet, 1, params);
             }
         }
 
@@ -3367,6 +3376,7 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
         rasterizerStateDesc.mScissor = true;
 
         PipelineDesc desc = {};
+        PIPELINE_LAYOUT_DESC(desc, NULL, NULL, SRT_LAYOUT_DESC(ImguiSrtData, PerBatch), NULL);
         desc.pCache = pUserInterface->pPipelineCache;
         desc.mType = PIPELINE_TYPE_GRAPHICS;
         GraphicsPipelineDesc& pipelineDesc = desc.mGraphicsDesc;
@@ -3378,17 +3388,12 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
         pipelineDesc.pColorFormats = (TinyImageFormat*)&pDesc->mColorFormat;
         pipelineDesc.pDepthState = &depthStateDesc;
         pipelineDesc.pRasterizerState = &rasterizerStateDesc;
-        pipelineDesc.pRootSignature = pUserInterface->pRootSignatureTextured;
         pipelineDesc.pVertexLayout = &pUserInterface->mVertexLayoutTextured;
         pipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         pipelineDesc.mVRFoveatedRendering = true;
         for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
         {
             pipelineDesc.pShaderProgram = pUserInterface->pShaderTextured[s];
-            if (s > 0)
-            {
-                pipelineDesc.pRootSignature = pUserInterface->pRootSignatureTexturedMs;
-            }
             addPipeline(pUserInterface->pRenderer, &desc, &pUserInterface->pPipelineTextured[s]);
         }
     }
@@ -3404,9 +3409,9 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
     for (ptrdiff_t tex = 0; tex < arrlen(pUserInterface->pCachedFontsArr); ++tex)
     {
         DescriptorData params[1] = {};
-        params[0].pName = "uTex";
+        params[0].mIndex = SRT_RES_IDX(ImguiSrtData, PerBatch, gTexture);
         params[0].ppTextures = &pUserInterface->pCachedFontsArr[tex].pFontTex;
-        updateDescriptorSet(pUserInterface->pRenderer, (uint32_t)tex, pUserInterface->pDescriptorSetTexture, 1, params);
+        updateDescriptorSet(pUserInterface->pRenderer, (uint32_t)tex, pUserInterface->pDescriptorSet, 1, params);
     }
 
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
@@ -3437,10 +3442,7 @@ void unloadUserInterface(uint32_t unloadType)
             {
                 removeShader(pUserInterface->pRenderer, pUserInterface->pShaderTextured[s]);
             }
-            removeDescriptorSet(pUserInterface->pRenderer, pUserInterface->pDescriptorSetTexture);
-            removeDescriptorSet(pUserInterface->pRenderer, pUserInterface->pDescriptorSetUniforms);
-            removeRootSignature(pUserInterface->pRenderer, pUserInterface->pRootSignatureTextured);
-            removeRootSignature(pUserInterface->pRenderer, pUserInterface->pRootSignatureTexturedMs);
+            removeDescriptorSet(pUserInterface->pRenderer, pUserInterface->pDescriptorSet);
         }
     }
 #else

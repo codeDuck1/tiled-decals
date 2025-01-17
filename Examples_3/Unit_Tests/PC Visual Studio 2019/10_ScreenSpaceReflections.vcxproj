@@ -15,7 +15,6 @@
     <ClCompile Include="..\src\10_ScreenSpaceReflections\10_ScreenSpaceReflections.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\batchCompaction.comp.fsl" />
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\BRDFIntegration.comp.fsl" />
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\clearVisibilityBuffers.comp.fsl" />
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\computeIrradianceMap.comp.fsl" />
@@ -42,6 +41,7 @@
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_ResolveTemporal.comp.fsl" />
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\triangleFiltering.comp.fsl" />
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\vb_resources.h.fsl" />
+    <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\vb_resources_util.h.fsl" />
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\visibilityBufferPass.frag.fsl" />
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\visibilityBufferPass.vert.fsl" />
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\visibilityBufferPassAlpha.frag.fsl" />
@@ -51,6 +51,16 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
+    <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\computeSpecularMap.srt.h" />
+    <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\copydepth.srt.h" />
+    <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\DepthDownsample.srt.h" />
+    <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\generateMips.srt.h" />
+    <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\persistent_set.h" />
+    <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\perframe_set.h" />
+    <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\PPR.srt.h" />
+    <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\srt.h" />
+    <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR.srt.h" />
+    <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\triangle_filtering.srt.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_DeviceReset.lua" />

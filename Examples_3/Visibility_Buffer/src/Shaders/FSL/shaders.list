@@ -1,3 +1,12 @@
+#include "../../../../../Common_3/Graphics/FSL/defaults.h"
+
+#rootsig default.rootsig
+#end
+
+#rootsig compute.rootsig
+#end
+
+
 #vert shadow_pass.vert
 #include "shadow_pass.vert.fsl"
 #end

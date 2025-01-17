@@ -219,6 +219,6 @@ STRUCT(PerFrameVBConstantsData)
 	DATA(CullingViewPort, cullingViewports[NUM_CULLING_VIEWPORTS], None);
 	DATA(uint, numViewports, None);
 };
-RES(CBUFFER(PerFrameVBConstantsData), PerFrameVBConstants, UPDATE_FREQ_PER_FRAME, b1, binding = 1);
+
 
 #endif

@@ -116,19 +116,6 @@ struct AccelerationStructure
     D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE        mType;
 };
 
-struct RaytracingShaderTable
-{
-    Pipeline*                   pPipeline;
-    Buffer*                     pBuffer;
-    D3D12_GPU_DESCRIPTOR_HANDLE mViewGpuDescriptorHandle[DESCRIPTOR_UPDATE_FREQ_COUNT];
-    D3D12_GPU_DESCRIPTOR_HANDLE mSamplerGpuDescriptorHandle[DESCRIPTOR_UPDATE_FREQ_COUNT];
-    uint32_t                    mViewDescriptorCount[DESCRIPTOR_UPDATE_FREQ_COUNT];
-    uint32_t                    mSamplerDescriptorCount[DESCRIPTOR_UPDATE_FREQ_COUNT];
-    uint64_t                    mMaxEntrySize;
-    uint64_t                    mMissRecordSize;
-    uint64_t                    mHitGroupRecordSize;
-};
-
 bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
     ASSERT(pRenderer);

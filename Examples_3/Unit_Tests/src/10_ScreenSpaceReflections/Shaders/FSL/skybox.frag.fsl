@@ -22,8 +22,8 @@
  * under the License.
 */
 
-RES(TexCube(float4), skyboxTex, UPDATE_FREQ_NONE, t1, binding = 1);
-RES(SamplerState, skyboxSampler, UPDATE_FREQ_NONE, s2, binding = 2);
+#include "vb_resources.h.fsl"
+#include "srt.h"
 
 STRUCT(VSinput)
 {
@@ -36,9 +36,10 @@ STRUCT(VSOutput)
 	DATA(float3, pos, POSITION);
 };
 
+ROOT_SIGNATURE(DefaultRootSignature)
 float4 PS_MAIN( VSOutput In )
 {
 	INIT_MAIN;
-	float4 outColor = SampleTexCube(skyboxTex, skyboxSampler, In.pos);
+	float4 outColor = SampleTexCube(gSkyboxTex, gSkyboxSampler, In.pos);
 	RETURN(outColor);
 }

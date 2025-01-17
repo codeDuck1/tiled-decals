@@ -45,6 +45,6 @@ STRUCT(UniformBlock)
     DATA(uint, capsules_count, None);
 };
 
-RES(CBUFFER(UniformBlock), uniformBlock, UPDATE_FREQ_PER_DRAW, b0, binding = 0);
+#include "srt.h"
 
 #endif

@@ -88,15 +88,15 @@ STRUCT(PerFrameVBConstantsData)
 	DATA(CullingViewPort, cullingViewports[NUM_CULLING_VIEWPORTS], None);
 	DATA(uint, numViewports, None);
 };
-RES(CBUFFER(PerFrameVBConstantsData), PerFrameVBConstants, UPDATE_FREQ_PER_FRAME, b1, binding = 1);
+
 
 STRUCT(VBConstantBufferData)
 {
     DATA(VBConstants, vbConstant[NUM_GEOMETRY_SETS], None);
 };
-RES(CBUFFER(VBConstantBufferData), VBConstantBuffer, UPDATE_FREQ_NONE, b2, binding = 2);
 
-#define INDEXBUFFER_OFFSET(GEOMSET) ( VBConstantBuffer.vbConstant[GEOMSET].indexOffset )
+
+#define INDEXBUFFER_OFFSET(GEOMSET) ( gVBConstantBuffer.vbConstant[GEOMSET].indexOffset )
 
 /************************************************************************/
 // OIT

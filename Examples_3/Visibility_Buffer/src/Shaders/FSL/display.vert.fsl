@@ -31,6 +31,7 @@ STRUCT(PsIn)
 #endif
 };
 
+ROOT_SIGNATURE(DefaultRootSignature)
 PsIn VS_MAIN( SV_VertexID(uint) VertexID )
 {
     INIT_MAIN;

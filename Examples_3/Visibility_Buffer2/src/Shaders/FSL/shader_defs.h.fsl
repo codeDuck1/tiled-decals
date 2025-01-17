@@ -25,15 +25,6 @@
 #ifndef _SHADER_DEFS_H
 #define _SHADER_DEFS_H
 
-#ifdef NO_FSL_DEFINITIONS
-    #define STATIC static
-    #define STRUCT(NAME) struct NAME
-    #define DATA(TYPE, NAME, SEM) TYPE NAME
-    #define CBUFFER(NAME) struct NAME
-	#define RES(RESOURCE, NANE, FREQ, REGISTER, BINDING) 
-	#define float4x4 mat4
-#endif
-
 #define LIGHT_COUNT 128
 #define LIGHT_SIZE 150.0f
 
@@ -68,7 +59,17 @@ STRUCT(PerFrameConstantsData)
 	//========================================
 	DATA(float2, CameraPlane, None); //x : near, y : far
 	DATA(uint, outputMode, None);
-	DATA(uint, _pad0, None);
+	DATA(float, mGodRayScatterFactor, None); // Godray scatter factor
+	//========================================
+    DATA(float, mSCurveC1, None);
+    DATA(float, mSCurveC2, None);
+    DATA(float, mSCurveC3, None);
+    DATA(float, mSCurveEnabled, None);
+    // CurveInfo
+    DATA(float, mSCurveSlope, None);
+    DATA(float, mSCurveScale, None);
+    DATA(float, mSCurveLinearScale, None);
+    DATA(uint, mSCurveOutputMode, None);
 	//========================================
 	DATA(float2, twoOverRes, None);
 	DATA(float, esmControl, None);
@@ -82,7 +83,7 @@ STRUCT(PerFrameConstantsData)
 	DATA(uint, smallScaleRaster, None);
 	DATA(uint, visualizeBinOccupancy, None);
 };
-RES(CBUFFER(PerFrameConstantsData), PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0);
+
 
 STRUCT(LightData)
 {
@@ -91,4 +92,6 @@ STRUCT(LightData)
 };
 
 #include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/vb_shader_defs.h.fsl"
+
+
 #endif

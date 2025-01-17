@@ -34,16 +34,18 @@ bool IsParticleSetVisible(ParticleSet particleSet)
 	if (particleSet.Allocated < 1)
 		return false;
 
-	uint2 colorBufferSize = ParticleConstantBuffer.ScreenSize;
+	uint2 colorBufferSize = gParticleConstantBuffer.ScreenSize;
 
-	float4 setPosition = float4(particleSet.AttractorIndex != -1 ? ParticleConstantBuffer.SeekPosition.xyz : particleSet.Position.xyz, 1.0);
-	float4 clipSpacePos = mul(ParticleConstantBuffer.ViewProjTransform, setPosition);
+	float4 setPosition = float4(particleSet.AttractorIndex != -1 ? gParticleConstantBuffer.SeekPosition.xyz : particleSet.Position.xyz, 1.0);
+	float4 clipSpacePos = mul(gParticleConstantBuffer.ViewProjTransform, setPosition);
 	float3 ndcPos = clipSpacePos.xyz / clipSpacePos.w;
 
-	float fov = 2.0 * atan(1.0 / ParticleConstantBuffer.ProjTransform[1][1]);
-	float3 particleSetScale = UnpackParticleSetSize(particleSet.VisibilityVolume);
+
+	float fov = 2.0 * atan(1.0 / gParticleConstantBuffer.ProjTransform[1][1]);
+	float3 particleSetScale = UnpackParticleSetSize(particleSet.SpawnVolume);
+
 	float setRadius = 2.0 * max(particleSetScale.x, max(particleSetScale.y, particleSetScale.z)) * (1 / tan(fov * 0.5f)) / clipSpacePos.w;
-	float ratio = float(ParticleConstantBuffer.ScreenSize.x) / float(ParticleConstantBuffer.ScreenSize.y);
+	float ratio = float(gParticleConstantBuffer.ScreenSize.x) / float(gParticleConstantBuffer.ScreenSize.y);
 
 	setRadius *= ratio;
 
@@ -66,10 +68,10 @@ void SaveTransparencyEntry(uint2 screenSize, uint2 coords, float4 fragColor, flo
 	uint listIndex, bufferIndex;
 	bufferIndex = coords.y * screenSize.x + coords.x;
 
-	if (TransparencyListHeads[bufferIndex] >= MAX_TRANSPARENCY_LAYERS)
+	if (gTransparencyListHeadsRW[bufferIndex] >= MAX_TRANSPARENCY_LAYERS)
 		return;
 
-	AtomicAdd(TransparencyListHeads[bufferIndex], 1, listIndex);
+	AtomicAdd(gTransparencyListHeadsRW[bufferIndex], 1, listIndex);
 
 	if (listIndex >= MAX_TRANSPARENCY_LAYERS)
 		return;
@@ -79,7 +81,7 @@ void SaveTransparencyEntry(uint2 screenSize, uint2 coords, float4 fragColor, flo
 	node.Depth = fragDepth;
 	node.Color = packUnorm4x8(fragColor);
 
-	TransparencyList[bufferIndex*MAX_TRANSPARENCY_LAYERS + listIndex] = node;
+	gTransparencyListRW[bufferIndex*MAX_TRANSPARENCY_LAYERS + listIndex] = node;
 }
 
 /* 
@@ -113,8 +115,8 @@ void SaveParticle(ParticleSet particleSet, uint particleIdx, uint bitfield, floa
 	particleData.AnimationTime = animationTime;
 	particleData.Pad = 0;
 
-	ParticlesDataBuffer[particleIdx] = particleData;
-	BitfieldBuffer[particleIdx] = bitfield;
+	gParticlesDataBufferRW[particleIdx] = particleData;
+	gBitfieldBufferRW[particleIdx] = bitfield;
 }
 
 

@@ -24,6 +24,10 @@
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\zipTexture.frag.fsl" />
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\zipTexture.vert.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\src\12_ZipFileSystem\Shaders\FSL\srt.h" />
+    <ClInclude Include="..\src\12_ZipFileSystem\Shaders\FSL\structs.h" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{66C74525-1E43-483E-8DAE-A7C5836FDBDF}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

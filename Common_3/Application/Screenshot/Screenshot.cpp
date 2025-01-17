@@ -32,6 +32,10 @@
 #include "../Interfaces/IUI.h"
 #include "../Interfaces/IProfiler.h"
 
+#include "../../Graphics/FSL/fsl_srt.h"
+#include "../../Graphics/FSL/defaults.h"
+#include "./Shaders/FSL/copy.comp.srt.h"
+
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #define STBIW_MALLOC  tf_malloc
 #define STBIW_REALLOC tf_realloc
@@ -45,26 +49,18 @@ typedef struct ScreenshotCapturer
     Renderer*      pRenderer;
     Shader*        pCopyShader;
     Pipeline*      pCopyPipeline;
-    RootSignature* pCopyRootSignature;
     DescriptorSet* pCopyDescriptorSet;
     CmdPool*       pCmdPool;
     Cmd*           pCmd;
     Queue*         pQueue;
     Fence*         pFence;
     Buffer*        pScreenshotScratchBuffer;
+    Buffer*        pScreenShotUniformsBuffer;
     Sampler*       pSampler;
-    uint32_t       mCopyRootConstantIndex;
     size_t         mAppNameLen;
     bool           mScreenshotCaptureRequested;
     char           mScreenshotName[FS_MAX_PATH];
 } ScreenshotCapturer;
-
-typedef struct ScreenshotRootConstant
-{
-    uint32_t saveAsHDR;
-    uint32_t convertToSrgb;
-    uint32_t flipRedBlue;
-} ScreenshotRootConstant;
 
 static ScreenshotCapturer* pScreenshotCapturer = NULL;
 
@@ -166,6 +162,16 @@ void initScreenshotCapturer(Renderer* pRenderer, Queue* pGraphicsQueue, const ch
     pointSamplerDesc.mAddressW = ADDRESS_MODE_CLAMP_TO_EDGE;
     addSampler(pRenderer, &pointSamplerDesc, &pScreenshotCapturer->pSampler);
 
+    BufferLoadDesc bufferDesc = {};
+    bufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    bufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+    bufferDesc.mDesc.mSize = sizeof(ScreenShotParams);
+    bufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+    bufferDesc.mDesc.pName = "ScreenShot params uniforms";
+    bufferDesc.pData = NULL;
+    bufferDesc.ppBuffer = &pScreenshotCapturer->pScreenShotUniformsBuffer;
+    addResource(&bufferDesc, NULL);
+
     CmdPoolDesc cmdPoolDesc = {};
     cmdPoolDesc.pQueue = pGraphicsQueue;
     cmdPoolDesc.mTransient = true;
@@ -184,35 +190,24 @@ void initScreenshotCapturer(Renderer* pRenderer, Queue* pGraphicsQueue, const ch
     copyShaderDesc.mComp.pFileName = "copy.comp";
     addShader(pRenderer, &copyShaderDesc, &pScreenshotCapturer->pCopyShader);
 
-    const char*       pStaticSamplerName = "pointSampler";
-    RootSignatureDesc rootSignatureDesc = {};
-    rootSignatureDesc.mShaderCount = 1;
-    rootSignatureDesc.ppShaders = &pScreenshotCapturer->pCopyShader;
-    rootSignatureDesc.ppStaticSamplerNames = &pStaticSamplerName;
-    rootSignatureDesc.ppStaticSamplers = &pScreenshotCapturer->pSampler;
-    rootSignatureDesc.mStaticSamplerCount = 1;
-    addRootSignature(pRenderer, &rootSignatureDesc, &pScreenshotCapturer->pCopyRootSignature);
-    pScreenshotCapturer->mCopyRootConstantIndex = getDescriptorIndexFromName(pScreenshotCapturer->pCopyRootSignature, "copyRootConstant");
-
     // All work happen sequentially, we won't have two inflight captures. So one descriptor is enough.
-    DescriptorSetDesc descriptorSetDesc = {};
-    descriptorSetDesc.pRootSignature = pScreenshotCapturer->pCopyRootSignature;
-    descriptorSetDesc.mUpdateFrequency = DESCRIPTOR_UPDATE_FREQ_PER_FRAME;
+    DescriptorSetDesc descriptorSetDesc = SRT_SET_DESC(SrtCopyCompData, PerDraw, 1, 0);
+
     descriptorSetDesc.mMaxSets = 1;
     addDescriptorSet(pRenderer, &descriptorSetDesc, &pScreenshotCapturer->pCopyDescriptorSet);
 
     PipelineDesc pipelineDesc = {};
+    PIPELINE_LAYOUT_DESC(pipelineDesc, NULL, NULL, NULL, SRT_LAYOUT_DESC(SrtCopyCompData, PerDraw));
     pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
     pipelineDesc.mComputeDesc = {};
 
     ComputePipelineDesc* copyPipelineDesc = &pipelineDesc.mComputeDesc;
-    copyPipelineDesc->pRootSignature = pScreenshotCapturer->pCopyRootSignature;
     copyPipelineDesc->pShaderProgram = pScreenshotCapturer->pCopyShader;
     addPipeline(pRenderer, &pipelineDesc, &pScreenshotCapturer->pCopyPipeline);
 #else
-    (void)pRenderer;
-    (void)pGraphicsQueue;
-    (void)appName;
+    UNREF_PARAM(pRenderer);
+    UNREF_PARAM(pGraphicsQueue);
+    UNREF_PARAM(appName);
 #endif
 }
 
@@ -223,10 +218,10 @@ void exitScreenshotCapturer()
     Renderer* pRenderer = pScreenshotCapturer->pRenderer;
 
     // Clean up gpu resources
+    removeResource(pScreenshotCapturer->pScreenShotUniformsBuffer);
     removeSampler(pRenderer, pScreenshotCapturer->pSampler);
     removePipeline(pRenderer, pScreenshotCapturer->pCopyPipeline);
     removeDescriptorSet(pRenderer, pScreenshotCapturer->pCopyDescriptorSet);
-    removeRootSignature(pRenderer, pScreenshotCapturer->pCopyRootSignature);
     removeShader(pRenderer, pScreenshotCapturer->pCopyShader);
     if (pScreenshotCapturer->pScreenshotScratchBuffer)
     {
@@ -267,7 +262,7 @@ void requestScreenshotCapture(const char* name)
     pScreenshotCapturer->mScreenshotCaptureRequested = true;
     updateUIVisibility();
 #else
-    (void)name;
+    UNREF_PARAM(name);
 #endif
 }
 
@@ -332,12 +327,24 @@ void captureScreenshot(ScreenshotDesc* pDesc)
         cmdResourceBarrier(cmd, 1, &bufBarrier, 0, NULL, 0, NULL);
     }
 
-    DescriptorData copyParam[2] = {};
-    copyParam[0].pName = "inputTexture";
+    // update buffer which contains screenshot params
+    ScreenShotParams rootConstant = {};
+    rootConstant.convertToSrgb = convertToSrgb;
+    rootConstant.saveAsHDR = saveAsHDR;
+    rootConstant.flipRedBlue = pDesc->flipRedBlue;
+    BufferUpdateDesc uniformsUpdateDesc = { pScreenshotCapturer->pScreenShotUniformsBuffer };
+    beginUpdateResource(&uniformsUpdateDesc);
+    memcpy(uniformsUpdateDesc.pMappedData, &rootConstant, sizeof(ScreenShotParams));
+    endUpdateResource(&uniformsUpdateDesc);
+
+    DescriptorData copyParam[3] = {};
+    copyParam[0].mIndex = SRT_RES_IDX(SrtCopyCompData, PerDraw, gInputTexture);
     copyParam[0].ppTextures = &pRenderTarget->pTexture;
-    copyParam[1].pName = "outputBuffer";
+    copyParam[1].mIndex = SRT_RES_IDX(SrtCopyCompData, PerDraw, gOutputBuffer);
     copyParam[1].ppBuffers = &pScreenshotCapturer->pScreenshotScratchBuffer;
-    updateDescriptorSet(pRenderer, 0, pScreenshotCapturer->pCopyDescriptorSet, 2, copyParam);
+    copyParam[2].mIndex = SRT_RES_IDX(SrtCopyCompData, PerDraw, gScreenShotConstants);
+    copyParam[2].ppBuffers = &pScreenshotCapturer->pScreenShotUniformsBuffer;
+    updateDescriptorSet(pRenderer, 0, pScreenshotCapturer->pCopyDescriptorSet, 3, copyParam);
 
     // Perform copy
     cmdBindRenderTargets(cmd, NULL);
@@ -351,13 +358,8 @@ void captureScreenshot(ScreenshotDesc* pDesc)
     rtBarrier.mNewState = RESOURCE_STATE_SHADER_RESOURCE;
     cmdResourceBarrier(cmd, 1, &bufBarrier, 0, NULL, 1, &rtBarrier);
 
-    uint3                  threadGroupSize = pScreenshotCapturer->pCopyShader->mNumThreadsPerGroup;
-    ScreenshotRootConstant rootConstant = {};
-    rootConstant.convertToSrgb = convertToSrgb;
-    rootConstant.saveAsHDR = saveAsHDR;
-    rootConstant.flipRedBlue = pDesc->flipRedBlue;
+    uint3 threadGroupSize = pScreenshotCapturer->pCopyShader->mNumThreadsPerGroup;
     cmdBindPipeline(cmd, pScreenshotCapturer->pCopyPipeline);
-    cmdBindPushConstants(cmd, pScreenshotCapturer->pCopyRootSignature, pScreenshotCapturer->mCopyRootConstantIndex, &rootConstant);
     cmdBindDescriptorSet(cmd, 0, pScreenshotCapturer->pCopyDescriptorSet);
     cmdDispatch(cmd, (rtWidth + threadGroupSize.x - 1) / threadGroupSize.x, (rtHeight + threadGroupSize.y - 1) / threadGroupSize.y, 1);
 
@@ -385,6 +387,6 @@ void captureScreenshot(ScreenshotDesc* pDesc)
     pScreenshotCapturer->mScreenshotCaptureRequested = false;
     updateUIVisibility();
 #else
-    (void)pDesc;
+    UNREF_PARAM(pDesc);
 #endif
 }

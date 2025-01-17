@@ -1,3 +1,12 @@
+#include "../../../../../Common_3/Graphics/FSL/defaults.h"
+
+#rootsig default.rootsig
+#end
+
+#rootsig compute.rootsig
+#end
+
+
 #pragma FT_ATOMICS_64
 
 #comp triangle_filtering.comp

@@ -70,6 +70,14 @@
       <Project>{5e22ffea-7871-4e40-96b0-269809340c5f}</Project>
     </ProjectReference>
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\capsules.srt.h" />
+    <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\compute_specular_comp.srt.h" />
+    <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair.srt.h" />
+    <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\perframe_set.h" />
+    <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\persistent_set.h" />
+    <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\srt.h" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{611831C0-6301-4DB2-A61E-2596129C9239}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

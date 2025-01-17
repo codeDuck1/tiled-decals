@@ -2,34 +2,37 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\01_Transformations">
-      <UniqueIdentifier>{05b128ca-850f-4c63-8593-c37638db8512}</UniqueIdentifier>
+      <UniqueIdentifier>{ae6946a8-f99d-4ccb-8b7b-59c23820891d}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{d5a71915-f72b-4dd4-877e-20b2f9f7d992}</UniqueIdentifier>
+      <UniqueIdentifier>{c59732f8-9df8-46b3-a9c3-f2b3e1e67a01}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{482a0b83-f077-410a-9ca6-536559b0b606}</UniqueIdentifier>
+      <UniqueIdentifier>{449ba044-bcc8-408b-854f-55484c1cfccf}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{000af006-39cc-4d33-9f52-7e8145ce7183}</UniqueIdentifier>
+      <UniqueIdentifier>{71812c77-ec41-499d-9204-0ddea8ffffb3}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\01_Transformations\Shaders\FSL">
-      <UniqueIdentifier>{0eb061b8-890d-4ed2-b874-cb7579a3c7d9}</UniqueIdentifier>
+      <UniqueIdentifier>{42981e74-2582-4e61-99bb-f2159cc91a81}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\01_Transformations\Shaders">
-      <UniqueIdentifier>{19f0fc31-d825-4ff6-b618-11f7a890ff65}</UniqueIdentifier>
+      <UniqueIdentifier>{dcdf60f3-70d3-4da8-b632-c6da3024aba0}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{3368b10e-ec7c-4bf7-b77c-b565fa8b9246}</UniqueIdentifier>
+      <UniqueIdentifier>{7a277543-39ba-4c95-8314-f56f35ee78f4}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{ff31ab6b-b48d-4d28-966b-e2c3cf8794f3}</UniqueIdentifier>
+      <UniqueIdentifier>{dda1abcc-eac6-4c31-900a-e426ea40cb21}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\01_Transformations\01_Transformations.cpp">
       <Filter>Examples_3\Unit_Tests\src\01_Transformations</Filter>
     </ClCompile>
+    <ClInclude Include="..\src\01_Transformations\Shaders\FSL\srt.h">
+      <Filter>Examples_3\Unit_Tests\src\01_Transformations\Shaders\FSL</Filter>
+    </ClInclude>
     <FSLShader Include="..\src\01_Transformations\Shaders\FSL\basic.frag.fsl">
       <Filter>Examples_3\Unit_Tests\src\01_Transformations\Shaders\FSL</Filter>
     </FSLShader>
