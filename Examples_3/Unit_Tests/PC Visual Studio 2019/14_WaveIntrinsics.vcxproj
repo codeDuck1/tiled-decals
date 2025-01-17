@@ -32,6 +32,10 @@
     <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WavePrefixSum.lua" />
     <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveReadLaneFirst.lua" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\src\14_WaveIntrinsics\Shaders\FSL\srt.h" />
+    <ClInclude Include="..\src\14_WaveIntrinsics\Shaders\FSL\structs.h" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{A0DFEBA1-D274-4421-AE87-ABB303CD2516}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

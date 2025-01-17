@@ -17,6 +17,7 @@
   <ItemGroup>
     <ClInclude Include="..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h" />
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
+    <ClInclude Include="..\src\16_Raytracing\Shaders\FSL\srt.h" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\DenoiserInputsPass.frag.fsl" />

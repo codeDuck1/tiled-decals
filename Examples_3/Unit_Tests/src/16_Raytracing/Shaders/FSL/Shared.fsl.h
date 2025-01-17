@@ -29,6 +29,8 @@
 #define packed_float3 float3
 #endif
 
+#define TOTAL_IMGS 256
+
 struct ShadersConfigBlock
 {
 	float4x4 mCameraToWorld;

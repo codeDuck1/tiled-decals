@@ -47,6 +47,10 @@
 // Math
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 
+// fsl
+#include "../../../../Common_3/Graphics/FSL/defaults.h"
+#include "./Shaders/FSL/srt.h"
+
 // Code Reload
 #include "IGamePlugin.h"
 #if FORGE_CODE_HOT_RELOAD
@@ -162,10 +166,8 @@ Buffer*   pSpriteIndexBuffer = NULL;
 Buffer*   pSpriteVertexBuffer = NULL;
 Pipeline* pSpritePipeline = NULL;
 
-RootSignature* pRootSignature = NULL;
 DescriptorSet* pDescriptorSetTexture = NULL;
 DescriptorSet* pDescriptorSetUniforms = NULL;
-Sampler*       pLinearClampSampler = NULL;
 
 Texture* pSpriteTexture = NULL;
 
@@ -440,6 +442,10 @@ public:
 
         initResourceLoaderInterface(pRenderer);
 
+        RootSignatureDesc rootDesc = {};
+        INIT_RS_DESC(rootDesc, "default.rootsig", "compute.rootsig");
+        initRootSignature(pRenderer, &rootDesc);
+
         // Load fonts
         FontDesc font = {};
         font.pFontPath = "TitilliumText/TitilliumText-Bold.otf";
@@ -461,14 +467,6 @@ public:
         initProfiler(&profiler);
 
         gGpuProfileToken = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
-
-        SamplerDesc samplerDesc = { FILTER_LINEAR,
-                                    FILTER_LINEAR,
-                                    MIPMAP_MODE_LINEAR,
-                                    ADDRESS_MODE_CLAMP_TO_EDGE,
-                                    ADDRESS_MODE_CLAMP_TO_EDGE,
-                                    ADDRESS_MODE_CLAMP_TO_EDGE };
-        addSampler(pRenderer, &samplerDesc, &pLinearClampSampler);
 
         gSpriteData = (SpriteData*)tf_malloc(MaxSpriteCount * sizeof(SpriteData));
 
@@ -656,15 +654,13 @@ public:
         removeResource(pSpriteVertexBuffer);
         removeResource(pSpriteIndexBuffer);
 
-        removeSampler(pRenderer, pLinearClampSampler);
-
         exitSemaphore(pRenderer, pImageAcquiredSemaphore);
         exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
         tf_free(gSpriteData);
 
         gSpriteData = NULL;
-
+        exitRootSignature(pRenderer);
         exitResourceLoaderInterface(pRenderer);
         exitQueue(pRenderer, pGraphicsQueue);
         exitRenderer(pRenderer);
@@ -677,7 +673,6 @@ public:
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
         {
             addShaders();
-            addRootSignatures();
             addDescriptorSets();
         }
 
@@ -843,7 +838,6 @@ public:
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
         {
             removeDescriptorSets();
-            removeRootSignatures();
             removeShaders();
         }
     }
@@ -1035,9 +1029,9 @@ public:
 
     void addDescriptorSets()
     {
-        DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_NONE, 1 };
+        DescriptorSetDesc setDesc = SRT_SET_DESC(SrtData, Persistent, 1, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTexture);
-        setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_FRAME, gDataBufferCount };
+        setDesc = SRT_SET_DESC(SrtData, PerFrame, gDataBufferCount, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUniforms);
     }
 
@@ -1046,18 +1040,6 @@ public:
         removeDescriptorSet(pRenderer, pDescriptorSetTexture);
         removeDescriptorSet(pRenderer, pDescriptorSetUniforms);
     }
-
-    void addRootSignatures()
-    {
-        const char*       pStaticSamplers[] = { "uSampler0" };
-        RootSignatureDesc rootDesc = { &pSpriteShader, 1 };
-        rootDesc.mStaticSamplerCount = 1;
-        rootDesc.ppStaticSamplerNames = pStaticSamplers;
-        rootDesc.ppStaticSamplers = &pLinearClampSampler;
-        addRootSignature(pRenderer, &rootDesc, &pRootSignature);
-    }
-
-    void removeRootSignatures() { removeRootSignature(pRenderer, pRootSignature); }
 
     void addShaders()
     {
@@ -1100,6 +1082,7 @@ public:
 
         // VertexLayout for sprite drawing.
         PipelineDesc desc = {};
+        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(SrtData, Persistent), SRT_LAYOUT_DESC(SrtData, PerFrame), NULL, NULL);
         desc.mType = PIPELINE_TYPE_GRAPHICS;
         GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
         pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
@@ -1109,7 +1092,6 @@ public:
         pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
         pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
         pipelineSettings.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
-        pipelineSettings.pRootSignature = pRootSignature;
         pipelineSettings.pShaderProgram = pSpriteShader;
         pipelineSettings.pRasterizerState = &rasterizerStateDesc;
         pipelineSettings.pBlendState = &blendStateDesc;
@@ -1122,12 +1104,12 @@ public:
     void prepareDescriptorSets()
     {
         DescriptorData params[1] = {};
-        params[0].pName = "uTexture0";
+        params[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gTexture);
         params[0].ppTextures = &pSpriteTexture;
         updateDescriptorSet(pRenderer, 0, pDescriptorSetTexture, 1, params);
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            params[0].pName = "instanceBuffer";
+            params[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gInstanceBuffer);
             params[0].ppBuffers = &pSpriteVertexBuffers[i];
             updateDescriptorSet(pRenderer, i, pDescriptorSetUniforms, 1, params);
         }

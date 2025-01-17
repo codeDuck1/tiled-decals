@@ -16,12 +16,21 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h" />
+    <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\copydepth.srt.h" />
+    <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\DepthDownsample.srt.h" />
+    <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\PPR.srt.h" />
+    <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\triangle_filtering.srt.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\computeSpecularMap.srt.h" />
+    <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\generateMips.srt.h" />
+    <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\perframe_set.h" />
+    <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\persistent_set.h" />
+    <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\srt.h" />
+    <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR.srt.h" />
     <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_Common.h.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\batchCompaction.comp.fsl" />
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\BRDFIntegration.comp.fsl" />
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\clearVisibilityBuffers.comp.fsl" />
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\computeIrradianceMap.comp.fsl" />

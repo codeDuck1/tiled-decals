@@ -2,31 +2,31 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\21_Animations">
-      <UniqueIdentifier>{4da2e22c-8055-40bb-a56d-2b67f36e23f1}</UniqueIdentifier>
+      <UniqueIdentifier>{b0968cc5-6706-45ba-bcd8-288a2119fa2a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{42fd7f1a-50fd-423e-9f2c-ef9cf435a766}</UniqueIdentifier>
+      <UniqueIdentifier>{45efec9a-3c22-4c34-a68c-08fb11a33ff2}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{e8ebbe74-cf73-4ba7-b875-67c6e1ba00f5}</UniqueIdentifier>
+      <UniqueIdentifier>{c67bfa31-7bcb-4b7a-a4a1-95cfcbf877ab}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{061bdc0d-944e-42e4-b931-c201e6e93c81}</UniqueIdentifier>
+      <UniqueIdentifier>{23b1df15-39c0-4095-a853-69f487b44756}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL">
-      <UniqueIdentifier>{d852a59a-ce3e-4940-8be3-70ecdd474a7e}</UniqueIdentifier>
+      <UniqueIdentifier>{dff03d34-04e6-464e-8755-e8c903276157}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\21_Animations\Shaders">
-      <UniqueIdentifier>{38b31ac9-dcf0-4056-b13b-aecabafe8219}</UniqueIdentifier>
+      <UniqueIdentifier>{390fd761-f856-4261-b9d3-de381a6f1734}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\21_Animations">
-      <UniqueIdentifier>{59e16d34-b17b-48d1-95db-5455eabfc954}</UniqueIdentifier>
+      <UniqueIdentifier>{d33745dd-c6c2-462b-9d13-032a98fca4d8}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{f820b9ed-807c-43d9-9181-a41e473dd1a0}</UniqueIdentifier>
+      <UniqueIdentifier>{d99de50a-5f65-41ba-b44b-4cf6eaec83f0}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{d9fd81f5-539b-4d14-b7db-d414f7f9bc3b}</UniqueIdentifier>
+      <UniqueIdentifier>{35cb4a50-280c-4575-bddd-60a357444145}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

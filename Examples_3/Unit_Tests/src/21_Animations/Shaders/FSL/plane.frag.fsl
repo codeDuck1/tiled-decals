@@ -30,6 +30,7 @@ STRUCT(VSOutput)
     DATA(float2, TexCoord, TEXCOORD);
 };
 
+ROOT_SIGNATURE(DefaultRootSignature)
 float4 PS_MAIN(VSOutput In)
 {
     INIT_MAIN;

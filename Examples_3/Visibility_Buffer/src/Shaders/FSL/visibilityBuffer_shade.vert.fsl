@@ -33,6 +33,7 @@ STRUCT(VSOutput)
 };
 
 // Vertex shader
+ROOT_SIGNATURE(DefaultRootSignature)
 VSOutput VS_MAIN( SV_VertexID(uint) vertexId )
 {
 	// Produce a fullscreen triangle using the current vertexId

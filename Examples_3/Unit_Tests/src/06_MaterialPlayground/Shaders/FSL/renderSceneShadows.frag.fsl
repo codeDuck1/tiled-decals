@@ -25,7 +25,7 @@
 // [earlydepthstencil]
 // void main()
 // {}
-
+ROOT_SIGNATURE(DefaultRootSignature)
 void PS_MAIN()
 {
     INIT_MAIN;

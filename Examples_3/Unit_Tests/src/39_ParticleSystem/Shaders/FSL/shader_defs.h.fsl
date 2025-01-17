@@ -104,9 +104,12 @@ STRUCT(PerFrameConstantsData)
 	//========================================
 	DATA(float2, twoOverRes, None);
 	DATA(float, esmControl, None);
+	DATA(float, _pad1, None);
 	//========================================
+	DATA(uint2, downSampleSize, None); 
+	DATA(uint2, finalPresentSize, None); 
 };
-RES(CBUFFER(PerFrameConstantsData), PerFrameConstants, UPDATE_FREQ_PER_FRAME, b0, binding = 0);
+
 
 STRUCT(LightData)
 {
@@ -114,5 +117,26 @@ STRUCT(LightData)
 	DATA(float4, color, None);
 };
 
+STRUCT(ShadowRootConstantsData)
+{
+	DATA(uint, CubeIndex, None);
+	DATA(uint, ParticleIndex, None);
+};
+
+STRUCT(downsampleRootConstantsData) 
+{ 
+	DATA(uint2, size, None); 
+};
+
+STRUCT(ShadowFilteringConstants)
+{
+	DATA(uint2, ShadowmapSize, None);
+	DATA(uint, Horizontal, None);
+	DATA(uint, Pad, None);
+};
+
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shader_defs.h.fsl"
+
+
+
 #endif

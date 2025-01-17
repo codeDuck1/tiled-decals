@@ -23,9 +23,12 @@
 */
 
 #include "shader_defs.h.fsl"
-
+#include "vb_resources.h.fsl"
+#include "triangle_filtering.srt.h"
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/triangle_filtering.h.fsl"
+
 #include "triangle_filtering_impl.h.fsl"
+
 
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/clear_buffers.h.fsl"
 
@@ -60,7 +63,7 @@ void Entry_Node(DispatchNodeInputRecord<EntryRecord> inputData,
 	filterRecord[0].mNumDispatchGroups = numDispatchGroups;
 	filterRecord.OutputComplete();
 }
-
+ROOT_SIGNATURE(ComputeRootSignature)
 [Shader("node")]
 [NodeLaunch("broadcasting")]
 [NodeMaxDispatchGrid(511,1,1)]

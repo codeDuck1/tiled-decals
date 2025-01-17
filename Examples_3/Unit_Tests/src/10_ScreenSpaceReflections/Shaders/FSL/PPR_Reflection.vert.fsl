@@ -22,6 +22,9 @@
  * under the License.
 */
 
+#include "vb_resources.h.fsl"
+#include "PPR.srt.h"
+
 STRUCT(VSInput)
 {
     DATA(float3, Position, POSITION);
@@ -34,6 +37,7 @@ STRUCT(VSOutput)
 	DATA(float2, uv, TEXCOORD0);
 };
 
+ROOT_SIGNATURE(DefaultRootSignature)
 VSOutput VS_MAIN( VSInput In )
 {
 	INIT_MAIN;

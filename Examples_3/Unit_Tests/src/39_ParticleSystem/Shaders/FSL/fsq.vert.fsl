@@ -28,6 +28,7 @@ STRUCT(PsIn)
 	DATA(float2, screenPos, TEXCOORD0);
 };
 
+ROOT_SIGNATURE(DefaultRootSignature)
 PsIn VS_MAIN( SV_VertexID(uint) vertexId )
 {
 	INIT_MAIN;

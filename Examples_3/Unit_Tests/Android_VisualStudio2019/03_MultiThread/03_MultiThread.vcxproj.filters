@@ -2,31 +2,31 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\03_MultiThread">
-      <UniqueIdentifier>{b12c6301-9958-49db-89b0-e643a75c01b9}</UniqueIdentifier>
+      <UniqueIdentifier>{f635186d-3258-4dbc-9b5c-cf039ad125a3}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{693c9552-96e1-46b5-9ec8-b1298dbd79b6}</UniqueIdentifier>
+      <UniqueIdentifier>{7a2abc99-e0a1-4641-91c2-9f03820e5ff6}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{4737157a-42e1-46e8-9e2c-1fbf0e55a83f}</UniqueIdentifier>
+      <UniqueIdentifier>{9f51b812-31b8-4789-a59e-43691440649e}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{133395d7-16c4-41b4-8d72-539e283afd6b}</UniqueIdentifier>
+      <UniqueIdentifier>{dc277499-9d6e-43f1-a04f-08dd7fb3a4e0}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL">
-      <UniqueIdentifier>{7534b34d-b06d-4d9b-851c-a1227d59c94f}</UniqueIdentifier>
+      <UniqueIdentifier>{09cf6cc1-191c-4b1b-8b98-e93303619f0a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\03_MultiThread\Shaders">
-      <UniqueIdentifier>{a51d6b22-0c9a-4ea0-9b1e-bffbfab4f994}</UniqueIdentifier>
+      <UniqueIdentifier>{dc5fc4b9-9605-4a66-a4db-45fd529dbdac}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\03_MultiThread">
-      <UniqueIdentifier>{9713056b-e103-4413-9ade-8883543ada25}</UniqueIdentifier>
+      <UniqueIdentifier>{89b75cac-2909-459a-a468-cc4eb081dc40}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{d2ed3e12-b910-404c-a04a-a8b32e7e4604}</UniqueIdentifier>
+      <UniqueIdentifier>{e2744a69-2572-4160-8f2c-e9403b4505b0}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{0d08b35e-d2b8-4ba7-8f13-8186869a85dc}</UniqueIdentifier>
+      <UniqueIdentifier>{692f408c-400c-4b08-a633-c686742c9934}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -34,6 +34,9 @@
       <Filter>Examples_3\Unit_Tests\src\03_MultiThread</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\03_MultiThread\Shaders\FSL\resources.h.fsl">
+      <Filter>Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\03_MultiThread\Shaders\FSL\srt.h">
       <Filter>Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL</Filter>
     </ClInclude>
     <FSLShader Include="..\..\src\03_MultiThread\Shaders\FSL\Graph.frag.fsl">

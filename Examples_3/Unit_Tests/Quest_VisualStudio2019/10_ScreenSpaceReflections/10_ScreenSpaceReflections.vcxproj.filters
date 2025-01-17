@@ -2,37 +2,37 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\10_ScreenSpaceReflections">
-      <UniqueIdentifier>{1583fee7-addb-48b0-9261-0ab10ed059c7}</UniqueIdentifier>
+      <UniqueIdentifier>{e71edf7d-d6c9-409d-b6ca-a2901e4e8f0d}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{b2c28b21-8fcf-4138-9e47-ca92c408017e}</UniqueIdentifier>
+      <UniqueIdentifier>{9a8d8de3-7612-4294-be3e-ba9f30f07b6a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{f0467dd8-73d6-4632-b600-100810b8b776}</UniqueIdentifier>
+      <UniqueIdentifier>{b5b53c9d-2f70-4d3a-864c-49243a581841}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{59aa4dae-a6d5-41f5-9c20-e9074ff5e81a}</UniqueIdentifier>
+      <UniqueIdentifier>{49fe112f-083b-4fea-b4bf-c03dd1f2b8f6}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Visibility_Buffer\src">
-      <UniqueIdentifier>{2314e4b9-ed47-49c5-884d-f7d2c02b87f7}</UniqueIdentifier>
+      <UniqueIdentifier>{48530407-5f22-444f-9550-818ec46e4d5a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Visibility_Buffer">
-      <UniqueIdentifier>{b10eeb74-3de0-48f4-ab0d-ee1abbeff1f7}</UniqueIdentifier>
+      <UniqueIdentifier>{0df3ed78-a88e-424a-b745-fed061163f41}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL">
-      <UniqueIdentifier>{d6f0ca6f-2916-4687-b856-9dbfa0904bfb}</UniqueIdentifier>
+      <UniqueIdentifier>{1078b5f5-a2bd-4b8a-92dc-1417174d3f24}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders">
-      <UniqueIdentifier>{f24dff3a-d07b-4215-b962-6b88b3ac4d85}</UniqueIdentifier>
+      <UniqueIdentifier>{82eecb1a-c424-44e9-a713-32bb72cb6fa0}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\10_ScreenSpaceReflections">
-      <UniqueIdentifier>{b05e4707-2268-4aae-842c-25a4043d05ed}</UniqueIdentifier>
+      <UniqueIdentifier>{311b33ff-d9a9-4eab-85d7-1ef88043ad2a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{b6fd912f-28f5-4381-9033-49840791a9fc}</UniqueIdentifier>
+      <UniqueIdentifier>{6aa05718-a0bc-4fef-a63e-104e8939e4d7}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{3f6af4ee-47f9-4368-a0c2-eeeed7ffd5f7}</UniqueIdentifier>
+      <UniqueIdentifier>{b2143c54-a42a-47c5-8fa6-8417758c3e79}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -48,9 +48,6 @@
     <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_Common.h.fsl">
       <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
     </ClInclude>
-    <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\batchCompaction.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
-    </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\BRDFIntegration.comp.fsl">
       <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
     </FSLShader>

@@ -33,6 +33,39 @@
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h">
       <Filter>Visibility_Buffer\src</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\batch_compaction.comp.srt.h">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\cluster_lights.srt.h">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\display.srt.h">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\godray_blur.comp.srt.h">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\perframe_set.h">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\persistent_set.h">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\pre_skin_vertexes.comp.srt.h">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\resolveVRS.srt.h">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\srt.h">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\triangle_filtering.srt.h">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\visibilityBuffer_pass_transparent.srt.h">
+      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
+    </ClInclude>
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\batch_compaction.comp.fsl">
       <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
     </FSLShader>
@@ -64,9 +97,6 @@
       <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\gpu_pipeline.graph.fsl">
-      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\light_cull_resources.h.fsl">
       <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\oitClear.frag.fsl">
@@ -103,12 +133,6 @@
       <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\shadow_pass_transparent.vert.fsl">
-      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\skybox.frag.fsl">
-      <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\skybox.vert.fsl">
       <Filter>Unit_Tests\src\15a_VisibilityBufferOIT\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\skybox_tri.frag.fsl">

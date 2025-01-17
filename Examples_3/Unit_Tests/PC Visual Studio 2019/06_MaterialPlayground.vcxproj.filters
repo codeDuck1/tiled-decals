@@ -2,40 +2,58 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\06_MaterialPlayground">
-      <UniqueIdentifier>{7b3bfa98-5f17-483f-8f74-dafbd48ec25f}</UniqueIdentifier>
+      <UniqueIdentifier>{4babafb8-ed5d-4495-823b-367f24c3b9e1}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{92cdfbf5-2c35-4756-9d2e-a2a31dcb0372}</UniqueIdentifier>
+      <UniqueIdentifier>{850a7b9b-b848-4596-a9da-f800745495ea}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{d99aa16b-2815-44e9-93fa-8c38a33fc1e0}</UniqueIdentifier>
+      <UniqueIdentifier>{5bba6959-6a33-4067-b1ba-355ff52f93d5}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{9fe79d41-53e3-4b5c-a937-4308c2c12fd7}</UniqueIdentifier>
+      <UniqueIdentifier>{ce142466-197c-4110-bf77-01f04b492a4d}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL">
-      <UniqueIdentifier>{e0075c8f-5474-430f-a8cb-af97e1918762}</UniqueIdentifier>
+      <UniqueIdentifier>{db8df5ce-16a3-4020-bddd-984e314a9506}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders">
-      <UniqueIdentifier>{adbbc376-4457-4049-8c2f-026d33d279ba}</UniqueIdentifier>
+      <UniqueIdentifier>{8b28eb6d-bbda-4100-8aad-59f27a3f8e8b}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\06_MaterialPlayground">
-      <UniqueIdentifier>{f6453807-007b-4bbc-9c81-44b82efb2e64}</UniqueIdentifier>
+      <UniqueIdentifier>{ae7fd407-7494-4f5d-b4f9-f72c9e04db9a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{ab5bed57-9ab1-40bd-b6ab-2fc48e8e9c9e}</UniqueIdentifier>
+      <UniqueIdentifier>{64a4176d-dc25-40bc-b476-67eb4c5d1c3d}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{c7d3be2a-1d54-4fbe-8b3f-66b3d1f19b60}</UniqueIdentifier>
+      <UniqueIdentifier>{bdc9532a-73ce-4661-9bb6-a575fe94bcd2}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\06_MaterialPlayground\Materials">
-      <UniqueIdentifier>{bbee1851-5ca3-4d50-b2b9-c2c14f2a149c}</UniqueIdentifier>
+      <UniqueIdentifier>{8408629b-50e7-43f0-a0f4-0fb99c3a60c6}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\06_MaterialPlayground\06_MaterialPlayground.cpp">
       <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground</Filter>
     </ClCompile>
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\persistent_set.h">
+      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\perframe_set.h">
+      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\capsules.srt.h">
+      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\compute_specular_comp.srt.h">
+      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\srt.h">
+      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\hair.srt.h">
+      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+    </ClInclude>
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\hair_length_constraints.comp.fsl">
       <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
     </FSLShader>
@@ -109,6 +127,12 @@
       <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\renderSceneShadows.vert.fsl">
+      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\resources.comp.h.fsl">
+      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\resources.h.fsl">
       <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\shaders.list">

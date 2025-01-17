@@ -28,7 +28,7 @@ STRUCT(VSOutput)
     DATA(float4, position,    SV_POSITION);
     DATA(float4, uv,          TEXCOORD0);
 };
-
+ROOT_SIGNATURE(DefaultRootSignature)
 VSOutput VS_MAIN( SV_VertexID(uint) VertexID )
 {
     INIT_MAIN;

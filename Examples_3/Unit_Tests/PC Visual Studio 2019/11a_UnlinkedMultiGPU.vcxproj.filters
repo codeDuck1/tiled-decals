@@ -2,37 +2,40 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU">
-      <UniqueIdentifier>{fc9e0849-9211-4952-a458-94cc00776e3e}</UniqueIdentifier>
+      <UniqueIdentifier>{5fcaacf7-5cdb-4fdb-918c-25be30115e4d}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{7207cddd-87b4-4e4e-ae4c-65fbf19a5973}</UniqueIdentifier>
+      <UniqueIdentifier>{30c1289d-ee8b-4420-92df-40b465b3ca3d}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{5172058d-72fe-4c99-9018-5e85fc42a7f0}</UniqueIdentifier>
+      <UniqueIdentifier>{aec85572-0387-4da9-bc69-deb78d3314cf}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{6ea55e28-ceb2-4ca1-8e8c-b658fce4e435}</UniqueIdentifier>
+      <UniqueIdentifier>{92034fe4-586f-412c-aa93-4cd898f3b9eb}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL">
-      <UniqueIdentifier>{6b87d287-faeb-4ef3-b90e-9f7fd83ee64c}</UniqueIdentifier>
+      <UniqueIdentifier>{6dfe435e-a9b6-471d-a188-baed7718cbe2}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders">
-      <UniqueIdentifier>{71ac5a12-2c60-4502-983a-60b6d5469ccb}</UniqueIdentifier>
+      <UniqueIdentifier>{09697c92-9c50-48e5-a17d-0f2abc718e5c}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\11a_UnlinkedMultiGPU">
-      <UniqueIdentifier>{6813426e-b226-4244-91d5-2787191cacbd}</UniqueIdentifier>
+      <UniqueIdentifier>{c188d1d9-ebe0-438b-bf78-0b32ed5d69d4}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{34259053-6ad2-41e3-86bc-1573e8b7df86}</UniqueIdentifier>
+      <UniqueIdentifier>{4b212597-69a6-4b78-863d-f308b5e1b6af}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{cda6ea72-8619-42cf-9690-d7bb207510ef}</UniqueIdentifier>
+      <UniqueIdentifier>{61d62a5c-f860-47ee-9187-05e9afd02c8c}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\11a_UnlinkedMultiGPU\11a_UnlinkedMultiGPU.cpp">
       <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU</Filter>
     </ClCompile>
+    <ClInclude Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\srt.h">
+      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
+    </ClInclude>
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\basic.frag.fsl">
       <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
     </FSLShader>
@@ -43,6 +46,9 @@
       <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\copyQuad.vert.fsl">
+      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\resources.h.fsl">
       <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\shaders.list">

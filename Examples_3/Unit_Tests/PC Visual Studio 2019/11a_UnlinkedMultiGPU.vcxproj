@@ -18,12 +18,16 @@
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\basic.vert.fsl" />
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\copyQuad.frag.fsl" />
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\copyQuad.vert.fsl" />
+    <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\resources.h.fsl" />
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\shaders.list" />
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\skybox.frag.fsl" />
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\skybox.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\Art\Scripts\11a_UnlinkedMultiGPU\Test0.lua" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\srt.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{765fe836-821c-4ae9-8465-3640dd8fb33f}</ProjectGuid>

@@ -2,37 +2,43 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\14_WaveIntrinsics">
-      <UniqueIdentifier>{60c2dce6-22ac-4454-9e0a-e4d44954df8c}</UniqueIdentifier>
+      <UniqueIdentifier>{8015bf90-5be3-4df9-8abf-a00d208d6b61}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{0ac0b63b-8f5d-42cd-9aa0-f567f824522c}</UniqueIdentifier>
+      <UniqueIdentifier>{5594b9a0-dc6c-4fc7-a27d-42a7efa6b00f}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{dac279a7-1621-4d89-8bcf-7790fe789094}</UniqueIdentifier>
+      <UniqueIdentifier>{058dcac9-3a6f-4bed-9864-35c8d19b2f5e}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{913c2984-6e56-4e49-9e79-bf42095143da}</UniqueIdentifier>
+      <UniqueIdentifier>{b2ca29f4-c4e9-4562-8814-a2e886a20ae2}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders\FSL">
-      <UniqueIdentifier>{d60f2556-72ec-46c6-88cf-092e44872ccb}</UniqueIdentifier>
+      <UniqueIdentifier>{d4ab0af7-71fd-4bc2-9c4d-b4217f16a3d1}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders">
-      <UniqueIdentifier>{6b70a360-28bd-4c30-a3f0-4f36e5716310}</UniqueIdentifier>
+      <UniqueIdentifier>{f27092a2-ab52-40cf-ad98-92fb92517524}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\14_WaveIntrinsics">
-      <UniqueIdentifier>{5b9ed896-ce49-4fc5-b252-3ee1d58d5577}</UniqueIdentifier>
+      <UniqueIdentifier>{069b5db4-ed0a-42f5-a3ba-7e3b940cd51f}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{3f57765a-95a5-4999-b0f8-047ffc327c32}</UniqueIdentifier>
+      <UniqueIdentifier>{7f50df91-9028-4546-9d36-54f523010469}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{3bd693cb-042b-478f-95c0-336231a8ad2e}</UniqueIdentifier>
+      <UniqueIdentifier>{551e619d-20f1-4a72-93b7-3e754024deea}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\14_WaveIntrinsics\14_WaveIntrinsics.cpp">
       <Filter>Examples_3\Unit_Tests\src\14_WaveIntrinsics</Filter>
     </ClCompile>
+    <ClInclude Include="..\src\14_WaveIntrinsics\Shaders\FSL\srt.h">
+      <Filter>Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\14_WaveIntrinsics\Shaders\FSL\structs.h">
+      <Filter>Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders\FSL</Filter>
+    </ClInclude>
     <FSLShader Include="..\src\14_WaveIntrinsics\Shaders\FSL\magnify.frag.fsl">
       <Filter>Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders\FSL</Filter>
     </FSLShader>

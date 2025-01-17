@@ -52,11 +52,21 @@
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\renderSceneBRDF_resources.h.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\renderSceneShadows.frag.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\renderSceneShadows.vert.fsl" />
+    <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\resources.comp.h.fsl" />
+    <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\resources.h.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\shaders.list" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\showCapsules.frag.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\showCapsules.vert.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\skybox.frag.fsl" />
     <FSLShader Include="..\src\06_MaterialPlayground\Shaders\FSL\skybox.vert.fsl" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\persistent_set.h" />
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\perframe_set.h" />
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\capsules.srt.h" />
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\compute_specular_comp.srt.h" />
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\srt.h" />
+    <ClInclude Include="..\src\06_MaterialPlayground\Shaders\FSL\hair.srt.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{611831C0-6301-4DB2-A61E-2596129C9239}</ProjectGuid>

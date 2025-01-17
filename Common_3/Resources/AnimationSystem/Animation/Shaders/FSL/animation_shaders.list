@@ -1,3 +1,6 @@
+#include "../../../../../Graphics/FSL/defaults.h"
+
+
 #frag joint.frag
 #include "joint.frag.fsl"
 #end

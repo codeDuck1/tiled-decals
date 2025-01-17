@@ -33,7 +33,7 @@ STRUCT(VSInput)
 	DATA(float3, position, POSITION);
 	DATA(float2, uv, TEXCOORD);
 };
-
+ROOT_SIGNATURE(DefaultRootSignature)
 PSInput VS_MAIN( VSInput In )
 {
 	INIT_MAIN;

@@ -31,7 +31,7 @@ STRUCT(VSOutput)
 #endif
 };
 
-
+ROOT_SIGNATURE(DefaultRootSignature)
 // VSOutput main(uint VertexID : SV_VertexID)
 VSOutput VS_MAIN( SV_VertexID(uint) VertexID )
 {

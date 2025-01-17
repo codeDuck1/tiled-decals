@@ -65,6 +65,11 @@
 // Memory
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
+// fsl
+#include "../../../../Common_3/Graphics/FSL/defaults.h"
+#include "./Shaders/FSL/srt.h"
+#include "../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/animation_srt.h"
+
 //--------------------------------------------------------------------------------------------
 // RENDERING PIPELINE DATA
 //--------------------------------------------------------------------------------------------
@@ -102,7 +107,6 @@ int       gNumberOfCubes;
 Shader*        pPlaneDrawShader = NULL;
 Buffer*        pPlaneVertexBuffer = NULL;
 Pipeline*      pPlaneDrawPipeline = NULL;
-RootSignature* pRootSignature = NULL;
 DescriptorSet* pDescriptorSet = NULL;
 DescriptorSet* pTargetDescriptorSet = NULL;
 
@@ -2279,6 +2283,10 @@ public:
         //
         initResourceLoaderInterface(pRenderer);
 
+        RootSignatureDesc rootDesc = {};
+        INIT_RS_DESC(rootDesc, "default.rootsig", "compute.rootsig");
+        initRootSignature(pRenderer, &rootDesc);
+
         // Load fonts
         FontDesc font = {};
         font.pFontPath = "TitilliumText/TitilliumText-Bold.otf";
@@ -2525,7 +2533,7 @@ public:
         // Animation data
         gOzzLogoSkeletonBatcher.Exit();
         gSkeletonBatcher.Exit();
-
+        exitRootSignature(pRenderer);
         exitResourceLoaderInterface(pRenderer);
         exitQueue(pRenderer, pGraphicsQueue);
         exitRenderer(pRenderer);
@@ -2587,7 +2595,6 @@ public:
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
         {
             addShaders();
-            addRootSignatures();
             addDescriptorSets();
         }
 
@@ -2648,7 +2655,6 @@ public:
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
         {
             removeDescriptorSets();
-            removeRootSignatures();
             removeShaders();
         }
     }
@@ -3108,10 +3114,11 @@ public:
     void addDescriptorSets()
     {
         // 1->Plane , 2->Cuboid, 3->IK Target
-        DescriptorSetDesc setDesc = { pRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount * 2 };
+
+        DescriptorSetDesc setDesc = SRT_SET_DESC(SrtData, PerDraw, gDataBufferCount * 2, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSet);
 
-        DescriptorSetDesc targetDesc = { gSkeletonBatcher.mRootSignature, DESCRIPTOR_UPDATE_FREQ_PER_DRAW, gDataBufferCount };
+        DescriptorSetDesc targetDesc = SRT_SET_DESC(SrtAnimationData, PerDraw, gDataBufferCount, 0);
         addDescriptorSet(pRenderer, &targetDesc, &pTargetDescriptorSet);
     }
 
@@ -3120,17 +3127,6 @@ public:
         removeDescriptorSet(pRenderer, pTargetDescriptorSet);
         removeDescriptorSet(pRenderer, pDescriptorSet);
     }
-
-    void addRootSignatures()
-    {
-        Shader*           shaders[] = { pCubeShader, pPlaneDrawShader };
-        RootSignatureDesc rootDesc = {};
-        rootDesc.mShaderCount = 2;
-        rootDesc.ppShaders = shaders;
-        addRootSignature(pRenderer, &rootDesc, &pRootSignature);
-    }
-
-    void removeRootSignatures() { removeRootSignature(pRenderer, pRootSignature); }
 
     void addShaders()
     {
@@ -3182,6 +3178,7 @@ public:
 
         PipelineDesc desc = {};
         desc.mType = PIPELINE_TYPE_GRAPHICS;
+        PIPELINE_LAYOUT_DESC(desc, NULL, NULL, NULL, SRT_LAYOUT_DESC(SrtData, PerDraw));
         GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
         pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         pipelineSettings.mRenderTargetCount = 1;
@@ -3190,7 +3187,6 @@ public:
         pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
         pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
         pipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
-        pipelineSettings.pRootSignature = pRootSignature;
         pipelineSettings.pShaderProgram = pCubeShader;
         pipelineSettings.pVertexLayout = &vertexLayout;
         pipelineSettings.pRasterizerState = &skeletonRasterizerStateDesc;
@@ -3228,13 +3224,13 @@ public:
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             DescriptorData params[1] = {};
-            params[0].pName = "uniformBlock";
+            params[0].mIndex = SRT_RES_IDX(SrtData, PerDraw, gUniformBlock);
             params[0].ppBuffers = &pPlaneUniformBuffer[i];
             updateDescriptorSet(pRenderer, i * 2 + 0, pDescriptorSet, 1, params);
-            params[0].pName = "uniformBlock";
+            params[0].mIndex = SRT_RES_IDX(SrtData, PerDraw, gUniformBlock);
             params[0].ppBuffers = &pCuboidUniformBuffer[i];
             updateDescriptorSet(pRenderer, i * 2 + 1, pDescriptorSet, 1, params);
-            params[0].pName = "uniformBlock";
+            params[0].mIndex = SRT_RES_IDX(SrtData, PerDraw, gUniformBlock);
             params[0].ppBuffers = &pTargetUniformBuffer[i];
             updateDescriptorSet(pRenderer, i, pTargetDescriptorSet, 1, params);
         }

@@ -118,32 +118,11 @@
     <Filter Include="Resources">
       <UniqueIdentifier>{d4c1fa80-7d68-44db-8a01-9e78b421e071}</UniqueIdentifier>
     </Filter>
-    <Filter Include="OS\Input\HID">
-      <UniqueIdentifier>{7e0d4d8f-a4ba-4b25-95f1-ad0e5b057b13}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="OS\Input">
-      <UniqueIdentifier>{3b8d0a87-7345-41e1-97f6-281e9db0980a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Application\Interfaces">
-      <UniqueIdentifier>{3cf78ed0-b3a4-4bba-9875-cf10f400c970}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Game\Interfaces">
-      <UniqueIdentifier>{5c97a219-31e0-4c23-91be-fc50c146d958}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Application\Fonts\Shaders\FSL">
       <UniqueIdentifier>{5f542b57-b15c-43fa-89e3-366d3147cac4}</UniqueIdentifier>
     </Filter>
     <Filter Include="Application\Fonts\Shaders">
       <UniqueIdentifier>{40aa421f-0b84-4622-a435-f7345d6f2f2a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="OS\Interfaces">
-      <UniqueIdentifier>{758f44e6-291a-49c9-a5c5-d574c9f3b360}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Utilities\Interfaces">
-      <UniqueIdentifier>{b595134b-8543-4084-ad78-b047666f5436}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Graphics">
-      <UniqueIdentifier>{5292483a-979d-41cf-b195-9b910dbf9a3c}</UniqueIdentifier>
     </Filter>
     <Filter Include="Application\Screenshot\Shaders\FSL">
       <UniqueIdentifier>{959a9912-3114-4865-9cb4-5f877d6574a3}</UniqueIdentifier>
@@ -157,11 +136,32 @@
     <Filter Include="Application\UI\Shaders">
       <UniqueIdentifier>{ed96321e-54f2-4565-bb5b-7c3bf7c6fc1e}</UniqueIdentifier>
     </Filter>
+    <Filter Include="OS\Input\HID">
+      <UniqueIdentifier>{7e0d4d8f-a4ba-4b25-95f1-ad0e5b057b13}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="OS\Input">
+      <UniqueIdentifier>{3b8d0a87-7345-41e1-97f6-281e9db0980a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Application\Interfaces">
+      <UniqueIdentifier>{3cf78ed0-b3a4-4bba-9875-cf10f400c970}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Game\Interfaces">
+      <UniqueIdentifier>{5c97a219-31e0-4c23-91be-fc50c146d958}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="OS\Interfaces">
+      <UniqueIdentifier>{758f44e6-291a-49c9-a5c5-d574c9f3b360}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Resources\AnimationSystem\Animation\Shaders\FSL">
       <UniqueIdentifier>{c1a1acaa-91af-4bae-8dcb-6efe4fb133b5}</UniqueIdentifier>
     </Filter>
     <Filter Include="Resources\AnimationSystem\Animation\Shaders">
       <UniqueIdentifier>{0d8781ef-3cc8-4fb2-9c82-64f8ae2c5209}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Utilities\Interfaces">
+      <UniqueIdentifier>{b595134b-8543-4084-ad78-b047666f5436}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Graphics">
+      <UniqueIdentifier>{5292483a-979d-41cf-b195-9b910dbf9a3c}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -429,6 +429,24 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\SkeletonBatcher.cpp">
       <Filter>Resources\AnimationSystem\Animation</Filter>
     </ClCompile>
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\fontstash.srt.h">
+      <Filter>Application\Fonts\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\Screenshot\Shaders\FSL\copy.comp.srt.h">
+      <Filter>Application\Screenshot\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\imgui_resources.h">
+      <Filter>Application\UI\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\imgui_srt.h">
+      <Filter>Application\UI\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\textured_resources.h">
+      <Filter>Application\UI\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\textured_srt.h">
+      <Filter>Application\UI\Shaders\FSL</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Input\HID\HIDParserPS4Controller.h">
       <Filter>OS\Input\HID</Filter>
     </ClInclude>
@@ -539,6 +557,12 @@
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Rig.h">
       <Filter>Resources\AnimationSystem\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\animation_resources.h">
+      <Filter>Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\animation_srt.h">
+      <Filter>Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\SkeletonBatcher.h">
       <Filter>Resources\AnimationSystem\Animation</Filter>

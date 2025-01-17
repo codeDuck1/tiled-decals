@@ -1,5 +1,13 @@
+#include "../../../../../../Common_3/Graphics/FSL/defaults.h"
+
+#rootsig default.rootsig
+#end
+
+#rootsig compute.rootsig
+#end
+
 #vert particle.vert
-#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/particle.vert.fsl"
+#include "particle.vert.fsl"
 #end
 
 #frag particle.frag
@@ -10,7 +18,7 @@
 #define MAX_TRANSPARENCY_LAYERS	24
 #endif
 
-#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/particle.frag.fsl"
+#include "particle.frag.fsl"
 #end
 
 
@@ -24,7 +32,7 @@
 #define MAX_TRANSPARENCY_LAYERS	24
 #endif
 
-#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/particle.frag.fsl"
+#include "particle.frag.fsl"
 #end
 
 #comp particle_simulate.comp
@@ -34,7 +42,7 @@
 #else
 #define MAX_TRANSPARENCY_LAYERS	24
 #endif
-#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/particle_simulate.comp.fsl"
+#include "particle_simulate.comp.fsl"
 #end
 
 
@@ -47,7 +55,7 @@
 #define MAX_TRANSPARENCY_LAYERS	24
 #endif
 #define DETERMINISTIC_SIMULATION
-#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/particle_simulate.comp.fsl"
+#include "particle_simulate.comp.fsl"
 #end
 
 

@@ -30,6 +30,7 @@ STRUCT(PsIn)
 };
 
 // Vertex shader
+ROOT_SIGNATURE(DefaultRootSignature)
 PsIn VS_MAIN( SV_VertexID(uint) vertexID )
 {
 	INIT_MAIN;

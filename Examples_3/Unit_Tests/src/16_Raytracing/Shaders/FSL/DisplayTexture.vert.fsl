@@ -22,12 +22,18 @@
  * under the License.
 */
 
+
+#include "fsl_ext.h"
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "Shared.fsl.h"
+#include "srt.h"
+
 STRUCT(PsIn)
 {
     DATA(float4, position, SV_Position);
     DATA(float2, texCoord, TEXCOORD);
 };
-
+ROOT_SIGNATURE(DefaultRootSignature)
 PsIn VS_MAIN( SV_VertexID(uint) VertexID )
 {
     INIT_MAIN;

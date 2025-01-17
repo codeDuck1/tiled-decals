@@ -206,6 +206,8 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 		psnrThreshold = 55.0  # A couple aliasing pixels on the joint "spheres"
 	if utName.lower() == '09_lightshadowplayground' and ( device == "macos" or device == "ios" ):
 		psnrThreshold = 60.0
+	if (utName.lower() == '09_lightshadowplayground' or utName.lower() == 'visibility_buffer' ) and ( device == "macos" ):  # mac intel has driver glitches showing up with MSAA
+		psnrThreshold = 25.0
 
 	if browserstack:
 		psnrThreshold = 20.0

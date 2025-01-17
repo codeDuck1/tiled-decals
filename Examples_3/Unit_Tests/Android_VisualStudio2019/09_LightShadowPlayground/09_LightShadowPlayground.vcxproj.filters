@@ -2,37 +2,37 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\09_LightShadowPlayground">
-      <UniqueIdentifier>{8ecad163-c54d-47a7-b316-939cee8762d3}</UniqueIdentifier>
+      <UniqueIdentifier>{6858dc0b-60a1-4ef5-8c0d-9957aa77c708}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{f5fb739b-273f-4aa4-b655-0ab36d8c38df}</UniqueIdentifier>
+      <UniqueIdentifier>{1b5944bd-ee97-4cf9-bd60-31ac9fb03a82}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{3b7c55c4-4067-4439-ab8a-a02bcab2ed07}</UniqueIdentifier>
+      <UniqueIdentifier>{482f8ebd-aa27-43be-9d62-2ee8ffb98a28}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{29852d82-d703-494a-af2c-2bff75d0d7cd}</UniqueIdentifier>
+      <UniqueIdentifier>{f6e17225-f03e-42c2-9e72-9ee7cc614952}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Visibility_Buffer\src">
-      <UniqueIdentifier>{8353eac0-5706-4963-9602-caf63ba0aedd}</UniqueIdentifier>
+      <UniqueIdentifier>{8c251a57-3fda-4c6f-a7a2-8b3dc17b903a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Visibility_Buffer">
-      <UniqueIdentifier>{0b5f4e75-772c-47ce-97af-5a3c50b81148}</UniqueIdentifier>
+      <UniqueIdentifier>{53633449-a9a8-4406-b30d-4afd29d4a59a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL">
-      <UniqueIdentifier>{c19a34df-dabb-42b5-bae1-48d94072edb2}</UniqueIdentifier>
+      <UniqueIdentifier>{e2316ffc-a6a0-4634-9974-4aec4caf4320}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders">
-      <UniqueIdentifier>{28db0cff-a5fa-4fec-a58e-ec4ff275249d}</UniqueIdentifier>
+      <UniqueIdentifier>{b780a19b-3e53-4f5c-a9e3-26d33a75f784}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\09_LightShadowPlayground">
-      <UniqueIdentifier>{697012a7-4692-4e08-8c7a-84d1159dfcfb}</UniqueIdentifier>
+      <UniqueIdentifier>{32ef2fc8-00c8-4789-aeec-81a3abfc54ed}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{6045b86f-f387-4f0f-8f59-8b9ac9e0652b}</UniqueIdentifier>
+      <UniqueIdentifier>{80c9772f-e3ab-4c51-aba6-25727f45e4bc}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{ac11fe90-f788-451e-881b-55310246eb6a}</UniqueIdentifier>
+      <UniqueIdentifier>{9e127ebb-75da-48ee-9238-a4e8512bdb95}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -50,6 +50,33 @@
     </ClInclude>
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguelSDF.h">
       <Filter>Examples_3\Visibility_Buffer\src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\bakedSDFMeshShadow.srt.h">
+      <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\gaussian_blur.srt.h">
+      <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\perframe_set.h">
+      <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\persistent_set.h">
+      <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\screenspace_shadows.srt.h">
+      <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\srt.h">
+      <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\triangleFiltering.srt.h">
+      <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\updateRegion3DTexture.srt.h">
+      <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\visibility_buffer_pass.srt.h">
+      <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </ClInclude>
     <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\ASMShader_Defs.h.fsl">
       <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
@@ -142,9 +169,6 @@
       <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\skybox.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
-    </FSLShader>
-    <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\sss_resources.h.fsl">
       <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\triangleFiltering.comp.fsl">

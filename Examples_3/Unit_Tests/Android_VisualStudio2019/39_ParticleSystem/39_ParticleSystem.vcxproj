@@ -26,15 +26,12 @@
     <ClCompile Include="..\..\src\39_ParticleSystem\39_ParticleSystem.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle.frag.fsl" />
-    <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle.vert.fsl" />
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_boids.h.fsl" />
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_defs.h.fsl" />
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_packing.h.fsl" />
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_random.h.fsl" />
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_sets.h.fsl" />
     <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_shared.h.fsl" />
-    <FSLShader Include="..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_simulate.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\batch_compaction.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\clear_buffers.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\clear_light_clusters.comp.fsl" />
@@ -46,6 +43,9 @@
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\fsq.frag.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\fsq.vert.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\light_cull_resources.h.fsl" />
+    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\particle.frag.fsl" />
+    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\particle.vert.fsl" />
+    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\particle_simulate.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\resolve.frag.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\shaders.list" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\shader_defs.h.fsl" />
@@ -65,6 +65,16 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\..\Art\Scripts\39_ParticleSystem\Test_AllSets.lua" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\..\src\39_ParticleSystem\Shaders\FSL\cluster_lights.srt.h" />
+    <ClInclude Include="..\..\src\39_ParticleSystem\Shaders\FSL\particle.srt.h" />
+    <ClInclude Include="..\..\src\39_ParticleSystem\Shaders\FSL\perframe_set.h" />
+    <ClInclude Include="..\..\src\39_ParticleSystem\Shaders\FSL\persistent_set.h" />
+    <ClInclude Include="..\..\src\39_ParticleSystem\Shaders\FSL\shadow_filtering.srt.h" />
+    <ClInclude Include="..\..\src\39_ParticleSystem\Shaders\FSL\shadow_pass.srt.h" />
+    <ClInclude Include="..\..\src\39_ParticleSystem\Shaders\FSL\triangle_filtering.srt.h" />
+    <ClInclude Include="..\..\src\39_ParticleSystem\Shaders\FSL\visibilityBuffer_shade.srt.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{8ACC82DD-1721-45DC-9244-E07D9A177070}</ProjectGuid>

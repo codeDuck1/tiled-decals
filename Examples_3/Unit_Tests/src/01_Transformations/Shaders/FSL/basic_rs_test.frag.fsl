@@ -21,7 +21,6 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-
 // Shader for simple shading with a point light
 // for planets in Unit Test 12 - Transformations
 
@@ -31,6 +30,7 @@ STRUCT(VSOutput)
     DATA(float4, Color, COLOR);
 };
 
+ROOT_SIGNATURE(DefaultRootSignature)
 float4 PS_MAIN(VSOutput In)
 {
     INIT_MAIN;

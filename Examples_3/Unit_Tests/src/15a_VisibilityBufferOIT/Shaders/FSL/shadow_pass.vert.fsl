@@ -22,9 +22,11 @@
  * under the License.
 */
 
-#include "shader_defs.h.fsl"
 #include "vb_resources.h.fsl"
-
+#include "shader_defs.h.fsl"
+#include "srt.h"
+#include "vb_resources_util.h.fsl"
+ROOT_SIGNATURE(DefaultRootSignature)
 PsInOpaque VS_MAIN( SV_VertexID(uint) vertexID )
 {
 	INIT_MAIN;

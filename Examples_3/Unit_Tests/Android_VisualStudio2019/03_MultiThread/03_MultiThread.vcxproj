@@ -24,6 +24,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\src\03_MultiThread\Shaders\FSL\resources.h.fsl" />
+    <ClInclude Include="..\..\src\03_MultiThread\Shaders\FSL\srt.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Libraries\OS\OS.vcxproj">

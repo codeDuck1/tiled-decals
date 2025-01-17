@@ -2727,273 +2727,6 @@ void removeTexture(Renderer* pRenderer, Texture* pTexture)
 /************************************************************************/
 // Pipeline Functions
 /************************************************************************/
-void addRootSignature(Renderer* pRenderer, const RootSignatureDesc* pRootSignatureDesc, RootSignature** ppRootSignature)
-{
-    ASSERT(pRenderer);
-    ASSERT(pRootSignatureDesc);
-    ASSERT(ppRootSignature);
-
-    typedef struct StaticSamplerInfo
-    {
-        DescriptorInfo* pDescriptorInfo;
-        Sampler*        pSampler;
-    } StaticSamplerInfo;
-
-    StaticSamplerInfo* staticSamplers = NULL;
-    arrsetcap(staticSamplers, pRootSignatureDesc->mStaticSamplerCount);
-    ShaderResource* shaderResources = NULL;
-    uint32_t*       constantSizes = NULL;
-    arrsetcap(shaderResources, 64);
-    arrsetcap(constantSizes, 64);
-
-    ShaderStage         shaderStages = SHADER_STAGE_NONE;
-    bool                useInputLayout = false;
-    DescriptorIndexMap* indexMap = NULL;
-    PipelineType        pipelineType = PIPELINE_TYPE_UNDEFINED;
-    sh_new_arena(indexMap);
-
-    typedef struct StaticSamplerNode
-    {
-        char*    key;
-        Sampler* value;
-    } StaticSamplerNode;
-
-    StaticSamplerNode* staticSamplerMap = NULL;
-    sh_new_arena(staticSamplerMap);
-    for (uint32_t i = 0; i < pRootSignatureDesc->mStaticSamplerCount; ++i)
-        shput(staticSamplerMap, pRootSignatureDesc->ppStaticSamplerNames[i], pRootSignatureDesc->ppStaticSamplers[i]);
-
-    // Collect all unique shader resources in the given shaders
-    // Resources are parsed by name (two resources named "XYZ" in two shaders will be considered the same resource)
-    for (uint32_t sh = 0; sh < pRootSignatureDesc->mShaderCount; ++sh)
-    {
-        PipelineReflection const* pReflection = pRootSignatureDesc->ppShaders[sh]->pReflection;
-
-        // KEep track of the used pipeline stages
-        shaderStages |= pReflection->mShaderStages;
-
-        if (pReflection->mShaderStages & SHADER_STAGE_COMP)
-            pipelineType = PIPELINE_TYPE_COMPUTE;
-        else
-            pipelineType = PIPELINE_TYPE_GRAPHICS;
-
-        if (pReflection->mShaderStages & SHADER_STAGE_VERT)
-        {
-            if (pReflection->mVertexInputsCount)
-            {
-                useInputLayout = true;
-            }
-        }
-        for (uint32_t i = 0; i < pReflection->mShaderResourceCount; ++i)
-        {
-            ShaderResource const* pRes = &pReflection->pShaderResources[i];
-            uint32_t              setIndex = pRes->set;
-
-            // If the size of the resource is zero, assume its a bindless resource
-            // All bindless resources will go in the static descriptor table
-            if (pRes->size == 0)
-                setIndex = 0;
-
-            DescriptorIndexMap* pNode = shgetp_null(indexMap, pRes->name);
-
-            // Find all unique resources
-            if (pNode == NULL)
-            {
-                shput(indexMap, pRes->name, (uint32_t)arrlenu(shaderResources));
-                arrpush(shaderResources, *pRes);
-
-                uint32_t constantSize = 0;
-
-                if (pRes->type == DESCRIPTOR_TYPE_UNIFORM_BUFFER)
-                {
-                    for (uint32_t v = 0; v < pReflection->mVariableCount; ++v)
-                    {
-                        if (pReflection->pVariables[v].parent_index == i)
-                            constantSize += pReflection->pVariables[v].size;
-                    }
-                }
-
-                // shaderStages |= pRes->used_stages;
-                arrpush(constantSizes, constantSize);
-            }
-            // If the resource was already collected, just update the shader stage mask in case it is used in a different
-            // shader stage in this case
-            else
-            {
-                if (shaderResources[pNode->value].reg != pRes->reg) //-V::522, 595
-                {
-                    LOGF(eERROR,
-                         "\nFailed to create root signature\n"
-                         "Shared shader resource %s has mismatching register. All shader resources "
-                         "shared by multiple shaders specified in addRootSignature "
-                         "have the same register and space",
-                         pRes->name);
-                    return;
-                }
-                if (shaderResources[pNode->value].set != pRes->set) //-V::522, 595
-                {
-                    LOGF(eERROR,
-                         "\nFailed to create root signature\n"
-                         "Shared shader resource %s has mismatching space. All shader resources "
-                         "shared by multiple shaders specified in addRootSignature "
-                         "have the same register and space",
-                         pRes->name);
-                    return;
-                }
-
-                for (ptrdiff_t j = 0; j < arrlen(shaderResources); ++j)
-                {
-                    // ShaderResource* pRes = &shaderResources[j];
-                    if (strcmp(shaderResources[j].name, pNode->key) == 0)
-                    {
-                        shaderResources[j].used_stages |= pRes->used_stages;
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
-    size_t totalSize = sizeof(RootSignature);
-    totalSize += arrlenu(shaderResources) * sizeof(DescriptorInfo);
-    // If any of the asserts below fail that means that alig
-    COMPILE_ASSERT(alignof(DescriptorInfo) <= alignof(RootSignature));
-    COMPILE_ASSERT(alignof(DescriptorIndexMap) <= alignof(DescriptorInfo));
-
-    RootSignature* pRootSignature = (RootSignature*)tf_calloc_memalign(1, alignof(RootSignature), totalSize);
-    ASSERT(pRootSignature);
-
-    pRootSignature->mDescriptorCount = (uint32_t)arrlenu(shaderResources);
-
-    pRootSignature->pDescriptors = (DescriptorInfo*)(pRootSignature + 1); //-V1027
-    pRootSignature->pDescriptorNameToIndexMap = indexMap;
-
-    pRootSignature->mPipelineType = pipelineType;
-
-    // Fill the descriptor array to be stored in the root signature
-    for (ptrdiff_t i = 0; i < arrlen(shaderResources); ++i)
-    {
-        DescriptorInfo* pDesc = &pRootSignature->pDescriptors[i];
-        ShaderResource* pRes = &shaderResources[i];
-        uint32_t        setIndex = pRes->set;
-        if (pRes->size == 0)
-            setIndex = 0;
-
-        DescriptorUpdateFrequency updateFreq = (DescriptorUpdateFrequency)setIndex;
-
-        pDesc->mDx11.mReg = pRes->reg;
-        pDesc->mSize = pRes->size;
-        pDesc->mType = pRes->type;
-        pDesc->mDx11.mUsedStages = pRes->used_stages;
-        pDesc->mUpdateFrequency = updateFreq;
-        pDesc->pName = pRes->name;
-        pDesc->mHandleIndex = 0;
-
-        DescriptorType type = pRes->type;
-        switch (type)
-        {
-        case DESCRIPTOR_TYPE_TEXTURE:
-        case DESCRIPTOR_TYPE_BUFFER:
-        case DESCRIPTOR_TYPE_BUFFER_RAW:
-            pDesc->mHandleIndex = pRootSignature->mDx11.mSrvCounts[updateFreq]++;
-            break;
-        case DESCRIPTOR_TYPE_RW_TEXTURE:
-        case DESCRIPTOR_TYPE_RW_BUFFER:
-        case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
-            pDesc->mHandleIndex = pRootSignature->mDx11.mUavCounts[updateFreq]++;
-            break;
-        default:
-            break;
-        }
-
-        // Find the D3D11 type of the descriptors
-        if (pDesc->mType == DESCRIPTOR_TYPE_SAMPLER)
-        {
-            // If the sampler is a static sampler, no need to put it in the descriptor table
-            StaticSamplerNode* pNode = shgetp_null(staticSamplerMap, pDesc->pName);
-
-            if (pNode != NULL)
-            {
-                LOGF(LogLevel::eINFO, "Descriptor (%s) : User specified Static Sampler", pDesc->pName);
-                // Set the index to invalid value so we can use this later for error checking if user tries to update a static sampler
-                pDesc->mStaticSampler = true;
-                StaticSamplerInfo info = { pDesc, pNode->value };
-                arrpush(staticSamplers, info);
-            }
-            else
-            {
-                pDesc->mHandleIndex = pRootSignature->mDx11.mSamplerCounts[updateFreq]++;
-            }
-        }
-        // No support for arrays of constant buffers to be used as root descriptors as this might bloat the root signature size
-        else if (pDesc->mType == DESCRIPTOR_TYPE_UNIFORM_BUFFER && pDesc->mSize == 1)
-        {
-            // D3D11 has no special syntax to declare root constants like Vulkan
-            // So we assume that all constant buffers with the word "rootconstant" (case insensitive) are root constants
-            if (isDescriptorRootConstant(pRes->name))
-            {
-                // Make the root param a 32 bit constant if the user explicitly specifies it in the shader
-                pDesc->mType = DESCRIPTOR_TYPE_ROOT_CONSTANT;
-                pDesc->mSize = constantSizes[i] / sizeof(uint32_t);
-            }
-            else if (isDescriptorRootCbv(pRes->name))
-            {
-                pDesc->mRootDescriptor = true;
-                pDesc->mHandleIndex = pRootSignature->mDx11.mDynamicCbvCount[updateFreq]++;
-            }
-        }
-
-        if (DESCRIPTOR_TYPE_UNIFORM_BUFFER == pDesc->mType && !pDesc->mRootDescriptor)
-            pDesc->mHandleIndex = pRootSignature->mDx11.mCbvCounts[updateFreq]++;
-    }
-
-    pRootSignature->mDx11.mStaticSamplerCount = (uint32_t)arrlenu(staticSamplers);
-    if (pRootSignature->mDx11.mStaticSamplerCount)
-    {
-        pRootSignature->mDx11.ppStaticSamplers = (ID3D11SamplerState**)tf_calloc(arrlenu(staticSamplers), sizeof(ID3D11SamplerState*));
-        pRootSignature->mDx11.pStaticSamplerStages = (ShaderStage*)tf_calloc(arrlenu(staticSamplers), sizeof(ShaderStage));
-        pRootSignature->mDx11.pStaticSamplerSlots = (uint32_t*)tf_calloc(arrlenu(staticSamplers), sizeof(uint32_t));
-        for (uint32_t i = 0; i < pRootSignature->mDx11.mStaticSamplerCount; ++i)
-        {
-            pRootSignature->mDx11.ppStaticSamplers[i] = staticSamplers[i].pSampler->mDx11.pSamplerState;
-            pRootSignature->mDx11.pStaticSamplerStages[i] = (ShaderStage)staticSamplers[i].pDescriptorInfo->mDx11.mUsedStages;
-            pRootSignature->mDx11.pStaticSamplerSlots[i] = staticSamplers[i].pDescriptorInfo->mDx11.mReg;
-        }
-    }
-
-    shfree(staticSamplerMap);
-    arrfree(constantSizes);
-    arrfree(shaderResources);
-    arrfree(staticSamplers);
-
-    *ppRootSignature = pRootSignature;
-}
-
-void removeRootSignature(Renderer* pRenderer, RootSignature* pRootSignature)
-{
-    UNREF_PARAM(pRenderer);
-    ASSERT(pRootSignature);
-
-    shfree(pRootSignature->pDescriptorNameToIndexMap);
-
-    SAFE_FREE(pRootSignature->mDx11.ppStaticSamplers);
-    SAFE_FREE(pRootSignature->mDx11.pStaticSamplerStages);
-    SAFE_FREE(pRootSignature->mDx11.pStaticSamplerSlots);
-    tf_free(pRootSignature);
-}
-
-uint32_t getDescriptorIndexFromName(const RootSignature* pRootSignature, const char* pName)
-{
-    for (uint32_t i = 0; i < pRootSignature->mDescriptorCount; ++i)
-    {
-        if (!strcmp(pName, pRootSignature->pDescriptors[i].pName))
-        {
-            return i;
-        }
-    }
-
-    return UINT32_MAX;
-}
 
 void addGraphicsPipeline(Renderer* pRenderer, const GraphicsPipelineDesc* pDesc, Pipeline** ppPipeline)
 {
@@ -3001,7 +2734,6 @@ void addGraphicsPipeline(Renderer* pRenderer, const GraphicsPipelineDesc* pDesc,
     ASSERT(ppPipeline);
     ASSERT(pDesc);
     ASSERT(pDesc->pShaderProgram);
-    ASSERT(pDesc->pRootSignature);
 
     const Shader*       pShaderProgram = pDesc->pShaderProgram;
     const VertexLayout* pVertexLayout = pDesc->pVertexLayout;
@@ -3240,7 +2972,6 @@ void addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** ppPi
     case (PIPELINE_TYPE_COMPUTE):
     {
         ASSERT(pDesc->mComputeDesc.pShaderProgram);
-        ASSERT(pDesc->mComputeDesc.pRootSignature);
 
         Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
         ASSERT(ppPipeline);
@@ -3280,24 +3011,10 @@ void addPipelineCache(Renderer*, const PipelineCacheDesc*, PipelineCache**) {}
 
 void removePipelineCache(Renderer*, PipelineCache*) {}
 
-void                  getPipelineCacheData(Renderer*, PipelineCache*, size_t*, void*) {}
+void getPipelineCacheData(Renderer*, PipelineCache*, size_t*, void*) {}
 /************************************************************************/
 // Descriptor Set Implementation
 /************************************************************************/
-const DescriptorInfo* get_descriptor(const RootSignature* pRootSignature, const char* pResName)
-{
-    DescriptorIndexMap* pNode = shgetp_null(pRootSignature->pDescriptorNameToIndexMap, pResName);
-
-    if (pNode)
-    {
-        return &pRootSignature->pDescriptors[pNode->value];
-    }
-    else
-    {
-        LOGF(LogLevel::eERROR, "Invalid descriptor param (%s)", pResName);
-        return NULL;
-    }
-}
 
 typedef struct CBV
 {
@@ -3329,38 +3046,69 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
     ASSERT(pDesc);
     ASSERT(ppDescriptorSet);
 
-    const RootSignature*            pRootSignature = pDesc->pRootSignature;
-    const DescriptorUpdateFrequency updateFreq = pDesc->mUpdateFrequency;
+    uint32_t cbvCount = 0;
+    uint32_t uavCount = 0;
+    uint32_t srvCount = 0;
+    uint32_t samplersCount = 0;
+
+    for (uint32_t i = 0; i < pDesc->mDescriptorCount; i++)
+    {
+        const Descriptor* pDescInfo = pDesc->pDescriptors + i;
+        DescriptorType    type = (DescriptorType)pDescInfo->mType;
+        switch (type)
+        {
+        case DESCRIPTOR_TYPE_TEXTURE:
+        case DESCRIPTOR_TYPE_TEXTURE_CUBE:
+            srvCount++;
+            break;
+        case DESCRIPTOR_TYPE_BUFFER:
+        case DESCRIPTOR_TYPE_BUFFER_RAW:
+            srvCount++;
+            break;
+        case DESCRIPTOR_TYPE_RW_TEXTURE:
+        case DESCRIPTOR_TYPE_RW_BUFFER:
+        case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
+            uavCount++;
+            break;
+        case DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+            cbvCount++;
+            break;
+        case DESCRIPTOR_TYPE_SAMPLER:
+            samplersCount++;
+        default:
+            break;
+        }
+    }
 
     size_t totalSize = sizeof(DescriptorSet);
     totalSize += pDesc->mMaxSets * sizeof(DescriptorDataArray);
-    totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mSrvCounts[updateFreq] * sizeof(DescriptorHandle);
-    totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mUavCounts[updateFreq] * sizeof(DescriptorHandle);
-    totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mSamplerCounts[updateFreq] * sizeof(DescriptorHandle);
-    totalSize += pDesc->mMaxSets * pRootSignature->mDx11.mCbvCounts[updateFreq] * sizeof(CBV);
+    totalSize += pDesc->mMaxSets * srvCount * sizeof(DescriptorHandle);
+    totalSize += pDesc->mMaxSets * uavCount * sizeof(DescriptorHandle);
+    totalSize += pDesc->mMaxSets * samplersCount * sizeof(DescriptorHandle);
+    totalSize += pDesc->mMaxSets * cbvCount * sizeof(CBV);
 
     DescriptorSet* pDescriptorSet = (DescriptorSet*)tf_calloc_memalign(1, alignof(DescriptorSet), totalSize);
     pDescriptorSet->mDx11.mMaxSets = (uint16_t)pDesc->mMaxSets;
-    pDescriptorSet->mDx11.pRootSignature = pRootSignature;
-    pDescriptorSet->mDx11.mUpdateFrequency = updateFreq;
-
     pDescriptorSet->mDx11.pHandles = (DescriptorDataArray*)(pDescriptorSet + 1); //-V1027
+    pDescriptorSet->mDx11.pDescriptors = pDesc->pDescriptors;
+    pDescriptorSet->mDx11.mNodeIndex = pDesc->mNodeIndex;
+    pDescriptorSet->mDx11.mDescriptorsCount = pDesc->mDescriptorCount;
 
     uint8_t* mem = (uint8_t*)(pDescriptorSet->mDx11.pHandles + pDesc->mMaxSets);
 
     for (uint32_t i = 0; i < pDesc->mMaxSets; ++i)
     {
         pDescriptorSet->mDx11.pHandles[i].pSRVs = (DescriptorHandle*)mem;
-        mem += pRootSignature->mDx11.mSrvCounts[updateFreq] * sizeof(DescriptorHandle);
+        mem += srvCount * sizeof(DescriptorHandle);
 
         pDescriptorSet->mDx11.pHandles[i].pUAVs = (DescriptorHandle*)mem;
-        mem += pRootSignature->mDx11.mUavCounts[updateFreq] * sizeof(DescriptorHandle);
+        mem += uavCount * sizeof(DescriptorHandle);
 
         pDescriptorSet->mDx11.pHandles[i].pSamplers = (DescriptorHandle*)mem;
-        mem += pRootSignature->mDx11.mSamplerCounts[updateFreq] * sizeof(DescriptorHandle);
+        mem += samplersCount * sizeof(DescriptorHandle);
 
         pDescriptorSet->mDx11.pHandles[i].pCBVs = (CBV*)mem;
-        mem += pRootSignature->mDx11.mCbvCounts[updateFreq] * sizeof(CBV);
+        mem += cbvCount * sizeof(CBV);
     }
 
     *ppDescriptorSet = pDescriptorSet;
@@ -3388,14 +3136,15 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
     ASSERT(pDescriptorSet);
     ASSERT(index < pDescriptorSet->mDx11.mMaxSets);
 
-    const RootSignature* pRootSignature = pDescriptorSet->mDx11.pRootSignature;
-
+    // #todo
+    UNREF_PARAM(count);
+    UNREF_PARAM(pParams);
+    /*
     for (uint32_t i = 0; i < count; ++i)
     {
         const DescriptorData* pParam = pParams + i;
-        uint32_t              paramIndex = pParam->mBindByIndex ? pParam->mIndex : UINT32_MAX;
-        const DescriptorInfo* pDesc =
-            (paramIndex != UINT32_MAX) ? (pRootSignature->pDescriptors + paramIndex) : get_descriptor(pRootSignature, pParam->pName);
+        uint32_t              paramIndex = pParam->mIndex;
+        const Descriptor*     pDesc = pDescriptorSet->mDx11.pDescriptors + paramIndex;
 
         if (!pDesc)
         {
@@ -3403,7 +3152,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
             continue;
         }
 
-        paramIndex = pDesc->mHandleIndex;
+        paramIndex = pDesc->mOffset;
         const DescriptorType type = (DescriptorType)pDesc->mType;
         const uint32_t       arrayStart = pParam->mArrayOffset;
         const uint32_t       arrayCount = max(1U, pParam->mCount);
@@ -3412,13 +3161,6 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
         {
         case DESCRIPTOR_TYPE_SAMPLER:
         {
-            // Index is invalid when descriptor is a static sampler
-            VALIDATE_DESCRIPTOR(
-                !pDesc->mStaticSampler,
-                "Trying to update a static sampler (%s). All static samplers must be set in addRootSignature and cannot be updated "
-                "later",
-                pDesc->pName);
-
             VALIDATE_DESCRIPTOR(pParam->ppSamplers, "NULL Sampler (%s)", pDesc->pName);
 
             for (uint32_t arr = 0; arr < arrayCount; ++arr)
@@ -3532,7 +3274,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
         default:
             break;
         }
-    }
+    }*/
 }
 /************************************************************************/
 // Command buffer Functions
@@ -3855,131 +3597,62 @@ void cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorS
     Renderer*             pRenderer = pCmd->pRenderer;
     ID3D11DeviceContext*  pContext = pRenderer->mDx11.pContext;
     ID3D11DeviceContext1* pContext1 = pRenderer->mDx11.pContext1;
-    const uint32_t        updateFreq = pDescriptorSet->mDx11.mUpdateFrequency;
 
-    const RootSignature* pRootSignature = pDescriptorSet->mDx11.pRootSignature;
-
-    // Texture samplers.
-    for (uint32_t i = 0; i < pRootSignature->mDx11.mStaticSamplerCount; ++i)
+    for (uint32_t i = 0; i < pDescriptorSet->mDx11.mDescriptorsCount; i++)
     {
-        set_samplers(pContext, pRootSignature->mDx11.pStaticSamplerStages[i], pRootSignature->mDx11.pStaticSamplerSlots[i], 1,
-                     &pRootSignature->mDx11.ppStaticSamplers[i]);
-    }
+        const Descriptor* pDesc = pDescriptorSet->mDx11.pDescriptors + index;
+        DescriptorType    type = pDesc->mType;
 
-    // Shader resources.
-    for (uint32_t i = 0; i < pRootSignature->mDx11.mSrvCounts[updateFreq]; ++i)
-    {
-        DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pSRVs[i];
-        if (pHandle->pHandle)
-            set_shader_resources(pContext, pHandle->mStage, pHandle->mBinding, 1, (ID3D11ShaderResourceView**)&pHandle->pHandle);
-    }
-
-    // UAVs
-    for (uint32_t i = 0; i < pRootSignature->mDx11.mUavCounts[updateFreq]; ++i)
-    {
-        DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pUAVs[i];
-        if (pHandle->pHandle)
-            pContext->CSSetUnorderedAccessViews(pHandle->mBinding, 1, (ID3D11UnorderedAccessView**)&pHandle->pHandle, NULL);
-    }
-
-    // Constant buffers(Uniform buffers)
-    for (uint32_t i = 0; i < pRootSignature->mDx11.mCbvCounts[updateFreq]; ++i)
-    {
-        CBV* pHandle = &pDescriptorSet->mDx11.pHandles[index].pCBVs[i];
-        if (pHandle->pHandle)
+        switch (type)
         {
-            if (pHandle->mOffset || pHandle->mSize)
+        case DESCRIPTOR_TYPE_UNIFORM_BUFFER:
+        {
+            CBV* pHandle = &pDescriptorSet->mDx11.pHandles[index].pCBVs[pDesc->mOffset];
+            if (pHandle->pHandle)
             {
-                ASSERT(pContext1);
-                set_constant_buffer_offset(pContext1, pHandle->mStage, pHandle->mBinding, pHandle->mOffset, pHandle->mSize,
-                                           pHandle->pHandle);
-            }
-            else
-            {
-                set_constant_buffers(pContext, pHandle->mStage, pHandle->mBinding, 1, (ID3D11Buffer**)&pHandle->pHandle);
+                if (pHandle->mOffset || pHandle->mSize)
+                {
+                    ASSERT(pContext1);
+                    set_constant_buffer_offset(pContext1, pHandle->mStage, pHandle->mBinding, pHandle->mOffset, pHandle->mSize,
+                                               pHandle->pHandle);
+                }
+                else
+                {
+                    set_constant_buffers(pContext, pHandle->mStage, pHandle->mBinding, 1, (ID3D11Buffer**)&pHandle->pHandle);
+                }
             }
         }
-    }
-
-    for (uint32_t i = 0; i < pRootSignature->mDx11.mSamplerCounts[updateFreq]; ++i)
-    {
-        DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pSamplers[i];
-        if (pHandle->pHandle)
-            set_samplers(pContext, pHandle->mStage, pHandle->mBinding, 1, (ID3D11SamplerState**)&pHandle->pHandle);
-    }
-}
-
-void cmdBindPushConstants(Cmd* pCmd, RootSignature* pRootSignature, uint32_t paramIndex, const void* pConstants)
-{
-    ASSERT(pCmd);
-    ASSERT(pConstants);
-    ASSERT(pRootSignature);
-    ASSERT(paramIndex >= 0 && paramIndex < pRootSignature->mDescriptorCount);
-
-    Renderer*            pRenderer = pCmd->pRenderer;
-    ID3D11DeviceContext* pContext = pRenderer->mDx11.pContext;
-
-    if (!pCmd->mDx11.pRootConstantBuffer)
-    {
-        Buffer*    buffer = {};
-        BufferDesc bufDesc = {};
-        bufDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        bufDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        bufDesc.mSize = 256;
-        addBuffer(pCmd->pRenderer, &bufDesc, &buffer);
-        pCmd->mDx11.pRootConstantBuffer = buffer->mDx11.pResource;
-        SAFE_FREE(buffer);
-    }
-
-    D3D11_MAPPED_SUBRESOURCE sub = {};
-    const DescriptorInfo*    pDesc = pRootSignature->pDescriptors + paramIndex;
-
-    pContext->Map(pCmd->mDx11.pRootConstantBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &sub);
-    memcpy(sub.pData, pConstants, pDesc->mSize * sizeof(uint32_t));
-    pContext->Unmap(pCmd->mDx11.pRootConstantBuffer, 0);
-    set_constant_buffers(pContext, (ShaderStage)pDesc->mDx11.mUsedStages, pDesc->mDx11.mReg, 1, &pCmd->mDx11.pRootConstantBuffer);
-}
-
-void cmdBindDescriptorSetWithRootCbvs(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count,
-                                      const DescriptorData* pParams)
-{
-    ASSERT(pCmd);
-    ASSERT(pDescriptorSet);
-    ASSERT(pParams);
-
-    cmdBindDescriptorSet(pCmd, index, pDescriptorSet);
-
-    const RootSignature*  pRootSignature = pDescriptorSet->mDx11.pRootSignature;
-    ID3D11DeviceContext1* pContext1 = pCmd->pRenderer->mDx11.pContext1;
-    ASSERT(pContext1);
-
-    for (uint32_t i = 0; i < count; ++i)
-    {
-        const DescriptorData* pParam = pParams + i;
-        uint32_t              paramIndex = pParam->mBindByIndex ? pParam->mIndex : UINT32_MAX;
-        const DescriptorInfo* pDesc =
-            (paramIndex != UINT32_MAX) ? (pRootSignature->pDescriptors + paramIndex) : get_descriptor(pRootSignature, pParam->pName);
-
-        if (!pDesc)
+        break;
+        case DESCRIPTOR_TYPE_TEXTURE:
+        case DESCRIPTOR_TYPE_TEXTURE_CUBE:
         {
-            LOGF(LogLevel::eERROR, "Unable to get DescriptorInfo for descriptor param %u", i);
-            continue;
+            DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pSRVs[i];
+            if (pHandle->pHandle)
+                set_shader_resources(pContext, pHandle->mStage, pHandle->mBinding, 1, (ID3D11ShaderResourceView**)&pHandle->pHandle);
         }
+        break;
 
-        VALIDATE_DESCRIPTOR(pDesc->mRootDescriptor, "Descriptor (%s) - must be a root cbv", pDesc->pName);
-        VALIDATE_DESCRIPTOR(pParam->mCount <= 1, "Descriptor (%s) - cmdBindDescriptorSetWithRootCbvs does not support arrays",
-                            pDesc->pName);
-        VALIDATE_DESCRIPTOR(pParam->pRanges, "Descriptor (%s) - pRanges must be provided for cmdBindDescriptorSetWithRootCbvs",
-                            pDesc->pName);
+        case DESCRIPTOR_TYPE_SAMPLER:
+        {
+            DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pSamplers[i];
+            if (pHandle->pHandle)
+                set_samplers(pContext, pHandle->mStage, pHandle->mBinding, 1, (ID3D11SamplerState**)&pHandle->pHandle);
+        }
+        break;
 
-        DescriptorDataRange range = pParam->pRanges[0];
-        VALIDATE_DESCRIPTOR(range.mSize > 0, "Descriptor (%s) - pRange->mSize is zero", pDesc->pName);
-        VALIDATE_DESCRIPTOR(range.mSize <= D3D11_REQ_CONSTANT_BUFFER_SIZE,
-                            "Descriptor (%s) - pRange->mSize is %u which exceeds max size %u", pDesc->pName, range.mSize,
-                            D3D11_REQ_CONSTANT_BUFFER_SIZE);
+        case DESCRIPTOR_TYPE_RW_TEXTURE:
+        case DESCRIPTOR_TYPE_RW_BUFFER:
+        case DESCRIPTOR_TYPE_RW_BUFFER_RAW:
+        {
+            DescriptorHandle* pHandle = &pDescriptorSet->mDx11.pHandles[index].pUAVs[i];
+            if (pHandle->pHandle)
+                pContext->CSSetUnorderedAccessViews(pHandle->mBinding, 1, (ID3D11UnorderedAccessView**)&pHandle->pHandle, NULL);
+        }
+        break;
 
-        set_constant_buffer_offset(pContext1, (ShaderStage)pDesc->mDx11.mUsedStages, pDesc->mDx11.mReg, range.mOffset, range.mSize,
-                                   pParam->ppBuffers[0]->mDx11.pResource);
+        default:
+            break;
+        }
     }
 }
 
@@ -4487,6 +4160,9 @@ void cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName
     int     nameLen = int(strlen(pName));
     MultiByteToWideChar(0, 0, pName, nameLen, markerName, nameLen);
     pCmd->pRenderer->mDx11.pUserDefinedAnnotation->BeginEvent(markerName);
+#else
+    UNREF_PARAM(pCmd);
+    UNREF_PARAM(pName);
 #endif
 }
 
@@ -4498,6 +4174,8 @@ void cmdEndDebugMarker(Cmd* pCmd)
         return;
     }
     pCmd->pRenderer->mDx11.pUserDefinedAnnotation->EndEvent();
+#else
+    UNREF_PARAM(pCmd);
 #endif
 }
 
@@ -4514,6 +4192,9 @@ void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
         MultiByteToWideChar(0, 0, pName, nameLen, markerName, nameLen);
         pCmd->pRenderer->mDx11.pUserDefinedAnnotation->SetMarker(markerName);
     }
+#else
+    UNREF_PARAM(pCmd);
+    UNREF_PARAM(pName);
 #endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 }
 /************************************************************************/

@@ -30,10 +30,11 @@ STRUCT(PsIn)
 	DATA(float2, texCoord, TEXCOORD0);
 };
 
+ROOT_SIGNATURE(DefaultRootSignature)
 float4 PS_MAIN( PsIn In )
 {
 	INIT_MAIN;
 	float4 Out;
-	Out = float4(1.0f, 1.0f, 1.0f, SampleTex2D(uTex0, uSampler0, In.texCoord).r) * uRootConstants.color;
+	Out = float4(1.0f, 1.0f, 1.0f, SampleTex2D(gFontAtlas, gSamplerBilinearClamp, In.texCoord).r) * gUniformBlock.color;
 	RETURN(Out);
 }

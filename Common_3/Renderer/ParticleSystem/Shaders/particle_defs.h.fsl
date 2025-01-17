@@ -25,6 +25,7 @@
 #ifndef _PARTICLE_DEFS_H
 #define _PARTICLE_DEFS_H
 
+
 #define MAX_SHADOW_COUNT		8
 #define MAX_LIGHT_COUNT			20000
 #define MAX_STANDARD_COUNT		8000000
@@ -124,6 +125,7 @@ STRUCT(ParticleData)
 	DATA(uint, Pad, None);
 };
 
+
 STRUCT(ParticleSet)
 {
 	// float4 packed into a uint2. X,Y,Z: volume of the particle set, W: min scale of its particles (see MaxSizeAndSpeed for more info)
@@ -222,7 +224,7 @@ STRUCT(ParticleConstantBufferData)
 	// Camera planes
 	DATA(float2, CameraPlanes, None);
 };
-RES(CBUFFER(ParticleConstantBufferData), ParticleConstantBuffer, UPDATE_FREQ_PER_FRAME, b10, binding = 2);
+
 
 STRUCT(ParticleBufferStateData)
 {
@@ -254,5 +256,6 @@ STRUCT(ParticleSystemStats)
 	DATA(uint, AllocatedCount[PARTICLE_BUFFER_SECTION_COUNT], None);
 	DATA(uint, VisibleParticlesCount, None);
 };
+
 
 #endif

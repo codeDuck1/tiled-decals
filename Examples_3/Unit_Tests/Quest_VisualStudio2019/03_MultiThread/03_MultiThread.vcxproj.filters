@@ -2,31 +2,31 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Examples_3\Unit_Tests\src\03_MultiThread">
-      <UniqueIdentifier>{c8b2eded-75db-4194-b4e6-ed49a55ceb70}</UniqueIdentifier>
+      <UniqueIdentifier>{1aeaaaed-5d70-41ac-a70f-c7745c087044}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{c37d6c9f-159d-43bc-895b-ecb329b3c683}</UniqueIdentifier>
+      <UniqueIdentifier>{aee36795-6b69-4a28-b4b7-134b27d88a5b}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{89e77d79-ba16-4d36-8ed6-3d02b045bd2f}</UniqueIdentifier>
+      <UniqueIdentifier>{7b1fc635-cb2e-4c21-85e4-60ed2064a89b}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3">
-      <UniqueIdentifier>{0293a758-b945-4306-855f-be9454641ae8}</UniqueIdentifier>
+      <UniqueIdentifier>{5a997970-3c09-47a9-96dc-e66ff55958bf}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL">
-      <UniqueIdentifier>{169a6b8f-1d2b-4e9e-867d-6d35d137e35a}</UniqueIdentifier>
+      <UniqueIdentifier>{9b4d0980-846f-43d9-ac58-642286ca7996}</UniqueIdentifier>
     </Filter>
     <Filter Include="Examples_3\Unit_Tests\src\03_MultiThread\Shaders">
-      <UniqueIdentifier>{61f376ff-924a-41fa-9ffa-6ff47d3eb154}</UniqueIdentifier>
+      <UniqueIdentifier>{14a99225-df04-4ba0-ba53-c9ba5142a5c8}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts\03_MultiThread">
-      <UniqueIdentifier>{be92cbef-d8cc-45b9-8928-59547b04eefe}</UniqueIdentifier>
+      <UniqueIdentifier>{6978f80e-4ffb-4599-a467-7b90a358f33a}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{9743d175-cd42-4f43-a6a5-6179c74999eb}</UniqueIdentifier>
+      <UniqueIdentifier>{84a2fc29-fc4e-4ee4-bf3a-78db66b51d5d}</UniqueIdentifier>
     </Filter>
     <Filter Include="Art">
-      <UniqueIdentifier>{43bbbea2-d22c-4461-ae34-0c8bc787602c}</UniqueIdentifier>
+      <UniqueIdentifier>{f0cf83a6-25da-4c0f-9da7-5ef39723a7c0}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>

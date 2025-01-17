@@ -36,6 +36,7 @@
   <ItemGroup>
     <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h" />
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h" />
+    <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\srt.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\..\Art\Scripts\16_Raytracing\Test_RaytracingTechnique_RayQuery.lua" />

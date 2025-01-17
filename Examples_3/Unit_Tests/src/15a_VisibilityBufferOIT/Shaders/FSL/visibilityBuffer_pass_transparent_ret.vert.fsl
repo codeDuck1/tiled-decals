@@ -25,7 +25,10 @@
 #define NO_MATERIALID_ON_PIXEL_SHADER_INPUT
 #include "shader_defs.h.fsl"
 #include "vb_resources.h.fsl"
+#include "visibilityBuffer_pass_transparent.srt.h"
+#include "vb_resources_util.h.fsl"
 
+ROOT_SIGNATURE(DefaultRootSignature)
 PsInAlphaTested VS_MAIN( SV_VertexID(uint) vertexID )
 {
 	INIT_MAIN;
