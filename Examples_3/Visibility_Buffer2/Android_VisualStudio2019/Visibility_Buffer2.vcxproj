@@ -62,7 +62,8 @@
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}</ProjectGuid>
-    <RootNamespace>Visibility_Buffer</RootNamespace>
+    <RootNamespace>Visibility_Buffer2</RootNamespace>
+    <ProjectName>Visibility_Buffer2</ProjectName>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <Import Project="..\..\Build_Props\VS\AGDEVersions.Android.props" />

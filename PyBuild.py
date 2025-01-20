@@ -225,6 +225,7 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 	if not os.path.exists(shotImagesDir):
 		os.makedirs(shotImagesDir)
 
+	resultNameSuffix = "";
 	#compare images. loop on all images in the ref directory.
 	#find images with same name. if not found return false
 	refImgsList = os.listdir(referenceUTDirectory) if os.path.exists(referenceUTDirectory) else []
@@ -277,7 +278,6 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 		#note(charlie) When building ut39 as remoteserver, we need the
 		# name of the written files to be different, otherwise they
 		# collide with regular ut39 screenshots
-		resultNameSuffix = "";
 		if "39_particlesystem" in utName.lower() and "RemoteServer" in utPath:
 			resultNameSuffix += "_server";
 
@@ -3516,6 +3516,8 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 	if not quest:
 		vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2019"
 		projects += GetFilesPathByExtension(vb_solutionPath,"apk",False)
+		vb2_solutionPath = "./Examples_3/Visibility_Buffer2/Android_VisualStudio2019"
+		projects += GetFilesPathByExtension(vb2_solutionPath,"apk",False)
 		ephemeris_solutionPath = "../Custom-Middleware/Examples_3/Ephemeris/Android_VisualStudio2019"
 		projects += GetFilesPathByExtension(ephemeris_solutionPath,"apk",False)
 
