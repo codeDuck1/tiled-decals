@@ -206,6 +206,8 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 		psnrThreshold = 55.0  # A couple aliasing pixels on the joint "spheres"
 	if utName.lower() == '09_lightshadowplayground' and ( device == "macos" or device == "ios" ):
 		psnrThreshold = 60.0
+	if utName.lower() == '39_particlesystem' and ( device == "macos" ):
+		psnrThreshold = 60.0 # OIT is not deterministic with very high amounts of overlapping surfaces
 	if (utName.lower() == '09_lightshadowplayground' or utName.lower() == 'visibility_buffer' ) and ( device == "macos" ):  # mac intel has driver glitches showing up with MSAA
 		psnrThreshold = 25.0
 
@@ -2234,7 +2236,7 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		#we don't want to build Xbox one solutions when building PC
 		#we don't want to run ImageConvertTools when building PC
 		#we don't want to run AssetPipelineCmd when building PC
-		if "PC Visual Studio 2019" in proj and "Release" in proj and not "ImageConvertTools" in proj and not "AssetPipelineCmd" in proj :
+		if "PC Visual Studio 2019" in proj and "Release" in proj and not "ImageConvertTools" in proj and not "AssetPipelineCmd" in proj:
 			fileList.append(proj)
 
 	for proj in fileList:
@@ -2990,7 +2992,7 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 	config = "Debug" if sanitizer_pass else "Release"
 
 	for proj in projects:
-		if "PS4 Visual Studio 2019" in proj and config in proj:
+		if "PS4 Visual Studio 2019" in proj and config in proj :
 			fileList.append(proj)
 
 	for filename in fileList:
@@ -3126,7 +3128,7 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 	config = "Debug" if sanitizer_pass else "Release"
 
 	for proj in projects:
-		if "Prospero Visual Studio 2019" in proj and config in proj:
+		if "Prospero Visual Studio 2019" in proj and config in proj :
 			fileList.append(proj)
 
 	for filename in fileList:
@@ -4019,7 +4021,6 @@ def BuildOrbisProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 	msBuildPath = FindMSBuild17()
 
 	configurations = ["Debug", "Release"]
-	platform = "ORBIS"
 
 	if skipDebug:
 		configurations.remove("Debug")
@@ -4063,6 +4064,7 @@ def BuildOrbisProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 				fileList.append(proj)
 
 	for proj in fileList:
+		platform = "ORBIS"
 		#get current path for sln file
 		#strip the . from ./ in the path
 		#replace / by the os separator in case we need // or \\
@@ -4084,8 +4086,9 @@ def BuildOrbisProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 		if filename == "VisibilityBuffer.sln":
 			if "DebugDx11" in configurations : configurations.remove("DebugDx11")
 			if "ReleaseDx11" in configurations : configurations.remove("ReleaseDx11")
-		elif filename == "HLSLParser.sln":
+		elif filename == "HLSLParser.sln" or "VideoStreamServer" in filename :
 			configurations = ["Debug", "Release"]
+			platform="x64"
 
 		#for conf in configurations:
 		retCode = 0
@@ -4189,7 +4192,6 @@ def BuildProsperoProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 	msBuildPath = FindMSBuild17()
 
 	configurations = ["Debug", "Release"]
-	platform = "Prospero"
 
 	if skipDebug:
 		configurations.remove("Debug")
@@ -4233,6 +4235,7 @@ def BuildProsperoProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 				fileList.append(proj)
 
 	for proj in fileList:
+		platform = "Prospero"
 		#get current path for sln file
 		#strip the . from ./ in the path
 		#replace / by the os separator in case we need // or \\
@@ -4253,8 +4256,9 @@ def BuildProsperoProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 		if filename == "VisibilityBuffer.sln":
 			if "DebugDx11" in configurations : configurations.remove("DebugDx11")
 			if "ReleaseDx11" in configurations : configurations.remove("ReleaseDx11")
-		elif filename == "HLSLParser.sln":
+		elif filename == "HLSLParser.sln" or "VideoStreamServer" in filename :
 			configurations = ["Debug", "Release"]
+			platform="x64"
 
 		#for conf in configurations:
 		retCode = 0
