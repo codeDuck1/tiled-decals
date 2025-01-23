@@ -329,6 +329,7 @@ static void GamepadResetState(InputPortIndex portIndex)
     gpad.mRumbleLow = 0.0f;
     gpad.mRumbleStopped = false;
     gpad.mLightReset = true;
+    gpad.mActive = false;
 }
 
 void GamepadUpdateLastState(InputPortIndex portIndex)
