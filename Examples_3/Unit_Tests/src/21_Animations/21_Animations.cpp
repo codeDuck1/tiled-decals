@@ -2130,15 +2130,21 @@ public:
         //
         // Initialize with the length of the clip they are controlling and an
         // optional external time to set based on their updating
-        for (size_t i = 0; i < MAX_ANIMATED_OBJECTS; i++)
-        {
-            gStandClipController[i].Initialize(gStandClip.GetDuration(), &gUIData.mStandClip.mAnimationTime);
-            gWalkClipController[i].Initialize(gWalkClip.GetDuration(), &gUIData.mWalkClip.mAnimationTime);
-            gJogClipController[i].Initialize(gJogClip.GetDuration(), &gUIData.mJogClip.mAnimationTime);
-            gRunClipController[i].Initialize(gRunClip.GetDuration(), &gUIData.mRunClip.mAnimationTime);
-            gNeckCrackClipController[i].Initialize(gNeckCrackClip.GetDuration(), &gUIData.mNeckCrackClip.mAnimationTime);
-        }
+        gStandClipController[0].Initialize(gStandClip.GetDuration(), &gUIData.mStandClip.mAnimationTime);
+        gWalkClipController[0].Initialize(gWalkClip.GetDuration(), &gUIData.mWalkClip.mAnimationTime);
+        gJogClipController[0].Initialize(gJogClip.GetDuration(), &gUIData.mJogClip.mAnimationTime);
+        gRunClipController[0].Initialize(gRunClip.GetDuration(), &gUIData.mRunClip.mAnimationTime);
+        gNeckCrackClipController[0].Initialize(gNeckCrackClip.GetDuration(), &gUIData.mNeckCrackClip.mAnimationTime);
         gShatterClipContoller.Initialize(gShatterClip.GetDuration(), &gUIData.mShatterClip.mAnimationTime);
+
+        for (size_t i = 1; i < MAX_ANIMATED_OBJECTS; i++)
+        {
+            gStandClipController[i].Initialize(gStandClip.GetDuration(), NULL);
+            gWalkClipController[i].Initialize(gWalkClip.GetDuration(), NULL);
+            gJogClipController[i].Initialize(gJogClip.GetDuration(), NULL);
+            gRunClipController[i].Initialize(gRunClip.GetDuration(), NULL);
+            gNeckCrackClipController[i].Initialize(gNeckCrackClip.GetDuration(), NULL);
+        }
 
         // ANIMATIONS
         //
