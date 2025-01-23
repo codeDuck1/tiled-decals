@@ -473,7 +473,7 @@ public:
         // Instance buffer
         BufferLoadDesc spriteVbDesc = {};
         spriteVbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
-        spriteVbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+        spriteVbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
         spriteVbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
         spriteVbDesc.mDesc.mStartState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
         spriteVbDesc.mDesc.mFirstElement = 0;
