@@ -3286,7 +3286,7 @@ void drawVirtualJoystick(Cmd* pCmd, const float4* color, uint64_t vOffset)
 
     // Outer stick
     float2 joystickSize = float2(extSide) * renderScale;
-    float2 joystickCenter = startPos * renderScale - float2(0.0f, renderSize.y * 0.1f);
+    float2 joystickCenter = startPos * renderScale;
     float2 joystickPos = joystickCenter - joystickSize * 0.5f;
 
     const uint32_t   vertexStride = sizeof(float4);
@@ -3310,8 +3310,8 @@ void drawVirtualJoystick(Cmd* pCmd, const float4* color, uint64_t vOffset)
         stickPos = startPos + halfRad * normalize(delta);
     }
     joystickSize = float2(intSide) * renderScale;
-    joystickCenter = stickPos * renderScale - float2(0.0f, renderSize.y * 0.1f);
-    joystickPos = float2(joystickCenter.getX(), joystickCenter.getY()) - 0.5f * joystickSize;
+    joystickCenter = stickPos * renderScale;
+    joystickPos = joystickCenter - joystickSize * 0.5f;
     updateDesc = { pUserInterface->pVertexBuffer, vOffset };
     beginUpdateResource(&updateDesc);
     TexVertex verticesInner[4] = {};
