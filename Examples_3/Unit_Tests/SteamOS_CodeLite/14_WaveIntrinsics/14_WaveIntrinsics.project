@@ -18,15 +18,15 @@
     <File Name="../../src/14_WaveIntrinsics/Shaders/FSL/shaders.list"/>
   </VirtualDirectory>
   <VirtualDirectory Name="Scripts">
-    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_Normal.lua" />
-    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_QuadReadAcross.lua" />
-    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveBallot.lua" />
-    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveSum.lua" />
-    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveGetLaneIndex.lua" />
-    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveGetMaxActiveIndex.lua" />
-    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveIsFirstLane.lua" />
-    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WavePrefixSum.lua" />
-    <File Name="..\..\src\14_WaveIntrinsics\Scripts\Test_WaveReadLaneFirst.lua" />
+    <File Name="../../src/14_WaveIntrinsics/Scripts/Test_Normal.lua"/>
+    <File Name="../../src/14_WaveIntrinsics/Scripts/Test_QuadReadAcross.lua"/>
+    <File Name="../../src/14_WaveIntrinsics/Scripts/Test_WaveActiveBallot.lua"/>
+    <File Name="../../src/14_WaveIntrinsics/Scripts/Test_WaveActiveSum.lua"/>
+    <File Name="../../src/14_WaveIntrinsics/Scripts/Test_WaveGetLaneIndex.lua"/>
+    <File Name="../../src/14_WaveIntrinsics/Scripts/Test_WaveGetMaxActiveIndex.lua"/>
+    <File Name="../../src/14_WaveIntrinsics/Scripts/Test_WaveIsFirstLane.lua"/>
+    <File Name="../../src/14_WaveIntrinsics/Scripts/Test_WavePrefixSum.lua"/>
+    <File Name="../../src/14_WaveIntrinsics/Scripts/Test_WaveReadLaneFirst.lua"/>
   </VirtualDirectory>
   <Dependencies Name="Debug">
     <Project Name="OS"/>
@@ -103,7 +103,7 @@
         <CustomPreBuild>shaders
 SRC = $(WorkspacePath)/../src/$(ProjectName)/Shaders/FSL/&#xD;
 DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
-fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile&#xD;
+fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose --debug -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile&#xD;
 &#xD;
 shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
@@ -178,8 +178,7 @@ fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -
 &#xD;
 shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
-	</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
