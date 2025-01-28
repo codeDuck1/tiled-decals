@@ -571,6 +571,7 @@ RenderTarget*                   pDebugVRSRenderTarget = NULL;
 /************************************************************************/
 Sampler*                        pSamplerTrilinearAniso = NULL;
 Sampler*                        pSamplerPointClamp = NULL;
+Sampler*                        pSamplerDepth = NULL;
 /************************************************************************/
 // Bindless texture array
 /************************************************************************/
@@ -898,8 +899,19 @@ public:
                                   ADDRESS_MODE_CLAMP_TO_EDGE,
                                   ADDRESS_MODE_CLAMP_TO_EDGE };
 
+        // Some Android phones do not support linear filtering on depth texutres. Disable linear filtering in those cases.
+        bool supportsDepthLinearFiltering = (pRenderer->pGpu->mFormatCaps[TinyImageFormat_D32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER) &&
+                                            (pRenderer->pGpu->mFormatCaps[TinyImageFormat_D32_SFLOAT_S8_UINT] & FORMAT_CAP_LINEAR_FILTER);
+        SamplerDesc depthSamplerDesc = { supportsDepthLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST,
+                                         supportsDepthLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST,
+                                         supportsDepthLinearFiltering ? MIPMAP_MODE_LINEAR : MIPMAP_MODE_NEAREST,
+                                         ADDRESS_MODE_CLAMP_TO_EDGE,
+                                         ADDRESS_MODE_CLAMP_TO_EDGE,
+                                         ADDRESS_MODE_CLAMP_TO_EDGE };
+
         addSampler(pRenderer, &trilinearDesc, &pSamplerTrilinearAniso);
         addSampler(pRenderer, &pointDesc, &pSamplerPointClamp);
+        addSampler(pRenderer, &depthSamplerDesc, &pSamplerDepth);
 
         BufferLoadDesc godrayConstantBufferDesc = {};
         godrayConstantBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -1448,6 +1460,7 @@ public:
 
         removeSampler(pRenderer, pSamplerTrilinearAniso);
         removeSampler(pRenderer, pSamplerPointClamp);
+        removeSampler(pRenderer, pSamplerDepth);
 
         PipelineCacheSaveDesc saveDesc = {};
         saveDesc.pFileName = pPipelineCacheName;
@@ -2540,7 +2553,7 @@ public:
     {
         // Persistent set
         Texture*       godrayTextures[] = { pRenderTargetGodRay[0]->pTexture, pRenderTargetGodRay[1]->pTexture };
-        DescriptorData persistentSetParams[21] = {};
+        DescriptorData persistentSetParams[22] = {};
         persistentSetParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBTex);
         persistentSetParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
         persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gDiffuseMaps);
@@ -2573,22 +2586,24 @@ public:
         persistentSetParams[12].ppSamplers = &pSamplerTrilinearAniso;
         persistentSetParams[13].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBTextureFilter);
         persistentSetParams[13].ppSamplers = &pSamplerPointClamp;
-        persistentSetParams[14].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexWeightsBuffer);
-        persistentSetParams[14].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_WEIGHTS);
-        persistentSetParams[15].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexJointsBuffer);
-        persistentSetParams[15].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_JOINTS);
-        persistentSetParams[16].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexDataBuffer);
-        persistentSetParams[16].ppBuffers = &pGeometryBuffer->mIndex.pBuffer;
-        persistentSetParams[17].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthTexture);
-        persistentSetParams[17].ppTextures = &pDepthBuffer->pTexture;
-        persistentSetParams[18].mIndex = SRT_RES_IDX(SrtData, Persistent, gGodrayBlurWeights);
-        persistentSetParams[18].ppBuffers = &pBufferBlurWeights;
-        persistentSetParams[19].mCount = 1;
-        persistentSetParams[19].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxTexture);
-        persistentSetParams[19].ppTextures = &pSkyboxTri;
-        persistentSetParams[20].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
-        persistentSetParams[20].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 21, persistentSetParams);
+        persistentSetParams[14].mIndex = SRT_RES_IDX(SrtData, Persistent, gSamplerDepth);
+        persistentSetParams[14].ppSamplers = &pSamplerDepth;
+        persistentSetParams[15].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexWeightsBuffer);
+        persistentSetParams[15].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_WEIGHTS);
+        persistentSetParams[16].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexJointsBuffer);
+        persistentSetParams[16].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_JOINTS);
+        persistentSetParams[17].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexDataBuffer);
+        persistentSetParams[17].ppBuffers = &pGeometryBuffer->mIndex.pBuffer;
+        persistentSetParams[18].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthTexture);
+        persistentSetParams[18].ppTextures = &pDepthBuffer->pTexture;
+        persistentSetParams[19].mIndex = SRT_RES_IDX(SrtData, Persistent, gGodrayBlurWeights);
+        persistentSetParams[19].ppBuffers = &pBufferBlurWeights;
+        persistentSetParams[20].mCount = 1;
+        persistentSetParams[20].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxTexture);
+        persistentSetParams[20].ppTextures = &pSkyboxTri;
+        persistentSetParams[21].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
+        persistentSetParams[21].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 22, persistentSetParams);
 
         DescriptorData vbPassTransparentParams[3] = {};
         vbPassTransparentParams[0].mIndex = SRT_RES_IDX(SrtVisibilityPassData, PerBatch, gHeadIndexBufferUAV);
