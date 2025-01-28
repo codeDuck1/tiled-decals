@@ -71,9 +71,7 @@ float GetShadowFactor(float3 position)
 	{
 		// ESM
 		float CShadow = SampleLvlTex2D(gShadowMap, gSamplerTrilinearClamp, posLS.xy, 0).r;
-
-		float esm = exp(-gPerFrameConstants.esmControl * posLS.z) * exp(gPerFrameConstants.esmControl * CShadow);
-
+		float esm = exp((CShadow - posLS.z) * gPerFrameConstants.esmControl);
 		shadowFactor = saturate(2.0 - esm);
 	}
 
