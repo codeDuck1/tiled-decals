@@ -134,10 +134,33 @@ struct UniformBlock
 Buffer*              pCuboidUniformBuffer[gDataBufferCount] = { NULL };
 Buffer*              pTargetUniformBuffer[gDataBufferCount] = { NULL };
 UniformSkeletonBlock gUniformDataTarget;
+
+//--------------------------------------------------------------------------------------------
+// Extended GPU Config settings
+//--------------------------------------------------------------------------------------------
+#define FOREACH_SETTING(X)    X(MaxRigs, 4096)
+
+#define GENERATE_ENUM(x, y)   x,
+#define GENERATE_STRING(x, y) #x,
+#define GENERATE_STRUCT(x, y) uint32_t m##x = y;
+
+typedef enum ESettings
+{
+    FOREACH_SETTING(GENERATE_ENUM) Count
+} ESettings;
+
+const char* gSettingNames[] = { FOREACH_SETTING(GENERATE_STRING) };
+
+// Useful for using names directly instead of subscripting an array
+struct ConfigSettings
+{
+    FOREACH_SETTING(GENERATE_STRUCT)
+} gGpuSettings;
+
 //--------------------------------------------------------------------------------------------
 // CAMERA CONTROLLER & SYSTEMS (File/Log)
 //--------------------------------------------------------------------------------------------
-ICameraController*   pCameraController = NULL;
+ICameraController* pCameraController = NULL;
 
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
@@ -1053,6 +1076,7 @@ void ResetInverseKinematics()
 void RunAnimation(void* pUserData)
 {
     UNREF_PARAM(pUserData);
+    gNumRigs = gNumRigs > gGpuSettings.mMaxRigs ? gGpuSettings.mMaxRigs : gNumRigs;
     // this resets all values to the defaults
     ResetAnimations();
     ResetInverseKinematics();
@@ -1118,7 +1142,7 @@ void BlendRatioChangeCallback(void* pUserData)
 void SetUpAnimationSpecificGuiWindows()
 {
     unsigned uintValMin = 1;
-    unsigned uintValMax = MAX_ANIMATED_OBJECTS;
+    unsigned uintValMax = gGpuSettings.mMaxRigs;
     unsigned sliderStepSizeUint = 1;
     float    sliderStepSizeFloat = 0.001f;
 
@@ -2257,8 +2281,14 @@ public:
 
         // WINDOW AND RENDERER SETUP
         //
+        ExtendedSettings extendedSettings = {};
+        extendedSettings.mNumSettings = ESettings::Count;
+        extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
+        extendedSettings.ppSettingNames = gSettingNames;
+
         RendererDesc settings;
         memset(&settings, 0, sizeof(settings));
+        settings.pExtendedSettings = &extendedSettings;
         initGPUConfiguration(settings.pExtendedSettings);
         initRenderer(GetName(), &settings, &pRenderer);
         // check for init success
