@@ -70,7 +70,7 @@ float GetShadowFactor(float3 position)
 	if( all(GreaterThan(posLS.xy, 0)) && all(LessThan(posLS.xy, 1)))
 	{
 		// ESM
-		float CShadow = SampleLvlTex2D(gShadowMap, gSamplerDepth, posLS.xy, 0).r;
+		float CShadow = SampleLvlTex2D(gShadowMap, gSamplerTrilinearClamp, posLS.xy, 0).r;
 		float esm = exp((CShadow - posLS.z) * gPerFrameConstants.esmControl);
 		shadowFactor = saturate(2.0 - esm);
 	}
@@ -102,13 +102,13 @@ FSOutput PS_MAIN( PsIn In )
 	float depth = 0.0f;
 
 #if USE_VRS
-	depth += LoadTex2DMS(gDepthTexture, gSamplerDepth, uint2(In.position.xy), 0).r;
+	depth += LoadTex2DMS(gDepthTexture, gSamplerTrilinearClamp, uint2(In.position.xy), 0).r;
 #elif SAMPLE_COUNT > 1
 	for(int i = 0; i < SAMPLE_COUNT; ++i)
-		depth += LoadTex2DMS(gDepthTexture, gSamplerDepth, uint2(In.position.xy * 2), i).r;
+		depth += LoadTex2DMS(gDepthTexture, gSamplerTrilinearClamp, uint2(In.position.xy * 2), i).r;
 	depth /= SAMPLE_COUNT;
 #else
-	depth = SampleLvlTex2D(gDepthTexture, gSamplerDepth, In.texCoord, 0).r;
+	depth = SampleLvlTex2D(gDepthTexture, gSamplerTrilinearClamp, In.texCoord, 0).r;
 #endif
 
 	float3 color = float3(0.0f, 0.0f, 0.0f);
