@@ -243,7 +243,7 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 
 	// Calculate Shadow Factor
 	float4 posLS = mul(gPerFrameConstants.transform[VIEW_SHADOW].vp.mat, float4(position, 1.0f));
-	float shadowFactor = calcESMShadowFactor(posLS, gShadowMap, gSamplerDepth, gPerFrameConstants.esmControl);
+	float shadowFactor = calcESMShadowFactor(posLS, gShadowMap, gSamplerTrilinearClamp, gPerFrameConstants.esmControl);
 
 	// Calculate Sun Illumation
 	float3 shadedColor = PBR_shadowFactor(
