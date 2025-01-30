@@ -113,7 +113,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 		for (uint i = 0; i < NUM_CULLING_VIEWPORTS; ++i)
 		{
 #if defined(TARGET_QUEST)
-		float4x4 worldViewProjection = gPerFrameVBConstantsComp.transform[i].mvp.mat[0];
+			float4x4 worldViewProjection = gPerFrameVBConstantsComp.cullingMVP[i];
 #else
 			float4x4 worldViewProjection = gPerFrameVBConstantsComp.transform[i].mvp.mat;
 #endif
