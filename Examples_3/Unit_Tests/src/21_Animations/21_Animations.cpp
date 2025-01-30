@@ -2107,17 +2107,29 @@ public:
         gStickFigureRig.Initialize(RD_ANIMATIONS, gStickFigureName);
 
         // Generate joint vertex buffer
-        generateQuad(&pJointPoints, &gNumberOfJointPoints, gJointRadius);
+        gNumberOfJointPoints = 0;
+        generateQuad(NULL, &gNumberOfJointPoints, gJointRadius);
+        pJointPoints = (float*)tf_malloc(sizeof(float) * gNumberOfJointPoints);
+        generateQuad(pJointPoints, &gNumberOfJointPoints, gJointRadius);
 
         // Generate bone vertex buffer
-        generateIndexedBonePoints(&pBonePoints, &gNumberOfBonePoints, gBoneWidthRatio, gStickFigureRig.mNumJoints,
+        gNumberOfBonePoints = 0;
+        generateIndexedBonePoints(NULL, &gNumberOfBonePoints, gBoneWidthRatio, gStickFigureRig.mNumJoints,
+                                  &gStickFigureRig.mSkeleton.joint_parents()[0]);
+        pBonePoints = (float*)tf_malloc(sizeof(float) * gNumberOfBonePoints);
+        generateIndexedBonePoints(pBonePoints, &gNumberOfBonePoints, gBoneWidthRatio, gStickFigureRig.mNumJoints,
                                   &gStickFigureRig.mSkeleton.joint_parents()[0]);
 
         // Generate attached object vertex buffer
-        generateCuboidPoints(&pCuboidPoints, &gNumberOfCuboidPoints);
+        gNumberOfCuboidPoints = 0;
+        generateCuboidPoints(NULL, &gNumberOfCuboidPoints);
+        pCuboidPoints = (float*)tf_malloc(sizeof(float) * gNumberOfCuboidPoints);
+        generateCuboidPoints(pCuboidPoints, &gNumberOfCuboidPoints);
 
         // Generate cubes vertex buffer
-        generateCuboidPoints(&pCubesPoints, &gNumberOfCubes, 0.065f, 0.065f, 0.065f); // Use cuboids of size 1x1x1
+        generateCuboidPoints(NULL, &gNumberOfCubes, 0.065f, 0.065f, 0.065f); // Use cuboids of size 1x1x1
+        pCubesPoints = (float*)tf_malloc(sizeof(float) * gNumberOfCubes);
+        generateCuboidPoints(pCubesPoints, &gNumberOfCubes, 0.065f, 0.065f, 0.065f); // Use cuboids of size 1x1x1
 
         gOzzLogoRig.Initialize(RD_ANIMATIONS, gOzzLogoName);
 

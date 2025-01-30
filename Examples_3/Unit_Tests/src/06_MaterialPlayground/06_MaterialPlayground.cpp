@@ -3395,7 +3395,10 @@ public:
         const float jointRadius = boneWidthRatio * 0.5f; // set to replicate Ozz skeleton
 
         // Generate joint vertex buffer
-        generateQuad(&pStagingData->pJointPoints, &gVertexCountSkeletonJoint, jointRadius);
+        gVertexCountSkeletonJoint = 0;
+        generateQuad(NULL, &gVertexCountSkeletonJoint, jointRadius);
+        pStagingData->pJointPoints = (float*)tf_malloc(sizeof(float) * gVertexCountSkeletonJoint);
+        generateQuad(pStagingData->pJointPoints, &gVertexCountSkeletonJoint, jointRadius);
 
         uint64_t       jointDataSize = gVertexCountSkeletonJoint * sizeof(float);
         BufferLoadDesc jointVbDesc = {};
@@ -3408,7 +3411,11 @@ public:
         addResource(&jointVbDesc, NULL);
 
         // Generate bone vertex buffer
-        generateIndexedBonePoints(&pStagingData->pBonePoints, &gVertexCountSkeletonBone, boneWidthRatio, gAnimationRig.mNumJoints,
+        gVertexCountSkeletonBone = 0;
+        generateIndexedBonePoints(NULL, &gVertexCountSkeletonBone, boneWidthRatio, gAnimationRig.mNumJoints,
+                                  &gAnimationRig.mSkeleton.joint_parents()[0]);
+        pStagingData->pBonePoints = (float*)tf_malloc(sizeof(float) * gVertexCountSkeletonBone);
+        generateIndexedBonePoints(pStagingData->pBonePoints, &gVertexCountSkeletonBone, boneWidthRatio, gAnimationRig.mNumJoints,
                                   &gAnimationRig.mSkeleton.joint_parents()[0]);
 
         uint64_t       boneDataSize = gVertexCountSkeletonBone * sizeof(float);
