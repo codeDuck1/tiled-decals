@@ -601,7 +601,10 @@ public:
         // Generate sphere vertex buffer
         if (!pSpherePoints)
         {
-            generateSpherePoints(&pSpherePoints, &gNumberOfSpherePoints, gSphereResolution, gSphereDiameter);
+            gNumberOfSpherePoints = 0;
+            generateSpherePoints(NULL, &gNumberOfSpherePoints, gSphereResolution, gSphereDiameter);
+            pSpherePoints = (float*)tf_malloc(sizeof(float) * gNumberOfSpherePoints);
+            generateSpherePoints(pSpherePoints, &gNumberOfSpherePoints, gSphereResolution, gSphereDiameter);
         }
 
         struct ArchiveOpenDesc openDesc = { 0 };
