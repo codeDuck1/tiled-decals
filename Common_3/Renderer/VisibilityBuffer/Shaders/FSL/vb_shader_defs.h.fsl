@@ -86,6 +86,9 @@ STRUCT(PerFrameVBConstantsData)
 {
 	DATA(Transform, transform[NUM_CULLING_VIEWPORTS], None);
 	DATA(CullingViewPort, cullingViewports[NUM_CULLING_VIEWPORTS], None);
+#if defined(TARGET_QUEST) || defined(QUEST_VR)
+	DATA(float4x4, cullingMVP[NUM_CULLING_VIEWPORTS], None);
+#endif
 	DATA(uint, numViewports, None);
 };
 

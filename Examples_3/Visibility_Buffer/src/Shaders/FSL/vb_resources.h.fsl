@@ -55,7 +55,7 @@ STRUCT(VsInVBOpaque)
 
 STRUCT(UniformCameraSkyData)
 {
-	DATA(float4x4, projView, None);
+	DATA(CameraMatrix, projView, None);
 	DATA(float3, camPos, None);
 };
 

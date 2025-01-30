@@ -40,7 +40,11 @@ VSOutput VS_MAIN( VSInput Input )
 {
     INIT_MAIN;
     VSOutput result;
-    result.Position = mul(gUniformCameraSky.projView, Input.Position);
+	#if FT_MULTIVIEW
+		result.Position = mul(gUniformCameraSky.projView.mat[VR_VIEW_ID], Input.Position);
+	#else
+		result.Position = mul(gUniformCameraSky.projView.mat, Input.Position);
+	#endif
 	result.Position = result.Position.xyww; //this makes depth buffer 1.0
 
 	result.pos = Input.Position.xyz;

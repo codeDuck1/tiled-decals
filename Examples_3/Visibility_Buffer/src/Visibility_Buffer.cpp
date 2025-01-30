@@ -2863,6 +2863,12 @@ public:
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].projection = cameraProj;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].mvp =
             currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp * cameraModel;
+#ifdef QUEST_VR
+        currentFrame->gPerFrameVBUniformData.cullingMVP[VIEW_SHADOW] =
+            currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].mvp.mCamera;
+        currentFrame->gPerFrameVBUniformData.cullingMVP[VIEW_CAMERA] =
+            CameraMatrix::perspectiveCombinedVREyes(gAppSettings.nearPlane, gAppSettings.farPlane) * cameraView * cameraModel;
+#endif
         /************************************************************************/
         // Culling data
         /************************************************************************/

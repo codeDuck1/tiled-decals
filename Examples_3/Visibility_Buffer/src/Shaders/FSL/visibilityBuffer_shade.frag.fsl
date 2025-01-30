@@ -221,6 +221,9 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		gPerFrameConstants.frustumPlaneSizeNormalized,
 		In.position.xy,
 		gDepthTex,
+#if FT_MULTIVIEW && (SAMPLE_COUNT <= 1)
+		In.ViewID,
+#endif
 		gDepthSampler);
 
 	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && bool(gMeshConstantsBuffer[materialID].twoSided);
