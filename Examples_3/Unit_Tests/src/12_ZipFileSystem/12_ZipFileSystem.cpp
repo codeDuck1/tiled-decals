@@ -105,18 +105,23 @@ Buffer*   pZipTextureVertexBuffer = NULL;
 Pipeline* pZipTexturePipeline = NULL;
 
 // Occlusion Query
-const uint32_t gMaxOcclusionQueries = 2;
-const uint32_t gOccTestOccuionSphereMaxIndex = 0;
-const uint32_t gOccTestOccuionSphereIndex = 1;
+#ifdef QUEST_VR
+const uint32_t gViewCount = 2;
+#else
+const uint32_t gViewCount = 1;
+#endif
+const uint32_t gMaxOcclusionQueries = 2 * gViewCount;
+const uint32_t gOccTestOcclusionSphereMaxIndex = 0;
+const uint32_t gOccTestOcclusionSphereIndex = 1;
 
 QueryPool* pOcclusionQueryPool[gDataBufferCount] = {};
 Pipeline*  pOcclusionMax = NULL;
 Pipeline*  pOcclusionTest = NULL;
 Buffer*    pSphereVertexBuffer = NULL;
 
-unsigned char gOcclsuionText[256];
-bstring       gOcclusionbstr = bemptyfromarr(gOcclsuionText);
-float4        gOccluion1Color = float4(0.0f, 1.0f, 0.0f, 1.0f);
+unsigned char gOcclusionText[256];
+bstring       gOcclusionbstr = bemptyfromarr(gOcclusionText);
+float4        gOcclusion1Color = float4(0.0f, 1.0f, 0.0f, 1.0f);
 
 Buffer* pProjViewUniformBuffer[gDataBufferCount] = { NULL };
 
@@ -1027,7 +1032,7 @@ public:
 
                 DynamicTextWidget occlusionRedWidget;
                 occlusionRedWidget.pText = &gOcclusionbstr;
-                occlusionRedWidget.pColor = &gOccluion1Color;
+                occlusionRedWidget.pColor = &gOcclusion1Color;
                 UIWidget* pOcclusionWidget =
                     uiAddComponentWidget(pGui_OcclusionData, "Sphere Occlusion:", &occlusionRedWidget, WIDGET_TYPE_DYNAMIC_TEXT);
                 luaRegisterWidget(pOcclusionWidget);
@@ -1183,9 +1188,9 @@ public:
         if (pRenderer->pGpu->mOcclusionQueries)
         {
             QueryData occlusionData = {};
-            getQueryData(pRenderer, pOcclusionQueryPool[gFrameIndex], gOccTestOccuionSphereMaxIndex, &occlusionData);
+            getQueryData(pRenderer, pOcclusionQueryPool[gFrameIndex], gOccTestOcclusionSphereMaxIndex, &occlusionData);
             const uint64_t maxOcclusion = occlusionData.mOcclusionCounts;
-            getQueryData(pRenderer, pOcclusionQueryPool[gFrameIndex], gOccTestOccuionSphereIndex, &occlusionData);
+            getQueryData(pRenderer, pOcclusionQueryPool[gFrameIndex], gOccTestOcclusionSphereIndex * gViewCount, &occlusionData);
             const uint64_t testOcclusion = occlusionData.mOcclusionCounts;
             float          visibility = ((maxOcclusion == 0.0f) ? 0.0f : (((float)testOcclusion) / ((float)maxOcclusion))) * 100.0f;
             bformat(&gOcclusionbstr, "Visible texels %u | Total texels %u | (%f%%)", testOcclusion, maxOcclusion, visibility);
@@ -1235,7 +1240,7 @@ public:
 
             cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFrameUniforms);
 
-            occlusionQueryDesc.mIndex = gOccTestOccuionSphereMaxIndex;
+            occlusionQueryDesc.mIndex = gOccTestOcclusionSphereMaxIndex;
             cmdBeginQuery(cmd, pOcclusionQueryPool[gFrameIndex], &occlusionQueryDesc);
             cmdBindVertexBuffer(cmd, 1, &pSphereVertexBuffer, &sphereStride, NULL);
             cmdDraw(cmd, gNumberOfSpherePoints / 6, 0);
@@ -1284,7 +1289,7 @@ public:
 
             cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFrameUniforms);
 
-            occlusionQueryDesc.mIndex = gOccTestOccuionSphereIndex;
+            occlusionQueryDesc.mIndex = gOccTestOcclusionSphereIndex * gViewCount;
             cmdBeginQuery(cmd, pOcclusionQueryPool[gFrameIndex], &occlusionQueryDesc);
             cmdBindVertexBuffer(cmd, 1, &pSphereVertexBuffer, &sphereStride, NULL);
             cmdDraw(cmd, gNumberOfSpherePoints / 6, 0);
