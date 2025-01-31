@@ -10,7 +10,7 @@
 #include "basic.frag.fsl"
 #end
 
-#vert FT_NO_AB  basic.vert
+#vert FT_NO_AB FT_MULTIVIEW  basic.vert
 #include "basic.vert.fsl"
 #end
 
