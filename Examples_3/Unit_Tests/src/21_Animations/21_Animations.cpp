@@ -2101,6 +2101,26 @@ public:
     {
         initHiresTimer(&gAnimationUpdateTimer);
 
+        // WINDOW AND RENDERER SETUP
+        //
+        ExtendedSettings extendedSettings = {};
+        extendedSettings.mNumSettings = ESettings::Count;
+        extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
+        extendedSettings.ppSettingNames = gSettingNames;
+
+        RendererDesc settings;
+        memset(&settings, 0, sizeof(settings));
+        settings.pExtendedSettings = &extendedSettings;
+        initGPUConfiguration(settings.pExtendedSettings);
+        initRenderer(GetName(), &settings, &pRenderer);
+        // check for init success
+        if (!pRenderer)
+        {
+            ShowUnsupportedMessage("Failed To Initialize renderer!");
+            return false;
+        }
+        setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
+
         // RIG
         //
         // Initialize the rig with the path to its ozz file and its rendering details
@@ -2173,7 +2193,7 @@ public:
         gNeckCrackClipController[0].Initialize(gNeckCrackClip.GetDuration(), &gUIData.mNeckCrackClip.mAnimationTime);
         gShatterClipContoller.Initialize(gShatterClip.GetDuration(), &gUIData.mShatterClip.mAnimationTime);
 
-        for (size_t i = 1; i < MAX_ANIMATED_OBJECTS; i++)
+        for (size_t i = 1; i < gGpuSettings.mMaxRigs; i++)
         {
             gStandClipController[i].Initialize(gStandClip.GetDuration(), NULL);
             gWalkClipController[i].Initialize(gWalkClip.GetDuration(), NULL);
@@ -2186,7 +2206,7 @@ public:
         //
         AnimationDesc animationDesc{};
 
-        for (size_t i = 0; i < MAX_ANIMATED_OBJECTS; i++)
+        for (size_t i = 0; i < gGpuSettings.mMaxRigs; i++)
         {
             // Stand Animation
             animationDesc = {};
@@ -2249,7 +2269,7 @@ public:
         //
         const unsigned int gridWidth = 25;
         const unsigned int gridDepth = 10;
-        for (unsigned int i = 0; i < MAX_ANIMATED_OBJECTS; i++)
+        for (unsigned int i = 0; i < gGpuSettings.mMaxRigs; i++)
         {
             gStickFigureAnimObject[i].Initialize(&gStickFigureRig, &gAnimations[0][i]);
 
@@ -2290,26 +2310,6 @@ public:
         gTwoBonesIKDesc.mPoleVector = Vector3::zAxis();
         gTwoBonesIKDesc.mMidAxis = Vector3::zAxis();
         gStickFigureRig.FindJointChain(twoBonesJointNames, 3, gTwoBonesIKDesc.mJointChain);
-
-        // WINDOW AND RENDERER SETUP
-        //
-        ExtendedSettings extendedSettings = {};
-        extendedSettings.mNumSettings = ESettings::Count;
-        extendedSettings.pSettings = (uint32_t*)&gGpuSettings;
-        extendedSettings.ppSettingNames = gSettingNames;
-
-        RendererDesc settings;
-        memset(&settings, 0, sizeof(settings));
-        settings.pExtendedSettings = &extendedSettings;
-        initGPUConfiguration(settings.pExtendedSettings);
-        initRenderer(GetName(), &settings, &pRenderer);
-        // check for init success
-        if (!pRenderer)
-        {
-            ShowUnsupportedMessage("Failed To Initialize renderer!");
-            return false;
-        }
-        setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
 
         // CREATE COMMAND LIST AND GRAPHICS/COMPUTE QUEUES
         //
@@ -2464,12 +2464,12 @@ public:
         skeletonRenderDesc.mNumBonePoints = gNumberOfBonePoints;
         skeletonRenderDesc.mBoneVertexStride = sizeof(float) * 8;
         skeletonRenderDesc.mJointVertexStride = sizeof(float) * 6;
-        skeletonRenderDesc.mMaxAnimatedObjects = MAX_ANIMATED_OBJECTS;
+        skeletonRenderDesc.mMaxAnimatedObjects = gGpuSettings.mMaxRigs;
         skeletonRenderDesc.mJointMeshType = QuadSphere;
         gSkeletonBatcher.Initialize(skeletonRenderDesc);
 
         // Add the rig to the list of skeletons to render
-        for (size_t i = 0; i < MAX_ANIMATED_OBJECTS; i++)
+        for (size_t i = 0; i < gGpuSettings.mMaxRigs; i++)
         {
             gSkeletonBatcher.AddAnimatedObject(&gStickFigureAnimObject[i]);
         }
@@ -2528,7 +2528,7 @@ public:
 
         exitCameraController(pCameraController);
 
-        for (size_t i = 0; i < MAX_ANIMATED_OBJECTS; i++)
+        for (size_t i = 0; i < gGpuSettings.mMaxRigs; i++)
         {
             gStickFigureAnimObject[i].Exit();
 
