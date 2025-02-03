@@ -2241,6 +2241,7 @@ public:
 
         gFrameTimeDraw.mFontColor = 0xff00ff00;
         gFrameTimeDraw.mFontSize = 18.0f;
+        gFrameTimeDraw.mFontID = gFontID;
         float2 txtSize = cmdDrawCpuProfile(cmd, screenCoords, &gFrameTimeDraw);
 
         screenCoords = float2(8.0f, txtSize.y + 75.f);

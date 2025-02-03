@@ -1,82 +1,64 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Examples_3\Unit_Tests\src\14_WaveIntrinsics">
-      <UniqueIdentifier>{0512eb9f-648e-4f42-a1d8-abe6d7df3409}</UniqueIdentifier>
+    <Filter Include="Source">
+      <UniqueIdentifier>{df2e65e6-7979-467e-99a2-bb3fe7e4af0e}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{885cc4aa-bb58-4a6e-8df9-991858025a11}</UniqueIdentifier>
+    <Filter Include="FSLShaders">
+      <UniqueIdentifier>{cd27457a-7937-45a2-8b05-2e733a1babad}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{8cc350f3-5014-4405-91cc-de3f80b8ddea}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3">
-      <UniqueIdentifier>{dd3195b5-a982-4a86-9f26-1bbb5e72a8bf}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders\FSL">
-      <UniqueIdentifier>{d6bbfffc-fa26-41ff-a710-01f25ce7b9ab}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders">
-      <UniqueIdentifier>{7993de1b-55c8-4a7a-8394-d7638916bcc2}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts\14_WaveIntrinsics">
-      <UniqueIdentifier>{29c055b8-b6ed-4578-8426-aa5d3ab24a78}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{33a244f3-0456-4503-bb12-d336ab2f0841}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art">
-      <UniqueIdentifier>{8bf2ded6-7694-4c34-a42c-9efd4df9d7d9}</UniqueIdentifier>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{9efaf560-fe26-4d7d-857c-c657cc8c2305}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\14_WaveIntrinsics\14_WaveIntrinsics.cpp">
-      <Filter>Examples_3\Unit_Tests\src\14_WaveIntrinsics</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\magnify.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\magnify.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\resources.h.fsl">
-      <Filter>Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\shaders.list">
-      <Filter>Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\wave.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\14_WaveIntrinsics\Shaders\FSL\wave.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\14_WaveIntrinsics\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_Normal.lua">
-      <Filter>Art\Scripts\14_WaveIntrinsics</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_QuadReadAcross.lua">
-      <Filter>Art\Scripts\14_WaveIntrinsics</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveActiveBallot.lua">
-      <Filter>Art\Scripts\14_WaveIntrinsics</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveActiveSum.lua">
-      <Filter>Art\Scripts\14_WaveIntrinsics</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveGetLaneIndex.lua">
-      <Filter>Art\Scripts\14_WaveIntrinsics</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveGetMaxActiveIndex.lua">
-      <Filter>Art\Scripts\14_WaveIntrinsics</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveIsFirstLane.lua">
-      <Filter>Art\Scripts\14_WaveIntrinsics</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WavePrefixSum.lua">
-      <Filter>Art\Scripts\14_WaveIntrinsics</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveReadLaneFirst.lua">
-      <Filter>Art\Scripts\14_WaveIntrinsics</Filter>
+      <Filter>Scripts</Filter>
     </None>
   </ItemGroup>
 </Project>

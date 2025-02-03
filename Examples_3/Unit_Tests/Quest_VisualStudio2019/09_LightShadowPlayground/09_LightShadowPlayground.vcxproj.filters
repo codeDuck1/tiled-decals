@@ -1,73 +1,55 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Examples_3\Unit_Tests\src\09_LightShadowPlayground">
-      <UniqueIdentifier>{6a0b101c-2c79-482c-9114-0c15a5bc4b44}</UniqueIdentifier>
+    <Filter Include="Source">
+      <UniqueIdentifier>{9876dc27-3c79-4044-aff0-6a92a8bc3a3e}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{9b9c2c17-9e27-4bdc-a36b-926c221702d2}</UniqueIdentifier>
+    <Filter Include="Headers">
+      <UniqueIdentifier>{9ac955b3-c7f5-4c3c-be70-5d0262de79ae}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{acf87982-0857-453e-92af-36f8221a3fe1}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3">
-      <UniqueIdentifier>{62b30851-8e85-4db9-9986-57ce9f795608}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Visibility_Buffer\src">
-      <UniqueIdentifier>{147ec86d-1fd0-40ce-a6b1-2aaf110cba4b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Visibility_Buffer">
-      <UniqueIdentifier>{61dcd204-f36c-42af-86a9-8c6e252345db}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts\09_LightShadowPlayground">
-      <UniqueIdentifier>{7b70e752-f6cf-4dbe-bbbe-ffc425d9e293}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{b7a69292-f190-46fc-bec3-2b58907ae1a3}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art">
-      <UniqueIdentifier>{3bf280a2-0c35-476b-bc5b-cfdcc2cad1a7}</UniqueIdentifier>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{e129f661-124e-4fb5-a00e-63b89bf41267}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\09_LightShadowPlayground\09_LightShadowPlayground.cpp">
-      <Filter>Examples_3\Unit_Tests\src\09_LightShadowPlayground</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Visibility_Buffer\src\SanMiguel.cpp">
-      <Filter>Examples_3\Visibility_Buffer\src</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Visibility_Buffer\src\SanMiguelSDF.cpp">
-      <Filter>Examples_3\Visibility_Buffer\src</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h">
-      <Filter>Examples_3\Visibility_Buffer\src</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguelSDF.h">
-      <Filter>Examples_3\Visibility_Buffer\src</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <None Include="..\..\..\..\Art\Scripts\09_LightShadowPlayground\Test_ASM.lua">
-      <Filter>Art\Scripts\09_LightShadowPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\09_LightShadowPlayground\Test_ESM.lua">
-      <Filter>Art\Scripts\09_LightShadowPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\09_LightShadowPlayground\Test_MSM.lua">
-      <Filter>Art\Scripts\09_LightShadowPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\09_LightShadowPlayground\Test_SDF.lua">
-      <Filter>Art\Scripts\09_LightShadowPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\09_LightShadowPlayground\Test_VSM.lua">
-      <Filter>Art\Scripts\09_LightShadowPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\Test_MSAA_0.lua">
-      <Filter>Art\Scripts</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\Test_MSAA_2.lua">
-      <Filter>Art\Scripts</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\Test_MSAA_4.lua">
-      <Filter>Art\Scripts</Filter>
+      <Filter>Scripts</Filter>
     </None>
   </ItemGroup>
 </Project>

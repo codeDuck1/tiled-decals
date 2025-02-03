@@ -1,157 +1,142 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Examples_3\Unit_Tests\src\06_MaterialPlayground">
-      <UniqueIdentifier>{f5c33cf7-11b3-4ca3-aee1-cfbdd8c58abf}</UniqueIdentifier>
+    <Filter Include="Source">
+      <UniqueIdentifier>{68a81764-c08a-4084-8f0c-4c4bdcc84545}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{f1f4f9b0-d4e3-4311-8dcd-c78dbc60fffc}</UniqueIdentifier>
+    <Filter Include="Headers">
+      <UniqueIdentifier>{788484b5-1b4a-4dbc-ad64-836eb2dd5351}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{633346da-60d2-40ad-9832-f8a9a3fd4ce0}</UniqueIdentifier>
+    <Filter Include="FSLShaders">
+      <UniqueIdentifier>{afedeab1-4095-4d8b-9e00-35cdfcc1dd9b}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3">
-      <UniqueIdentifier>{408149c7-a0c9-472d-a91a-35037de8180d}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL">
-      <UniqueIdentifier>{d53f36bd-d204-4e20-a28c-8cb6b07bfff7}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders">
-      <UniqueIdentifier>{21650d1e-e49d-41d1-99a8-9b5d9d544e98}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts\06_MaterialPlayground">
-      <UniqueIdentifier>{033a4214-828c-456d-b1c8-92cc0b277ed0}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{0ee2d405-877a-4aaf-ac6f-c546a09ddd64}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art">
-      <UniqueIdentifier>{b96f5b24-81d9-4e9f-bae6-ba505fb14c40}</UniqueIdentifier>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{3e061b9a-5634-47d5-91f2-cfa56f597c52}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\06_MaterialPlayground\06_MaterialPlayground.cpp">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\capsules.srt.h">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\compute_specular_comp.srt.h">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair.srt.h">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\perframe_set.h">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\persistent_set.h">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\06_MaterialPlayground\Shaders\FSL\srt.h">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_length_constraints.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_local_constraints.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_shock_propagation.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_update_follow_hairs.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_integrate.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_pre_warm.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_shadow.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_shadow.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_short_cut_clear.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_short_cut_depth_peeling.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_short_cut_fill_color.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_short_cut_resolve_color.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\hair_short_cut_resolve_depth.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\BRDFIntegration.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\computeIrradianceMap.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\computeSpecularMap.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\fullscreen.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\renderSceneBRDF.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\renderSceneBRDF.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\renderSceneShadows.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\renderSceneShadows.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\shaders.list">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\showCapsules.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\showCapsules.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\skybox.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\skybox.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\06_MaterialPlayground\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\loadGroundTextures.lua">
-      <Filter>Art\Scripts\06_MaterialPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\loadModels.lua">
-      <Filter>Art\Scripts\06_MaterialPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\loadTextures.lua">
-      <Filter>Art\Scripts\06_MaterialPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\Test_Hair.lua">
-      <Filter>Art\Scripts\06_MaterialPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\Test_Metal.lua">
-      <Filter>Art\Scripts\06_MaterialPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\Test_Wood.lua">
-      <Filter>Art\Scripts\06_MaterialPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\updateCamera.lua">
-      <Filter>Art\Scripts\06_MaterialPlayground</Filter>
+      <Filter>Scripts</Filter>
     </None>
   </ItemGroup>
 </Project>

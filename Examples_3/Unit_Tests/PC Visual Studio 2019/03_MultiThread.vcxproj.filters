@@ -1,67 +1,52 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Examples_3\Unit_Tests\src\03_MultiThread">
-      <UniqueIdentifier>{adc04741-9dce-4319-b574-f8424fad8e9b}</UniqueIdentifier>
+    <Filter Include="Source">
+      <UniqueIdentifier>{e236a07b-61f4-41af-8d4c-316565c64a66}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{2b0ab343-2167-401c-83c9-b89f40313c40}</UniqueIdentifier>
+    <Filter Include="Headers">
+      <UniqueIdentifier>{b2494377-287f-4820-9253-6157e00aa115}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{d72bd4ab-1e95-40b4-b90d-d67ecaeb4323}</UniqueIdentifier>
+    <Filter Include="FSLShaders">
+      <UniqueIdentifier>{0a2c8480-8053-49fa-945c-ca798f0f478e}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3">
-      <UniqueIdentifier>{c330428b-085f-4ec1-b5c5-337dff522a63}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL">
-      <UniqueIdentifier>{37aee3a6-33e7-4878-a2f2-2f9a2d26da13}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\03_MultiThread\Shaders">
-      <UniqueIdentifier>{f6aada54-04fc-4b77-a4f0-daf2ac919e57}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts\03_MultiThread">
-      <UniqueIdentifier>{715acde0-580b-4eaa-b3ce-5c699bef0779}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{c0d8c4a3-51b5-4a71-ba93-621e56661795}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art">
-      <UniqueIdentifier>{58b24926-f721-4dc6-8e30-8e3c00f83636}</UniqueIdentifier>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{5625d837-568d-4d31-be33-a19229c0601b}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\03_MultiThread\03_MultiThread.cpp">
-      <Filter>Examples_3\Unit_Tests\src\03_MultiThread</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <ClInclude Include="..\src\03_MultiThread\Shaders\FSL\srt.h">
-      <Filter>Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Graph.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Graph.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Particle.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Particle.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\resources.h.fsl">
-      <Filter>Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\shaders.list">
-      <Filter>Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Skybox.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Skybox.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\03_MultiThread\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <None Include="..\..\..\Art\Scripts\03_MultiThread\Test_TurnOffPlots.lua">
-      <Filter>Art\Scripts\03_MultiThread</Filter>
+      <Filter>Scripts</Filter>
     </None>
   </ItemGroup>
 </Project>

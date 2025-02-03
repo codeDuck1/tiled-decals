@@ -1,76 +1,55 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Examples_3\Unit_Tests\src\16_Raytracing">
-      <UniqueIdentifier>{5d48f183-6ec4-42be-8dd6-128af4f70699}</UniqueIdentifier>
+    <Filter Include="Source">
+      <UniqueIdentifier>{9e1b8ab7-e8af-477e-8d73-d08310a2860d}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{d3b8787e-5d72-46e5-9c6e-2ff8123fdf38}</UniqueIdentifier>
+    <Filter Include="Headers">
+      <UniqueIdentifier>{516e7147-e870-4d9f-a9be-b2821b0b8175}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{026bd05a-64f9-488a-80ef-41d58f6ae259}</UniqueIdentifier>
+    <Filter Include="FSLShaders">
+      <UniqueIdentifier>{492966ce-1862-4bd4-bf03-59ebf35e1db5}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3">
-      <UniqueIdentifier>{eb533550-d681-434e-bdd0-d77f039a1b84}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Visibility_Buffer\src">
-      <UniqueIdentifier>{870d7e3c-7d7d-4df6-94cb-4061d301f9ea}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Visibility_Buffer">
-      <UniqueIdentifier>{595c0865-8b42-447d-bed1-d82946137970}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL">
-      <UniqueIdentifier>{0fb992be-298c-476c-b1fa-df2b9f4c4016}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\16_Raytracing\Shaders">
-      <UniqueIdentifier>{4bc26402-69e3-443b-b587-f229cab9db9f}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts\16_Raytracing">
-      <UniqueIdentifier>{a85211a6-ff37-4118-9174-05153d49526c}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{2e119be2-526e-485b-a5cc-cc898180dae1}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art">
-      <UniqueIdentifier>{ca84b31d-fb50-403e-9482-a6e45d398687}</UniqueIdentifier>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{aa524819-b4a9-4b6a-8f86-97ce6af460b2}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\16_Raytracing\16_Raytracing.cpp">
-      <Filter>Examples_3\Unit_Tests\src\16_Raytracing</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Visibility_Buffer\src\SanMiguel.cpp">
-      <Filter>Examples_3\Visibility_Buffer\src</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h">
-      <Filter>Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h">
-      <Filter>Examples_3\Visibility_Buffer\src</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\srt.h">
-      <Filter>Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DenoiserInputsPass.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DenoiserInputsPass.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DisplayTexture.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DisplayTexture.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\RayQuery.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\shaders.list">
-      <Filter>Examples_3\Unit_Tests\src\16_Raytracing\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <None Include="..\..\..\..\Art\Scripts\16_Raytracing\Test_RaytracingTechnique_RayQuery.lua">
-      <Filter>Art\Scripts\16_Raytracing</Filter>
+      <Filter>Scripts</Filter>
     </None>
   </ItemGroup>
 </Project>
