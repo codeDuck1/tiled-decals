@@ -57,18 +57,35 @@ function ProcessProjectFile(
         }
     }
 
-    CollectFiles("ClCompile")        # c/cpp files
-    CollectFiles("ClInclude")        # h files
-    CollectFiles("FSLShader")        # fsl files
-    CollectFiles("CustomBuild")      # custom build files
-    CollectFiles("ResourceCompile")  # .rc files
-    CollectFiles("Image")            # icon files
-    CollectFiles("None")             # Files that don't get compiled but still show up in the project
+    $FileTypes = @(
+        "ClCompile",        # c/cpp files
+        "ClInclude",        # h files
+        "FSLShader",        # fsl files
+        "CustomBuild",      # custom build files
+        "ResourceCompile",  # .rc files
+        "Image",            # icon files
+        "None"              # Files that don't get compiled but still show up in the project. eg scripts
+    )
+
+    foreach ($TypeName in $FileTypes) {
+        CollectFiles($TypeName)
+    }
 
     $rootFilterGuid = [guid]::NewGuid()
     $filterChildCount = @{}
     $filterUseCount = @{}
     $filters = [ordered]@{}
+    $typeFilters = [ordered]@{}
+    $typeFilters["ClCompile"] = "Source"
+    $typeFilters["ClInclude"] = "Headers"
+    $typeFilters["FSLShader"] = "FSLShaders"
+    $typeFilters["Scripts"] = "Scripts"
+    $typeFilters["Materials"] = "Materials"
+    $typeFilters["None"] = "Misc"
+    $typeFilters["CustomBuild"] = "Misc"
+    $typeFilters["ResourceCompile"] = "Misc"
+    $typeFilters["Image"] = "Misc"
+
     function GetOrCreateFilter {
         param([Parameter(Mandatory)][string]$filterName)
 
@@ -200,16 +217,38 @@ function ProcessProjectFile(
 
         Write-Debug "$compiledFileNameOriginal -> $compiledFileName"
 
-        $lastSlashIndex = $compiledFileName.LastIndexOf("\")
-        if ($lastSlashIndex -lt 0) {
-            Write-Warning "`tNo filter for file $compiledFileName"
-            continue   # No filter for this file
+        $folderName = ""
+        if ($projectPath.Contains("Libraries") -or $projectPath.Contains("Common_3")) {
+            #Use the full directory structure for Library filters
+            $lastSlashIndex = $compiledFileName.LastIndexOf("\")
+            if ($lastSlashIndex -lt 0) {
+                Write-Warning "`tNo filter for file $compiledFileName"
+                continue   # No filter for this file
+            }
+            $folderName = $compiledFileName.Substring(0, $lastSlashIndex)
         }
-        $folderName = $compiledFileName.Substring(0, $lastSlashIndex)
+        else {
+            #Use the flat directory structure for Example filters
+            $typeName = $compiledFiles[$compiledFileNameOriginal]
+            #Files categorized as "None" can be any kind of asset i.e Script, Materials etc.
+            if ($typeName -eq "None") {
+                $extensionType = [System.IO.Path]::GetExtension($compiledFileName)
+                switch ($extensionType) {
+                    ".lua" { $typeName = "Scripts"}
+                    ".fmat" { $typeName = "Materials"}
+                    Default { $typeName = "None"}
+                }
+            }
+            $folderName = $typeFilters[$typeName]
+
+            if ($compiledFileNameOriginal.contains("Common_3")) {
+                $folderName = "$folderName\Shared"
+            }
+        }
 
         $filterGuid = GetOrCreateFilter($folderName)
         $filteredFiles[[string]$compiledFile.Key] = @{
-            filterGuid = $filterGuid 
+            filterGuid = $filterGuid
             nodeType = $compiledFile.Value
         }
 

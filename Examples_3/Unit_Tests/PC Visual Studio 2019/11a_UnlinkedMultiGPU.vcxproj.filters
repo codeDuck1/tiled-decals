@@ -1,67 +1,52 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU">
-      <UniqueIdentifier>{5fcaacf7-5cdb-4fdb-918c-25be30115e4d}</UniqueIdentifier>
+    <Filter Include="Source">
+      <UniqueIdentifier>{6232d8f7-afbf-48c5-aece-7098ae7f0eed}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{30c1289d-ee8b-4420-92df-40b465b3ca3d}</UniqueIdentifier>
+    <Filter Include="Headers">
+      <UniqueIdentifier>{790d7281-f162-41c8-893e-be245c7c2aa6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{aec85572-0387-4da9-bc69-deb78d3314cf}</UniqueIdentifier>
+    <Filter Include="FSLShaders">
+      <UniqueIdentifier>{55b09891-8d95-40cb-9763-4b162dd6545f}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3">
-      <UniqueIdentifier>{92034fe4-586f-412c-aa93-4cd898f3b9eb}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL">
-      <UniqueIdentifier>{6dfe435e-a9b6-471d-a188-baed7718cbe2}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders">
-      <UniqueIdentifier>{09697c92-9c50-48e5-a17d-0f2abc718e5c}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts\11a_UnlinkedMultiGPU">
-      <UniqueIdentifier>{c188d1d9-ebe0-438b-bf78-0b32ed5d69d4}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{4b212597-69a6-4b78-863d-f308b5e1b6af}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art">
-      <UniqueIdentifier>{61d62a5c-f860-47ee-9187-05e9afd02c8c}</UniqueIdentifier>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{4e8d68c9-45a6-423c-b12b-08744458c334}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\11a_UnlinkedMultiGPU\11a_UnlinkedMultiGPU.cpp">
-      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <ClInclude Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\srt.h">
-      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\basic.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\basic.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\copyQuad.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\copyQuad.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\resources.h.fsl">
-      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\shaders.list">
-      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\skybox.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\skybox.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\11a_UnlinkedMultiGPU\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <None Include="..\..\..\Art\Scripts\11a_UnlinkedMultiGPU\Test0.lua">
-      <Filter>Art\Scripts\11a_UnlinkedMultiGPU</Filter>
+      <Filter>Scripts</Filter>
     </None>
   </ItemGroup>
 </Project>

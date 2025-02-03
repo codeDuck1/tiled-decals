@@ -1,160 +1,139 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Examples_3\Unit_Tests\src\10_ScreenSpaceReflections">
-      <UniqueIdentifier>{e71edf7d-d6c9-409d-b6ca-a2901e4e8f0d}</UniqueIdentifier>
+    <Filter Include="Source">
+      <UniqueIdentifier>{4d0e9878-41c9-4d01-9f89-277c9825d2a6}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{9a8d8de3-7612-4294-be3e-ba9f30f07b6a}</UniqueIdentifier>
+    <Filter Include="Headers">
+      <UniqueIdentifier>{77aff6c3-7b5c-4804-b7f2-4701079214e7}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{b5b53c9d-2f70-4d3a-864c-49243a581841}</UniqueIdentifier>
+    <Filter Include="FSLShaders">
+      <UniqueIdentifier>{9812bbb2-c2df-4a65-b729-cd26c6bcbaaf}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3">
-      <UniqueIdentifier>{49fe112f-083b-4fea-b4bf-c03dd1f2b8f6}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Visibility_Buffer\src">
-      <UniqueIdentifier>{48530407-5f22-444f-9550-818ec46e4d5a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Visibility_Buffer">
-      <UniqueIdentifier>{0df3ed78-a88e-424a-b745-fed061163f41}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL">
-      <UniqueIdentifier>{1078b5f5-a2bd-4b8a-92dc-1417174d3f24}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders">
-      <UniqueIdentifier>{82eecb1a-c424-44e9-a713-32bb72cb6fa0}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts\10_ScreenSpaceReflections">
-      <UniqueIdentifier>{311b33ff-d9a9-4eab-85d7-1ef88043ad2a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{6aa05718-a0bc-4fef-a63e-104e8939e4d7}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art">
-      <UniqueIdentifier>{b2143c54-a42a-47c5-8fa6-8417758c3e79}</UniqueIdentifier>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{9aed454d-68e8-4c8a-97dd-cdedcb98c922}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\10_ScreenSpaceReflections\10_ScreenSpaceReflections.cpp">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\Visibility_Buffer\src\SanMiguel.cpp">
-      <Filter>Examples_3\Visibility_Buffer\src</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h">
-      <Filter>Examples_3\Visibility_Buffer\src</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_Common.h.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>Headers</Filter>
     </ClInclude>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\BRDFIntegration.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\clearVisibilityBuffers.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\computeIrradianceMap.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\computeSpecularMap.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\copyDepth.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\DepthDownsample.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\generateMips.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\PPR_Holepatching.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\PPR_Holepatching.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\PPR_Projection.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\PPR_Reflection.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\PPR_Reflection.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\shaders.list">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\Shader_Defs.h.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\skybox.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\skybox.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_ClassifyTiles.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_Intersect.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_PrepareIndirectArgs.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_ResolveEaw.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_ResolveEawStride.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_ResolveSpatial.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\SSSR_ResolveTemporal.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\triangleFiltering.comp.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\vb_resources.h.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\visibilityBufferPass.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\visibilityBufferPass.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\visibilityBufferPassAlpha.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\visibilityBufferPassAlpha.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\visibilityBufferShade.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\visibilityBufferShade.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\10_ScreenSpaceReflections\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <None Include="..\..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_DeviceReset.lua">
-      <Filter>Art\Scripts\10_ScreenSpaceReflections</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderReflections.lua">
-      <Filter>Art\Scripts\10_ScreenSpaceReflections</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderScene.lua">
-      <Filter>Art\Scripts\10_ScreenSpaceReflections</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderSceneExReflections.lua">
-      <Filter>Art\Scripts\10_ScreenSpaceReflections</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderSceneReflections.lua">
-      <Filter>Art\Scripts\10_ScreenSpaceReflections</Filter>
+      <Filter>Scripts</Filter>
     </None>
   </ItemGroup>
 </Project>

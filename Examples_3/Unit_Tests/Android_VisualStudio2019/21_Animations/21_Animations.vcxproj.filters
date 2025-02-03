@@ -1,55 +1,37 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Examples_3\Unit_Tests\src\21_Animations">
-      <UniqueIdentifier>{394e8f31-85c8-42c8-b121-d725d822ff72}</UniqueIdentifier>
+    <Filter Include="Source">
+      <UniqueIdentifier>{bac06ce5-d239-4fd5-9422-7fc7cdf8193a}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{cf896ae0-2280-43d8-a0f3-4f59beec084b}</UniqueIdentifier>
+    <Filter Include="FSLShaders">
+      <UniqueIdentifier>{81e14eb4-adfa-4485-860a-7f6fc42a0de0}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{c66d10bf-f358-4c96-abd8-d7fc94314a84}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3">
-      <UniqueIdentifier>{9ff57a3c-944e-4b0e-a799-84410939a170}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL">
-      <UniqueIdentifier>{14713be1-d4a2-4fcd-8b99-6f8e1362c234}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\21_Animations\Shaders">
-      <UniqueIdentifier>{e1e8f41a-ffff-4790-9015-3730267470fe}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts\21_Animations">
-      <UniqueIdentifier>{94f771df-4585-4740-a396-4fd0d8721e9d}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{0a197fcc-4a76-40ed-8ddb-95c1aaf8ee22}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art">
-      <UniqueIdentifier>{3916f780-92e3-416e-87f1-e75aaf08136f}</UniqueIdentifier>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{2c85da5a-b339-4f2c-bc56-f8d0911da3ff}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\21_Animations\21_Animations.cpp">
-      <Filter>Examples_3\Unit_Tests\src\21_Animations</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\cube.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\cube.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\plane.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\plane.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\21_Animations\Shaders\FSL\shaders.list">
-      <Filter>Examples_3\Unit_Tests\src\21_Animations\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <None Include="..\..\..\..\Art\Scripts\21_Animations\Test0.lua">
-      <Filter>Art\Scripts\21_Animations</Filter>
+      <Filter>Scripts</Filter>
     </None>
   </ItemGroup>
 </Project>

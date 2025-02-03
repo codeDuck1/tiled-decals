@@ -1,67 +1,52 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <Filter Include="Examples_3\Unit_Tests\src\01_Transformations">
-      <UniqueIdentifier>{21e9185f-9e3e-40d9-b83a-19055832d538}</UniqueIdentifier>
+    <Filter Include="Source">
+      <UniqueIdentifier>{87359a11-c997-4cc8-ae8a-c3077bac278c}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src">
-      <UniqueIdentifier>{1ccdb0e8-aec1-41ae-9852-7ef8049aed99}</UniqueIdentifier>
+    <Filter Include="FSLShaders">
+      <UniqueIdentifier>{69d4d5ab-1476-405b-86e7-3a7f9cd0a0e4}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Examples_3\Unit_Tests">
-      <UniqueIdentifier>{5666176b-00ad-4166-adaa-82395bb5971f}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3">
-      <UniqueIdentifier>{88a6cfb6-8dec-4c51-8169-705d398d3a74}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\01_Transformations\Shaders\FSL">
-      <UniqueIdentifier>{d86af127-943e-4cd2-99bd-40bec78a44da}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Examples_3\Unit_Tests\src\01_Transformations\Shaders">
-      <UniqueIdentifier>{d4c88bcd-e931-4c53-90dc-05391c5c573f}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art\Scripts">
-      <UniqueIdentifier>{1d241194-4003-4c9b-82d4-c7f9c20c9d81}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Art">
-      <UniqueIdentifier>{9c9778c6-2c8d-4d6d-b33c-89a73876fba8}</UniqueIdentifier>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{6b7ed866-875e-4e26-bdfe-f9a252aa10b5}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\01_Transformations\01_Transformations.cpp">
-      <Filter>Examples_3\Unit_Tests\src\01_Transformations</Filter>
+      <Filter>Source</Filter>
     </ClCompile>
     <FSLShader Include="..\..\src\01_Transformations\Shaders\FSL\basic.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\01_Transformations\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\01_Transformations\Shaders\FSL\basic.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\01_Transformations\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\01_Transformations\Shaders\FSL\shaders.list">
-      <Filter>Examples_3\Unit_Tests\src\01_Transformations\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\01_Transformations\Shaders\FSL\skybox.frag.fsl">
-      <Filter>Examples_3\Unit_Tests\src\01_Transformations\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\..\src\01_Transformations\Shaders\FSL\skybox.vert.fsl">
-      <Filter>Examples_3\Unit_Tests\src\01_Transformations\Shaders\FSL</Filter>
+      <Filter>FSLShaders</Filter>
     </FSLShader>
     <None Include="..\..\..\..\Art\Scripts\TestBorderless.lua">
-      <Filter>Art\Scripts</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\TestCenteredWindow.lua">
-      <Filter>Art\Scripts</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\TestFullScreen.lua">
-      <Filter>Art\Scripts</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\TestNonCenteredWindow.lua">
-      <Filter>Art\Scripts</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\TestReloadShader.lua">
-      <Filter>Art\Scripts</Filter>
+      <Filter>Scripts</Filter>
     </None>
     <None Include="..\..\..\..\Art\Scripts\TestReloadShaderCapture.lua">
-      <Filter>Art\Scripts</Filter>
+      <Filter>Scripts</Filter>
     </None>
   </ItemGroup>
 </Project>
