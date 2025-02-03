@@ -4,9 +4,6 @@
     <Filter Include="Graphics">
       <UniqueIdentifier>{fc56eadb-2a20-4948-8ec1-dc88594dfaaf}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Graphics\Direct3D11">
-      <UniqueIdentifier>{15be9985-e515-427a-85c4-abbca7af245d}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Graphics\Direct3D12">
       <UniqueIdentifier>{09e37600-551e-41fa-a542-1e41a2f78e70}</UniqueIdentifier>
     </Filter>
@@ -69,12 +66,6 @@
     <ClCompile Include="..\..\..\..\Common_3\Graphics\CommonShaderReflection.cpp">
       <Filter>Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11.cpp">
-      <Filter>Graphics\Direct3D11</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11ShaderReflection.cpp">
-      <Filter>Graphics\Direct3D11</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12.cpp">
       <Filter>Graphics\Direct3D12</Filter>
     </ClCompile>
@@ -111,12 +102,6 @@
     <ClCompile Include="..\..\..\..\Common_3\Tools\ReloadServer\ReloadClient.cpp">
       <Filter>Tools\ReloadServer</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11CapBuilder.h">
-      <Filter>Graphics\Direct3D11</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11Config.h">
-      <Filter>Graphics\Direct3D11</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12CapBuilder.h">
       <Filter>Graphics\Direct3D12</Filter>
     </ClInclude>
