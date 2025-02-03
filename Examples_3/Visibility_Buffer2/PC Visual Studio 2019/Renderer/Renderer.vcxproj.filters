@@ -10,9 +10,6 @@
     <Filter Include="Headers\Shared">
       <UniqueIdentifier>{cab7be7c-9821-4473-94fc-67a34726a49d}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Graphics\Direct3D12">
-      <UniqueIdentifier>{09e37600-551e-41fa-a542-1e41a2f78e70}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Headers">
       <UniqueIdentifier>{4587ca16-35d7-44cb-8706-29e2695a1f67}</UniqueIdentifier>
     </Filter>
@@ -25,12 +22,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\..\Common_3\Graphics\CommonShaderReflection.cpp">
-      <Filter>Source\Shared</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11.cpp">
-      <Filter>Source\Shared</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11ShaderReflection.cpp">
       <Filter>Source\Shared</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12.cpp">
@@ -69,12 +60,6 @@
     <ClCompile Include="..\..\..\..\Common_3\Tools\ReloadServer\ReloadClient.cpp">
       <Filter>Source\Shared</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11CapBuilder.h">
-      <Filter>Headers\Shared</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\Common_3\Graphics\Direct3D11\Direct3D11Config.h">
-      <Filter>Headers\Shared</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12CapBuilder.h">
       <Filter>Headers\Shared</Filter>
     </ClInclude>
