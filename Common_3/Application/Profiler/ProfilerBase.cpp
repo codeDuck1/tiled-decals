@@ -1285,7 +1285,6 @@ void drawGpuProfileRecursive(Cmd* pCmd, const GpuProfiler* pGpuProfiler, const F
         return;
 
     const GpuProfileDrawDesc* pGpuDrawDesc = &gDefaultGpuProfileDrawDesc;
-    float2                    pos(origin.x + pGpuDrawDesc->mChildIndent * pRoot->mDepth, origin.y);
     uint32_t                  nAggregateFrames = S.nAggregateFrames ? S.nAggregateFrames : 1;
     float                     fsToMs = ProfileTickToMsMultiplier((uint64_t)pGpuProfiler->mGpuTimeStampFrequency);
     float                     fAverage = fsToMs * (float)(S.Aggregate[nTimerIndex].nTicks / nAggregateFrames);
@@ -1308,13 +1307,17 @@ void drawGpuProfileRecursive(Cmd* pCmd, const GpuProfiler* pGpuProfiler, const F
     drawDesc.mFontSize = pDrawDesc->mFontSize;
     drawDesc.mFontSpacing = pDrawDesc->mFontSpacing;
     drawDesc.mFontBlur = pDrawDesc->mFontBlur;
-    cmdDrawTextWithFont(pCmd, pos, &drawDesc);
 
-    float2 textSizePx = fntMeasureFontText(printableString, pDrawDesc);
-    origin.y += textSizePx.y + pGpuDrawDesc->mHeightOffset;
-    textSizePx.x += pGpuDrawDesc->mChildIndent * pRoot->mDepth;
-    curTotalTxtSizePx.x = max(textSizePx.x, curTotalTxtSizePx.x);
-    curTotalTxtSizePx.y += textSizePx.y + pGpuDrawDesc->mHeightOffset;
+    if (fAverage > 0.0f)
+    {
+        float2 pos(origin.x + pGpuDrawDesc->mChildIndent * pRoot->mDepth, origin.y);
+        cmdDrawTextWithFont(pCmd, pos, &drawDesc);
+        float2 textSizePx = fntMeasureFontText(printableString, pDrawDesc);
+        origin.y += textSizePx.y + pGpuDrawDesc->mHeightOffset;
+        textSizePx.x += pGpuDrawDesc->mChildIndent * pRoot->mDepth;
+        curTotalTxtSizePx.x = max(textSizePx.x, curTotalTxtSizePx.x);
+        curTotalTxtSizePx.y += textSizePx.y + pGpuDrawDesc->mHeightOffset;
+    }
 
     for (uint32_t i = index + 1; i < pGpuProfiler->mCurrentPoolIndex; ++i)
     {
@@ -1348,6 +1351,26 @@ float2 cmdDrawGpuProfile(Cmd* pCmd, float2 screenCoordsInPx, ProfileToken nProfi
     {
         return totalTextSizePx;
     }
+#if defined(METAL)
+    const char* pcDrawBoundaryOnlyTimersMessage = "This GPU does not support draw bounds timings";
+    const char* pcStageBoundaryOnlyTimersMessage = "This GPU does not support stage bounds timings";
+    pDrawDesc->pText = NULL;
+    if (g_Profile.pGpuDesc->mStageBoundarySamplingSupported)
+    {
+        pDrawDesc->pText = pcDrawBoundaryOnlyTimersMessage;
+    }
+    else if (g_Profile.pGpuDesc->mDrawBoundarySamplingSupported)
+    {
+        pDrawDesc->pText = pcStageBoundaryOnlyTimersMessage;
+    }
+    if (pDrawDesc->pText)
+    {
+        cmdDrawTextWithFont(pCmd, gScreenPos, pDrawDesc);
+        float2 totalTextSizePx = fntMeasureFontText(gGpuProfileTitleText, pDrawDesc);
+        gScreenPos.y += totalTextSizePx.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
+    }
+
+#endif
 
     drawGpuProfileRecursive(pCmd, pGpuProfiler, pDrawDesc, gScreenPos, 0, totalTextSizePx);
 
