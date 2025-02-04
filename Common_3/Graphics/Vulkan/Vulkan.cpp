@@ -8292,7 +8292,7 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
     VkPipelineBindPoint bindPoint = gPipelineBindPoint[pPipeline->mVk.mType];
     vkCmdBindPipeline(pCmd->mVk.pCmdBuf, bindPoint, pPipeline->mVk.pPipeline);
 
-    if (pCmd->mVk.pBoundPipelineLayout != pPipeline->mVk.pPipelineLayout->pLayout)
+    if (pCmd->mVk.pBoundPipeline != pPipeline->mVk.pPipeline || pCmd->mVk.pBoundPipelineLayout != pPipeline->mVk.pPipelineLayout->pLayout)
     {
         pCmd->mVk.pBoundPipelineLayout = pPipeline->mVk.pPipelineLayout->pLayout;
 
@@ -8315,6 +8315,8 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
             }
         }
     }
+
+    pCmd->mVk.pBoundPipeline = pPipeline->mVk.pPipeline;
 
     uint32_t sampleLocationsCount = pCmd->mVk.mGridSizeX * pCmd->mVk.mGridSizeY * pCmd->mVk.mSampleCount;
     if (sampleLocationsCount)
@@ -8924,13 +8926,7 @@ void queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 
 void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 {
-    ASSERT(pQueue);
     ASSERT(pDesc);
-
-#if defined(QUEST_VR)
-    hook_queue_present(pDesc);
-    return;
-#endif
 
     uint32_t    waitSemaphoreCount = pDesc->mWaitSemaphoreCount;
     Semaphore** ppWaitSemaphores = pDesc->ppWaitSemaphores;
@@ -8950,6 +8946,12 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
             captureScreenshot(&desc);
         }
 #endif
+
+#if defined(QUEST_VR)
+        hook_queue_present(pDesc);
+        return;
+#endif // QUEST_VR
+
         ASSERT(pQueue);
         if (waitSemaphoreCount > 0)
         {

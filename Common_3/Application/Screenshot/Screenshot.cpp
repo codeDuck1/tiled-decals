@@ -291,7 +291,10 @@ void captureScreenshot(ScreenshotDesc* pDesc)
     uint32_t        formatByteStride = TinyImageFormat_BitSizeOfBlock(screenshotFormat) / 8;
     uint32_t        rtWidth = pRenderTarget->mWidth;
     uint32_t        rtHeight = pRenderTarget->mHeight;
-    uint32_t        rtSize = rtWidth * rtHeight * formatByteStride;
+    // If we are saving the screenshot of a VR image, the source would be a texture array
+    // So we make the screenshot image having a width that's twice the eye buffer resolution width.
+    rtWidth = rtWidth * pRenderTarget->mArraySize;
+    uint32_t rtSize = rtWidth * rtHeight * formatByteStride;
 
     Cmd* cmd = pScreenshotCapturer->pCmd;
     resetCmdPool(pScreenshotCapturer->pRenderer, pScreenshotCapturer->pCmdPool);

@@ -47,16 +47,35 @@ void CS_MAIN( SV_DispatchThreadID(uint3) DTid)
 {
 	INIT_MAIN;
 
+	uint2 srcXY = DTid.xy;
 	uint2 inputDims = uint2(GetDimensions(gInputTexture, NO_SAMPLER));
-	if (DTid.x >= inputDims.x || DTid.y >= inputDims.y)
+
+#if defined(TARGET_QUEST)
+	// For VR we will be rendering both eye RTs into the output buffer as a single image.
+	// The dispatch size will be the size of the output buffer, so when the dispatch id.x
+	// is greater than the width, that means we need to read from the second eye RT.
+	uint eyeIndex = 0;
+	if (srcXY.x > inputDims.x)
+	{
+		srcXY.x -= inputDims.x;
+		eyeIndex = 1;
+	}
+#endif
+
+	if (srcXY.x >= inputDims.x || srcXY.y >= inputDims.y)
 	{
 		RETURN();
 	}
 	// To be optimized, should improve cache usage by swizzling
 	// Use a sampler to ensure we always have linear color
-	float2 uv = float2(float(DTid.x + 0.5f) / inputDims.x, float(DTid.y + 0.5f) / inputDims.y);
+	float2 uv = float2(float(srcXY.x + 0.5f) / inputDims.x, float(srcXY.y + 0.5f) / inputDims.y);
+#if defined(TARGET_QUEST)
+	float4 color = SampleLvlTex2DArray(gInputTexture, gSamplerPointClamp, float3(uv, eyeIndex), 0);
+	uint offset = DTid.x + DTid.y * inputDims.x * 2;
+#else
 	float4 color = SampleLvlTex2D(gInputTexture, gSamplerPointClamp, uv, 0);
-	uint offset = DTid.x + DTid.y * inputDims.x;
+	uint offset = srcXY.x + srcXY.y * inputDims.x;
+#endif
 
 	if (gScreenShotConstants.flipRedBlue > 0)
 	{

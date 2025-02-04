@@ -1629,6 +1629,7 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
         {
             VkCommandBuffer  pCmdBuf;
             VkRenderPass     pActiveRenderPass;
+            VkPipeline       pBoundPipeline;
             VkPipelineLayout pBoundPipelineLayout;
             // VkSampleLocationEXT is 8 byte each. Choose to store SampleLocation instead.
             SampleLocations  mSampleLocations[MAX_SAMPLE_LOCATIONS];
