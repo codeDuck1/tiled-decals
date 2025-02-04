@@ -2382,7 +2382,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
                                                                                    pRenderer, &pRenderer->mDx.mCallbackCookie);
             if (!SUCCEEDED(res))
             {
-                LOGF(eERROR, "RegisterMessageCallback failed - disabling DirectX12 ID3D12InfoQueue1 debug callbacks", "AddDevice");
+                LOGF(eERROR, "AddDevice | RegisterMessageCallback failed - disabling DirectX12 ID3D12InfoQueue1 debug callbacks");
             }
         }
     }

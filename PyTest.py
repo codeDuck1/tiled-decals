@@ -1967,6 +1967,80 @@ class IOS(Device):
         logFile = exe.parent / 'Documents' / f'{filename}.log'
         return logFile
 
+class Quest(Android):
+
+    class QuestProperty(object):
+        def __init__(self, name: str, value: str):
+            self.name = name
+            self.value = value
+
+    DEVICE_PIN = 1234
+    def __init__(self, platform: Platform):
+        assert platform.is_console(), 'Quest must be of platform type console'
+        self.platform = platform
+        self.device_arg = None
+        devices_res = self.runAdbCmd("devices -l")
+        for line in devices_res.stdout_str().splitlines():
+            if "Quest_2" in line:
+                device_id = line.split(' ')[0]
+                self.device_arg = f'-s {device_id}'
+        
+        assert (self.device_arg is not None), \
+            'Unable to get Quest device ID from ADB. Verify that Quest is connected'
+
+    def setup(self):
+        print(f" -- Setup Quest for testing --")
+        print(f"Set properties required for testing")
+        properties_for_testing = [
+            Quest.QuestProperty("disable_gaurdian", "true"),
+            Quest.QuestProperty("disable_dialogs", "true"),
+            Quest.QuestProperty("disable_autosleep", "true")
+        ]
+        self.setProperties(properties_for_testing)
+
+        print(f"Trigger the proximity sensor to enable display")
+        self.runAdbShell("am broadcast -a com.oculus.vrpowermanager.prox_close")
+
+    def cleanup(self):
+        print(f" -- Cleanup Quest after testing --")
+        print(f"Reset properties to avoid screen burn and save battery life")
+        properties_for_testing = [
+            Quest.QuestProperty("disable_gaurdian", "false"),
+            Quest.QuestProperty("disable_dialogs", "false"),
+            Quest.QuestProperty("disable_autosleep", "false")
+        ]
+        self.setProperties(properties_for_testing)
+
+        print(f"Trigger off the proximity sensor to disable display")
+        self.runAdbShell("am broadcast -a com.oculus.vrpowermanager.prox_far")
+
+    def setProperties(self, properties: List[QuestProperty]) -> None:
+        setPropCmd = "content call --uri content://com.oculus.rc --method SET_PROPERTY "
+        for property in properties:
+            setPropCmd += f"--extra \'{property.name}:b:{property.value}\' "
+        setPropCmd += f"--extra \'PIN:s:{Quest.DEVICE_PIN}\' "
+
+        self.runAdbShell(self, setPropCmd)
+
+    def setup_test(self, is_sanitizer: bool):
+        self.runAdbCmd("logcat -c")
+
+    def runAdbShell(self, command: str) -> str:
+        shell_cmd = f'adb {self.device_arg} shell {command}'
+        result = execute(shell_cmd)
+        if result.code == 0:
+            return result.stdout
+        else:
+            return ''
+
+    def runAdbCmd(self, command: str) -> str:
+        adb_cmd = f'adb {self.device_arg} {command}'
+        result = execute(adb_cmd)
+        if result.code == 0:
+            return result.stdout
+        else:
+            return ''
+
 def format_time(t: float) -> str:
     return time.strftime("%H:%M:%S", time.gmtime(t))
 

@@ -124,8 +124,8 @@ void errorMessagePopup(const char* title, const char* msg, WindowHandle* handle,
 {
     UNREF_PARAM(handle);
 #if defined(AUTOMATED_TESTING)
-    LOGF(eERROR, title);
-    LOGF(eERROR, msg);
+    LOGF(eERROR, "%s", title);
+    LOGF(eERROR, "%s", msg);
 #else
     MessageBoxA((HWND)handle->window, msg, title, MB_OK);
 #endif
@@ -465,7 +465,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
         }
         else if (strcmp(argv[i], "-o") == 0 && i + 1 < argc)
         {
-            strcpy(benchmarkOutput, argv[i + 1]);
+            strncpy_s(benchmarkOutput, sizeof(benchmarkOutput), argv[i + 1], 1024);
         }
         // Allow to set renderer API through command line so that we are able to test the same build with differnt APIs
         // On the TheForge Jenkins setup we change APIs through a lua script that changes the selector variable in the UI,

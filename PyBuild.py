@@ -3285,7 +3285,7 @@ class AndroidTester:
 		zip = zipfile.ZipFile(pulledZipFileObj)
 		zip.extractall(Path(targetDir).absolute())
 
-	def Run(self, args:str):
+	def Run(self, args:str, quest = False):
 
 		from appium import webdriver
 		from selenium.webdriver.support.ui import WebDriverWait
@@ -3308,7 +3308,10 @@ class AndroidTester:
 		driver = None
 		logcatOutput = []
 		try:
+			print(f'Starting appium')
 			driver = webdriver.Remote(self.APPIUM_SERVER_URL, capabilities)
+
+			print(f'Starting screen recording')
 			driver.start_recording_screen()
 
 			print(f'Waiting for {self.PACKAGE_NAME} to launch...')
@@ -3349,7 +3352,6 @@ class AndroidTester:
 				return self.__EnsureGracefulExitMsg(logcatOutput)
 			WebDriverWait(driver, timeout=MAX_WAIT_TIME, poll_frequency=1).until(waitGracefulExitMessage,
 				f'Timed out after waiting {MAX_WAIT_TIME} seconds for {self.PACKAGE_NAME} to print the graceful exit message to logcat!')
-
 		finally:
 			if driver:
 				try:
@@ -3380,7 +3382,8 @@ class AndroidTester:
 							logcatFileValid = True
 
 					print('Quitting driver...')
-					driver.lock()
+					if not quest: #Cannot 'lock' the quest screen. Skipping this step
+						driver.lock()
 					driver.quit()
 
 					# ndk-stack is not a real executable, so we start cmd.exe to run it to emulate terminal behavior
@@ -3515,9 +3518,9 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 	
 	projects.extend(GetFilesPathByExtension("../Remote-Editor/", "apk", False));
 
+	vb_solutionPath = f"./Examples_3/Visibility_Buffer/{solutionDir}"
+	projects += GetFilesPathByExtension(vb_solutionPath,"apk",False)
 	if not quest:
-		vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2019"
-		projects += GetFilesPathByExtension(vb_solutionPath,"apk",False)
 		vb2_solutionPath = "./Examples_3/Visibility_Buffer2/Android_VisualStudio2019"
 		projects += GetFilesPathByExtension(vb2_solutionPath,"apk",False)
 		ephemeris_solutionPath = "../Custom-Middleware/Examples_3/Ephemeris/Android_VisualStudio2019"
@@ -3553,10 +3556,6 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 		#save root directory where python is executed from
 		currDir = os.getcwd()
 
-		browserStackFolder = currDir + os.sep + 'Jenkins' + os.sep + "BrowserStack" + os.sep
-		bStackAndroidPythonPath = browserStackFolder + 'PyBrowserstackAndroid.py'
-		phoneListFile = browserStackFolder + 'test_list.txt'
-
 		#change working directory to sln file
 		os.chdir(rootPath)
 
@@ -3567,6 +3566,9 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 		retCode = 0
 
 		if browserstackTesting:
+			browserStackFolder = currDir + os.sep + 'Jenkins' + os.sep + "BrowserStack" + os.sep
+			bStackAndroidPythonPath = browserStackFolder + 'PyBrowserstackAndroid.py'
+			phoneListFile = browserStackFolder + 'test_list.txt'
 			# Output will be stored in <apk folder>\browserstack_results\
 			try:
 				retCode, leaksDetected, numUnsupported, numCrashed = AndroidTester(filenameNoExt).RunBrowserStackTest(bStackAndroidPythonPath, phoneListFile, testArgs)
@@ -3588,7 +3590,10 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 		else:
 			startTime = time.time()
 			try:
-				AndroidTester(filenameNoExt).Run(testArgs)
+				if quest:
+					SetupQuestForTesting()
+
+				AndroidTester(filenameNoExt).Run(testArgs, quest)
 				successfulTests.append({'name':filenameNoExt, 'gpu':"", 'time':time.time() - startTime})
 			except Exception as e:
 				print(f'Exception thrown during Android testing of {filenameNoExt}')
@@ -3596,6 +3601,8 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 				failedTests.append({'name':filenameNoExt, 'gpu':"", 'reason':str(e), 'time':time.time() - startTime})
 				retCode = 1
 
+			if quest:
+				CleanupQuestForTesting()
 			logCheckPassed = True
 			#get log file to extract actuall app name unrelated to apk name.
 			logFiles = GetFilesPathByExtension("./files", "log", False, 1)
@@ -3622,7 +3629,11 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 
 			config = "Release" if "Release" in proj else "Debug"
 
-			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "android", True, "ReloadShader")
+			device = 'android'
+			if quest:
+				device = 'quest'
+
+			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, device, True, "ReloadShader")
 
 			if retCode == 0:
 				#get log file to extract actuall app name unrelated to apk name.
@@ -3654,7 +3665,7 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 
 					lastSuccess = successfulTests.pop()
 					failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
-					retCode = 1 if (leaksDetected or logCheckPassed == False) else 0
+					retCode = 1 if (leaksDetected or screenshotTestingPassed == False or logCheckPassed == False) else 0
 				print()
 
 				benchmarkData = RecordBenchmarkFilePath("Android", appName, "./files")
@@ -3676,6 +3687,29 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 		return RET_CODE_SCREENSHOT_TEST_FAILED if not browserstackTesting else RET_CODE_WARNING
 	else:
 		return RET_CODE_NORMAL
+
+QUEST_STATIC_IP_PORT = "192.168.0.150:5555"
+QUEST_STORE_PIN = "PIN:s:1234"
+def SetupQuestForTesting():
+	print(f" -- Setup Quest for testing --")
+	adb_connect_command = ["adb", "connect", QUEST_STATIC_IP_PORT]
+	subprocess.run(adb_connect_command)
+	print(f"Set properties required for testing")
+	set_property_command = [ "adb", "shell", "content", "call", "--uri", "content://com.oculus.rc",
+							"--method", "SET_PROPERTY", "--extra", "disable_guardian:b:true",
+							"--extra", "disable_dialogs:b:true", "--extra", "disable_autosleep:b:true",
+							"--extra", QUEST_STORE_PIN]
+	subprocess.run(set_property_command)
+	print(f"Trigger the proximity sensor to enable display")
+	proximty_off_command = ["adb", "shell", "am", "broadcast", "-a", "com.oculus.vrpowermanager.prox_close"]
+	subprocess.run(proximty_off_command)
+
+def CleanupQuestForTesting():
+	print(f" -- Cleanup Quest after testing --")
+	print(f"Trigger the proximity sensor to disable the display")
+	proximty_off_command = ["adb", "shell", "am", "broadcast", "-a", "com.oculus.vrpowermanager.prox_far"]
+	subprocess.run(proximty_off_command)
+
 
 #this needs the JAVA_HOME environment variable set up correctly
 def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
