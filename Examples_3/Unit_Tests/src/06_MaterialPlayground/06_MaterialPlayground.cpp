@@ -4083,8 +4083,7 @@ public:
         addPipeline(pRenderer, &graphicsPipelineDesc, &pPipelineShadowPass);
 
         PipelineDesc hairPipelineDesc = {};
-        PIPELINE_LAYOUT_DESC(hairPipelineDesc, SRT_LAYOUT_DESC(SrtHairData, Persistent), SRT_LAYOUT_DESC(SrtHairData, PerFrame),
-                             SRT_LAYOUT_DESC(SrtHairData, PerBatch), SRT_LAYOUT_DESC(SrtHairData, PerDraw));
+        PIPELINE_LAYOUT_DESC(hairPipelineDesc, SRT_LAYOUT_DESC(SrtHairData, Persistent), NULL, NULL, SRT_LAYOUT_DESC(SrtHairData, PerDraw));
         hairPipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
         GraphicsPipelineDesc& hairPipelineSettings = hairPipelineDesc.mGraphicsDesc;
 
@@ -4101,6 +4100,8 @@ public:
         hairPipelineSettings.pBlendState = NULL;
         addPipeline(pRenderer, &hairPipelineDesc, &pPipelineHairClear);
 
+        PIPELINE_LAYOUT_DESC(hairPipelineDesc, SRT_LAYOUT_DESC(SrtHairData, Persistent), SRT_LAYOUT_DESC(SrtHairData, PerFrame), NULL,
+                             SRT_LAYOUT_DESC(SrtHairData, PerDraw));
         TinyImageFormat depthPeelingFormat = TinyImageFormat_R16_SFLOAT;
 
         hairPipelineSettings = {};
@@ -4116,6 +4117,9 @@ public:
         hairPipelineSettings.pBlendState = &blendStateDepthPeelingDesc;
         addPipeline(pRenderer, &hairPipelineDesc, &pPipelineHairDepthPeeling);
 
+        PIPELINE_LAYOUT_DESC(hairPipelineDesc, SRT_LAYOUT_DESC(SrtHairData, Persistent), SRT_LAYOUT_DESC(SrtHairData, PerFrame), NULL,
+                             NULL);
+
         hairPipelineSettings = {};
         hairPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         hairPipelineSettings.mRenderTargetCount = 0;
@@ -4127,6 +4131,9 @@ public:
         hairPipelineSettings.pShaderProgram = pShaderHairDepthResolve;
         hairPipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
         addPipeline(pRenderer, &hairPipelineDesc, &pPipelineHairDepthResolve);
+
+        PIPELINE_LAYOUT_DESC(hairPipelineDesc, SRT_LAYOUT_DESC(SrtHairData, Persistent), SRT_LAYOUT_DESC(SrtHairData, PerFrame),
+                             SRT_LAYOUT_DESC(SrtHairData, PerBatch), SRT_LAYOUT_DESC(SrtHairData, PerDraw));
 
         TinyImageFormat fillColorsFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
 
@@ -4150,6 +4157,8 @@ public:
         hairPipelineSettings.pBlendState = &blendStateAddDesc;
         addPipeline(pRenderer, &hairPipelineDesc, &pPipelineHairFillColors);
 
+        PIPELINE_LAYOUT_DESC(hairPipelineDesc, SRT_LAYOUT_DESC(SrtHairData, Persistent), NULL, NULL, NULL);
+
         hairPipelineSettings = {};
         hairPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         hairPipelineSettings.mRenderTargetCount = 1;
@@ -4162,6 +4171,8 @@ public:
         hairPipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
         hairPipelineSettings.pBlendState = &blendStateColorResolveDesc;
         addPipeline(pRenderer, &hairPipelineDesc, &pPipelineHairColorResolve);
+
+        PIPELINE_LAYOUT_DESC(hairPipelineDesc, NULL, SRT_LAYOUT_DESC(SrtHairData, PerFrame), NULL, SRT_LAYOUT_DESC(SrtHairData, PerDraw));
 
         hairPipelineSettings = {};
         hairPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
