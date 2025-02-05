@@ -256,8 +256,17 @@ void handle_cmd(android_app* app, int32_t cmd)
         ANDROID_FLUSH_LOG("init window")
 
 #if !defined(QUEST_VR)
-        int32_t screenWidth = ANativeWindow_getWidth(app->window);
-        int32_t screenHeight = ANativeWindow_getHeight(app->window);
+        // NOTE: On some devices we noticed that window might be not ready at the beginning of this event
+        // In such case dimensions(1x1) for the default dummy window would be returned instead, so we have to wait here for native window
+        // being actually ready
+        // We noticed this issue on Google Pixel 6 and Samsung Galaxy Tab S7
+        int32_t screenWidth = 1;
+        int32_t screenHeight = 1;
+        while (screenWidth == 1 && screenHeight == 1)
+        {
+            screenWidth = ANativeWindow_getWidth(app->window);
+            screenHeight = ANativeWindow_getHeight(app->window);
+        }
 #else
         int32_t screenWidth = pQuest->mEyeTextureWidth;
         int32_t screenHeight = pQuest->mEyeTextureHeight;
