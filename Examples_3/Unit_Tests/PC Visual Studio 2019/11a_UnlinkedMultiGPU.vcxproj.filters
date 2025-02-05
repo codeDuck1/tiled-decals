@@ -10,6 +10,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{55b09891-8d95-40cb-9763-4b162dd6545f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{e9fc246c-7bf4-4718-b0b0-5a3ef8e7f31c}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{4e8d68c9-45a6-423c-b12b-08744458c334}</UniqueIdentifier>
     </Filter>
@@ -45,7 +48,16 @@
     <FSLShader Include="..\src\11a_UnlinkedMultiGPU\Shaders\FSL\skybox.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\Art\Scripts\11a_UnlinkedMultiGPU\Test0.lua">
+    <None Include="..\src\11a_UnlinkedMultiGPU\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\src\11a_UnlinkedMultiGPU\Scripts\Test0.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\11a_UnlinkedMultiGPU\Scripts\Test_SwapRenderers_Screenshot.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\11a_UnlinkedMultiGPU\Scripts\Test_SwapRenderers_Swap.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

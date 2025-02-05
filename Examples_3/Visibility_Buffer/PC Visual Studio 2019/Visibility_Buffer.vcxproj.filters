@@ -10,6 +10,12 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{e7f49a6f-411c-4ecd-8766-84dc6bd7cf27}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{96ae924b-3d66-4c63-aa23-5dce96ea9b32}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{1d1b1ff4-0456-4fbf-af3b-35e47f22d086}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
@@ -120,5 +126,11 @@
     <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
+    <None Include="..\src\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\src\Scripts\Test_Cluster_Culling.lua">
+      <Filter>Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

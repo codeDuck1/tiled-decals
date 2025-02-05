@@ -24,7 +24,8 @@
     <FSLShader Include="..\src\11_LinkedMultiGPU\Shaders\FSL\skybox.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\Art\Scripts\11_LinkedMultiGPU\Test0.lua" />
+    <None Include="..\src\11_LinkedMultiGPU\GPUCfg\gpu.cfg" />
+    <None Include="..\src\11_LinkedMultiGPU\Scripts\Test0.lua" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\11_LinkedMultiGPU\Shaders\FSL\srt.h" />

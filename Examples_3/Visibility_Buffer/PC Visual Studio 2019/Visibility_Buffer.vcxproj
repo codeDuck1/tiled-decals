@@ -52,6 +52,10 @@
     <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.vert.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\GPUCfg\gpu.cfg" />
+    <None Include="..\src\Scripts\Test_Cluster_Culling.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{5938554B-1112-4A6D-9CA0-EDEA01CB7F3F}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
@@ -130,6 +134,9 @@
       <BinaryOutDir>$(OutDir)CompiledShaders</BinaryOutDir>
       <Language>DIRECT3D12</Language>
     </FSLShader>
+    <PreBuildEvent>
+      <Command>        xcopy /Y /D "..\src\GPUCfg\gpu.cfg" "$(OutDir)"</Command>
+    </PreBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
@@ -173,6 +180,9 @@
       <BinaryOutDir>$(OutDir)CompiledShaders</BinaryOutDir>
       <Language>DIRECT3D12</Language>
     </FSLShader>
+    <PreBuildEvent>
+      <Command>        xcopy /Y /D "..\src\GPUCfg\gpu.cfg" "$(OutDir)"</Command>
+    </PreBuildEvent>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

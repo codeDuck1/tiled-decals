@@ -10,6 +10,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{492966ce-1862-4bd4-bf03-59ebf35e1db5}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{69a48167-c96b-453e-9f2a-a3ca679fc2c7}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{aa524819-b4a9-4b6a-8f86-97ce6af460b2}</UniqueIdentifier>
     </Filter>
@@ -48,7 +51,10 @@
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\shaders.list">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\..\Art\Scripts\16_Raytracing\Test_RaytracingTechnique_RayQuery.lua">
+    <None Include="..\..\src\16_Raytracing\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\..\src\16_Raytracing\Scripts\Test_RaytracingTechnique_RayQuery.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

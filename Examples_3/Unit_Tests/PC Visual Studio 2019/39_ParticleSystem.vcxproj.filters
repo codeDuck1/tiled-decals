@@ -13,6 +13,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{bc2b8107-3659-41e7-9731-c1f9bdb92def}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{dba13e4e-5c50-40e9-8495-2000418756cb}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{030ea8a5-b29e-4e3e-b8cb-c6585ed01b63}</UniqueIdentifier>
     </Filter>
@@ -186,7 +189,10 @@
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\visibilityBuffer_shade.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\Art\Scripts\39_ParticleSystem\Test_AllSets.lua">
+    <None Include="..\src\39_ParticleSystem\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\src\39_ParticleSystem\Scripts\Test_AllSets.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

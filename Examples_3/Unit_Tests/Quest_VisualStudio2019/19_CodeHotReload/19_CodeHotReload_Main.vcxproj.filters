@@ -16,6 +16,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{013c2606-8b08-4d32-9e6b-03808e9ee7f9}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{515f5032-828c-4c3b-8063-e98978e73402}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{cb3c732a-4dec-42f9-a248-bd72efc6558d}</UniqueIdentifier>
     </Filter>
@@ -39,7 +42,10 @@
     <FSLShader Include="..\..\src\19_CodeHotReload\Shaders\FSL\shaders.list">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\..\Art\Scripts\19_CodeHotReload\Test_HotReload.lua">
+    <None Include="..\..\src\19_CodeHotReload\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\..\src\19_CodeHotReload\Scripts\Test_HotReload.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

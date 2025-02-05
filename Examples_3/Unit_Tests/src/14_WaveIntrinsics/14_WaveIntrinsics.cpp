@@ -116,16 +116,16 @@ enum RenderMode
 int32_t gRenderModeToggles = 0;
 
 const char* gTestScripts[] = {
-    "14_WaveIntrinsics/Test_WaveGetLaneIndex.lua",
-    "14_WaveIntrinsics/Test_WaveIsFirstLane.lua",
-    "14_WaveIntrinsics/Test_WaveGetMaxActiveIndex.lua",
-    "14_WaveIntrinsics/Test_WaveActiveBallot.lua",
-    "14_WaveIntrinsics/Test_WaveReadLaneFirst.lua",
-    "14_WaveIntrinsics/Test_WaveActiveSum.lua",
-    "14_WaveIntrinsics/Test_WavePrefixSum.lua",
-    "14_WaveIntrinsics/Test_QuadReadAcross.lua",
+    "Test_WaveGetLaneIndex.lua",
+    "Test_WaveIsFirstLane.lua",
+    "Test_WaveGetMaxActiveIndex.lua",
+    "Test_WaveActiveBallot.lua",
+    "Test_WaveReadLaneFirst.lua",
+    "Test_WaveActiveSum.lua",
+    "Test_WavePrefixSum.lua",
+    "Test_QuadReadAcross.lua",
     // Test_Normal.lua is in the end so that Test_Default outputs identical screenshots for all APIs.
-    "14_WaveIntrinsics/Test_Normal.lua",
+    "Test_Normal.lua",
 };
 
 const char*         gLabels[RenderModeCount] = {};

@@ -165,7 +165,7 @@ ICameraController* pCameraController = NULL;
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 
-const char* gTestScripts[] = { "21_Animations/Test0.lua" };
+const char* gTestScripts[] = { "Test0.lua" };
 uint32_t    gScriptIndexes[] = { 0 };
 uint32_t    gCurrentScriptIndex = 0;
 

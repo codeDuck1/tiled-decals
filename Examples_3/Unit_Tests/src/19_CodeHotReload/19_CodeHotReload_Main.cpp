@@ -205,7 +205,7 @@ UIComponent* pGUIWindow = nullptr;
 
 uint32_t gFontID = 0;
 
-const char* gTestScripts[] = { "19_CodeHotReload/Test_HotReload.lua" };
+const char* gTestScripts[] = { "Test_HotReload.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 void        RunScript(void* pUserData)
 {

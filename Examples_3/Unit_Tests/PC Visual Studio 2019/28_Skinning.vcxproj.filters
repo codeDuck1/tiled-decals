@@ -10,6 +10,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{ddafd88d-25fe-4109-bc93-facc63d3904f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{7ae10628-71f5-43a5-a6d7-01b8169333f5}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\28_Skinning\28_Skinning.cpp">
@@ -39,5 +42,8 @@
     <FSLShader Include="..\src\28_Skinning\Shaders\FSL\skinning.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
+    <None Include="..\src\28_Skinning\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
   </ItemGroup>
 </Project>

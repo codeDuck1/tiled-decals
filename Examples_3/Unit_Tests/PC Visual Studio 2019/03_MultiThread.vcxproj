@@ -24,10 +24,11 @@
     <FSLShader Include="..\src\03_MultiThread\Shaders\FSL\Skybox.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\Art\Scripts\03_MultiThread\Test_TurnOffPlots.lua" />
+    <ClInclude Include="..\src\03_MultiThread\Shaders\FSL\srt.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\03_MultiThread\Shaders\FSL\srt.h" />
+    <None Include="..\src\03_MultiThread\GPUCfg\gpu.cfg" />
+    <None Include="..\src\03_MultiThread\Scripts\Test_TurnOffPlots.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{50434FC0-BDB1-4AC6-9A49-ABB92E7CBB13}</ProjectGuid>

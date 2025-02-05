@@ -7,6 +7,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{480c47eb-bca9-48bb-a335-032ab1056897}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{2211fbe0-48c5-4517-91f5-a3d8f4f12c7e}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{e437cedb-30f7-4bc1-b435-0723dae6a858}</UniqueIdentifier>
     </Filter>
@@ -39,7 +42,10 @@
     <FSLShader Include="..\..\src\03_MultiThread\Shaders\FSL\Skybox.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\..\Art\Scripts\03_MultiThread\Test_TurnOffPlots.lua">
+    <None Include="..\..\src\03_MultiThread\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\..\src\03_MultiThread\Scripts\Test_TurnOffPlots.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

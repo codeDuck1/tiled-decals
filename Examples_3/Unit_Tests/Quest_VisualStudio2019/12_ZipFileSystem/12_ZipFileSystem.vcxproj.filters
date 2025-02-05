@@ -7,6 +7,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{93309af7-07c6-4d04-915f-a56185656516}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{8d3cfa97-0a7e-414a-9fa9-bf5feab27075}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\12_ZipFileSystem\12_ZipFileSystem.cpp">
@@ -39,5 +42,8 @@
     <FSLShader Include="..\..\src\12_ZipFileSystem\Shaders\FSL\zipTexture.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
+    <None Include="..\..\src\12_ZipFileSystem\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
   </ItemGroup>
 </Project>

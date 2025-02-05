@@ -10,6 +10,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{d7991a3e-4ed2-4678-8afe-31be3507f473}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{01a4081e-e55c-4d1b-bc35-5624927eb6e8}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{68fa7d97-e04f-43ae-a60c-164f0a56327f}</UniqueIdentifier>
     </Filter>
@@ -153,19 +156,22 @@
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\visibilityBufferShade.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_DeviceReset.lua">
+    <None Include="..\src\10_ScreenSpaceReflections\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_DeviceReset.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderReflections.lua">
+    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderReflections.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderScene.lua">
+    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderScene.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderSceneExReflections.lua">
+    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderSceneExReflections.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderSceneReflections.lua">
+    <None Include="..\src\10_ScreenSpaceReflections\Scripts\Test_RenderSceneReflections.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

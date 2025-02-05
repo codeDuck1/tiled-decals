@@ -85,14 +85,15 @@
     <FSLShader Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\visualizeSDFMesh.comp.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\..\Art\Scripts\09_LightShadowPlayground\Test_ASM.lua" />
-    <None Include="..\..\..\..\Art\Scripts\09_LightShadowPlayground\Test_ESM.lua" />
-    <None Include="..\..\..\..\Art\Scripts\09_LightShadowPlayground\Test_MSM.lua" />
-    <None Include="..\..\..\..\Art\Scripts\09_LightShadowPlayground\Test_SDF.lua" />
-    <None Include="..\..\..\..\Art\Scripts\09_LightShadowPlayground\Test_VSM.lua" />
-    <None Include="..\..\..\..\Art\Scripts\Test_MSAA_0.lua" />
-    <None Include="..\..\..\..\Art\Scripts\Test_MSAA_2.lua" />
-    <None Include="..\..\..\..\Art\Scripts\Test_MSAA_4.lua" />
+    <None Include="..\..\..\..\Common_3\Scripts\Test_MSAA_0.lua" />
+    <None Include="..\..\..\..\Common_3\Scripts\Test_MSAA_2.lua" />
+    <None Include="..\..\..\..\Common_3\Scripts\Test_MSAA_4.lua" />
+    <None Include="..\..\src\09_LightShadowPlayground\GPUCfg\gpu.cfg" />
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ASM.lua" />
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_ESM.lua" />
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_MSM.lua" />
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua" />
+    <None Include="..\..\src\09_LightShadowPlayground\Scripts\Test_VSM.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{A99DA1E5-B36E-41E3-88D1-0154F0B60A29}</ProjectGuid>
@@ -167,9 +168,10 @@
         xcopy /Y /S /D /E "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders"
         xcopy /Y /S /D /E "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders"
 
-        xcopy /Y /S /D "$(TheForgeArtDir)GPUCfg\$(ProjectName)\*.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\"
         xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data"  "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\gpu.data*"
-        xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\"
+        xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\$(ProjectName)\"
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\$(ProjectName)\"
+        xcopy $(SolutionDir)..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
       </Command>
     </PreLinkEvent>
   </ItemDefinitionGroup>
@@ -229,10 +231,11 @@
 
         xcopy /Y /S /D /E "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders"
         xcopy /Y /S /D /E "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders"
-
-        xcopy /Y /S /D "$(TheForgeArtDir)GPUCfg\$(ProjectName)\*.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\"
         xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data"  "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\gpu.data*"
         xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\"
+        xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
+        xcopy $(SolutionDir)..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
       </Command>
     </PreLinkEvent>
   </ItemDefinitionGroup>

@@ -29,9 +29,6 @@
     <ClInclude Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\visibilityBuffer_pass_transparent.srt.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\Art\Scripts\15a_VisibilityBufferOIT\Test_MSAA.lua" />
-  </ItemGroup>
-  <ItemGroup>
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\clear_buffers.comp.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\clear_light_clusters.comp.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\cluster_lights.comp.fsl" />
@@ -69,6 +66,11 @@
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\visibilityBuffer_pass_transparent_void.frag.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\visibilityBuffer_shade.frag.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\visibilityBuffer_shade.vert.fsl" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\15a_VisibilityBufferOIT\GPUCfg\gpu.cfg" />
+    <None Include="..\src\15a_VisibilityBufferOIT\Scripts\Test_MSAA.lua" />
+    <None Include="..\src\15a_VisibilityBufferOIT\Scripts\Test_VRS.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}</ProjectGuid>

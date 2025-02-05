@@ -509,9 +509,8 @@ uint32_t  gMeshCount = 0;
 uint32_t  gMaterialCount = 0;
 mat4      gSanMiguelModelMat;
 
-const char* gTestScripts[] = { "10_ScreenSpaceReflections/Test_RenderScene.lua", "10_ScreenSpaceReflections/Test_RenderReflections.lua",
-                               "10_ScreenSpaceReflections/Test_RenderSceneReflections.lua",
-                               "10_ScreenSpaceReflections/Test_RenderSceneExReflections.lua" };
+const char* gTestScripts[] = { "Test_RenderScene.lua", "Test_RenderReflections.lua", "Test_RenderSceneReflections.lua",
+                               "Test_RenderSceneExReflections.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 
 void RunScript(void* pUserData)
