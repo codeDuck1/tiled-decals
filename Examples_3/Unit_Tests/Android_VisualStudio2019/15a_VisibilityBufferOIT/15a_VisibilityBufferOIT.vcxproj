@@ -85,6 +85,11 @@
       <Project>{5e22ffea-7871-4e40-96b0-269809340c5f}</Project>
     </ProjectReference>
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\src\15a_VisibilityBufferOIT\GPUCfg\gpu.cfg" />
+    <None Include="..\..\src\15a_VisibilityBufferOIT\Scripts\Test_MSAA.lua" />
+    <None Include="..\..\src\15a_VisibilityBufferOIT\Scripts\Test_VRS.lua" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
@@ -144,10 +149,7 @@
         xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\SanMiguel_3\*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\SanMiguel_3\"
         xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\"
         xcopy /Y /S /D "$(TheForgeArtDir)Fonts\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\"
-        xcopy /Y /S /D "$(TheForgeArtDir)Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
-        xcopy /Y /S /D "$(TheForgeArtDir)Scripts\$(ProjectName)\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\$(ProjectName)\"
         xcopy /Y /S /D  "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
-
         xcopy /Y /S /D "$(TheForgeArtDir)Animation\stormtrooper\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stormtrooper\"
         xcopy /Y /S /D "$(TheForgeArtDir)Animation\stormtrooper\skeleton.ozz" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stormtrooper\"
         xcopy /Y /S /D "$(TheForgeArtDir)Meshes\stormtrooper\riggedMesh.bin" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Meshes\stormtrooper\"
@@ -158,10 +160,11 @@
 
         xcopy /Y /S /D /E "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders"
         xcopy /Y /S /D /E "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders"
-
-        xcopy /Y /S /D "$(TheForgeArtDir)GPUCfg\$(ProjectName)\*.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\"
         xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data"  "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\gpu.data*"
         xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\"
+        xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
+        xcopy $(SolutionDir)..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
       </Command>
     </PreLinkEvent>
   </ItemDefinitionGroup>
@@ -211,8 +214,6 @@
         xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\SanMiguel_3\*.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\SanMiguel_3\"
         xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\"
         xcopy /Y /S /D "$(TheForgeArtDir)Fonts\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\"
-        xcopy /Y /S /D "$(TheForgeArtDir)Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
-        xcopy /Y /S /D "$(TheForgeArtDir)Scripts\$(ProjectName)\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\$(ProjectName)\"
         xcopy /Y /S /D  "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Textures\"
 
         xcopy /Y /S /D "$(TheForgeArtDir)Animation\stormtrooper\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Animation\stormtrooper\"
@@ -226,9 +227,11 @@
         xcopy /Y /S /D /E "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders"
         xcopy /Y /S /D /E "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\CompiledShaders"
 
-        xcopy /Y /S /D "$(TheForgeArtDir)GPUCfg\$(ProjectName)\*.*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\"
         xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data"  "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\gpu.data*"
-        xcopy /Y /D "$(SolutionDir)$(Platform)\$(Configuration)\*.dll" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\"
+        xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
+        xcopy $(SolutionDir)..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+
       </Command>
     </PreLinkEvent>
   </ItemDefinitionGroup>

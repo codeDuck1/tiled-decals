@@ -10,6 +10,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{7f008867-9432-47eb-ae00-dfee267c1fbf}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{48def240-5796-4a1e-909a-38c3f1dfaee4}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{293f9153-8ff0-4951-b120-23a066b87992}</UniqueIdentifier>
     </Filter>
@@ -168,7 +171,13 @@
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\visibilityBuffer_shade.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\Art\Scripts\15a_VisibilityBufferOIT\Test_MSAA.lua">
+    <None Include="..\src\15a_VisibilityBufferOIT\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\src\15a_VisibilityBufferOIT\Scripts\Test_MSAA.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\src\15a_VisibilityBufferOIT\Scripts\Test_VRS.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

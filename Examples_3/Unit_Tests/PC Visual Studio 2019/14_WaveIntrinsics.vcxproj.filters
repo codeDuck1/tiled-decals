@@ -10,6 +10,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{12ccd300-f494-4db3-8147-2abf80f8776e}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{78462722-3b7d-4752-83f8-8fc3398d625f}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{c68a3f9e-7350-448b-8b0c-1ae8c01ce3bc}</UniqueIdentifier>
     </Filter>
@@ -42,31 +45,34 @@
     <FSLShader Include="..\src\14_WaveIntrinsics\Shaders\FSL\wave.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_Normal.lua">
+    <None Include="..\src\14_WaveIntrinsics\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_Normal.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_QuadReadAcross.lua">
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_QuadReadAcross.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveActiveBallot.lua">
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveBallot.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveActiveSum.lua">
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveActiveSum.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveGetLaneIndex.lua">
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveGetLaneIndex.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveGetMaxActiveIndex.lua">
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveGetMaxActiveIndex.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveIsFirstLane.lua">
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveIsFirstLane.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WavePrefixSum.lua">
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WavePrefixSum.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\14_WaveIntrinsics\Test_WaveReadLaneFirst.lua">
+    <None Include="..\src\14_WaveIntrinsics\Scripts\Test_WaveReadLaneFirst.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

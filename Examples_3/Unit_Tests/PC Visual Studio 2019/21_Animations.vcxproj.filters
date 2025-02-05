@@ -10,6 +10,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{14ec9076-f311-4e1c-9cd6-51efe7dbe35c}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{479596fc-a216-46d0-be73-d6498ece1fea}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{a769a1b3-aae4-4b5c-bd8e-46ec8ee890b7}</UniqueIdentifier>
     </Filter>
@@ -36,7 +39,10 @@
     <FSLShader Include="..\src\21_Animations\Shaders\FSL\shaders.list">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\Art\Scripts\21_Animations\Test0.lua">
+    <None Include="..\src\21_Animations\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\src\21_Animations\Scripts\Test0.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

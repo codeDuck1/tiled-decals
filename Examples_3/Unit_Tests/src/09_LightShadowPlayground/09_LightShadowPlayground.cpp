@@ -4716,14 +4716,8 @@ SliderFloat3Widget* GuiController::mLightPosWidget = NULL;
 //////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////
 
-const char* gTestScripts[] = { "09_LightShadowPlayground/Test_ESM.lua",
-                               "09_LightShadowPlayground/Test_ASM.lua",
-                               "09_LightShadowPlayground/Test_SDF.lua",
-                               "09_LightShadowPlayground/Test_VSM.lua",
-                               "09_LightShadowPlayground/Test_MSM.lua",
-                               "Test_MSAA_0.lua",
-                               "Test_MSAA_2.lua",
-                               "Test_MSAA_4.lua" };
+const char* gTestScripts[] = { "Test_ESM.lua", "Test_ASM.lua",    "Test_SDF.lua",    "Test_VSM.lua",
+                               "Test_MSM.lua", "Test_MSAA_0.lua", "Test_MSAA_2.lua", "Test_MSAA_4.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 void        RunScript(void* pUserData)
 {

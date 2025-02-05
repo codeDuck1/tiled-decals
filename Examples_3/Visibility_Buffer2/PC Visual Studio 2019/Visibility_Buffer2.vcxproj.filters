@@ -19,6 +19,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{dbe589df-744d-4db3-9540-00ea839df47c}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{31bda8ec-99c0-4a49-880f-90db176e9427}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Common_3\Renderer\VisibilityBuffer2\VisibilityBuffer2.cpp">
@@ -147,5 +150,8 @@
     <FSLShader Include="..\src\Shaders\FSL\visibilityBuffer_shade.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
+    <None Include="..\src\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
   </ItemGroup>
 </Project>

@@ -10,8 +10,14 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{6e88807c-c61b-42a7-acf6-faa7565cec73}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scripts\Shared">
+      <UniqueIdentifier>{6b90ebfd-3237-4dc8-9cf6-c73d11333a38}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{eed049e6-dc19-42d7-ace5-43941f477974}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{11fbce85-4d7c-4686-9f26-3faea98c3041}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -195,28 +201,31 @@
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\visualizeSDFMesh.comp.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\Art\Scripts\09_LightShadowPlayground\Test_ASM.lua">
+    <None Include="..\..\..\Common_3\Scripts\Test_MSAA_0.lua">
+      <Filter>Scripts\Shared</Filter>
+    </None>
+    <None Include="..\..\..\Common_3\Scripts\Test_MSAA_2.lua">
+      <Filter>Scripts\Shared</Filter>
+    </None>
+    <None Include="..\..\..\Common_3\Scripts\Test_MSAA_4.lua">
+      <Filter>Scripts\Shared</Filter>
+    </None>
+    <None Include="..\src\09_LightShadowPlayground\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_ASM.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\09_LightShadowPlayground\Test_ESM.lua">
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_ESM.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\09_LightShadowPlayground\Test_MSM.lua">
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_MSM.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\09_LightShadowPlayground\Test_SDF.lua">
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\Art\Scripts\09_LightShadowPlayground\Test_VSM.lua">
-      <Filter>Scripts</Filter>
-    </None>
-    <None Include="..\..\..\Art\Scripts\Test_MSAA_0.lua">
-      <Filter>Scripts</Filter>
-    </None>
-    <None Include="..\..\..\Art\Scripts\Test_MSAA_2.lua">
-      <Filter>Scripts</Filter>
-    </None>
-    <None Include="..\..\..\Art\Scripts\Test_MSAA_4.lua">
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_VSM.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

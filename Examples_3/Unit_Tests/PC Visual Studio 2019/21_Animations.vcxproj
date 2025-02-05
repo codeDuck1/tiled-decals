@@ -147,7 +147,8 @@
     <ClCompile Include="..\src\21_Animations\21_Animations.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\Art\Scripts\21_Animations\Test0.lua" />
+    <None Include="..\src\21_Animations\GPUCfg\gpu.cfg" />
+    <None Include="..\src\21_Animations\Scripts\Test0.lua" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\21_Animations\Shaders\FSL\srt.h" />

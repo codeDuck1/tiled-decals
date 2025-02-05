@@ -149,7 +149,7 @@ bool         gMultiGPURestart = false;
 bool         gMultiGpuAvailable = false;
 float*       pSpherePoints;
 
-const char* gTestScripts[] = { "11_LinkedMultiGPU/Test0.lua" };
+const char* gTestScripts[] = { "Test0.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 
 float gFoVH = 90.0f;

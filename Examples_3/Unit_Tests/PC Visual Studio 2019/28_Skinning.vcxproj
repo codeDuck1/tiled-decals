@@ -152,6 +152,9 @@
   <ItemGroup>
     <ClInclude Include="..\src\28_Skinning\Shaders\FSL\srt.h" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\28_Skinning\GPUCfg\gpu.cfg" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="..\..\..\Common_3\Tools\ForgeShadingLanguage\VS\fsl.targets" />

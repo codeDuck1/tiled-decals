@@ -22,15 +22,16 @@
     <FSLShader Include="..\src\01_Transformations\Shaders\FSL\skybox.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\Art\Scripts\TestBorderless.lua" />
-    <None Include="..\..\..\Art\Scripts\TestCenteredWindow.lua" />
-    <None Include="..\..\..\Art\Scripts\TestFullScreen.lua" />
-    <None Include="..\..\..\Art\Scripts\TestNonCenteredWindow.lua" />
-    <None Include="..\..\..\Art\Scripts\TestReloadShader.lua" />
-    <None Include="..\..\..\Art\Scripts\TestReloadShaderCapture.lua" />
+    <ClInclude Include="..\src\01_Transformations\Shaders\FSL\srt.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\01_Transformations\Shaders\FSL\srt.h" />
+    <None Include="..\src\01_Transformations\GPUCfg\gpu.cfg" />
+    <None Include="..\src\01_Transformations\Scripts\TestBorderless.lua" />
+    <None Include="..\src\01_Transformations\Scripts\TestCenteredWindow.lua" />
+    <None Include="..\src\01_Transformations\Scripts\TestFullScreen.lua" />
+    <None Include="..\src\01_Transformations\Scripts\TestNonCenteredWindow.lua" />
+    <None Include="..\src\01_Transformations\Scripts\TestReloadShader.lua" />
+    <None Include="..\src\01_Transformations\Scripts\TestReloadShaderCapture.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{5938554B-1112-4A6D-9CA0-EDEA01CB7F3F}</ProjectGuid>

@@ -10,6 +10,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{fd1c1568-4263-4352-a771-011dff9d2319}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{87e933f7-c0f0-4337-990f-6f3cc5940ffa}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{91e6725f-ba0b-4466-8de9-8816c84dae7a}</UniqueIdentifier>
     </Filter>
@@ -120,25 +123,28 @@
     <FSLShader Include="..\..\src\06_MaterialPlayground\Shaders\FSL\skybox.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\loadGroundTextures.lua">
+    <None Include="..\..\src\06_MaterialPlayground\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\..\src\06_MaterialPlayground\Scripts\loadGroundTextures.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\loadModels.lua">
+    <None Include="..\..\src\06_MaterialPlayground\Scripts\loadModels.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\loadTextures.lua">
+    <None Include="..\..\src\06_MaterialPlayground\Scripts\loadTextures.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\Test_Hair.lua">
+    <None Include="..\..\src\06_MaterialPlayground\Scripts\Test_Hair.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\Test_Metal.lua">
+    <None Include="..\..\src\06_MaterialPlayground\Scripts\Test_Metal.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\Test_Wood.lua">
+    <None Include="..\..\src\06_MaterialPlayground\Scripts\Test_Wood.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\06_MaterialPlayground\updateCamera.lua">
+    <None Include="..\..\src\06_MaterialPlayground\Scripts\updateCamera.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

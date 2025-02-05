@@ -522,7 +522,7 @@ public:
 
         // Setup scripts
         LuaScriptDesc scriptDesc = {};
-        scriptDesc.pScriptFileName = "39_ParticleSystem/Test_AllSets.lua";
+        scriptDesc.pScriptFileName = "Test_AllSets.lua";
         scriptDesc.pWaitCondition = &gParticlesLoaded;
         luaDefineScripts(&scriptDesc, 1);
 
@@ -1285,7 +1285,7 @@ public:
         gFirefliesElevationT = 0.5;
 
         LuaScriptDesc runDesc = {};
-        runDesc.pScriptFileName = "39_ParticleSystem/Test_AllSets.lua";
+        runDesc.pScriptFileName = "Test_AllSets.lua";
         runDesc.pWaitCondition = &gParticlesLoaded;
         luaQueueScriptToRun(&runDesc);
 

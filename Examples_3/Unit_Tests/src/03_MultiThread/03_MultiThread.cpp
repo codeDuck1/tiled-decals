@@ -193,7 +193,7 @@ ThreadID initialThread;
 
 uint32_t gFontID = 0;
 
-const char* gTestScripts[] = { "03_MultiThread/Test_TurnOffPlots.lua" };
+const char* gTestScripts[] = { "Test_TurnOffPlots.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 
 void RunScript(void* pUserData)

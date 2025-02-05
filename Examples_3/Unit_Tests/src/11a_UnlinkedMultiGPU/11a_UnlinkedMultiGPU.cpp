@@ -172,15 +172,15 @@ uint32_t     gSelectedGpuIndices[gViewCount] = { 0, 1 };
 float*       pSpherePoints;
 
 uint32_t    gCurrentScriptIndex = 0;
-const char* gTestScripts[] = { "11a_UnlinkedMultiGPU/Test0.lua" };
+const char* gTestScripts[] = { "Test0.lua" };
 
 float gFoVH = 90.0f;
 
 #ifdef AUTOMATED_TESTING
 // For this UT the test ordering is done manually..
 // It is done based of the number of times we reset the APP..
-const char*    gSwapRendererTestScriptFileName = "11a_UnlinkedMultiGPU/Test_SwapRenderers_Swap.lua";
-const char*    gSwapRendererScreenshotTestScriptFileName = "11a_UnlinkedMultiGPU/Test_SwapRenderers_Screenshot.lua";
+const char*    gSwapRendererTestScriptFileName = "Test_SwapRenderers_Swap.lua";
+const char*    gSwapRendererScreenshotTestScriptFileName = "Test_SwapRenderers_Screenshot.lua";
 int32_t        gNumResetsFromTestScripts = 0; // number of times we have reset the app..
 const uint32_t gNumScripts = (sizeof(gTestScripts) / sizeof(gTestScripts[0])) + 1;
 #else

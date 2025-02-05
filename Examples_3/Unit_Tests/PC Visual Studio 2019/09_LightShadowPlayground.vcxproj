@@ -77,14 +77,15 @@
     <ClInclude Include="..\src\09_LightShadowPlayground\Shaders\FSL\visibility_buffer_pass.srt.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\Art\Scripts\09_LightShadowPlayground\Test_ASM.lua" />
-    <None Include="..\..\..\Art\Scripts\09_LightShadowPlayground\Test_ESM.lua" />
-    <None Include="..\..\..\Art\Scripts\09_LightShadowPlayground\Test_MSM.lua" />
-    <None Include="..\..\..\Art\Scripts\09_LightShadowPlayground\Test_SDF.lua" />
-    <None Include="..\..\..\Art\Scripts\09_LightShadowPlayground\Test_VSM.lua" />
-    <None Include="..\..\..\Art\Scripts\Test_MSAA_0.lua" />
-    <None Include="..\..\..\Art\Scripts\Test_MSAA_2.lua" />
-    <None Include="..\..\..\Art\Scripts\Test_MSAA_4.lua" />
+    <None Include="..\..\..\Common_3\Scripts\Test_MSAA_0.lua" />
+    <None Include="..\..\..\Common_3\Scripts\Test_MSAA_2.lua" />
+    <None Include="..\..\..\Common_3\Scripts\Test_MSAA_4.lua" />
+    <None Include="..\src\09_LightShadowPlayground\GPUCfg\gpu.cfg" />
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_ASM.lua" />
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_ESM.lua" />
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_MSM.lua" />
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_SDF.lua" />
+    <None Include="..\src\09_LightShadowPlayground\Scripts\Test_VSM.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{57CC1131-660E-458B-A41F-29D60F3ECE41}</ProjectGuid>

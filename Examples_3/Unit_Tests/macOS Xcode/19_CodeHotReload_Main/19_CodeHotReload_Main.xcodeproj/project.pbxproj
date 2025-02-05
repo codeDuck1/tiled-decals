@@ -40,6 +40,8 @@
 		EC2460642C94F4FF0002AE10 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EC2460622C94F4FF0002AE10 /* Assets.xcassets */; };
 		EC2460672C94F51B0002AE10 /* macOSAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = EC2460662C94F51B0002AE10 /* macOSAppDelegate.m */; };
 		EC24606B2C94F5690002AE10 /* iOSAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = EC2460682C94F5630002AE10 /* iOSAppDelegate.m */; };
+		F25E31C22D4932D80002574A /* Test_HotReload.lua in Resources */ = {isa = PBXBuildFile; fileRef = F25E31C02D4932D80002574A /* Test_HotReload.lua */; };
+		F25E31C32D4932D80002574A /* Test_HotReload.lua in Resources */ = {isa = PBXBuildFile; fileRef = F25E31C02D4932D80002574A /* Test_HotReload.lua */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -153,7 +155,7 @@
 		EC2460682C94F5630002AE10 /* iOSAppDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = iOSAppDelegate.m; path = ../../../../Common_3/OS/Darwin/iOSAppDelegate.m; sourceTree = "<group>"; };
 		EC2460692C94F5630002AE10 /* iOSAppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = iOSAppDelegate.h; path = ../../../../Common_3/OS/Darwin/iOSAppDelegate.h; sourceTree = "<group>"; };
 		EC66B8EA2C936BE60004DC3B /* Shaders */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Shaders; sourceTree = "<group>"; };
-		EC66B8EF2C936C5D0004DC3B /* 19_CodeHotReload */ = {isa = PBXFileReference; lastKnownFileType = folder; path = 19_CodeHotReload; sourceTree = "<group>"; };
+		F25E31C02D4932D80002574A /* Test_HotReload.lua */ = {isa = PBXFileReference; lastKnownFileType = text; path = Test_HotReload.lua; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -309,7 +311,6 @@
 			isa = PBXGroup;
 			children = (
 				64C20DF12CACA9A30050262E /* Common_3 */,
-				EC66B8ED2C936C180004DC3B /* Art */,
 				EC66B8E52C936B770004DC3B /* Examples_3 */,
 				7F6E000E2A93D9E400981E7B /* BuildConfigs */,
 				B24B6FB127F5A6D900085495 /* 19a_CodeHotReload_Game.xcodeproj */,
@@ -318,6 +319,7 @@
 				C95132EE2010E68A002E584B /* 19_CodeHotReload_Main_iOS */,
 				EA463C8C1EF81E8F005AC8C7 /* Products */,
 				28A5ABEA201F482F000E571F /* Frameworks */,
+				F25E31C12D4932D80002574A /* Scripts */,
 			);
 			sourceTree = "<group>";
 		};
@@ -377,22 +379,14 @@
 			path = 19_CodeHotReload;
 			sourceTree = "<group>";
 		};
-		EC66B8ED2C936C180004DC3B /* Art */ = {
+		F25E31C12D4932D80002574A /* Scripts */ = {
 			isa = PBXGroup;
 			children = (
-				EC66B8EE2C936C410004DC3B /* Scripts */,
+				F25E31C02D4932D80002574A /* Test_HotReload.lua */,
 			);
-			name = Art;
-			path = ../../../../Art;
-			sourceTree = "<group>";
-		};
-		EC66B8EE2C936C410004DC3B /* Scripts */ = {
-			isa = PBXGroup;
-			children = (
-				EC66B8EF2C936C5D0004DC3B /* 19_CodeHotReload */,
-			);
-			path = Scripts;
-			sourceTree = "<group>";
+			name = Scripts;
+			path = ../../src/19_CodeHotReload/Scripts;
+			sourceTree = SOURCE_ROOT;
 		};
 /* End PBXGroup section */
 
@@ -527,6 +521,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C95133022010E68A002E584B /* LaunchScreen.storyboard in Resources */,
+				F25E31C32D4932D80002574A /* Test_HotReload.lua in Resources */,
 				C95132FF2010E68A002E584B /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -538,6 +533,7 @@
 				EC2460632C94F4FF0002AE10 /* Info.plist in Resources */,
 				D2E631E11F3472DF005BFBA7 /* MainMenu.xib in Resources */,
 				EC2460642C94F4FF0002AE10 /* Assets.xcassets in Resources */,
+				F25E31C22D4932D80002574A /* Test_HotReload.lua in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -28,7 +28,8 @@
     <FSLShader Include="..\src\16_Raytracing\Shaders\FSL\shaders.list" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\Art\Scripts\16_Raytracing\Test_RaytracingTechnique_RayQuery.lua" />
+    <None Include="..\src\16_Raytracing\GPUCfg\gpu.cfg" />
+    <None Include="..\src\16_Raytracing\Scripts\Test_RaytracingTechnique_RayQuery.lua" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>15.0</VCProjectVersion>

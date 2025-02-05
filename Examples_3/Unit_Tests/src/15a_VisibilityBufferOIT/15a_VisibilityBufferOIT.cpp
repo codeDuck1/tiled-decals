@@ -722,7 +722,7 @@ void SetupDebugTexturesWindow()
     }
 }
 
-const char* gTestScripts[] = { "15a_VisibilityBufferOIT/Test_MSAA.lua", "15a_VisibilityBufferOIT/Test_VRS.lua" };
+const char* gTestScripts[] = { "Test_MSAA.lua", "Test_VRS.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 void        RunScript(void* pUserData)
 {

@@ -10,6 +10,12 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{60ca2d1f-f9d2-479f-8c5c-63553b7b5f1b}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{869ef3bd-d9da-4b9d-b619-dafbe549c80f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Scripts">
+      <UniqueIdentifier>{0ca43c18-f741-4262-bec2-412effa29272}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\src\15a_VisibilityBufferOIT\15a_VisibilityBufferOIT.cpp">
@@ -168,5 +174,14 @@
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\vrs_resources.h.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
+    <None Include="..\..\src\15a_VisibilityBufferOIT\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\..\src\15a_VisibilityBufferOIT\Scripts\Test_MSAA.lua">
+      <Filter>Scripts</Filter>
+    </None>
+    <None Include="..\..\src\15a_VisibilityBufferOIT\Scripts\Test_VRS.lua">
+      <Filter>Scripts</Filter>
+    </None>
   </ItemGroup>
 </Project>

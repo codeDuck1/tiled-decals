@@ -120,19 +120,19 @@
     <FSLShader Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\visibilityBufferShade.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_DeviceReset.lua">
+    <None Include="..\..\src\10_ScreenSpaceReflections\Scripts\Test_DeviceReset.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderReflections.lua">
+    <None Include="..\..\src\10_ScreenSpaceReflections\Scripts\Test_RenderReflections.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderScene.lua">
+    <None Include="..\..\src\10_ScreenSpaceReflections\Scripts\Test_RenderScene.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderSceneExReflections.lua">
+    <None Include="..\..\src\10_ScreenSpaceReflections\Scripts\Test_RenderSceneExReflections.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\10_ScreenSpaceReflections\Test_RenderSceneReflections.lua">
+    <None Include="..\..\src\10_ScreenSpaceReflections\Scripts\Test_RenderSceneReflections.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>

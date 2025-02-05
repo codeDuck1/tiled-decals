@@ -7,6 +7,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{f67b4c8b-385a-445a-9055-b1285ec5b23b}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{8fb2f1ac-84e1-48c2-a08d-7d75c5b13fac}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scripts">
       <UniqueIdentifier>{e1e0e712-e717-4c67-b58a-961693866d91}</UniqueIdentifier>
     </Filter>
@@ -33,22 +36,25 @@
     <FSLShader Include="..\..\src\01_Transformations\Shaders\FSL\skybox.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <None Include="..\..\..\..\Art\Scripts\TestBorderless.lua">
+    <None Include="..\..\src\01_Transformations\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
+    <None Include="..\..\src\01_Transformations\Scripts\TestBorderless.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\TestCenteredWindow.lua">
+    <None Include="..\..\src\01_Transformations\Scripts\TestCenteredWindow.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\TestFullScreen.lua">
+    <None Include="..\..\src\01_Transformations\Scripts\TestFullScreen.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\TestNonCenteredWindow.lua">
+    <None Include="..\..\src\01_Transformations\Scripts\TestNonCenteredWindow.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\TestReloadShader.lua">
+    <None Include="..\..\src\01_Transformations\Scripts\TestReloadShader.lua">
       <Filter>Scripts</Filter>
     </None>
-    <None Include="..\..\..\..\Art\Scripts\TestReloadShaderCapture.lua">
+    <None Include="..\..\src\01_Transformations\Scripts\TestReloadShaderCapture.lua">
       <Filter>Scripts</Filter>
     </None>
   </ItemGroup>
