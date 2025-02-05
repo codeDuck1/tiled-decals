@@ -227,7 +227,7 @@ PsOut PS_MAIN( PsIn In )
 	float3 irradiance = SampleTexCube(gIrradianceMap, gEnvSampler, normal).rgb;
 	float3 diffuse = irradiance * DiffuseColor;
 	float3 specColor = useEnvMap ? SampleLvlTexCube(gSpecularMap, gEnvSampler, R, Roughness * 4).rgb : gCBExtendCamera.mEnvColor.rgb;
-	float2 brdf = SampleTex2D(gBRDFIntegrationMap, gDefaultSampler, float2(NoV, Roughness)).rg;
+	float2 brdf = SampleTex2D(gBRDFIntegrationMap, gBilinearSampler, float2(NoV, Roughness)).rg;
 	float3 specular = specColor * (SpecularColor * brdf.x + brdf.y);
 
 	float ao = 1.0f;
