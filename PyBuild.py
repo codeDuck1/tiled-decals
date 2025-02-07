@@ -1028,9 +1028,13 @@ def MakeBrowserStackYaml(deviceTypeName, ext, testName, phoneListFile):
 
 	testLower = str(testName).lower()
 
+	buildType = "ManualTestBuild"
+	if arguments.bstimertriggered:
+		buildType = "AutoTimerBuild"
+
 	bstackYaml = bstackYaml + (
 		'browserstackLocal: true\n'
-		f'buildName: {testLower}-build\n'
+		f'buildName: {testLower}-{buildType}\n'
 		f'projectName: {testName}\n'
 		f'app: {testName}.{ext}\n'
 	)
@@ -4585,6 +4589,7 @@ def MainLogic():
 	parser.add_argument('--bsonly', action="store_true", help='Builds for or tests on BrowserStack')
 	parser.add_argument("--bsparams", action="store_true", default=False, help='Flags whether to parse Browserstack params passed on the CLI')
 	parser.add_argument("--phonelist", nargs='+', default=None, help='List of phone info to test')
+	parser.add_argument('--bstimertriggered', action="store_true", default=False, help='Flag to determine if browserstack was triggered automatically by the nightly timer or manually for testing.')
 
 	AddConfigFileArgs(parser)
 
