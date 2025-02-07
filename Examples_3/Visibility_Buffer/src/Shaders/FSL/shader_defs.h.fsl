@@ -64,16 +64,11 @@ STRUCT(PerFrameConstantsData)
 	DATA(float4, lightDir, None);
 	//========================================
 	DATA(float4, lightColor, None);
-	// CurveInfo
-    DATA(float, mSCurveC1, None);
-    DATA(float, mSCurveC2, None);
-    DATA(float, mSCurveC3, None);
-    DATA(float, mSCurveEnabled, None);
-    
-    DATA(float, mSCurveSlope, None);
-    DATA(float, mSCurveScale, None);
-    DATA(float, mSCurveLinearScale, None);
-    DATA(uint, mSCurveOutputMode, None);
+	// TonemapInfo
+    DATA(float, mLinearScale, None);
+    DATA(uint, mOutputMode, None);
+    DATA(uint, _pad0, None);
+    DATA(uint, _pad1, None);
 	//========================================
 	DATA(float2, CameraPlane, None); //x : near, y : far
 	DATA(uint, outputMode, None);
@@ -95,20 +90,6 @@ STRUCT(LightData)
 {
 	DATA(float4, position, None);
 	DATA(float4, color, None);
-};
-
-STRUCT(SCurveInfoData)
-{
-	DATA(float, C1, None);
-	DATA(float, C2, None);
-	DATA(float, C3, None);
-	DATA(float, UseSCurve, None);
-    
-	DATA(float, ScurveSlope, None);
-	DATA(float, ScurveScale, None);
-	DATA(float, linearScale, None);
-	DATA(float, pad0, None);
-	DATA(uint, outputMode, None);
 };
 
 STRUCT(GodRayRootConstantData)

@@ -65,11 +65,6 @@ float3 Rec709ToRec2020(float3 color)
 	return mul(conversion, color);
 }
 
-float3 ApplyDolbySCurve(float3 Color, const float Scale, const float Slope)
-{
-	float3 pow_in = pow(abs(clamp(Color.rgb, f3(0.000061f), f3(65504.f)) / Scale), f3(Slope));
-	return (gPerFrameConstants.mSCurveC1 + gPerFrameConstants.mSCurveC2 * pow_in) / (1 + gPerFrameConstants.mSCurveC3 * pow_in);
-}
 ROOT_SIGNATURE(DefaultRootSignature)
 FSOutput PS_MAIN( PsIn In )
 {
@@ -78,20 +73,15 @@ FSOutput PS_MAIN( PsIn In )
     float4 sceneColor = SampleTex2D(gDisplayTexture, gSamplerBilinearWrap, In.texCoord);
 	float3 resultColor = float3(0.0, 0.0, 0.0);
 
-	if(gPerFrameConstants.mSCurveOutputMode == 0)
+	if(gPerFrameConstants.mOutputMode == 0)
 	{
 		//SDR
-		//resultColor = pow(sceneColor.rgb, 0.45454545);
 		resultColor = sceneColor.rgb;
 	}
 	else
 	{
 		//HDR10
-
-		if(gPerFrameConstants.mSCurveEnabled > 0.5f)
-			resultColor = L2PQ_float3(ApplyDolbySCurve(Rec709ToRec2020(sceneColor.rgb), gPerFrameConstants.mSCurveScale, gPerFrameConstants.mSCurveSlope));	
-		else
-			resultColor = L2PQ_float3( min(Rec709ToRec2020(sceneColor.rgb) * gPerFrameConstants.mSCurveLinearScale, 10000.0f));		
+		resultColor = L2PQ_float3( min(Rec709ToRec2020(sceneColor.rgb) * gPerFrameConstants.mLinearScale, 10000.0f));		
 	}
 
     Out.FragmentOutput = float4(resultColor, 1.0);

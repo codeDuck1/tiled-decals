@@ -69,15 +69,11 @@ STRUCT(PerFrameConstantsData)
 	DATA(float, farPlane, None);
 	DATA(float, mGodRayScatterFactor, None); // Godray scatter factor
 	DATA(float, drawVRSDebug, None);  // debug draw VRS
-    DATA(float, mSCurveC1, None);
-    DATA(float, mSCurveC2, None);
-    DATA(float, mSCurveC3, None);
-    DATA(float, mSCurveEnabled, None);
-    // CurveInfo
-    DATA(float, mSCurveSlope, None);
-    DATA(float, mSCurveScale, None);
-    DATA(float, mSCurveLinearScale, None);
-    DATA(uint, mSCurveOutputMode, None);
+    // TonemapInfo
+    DATA(float, mLinearScale, None);
+    DATA(uint, mOutputMode, None);
+    DATA(uint, _pad0, None);
+    DATA(uint, _pad1, None);
 	//========================================
 	DATA(float4, lightDir, None);
 	//========================================
@@ -90,7 +86,7 @@ STRUCT(PerFrameConstantsData)
 	DATA(float, esmControl, None);
 	DATA(uint, screenWidth, None); 
 	DATA(uint, screenHeight, None);
-	DATA(uint, _pad3, None);
+	DATA(uint, _pad2, None);
 	DATA(float4, transAlphaPerFlag, None); // TheForge UnitTest specific, stores the alpha of each of the flags in the SanMiguel scene
 	DATA(Transform, transform[NUM_CULLING_VIEWPORTS], None);
 	DATA(CullingViewPort, cullingViewports[NUM_CULLING_VIEWPORTS], None);
