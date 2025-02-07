@@ -110,7 +110,6 @@ bool ioAssetStreamOpen(IFileSystem* io, ResourceDirectory rd, const char* fileNa
     // Cant write to system files
     if (RD_SYSTEM == rd && (mode & FM_WRITE))
     {
-        LOGF(LogLevel::eERROR, "Trying to write to system file with FileMode '%d'", mode);
         return false;
     }
 
@@ -123,14 +122,12 @@ bool ioAssetStreamOpen(IFileSystem* io, ResourceDirectory rd, const char* fileNa
 
     if ((mode & FM_WRITE) != 0)
     {
-        LOGF(LogLevel::eERROR, "Cannot open %s with mode %i: the Android bundle is read-only.", filePath, mode);
         return false;
     }
 
     AAsset* file = AAssetManager_open(pAssetManager, filePath, AASSET_MODE_BUFFER);
     if (!file)
     {
-        LOGF(LogLevel::eERROR, "Failed to open '%s' with mode %i.", filePath, mode);
         return false;
     }
 

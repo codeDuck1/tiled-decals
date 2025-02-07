@@ -343,6 +343,7 @@ bool loadCameraPath(const char* pFileName, uint32_t& outNumCameraPoints, float3*
     FileStream fh = {};
     if (!fsOpenStreamFromPath(RD_OTHER_FILES, pFileName, FM_READ, &fh))
     {
+        LOGF(LogLevel::eERROR, "Failed to open the camera path file");
         return false;
     }
 
