@@ -2158,6 +2158,9 @@ public:
         /************************************************************************/
         // GodRay render target
         /************************************************************************/
+        TinyImageFormat  GRRTFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_B10G11R11_UFLOAT] & (FORMAT_CAP_READ_WRITE)
+                                          ? TinyImageFormat_B10G11R11_UFLOAT
+                                          : TinyImageFormat_R8G8B8A8_UNORM;
         RenderTargetDesc GRRTDesc = {};
         GRRTDesc.mArraySize = 1;
         GRRTDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 1.0f } };
@@ -2165,7 +2168,7 @@ public:
         GRRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         GRRTDesc.mHeight = mSettings.mHeight / gGodrayScale;
         GRRTDesc.mWidth = mSettings.mWidth / gGodrayScale;
-        GRRTDesc.mFormat = TinyImageFormat_B10G11R11_UFLOAT;
+        GRRTDesc.mFormat = GRRTFormat;
         GRRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
         GRRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
         GRRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
