@@ -624,6 +624,7 @@ void fntDefineFonts(const FontDesc* pDescs, uint32_t count, uint32_t* pOutIDs)
         }
         else
         {
+            LOGF(LogLevel::eERROR, "Failed to open font file.");
             id = UINT32_MAX;
         }
 

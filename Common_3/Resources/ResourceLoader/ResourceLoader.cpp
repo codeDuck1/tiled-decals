@@ -4200,6 +4200,11 @@ void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, 
 
         fsCloseStream(&stream);
     }
+    else
+    {
+        LOGF(LogLevel::eINFO, "Failed to open the pipeline cache. Likely because the file is"
+                              "only created upon the first exit of the application");
+    }
 
     PipelineCacheDesc desc = {};
     desc.mFlags = pDesc->mFlags;
