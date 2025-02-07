@@ -240,7 +240,7 @@ void requestReload(const ReloadDesc* pReloadDesc) { gReloadDescriptor = *pReload
 
 void errorMessagePopup(const char* title, const char* msg, WindowHandle* handle, errorMessagePopupCallbackFn callback)
 {
-#if defined(AUTOMATED_TESTING) || defined(QUEST_VR)
+#if (defined(AUTOMATED_TESTING) || defined(QUEST_VR)) && !defined(BROWSERSTACK_TESTING)
     LOGF(eERROR, title);
     LOGF(eERROR, msg);
     if (callback)
@@ -259,12 +259,23 @@ void errorMessagePopup(const char* title, const char* msg, WindowHandle* handle,
     }
 
     jclass    clazz = jni->GetObjectClass(handle->activity->clazz);
+#if !defined(BROWSERSTACK_TESTING)
     jmethodID methodID = jni->GetMethodID(clazz, "showAlert", "(Ljava/lang/String;Ljava/lang/String;)V");
     if (!methodID)
     {
         LOGF(LogLevel::eERROR, "Could not find method \'showAlert\' in activity class");
         return;
     }
+#else
+    LOGF(eERROR, title);
+    LOGF(eERROR, msg);
+    jmethodID methodID = jni->GetMethodID(clazz, "showAutoDismissAlert", "(Ljava/lang/String;Ljava/lang/String;)V");
+    if (!methodID)
+    {
+        LOGF(LogLevel::eERROR, "Could not find method \'showAutoDismissAlert\' in activity class");
+        return;
+    }
+#endif
 
     jstring jTitle = jni->NewStringUTF(title);
     jstring jMessage = jni->NewStringUTF(msg);

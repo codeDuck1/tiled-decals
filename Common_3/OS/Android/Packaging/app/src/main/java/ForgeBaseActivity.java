@@ -20,6 +20,8 @@ import java.util.HashMap;
 import java.util.concurrent.Semaphore;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.Timer;
+import java.util.TimerTask;
 import androidx.annotation.Keep;
 
 public class ForgeBaseActivity extends NativeActivity
@@ -170,6 +172,40 @@ public class ForgeBaseActivity extends NativeActivity
                                                           })
                                        .setCancelable(false)
                                        .show();
+                               }
+                           });
+    }
+
+    @Keep public void showAutoDismissAlert(final String title, final String message)
+    {
+        this.runOnUiThread(new Runnable()
+                           {
+                               public void run()
+                               {
+                                   AlertDialog.Builder builder = new AlertDialog.Builder(activity);
+                                   builder.setTitle(title)
+                                       .setMessage(message)
+                                       .setPositiveButton("Close",
+                                                          new DialogInterface.OnClickListener()
+                                                          {
+                                                              public void onClick(DialogInterface dialog, int id) { nativeOnAlertClosed(); }
+                                                          })
+                                       .setCancelable(true);
+                                   final AlertDialog dialog = builder.create();
+                                   dialog.show();
+
+                                   final Timer timer = new Timer();
+                                   timer.schedule(
+                                       new TimerTask()
+                                       {
+                                           public void run()
+                                           {
+                                               dialog.dismiss();
+                                               nativeOnAlertClosed();
+                                               timer.cancel();
+                                           }
+                                       },
+                                       10000);
                                }
                            });
     }
