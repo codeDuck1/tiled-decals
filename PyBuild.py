@@ -499,7 +499,7 @@ def RemoveConfigOptions(configPath, options):
 		f.truncate()
 
 
-def AddTestingPreProcessor(enabledGpuSelection):
+def AddTestingPreProcessor(enabledGpuSelection, enabledBrowserStackTesting):
 	if not ShouldRunStep("AddTestingPreProcessor"):
 		return
 
@@ -508,6 +508,8 @@ def AddTestingPreProcessor(enabledGpuSelection):
 		macro = "#define AUTOMATED_TESTING 1"
 		if enabledGpuSelection:
 			macro += "\n#define ACTIVE_TESTING_GPU 1"
+		if enabledBrowserStackTesting:
+			macro += "\n#define BROWSERSTACK_TESTING 1"
 		AddPreprocessorToFile("Common_3/Application/Config.h", macro + "\n", "#pragma")
 
 	if config_file_options:
@@ -519,7 +521,7 @@ def RemoveTestingPreProcessor():
 	if not ShouldRunStep("RemoveTestingPreProcessor"):
 		return
 
-	testingDefines = ["#define AUTOMATED_TESTING", "#define ACTIVE_TESTING_GPU"]
+	testingDefines = ["#define AUTOMATED_TESTING", "#define ACTIVE_TESTING_GPU", "#define BROWSERSTACK_TESTING"]
 	memTrackingDefines = ["#define USE_MEMORY_TRACKING"]
 	if setDefines == True:
 		print("Removing automated testing preprocessor defines", file = sys.stderr)
@@ -4677,7 +4679,7 @@ def MainLogic():
 	setDefines = arguments.defines
 	SaveConfigFileArgs(arguments)
 	if setDefines == True or config_file_options:
-		AddTestingPreProcessor(arguments.gpuselection)
+		AddTestingPreProcessor(arguments.gpuselection, arguments.browserstack)
 
 	# workaround to just set defines and avoid the signal handler to revert those changes
 	if arguments.defineonly:
