@@ -112,14 +112,14 @@
         xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
         xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)\Art\Scripts\*.lua" "%ASSETS%Scripts\"
 
         if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
-        xcopy /Y /S /D "$(TheForgeRoot)\Art\GPUCfg\$(ProjectName)\*" "%ASSETS%GPUCfg\"
+        xcopy /Y /S /D "$(SolutionDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"
         xcopy /Y /S /D "$(ProjectDir)..\..\..\Common_3\OS\Android\android_gpu.data" "%ASSETS%gpu.data*"
+		xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "%ASSETS%Scripts\"
       </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -156,14 +156,14 @@
         xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
         xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
-        xcopy /Y /S /D "$(TheForgeRoot)\Art\Scripts\*.lua" "%ASSETS%Scripts\"
 
         if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
-        xcopy /Y /S /D "$(TheForgeRoot)\Art\GPUCfg\$(ProjectName)\*" "%ASSETS%GPUCfg\"
+        xcopy /Y /S /D "$(SolutionDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"
         xcopy /Y /S /D "$(ProjectDir)..\..\..\Common_3\OS\Android\android_gpu.data" "%ASSETS%gpu.data*"
+		xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "%ASSETS%Scripts\"
       </Command>
     </PostBuildEvent>
     <Manifest>
