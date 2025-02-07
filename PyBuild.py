@@ -3520,7 +3520,8 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 
 	projects = GetFilesPathByExtension(solutionPath,"apk",False)
 	
-	projects.extend(GetFilesPathByExtension("../Remote-Editor/", "apk", False));
+	if (browserstackTesting == False):
+		projects.extend(GetFilesPathByExtension("../Remote-Editor/", "apk", False));
 
 	vb_solutionPath = f"./Examples_3/Visibility_Buffer/{solutionDir}"
 	projects += GetFilesPathByExtension(vb_solutionPath,"apk",False)
@@ -3748,7 +3749,10 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 	fileList = []
 	for proj in projects:
 		if platformName in proj:
-			fileList.append(proj)
+			if arguments.bsonly and "Remote-Editor" in proj:
+				print("Avoid adding remote editor buildproj for android while running on browserstack")
+			else:
+				fileList.append(proj)
 
 	#if MSBuild tasks were not found then parse all projects
 	if len(fileList) == 0:
