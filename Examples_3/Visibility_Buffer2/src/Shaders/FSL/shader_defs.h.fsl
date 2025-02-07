@@ -61,15 +61,11 @@ STRUCT(PerFrameConstantsData)
 	DATA(uint, outputMode, None);
 	DATA(float, mGodRayScatterFactor, None); // Godray scatter factor
 	//========================================
-    DATA(float, mSCurveC1, None);
-    DATA(float, mSCurveC2, None);
-    DATA(float, mSCurveC3, None);
-    DATA(float, mSCurveEnabled, None);
     // CurveInfo
-    DATA(float, mSCurveSlope, None);
-    DATA(float, mSCurveScale, None);
-    DATA(float, mSCurveLinearScale, None);
-    DATA(uint, mSCurveOutputMode, None);
+    DATA(float, mLinearScale, None);
+    DATA(uint, mOutputMode, None);
+    DATA(uint, _pad0, None);
+    DATA(uint, _pad1, None);
 	//========================================
 	DATA(float2, twoOverRes, None);
 	DATA(float, esmControl, None);

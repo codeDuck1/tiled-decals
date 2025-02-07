@@ -102,22 +102,13 @@ typedef enum OutputMode
     OUTPUT_MODE_COUNT
 } OutputMode;
 
-struct SCurveInfo
+struct TonemapInfo
 {
-    float C1;
-    float C2;
-    float C3;
-    float UseSCurve;
-
-    float ScurveSlope;
-    float ScurveScale;
     float linearScale;
-    float pad0;
-
-    uint outputMode;
+    uint  outputMode;
 };
 
-SCurveInfo gSCurveInformation;
+TonemapInfo gTonemapInformation;
 
 struct GodRayConstant
 {
@@ -149,12 +140,6 @@ static float gaussian(float x, float sigma)
     x *= x;
     return exp(-0.5f * x);
 }
-
-typedef enum CurveConversionMode
-{
-    CurveConversion_LinearScale = 0,
-    CurveConversion_SCurve = 1
-} CurveConversionMode;
 
 enum DisplayColorRange
 {
@@ -333,16 +318,6 @@ typedef struct AppSettings
 
     float mEsmControl = 225.0f;
 
-    DynamicUIWidgets mSCurve;
-    float            SCurveScaleFactor = 2.6f;
-    float            SCurveSMin = 0.00f;
-    float            SCurveSMid = 12.0f;
-    float            SCurveSMax = 99.0f;
-    float            SCurveTMin = 0.0f;
-    float            SCurveTMid = 11.0f;
-    float            SCurveTMax = 400.0f;
-    float            SCurveSlopeFactor = 1.475f;
-
     DynamicUIWidgets mLinearScale;
     float            LinearScale = 260.0f;
 
@@ -356,8 +331,6 @@ typedef struct AppSettings
     SampleCount mMsaaLevel = SAMPLE_COUNT_2;
     uint32_t    mMsaaIndex = (uint32_t)log2((uint32_t)mMsaaLevel);
     uint32_t    mMsaaIndexRequested = mMsaaIndex;
-
-    CurveConversionMode mCurveConversionMode = CurveConversion_LinearScale;
 
     // Camera Walking
     bool  cameraWalking = false;
@@ -541,7 +514,6 @@ DisplaySignalRange gWasDisplaySignalRange = gAppSettings.mDisplaySignalRange;
 /************************************************************************/
 Shader*                         pShaderPresentPass = nullptr;
 Pipeline*                       pPipelinePresentPass = nullptr;
-uint32_t                        gSCurveRootConstantIndex = 0;
 /************************************************************************/
 // Filling VRS map pipeline
 /************************************************************************/
@@ -1789,68 +1761,14 @@ public:
             ddSpace.mCount = sizeof(displayColorSpaceNames) / sizeof(displayColorSpaceNames[0]);
             uiAddDynamicWidgets(&gAppSettings.mDisplaySetting, "Display Color Space", &ddSpace, WIDGET_TYPE_DROPDOWN);
 
-            static const char* curveConversionModeNames[] = { "Linear Scale", "Scurve" };
-
-            DropdownWidget curveConversionMode;
-            curveConversionMode.pData = (uint32_t*)&gAppSettings.mCurveConversionMode;
-            curveConversionMode.pNames = curveConversionModeNames;
-            curveConversionMode.mCount = sizeof(curveConversionModeNames) / sizeof(curveConversionModeNames[0]);
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Curve Conversion", &curveConversionMode, WIDGET_TYPE_DROPDOWN));
-
             sliderFloat.pData = &gAppSettings.LinearScale;
             sliderFloat.mMin = 80.0f;
             sliderFloat.mMax = 400.0f;
             uiAddDynamicWidgets(&gAppSettings.mLinearScale, "Linear Scale", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
 
-            if (gAppSettings.mCurveConversionMode == CurveConversion_LinearScale)
+            if (gAppSettings.mOutputMode != OutputMode::OUTPUT_MODE_SDR)
             {
                 uiShowDynamicWidgets(&gAppSettings.mLinearScale, pGuiWindow);
-            }
-
-            sliderFloat.pData = &gAppSettings.SCurveScaleFactor;
-            sliderFloat.mMin = 0.0f;
-            sliderFloat.mMax = 10.0f;
-            uiAddDynamicWidgets(&gAppSettings.mSCurve, "SCurve: Scale Factor", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            sliderFloat.pData = &gAppSettings.SCurveSMin;
-            sliderFloat.mMin = 0.0f;
-            sliderFloat.mMax = 2.0f;
-            uiAddDynamicWidgets(&gAppSettings.mSCurve, "SCurve: SMin", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            sliderFloat.pData = &gAppSettings.SCurveSMid;
-            sliderFloat.mMin = 0.0f;
-            sliderFloat.mMax = 20.0f;
-            uiAddDynamicWidgets(&gAppSettings.mSCurve, "SCurve: SMid", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            sliderFloat.pData = &gAppSettings.SCurveSMax;
-            sliderFloat.mMin = 0.0f;
-            sliderFloat.mMax = 100.0f;
-            uiAddDynamicWidgets(&gAppSettings.mSCurve, "SCurve: SMax", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            sliderFloat.pData = &gAppSettings.SCurveTMin;
-            sliderFloat.mMin = 0.0f;
-            sliderFloat.mMax = 10.0f;
-            uiAddDynamicWidgets(&gAppSettings.mSCurve, "SCurve: TMin", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            sliderFloat.pData = &gAppSettings.SCurveTMid;
-            sliderFloat.mMin = 0.0f;
-            sliderFloat.mMax = 300.0f;
-            uiAddDynamicWidgets(&gAppSettings.mSCurve, "SCurve: TMid", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            sliderFloat.pData = &gAppSettings.SCurveTMax;
-            sliderFloat.mMin = 0.0f;
-            sliderFloat.mMax = 4000.0f;
-            uiAddDynamicWidgets(&gAppSettings.mSCurve, "SCurve: TMax", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            sliderFloat.pData = &gAppSettings.SCurveSlopeFactor;
-            sliderFloat.mMin = 0.0f;
-            sliderFloat.mMax = 3.0f;
-            uiAddDynamicWidgets(&gAppSettings.mSCurve, "SCurve: Slope Factor", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            if (gAppSettings.mOutputMode != OutputMode::OUTPUT_MODE_SDR && gAppSettings.mCurveConversionMode == CurveConversion_SCurve)
-            {
-                uiShowDynamicWidgets(&gAppSettings.mSCurve, pGuiWindow);
-                gSCurveInformation.UseSCurve = 1.0f;
             }
 
             if (!addSwapChain())
@@ -1930,7 +1848,6 @@ public:
             uiRemoveComponent(pGuiWindow);
             uiRemoveDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
             uiRemoveDynamicWidgets(&gAppSettings.mLinearScale);
-            uiRemoveDynamicWidgets(&gAppSettings.mSCurve);
             uiRemoveDynamicWidgets(&gAppSettings.mDisplaySetting);
 
             unloadProfilerUI();
@@ -4033,34 +3950,13 @@ public:
         currentFrame->gUniformDataSky.mProjectView = cameraProj.mCamera * cameraView;
         currentFrame->gUniformDataSkyTri.mInverseViewProjection = inverse(cameraProj.mCamera * cameraView);
         /************************************************************************/
-        // S-Curve
+        // Tonemap
         /************************************************************************/
-        gSCurveInformation.ScurveScale = gAppSettings.SCurveScaleFactor;
-        gSCurveInformation.ScurveSlope = gAppSettings.SCurveSlopeFactor;
+        gTonemapInformation.outputMode = (uint)gAppSettings.mOutputMode;
+        gTonemapInformation.linearScale = gAppSettings.LinearScale / 10000.0f;
 
-        float x1 = pow(gAppSettings.SCurveSMin, gSCurveInformation.ScurveSlope);
-        float x2 = pow(gAppSettings.SCurveSMid, gSCurveInformation.ScurveSlope);
-        float x3 = pow(gAppSettings.SCurveSMax, gSCurveInformation.ScurveSlope);
-        float y1 = gAppSettings.SCurveTMin;
-        float y2 = gAppSettings.SCurveTMid;
-        float y3 = gAppSettings.SCurveTMax;
-
-        float tmp = (x3 * y3 * (x1 - x2)) + (x2 * y2 * (x3 - x1)) + (x1 * y1 * (x2 - x3));
-        gSCurveInformation.C1 = ((x2 * x3 * (y2 - y3) * y1) - (x1 * x3 * (y1 - y3) * y2) + (x1 * x2 * (y1 - y2) * y3)) / tmp;
-        gSCurveInformation.C2 = (-(x2 * y2 - x3 * y3) * y1 + (x1 * y1 - x3 * y3) * y2 - (x1 * y1 - x2 * y2) * y3) / tmp;
-        gSCurveInformation.C3 = ((x3 - x2) * y1 - (x3 - x1) * y2 + (x2 - x1) * y3) / tmp;
-
-        gSCurveInformation.linearScale = gAppSettings.LinearScale / 10000.0f;
-        gSCurveInformation.outputMode = (uint)gAppSettings.mOutputMode;
-
-        currentFrame->gPerFrameUniformData.mSCurveEnabled = gSCurveInformation.UseSCurve;
-        currentFrame->gPerFrameUniformData.mSCurveC1 = gSCurveInformation.C1;
-        currentFrame->gPerFrameUniformData.mSCurveC2 = gSCurveInformation.C2;
-        currentFrame->gPerFrameUniformData.mSCurveC3 = gSCurveInformation.C3;
-        currentFrame->gPerFrameUniformData.mSCurveSlope = gSCurveInformation.ScurveSlope;
-        currentFrame->gPerFrameUniformData.mSCurveScale = gSCurveInformation.ScurveScale;
-        currentFrame->gPerFrameUniformData.mSCurveLinearScale = gSCurveInformation.linearScale;
-        currentFrame->gPerFrameUniformData.mSCurveOutputMode = gSCurveInformation.outputMode;
+        currentFrame->gPerFrameUniformData.mLinearScale = gTonemapInformation.linearScale;
+        currentFrame->gPerFrameUniformData.mOutputMode = gTonemapInformation.outputMode;
         /************************************************************************/
         // MeshData
         /************************************************************************/
@@ -4109,66 +4005,6 @@ public:
     /************************************************************************/
     void updateDynamicUIElements()
     {
-        static OutputMode          wasHDR10 = gAppSettings.mOutputMode;
-        static CurveConversionMode wasLinear = gAppSettings.mCurveConversionMode;
-
-        if (gAppSettings.mCurveConversionMode != wasLinear)
-        {
-            if (gAppSettings.mCurveConversionMode == CurveConversion_LinearScale)
-            {
-                gSCurveInformation.UseSCurve = 0.0f;
-
-                uiShowDynamicWidgets(&gAppSettings.mLinearScale, pGuiWindow);
-                uiHideDynamicWidgets(&gAppSettings.mSCurve, pGuiWindow);
-            }
-            else
-            {
-                uiHideDynamicWidgets(&gAppSettings.mLinearScale, pGuiWindow);
-
-                if (gAppSettings.mOutputMode != OUTPUT_MODE_SDR)
-                {
-                    uiShowDynamicWidgets(&gAppSettings.mSCurve, pGuiWindow);
-                    gSCurveInformation.UseSCurve = 1.0f;
-                }
-            }
-
-            wasLinear = gAppSettings.mCurveConversionMode;
-        }
-
-        if (gAppSettings.mOutputMode != wasHDR10)
-        {
-            if (gAppSettings.mOutputMode == OUTPUT_MODE_SDR)
-            {
-                uiHideDynamicWidgets(&gAppSettings.mSCurve, pGuiWindow);
-                gSCurveInformation.UseSCurve = 0.0f;
-            }
-            else
-            {
-                if (wasHDR10 == OUTPUT_MODE_SDR && gAppSettings.mCurveConversionMode != CurveConversion_LinearScale)
-                {
-                    uiShowDynamicWidgets(&gAppSettings.mSCurve, pGuiWindow);
-                    gSCurveInformation.UseSCurve = 1.0f;
-                }
-            }
-
-            wasHDR10 = gAppSettings.mOutputMode;
-        }
-
-        static OutputMode prevOutputMode;
-
-        if (prevOutputMode != gAppSettings.mOutputMode)
-        {
-            if (gAppSettings.mOutputMode == OUTPUT_MODE_HDR10)
-                uiShowDynamicWidgets(&gAppSettings.mDisplaySetting, pGuiWindow);
-            else
-            {
-                if (prevOutputMode == OUTPUT_MODE_HDR10)
-                    uiHideDynamicWidgets(&gAppSettings.mDisplaySetting, pGuiWindow);
-            }
-        }
-
-        prevOutputMode = gAppSettings.mOutputMode;
-
         uiSetComponentActive(pDebugTexturesWindow, gAppSettings.mDrawDebugTargets);
 
         // Async compute
