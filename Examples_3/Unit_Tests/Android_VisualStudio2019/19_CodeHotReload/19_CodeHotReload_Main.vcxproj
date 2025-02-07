@@ -99,7 +99,7 @@
         xcopy /Y /S /D "$(TheForgeArtDir)Fonts\*.ttf"  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\
         xcopy /Y /S /D "$(TheForgeArtDir)Fonts\*.otf"  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\
 
-        xcopy $(SolutionDir)..\src\$(ProjectName)\GPUCfg\*.*  "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\" /s /y /d
+        xcopy $(SolutionDir)..\src\19_CodeHotReload\GPUCfg\*.*  "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\" /s /y /d
         xcopy /Y /S /D "$(SolutionDir)..\src\19_CodeHotReload\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\$(ProjectName)\"
 
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\"
@@ -158,7 +158,7 @@
         xcopy /Y /S /D "$(TheForgeArtDir)Fonts\*.ttf"  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\
         xcopy /Y /S /D "$(TheForgeArtDir)Fonts\*.otf"  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Fonts\
 
-        xcopy $(SolutionDir)..\src\$(ProjectName)\GPUCfg\*.*  "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\" /s /y /d
+        xcopy $(SolutionDir)..\src\19_CodeHotReload\GPUCfg\*.*  "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\" /s /y /d
         xcopy /Y /S /D "$(SolutionDir)..\src\19_CodeHotReload\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
 
         xcopy /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\*" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Shaders\"
