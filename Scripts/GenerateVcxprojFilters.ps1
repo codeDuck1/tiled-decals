@@ -218,7 +218,7 @@ function ProcessProjectFile(
         Write-Debug "$compiledFileNameOriginal -> $compiledFileName"
 
         $folderName = ""
-        if ($projectPath.Contains("Libraries") -or $projectPath.Contains("Common_3")) {
+        if ($projectPath.Contains("Libraries") -or ($projectPath.Contains("Common_3") -and -not($projectPath.Contains("RemoteServer")))) {
             #Use the full directory structure for Library filters
             $lastSlashIndex = $compiledFileName.LastIndexOf("\")
             if ($lastSlashIndex -lt 0) {
