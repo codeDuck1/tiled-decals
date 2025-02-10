@@ -2490,6 +2490,8 @@ def TestXboxProjects(benchmarkFrames):
 
 	#get paths for exe in Loose folder
 	projects = GetFilesPathByExtension("Xbox/Examples_3", "exe", False)
+	# Remote editor
+	projects.extend(GetFilesPathByExtension("Xbox/Common_3/Tools/RemoteServer", "exe", False))
 	fileList = []
 	filenameList = []
 	for proj in projects:
@@ -2992,6 +2994,8 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 
 	#get paths for exe in Loose folder
 	projects = GetFilesPathByExtension("PS4/Examples_3","elf",False)
+	# Remote editor
+	projects.extend(GetFilesPathByExtension("PS4/Common_3/Tools/RemoteServer", "elf", False))
 	fileList = []
 	errorOccured = False
 

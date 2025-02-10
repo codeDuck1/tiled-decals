@@ -154,10 +154,8 @@ Buffer* pTransparencyListBuffer = NULL;
 Buffer* pTransparencyListHeadBuffer = NULL;
 
 // Default ParticleSets that are uploaded once to start the simulation and never touched again
-#if !defined(ENABLE_REMOTE_STREAMING)
 ParticleSet* pDefaultParticleSets = NULL;
 uint32_t*    pDefaultBitfields = NULL;
-#endif
 
 // Particle textures
 Texture* ppParticleTextures[PARTICLE_TEXTURES_COUNT] = { NULL };
@@ -685,15 +683,15 @@ public:
         // Buffer containing the particle sets
         BufferLoadDesc particleSetsDesc = bufferLoadDesc;
 
-#if !defined(ENABLE_REMOTE_STREAMING)
         pDefaultParticleSets = (ParticleSet*)tf_malloc(sizeof(ParticleSet) * MAX_PARTICLE_SET_COUNT);
         pDefaultBitfields = (uint32_t*)tf_malloc(sizeof(uint32_t) * MAX_PARTICLES_COUNT);
-
+        memset((void*)pDefaultParticleSets, 0, sizeof(ParticleSet) * MAX_PARTICLE_SET_COUNT);
+        memset(pDefaultBitfields, 0, sizeof(uint32_t) * MAX_PARTICLES_COUNT);
+#if !defined(ENABLE_REMOTE_STREAMING)
         initDefaultParticleSets(pDefaultParticleSets, pDefaultBitfields);
+#endif
         particleSetsDesc.pData = pDefaultParticleSets;
         bitfieldDesc.pData = pDefaultBitfields;
-
-#endif
         addResource(&bitfieldDesc, NULL);
 
         particleSetsDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
@@ -1034,10 +1032,8 @@ public:
         tf_free(gDiffuseMapsStorage);
         tf_free(gNormalMapsStorage);
         tf_free(gSpecularMapsStorage);
-#if !defined(ENABLE_REMOTE_STREAMING)
         tf_free(pDefaultParticleSets);
         tf_free(pDefaultBitfields);
-#endif
 
         /************************************************************************/
         /************************************************************************/
