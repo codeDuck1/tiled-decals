@@ -3303,6 +3303,8 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
 
             *compiled_code = function;
         }
+
+        reflectionCount++;
     }
 
     addPipelineReflection(stageReflections, reflectionCount, pShaderProgram->pReflection);
