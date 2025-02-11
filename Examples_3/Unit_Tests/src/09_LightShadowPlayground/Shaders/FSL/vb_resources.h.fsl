@@ -92,24 +92,6 @@ STRUCT(PsInAlphaTested)
 	DATA(FLAT(uint), materialID, TEXCOORD1);
 };
 
-STRUCT(CameraUniformBlock)
-{
-    DATA(float4x4, View, None);
-    DATA(float4x4, Project, None);
-    DATA(float4x4, ViewProject, None);
-    DATA(float4x4, InvView, None);
-	DATA(float4x4, InvProj, None);
-	DATA(float4x4, InvViewProject, None);
-	DATA(float4, mCameraPos, None);
-	DATA(float, mNear, None);
-	DATA(float, mFar, None);
-	DATA(float, mFarNearDiff, None);
-	DATA(float, mFarNear, None);
-	DATA(float2, mTwoOverRes, None);
-	DATA(float2, mWindowSize, None);
-	DATA(float4, mDeviceZToWorldZ, None);
-};
-
 STRUCT(MeshSDFUniformBlock)
 {
 	DATA(float4x4, mWorldToVolumeMat[SDF_MAX_OBJECT_COUNT], None);
@@ -118,6 +100,57 @@ STRUCT(MeshSDFUniformBlock)
 	DATA(float4, mUVAddAndSelfShadowBias[SDF_MAX_OBJECT_COUNT], None);
 	DATA(float4, mSDFMAD[SDF_MAX_OBJECT_COUNT], None);
 	DATA(uint4, mNumObjects, None);
+};
+
+STRUCT(VSMInputConstantData)
+{
+	DATA(float2, mBleedingReduction, None);
+	DATA(float, mMinVariance, None);
+	DATA(float, mPad, None);
+};
+
+STRUCT(MSMInputConstantData)
+{
+	DATA(float2, padding, None);
+	DATA(float, mRoundingErrorCorrection, None);
+	DATA(float, mBleedingReductionMultiplier, None);
+};
+
+STRUCT(LightUniformBlock)
+{
+	DATA(float4x4, mLightViewProj, None);
+	DATA(float4, lightPosition, None);
+	DATA(float4, lightColor, None);
+	DATA(float4, mLightUpVec, None);
+	DATA(float4, mTanLightAngleAndThresholdValue, None);
+	DATA(float4, mLightDir, None);
+};
+
+STRUCT(CameraUniformBlock)
+{
+    DATA(float4x4, View, None);
+    DATA(float4x4, Project, None);
+    DATA(float4x4, ViewProject, None);
+    DATA(float4x4, InvView, None);
+	DATA(float4x4, InvProj, None);
+	DATA(float4x4, InvViewProject, None);
+	DATA(float4x4, SkyProjView, None);
+	DATA(float4, mCameraPos, None);
+	DATA(float, mNear, None);
+	DATA(float, mFar, None);
+	DATA(float, mFarNearDiff, None);
+	DATA(float, mFarNear, None);
+	DATA(float2, mTwoOverRes, None);
+	DATA(float2, mWindowSize, None);
+	DATA(float4, mDeviceZToWorldZ, None);
+
+	DATA(VSMInputConstantData, mVSM, None);
+	DATA(MSMInputConstantData, mMSM, None);
+	DATA(LightUniformBlock, mLight, None);
+
+	DATA(int, ShadowType, None);
+	DATA(uint, mSSSEnabled, None);
+	DATA(float, mEsmControl, None);
 };
 
 
@@ -139,21 +172,6 @@ STRUCT(MeshSDFPushConstant)
 	DATA(uint, mNumObjects, None);
 };
 
-STRUCT(UniformCameraSkyData)
-{
-	DATA(float4x4, projView, None);
-};
-
-STRUCT(LightUniformBlock)
-{
-    DATA(float4x4, mLightViewProj, None);
-    DATA(float4, lightPosition, None);
-    DATA(float4, lightColor, None);
-	DATA(float4, mLightUpVec, None);
-	DATA(float4, mTanLightAngleAndThresholdValue, None);
-	DATA(float3, mLightDir, None);
-};
-
 STRUCT(ASMUniform)
 {
 	DATA(float4x4, mIndexTexMat, None);
@@ -163,36 +181,6 @@ STRUCT(ASMUniform)
 	DATA(float4,   mWarpVector, None);
 	DATA(float4,   mPrerenderWarpVector, None);
 	DATA(float4,   mMiscBool, None);
-	DATA(float,    mPenumbraSize, None);
-};
-
-STRUCT(RenderSettingUniform)
-{
-    DATA(float4, WindowDimension, None);
-    DATA(int, ShadowType, None);
-};
-
-STRUCT(ESMInputConstantData)
-{
-    DATA(float, mEsmControl, None);
-};
-
-STRUCT(VSMInputConstantData)
-{
-    DATA(float2, mBleedingReduction, None);
-    DATA(float, mMinVariance, None);
-};
-
-STRUCT(MSMInputConstantData)
-{
-	DATA(float2, padding, None);
-    DATA(float, mRoundingErrorCorrection, None);
-    DATA(float, mBleedingReductionMultiplier, None);
-};
-
-STRUCT(SSSConfig)
-{
-	DATA(uint, mEnabled, None);
 };
 
 STRUCT(UpdateSDFVolumeTextureAtlas)

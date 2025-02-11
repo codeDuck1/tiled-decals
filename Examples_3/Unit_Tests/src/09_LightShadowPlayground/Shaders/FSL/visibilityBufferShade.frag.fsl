@@ -70,7 +70,7 @@ float2 calcVsmMoments(float2 depth)
 {
 	float2 moments = f2(0);
 	moments.x = depth.x;
-	moments.y = max(depth.y - depth.x*depth.x, gVSMInputConstants.mMinVariance);
+	moments.y = max(depth.y - depth.x*depth.x, gCameraUniformBlock.mVSM.mMinVariance);
 	return moments;
 }
 
@@ -79,7 +79,7 @@ float sampleScreenSpaceShadowValue(uint2 uv)
 	#if TEXTURE_ATOMIC_SUPPORTED	
 		uint shadowDepthSample = LoadTex2D(gScreenSpaceShadowTexture, gClampBorderNearSampler, uv, 0).r;
 	#else
-		uint index = uv.x + uv.y * uint(gRenderSettingUniformBlock.WindowDimension.x);
+		uint index = uv.x + uv.y * uint(gCameraUniformBlock.mWindowSize.x);
 		uint shadowDepthSample = gScreenSpaceShadowTexture[index];
 	#endif
 	return float(shadowDepthSample) / SS_SHADOW_MAX_VALUE;
@@ -87,7 +87,7 @@ float sampleScreenSpaceShadowValue(uint2 uv)
 
 float calcVSMShadowFactor(float3 worldPos)
 {
-	float4 posLS = mul(gLightUniformBlock.mLightViewProj, float4(worldPos.xyz, 1.0));
+	float4 posLS = mul(gCameraUniformBlock.mLight.mLightViewProj, float4(worldPos.xyz, 1.0));
 	posLS /= posLS.w;
 	posLS.y *= -1;
 	posLS.xy = posLS.xy * 0.5 + f2(0.5);
@@ -99,7 +99,7 @@ float calcVSMShadowFactor(float3 worldPos)
 	float lit = float(1.0 - posLS.z <= moments.x);
 
 	float shadingFactor =  moments.y / (moments.y + (1.0 - posLS.z - moments.x) * (1.0 - posLS.z - moments.x));
-	shadingFactor = smoothstep(gVSMInputConstants.mBleedingReduction.x, gVSMInputConstants.mBleedingReduction.y, shadingFactor);
+	shadingFactor = smoothstep(gCameraUniformBlock.mVSM.mBleedingReduction.x, gCameraUniformBlock.mVSM.mBleedingReduction.y, shadingFactor);
 
 	return max(lit, shadingFactor);
 }
@@ -114,7 +114,7 @@ float4 UnpackMoments(float4 packedMoments)
 										0.0f,      -1.125f, 0.0f,               1.0f);
 
 	float4 unpackedMoments = mul(inv, packedMoments);
-	return lerp(unpackedMoments, float4(0.0f, 0.63f, 0.0f, 0.63f), gMSMInputConstants.mRoundingErrorCorrection);
+	return lerp(unpackedMoments, float4(0.0f, 0.63f, 0.0f, 0.63f), gCameraUniformBlock.mMSM.mRoundingErrorCorrection);
 }
 
 float3x3 inverse3x3(float3x3 A)
@@ -162,7 +162,7 @@ float ComputeMSMShadowIntensity(float4 b, float zf)
 
 float calcMSMShadowFactor(float3 worldPos)
 {
-	float4 posLS = mul(gLightUniformBlock.mLightViewProj, float4(worldPos.xyz, 1.0));
+	float4 posLS = mul(gCameraUniformBlock.mLight.mLightViewProj, float4(worldPos.xyz, 1.0));
 	posLS /= posLS.w;
 	posLS.y *= -1;
 	posLS.xy = posLS.xy * 0.5 + f2(0.5);
@@ -172,7 +172,7 @@ float calcMSMShadowFactor(float3 worldPos)
 
 	float depth = 1.0 - posLS.z;
 	float shadingFactor = ComputeMSMShadowIntensity(moments, depth);
-	return 1.0f - saturate(shadingFactor / gMSMInputConstants.mBleedingReductionMultiplier);
+	return 1.0f - saturate(shadingFactor / gCameraUniformBlock.mMSM.mBleedingReductionMultiplier);
 }
 
 
@@ -402,7 +402,7 @@ float SampleShadowFactor(float3 worldPos)
 	float depthDiff = 0.0;
 	if(GetClampedDepthDifference(frustumDesc, depthDiff))
 	{
-		float penumbraSizeFactor = saturate(gASMUniformBlock.mPenumbraSize * depthDiff - 0.05);
+		float penumbraSizeFactor = saturate(gASMUniformBlock.mMiscBool.w * depthDiff - 0.05);
 		float kernelSize = saturate(depthDiff * 10.0 + 0.5);
 
 		float lod = penumbraSizeFactor * gs_ASMMaxRefinement;
@@ -546,23 +546,23 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 
 	float shadowFactor = 1.0f;
 
-	if(gRenderSettingUniformBlock.ShadowType == SHADOW_TYPE_ASM)
+	if(gCameraUniformBlock.ShadowType == SHADOW_TYPE_ASM)
 	{
 		shadowFactor = SampleShadowFactor(WorldPos);
 	}
-	else if(gRenderSettingUniformBlock.ShadowType == SHADOW_TYPE_ESM)
+	else if(gCameraUniformBlock.ShadowType == SHADOW_TYPE_ESM)
 	{
-		float4 posLS = mul(gLightUniformBlock.mLightViewProj, float4(WorldPos.xyz, 1.0));
-		shadowFactor = calcESMShadowFactor(posLS, gESMShadowTexture, gClampMiplessLinearSampler, gESMInputConstants.mEsmControl);
+		float4 posLS = mul(gCameraUniformBlock.mLight.mLightViewProj, float4(WorldPos.xyz, 1.0));
+		shadowFactor = calcESMShadowFactor(posLS, gESMShadowTexture, gClampMiplessLinearSampler, gCameraUniformBlock.mEsmControl);
 	}
-	else if(gRenderSettingUniformBlock.ShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
+	else if(gCameraUniformBlock.ShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
 	{
 		shadowFactor = LoadTex2D(gSDFShadowTexture, gSamplerPointClamp, uint2(In.Position.xy), 0).r;
 	}
-	else if(gRenderSettingUniformBlock.ShadowType == SHADOW_TYPE_VSM) {
+	else if(gCameraUniformBlock.ShadowType == SHADOW_TYPE_VSM) {
 		shadowFactor = calcVSMShadowFactor(WorldPos);
 	}
-	else if(gRenderSettingUniformBlock.ShadowType == SHADOW_TYPE_MSM)
+	else if(gCameraUniformBlock.ShadowType == SHADOW_TYPE_MSM)
 	{
 		shadowFactor = calcMSMShadowFactor(WorldPos);
 	}
@@ -583,9 +583,9 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 		NoV = dot(normal, ViewVec);
 	}
 
-	float3 lightDir = -gLightUniformBlock.mLightDir;
+	float3 lightDir = -gCameraUniformBlock.mLight.mLightDir.xyz;
 
-	if (bool(gSSSIsEnabled.mEnabled))
+	if (bool(gCameraUniformBlock.mSSSEnabled))
 	{
 		float screenSpaceShadowValue = sampleScreenSpaceShadowValue(uint2(In.Position.xy));
 		screenSpaceShadowValue = max(screenSpaceShadowValue, step(dot(lightDir, normal), 0.0f)); 
@@ -610,7 +610,7 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 					NoL, NoV, 
 					ViewVec, HalfVec, normal, 
 					DiffuseColor, SpecularColor, Roughness, Metallic, shadowFactor);
-	shadedColor *= gLightUniformBlock.lightColor.rgb * gLightUniformBlock.lightColor.a * NoL * shadowFactor;
+	shadedColor *= gCameraUniformBlock.mLight.lightColor.rgb * gCameraUniformBlock.mLight.lightColor.a * NoL * shadowFactor;
 
 	float ambientIntencity = 0.05f;
     float3 ambient = diffuseColor.rgb * ambientIntencity;
