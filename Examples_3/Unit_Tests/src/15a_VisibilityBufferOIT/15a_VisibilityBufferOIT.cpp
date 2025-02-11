@@ -281,8 +281,10 @@ float gTotalElpasedTime;
 #define DEFAULT_ASYNC_COMPUTE true
 #endif
 
+// PVS-Studio V802 On 64-bit platform, structure size can be reduced from 136 to 120 bytes by rearranging the fields according to their
+// sizes in decreasing order."
 typedef struct AppSettings
-{
+{ //-V802
     OutputMode mOutputMode = OUTPUT_MODE_SDR;
 
     bool mUpdateSimulation = true;
