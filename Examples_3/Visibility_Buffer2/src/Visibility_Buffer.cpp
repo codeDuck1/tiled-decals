@@ -223,6 +223,8 @@ typedef struct AppSettings
 
     float mEsmControl = 200.0f;
 
+    bool mVisualizeGeometry = false;
+    bool mVisualizeBinTriangleCount = false;
     bool mVisualizeBinOccupancy = false;
 
     // AO data
@@ -1088,8 +1090,16 @@ public:
             checkbox.pData = &gAppSettings.mAsyncCompute;
             luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Async Compute", &checkbox, WIDGET_TYPE_CHECKBOX));
 
+#if defined(ENABLE_GRAPHICS_DEBUG)
+            checkbox.pData = &gAppSettings.mVisualizeGeometry;
+            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Visualize Geometry", &checkbox, WIDGET_TYPE_CHECKBOX));
+
+            checkbox.pData = &gAppSettings.mVisualizeBinTriangleCount;
+            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Visualize Bin Triangle Count", &checkbox, WIDGET_TYPE_CHECKBOX));
+
             checkbox.pData = &gAppSettings.mVisualizeBinOccupancy;
             luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Visualize Bin Occupancy", &checkbox, WIDGET_TYPE_CHECKBOX));
+#endif
 
             checkbox.pData = &gAppSettings.mDrawDebugTargets;
             luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Draw Debug Targets", &checkbox, WIDGET_TYPE_CHECKBOX));
@@ -2742,6 +2752,8 @@ public:
         currentFrame->gPerFrameUniformData.frustumPlaneSizeNormalized = frustumPlaneSizeFovX(PI / 2.0f, (float)width / (float)height, 1.0f);
         currentFrame->gPerFrameUniformData.visualizeAo = gAppSettings.mVisualizeAO;
         currentFrame->gPerFrameUniformData.smallScaleRaster = gAppSettings.mSmallScaleRaster;
+        currentFrame->gPerFrameUniformData.visualizeGeometry = gAppSettings.mVisualizeGeometry;
+        currentFrame->gPerFrameUniformData.visualizeBinTriangleCount = gAppSettings.mVisualizeBinTriangleCount;
         currentFrame->gPerFrameUniformData.visualizeBinOccupancy = gAppSettings.mVisualizeBinOccupancy;
         currentFrame->gPerFrameUniformData.depthTexSize = { (float)pDepthBuffer->mWidth, (float)pDepthBuffer->mHeight };
         /************************************************************************/

@@ -78,6 +78,9 @@ STRUCT(PerFrameConstantsData)
 	DATA(uint, visualizeAo, None);
 	DATA(uint, smallScaleRaster, None);
 	DATA(uint, visualizeBinOccupancy, None);
+
+	DATA(uint, visualizeGeometry, None);
+	DATA(uint, visualizeBinTriangleCount, None);
 };
 
 

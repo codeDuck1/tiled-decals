@@ -27,11 +27,10 @@
 // gradients instead of screen-space projected triangles method.
 // #define USE_RAY_DIFFERENTIALS
 
-
 #include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/vb_shading_utilities.h.fsl"
 
 #include "triangle_binning.h.fsl"
-
+#include "debug_visualize.h.fsl"
 #include "vb_resources.h.fsl"
 #include "srt.h"
 
@@ -51,10 +50,15 @@ STRUCT(VSOutput)
 ROOT_SIGNATURE(DefaultRootSignature)
 float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 {
-	INIT_MAIN;
+    INIT_MAIN;
 
-	uint index = VisibilityBufferOffset(VIEW_CAMERA, gPerFrameConstants.depthTexSize[0], In.position.x, In.position.y);
-	uint64_t packedDepthVBId = gVisibilityBuffer[index];
+    float2   binCoord = float2(In.position.x / BIN_SIZE, In.position.y / BIN_SIZE);
+    uint     tx = uint(binCoord[0]);
+    uint     ty = uint(binCoord[1]);
+    uint     triangleCount = gBinBuffer[BinBufferViewOffset(VIEW_CAMERA) + TIDX(tx, ty)];
+    float    binOccupancy = triangleCount / float(TILE_CAPACITY);
+    uint     index = VisibilityBufferOffset(VIEW_CAMERA, gPerFrameConstants.depthTexSize[0], In.position.x, In.position.y);
+    uint64_t packedDepthVBId = gVisibilityBuffer[index];
 
 	uint triangleData = 0;
 	float depth = 0.0f;
@@ -63,13 +67,21 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 	// Early exit if this pixel doesn't contain triangle data
 	if (INVALID_TRIANGLE_DATA == triangleData)
-	{
-		discard;
-	}
+    {
+#if defined(_DEBUG)
+        if (gPerFrameConstants.visualizeBinTriangleCount > 0 || gPerFrameConstants.visualizeBinOccupancy > 0)
+        {
+            float3 debugColor = debugVisualizeSimple(
+				int2(In.position.xy), binCoord, triangleCount, binOccupancy, uint(BIN_SIZE),
+				bool(gPerFrameConstants.visualizeBinTriangleCount), bool(gPerFrameConstants.visualizeBinOccupancy));
 
-	if (false && In.position.y < 5000)
-	{
-		RETURN(float4((triangleData % 128) / 128.0f, (triangleData %32)/32.0f, depth*10, 1));
+            RETURN(float4(debugColor, 1.0));
+        }
+        else
+#endif
+        {
+            discard;
+        }
 	}
 
 	// Extract packed data
@@ -99,14 +111,14 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	// Compute partial derivatives and baycentric coordinates.
 	// This is necessary to interpolate triangle attributes per pixel.
 #if defined(USE_RAY_DIFFERENTIALS)
-	float4x4 projInv = InverseProjectionMatrixPerspectiveReverseZ(gPerFrameVBConstants.transform[VIEW_CAMERA].projection);
-	float4x4 viewInv = mul(gPerFrameVBConstants.transform[VIEW_CAMERA].invVP, gPerFrameVBConstants.transform[VIEW_CAMERA].projection);
+    float4x4 projInv = InverseProjectionMatrixPerspectiveReverseZ(gPerFrameVBConstants.transform[VIEW_CAMERA].projection);
+    float4x4 viewInv = mul(gPerFrameVBConstants.transform[VIEW_CAMERA].invVP, gPerFrameVBConstants.transform[VIEW_CAMERA].projection);
 	BarycentricDeriv derivativesOut = CalcRayBary(wPos0.xyz, wPos1.xyz, wPos2.xyz, In.screenPos, gPerFrameConstants.camPos.xyz, viewInv, projInv, two_over_windowsize);
 #else
 	BarycentricDeriv derivativesOut = CalcFullBary(pos0, pos1, pos2, In.screenPos, two_over_windowsize);
 #endif /*USE_RAY_DIFFERENTIALS*/
 
-	f3x2 texCoords = make_f3x2_cols(
+    f3x2 texCoords = make_f3x2_cols(
 			unpack2Floats(LoadByte(gVertexTexCoordBuffer, index0 << 2)) ,
 			unpack2Floats(LoadByte(gVertexTexCoordBuffer, index1 << 2)) ,
 			unpack2Floats(LoadByte(gVertexTexCoordBuffer, index2 << 2)) 
@@ -118,7 +130,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 	// Reconstruct the Z value at this screen point performing only the necessary matrix * vector multiplication
 	// operations that involve computing Z
-	float z = w * getElem(gPerFrameVBConstants.transform[VIEW_CAMERA].projection, 2, 2) + getElem(gPerFrameVBConstants.transform[VIEW_CAMERA].projection, 3, 2);
+    float z = w * getElem(gPerFrameVBConstants.transform[VIEW_CAMERA].projection, 2, 2) + getElem(gPerFrameVBConstants.transform[VIEW_CAMERA].projection, 3, 2);
 
 	// Calculate the world position coordinates:
 	// First the projected coordinates at this point are calculated using In.screenPos and the computed Z value at this point.
@@ -236,8 +248,8 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	// Accumulate light contributions
 	for (uint j = 0; j < numLightsInCluster; ++j)
 	{
-		uint lightId = LoadByte(gLightClusters, LIGHT_CLUSTER_DATA_POS(j, clusterCoords.x, clusterCoords.y) << 2);
-		shadedColor += calcPointLightShade(
+        uint lightId = LoadByte(gLightClusters, LIGHT_CLUSTER_DATA_POS(j, clusterCoords.x, clusterCoords.y) << 2);
+        shadedColor += calcPointLightShade(
 						NoV, 
 						ViewVec, normal,
 						DiffuseColor, SpecularColor, Roughness, Metallic,
@@ -250,22 +262,13 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 
 	float3 FinalColor = shadedColor + ambient;
 
-	// debug bin occupancy overlay
-	if(gPerFrameConstants.visualizeBinOccupancy > 0)
-	{
-		float2 binCoord = float2(In.position.x / BIN_SIZE, In.position.y / BIN_SIZE);
-		uint tx = uint(binCoord[0]);
-		uint ty = uint(binCoord[1]);
-		uint triangleCount = gBinBuffer[BinBufferViewOffset(VIEW_CAMERA) + TIDX(tx, ty)];
-		float3 empty = float3(0, 1, 0), full = float3(1, 0, 0);
-		float binOccupancy = triangleCount / float(TILE_CAPACITY);
-		float3 occupancuVis = float3(binOccupancy, 1.0f - binOccupancy, 0);
-		if ((abs(frac(binCoord.x) - 0.5f) > 0.495f) || (abs(frac(binCoord.y) - 0.5f) > 0.495f))
-			binOccupancy = 0.75f;
-		FinalColor.rgb = lerp(FinalColor.rgb, occupancuVis, binOccupancy);
-		if (binOccupancy >= 1.0f)
-			FinalColor.rgb = float3(1, 0, 1);
-	}
+#if defined(_DEBUG)
+    FinalColor = debugVisualize(
+		FinalColor, int2(In.position.xy), triangleIndex, texCoord, derivativesOut.m_lambda, NoV, 0.5 * log(dot(texCoordDX, texCoordDX) + dot(texCoordDY, texCoordDY)),
+		binCoord, triangleCount, binOccupancy, BIN_SIZE,
+		bool(gPerFrameConstants.visualizeGeometry), bool(gPerFrameConstants.visualizeBinTriangleCount), bool(gPerFrameConstants.visualizeBinOccupancy)
+	);
+#endif
 
 	RETURN(float4(FinalColor, 1.0));
 }

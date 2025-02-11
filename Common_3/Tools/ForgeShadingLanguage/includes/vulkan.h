@@ -119,12 +119,22 @@ bvec3 LessThanEqual(in(vec3) X, in(float) Y) { return lessThanEqual(X, f3(Y)); }
 bvec2 LessThanEqual(in(vec2) a, in(vec2) b)  { return lessThanEqual(a, b);}
 
 bvec2 GreaterThan(in(vec2) a, in(float) b)      { return greaterThan(a, vec2(b)); }
-bvec3 GreaterThan(in(vec3) a, in(float) b)      { return greaterThan(a, f3(b)); }
 bvec2 GreaterThan(in(uvec2) a, in(uint) b)      { return greaterThan(a, uvec2(b)); }
 bvec2 GreaterThan(in(vec2) a, in(vec2) b)       { return greaterThan(a, b);}
+bvec2 GreaterThanEqual(in(vec2) a, in(float) b) { return greaterThanEqual(a, vec2(b)); }
 bvec2 GreaterThanEqual(in(vec2) a, in(vec2) b)  { return greaterThanEqual(a, b);}
-bvec4 GreaterThan(in(vec4) a, in(vec4) b)       { return greaterThan(a, b); }
+
+bvec3 GreaterThan(in(vec3) a, in(float) b)      { return greaterThan(a, f3(b)); }
+bvec3 GreaterThan(in(uvec3) a, in(uint) b)      { return greaterThan(a, uvec3(b)); }
+bvec3 GreaterThan(in(vec3) a, in(vec3) b)       { return greaterThan(a, b);}
 bvec3 GreaterThanEqual(in(vec3) a, in(float) b) { return greaterThanEqual(a, vec3(b)); }
+bvec3 GreaterThanEqual(in(vec3) a, in(vec3) b)  { return greaterThanEqual(a, b);}
+
+bvec4 GreaterThan(in(vec4) a, in(float) b)      { return greaterThan(a, vec4(b)); }
+bvec4 GreaterThan(in(uvec4) a, in(uint) b)      { return greaterThan(a, uvec4(b)); }
+bvec4 GreaterThan(in(vec4) a, in(vec4) b)       { return greaterThan(a, b);}
+bvec4 GreaterThanEqual(in(vec4) a, in(float) b) { return greaterThanEqual(a, vec4(b)); }
+bvec4 GreaterThanEqual(in(vec4) a, in(vec4) b)  { return greaterThanEqual(a, b);}
 
 bvec2 And(in(bvec2) a, in(bvec2) b)
 { return bvec2(a.x && b.x, a.y && b.y); }
