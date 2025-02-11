@@ -28,6 +28,7 @@
     <ClInclude Include="..\src\Shaders\FSL\triangle_filtering.srt.h" />
   </ItemGroup>
   <ItemGroup>
+    <FSLShader Include="..\src\Shaders\FSL\debug_visualize.h.fsl" />
     <FSLShader Include="..\..\..\Common_3\Renderer\VisibilityBuffer2\Shaders\FSL\clear_buffers.h.fsl" />
     <FSLShader Include="..\..\..\Common_3\Renderer\VisibilityBuffer2\Shaders\FSL\pre_skin_vertexes.h.fsl" />
     <FSLShader Include="..\..\..\Common_3\Renderer\VisibilityBuffer2\Shaders\FSL\triangle_filtering.h.fsl" />

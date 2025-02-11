@@ -35,6 +35,7 @@
     <FSLShader Include="..\src\Shaders\FSL\clear_render_target.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\cluster_lights.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\CurveConversion.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\debug_visualize.h.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\display.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\display.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\godray.frag.fsl" />

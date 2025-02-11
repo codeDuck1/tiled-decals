@@ -13,11 +13,11 @@
     <Filter Include="Headers">
       <UniqueIdentifier>{5383ddc9-4fe0-4924-9248-bd9eb28bdd87}</UniqueIdentifier>
     </Filter>
-    <Filter Include="FSLShaders\Shared">
-      <UniqueIdentifier>{75a422d0-c28d-462a-8c4c-694a924641a9}</UniqueIdentifier>
-    </Filter>
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{dbe589df-744d-4db3-9540-00ea839df47c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="FSLShaders\Shared">
+      <UniqueIdentifier>{75a422d0-c28d-462a-8c4c-694a924641a9}</UniqueIdentifier>
     </Filter>
     <Filter Include="Misc">
       <UniqueIdentifier>{31bda8ec-99c0-4a49-880f-90db176e9427}</UniqueIdentifier>
@@ -63,6 +63,9 @@
     <ClInclude Include="..\src\Shaders\FSL\triangle_filtering.srt.h">
       <Filter>Headers</Filter>
     </ClInclude>
+    <FSLShader Include="..\src\Shaders\FSL\debug_visualize.h.fsl">
+      <Filter>FSLShaders</Filter>
+    </FSLShader>
     <FSLShader Include="..\..\..\Common_3\Renderer\VisibilityBuffer2\Shaders\FSL\clear_buffers.h.fsl">
       <Filter>FSLShaders\Shared</Filter>
     </FSLShader>

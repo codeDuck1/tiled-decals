@@ -72,6 +72,9 @@
     <FSLShader Include="..\src\Shaders\FSL\CurveConversion.frag.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\debug_visualize.h.fsl">
+      <Filter>FSLShaders</Filter>
+    </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\display.frag.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>

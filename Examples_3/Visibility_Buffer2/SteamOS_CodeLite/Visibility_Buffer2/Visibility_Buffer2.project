@@ -42,6 +42,7 @@
     <File Name="../../src/Shaders/FSL/visibilityBuffer_pass_alpha.frag.fsl"/>
     <File Name="../../src/Shaders/FSL/visibilityBuffer_shade.frag.fsl"/>
     <File Name="../../src/Shaders/FSL/visibilityBuffer_shade.vert.fsl"/>
+    <File Name="../../src/Shaders/FSL/debug_visualize.h.fsl"/>
     <File Name="../../src/Shaders/FSL/shaders.list"/>
   </VirtualDirectory>
   <Dependencies Name="Release">
