@@ -216,12 +216,12 @@ void CS_MAIN( SV_GroupID(uint3) GroupID, SV_DispatchThreadID(uint3) DispatchThre
 	float traceDistance = 10000;
 	float3 rayOrigin = worldPos;
 	//float3 rayDir = normalize(lightPosition.xyz - float3(0.0, 0.0, 0.0));
-	float3 rayDir = -gLightUniformBlock.mLightDir.xyz;
+	float3 rayDir = -gCameraUniformBlock.mLight.mLightDir.xyz;
 	rayOrigin += RayStartOffset * rayDir;
 	float3 rayEnd = worldPos + rayDir * traceDistance;
 
 	float shadow = ShadowRayMarch(rayOrigin, rayEnd, 
-		gLightUniformBlock.mTanLightAngleAndThresholdValue.x, minSphereRadius, maxSphereRadius);
+		gCameraUniformBlock.mLight.mTanLightAngleAndThresholdValue.x, minSphereRadius, maxSphereRadius);
 
 	Write2D(gOutTextureF2, DispatchThreadID.xy, float2(shadow, worldZ));
 	RETURN();

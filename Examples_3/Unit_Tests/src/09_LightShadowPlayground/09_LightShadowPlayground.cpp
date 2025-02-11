@@ -497,12 +497,6 @@ enum BlurPassType
     BLUR_PASS_TYPE_COUNT
 };
 
-typedef struct RenderSettingsUniformData
-{
-    vec4     mWindowDimension = { 1, 1, 0, 0 }; // only first two are used to represents window width and height, z and w are paddings
-    uint32_t mShadowType = SHADOW_TYPE_ESM;
-} RenderSettingsUniformData;
-
 enum Projections
 {
     MAIN_CAMERA, // primary view
@@ -563,34 +557,60 @@ typedef struct LightUniform
     vec4         mLightDir;
 } LightUniform;
 
-typedef struct CameraUniform
+typedef struct MeshSDFConstants
 {
-    mat4         mView;
-    CameraMatrix mProject;
-    CameraMatrix mViewProject;
-    mat4         mInvView;
-    CameraMatrix mInvProj;
-    CameraMatrix mInvViewProject;
-    vec4         mCameraPos;
-    float        mNear;
-    float        mFar;
-    float        mFarNearDiff;
-    float        mFarNear;
-    vec2         mTwoOverRes;
-    vec2         mWindowSize;
-    vec4         mDeviceZToWorldZ;
-} CameraUniform;
-
-typedef struct ESMInputConstants
-{
-    float mEsmControl = 80.f;
-} ESMInputConstants;
+    // TODO:
+    // missing center of the object's bbox & the radius of the object
+    mat4  mWorldToVolumeMat[SDF_MAX_OBJECT_COUNT];
+    vec4  mUVScaleAndVolumeScale[SDF_MAX_OBJECT_COUNT];
+    // the local position of the extent in volume dimension space (aka TEXEL space of a 3d texture)
+    vec4  mLocalPositionExtent[SDF_MAX_OBJECT_COUNT];
+    vec4  mUVAddAndSelfShadowBias[SDF_MAX_OBJECT_COUNT];
+    // store min & max distance for x y, for z it stores the two sided world space mesh distance bias
+    vec4  mSDFMAD[SDF_MAX_OBJECT_COUNT];
+    uint4 mNumObjects;
+} MeshSDFConstants;
 
 struct VSMInputConstants
 {
     float2 mBleedingReduction = float2(0.5f, 1.0f);
     float  mMinVariance = 0.00005f;
+    float  mPad = 0.0f;
 };
+
+struct MSMInputConstants
+{
+    float2 padding;
+    float  mRoundingErrorCorrection = 6.0e-5f;
+    float  mBleedingReduction = 0.5f;
+};
+
+typedef struct CameraUniform
+{
+    mat4         mView = {};
+    CameraMatrix mProject = {};
+    CameraMatrix mViewProject = {};
+    mat4         mInvView = {};
+    CameraMatrix mInvProj = {};
+    CameraMatrix mInvViewProject = {};
+    CameraMatrix mSkyViewProject = {};
+    vec4         mCameraPos = {};
+    float        mNear = {};
+    float        mFar = {};
+    float        mFarNearDiff = {};
+    float        mFarNear = {};
+    vec2         mTwoOverRes = {};
+    vec2         mWindowSize = {};
+    vec4         mDeviceZToWorldZ = {};
+
+    VSMInputConstants mVSM = {};
+    MSMInputConstants mMSM = {};
+    LightUniform      mLight = {};
+
+    uint32_t mShadowType = SHADOW_TYPE_ESM;
+    uint32_t mSSSEnabled = 1;
+    float    mEsmControl = 80.f;
+} CameraUniform;
 
 enum SSSDebugOutputMode
 {
@@ -613,13 +633,6 @@ typedef struct SSSInputConstants
     uint32_t mDebugOutputMode = 0;
 } SSSInputConstants;
 
-struct MSMInputConstants
-{
-    float2 padding;
-    float  mRoundingErrorCorrection = 6.0e-5f;
-    float  mBleedingReduction = 0.5f;
-};
-
 struct BlurConstant
 {
     uint32_t mBlurPassType; // Horizontal or Vertical pass
@@ -634,11 +647,6 @@ struct gBlurWeights
 struct QuadDataUniform
 {
     mat4 mModelMat;
-};
-
-struct UniformDataSkybox
-{
-    CameraMatrix mProjectView;
 };
 
 struct MeshInfoUniformBlock
@@ -661,32 +669,18 @@ struct ASMPackedAtlasQuadsUniform
 
 struct ASMUniformBlock
 {
-    mat4  mIndexTexMat;
-    mat4  mPrerenderIndexTexMat;
-    vec4  mSearchVector;
-    vec4  mPrerenderSearchVector;
-    vec4  mWarpVector;
-    vec4  mPrerenderWarpVector;
+    mat4 mIndexTexMat;
+    mat4 mPrerenderIndexTexMat;
+    vec4 mSearchVector;
+    vec4 mPrerenderSearchVector;
+    vec4 mWarpVector;
+    vec4 mPrerenderWarpVector;
     // X is for IsPrerenderAvailable or not
     // Y is for whether we are using parallax corrected or not;
     // Z is for whether we are on the wrong side of a shadow/prerender swap
-    vec4  mMiscBool;
-    float mPenumbraSize;
+    // W is for penumbra size
+    vec4 mMiscBool;
 };
-
-typedef struct MeshSDFConstants
-{
-    // TODO:
-    // missing center of the object's bbox & the radius of the object
-    mat4  mWorldToVolumeMat[SDF_MAX_OBJECT_COUNT];
-    vec4  mUVScaleAndVolumeScale[SDF_MAX_OBJECT_COUNT];
-    // the local position of the extent in volume dimension space (aka TEXEL space of a 3d texture)
-    vec4  mLocalPositionExtent[SDF_MAX_OBJECT_COUNT];
-    vec4  mUVAddAndSelfShadowBias[SDF_MAX_OBJECT_COUNT];
-    // store min & max distance for x y, for z it stores the two sided world space mesh distance bias
-    vec4  mSDFMAD[SDF_MAX_OBJECT_COUNT];
-    uint4 mNumObjects;
-} MeshSDFConstants;
 
 uint32_t gSDFNumObjects = 0;
 
@@ -707,8 +701,6 @@ struct ASMCpuSettings
     bool  mEnableCrossFade = true;
     bool  mShowDebugTextures = false;
 };
-
-UniformDataSkybox gUniformDataSky;
 
 static ThreadSystem gThreadSystem = NULL;
 
@@ -755,7 +747,6 @@ Buffer*  pBufferGaussianBlurConstants[2][gDataBufferCount] = { { NULL } };
 /************************************************************************/
 
 Buffer* pBufferSkyboxVertex = NULL;
-Buffer* pBufferSkyboxUniform[gDataBufferCount] = { NULL };
 Buffer* pBufferQuadVertex = NULL;
 
 const float gQuadVertices[] = {
@@ -948,14 +939,8 @@ Sampler*  pSamplerMiplessNear = NULL;
 Buffer*   pBufferMeshTransforms[MESH_COUNT][gDataBufferCount] = { { NULL } };
 Buffer*   pBufferMeshShadowProjectionTransforms[MESH_COUNT][ASM_MAX_TILES_PER_PASS][gDataBufferCount] = { { { NULL } } };
 
-Buffer* pBufferLightUniform[gDataBufferCount] = { NULL };
-Buffer* pBufferESMUniform[gDataBufferCount] = { NULL };
-Buffer* pBufferVSMUniform[gDataBufferCount] = { NULL };
-Buffer* pBufferMSMUniform[gDataBufferCount] = { NULL };
 Buffer* pBufferBlurWeights = NULL;
 Buffer* pBufferSSSUniform[gDataBufferCount] = { NULL };
-Buffer* pBufferSSSEnabled[gDataBufferCount] = { NULL };
-Buffer* pBufferRenderSettings[gDataBufferCount] = { NULL };
 Buffer* pBufferCameraUniform[gDataBufferCount] = { NULL };
 
 Buffer* pBufferASMAtlasQuadsUniform[gDataBufferCount] = { NULL };
@@ -1013,7 +998,6 @@ struct
 } gEsmCpuSettings;
 
 SSSInputConstants gSSSUniformData;
-uint32_t          gSSSEnabled = 1;
 
 struct
 {
@@ -1039,8 +1023,6 @@ bool gBufferUpdateSDFMeshConstantFlags[3] = { true, true, true };
 // Constants
 uint32_t gFrameIndex = 0;
 
-RenderSettingsUniformData gRenderSettings;
-
 MeshInfoUniformBlock gMeshInfoUniformData[MESH_COUNT][gDataBufferCount];
 
 PerFrameData gPerFrameData[gDataBufferCount] = {};
@@ -1052,14 +1034,10 @@ MeshInfoUniformBlock gMeshASMProjectionInfoUniformData[MESH_COUNT][gDataBufferCo
 ASMUniformBlock gAsmModelUniformBlockData = {};
 bool            preRenderSwap = false;
 
-LightUniform      gLightUniformData;
-CameraUniform     gCameraUniformData;
-ESMInputConstants gESMUniformData;
-VSMInputConstants gVSMUniformData;
-MSMInputConstants gMSMUniformData;
-BlurConstant      gBlurConstantsData;
-gBlurWeights      gBlurWeightsUniform;
-float             gGaussianBlurSigma[2] = { 1.0f, 1.0f };
+CameraUniform gCameraUniformData;
+BlurConstant  gBlurConstantsData;
+gBlurWeights  gBlurWeightsUniform;
+float         gGaussianBlurSigma[2] = { 1.0f, 1.0f };
 
 // TODO remove this
 QuadDataUniform gQuadUniformData;
@@ -5033,42 +5011,6 @@ public:
             }
         }
 
-        BufferLoadDesc ubEsmBlurDesc = {};
-        ubEsmBlurDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        ubEsmBlurDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        ubEsmBlurDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-        ubEsmBlurDesc.mDesc.mSize = sizeof(ESMInputConstants);
-        ubEsmBlurDesc.pData = &gESMUniformData;
-        for (uint32_t i = 0; i < gDataBufferCount; ++i)
-        {
-            ubEsmBlurDesc.ppBuffer = &pBufferESMUniform[i];
-            addResource(&ubEsmBlurDesc, &token);
-        }
-
-        BufferLoadDesc ubVsmBlurDesc = {};
-        ubVsmBlurDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        ubVsmBlurDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        ubVsmBlurDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-        ubVsmBlurDesc.mDesc.mSize = sizeof(VSMInputConstants);
-        ubVsmBlurDesc.pData = &gVSMUniformData;
-        for (uint32_t i = 0; i < gDataBufferCount; ++i)
-        {
-            ubVsmBlurDesc.ppBuffer = &pBufferVSMUniform[i];
-            addResource(&ubVsmBlurDesc, &token);
-        }
-
-        BufferLoadDesc ubMsmBlurDesc = {};
-        ubMsmBlurDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        ubMsmBlurDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        ubMsmBlurDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-        ubMsmBlurDesc.mDesc.mSize = sizeof(MSMInputConstants);
-        ubMsmBlurDesc.pData = &gMSMUniformData;
-        for (uint32_t i = 0; i < gDataBufferCount; ++i)
-        {
-            ubMsmBlurDesc.ppBuffer = &pBufferMSMUniform[i];
-            addResource(&ubMsmBlurDesc, &token);
-        }
-
         BufferLoadDesc ubBlurDesc = {};
         ubBlurDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         ubBlurDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
@@ -5088,18 +5030,6 @@ public:
         {
             ubSSSDesc.ppBuffer = &pBufferSSSUniform[i];
             addResource(&ubSSSDesc, NULL);
-        }
-
-        BufferLoadDesc ubSSSEnabledDesc = {};
-        ubSSSEnabledDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        ubSSSEnabledDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        ubSSSEnabledDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-        ubSSSEnabledDesc.mDesc.mSize = sizeof(uint32_t);
-        ubSSSEnabledDesc.pData = &gSSSEnabled;
-        for (uint32_t i = 0; i < gDataBufferCount; i++)
-        {
-            ubSSSEnabledDesc.ppBuffer = &pBufferSSSEnabled[i];
-            addResource(&ubSSSEnabledDesc, NULL);
         }
 
         BufferLoadDesc quadUbDesc = {};
@@ -5185,29 +5115,6 @@ public:
         {
             camUniDesc.ppBuffer = &pBufferCameraUniform[i];
             addResource(&camUniDesc, &token);
-        }
-        BufferLoadDesc renderSettingsDesc = {};
-        renderSettingsDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        renderSettingsDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        renderSettingsDesc.mDesc.mSize = sizeof(RenderSettingsUniformData);
-        renderSettingsDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-        renderSettingsDesc.pData = &gRenderSettings;
-        for (uint32_t i = 0; i < gDataBufferCount; ++i)
-        {
-            renderSettingsDesc.ppBuffer = &pBufferRenderSettings[i];
-            addResource(&renderSettingsDesc, &token);
-        }
-
-        BufferLoadDesc lightUniformDesc = {};
-        lightUniformDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        lightUniformDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        lightUniformDesc.mDesc.mSize = sizeof(LightUniform);
-        lightUniformDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-        lightUniformDesc.pData = NULL;
-        for (uint32_t i = 0; i < gDataBufferCount; ++i)
-        {
-            lightUniformDesc.ppBuffer = &pBufferLightUniform[i];
-            addResource(&lightUniformDesc, NULL);
         }
 
         BufferLoadDesc meshSDFUniformDesc = {};
@@ -5443,15 +5350,8 @@ public:
         /************************************************************************/
         // Initialize Resources
         /************************************************************************/
-        gESMUniformData.mEsmControl = gEsmCpuSettings.mEsmControl;
+        gCameraUniformData.mEsmControl = gEsmCpuSettings.mEsmControl;
 
-        for (uint32_t i = 0; i < gDataBufferCount; ++i)
-        {
-            BufferUpdateDesc esmBlurBufferCbv = { pBufferESMUniform[i] };
-            beginUpdateResource(&esmBlurBufferCbv);
-            memcpy(esmBlurBufferCbv.pMappedData, &gESMUniformData, sizeof(gESMUniformData));
-            endUpdateResource(&esmBlurBufferCbv);
-        }
         createScene();
 
         /************************************************************************/
@@ -5572,17 +5472,6 @@ public:
         skyboxVbDesc.ppBuffer = &pBufferSkyboxVertex;
         addResource(&skyboxVbDesc, &token);
 
-        BufferLoadDesc skyboxUBDesc = {};
-        skyboxUBDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        skyboxUBDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        skyboxUBDesc.mDesc.mSize = sizeof(UniformDataSkybox);
-        skyboxUBDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-        for (uint32_t i = 0; i < gDataBufferCount; ++i)
-        {
-            skyboxUBDesc.ppBuffer = &pBufferSkyboxUniform[i];
-            addResource(&skyboxUBDesc, NULL);
-        }
-
         for (int i = 0; i < MAX_BLUR_KERNEL_SIZE; i++)
         {
             gBlurWeightsUniform.mBlurWeights[i] = gaussian((float)i, 0.0f, gGaussianBlurSigma[0]);
@@ -5698,11 +5587,6 @@ public:
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            removeResource(pBufferLightUniform[i]);
-            removeResource(pBufferESMUniform[i]);
-            removeResource(pBufferVSMUniform[i]);
-            removeResource(pBufferMSMUniform[i]);
-            removeResource(pBufferRenderSettings[i]);
             removeResource(pBufferCameraUniform[i]);
 
             removeResource(pBufferVBConstants[i]);
@@ -5755,13 +5639,10 @@ public:
         for (uint32_t i = 0; i < gDataBufferCount; i++)
         {
             removeResource(pBufferSSSUniform[i]);
-            removeResource(pBufferSSSEnabled[i]);
         }
         removeResource(pBufferMeshConstants);
         removeResource(pBufferQuadVertex);
         removeResource(pBufferSkyboxVertex);
-        for (uint32_t i = 0; i < gDataBufferCount; ++i)
-            removeResource(pBufferSkyboxUniform[i]);
 
         tf_free(pVBMeshInstances);
 
@@ -5863,7 +5744,7 @@ public:
             // Screen Space Shadows Controls UI
             {
                 CheckboxWidget SSSEnabled = {};
-                SSSEnabled.pData = (bool*)&gSSSEnabled;
+                SSSEnabled.pData = (bool*)&gCameraUniformData.mSSSEnabled;
 
                 SliderFloatWidget surfaceThicknessControl = {};
                 surfaceThicknessControl.pData = &gSSSUniformData.mSurfaceThickness;
@@ -6144,7 +6025,7 @@ public:
 
         GuiController::updateDynamicUI();
 
-        gCurrentShadowType = gRenderSettings.mShadowType;
+        gCurrentShadowType = gCameraUniformData.mShadowType;
 
         calculateCurSDFMeshesProgress();
 
@@ -6155,13 +6036,6 @@ public:
         }
 
         sSDFGenerationFinished = sSDFProgressValue == sSDFProgressMaxValue;
-
-        /************************************************************************/
-        // Scene Render Settings
-        /************************************************************************/
-
-        gRenderSettings.mWindowDimension.setX((float)mSettings.mWidth);
-        gRenderSettings.mWindowDimension.setY((float)mSettings.mHeight);
 
         /************************************************************************/
         // Scene Update
@@ -6177,7 +6051,7 @@ public:
 
         if (gCurrentShadowType == SHADOW_TYPE_ESM)
         {
-            gESMUniformData.mEsmControl = gEsmCpuSettings.mEsmControl;
+            gCameraUniformData.mEsmControl = gEsmCpuSettings.mEsmControl;
         }
 
         Point3 lightSourcePos(10.f, 000.0f, 10.f);
@@ -6361,12 +6235,7 @@ public:
 
     void computeScreenSpaceShadows(Cmd* cmd)
     {
-        BufferUpdateDesc bufferUpdateSSSEnabled = { pBufferSSSEnabled[gFrameIndex] };
-        beginUpdateResource(&bufferUpdateSSSEnabled);
-        memcpy(bufferUpdateSSSEnabled.pMappedData, &gSSSEnabled, sizeof(gSSSEnabled));
-        endUpdateResource(&bufferUpdateSSSEnabled);
-
-        if (!gSSSEnabled)
+        if (!gCameraUniformData.mSSSEnabled)
         {
             return;
         }
@@ -6380,7 +6249,7 @@ public:
         DispatchParams dispatchList[8] = {};
         int            dispatchCount = 0;
 
-        vec3 lightDir = normalize(-gLightUniformData.mLightDir.getXYZ());
+        vec3 lightDir = normalize(-gCameraUniformData.mLight.mLightDir.getXYZ());
         mat4 viewProject = gCameraUniformData.mViewProject.mCamera;
 
         vec4      lightProjection = viewProject * vec4(lightDir, 0.0f);
@@ -6822,11 +6691,6 @@ public:
             // Android Mali G-77 NaN precision workaround
             cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDestRenderTarget->mWidth, (float)pDestRenderTarget->mHeight, 1.0f, 1.0f);
 
-            BufferUpdateDesc updateDesc = { pBufferSkyboxUniform[gFrameIndex] };
-            beginUpdateResource(&updateDesc);
-            memcpy(updateDesc.pMappedData, &gUniformDataSky, sizeof(gUniformDataSky));
-            endUpdateResource(&updateDesc);
-
             // Draw the skybox
             const uint32_t skyboxStride = sizeof(float) * 4;
             cmdBindPipeline(cmd, pPipelineSkybox);
@@ -6923,7 +6787,7 @@ public:
         gAsmModelUniformBlockData.mMiscBool.setX((float)pASM->PreRenderDone());
         gAsmModelUniformBlockData.mMiscBool.setY((float)gASMCpuSettings.mEnableParallax);
         gAsmModelUniformBlockData.mMiscBool.setZ((float)preRenderSwap);
-        gAsmModelUniformBlockData.mPenumbraSize = gASMCpuSettings.mPenumbraSize;
+        gAsmModelUniformBlockData.mMiscBool.setW(gASMCpuSettings.mPenumbraSize);
         BufferUpdateDesc asmUpdateUbDesc = { pBufferASMDataUniform[gFrameIndex] };
         beginUpdateResource(&asmUpdateUbDesc);
         memcpy(asmUpdateUbDesc.pMappedData, &gAsmModelUniformBlockData, sizeof(gAsmModelUniformBlockData));
@@ -6980,7 +6844,8 @@ public:
         // Skybox
         /************************************************************************/
         viewMat.setTranslation(vec3(0));
-        gUniformDataSky.mProjectView = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue) * viewMat;
+        gCameraUniformData.mSkyViewProject =
+            CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue) * viewMat;
 
         /************************************************************************/
         // Light Matrix Update
@@ -6996,14 +6861,14 @@ public:
         CameraMatrix lightProjMat = CameraMatrix::orthographicReverseZ(-140, 140, -210, 90, -220, 100);
         mat4         lightView = rotation * translation;
 
-        gLightUniformData.mLightPosition = vec4(0.f);
-        gLightUniformData.mLightViewProj = lightProjMat * lightView;
-        gLightUniformData.mLightColor = vec4(1, 1, 1, 1);
-        gLightUniformData.mLightUpVec = transpose(lightView)[1];
-        gLightUniformData.mLightDir = vec4(newLightDir, 0.0f);
+        gCameraUniformData.mLight.mLightPosition = vec4(0.f);
+        gCameraUniformData.mLight.mLightViewProj = lightProjMat * lightView;
+        gCameraUniformData.mLight.mLightColor = vec4(1, 1, 1, 1);
+        gCameraUniformData.mLight.mLightUpVec = transpose(lightView)[1];
+        gCameraUniformData.mLight.mLightDir = vec4(newLightDir, 0.0f);
 
         const float lightSourceAngle = clamp(gLightCpuSettings.mSourceAngle, 0.001f, 4.0f) * PI / 180.0f;
-        gLightUniformData.mTanLightAngleAndThresholdValue =
+        gCameraUniformData.mLight.mTanLightAngleAndThresholdValue =
             vec4(tan(lightSourceAngle), cos(PI / 2 + lightSourceAngle), SDF_LIGHT_THERESHOLD_VAL, 0.f);
 
         for (int32_t i = 0; i < MESH_COUNT; ++i)
@@ -7023,7 +6888,7 @@ public:
                      gCurrentShadowType == SHADOW_TYPE_MSM)
             {
                 gMeshASMProjectionInfoUniformData[i][gFrameIndex].mWorldViewProjMat =
-                    gLightUniformData.mLightViewProj.mCamera * gMeshInfoData[i].mWorldMat;
+                    gCameraUniformData.mLight.mLightViewProj.mCamera * gMeshInfoData[i].mWorldMat;
                 gMeshASMProjectionInfoUniformData[i][gFrameIndex].mViewID = VIEW_SHADOW;
             }
         }
@@ -7079,9 +6944,9 @@ public:
         else if (gCurrentShadowType == SHADOW_TYPE_ESM || gCurrentShadowType == SHADOW_TYPE_VSM || gCurrentShadowType == SHADOW_TYPE_MSM)
         {
             gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] =
-                (CameraMatrix::inverse(gLightUniformData.mLightViewProj).mCamera * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
+                (CameraMatrix::inverse(gCameraUniformData.mLight.mLightViewProj).mCamera * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
-            gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gLightUniformData.mLightViewProj * gMeshInfoData[0].mWorldMat;
+            gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp = gCameraUniformData.mLight.mLightViewProj * gMeshInfoData[0].mWorldMat;
             gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].sampleCount = 1;
 
             vec2 windowSize = vec2(SHADOWMAP_RES, SHADOWMAP_RES);
@@ -7100,12 +6965,6 @@ public:
         /************************************************************************/
         // Update uniform buffers
         /************************************************************************/
-
-        BufferUpdateDesc renderSettingCbv = { pBufferRenderSettings[gFrameIndex] };
-        beginUpdateResource(&renderSettingCbv);
-        memcpy(renderSettingCbv.pMappedData, &gRenderSettings, sizeof(gRenderSettings));
-        endUpdateResource(&renderSettingCbv);
-
         for (uint32_t j = 0; j < MESH_COUNT; ++j)
         {
             BufferUpdateDesc viewProjCbv = { pBufferMeshTransforms[j][gFrameIndex] };
@@ -7118,33 +6977,6 @@ public:
         beginUpdateResource(&cameraCbv);
         memcpy(cameraCbv.pMappedData, &gCameraUniformData, sizeof(gCameraUniformData));
         endUpdateResource(&cameraCbv);
-
-        BufferUpdateDesc lightBufferCbv = { pBufferLightUniform[gFrameIndex] };
-        beginUpdateResource(&lightBufferCbv);
-        memcpy(lightBufferCbv.pMappedData, &gLightUniformData, sizeof(gLightUniformData));
-        endUpdateResource(&lightBufferCbv);
-
-        if (gCurrentShadowType == SHADOW_TYPE_ESM)
-        {
-            BufferUpdateDesc esmUniformCbv = { pBufferESMUniform[gFrameIndex] };
-            beginUpdateResource(&esmUniformCbv);
-            memcpy(esmUniformCbv.pMappedData, &gESMUniformData, sizeof(gESMUniformData));
-            endUpdateResource(&esmUniformCbv);
-        }
-        else if (gCurrentShadowType == SHADOW_TYPE_VSM)
-        {
-            BufferUpdateDesc vsmUniformCbv = { pBufferVSMUniform[gFrameIndex] };
-            beginUpdateResource(&vsmUniformCbv);
-            memcpy(vsmUniformCbv.pMappedData, &gVSMUniformData, sizeof(gVSMUniformData));
-            endUpdateResource(&vsmUniformCbv);
-        }
-        else if (gCurrentShadowType == SHADOW_TYPE_MSM)
-        {
-            BufferUpdateDesc msmUniformCbv = { pBufferMSMUniform[gFrameIndex] };
-            beginUpdateResource(&msmUniformCbv);
-            memcpy(msmUniformCbv.pMappedData, &gMSMUniformData, sizeof(gMSMUniformData));
-            endUpdateResource(&msmUniformCbv);
-        }
 
         BufferUpdateDesc quadUniformCbv = { pBufferQuadUniform[gFrameIndex] };
         beginUpdateResource(&quadUniformCbv);
@@ -7306,6 +7138,11 @@ public:
 
                 if (volumeTextureNode)
                 {
+                    BufferUpdateDesc sdfMeshConstantsUniformCbv = { pBufferMeshSDFConstants[gFrameIndex] };
+                    beginUpdateResource(&sdfMeshConstantsUniformCbv);
+                    memcpy(sdfMeshConstantsUniformCbv.pMappedData, &gMeshSDFConstants, sizeof(gMeshSDFConstants));
+                    endUpdateResource(&sdfMeshConstantsUniformCbv);
+
                     drawSDFVolumeTextureAtlas(cmd, volumeTextureNode);
                     UpdateMeshSDFConstants();
 
@@ -7318,10 +7155,6 @@ public:
                 computeScreenSpaceShadows(cmd);
                 if (volumeTextureNode || gBufferUpdateSDFMeshConstantFlags[gFrameIndex])
                 {
-                    BufferUpdateDesc sdfMeshConstantsUniformCbv = { pBufferMeshSDFConstants[gFrameIndex] };
-                    beginUpdateResource(&sdfMeshConstantsUniformCbv);
-                    memcpy(sdfMeshConstantsUniformCbv.pMappedData, &gMeshSDFConstants, sizeof(gMeshSDFConstants));
-                    endUpdateResource(&sdfMeshConstantsUniformCbv);
                     if (!volumeTextureNode)
                     {
                         gBufferUpdateSDFMeshConstantFlags[gFrameIndex] = false;
@@ -8162,48 +7995,32 @@ public:
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
-                DescriptorData perFrameSetParams[20] = {};
+                DescriptorData perFrameSetParams[12] = {};
                 perFrameSetParams[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gPerFrameVBConstants);
                 perFrameSetParams[0].ppBuffers = &pBufferVBConstants[i];
                 perFrameSetParams[1].mIndex = SRT_RES_IDX(SrtData, PerFrame, gFilterDispatchGroupDataBuffer);
                 perFrameSetParams[1].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
                 perFrameSetParams[2].mIndex = SRT_RES_IDX(SrtData, PerFrame, gIndirectDataBuffer);
                 perFrameSetParams[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-                perFrameSetParams[3].mIndex = SRT_RES_IDX(SrtData, PerFrame, gUniformCameraSky);
-                perFrameSetParams[3].ppBuffers = &pBufferSkyboxUniform[i];
-                perFrameSetParams[4].mIndex = SRT_RES_IDX(SrtData, PerFrame, gSDFVolumeDataBuffer);
-                perFrameSetParams[4].ppBuffers = &pBufferSDFVolumeData[i];
-                perFrameSetParams[5].mIndex = SRT_RES_IDX(SrtData, PerFrame, gUpdateSDFVolumeAtlas);
-                perFrameSetParams[5].ppBuffers = &pBufferUpdateSDFVolumeTextureAtlasConstants[i];
-                perFrameSetParams[6].mIndex = SRT_RES_IDX(SrtData, PerFrame, gCameraUniformBlock);
-                perFrameSetParams[6].ppBuffers = &pBufferCameraUniform[i];
-                perFrameSetParams[7].mIndex = SRT_RES_IDX(SrtData, PerFrame, gMeshSDFUniformBlock);
-                perFrameSetParams[7].ppBuffers = &pBufferMeshSDFConstants[i];
-                perFrameSetParams[8].mIndex = SRT_RES_IDX(SrtData, PerFrame, gLightUniformBlock);
-                perFrameSetParams[8].ppBuffers = &pBufferLightUniform[i];
-                perFrameSetParams[9].mIndex = SRT_RES_IDX(SrtData, PerFrame, gObjectUniformBlockPerFrame);
-                perFrameSetParams[9].ppBuffers = &pBufferMeshTransforms[0][i];
-                perFrameSetParams[10].mIndex = SRT_RES_IDX(SrtData, PerFrame, gIndirectDataBuffer);
-                perFrameSetParams[10].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-                perFrameSetParams[11].mIndex = SRT_RES_IDX(SrtData, PerFrame, gFilteredIndexBuffer);
-                perFrameSetParams[11].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
-                perFrameSetParams[12].mIndex = SRT_RES_IDX(SrtData, PerFrame, gCameraUniformBlock);
-                perFrameSetParams[12].ppBuffers = &pBufferCameraUniform[i];
-                perFrameSetParams[13].mIndex = SRT_RES_IDX(SrtData, PerFrame, gLightUniformBlock);
-                perFrameSetParams[13].ppBuffers = &pBufferLightUniform[i];
-                perFrameSetParams[14].mIndex = SRT_RES_IDX(SrtData, PerFrame, gASMUniformBlock);
-                perFrameSetParams[14].ppBuffers = &pBufferASMDataUniform[i];
-                perFrameSetParams[15].mIndex = SRT_RES_IDX(SrtData, PerFrame, gRenderSettingUniformBlock);
-                perFrameSetParams[15].ppBuffers = &pBufferRenderSettings[i];
-                perFrameSetParams[16].mIndex = SRT_RES_IDX(SrtData, PerFrame, gESMInputConstants);
-                perFrameSetParams[16].ppBuffers = &pBufferESMUniform[i];
-                perFrameSetParams[17].mIndex = SRT_RES_IDX(SrtData, PerFrame, gVSMInputConstants);
-                perFrameSetParams[17].ppBuffers = &pBufferVSMUniform[i];
-                perFrameSetParams[18].mIndex = SRT_RES_IDX(SrtData, PerFrame, gMSMInputConstants);
-                perFrameSetParams[18].ppBuffers = &pBufferMSMUniform[i];
-                perFrameSetParams[19].mIndex = SRT_RES_IDX(SrtData, PerFrame, gSSSIsEnabled);
-                perFrameSetParams[19].ppBuffers = &pBufferSSSEnabled[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 20, perFrameSetParams);
+                perFrameSetParams[3].mIndex = SRT_RES_IDX(SrtData, PerFrame, gSDFVolumeDataBuffer);
+                perFrameSetParams[3].ppBuffers = &pBufferSDFVolumeData[i];
+                perFrameSetParams[4].mIndex = SRT_RES_IDX(SrtData, PerFrame, gUpdateSDFVolumeAtlas);
+                perFrameSetParams[4].ppBuffers = &pBufferUpdateSDFVolumeTextureAtlasConstants[i];
+                perFrameSetParams[5].mIndex = SRT_RES_IDX(SrtData, PerFrame, gCameraUniformBlock);
+                perFrameSetParams[5].ppBuffers = &pBufferCameraUniform[i];
+                perFrameSetParams[6].mIndex = SRT_RES_IDX(SrtData, PerFrame, gObjectUniformBlockPerFrame);
+                perFrameSetParams[6].ppBuffers = &pBufferMeshTransforms[0][i];
+                perFrameSetParams[7].mIndex = SRT_RES_IDX(SrtData, PerFrame, gIndirectDataBuffer);
+                perFrameSetParams[7].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
+                perFrameSetParams[8].mIndex = SRT_RES_IDX(SrtData, PerFrame, gFilteredIndexBuffer);
+                perFrameSetParams[8].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
+                perFrameSetParams[9].mIndex = SRT_RES_IDX(SrtData, PerFrame, gCameraUniformBlock);
+                perFrameSetParams[9].ppBuffers = &pBufferCameraUniform[i];
+                perFrameSetParams[10].mIndex = SRT_RES_IDX(SrtData, PerFrame, gASMUniformBlock);
+                perFrameSetParams[10].ppBuffers = &pBufferASMDataUniform[i];
+                perFrameSetParams[11].mIndex = SRT_RES_IDX(SrtData, PerFrame, gMeshSDFUniformBlock);
+                perFrameSetParams[11].ppBuffers = &pBufferMeshSDFConstants[i];
+                updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 12, perFrameSetParams);
             }
 
             // triangle filtering set
@@ -9194,7 +9011,7 @@ public:
 
 void GuiController::updateDynamicUI()
 {
-    if ((int)gRenderSettings.mShadowType != GuiController::currentlyShadowType)
+    if ((int)gCameraUniformData.mShadowType != GuiController::currentlyShadowType)
     {
         if (GuiController::currentlyShadowType == SHADOW_TYPE_ESM)
             uiHideDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
@@ -9207,30 +9024,30 @@ void GuiController::updateDynamicUI()
         else if (GuiController::currentlyShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
             uiHideDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, pGuiWindow);
 
-        if (gRenderSettings.mShadowType == SHADOW_TYPE_ESM)
+        if (gCameraUniformData.mShadowType == SHADOW_TYPE_ESM)
         {
             uiShowDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
         }
-        else if (gRenderSettings.mShadowType == SHADOW_TYPE_VSM)
+        else if (gCameraUniformData.mShadowType == SHADOW_TYPE_VSM)
         {
             uiShowDynamicWidgets(&GuiController::vsmDynamicWidgets, pGuiWindow);
         }
-        else if (gRenderSettings.mShadowType == SHADOW_TYPE_MSM)
+        else if (gCameraUniformData.mShadowType == SHADOW_TYPE_MSM)
         {
             uiShowDynamicWidgets(&GuiController::msmDynamicWidgets, pGuiWindow);
         }
-        else if (gRenderSettings.mShadowType == SHADOW_TYPE_ASM)
+        else if (gCameraUniformData.mShadowType == SHADOW_TYPE_ASM)
         {
             uiShowDynamicWidgets(&GuiController::asmDynamicWidgets, pGuiWindow);
             LightShadowPlayground::refreshASM(nullptr);
             LightShadowPlayground::resetLightDir(nullptr);
         }
-        else if (gRenderSettings.mShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
+        else if (gCameraUniformData.mShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
         {
             uiShowDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, pGuiWindow);
         }
 
-        GuiController::currentlyShadowType = (ShadowType)gRenderSettings.mShadowType;
+        GuiController::currentlyShadowType = (ShadowType)gCameraUniformData.mShadowType;
     }
 }
 
@@ -9268,26 +9085,26 @@ void GuiController::addGui()
     GaussianBlurSigmaControlUI.mStep = 0.1f;
 
     SliderFloatWidget vsmMinVarianceControlUI;
-    vsmMinVarianceControlUI.pData = &gVSMUniformData.mMinVariance;
+    vsmMinVarianceControlUI.pData = &gCameraUniformData.mVSM.mMinVariance;
     vsmMinVarianceControlUI.mMin = 0.0f;
     vsmMinVarianceControlUI.mMax = 0.0002f;
     vsmMinVarianceControlUI.mStep = 0.00001f;
     strncpy(vsmMinVarianceControlUI.mFormat, "%.5f", 5);
 
     SliderFloat2Widget vsmBleedingControlUI;
-    vsmBleedingControlUI.pData = &gVSMUniformData.mBleedingReduction;
+    vsmBleedingControlUI.pData = &gCameraUniformData.mVSM.mBleedingReduction;
     vsmBleedingControlUI.mMin = float2(0.0f);
     vsmBleedingControlUI.mMax = float2(1.0f);
 
     SliderFloatWidget msmRoundingErrorCorrectionControlUI;
-    msmRoundingErrorCorrectionControlUI.pData = &gMSMUniformData.mRoundingErrorCorrection;
+    msmRoundingErrorCorrectionControlUI.pData = &gCameraUniformData.mMSM.mRoundingErrorCorrection;
     msmRoundingErrorCorrectionControlUI.mMin = 1.0e-6f;
     msmRoundingErrorCorrectionControlUI.mMax = 6.0e-5f;
     msmRoundingErrorCorrectionControlUI.mStep = 1.0e-7f;
     strncpy(msmRoundingErrorCorrectionControlUI.mFormat, "%.8f", 5);
 
     SliderFloatWidget msmBleedingReductionFactorControlUI;
-    msmBleedingReductionFactorControlUI.pData = &gMSMUniformData.mBleedingReduction;
+    msmBleedingReductionFactorControlUI.pData = &gCameraUniformData.mMSM.mBleedingReduction;
     msmBleedingReductionFactorControlUI.mMin = 0.01f;
     msmBleedingReductionFactorControlUI.mMax = 1.0f;
     msmBleedingReductionFactorControlUI.mStep = 0.01f;
@@ -9297,7 +9114,7 @@ void GuiController::addGui()
     luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Hold triangles", &checkbox, WIDGET_TYPE_CHECKBOX));
 
     DropdownWidget ddShadowType;
-    ddShadowType.pData = &gRenderSettings.mShadowType;
+    ddShadowType.pData = &gCameraUniformData.mShadowType;
     ddShadowType.pNames = shadowTypeNames;
     ddShadowType.mCount = shadowTypeCount;
     luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Shadow Type", &ddShadowType, WIDGET_TYPE_DROPDOWN));
@@ -9452,27 +9269,27 @@ void GuiController::addGui()
     uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
     luaRegisterWidget(pRunScript);
 
-    if (gRenderSettings.mShadowType == SHADOW_TYPE_ESM)
+    if (gCameraUniformData.mShadowType == SHADOW_TYPE_ESM)
     {
         GuiController::currentlyShadowType = SHADOW_TYPE_ESM;
         uiShowDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
     }
-    else if (gRenderSettings.mShadowType == SHADOW_TYPE_VSM)
+    else if (gCameraUniformData.mShadowType == SHADOW_TYPE_VSM)
     {
         GuiController::currentlyShadowType = SHADOW_TYPE_VSM;
         uiShowDynamicWidgets(&GuiController::vsmDynamicWidgets, pGuiWindow);
     }
-    else if (gRenderSettings.mShadowType == SHADOW_TYPE_MSM)
+    else if (gCameraUniformData.mShadowType == SHADOW_TYPE_MSM)
     {
         GuiController::currentlyShadowType = SHADOW_TYPE_MSM;
         uiShowDynamicWidgets(&GuiController::msmDynamicWidgets, pGuiWindow);
     }
-    else if (gRenderSettings.mShadowType == SHADOW_TYPE_ASM)
+    else if (gCameraUniformData.mShadowType == SHADOW_TYPE_ASM)
     {
         GuiController::currentlyShadowType = SHADOW_TYPE_ASM;
         uiShowDynamicWidgets(&GuiController::asmDynamicWidgets, pGuiWindow);
     }
-    else if (gRenderSettings.mShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
+    else if (gCameraUniformData.mShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
     {
         GuiController::currentlyShadowType = SHADOW_TYPE_MESH_BAKED_SDF;
         uiShowDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, pGuiWindow);
