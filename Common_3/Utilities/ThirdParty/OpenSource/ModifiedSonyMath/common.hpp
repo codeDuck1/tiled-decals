@@ -223,7 +223,7 @@ inline void decompose(const Matrix4& mat, Vector3* translationOut, Quat* rotatio
 #endif
 
 /*
-* Copyright (c) 2017-2024 The Forge Interactive Inc.
+* Copyright (c) 2017-2025 The Forge Interactive Inc.
 *
 * This file is part of The-Forge
 * (see https://github.com/ConfettiFX/The-Forge).
@@ -2495,7 +2495,7 @@ struct Frustum
 
 // Frustum to AABB intersection
 // false if aabb is completely outside frustum, true otherwise
-// Based on Íñigo Quílez' "Correct Frustum Culling" article
+// Based on ????igo Qu??lez' "Correct Frustum Culling" article
 // http://www.iquilezles.org/www/articles/frustumcorrect/frustumcorrect.htm
 // If fast is true, function will do extra frustum-in-box checks using the frustum's corner vertices.
 inline bool aabbInsideOrIntersectsFrustum(const AABB& aabb, const Frustum& frustum, const bool& fast = false)
