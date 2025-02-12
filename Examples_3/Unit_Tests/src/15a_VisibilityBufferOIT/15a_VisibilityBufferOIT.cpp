@@ -4154,8 +4154,9 @@ public:
             cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, profileNames[i]);
             if (i == GEOMSET_ALPHA_BLEND)
             {
+                // Need set load action only to force barrier on some GPUs to make sure depth buffer writes are synchronized correctly
                 bindRenderTargets = {};
-                bindRenderTargets.mDepthStencil = { pDepthBufferOIT, LOAD_ACTION_CLEAR };
+                bindRenderTargets.mDepthStencil = { pDepthBufferOIT, LOAD_ACTION_LOAD };
                 cmdBindRenderTargets(cmd, &bindRenderTargets);
                 cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetVBPass->mWidth * gDivider,
                                (float)pRenderTargetVBPass->mHeight * gDivider, 0.0f, 1.0f);
