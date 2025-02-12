@@ -7787,6 +7787,9 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     VkRenderingAttachmentInfo stencilAttachment = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
     const bool                hasDepth = pDesc->mDepthStencil.pDepthStencil;
     const bool                hasStencil = hasDepth && TinyImageFormat_HasStencil(pDesc->mDepthStencil.pDepthStencil->mFormat);
+    VkMemoryBarrier           barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+    VkPipelineStageFlags      srcStageMask = {};
+    VkPipelineStageFlags      dstStageMask = {};
 
     for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
     {
@@ -7858,6 +7861,14 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         }
         const ClearValue* clearValue = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pRenderTarget->mClearValue;
         colorAttachments[i].clearValue.color = { { clearValue->r, clearValue->g, clearValue->b, clearValue->a } };
+
+        if (LOAD_ACTION_LOAD == loadAction)
+        {
+            barrier.srcAccessMask |= util_to_vk_access_flags(RESOURCE_STATE_RENDER_TARGET);
+            barrier.dstAccessMask |= util_to_vk_access_flags(RESOURCE_STATE_RENDER_TARGET);
+            srcStageMask |= ToPipelineStageFlags(pCmd->pRenderer, RESOURCE_STATE_RENDER_TARGET, QUEUE_TYPE_GRAPHICS);
+            dstStageMask |= ToPipelineStageFlags(pCmd->pRenderer, RESOURCE_STATE_RENDER_TARGET, QUEUE_TYPE_GRAPHICS);
+        }
     }
     if (hasDepth)
     {
@@ -7946,6 +7957,19 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         const ClearValue* clearValue = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pDepthStencil->mClearValue;
         depthAttachment.clearValue.depthStencil = { clearValue->depth, clearValue->stencil };
         stencilAttachment.clearValue.depthStencil = { clearValue->depth, clearValue->stencil };
+
+        if (LOAD_ACTION_LOAD == depthLoadAction || LOAD_ACTION_LOAD == stencilLoadAction)
+        {
+            barrier.srcAccessMask |= util_to_vk_access_flags(RESOURCE_STATE_DEPTH_WRITE);
+            barrier.dstAccessMask |= util_to_vk_access_flags(RESOURCE_STATE_DEPTH_WRITE);
+            srcStageMask |= ToPipelineStageFlags(pCmd->pRenderer, RESOURCE_STATE_DEPTH_WRITE, QUEUE_TYPE_GRAPHICS);
+            dstStageMask |= ToPipelineStageFlags(pCmd->pRenderer, RESOURCE_STATE_DEPTH_WRITE, QUEUE_TYPE_GRAPHICS);
+        }
+    }
+
+    if (srcStageMask || dstStageMask)
+    {
+        vkCmdPipelineBarrier(pCmd->mVk.pCmdBuf, srcStageMask, dstStageMask, 0, 1, &barrier, 0, NULL, 0, NULL);
     }
 
     VkRect2D renderArea = {};
@@ -8052,13 +8076,16 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 
     const bool hasDepth = pDesc->mDepthStencil.pDepthStencil;
 
-    size_t          renderPassHash = 0;
-    size_t          frameBufferHash = 0;
-    bool            vrFoveatedRendering = false;
-    StoreActionType colorStoreAction[MAX_RENDER_TARGET_ATTACHMENTS] = {};
-    StoreActionType depthStoreAction = {};
-    StoreActionType stencilStoreAction = {};
-    uint32_t        frameBufferRenderTargetCount = 0;
+    size_t               renderPassHash = 0;
+    size_t               frameBufferHash = 0;
+    bool                 vrFoveatedRendering = false;
+    StoreActionType      colorStoreAction[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+    StoreActionType      depthStoreAction = {};
+    StoreActionType      stencilStoreAction = {};
+    uint32_t             frameBufferRenderTargetCount = 0;
+    VkMemoryBarrier      barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+    VkPipelineStageFlags srcStageMask = {};
+    VkPipelineStageFlags dstStageMask = {};
 
     // Generate hash for render pass and frame buffer
     // NOTE:
@@ -8100,6 +8127,13 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
         frameBufferRenderTargetCount += resolveAttachment ? 1 : 0;
 #endif
+        if (LOAD_ACTION_LOAD == desc->mLoadAction)
+        {
+            barrier.srcAccessMask |= util_to_vk_access_flags(RESOURCE_STATE_RENDER_TARGET);
+            barrier.dstAccessMask |= util_to_vk_access_flags(RESOURCE_STATE_RENDER_TARGET);
+            srcStageMask |= ToPipelineStageFlags(pCmd->pRenderer, RESOURCE_STATE_RENDER_TARGET, QUEUE_TYPE_GRAPHICS);
+            dstStageMask |= ToPipelineStageFlags(pCmd->pRenderer, RESOURCE_STATE_RENDER_TARGET, QUEUE_TYPE_GRAPHICS);
+        }
     }
     if (hasDepth)
     {
@@ -8129,6 +8163,20 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         renderPassHash = tf_mem_hash<uint32_t>(renderPassHashValues, TF_ARRAY_COUNT(renderPassHashValues), renderPassHash);
         frameBufferHash = tf_mem_hash<uint32_t>(frameBufferHashValues, TF_ARRAY_COUNT(frameBufferHashValues), frameBufferHash);
         vrFoveatedRendering |= desc->pDepthStencil->mVRFoveatedRendering;
+        if (LOAD_ACTION_LOAD == desc->mLoadAction || LOAD_ACTION_LOAD == desc->mLoadActionStencil)
+        {
+            barrier.srcAccessMask |= util_to_vk_access_flags(RESOURCE_STATE_DEPTH_WRITE);
+            barrier.dstAccessMask |= util_to_vk_access_flags(RESOURCE_STATE_DEPTH_WRITE);
+            srcStageMask |= ToPipelineStageFlags(pCmd->pRenderer, RESOURCE_STATE_DEPTH_WRITE, QUEUE_TYPE_GRAPHICS);
+            dstStageMask |= ToPipelineStageFlags(pCmd->pRenderer, RESOURCE_STATE_DEPTH_WRITE, QUEUE_TYPE_GRAPHICS);
+        }
+    }
+
+    // NOTE: Some drivers can rearrange render passes if no dependency is added
+    // Add output->output barrier to avoid this
+    if (srcStageMask || dstStageMask)
+    {
+        vkCmdPipelineBarrier(pCmd->mVk.pCmdBuf, srcStageMask, dstStageMask, 0, 1, &barrier, 0, NULL, 0, NULL);
     }
 
     SampleCount sampleCount =
@@ -8577,6 +8625,8 @@ void cmdResourceBarrier(Cmd* pCmd, uint32_t numBufferBarriers, BufferBarrier* pB
         }
     }
 
+    // NOTE: Some drivers can rearrange rendering if no dependency is added
+    // Add output->output barrier to avoid this
     if (srcAccessFlags || dstAccessFlags)
     {
         vkCmdPipelineBarrier(pCmd->mVk.pCmdBuf, srcStageMask, dstStageMask, 0, memoryBarrier.srcAccessMask ? 1 : 0,
