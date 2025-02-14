@@ -1182,7 +1182,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 	osxApps = []
 	appsToTest = []
 
-	config = "Debug" if sanitizer_pass else "Release"
+	config = "Debug" if (sanitizer_pass or arguments.rundebug)  else "Release"
 
 	#macOS versions that are currently being tested in Jenkins Pipelines
 	macOS_test_versions = ["11.7.10", "14.2.1"]
@@ -2059,7 +2059,7 @@ def TestLinuxProjects(benchmarkFrames):
 		currDir = os.getcwd()
 		#change dir to workspace location
 		os.chdir(rootPath)
-		configurations = ["Release"]
+		configurations = ["Release"] if not arguments.rundebug else ["Debug"]
 		for conf in configurations:
 			filename = projectPath.split(os.sep)[-1].split(os.extsep)[0]
 
@@ -2238,11 +2238,12 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 	projects.extend(f for f in GetFilesPathByExtension("../Remote-Editor/","exe", False) if  "adb.exe" not in f.lower());
 	fileList = []
 
+	projConfig = "Release" if not arguments.rundebug else "Debug"
 	for proj in projects:
 		#we don't want to build Xbox one solutions when building PC
 		#we don't want to run ImageConvertTools when building PC
 		#we don't want to run AssetPipelineCmd when building PC
-		if "PC Visual Studio 2019" in proj and "Release" in proj and not "ImageConvertTools" in proj and not "AssetPipelineCmd" in proj:
+		if "PC Visual Studio 2019" in proj and projConfig in proj and not "ImageConvertTools" in proj and not "AssetPipelineCmd" in proj:
 			fileList.append(proj)
 
 	for proj in fileList:
@@ -2488,6 +2489,7 @@ def TestXboxProjects(benchmarkFrames):
 		command = [gdkDir+'xbconfig','CrashDumpType=mini',"/X"+consoleIP]
 		subprocess.run(command, check=True)
 
+	projConfig = "Release" if not arguments.rundebug else "Debug"
 	#get paths for exe in Loose folder
 	projects = GetFilesPathByExtension("Xbox/Examples_3", "exe", False)
 	# Remote editor
@@ -2495,8 +2497,8 @@ def TestXboxProjects(benchmarkFrames):
 	fileList = []
 	filenameList = []
 	for proj in projects:
-		if "XBOX Visual Studio 2019" in proj:# and "Release" in proj:
-			if "Loose" in proj and "Release" in proj:
+		if "XBOX Visual Studio 2019" in proj:# and projConfig in proj:
+			if "Loose" in proj and projConfig in proj:
 				fileList.append(os.path.dirname(proj))
 				filename = proj.split('\\')
 				filename = filename[len(filename)-1]
@@ -2866,7 +2868,7 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 	shutil.rmtree(dumpDirectory, ignore_errors=True)
 	os.makedirs(dumpDirectory, exist_ok=True)
 
-	config = "Debug" if sanitizer_pass else "Release"
+	config = "Debug" if (sanitizer_pass or arguments.rundebug) else "Release"
 
 	#get paths for exe in Loose folder
 	if config == "Release":
@@ -2999,7 +3001,7 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 	fileList = []
 	errorOccured = False
 
-	config = "Debug" if sanitizer_pass else "Release"
+	config = "Debug" if (sanitizer_pass or arguments.rundebug) else "Release"
 
 	for proj in projects:
 		if "PS4 Visual Studio 2019" in proj and config in proj :
@@ -3135,7 +3137,7 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 	fileList = []
 	errorOccured = False
 
-	config = "Debug" if sanitizer_pass else "Release"
+	config = "Debug" if (sanitizer_pass or arguments.rundebug) else "Release"
 
 	for proj in projects:
 		if "Prospero Visual Studio 2019" in proj and config in proj :
@@ -3539,11 +3541,13 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 
 	fileList = []
 
+	config = "Release" if not arguments.rundebug else "Debug"
 	for proj in projects:
-		if solutionDir in proj and "Release" in proj and "Packaging" not in proj and "debug" not in proj.lower() and "intermediates" not in proj.lower():
-			if arguments.printsteps:
-				print(f'\tAndroid: Found "{proj}"', file=sys.stderr)
-			fileList.append(proj)
+		if solutionDir in proj and "Packaging" not in proj and "intermediates" not in proj.lower():
+			if config in proj:
+				if arguments.printsteps:
+					print(f'\tAndroid: Found "{proj}"', file=sys.stderr)
+				fileList.append(proj)
 
 	for proj in fileList:
 		leaksDetected = False
@@ -4600,6 +4604,7 @@ def MainLogic():
 	parser.add_argument("--bsparams", action="store_true", default=False, help='Flags whether to parse Browserstack params passed on the CLI')
 	parser.add_argument("--phonelist", nargs='+', default=None, help='List of phone info to test')
 	parser.add_argument('--bstimertriggered', action="store_true", default=False, help='Flag to determine if browserstack was triggered automatically by the nightly timer or manually for testing.')
+	parser.add_argument('--rundebug', action="store_true", default=False, help='Flag to run the Debug build instead of the default Release')
 
 	AddConfigFileArgs(parser)
 
