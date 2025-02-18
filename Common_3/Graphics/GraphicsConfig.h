@@ -43,6 +43,7 @@
 #else
 
 #include "../Application/Config.h"
+#include "../OS/Interfaces/IOperatingSystem.h"
 
 // ------------------------------- renderer configuration ------------------------------- //
 
@@ -209,10 +210,17 @@ FORGE_API GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, 
 FORGE_API void applyGPUConfigurationRules(struct GpuDesc* pGpuSettings);
 
 // apply the user extended configuration rules stored in gpu.cfg to the ExtendedSetting structure
-FORGE_API void setupGPUConfigurationExtendedSettings(ExtendedSettings* pExtendedSettings, const struct GpuDesc* pGpuDesc);
-FORGE_API void setupGPUConfigurationPlatformParameters(struct Renderer* pRenderer, ExtendedSettings* pExtendedSettings);
-FORGE_API void initGPUConfiguration(ExtendedSettings* pExtendedSettings);
-FORGE_API void exitGPUConfiguration();
+FORGE_API void       setupGPUConfigurationExtendedSettings(ExtendedSettings* pExtendedSettings, const struct GpuDesc* pGpuDesc);
+FORGE_API void       setupGPUConfigurationPlatformParameters(struct Renderer* pRenderer, ExtendedSettings* pExtendedSettings);
+FORGE_API void       initGPUConfiguration(ExtendedSettings* pExtendedSettings);
+FORGE_API void       exitGPUConfiguration();
+// Scene resolution is the resolution at which we want to render and shade the scene (world, terrain, ... skybox)
+// This needs to be customized based on the performance requirements and the hardware preset, user settings, ...
+// Usually, we render the scene at different resolution (sometimes lower than native) and UI at native resolution or close to native
+// resolution
+// Example: We might render the scene at 720p on a low-end mobile device but we would still want higher res UI
+// On a high-end console, we might render the scene at display resolution as the GPU is powerful enough
+FORGE_API Resolution getGPUCfgSceneResolution(uint32_t displayWidth, uint32_t displayHeight);
 
 // return if the the GpuDesc validate the current driver rejection rules
 FORGE_API bool checkDriverRejectionSettings(const struct GpuDesc* pGpuDesc);
