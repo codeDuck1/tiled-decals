@@ -278,6 +278,12 @@ static bool gSSSRSupported;
 UniformExtendedCamData gUniformDataExtenedCamera;
 bool                   gUseEnvMap;
 
+// We are rendering the scene (geometry, skybox, ...) at this resolution, UI at window resolution (mSettings.mWidth, mSettings.mHeight)
+// Render scene at gSceneRes
+// presentImage -> The scene rendertarget composed into the swapchain/backbuffer
+// Render UI into backbuffer
+static Resolution gSceneRes;
+
 static void InitAppSettings()
 {
     gUseHolePatching = true;
@@ -1483,6 +1489,8 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc)
     {
+        gSceneRes = getGPUCfgSceneResolution(mSettings.mWidth, mSettings.mHeight);
+
         gResourceSyncStartToken = getLastTokenCompleted();
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
@@ -1673,11 +1681,14 @@ public:
 
             if (!addSwapChain())
                 return false;
+        }
 
+        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
+        {
             addRenderTargets();
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
         {
             addDescriptorSets();
         }
@@ -1722,7 +1733,7 @@ public:
             removePipelines();
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
         {
             waitForToken(&gResourceSyncToken);
             waitForAllResourceLoads();
@@ -1732,10 +1743,14 @@ public:
             removeDescriptorSets();
         }
 
+        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
+        {
+            removeRenderTargets();
+        }
+
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
             removeSwapChain(pRenderer, pSwapChain);
-            removeRenderTargets();
 
             uiRemoveComponent(pGui);
             uiRemoveDynamicWidgets(&PPR_Widgets);
@@ -1783,7 +1798,7 @@ public:
 
         // Update camera
         mat4         viewMat = pCameraController->getViewMatrix();
-        const float  aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
+        const float  aspectInverse = (float)gSceneRes.mHeight / (float)gSceneRes.mWidth;
         const float  horizontalFov = PI / 2.0f;
         const float  nearPlane = 0.1f;
         const float  farPlane = 1000.f;
@@ -1798,7 +1813,7 @@ public:
         gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat = mvp.mCamera;
 
         gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = mvp;
-        gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
+        gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)gSceneRes.mWidth, (float)gSceneRes.mHeight };
         gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = 1;
 
         // data uniforms
@@ -1808,7 +1823,7 @@ public:
         gUniformDataExtenedCamera.mProjMat = projMat.mCamera;
         gUniformDataExtenedCamera.mViewProjMat = ViewProjMat.mCamera;
         gUniformDataExtenedCamera.mInvViewProjMat = inverse(ViewProjMat.mCamera);
-        gUniformDataExtenedCamera.mViewPortSize = { (float)mSettings.mWidth, (float)mSettings.mHeight };
+        gUniformDataExtenedCamera.mViewPortSize = { (float)gSceneRes.mWidth, (float)gSceneRes.mHeight };
         gUniformDataExtenedCamera.mNear = nearPlane;
         gUniformDataExtenedCamera.mFar = farPlane;
         gUniformDataExtenedCamera.mUseEnvMap = gUseEnvMap ? 1 : 0;
@@ -2111,7 +2126,7 @@ public:
             cmdBindDescriptorSet(cmd, 0, pDescriptorSetPPR);
             cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
             const uint32_t* pThreadGroupSize = pPPR_ProjectionShader->mNumThreadsPerGroup;
-            cmdDispatch(cmd, (mSettings.mWidth * mSettings.mHeight / pThreadGroupSize[0]) + 1, 1, 1);
+            cmdDispatch(cmd, (gSceneRes.mWidth * gSceneRes.mHeight / pThreadGroupSize[0]) + 1, 1, 1);
 
             cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
 
@@ -3191,8 +3206,8 @@ public:
         vbRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         vbRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
         vbRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        vbRTDesc.mWidth = mSettings.mWidth;
-        vbRTDesc.mHeight = mSettings.mHeight;
+        vbRTDesc.mWidth = gSceneRes.mWidth;
+        vbRTDesc.mHeight = gSceneRes.mHeight;
         vbRTDesc.mSampleCount = SAMPLE_COUNT_1;
         vbRTDesc.mSampleQuality = 0;
         vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
@@ -3211,8 +3226,8 @@ public:
         sceneRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         sceneRT.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
         sceneRT.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        sceneRT.mHeight = mSettings.mHeight;
-        sceneRT.mWidth = mSettings.mWidth;
+        sceneRT.mHeight = gSceneRes.mHeight;
+        sceneRT.mWidth = gSceneRes.mWidth;
         sceneRT.mSampleCount = SAMPLE_COUNT_1;
         sceneRT.mSampleQuality = 0;
         sceneRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
@@ -3232,8 +3247,8 @@ public:
         desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         desc.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
         desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        desc.mHeight = mSettings.mHeight;
-        desc.mWidth = mSettings.mWidth;
+        desc.mHeight = gSceneRes.mHeight;
+        desc.mWidth = gSceneRes.mWidth;
         desc.mSampleCount = SAMPLE_COUNT_1;
         desc.mSampleQuality = 0;
         desc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
@@ -3259,8 +3274,8 @@ public:
         desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         desc.mFormat = TinyImageFormat_R16G16_SFLOAT;
         desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        desc.mHeight = mSettings.mHeight;
-        desc.mWidth = mSettings.mWidth;
+        desc.mHeight = gSceneRes.mHeight;
+        desc.mWidth = gSceneRes.mWidth;
         desc.mSampleCount = SAMPLE_COUNT_1;
         desc.mSampleQuality = 0;
         desc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
@@ -3286,8 +3301,8 @@ public:
         RT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
         RT.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
         RT.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        RT.mHeight = mSettings.mHeight;
-        RT.mWidth = mSettings.mWidth;
+        RT.mHeight = gSceneRes.mHeight;
+        RT.mWidth = gSceneRes.mWidth;
         RT.mSampleCount = SAMPLE_COUNT_1;
         RT.mSampleQuality = 0;
         RT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
@@ -3308,10 +3323,10 @@ public:
         depthRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         depthRT.mFormat = TinyImageFormat_D32_SFLOAT;
         depthRT.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        depthRT.mHeight = mSettings.mHeight;
+        depthRT.mHeight = gSceneRes.mHeight;
         depthRT.mSampleCount = SAMPLE_COUNT_1;
         depthRT.mSampleQuality = 0;
-        depthRT.mWidth = mSettings.mWidth;
+        depthRT.mWidth = gSceneRes.mWidth;
         depthRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
         depthRT.pName = "Depth Buffer";
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
@@ -3321,7 +3336,7 @@ public:
 
     bool addIntermeditateBuffer()
     {
-        int bufferSize = mSettings.mWidth * mSettings.mHeight * pSwapChain->ppRenderTargets[0]->mArraySize;
+        int bufferSize = gSceneRes.mWidth * gSceneRes.mHeight * pSwapChain->ppRenderTargets[0]->mArraySize;
 
         // Add Intermediate buffer
         BufferLoadDesc IntermediateBufferDesc = {};
@@ -3349,10 +3364,10 @@ public:
         depthHierarchyDesc.mArraySize = 1;
         depthHierarchyDesc.mDepth = 1;
         depthHierarchyDesc.mFormat = TinyImageFormat_R32_SFLOAT;
-        depthHierarchyDesc.mHeight = mSettings.mHeight;
-        depthHierarchyDesc.mWidth = mSettings.mWidth;
+        depthHierarchyDesc.mHeight = gSceneRes.mHeight;
+        depthHierarchyDesc.mWidth = gSceneRes.mWidth;
         depthHierarchyDesc.mMipLevels =
-            static_cast<uint32_t>(log2(mSettings.mWidth > mSettings.mHeight ? mSettings.mWidth : mSettings.mHeight)) + 1;
+            static_cast<uint32_t>(log2(gSceneRes.mWidth > gSceneRes.mHeight ? gSceneRes.mWidth : gSceneRes.mHeight)) + 1;
         depthHierarchyDesc.mSampleCount = SAMPLE_COUNT_1;
         depthHierarchyDesc.mStartState = RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
         depthHierarchyDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
@@ -3391,8 +3406,8 @@ public:
         intersectResultsDesc.mArraySize = 1;
         intersectResultsDesc.mDepth = 1;
         intersectResultsDesc.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
-        intersectResultsDesc.mHeight = mSettings.mHeight;
-        intersectResultsDesc.mWidth = mSettings.mWidth;
+        intersectResultsDesc.mHeight = gSceneRes.mHeight;
+        intersectResultsDesc.mWidth = gSceneRes.mWidth;
         intersectResultsDesc.mMipLevels = 1;
         intersectResultsDesc.mSampleCount = SAMPLE_COUNT_1;
         intersectResultsDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
@@ -3416,8 +3431,8 @@ public:
         temporalVarianceDesc.mArraySize = 1;
         temporalVarianceDesc.mDepth = 1;
         temporalVarianceDesc.mFormat = isR16SFSupported ? TinyImageFormat_R16_SFLOAT : TinyImageFormat_R32_SFLOAT;
-        temporalVarianceDesc.mHeight = mSettings.mHeight;
-        temporalVarianceDesc.mWidth = mSettings.mWidth;
+        temporalVarianceDesc.mHeight = gSceneRes.mHeight;
+        temporalVarianceDesc.mWidth = gSceneRes.mWidth;
         temporalVarianceDesc.mMipLevels = 1;
         temporalVarianceDesc.mSampleCount = SAMPLE_COUNT_1;
         temporalVarianceDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
@@ -3437,8 +3452,8 @@ public:
         rayLengthDesc.mArraySize = 1;
         rayLengthDesc.mDepth = 1;
         rayLengthDesc.mFormat = isR16SFSupported ? TinyImageFormat_R16_SFLOAT : TinyImageFormat_R32_SFLOAT;
-        rayLengthDesc.mHeight = mSettings.mHeight;
-        rayLengthDesc.mWidth = mSettings.mWidth;
+        rayLengthDesc.mHeight = gSceneRes.mHeight;
+        rayLengthDesc.mWidth = gSceneRes.mWidth;
         rayLengthDesc.mMipLevels = 1;
         rayLengthDesc.mSampleCount = SAMPLE_COUNT_1;
         rayLengthDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
@@ -3470,7 +3485,7 @@ public:
         BufferLoadDesc SSSR_TileListDesc = {};
         SSSR_TileListDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_BUFFER;
         SSSR_TileListDesc.mDesc.mElementCount =
-            ((mSettings.mWidth * mSettings.mHeight + 63) / 64) * pSwapChain->ppRenderTargets[0]->mArraySize;
+            ((gSceneRes.mWidth * gSceneRes.mHeight + 63) / 64) * pSwapChain->ppRenderTargets[0]->mArraySize;
         SSSR_TileListDesc.mDesc.mStructStride = sizeof(uint32_t);
         SSSR_TileListDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
         SSSR_TileListDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;

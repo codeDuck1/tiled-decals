@@ -2695,6 +2695,7 @@ typedef struct GpuDesc
 #endif
     uint32_t mAmdAsicFamily;
     uint32_t mFrameBufferSamplesCount;
+    uint32_t mGPUTarget;
 } GpuDesc;
 
 typedef struct DEFINE_ALIGNED(Renderer, 64)
