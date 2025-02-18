@@ -76,6 +76,8 @@ sanitizer_UTs = {
 	"Ephemeris"
 }
 
+supported_bs_trigger_types = ["LOCAL", "INTERACTIVE", "MANUAL", "AUTOTIMER"]
+
 lastStepRan = None
 uniqueStepIds = set()  # Detect duplicate steps and error out
 def ShouldRunStep(uniqueStepId):
@@ -1030,13 +1032,9 @@ def MakeBrowserStackYaml(deviceTypeName, ext, testName, phoneListFile):
 
 	testLower = str(testName).lower()
 
-	buildType = "ManualTestBuild"
-	if arguments.bstimertriggered:
-		buildType = "AutoTimerBuild"
-
 	bstackYaml = bstackYaml + (
 		'browserstackLocal: true\n'
-		f'buildName: {testLower}-{buildType}\n'
+		f'buildName: {testLower}-{arguments.bstriggertype}-Build\n'
 		f'projectName: {testName}\n'
 		f'app: {testName}.{ext}\n'
 	)
@@ -1081,6 +1079,8 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 				writeStr += ','
 			f.write(writeStr[:-1])
 
+	os.environ['BS_TRIGGER_TYPE'] = arguments.bstriggertype
+
 	startTime = time.time()
 
 	print("Running BrowserStack test:")
@@ -1099,9 +1099,6 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 	if retVal[0] == -1:
 		checkCmd = [ "ls", "/opt/homebrew/bin/" ]
 		ExecuteCommand(browserStackCommand, sys.stdout)
-	else:
-		# The sdk will output a link to the webview at the end, thus this message
-		print("Dashboard link currently requires Jacob's login to be viewed.")
 
 	elapsedTime = time.time() - startTime
 	CheckTest(retVal, projName, "BrowserStack iOS", False, False, elapsedTime)
@@ -3420,6 +3417,8 @@ class AndroidTester:
 		with open('android_test.args', 'wt') as f:
 			f.write(testArgs)
 
+		os.environ['BS_TRIGGER_TYPE'] = arguments.bstriggertype
+
 		startTime = time.time()
 
 		print("Running BrowserStack test:")
@@ -3433,9 +3432,6 @@ class AndroidTester:
 			# Browserstack failed to run across the board, no need to try screenshot testing
 			print("BrowserStack failed to run!")
 			return (-1, False, False)
-
-		# The sdk will output a link to the webview at the end, thus this message
-		print("Dashboard link currently requires Jacob's login to be viewed.")
 
 		error = False
 		errLeak = False
@@ -4603,7 +4599,7 @@ def MainLogic():
 	parser.add_argument('--bsonly', action="store_true", help='Builds for or tests on BrowserStack')
 	parser.add_argument("--bsparams", action="store_true", default=False, help='Flags whether to parse Browserstack params passed on the CLI')
 	parser.add_argument("--phonelist", nargs='+', default=None, help='List of phone info to test')
-	parser.add_argument('--bstimertriggered', action="store_true", default=False, help='Flag to determine if browserstack was triggered automatically by the nightly timer or manually for testing.')
+	parser.add_argument('--bstriggertype', type=str, default="Local", help=f'Specify the Browserstack Trigger Type. Supported Types: {supported_bs_trigger_types}')
 	parser.add_argument('--rundebug', action="store_true", default=False, help='Flag to run the Debug build instead of the default Release')
 
 	AddConfigFileArgs(parser)
@@ -4617,8 +4613,14 @@ def MainLogic():
 	sanitizer_pass = arguments.ubsan or arguments.asan or arguments.tsan
 	sanitizers_cleanup = sanitizer_pass and (arguments.orbis or arguments.prospero or arguments.switchNX) and not arguments.testing
 
+	#Handle browserstack arguments
 	if arguments.bsonly or arguments.bsparams:
 		arguments.browserstack = True
+
+	if arguments.browserstack:
+		if arguments.bstriggertype.upper() not in supported_bs_trigger_types:
+			print(f"Invalid Browserstack trigger type. Supported Types: {supported_bs_trigger_types}")
+			exit(1)
 
 	#early out for unsupported options
 	if arguments.assetpipeline:
