@@ -3023,7 +3023,8 @@ static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pCon
     pGpuDesc->mTessellationSupported = gpuFeatures2.features.tessellationShader;
     pGpuDesc->mGeometryShaderSupported = gpuFeatures2.features.geometryShader;
     pGpuDesc->mSamplerAnisotropySupported = gpuFeatures2.features.samplerAnisotropy;
-    pGpuDesc->mShaderSampledImageArrayDynamicIndexingSupported = gpuFeatures2.features.shaderSampledImageArrayDynamicIndexing;
+    pGpuDesc->mNonUniformResourceIndexSupported = descriptorIndexingFeatures.shaderSampledImageArrayNonUniformIndexing;
+
     pGpuDesc->mFillModeNonSolid = gpuFeatures2.features.fillModeNonSolid;
 #if defined(AMDAGS)
     pGpuDesc->mAmdAsicFamily = agsGetAsicFamily(gpuProperties.properties.deviceID);
@@ -4420,9 +4421,9 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
     VkPhysicalDeviceFeatures2KHR gpuFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2_KHR };
     vkGetPhysicalDeviceFeatures2KHR(pRenderer->pGpu->mVk.pGpu, &gpuFeatures);
 
-    if (pRenderer->pGpu->mShaderSampledImageArrayDynamicIndexingSupported)
+    if (pRenderer->pGpu->mNonUniformResourceIndexSupported)
     {
-        LOGF(LogLevel::eINFO, "GPU supports texture array dynamic indexing");
+        LOGF(LogLevel::eINFO, "GPU supports `nonuniformEXT`");
     }
 
     util_find_queue_family_index(pRenderer, 0, QUEUE_TYPE_GRAPHICS, NULL, &pRenderer->mVk.mGraphicsQueueFamilyIndex, NULL);

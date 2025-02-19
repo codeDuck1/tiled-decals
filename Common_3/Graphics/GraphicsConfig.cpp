@@ -190,7 +190,7 @@ const GPUProperty availableGpuProperties[] = {
     GPU_CONFIG_PROPERTY("mamdshaderinfoextension", mAMDShaderInfoExtension),
     GPU_CONFIG_PROPERTY("descriptorindexingextension", mDescriptorIndexingExtension),
     GPU_CONFIG_PROPERTY("dynamicrenderingextension", mDynamicRenderingExtension),
-    GPU_CONFIG_PROPERTY("shadersampledimagearraydynamicindexingsupported", mShaderSampledImageArrayDynamicIndexingSupported),
+    GPU_CONFIG_PROPERTY("nonuniformresourceindexsupported", mNonUniformResourceIndexSupported),
     GPU_CONFIG_PROPERTY("bufferdeviceaddresssupported", mBufferDeviceAddressSupported),
     GPU_CONFIG_PROPERTY("drawindirectcountextension", mDrawIndirectCountExtension),
     GPU_CONFIG_PROPERTY("dedicatedallocationextension", mDedicatedAllocationExtension),
@@ -309,7 +309,7 @@ void setDefaultGPUProperties(GpuDesc* pGpuDesc)
     pGpuDesc->mAMDShaderInfoExtension = 0;
     pGpuDesc->mDescriptorIndexingExtension = 0;
     pGpuDesc->mDynamicRenderingExtension = 0;
-    pGpuDesc->mShaderSampledImageArrayDynamicIndexingSupported = 0;
+    pGpuDesc->mNonUniformResourceIndexSupported = 0;
     pGpuDesc->mBufferDeviceAddressSupported = 0;
     pGpuDesc->mDrawIndirectCountExtension = 0;
     pGpuDesc->mDedicatedAllocationExtension = 0;

@@ -3916,8 +3916,8 @@ static bool load_shader_stage_byte_code(Renderer* pRenderer, const char* name, S
 
 #if defined(VULKAN)
         // Needs to match with the way we set the derivatives in FSL scripts (vulkan.py, compilers.py)
-        derivativeHash = (uint64_t)pRenderer->pGpu->mShaderSampledImageArrayDynamicIndexingSupported |
-                         (uint64_t)pRenderer->pGpu->mDescriptorIndexingExtension << 1;
+        // For now we are just using the derivative index as the hash.
+        derivativeHash = pRenderer->pGpu->mDescriptorIndexingExtension;
 #endif
 
         for (uint32_t i = 0; i < header.mDerivativeCount; ++i)
