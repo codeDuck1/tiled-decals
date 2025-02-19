@@ -96,9 +96,6 @@ typedef enum RendererApi
 #if defined(VULKAN)
     RENDERER_API_VULKAN,
 #endif
-#if defined(DIRECT3D11)
-    RENDERER_API_D3D11,
-#endif
 #if defined(METAL)
     RENDERER_API_METAL,
 #endif
@@ -738,13 +735,6 @@ typedef struct QueryPool
         uint32_t                   mType;
     };
 #endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        ID3D11Query** ppQueries;
-        D3D11_QUERY   mType;
-    } mDx11;
-#endif
 #if defined(ORBIS)
     struct
     {
@@ -1001,16 +991,6 @@ typedef struct DEFINE_ALIGNED(Buffer, 64)
         uint64_t                     mOffset;
     };
 #endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        ID3D11Buffer*              pResource;
-        ID3D11ShaderResourceView*  pSrvHandle;
-        ID3D11UnorderedAccessView* pUavHandle;
-        uint64_t                   mFlags;
-        uint64_t                   mPadA;
-    } mDx11;
-#endif
 #if defined(ORBIS)
     OrbisBuffer mStruct;
 #endif
@@ -1118,16 +1098,6 @@ typedef struct DEFINE_ALIGNED(Texture, 64)
         id mpsTextureAllocator;
     };
 #endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        ID3D11Resource*             pResource;
-        ID3D11ShaderResourceView*   pSRVDescriptor;
-        ID3D11UnorderedAccessView** pUAVDescriptors;
-        uint64_t                    mPadA;
-        uint64_t                    mPadB;
-    } mDx11;
-#endif
 #if defined(ORBIS)
     OrbisTexture mStruct;
     /// Contains resource allocation info such as parent heap, offset in heap
@@ -1211,23 +1181,6 @@ typedef struct DEFINE_ALIGNED(RenderTarget, 64)
         VkImageView* pSliceDescriptors;
         uint32_t     mId;
     } mVk;
-#endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        union
-        {
-            /// Resources
-            ID3D11RenderTargetView* pRtvDescriptor;
-            ID3D11DepthStencilView* pDsvDescriptor;
-        };
-        union
-        {
-            /// Resources
-            ID3D11RenderTargetView** pRtvSliceDescriptors;
-            ID3D11DepthStencilView** pDsvSliceDescriptors;
-        };
-    } mDx11;
 #endif
 #if defined(ORBIS)
     struct
@@ -1322,13 +1275,6 @@ typedef struct DEFINE_ALIGNED(Sampler, 16)
         /// Native handle of the underlying resource
         id<MTLSamplerState> pSamplerState;
     };
-#endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        /// Native handle of the underlying resource
-        ID3D11SamplerState* pSamplerState;
-    } mDx11;
 #endif
 #if defined(ORBIS)
     OrbisSampler mStruct;
@@ -1452,16 +1398,6 @@ typedef struct DEFINE_ALIGNED(DescriptorSet, 64)
         uint8_t                        mStages;
         uint8_t                        mForceArgumentBuffer;
     };
-#endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        struct DescriptorDataArray* pHandles;
-        const struct Descriptor*    pDescriptors;
-        uint32_t                    mMaxSets;
-        uint32_t                    mDescriptorsCount;
-        uint32_t                    mNodeIndex : 4;
-    } mDx11;
 #endif
 #if defined(ORBIS)
     OrbisDescriptorSet mStruct;
@@ -1626,12 +1562,6 @@ typedef struct DEFINE_ALIGNED(Cmd, 64)
 #endif
     };
 #endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        ID3D11Buffer* pRootConstantBuffer;
-    } mDx11;
-#endif
 #if defined(ORBIS)
     OrbisCmd mStruct;
 #endif
@@ -1672,13 +1602,6 @@ typedef struct Fence
         dispatch_semaphore_t pSemaphore;
         uint32_t             mSubmitted : 1;
     };
-#endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        ID3D11Query* pDX11Query;
-        uint32_t     mSubmitted : 1;
-    } mDx11;
 #endif
 #if defined(ORBIS)
     OrbisFence mStruct;
@@ -1779,14 +1702,6 @@ typedef struct Queue
         uint32_t            mBarrierFlags;
     };
 #endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        ID3D11Device*        pDevice;
-        ID3D11DeviceContext* pContext;
-        Fence*               pFence;
-    } mDx11;
-#endif
 #if defined(ORBIS)
     OrbisQueue mStruct;
 #endif
@@ -1870,24 +1785,6 @@ typedef struct Shader
         uint32_t        mTessellation : 1;
         uint32_t        mICB : 1;
     };
-#endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        union
-        {
-            struct
-            {
-                ID3D11VertexShader*   pVertexShader;
-                ID3D11PixelShader*    pPixelShader;
-                ID3D11GeometryShader* pGeometryShader;
-                ID3D11DomainShader*   pDomainShader;
-                ID3D11HullShader*     pHullShader;
-            };
-            ID3D11ComputeShader* pComputeShader;
-        };
-        ID3DBlob* pInputSignature;
-    } mDx11;
 #endif
 #if defined(ORBIS)
     OrbisShader mStruct;
@@ -2164,23 +2061,6 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
         PipelineType mType;
     };
 #endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        ID3D11VertexShader*      pVertexShader;
-        ID3D11PixelShader*       pPixelShader;
-        ID3D11GeometryShader*    pGeometryShader;
-        ID3D11DomainShader*      pDomainShader;
-        ID3D11HullShader*        pHullShader;
-        ID3D11ComputeShader*     pComputeShader;
-        ID3D11InputLayout*       pInputLayout;
-        ID3D11BlendState*        pBlendState;
-        ID3D11DepthStencilState* pDepthState;
-        ID3D11RasterizerState*   pRasterizerState;
-        PipelineType             mType;
-        D3D_PRIMITIVE_TOPOLOGY   mPrimitiveTopology;
-    } mDx11;
-#endif
 #if defined(ORBIS)
     OrbisPipeline mStruct;
 #endif
@@ -2188,7 +2068,7 @@ typedef struct DEFINE_ALIGNED(Pipeline, 64)
     ProsperoPipeline mStruct;
 #endif
 } Pipeline;
-#if defined(DIRECT3D11) || defined(ORBIS)
+#if defined(ORBIS)
 // Requires more cache lines due to no concept of an encapsulated pipeline state object
 COMPILE_ASSERT(sizeof(Pipeline) <= 64 * sizeof(uint64_t));
 #elif defined(PROSPERO)
@@ -2395,19 +2275,6 @@ typedef struct SwapChain
         uint32_t             mIndex;
     };
 #endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        /// Use IDXGISwapChain3 for now since IDXGISwapChain4
-        /// isn't supported by older devices.
-        IDXGISwapChain*  pSwapChain;
-        /// Sync interval to specify how interval for vsync
-        uint32_t         mSyncInterval : 3;
-        uint32_t         mFlags : 10;
-        uint32_t         mImageIndex : 3;
-        DXGI_SWAP_EFFECT mSwapEffect;
-    } mDx11;
-#endif
 #if defined(ORBIS)
     OrbisSwapChain mStruct;
 #endif
@@ -2430,10 +2297,6 @@ typedef struct SwapChain
 
 typedef enum ShaderTarget
 {
-// We only need SM 5.0 for supporting D3D11 fallback
-#if defined(DIRECT3D11)
-    SHADER_TARGET_5_0,
-#endif
     // 5.1 is supported on all DX12 hardware
     SHADER_TARGET_5_1,
     SHADER_TARGET_6_0,
@@ -2471,13 +2334,6 @@ typedef struct RendererDesc
         /// This will affect memory usage - Around 200 MB more used if all queues are requested
         bool         mRequestAllAvailableQueues;
     } mVk;
-#endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        /// Set whether to force feature level 10 for compatibility
-        bool mUseDx10;
-    } mDx11;
 #endif
 #if defined(ORBIS)
     OrbisExtendedDesc mExt;
@@ -2571,13 +2427,7 @@ typedef struct GpuDesc
         VkPhysicalDeviceProperties2 mGpuProperties;
     } mVk;
 #endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        IDXGIAdapter1* pGpu;
-        uint32_t       mPartialUpdateConstantBufferSupported : 1;
-    } mDx11;
-#endif
+
 #if defined(METAL)
     id<MTLDevice>     pGPU;
     id<MTLCounterSet> pCounterSetTimestamp;
@@ -2632,7 +2482,7 @@ typedef struct GpuDesc
     uint32_t mPrimitiveIdSupported : 1;
     uint32_t mPrimitiveIdPsSupported : 1;
     uint32_t m64BitAtomicsSupported : 1;
-#if defined(DIRECT3D11) || defined(DIRECT3D12)
+#if defined(DIRECT3D12)
     D3D_FEATURE_LEVEL mFeatureLevel;
     uint32_t          mSuppressInvalidSubresourceStateAfterExit : 1;
 #endif
@@ -2761,18 +2611,6 @@ typedef struct DEFINE_ALIGNED(Renderer, 64)
         MTLTimestamp        mPrevGpuTimestamp;
     };
 #endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        ID3D11Device*              pDevice;
-        ID3D11DeviceContext*       pContext;
-        ID3D11DeviceContext1*      pContext1;
-        ID3D11BlendState*          pDefaultBlendState;
-        ID3D11DepthStencilState*   pDefaultDepthState;
-        ID3D11RasterizerState*     pDefaultRasterizerState;
-        ID3DUserDefinedAnnotation* pUserDefinedAnnotation;
-    } mDx11;
-#endif
 
     struct NullDescriptors* pNullDescriptors;
     struct RendererContext* pContext;
@@ -2811,13 +2649,7 @@ typedef struct RendererContextDesc
         bool         mRequestAllAvailableQueues;
     } mVk;
 #endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        /// Set whether to force feature level 10 for compatibility
-        bool mUseDx10;
-    } mDx11;
-#endif
+
     bool mEnableGpuBasedValidation;
 #if defined(SHADER_STATS_AVAILABLE)
     bool mEnableShaderStats;
@@ -2850,12 +2682,6 @@ typedef struct RendererContext
         uint32_t                 mDebugReportExtension : 1;
         uint32_t                 mDeviceGroupCreationExtension : 1;
     } mVk;
-#endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        IDXGIFactory1* pDXGIFactory;
-    } mDx11;
 #endif
 #if defined(METAL)
     struct

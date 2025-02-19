@@ -168,7 +168,7 @@ const GPUProperty availableGpuProperties[] = {
 #endif
 #endif
     GPU_CONFIG_PROPERTY_READ_ONLY("deviceid", mGpuVendorPreset.mModelId),
-#if defined(DIRECT3D11) || defined(DIRECT3D12)
+#if defined(DIRECT3D12)
     GPU_CONFIG_PROPERTY("directxfeaturelevel", mFeatureLevel),
     GPU_CONFIG_PROPERTY("suppressinvalidsubresourcestateafterexit", mSuppressInvalidSubresourceStateAfterExit),
 #endif
@@ -295,8 +295,8 @@ void setDefaultGPUProperties(GpuDesc* pGpuDesc)
     pGpuDesc->mPrimitiveIdSupported = 1;
     pGpuDesc->mPrimitiveIdPsSupported = 0;
     pGpuDesc->m64BitAtomicsSupported = 0;
-#if defined(DIRECT3D11) || defined(DIRECT3D12)
-#if defined(XBOX) || defined(DIRECT3D11)
+#if defined(DIRECT3D12)
+#if defined(XBOX)
     pGpuDesc->mFeatureLevel = D3D_FEATURE_LEVEL_9_1; // minimum possible
 #else
     pGpuDesc->mFeatureLevel = D3D_FEATURE_LEVEL_1_0_GENERIC; // minimum possible
