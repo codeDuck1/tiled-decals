@@ -21,9 +21,6 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\..\Common_3\Graphics\CommonShaderReflection.cpp">
-      <Filter>Source\Shared</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12.cpp">
       <Filter>Source\Shared</Filter>
     </ClCompile>
@@ -33,9 +30,6 @@
     <ClCompile Include="..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12Raytracing.cpp">
       <Filter>Source\Shared</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\Graphics\Direct3D12\Direct3D12ShaderReflection.cpp">
-      <Filter>Source\Shared</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\Common_3\Graphics\GraphicsConfig.cpp">
       <Filter>Source\Shared</Filter>
     </ClCompile>
@@ -43,9 +37,6 @@
       <Filter>Source\Shared</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp">
-      <Filter>Source\Shared</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp">
       <Filter>Source\Shared</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\VisibilityBuffer.cpp">
@@ -76,9 +67,6 @@
       <Filter>Headers\Shared</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Common_3\Graphics\Interfaces\IRay.h">
-      <Filter>Headers\Shared</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\Common_3\Graphics\Interfaces\IShaderReflection.h">
       <Filter>Headers\Shared</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\Common_3\Graphics\ThirdParty\OpenSource\ags\AgsHelper.h">

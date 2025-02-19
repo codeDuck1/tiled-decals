@@ -51,9 +51,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp">
       <Filter>Common_3\Graphics\Vulkan</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanShaderReflection.cpp">
-      <Filter>Common_3\Graphics\Vulkan</Filter>
-    </ClCompile>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\FSL\defaults.h">
       <Filter>Common_3\Graphics\FSL</Filter>
     </ClInclude>
@@ -67,9 +64,6 @@
       <Filter>Common_3\Graphics\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Interfaces\IRay.h">
-      <Filter>Common_3\Graphics\Interfaces</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Interfaces\IShaderReflection.h">
       <Filter>Common_3\Graphics\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Vulkan\VulkanCapsBuilder.h">

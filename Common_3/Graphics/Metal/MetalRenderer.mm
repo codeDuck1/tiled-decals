@@ -3237,14 +3237,10 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
     ASSERT(pDesc && pDesc->mStages);
     ASSERT(ppShaderProgram);
 
-    Shader* pShaderProgram = (Shader*)tf_calloc(1, sizeof(Shader) + sizeof(PipelineReflection));
+    Shader* pShaderProgram = (Shader*)tf_calloc(1, sizeof(Shader));
     ASSERT(pShaderProgram);
 
     pShaderProgram->mStages = pDesc->mStages;
-    pShaderProgram->pReflection = (PipelineReflection*)(pShaderProgram + 1);
-
-    uint32_t         reflectionCount = 0;
-    ShaderReflection stageReflections[SHADER_STAGE_COUNT] = {};
 
     for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
     {
@@ -3303,17 +3299,12 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
 
             *compiled_code = function;
         }
-
-        reflectionCount++;
     }
-
-    addPipelineReflection(stageReflections, reflectionCount, pShaderProgram->pReflection);
 
     if (pShaderProgram->mStages & SHADER_STAGE_COMP)
     {
         for (size_t i = 0; i < 3; ++i)
         {
-            pShaderProgram->pReflection->mNumThreadsPerGroup[i] = pDesc->mComp.mNumThreadsPerGroup[i];
             pShaderProgram->mNumThreadsPerGroup[i] = pDesc->mComp.mNumThreadsPerGroup[i];
             // ASSERT(pShaderProgram->mNumThreadsPerGroup[i]);
         }
@@ -3322,11 +3313,6 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
     if (pShaderProgram->pVertexShader)
     {
         pShaderProgram->mTessellation = pShaderProgram->pVertexShader.patchType != MTLPatchTypeNone;
-    }
-
-    for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
-    {
-        removeShaderReflection(&stageReflections[i]);
     }
 
     *ppShaderProgram = pShaderProgram;
@@ -3339,8 +3325,6 @@ void removeShader(Renderer* pRenderer, Shader* pShaderProgram)
     pShaderProgram->pVertexShader = nil;
     pShaderProgram->pFragmentShader = nil;
     pShaderProgram->pComputeShader = nil;
-
-    removePipelineReflection(pShaderProgram->pReflection);
     SAFE_FREE(pShaderProgram);
 }
 void addGraphicsPipelineImpl(Renderer* pRenderer, const char* pName, const GraphicsPipelineDesc* pDesc, Pipeline** ppPipeline)

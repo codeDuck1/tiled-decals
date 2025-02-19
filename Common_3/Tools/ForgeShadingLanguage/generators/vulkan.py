@@ -472,6 +472,16 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             basename = getArrayBaseName(dname)
             shader_src += ['#define _Get', basename, ' ', basename, '\n']
             line = 'shared '+dtype+' '+dname+';\n'
+            
+        # create comment hint for shader reflection
+        if 'NUM_THREADS(' in line:
+            elems = getMacro(line)
+            for i, elem in enumerate(elems):
+                if not elem.isnumeric():
+                    assert elem in shader.defines, "arg {} to NUM_THREADS needs to be defined!".format(elem)
+                    elems[i] = shader.defines[elem]
+            binary.num_threads = [ int(d) for d in elems ]
+            
 
         if 'EARLY_FRAGMENT_TESTS' in line:
             line = 'layout(early_fragment_tests) in;\n'

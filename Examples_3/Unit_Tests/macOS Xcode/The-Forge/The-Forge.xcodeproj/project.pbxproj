@@ -73,19 +73,13 @@
 		55EF1A5A26E0E99100880C04 /* GraphicsConfig.h in Headers */ = {isa = PBXBuildFile; fileRef = 55EF1A5926E0E99100880C04 /* GraphicsConfig.h */; };
 		55EF1A6226E0EA9800880C04 /* MetalConfig.h in Headers */ = {isa = PBXBuildFile; fileRef = 55EF1A6126E0EA9800880C04 /* MetalConfig.h */; };
 		5C172F50214148840074EE71 /* IGraphics.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C172F46214148830074EE71 /* IGraphics.h */; };
-		5C172F52214148840074EE71 /* IShaderReflection.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C172F48214148830074EE71 /* IShaderReflection.h */; };
-		5C172F53214148840074EE71 /* CommonShaderReflection.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F49214148830074EE71 /* CommonShaderReflection.cpp */; };
 		5C172F54214148840074EE71 /* MetalRenderer.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F4A214148840074EE71 /* MetalRenderer.mm */; };
-		5C172F55214148840074EE71 /* MetalShaderReflection.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F4B214148840074EE71 /* MetalShaderReflection.mm */; };
 		5C172F57214148840074EE71 /* ResourceLoader.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F4D214148840074EE71 /* ResourceLoader.cpp */; };
 		5C172FE421414CC60074EE71 /* MemoryTracking.c in Sources */ = {isa = PBXBuildFile; fileRef = C91D461A1FD9974F00564C8B /* MemoryTracking.c */; };
 		5C172FE521414CC60074EE71 /* CameraController.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D20D92111F3879C4004B3A42 /* CameraController.cpp */; };
 		5C172FE721414CC60074EE71 /* Math in Sources */ = {isa = PBXBuildFile; fileRef = EA463CBF1EF81FC5005AC8C7 /* Math */; };
-		5C172FEB21414CC60074EE71 /* CommonShaderReflection.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F49214148830074EE71 /* CommonShaderReflection.cpp */; };
 		5C172FEE21414CC60074EE71 /* IGraphics.h in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F46214148830074EE71 /* IGraphics.h */; };
-		5C172FEF21414CC60074EE71 /* IShaderReflection.h in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F48214148830074EE71 /* IShaderReflection.h */; };
 		5C172FF121414CC60074EE71 /* MetalRenderer.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F4A214148840074EE71 /* MetalRenderer.mm */; };
-		5C172FF221414CC60074EE71 /* MetalShaderReflection.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F4B214148840074EE71 /* MetalShaderReflection.mm */; };
 		5C172FF321414CC60074EE71 /* ResourceLoader.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F4D214148840074EE71 /* ResourceLoader.cpp */; };
 		5C172FF421414CC60074EE71 /* IResourceLoader.h in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F44214148830074EE71 /* IResourceLoader.h */; };
 		5C172FF721414CC60074EE71 /* Log.c in Sources */ = {isa = PBXBuildFile; fileRef = EA463CE61EF81FC5005AC8C7 /* Log.c */; };
@@ -355,10 +349,7 @@
 		5C172F21214145440074EE71 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		5C172F44214148830074EE71 /* IResourceLoader.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IResourceLoader.h; path = ../Resources/ResourceLoader/Interfaces/IResourceLoader.h; sourceTree = "<group>"; };
 		5C172F46214148830074EE71 /* IGraphics.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IGraphics.h; path = ../Graphics/Interfaces/IGraphics.h; sourceTree = "<group>"; };
-		5C172F48214148830074EE71 /* IShaderReflection.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = IShaderReflection.h; path = ../Graphics/Interfaces/IShaderReflection.h; sourceTree = "<group>"; };
-		5C172F49214148830074EE71 /* CommonShaderReflection.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = CommonShaderReflection.cpp; path = ../Graphics/CommonShaderReflection.cpp; sourceTree = "<group>"; };
 		5C172F4A214148840074EE71 /* MetalRenderer.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = MetalRenderer.mm; path = ../Graphics/Metal/MetalRenderer.mm; sourceTree = "<group>"; usesTabs = 1; };
-		5C172F4B214148840074EE71 /* MetalShaderReflection.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = MetalShaderReflection.mm; path = ../Graphics/Metal/MetalShaderReflection.mm; sourceTree = "<group>"; };
 		5C172F4D214148840074EE71 /* ResourceLoader.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = ResourceLoader.cpp; path = ../Resources/ResourceLoader/ResourceLoader.cpp; sourceTree = "<group>"; };
 		5C172FBF21414BE60074EE71 /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = SDKROOT; };
 		5C172FC821414C490074EE71 /* libThe-Forge_iOS.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libThe-Forge_iOS.a"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -1145,11 +1136,8 @@
 				5CED8127247C65AE00266BCD /* MetalAvailabilityMacros.h */,
 				65F9793621EDFA44008EC741 /* IRay.h */,
 				65F9793121ED9F9A008EC741 /* MetalRaytracing.mm */,
-				5C172F49214148830074EE71 /* CommonShaderReflection.cpp */,
 				5C172F46214148830074EE71 /* IGraphics.h */,
-				5C172F48214148830074EE71 /* IShaderReflection.h */,
 				5C172F4A214148840074EE71 /* MetalRenderer.mm */,
-				5C172F4B214148840074EE71 /* MetalShaderReflection.mm */,
 				5C172F4D214148840074EE71 /* ResourceLoader.cpp */,
 				5C172F44214148830074EE71 /* IResourceLoader.h */,
 			);
@@ -1219,7 +1207,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				2683449F29783DB300F4F318 /* zstd.h in Headers */,
-				5C172F52214148840074EE71 /* IShaderReflection.h in Headers */,
 				654D979621E922F400113964 /* ClipMask.h in Headers */,
 				5C6B57512C10A248003F8514 /* InputCommon.h in Headers */,
 				2683447E29783D5E00F4F318 /* zstd_deps.h in Headers */,
@@ -1454,7 +1441,6 @@
 				6562C7EE2207FAB300721714 /* MetalRaytracing.mm in Sources */,
 				B23498932693B83600504010 /* lmathlib.c in Sources */,
 				B23498BD2693B83600504010 /* lzio.c in Sources */,
-				5C172FEB21414CC60074EE71 /* CommonShaderReflection.cpp in Sources */,
 				B23498A12693B83600504010 /* luac.c in Sources */,
 				B234984E2693B77E00504010 /* imgui_draw.cpp in Sources */,
 				B26E985427BC52FD005873E3 /* stbtt.cpp in Sources */,
@@ -1466,10 +1452,8 @@
 				B23498562693B79000504010 /* LuaManagerImpl.cpp in Sources */,
 				B23498C12693B83600504010 /* lauxlib.c in Sources */,
 				B2432511287480BC00B1A081 /* GraphicsConfig.cpp in Sources */,
-				5C172FEF21414CC60074EE71 /* IShaderReflection.h in Sources */,
 				2683447D29783D5E00F4F318 /* zstd_common.c in Sources */,
 				5C172FF121414CC60074EE71 /* MetalRenderer.mm in Sources */,
-				5C172FF221414CC60074EE71 /* MetalShaderReflection.mm in Sources */,
 				5C172FF321414CC60074EE71 /* ResourceLoader.cpp in Sources */,
 				55E0CF0927FEF32500A60EF1 /* Algorithms.c in Sources */,
 				B23498552693B79000504010 /* LuaSystem.cpp in Sources */,
@@ -1524,7 +1508,6 @@
 				B2B33A7A297D649F00A5D377 /* FileSystem.c in Sources */,
 				B23498AC2693B83600504010 /* ltable.c in Sources */,
 				654D979921E922F400113964 /* ClipController.cpp in Sources */,
-				5C172F53214148840074EE71 /* CommonShaderReflection.cpp in Sources */,
 				B234988A2693B83600504010 /* loslib.c in Sources */,
 				5C172F57214148840074EE71 /* ResourceLoader.cpp in Sources */,
 				2683447429783D5E00F4F318 /* debug.c in Sources */,
@@ -1539,7 +1522,6 @@
 				B23498AA2693B83600504010 /* loadlib.c in Sources */,
 				B234984B2693B77E00504010 /* imgui_widgets.cpp in Sources */,
 				2683449129783D9B00F4F318 /* zstd_ddict.c in Sources */,
-				5C172F55214148840074EE71 /* MetalShaderReflection.mm in Sources */,
 				B23498962693B83600504010 /* lvm.c in Sources */,
 				5C5582F621413D550019960B /* MemoryTracking.c in Sources */,
 				B234982B2693B72500504010 /* UI.cpp in Sources */,

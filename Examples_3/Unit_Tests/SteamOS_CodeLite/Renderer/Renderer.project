@@ -20,8 +20,6 @@
     <File Name="../../../../Common_3/Renderer/IMemoryAllocator.h"/>
     <File Name="../../../../Common_3/Graphics/Interfaces/IGraphics.h"/>
     <File Name="../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"/>
-    <File Name="../../../../Common_3/Graphics/CommonShaderReflection.cpp"/>
-    <File Name="../../../../Common_3/Graphics/Interfaces/IShaderReflection.h"/>
     <File Name="../../../../Common_3/Resources/ResourceLoader/ResourceLoader.cpp"/>
     <File Name="../../../../Common_3/Graphics/GraphicsConfig.cpp"/>
     <File Name="../../../../Common_3/Graphics/ShaderUtilities.h.fsl"/>
@@ -29,7 +27,6 @@
   <VirtualDirectory Name="Vulkan">
     <File Name="../../../../Common_3/Graphics/Vulkan/Vulkan.cpp"/>
     <File Name="../../../../Common_3/Graphics/Vulkan/VulkanRaytracing.cpp"/>
-    <File Name="../../../../Common_3/Graphics/Vulkan/VulkanShaderReflection.cpp"/>
   </VirtualDirectory>
   <Dependencies Name="Debug"/>
   <Dependencies Name="Release"/>
