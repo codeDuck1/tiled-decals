@@ -80,7 +80,7 @@ struct SubresourceDataDesc
     uint64_t mSrcOffset;
     uint32_t mMipLevel;
     uint32_t mArrayLayer;
-#if defined(DIRECT3D11) || defined(METAL) || defined(VULKAN)
+#if defined(METAL) || defined(VULKAN)
     uint32_t mRowPitch;
     uint32_t mSlicePitch;
 #endif
@@ -766,16 +766,6 @@ static void freeShaderByteCode(ShaderByteCodeBuffer*, BinaryShaderDesc*) {}
 static MappedMemoryRange allocateUploadMemory(Renderer* pRenderer, uint64_t memoryRequirement, uint32_t alignment)
 {
     Buffer* buffer;
-#if defined(DIRECT3D11)
-    UNREF_PARAM(pRenderer);
-    UNREF_PARAM(alignment);
-    // There is no such thing as staging buffer in D3D11
-    // To keep code paths unified in update functions, we allocate space for a dummy buffer and the system memory for pCpuMappedAddress
-    buffer = (Buffer*)tf_memalign(alignof(Buffer), sizeof(Buffer) + (size_t)memoryRequirement);
-    *buffer = {};
-    buffer->pCpuMappedAddress = buffer + 1;
-    buffer->mSize = memoryRequirement;
-#else
 
     // LOGF(LogLevel::eINFO, "Allocating temporary staging buffer. Required allocation size of %llu is larger than the staging buffer
     // capacity of %llu", memoryRequirement, size);
@@ -788,7 +778,7 @@ static MappedMemoryRange allocateUploadMemory(Renderer* pRenderer, uint64_t memo
     bufferDesc.mNodeIndex = pRenderer->mUnlinkedRendererIndex;
     bufferDesc.pName = "temporary staging buffer";
     addBuffer(pRenderer, &bufferDesc, &buffer);
-#endif
+
     return { (uint8_t*)buffer->pCpuMappedAddress, buffer, 0, memoryRequirement, MAPPED_RANGE_FLAG_TEMP_BUFFER };
 }
 
@@ -806,9 +796,8 @@ static void setupCopyEngine(Renderer* pRenderer, CopyEngineDesc* pDesc, CopyEngi
         tf_placement_new<CopyResourceSet>(pCopyEngine->resourceSets + i);
 
         CopyResourceSet& resourceSet = pCopyEngine->resourceSets[i];
-#if !defined(DIRECT3D11)
+
         initFence(pRenderer, &resourceSet.pFence);
-#endif
 
         CmdPoolDesc cmdPoolDesc = {};
         cmdPoolDesc.pQueue = pCopyEngine->pQueue;
@@ -847,9 +836,8 @@ static void cleanupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine)
 
         exitCmd(pRenderer, resourceSet.pCmd);
         exitCmdPool(pRenderer, resourceSet.pCmdPool);
-#if !defined(DIRECT3D11)
+
         exitFence(pRenderer, resourceSet.pFence);
-#endif
 
         for (ptrdiff_t j = 0; j < arrlen(resourceSet.mTempBuffers); ++j)
         {
@@ -875,12 +863,6 @@ static void cleanupCopyEngine(Renderer* pRenderer, CopyEngine* pCopyEngine)
 
 static void waitCopyEngineSet(Renderer* pRenderer, CopyEngine* pCopyEngine)
 {
-#if defined(DIRECT3D11)
-    UNREF_PARAM(pRenderer);
-    UNREF_PARAM(pCopyEngine);
-    return;
-#else
-
     ASSERT(!pCopyEngine->isRecording);
     CopyResourceSet& resourceSet = pCopyEngine->resourceSets[pCopyEngine->activeSet];
 
@@ -900,7 +882,6 @@ static void waitCopyEngineSet(Renderer* pRenderer, CopyEngine* pCopyEngine)
             waitForFences(pRenderer, 1, &resourceSet.pPostCopyBarrierFence);
         }
     }
-#endif
 #endif
 }
 
@@ -1264,7 +1245,7 @@ static UploadFunctionResult updateTexture(Renderer* pRenderer, CopyEngine* pCopy
                 subresourceDesc.mArrayLayer = layer;
                 subresourceDesc.mMipLevel = mip;
                 subresourceDesc.mSrcOffset = upload.mOffset + offset;
-#if defined(DIRECT3D11) || defined(METAL) || defined(VULKAN)
+#if defined(METAL) || defined(VULKAN)
                 subresourceDesc.mRowPitch = subRowPitch;
                 subresourceDesc.mSlicePitch = subSlicePitch;
 #endif
@@ -1939,7 +1920,7 @@ static UploadFunctionResult copyTexture(Renderer* pRenderer, CopyEngine* pCopyEn
     subresourceDesc.mArrayLayer = pTextureCopy.mTextureArrayLayer;
     subresourceDesc.mMipLevel = pTextureCopy.mTextureMipLevel;
     subresourceDesc.mSrcOffset = pTextureCopy.mBufferOffset;
-#if defined(DIRECT3D11) || defined(METAL) || defined(VULKAN)
+#if defined(METAL) || defined(VULKAN)
     const uint32_t sliceAlignment = util_get_texture_subresource_alignment(pRenderer, fmt);
     const uint32_t rowAlignment = util_get_texture_row_alignment(pRenderer);
     uint32_t       subRowPitch = round_up(rowBytes, rowAlignment);
@@ -2116,11 +2097,7 @@ static void streamerThreadFunc(void* pThreadData)
     for (uint32_t nodeIndex = 0; nodeIndex < pLoader->mGpuCount; ++nodeIndex)
     {
         streamerFlush(&pLoader->pCopyEngines[nodeIndex]);
-#if defined(DIRECT3D11)
-        const bool wait = false;
-#else
         const bool wait = true;
-#endif
         if (wait)
         {
             waitQueueIdle(pLoader->pCopyEngines[nodeIndex].pQueue);
@@ -2247,10 +2224,6 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
     threadDesc.affinityMask[0] = 1;
 #endif
 
-#if defined(DIRECT3D11)
-    pLoader->mDesc.mSingleThreaded = true;
-#endif
-
     // Create dedicated resource loader thread.
     if (!pLoader->mDesc.mSingleThreaded)
     {
@@ -2276,11 +2249,7 @@ static void exitResourceLoader(ResourceLoader* pLoader)
 
     for (uint32_t nodeIndex = 0; nodeIndex < pLoader->mGpuCount; ++nodeIndex)
     {
-#if defined(DIRECT3D11)
-        const bool wait = false;
-#else
         const bool wait = true;
-#endif
         if (wait)
         {
             waitQueueIdle(pLoader->pUploadEngines[nodeIndex].pQueue);
@@ -3993,9 +3962,6 @@ const char* getShaderPlatformName()
     return "DIRECT3D12";
 #endif
 #endif
-#if defined(DIRECT3D11)
-    return "DIRECT3D11";
-#endif
 #if defined(VULKAN)
 #if defined(QUEST_VR)
     return "QUEST";
@@ -4224,13 +4190,6 @@ void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, 
         tf_free(data);
     }
 #endif
-#if defined(DIRECT3D11)
-
-    UNREF_PARAM(pRenderer);
-    UNREF_PARAM(pDesc);
-    UNREF_PARAM(ppPipelineCache);
-
-#endif
 }
 
 void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, PipelineCacheSaveDesc* pDesc)
@@ -4257,14 +4216,6 @@ void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, Pipel
 
         fsCloseStream(&stream);
     }
-#endif
-
-#if defined(DIRECT3D11)
-
-    UNREF_PARAM(pRenderer);
-    UNREF_PARAM(pDesc);
-    UNREF_PARAM(pPipelineCache);
-
 #endif
 }
 /************************************************************************/

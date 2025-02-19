@@ -50,9 +50,7 @@
 // Comment/uncomment includes to disable/enable rendering APIs
 #if defined(_WINDOWS)
 #if defined(FORGE_EXPLICIT_RENDERER_API)
-#if defined(FORGE_EXPLICIT_RENDERER_API_DIRECT3D11)
-#include "Direct3D11/Direct3D11Config.h"
-#elif defined(FORGE_EXPLICIT_RENDERER_API_VULKAN)
+#if defined(FORGE_EXPLICIT_RENDERER_API_VULKAN)
 #include "Vulkan/VulkanConfig.h"
 #endif
 #endif
@@ -108,7 +106,7 @@ enum
 #endif
 
 #ifdef ENABLE_PROFILER
-#if defined(DIRECT3D12) || defined(VULKAN) || defined(DIRECT3D11) || defined(METAL) || defined(ORBIS) || defined(PROSPERO)
+#if defined(DIRECT3D12) || defined(VULKAN) || defined(METAL) || defined(ORBIS) || defined(PROSPERO)
 #define ENABLE_GPU_PROFILER
 #endif
 #endif
@@ -142,7 +140,7 @@ enum
 #define ENABLE_GRAPHICS_DEBUG_ANNOTATION
 #endif
 
-#if (defined(DIRECT3D12) + defined(DIRECT3D11) + defined(VULKAN) + defined(METAL) + defined(ORBIS) + defined(PROSPERO) + defined(NX64)) == 0
+#if (defined(DIRECT3D12) + defined(VULKAN) + defined(METAL) + defined(ORBIS) + defined(PROSPERO) + defined(NX64)) == 0
 #error "No rendering API defined"
 #endif
 
