@@ -2521,7 +2521,7 @@ typedef struct GpuDesc
     uint32_t mAMDShaderInfoExtension : 1;
     uint32_t mDescriptorIndexingExtension : 1;
     uint32_t mDynamicRenderingExtension : 1;
-    uint32_t mShaderSampledImageArrayDynamicIndexingSupported : 1;
+    uint32_t mNonUniformResourceIndexSupported : 1;
     uint32_t mBufferDeviceAddressSupported : 1;
     uint32_t mDrawIndirectCountExtension : 1;
     uint32_t mDedicatedAllocationExtension : 1;

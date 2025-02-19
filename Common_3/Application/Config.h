@@ -265,6 +265,8 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 #define ORBIS
 #elif defined(__PROSPERO__)
 #define PROSPERO
+#elif defined(__linux__)
+#define STEAMDECK
 #endif
 
 #ifndef MIN_MALLOC_ALIGNMENT
