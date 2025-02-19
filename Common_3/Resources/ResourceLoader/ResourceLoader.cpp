@@ -2934,6 +2934,7 @@ uint32_t addMaterial(const char* pMaterialFileName, Material** pOutMaterial, Syn
 #if defined(PROSPERO)
             shaderDesc.mOwnByteCode = true;
 #endif
+
             addShaderBinary(pLib->pRenderer, &shaderDesc, ppOutShader);
             freeShaderByteCode(&shaderByteCodeBuffer, &shaderDesc);
         }
@@ -2941,7 +2942,7 @@ uint32_t addMaterial(const char* pMaterialFileName, Material** pOutMaterial, Syn
         pLib->pMaterialShaderRefCount[shaderIndex]++;
         pLoadedMaterial->mShaderIndex = shaderIndex;
 
-        // Load Textutes
+        // Load Textures
 
         ASSERT(pMaterialSet->mTextureSetIdx < pMaterialDesc->mTextureSetCount);
         const MaterialDesc::TextureSet* pTextureSet = pMaterialDesc->pTextureSets + pMaterialSet->mTextureSetIdx;
@@ -4046,7 +4047,7 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
         &pDesc->mGraph
 #endif
     };
-
+    uint32_t numThreadsPerGroup[3] = { 0, 0, 0 };
     for (uint32_t i = 0; i < TF_ARRAY_COUNT(stages); ++i)
     {
         const char* fileName = stages[i]->pFileName;
@@ -4090,18 +4091,24 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
             break;
 #endif
         default:
-            ASSERTMSG(false, "Unkown shader stage.");
+            ASSERTMSG(false, "Unknown shader stage.");
             break;
         }
 
         binaryDesc.mStages |= stage;
         pBinaryStageDesc->pName = fileName;
-
         FSLMetadata metadata = {};
         if (!load_shader_stage_byte_code(pRenderer, fileName, stage, pBinaryStageDesc, &shaderByteCodeBuffer, &metadata))
         {
             freeShaderByteCode(&shaderByteCodeBuffer, &binaryDesc);
             return;
+        }
+
+        if (SHADER_STAGE_COMP == stage)
+        {
+            numThreadsPerGroup[0] = metadata.mNumThreadsPerGroup[0];
+            numThreadsPerGroup[1] = metadata.mNumThreadsPerGroup[1];
+            numThreadsPerGroup[2] = metadata.mNumThreadsPerGroup[2];
         }
 
 #if defined(QUEST_VR)
@@ -4155,14 +4162,14 @@ void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** ppShad
 
 #if defined(METAL)
     pShader->mICB = bIsICBCompatible;
-#else
+#endif
+
     if (SHADER_STAGE_COMP == binaryDesc.mStages)
     {
-        pShader->mNumThreadsPerGroup[0] = pShader->pReflection->mNumThreadsPerGroup[0];
-        pShader->mNumThreadsPerGroup[1] = pShader->pReflection->mNumThreadsPerGroup[1];
-        pShader->mNumThreadsPerGroup[2] = pShader->pReflection->mNumThreadsPerGroup[2];
+        pShader->mNumThreadsPerGroup[0] = numThreadsPerGroup[0];
+        pShader->mNumThreadsPerGroup[1] = numThreadsPerGroup[1];
+        pShader->mNumThreadsPerGroup[2] = numThreadsPerGroup[2];
     }
-#endif
 
 #if defined(METAL)
     if (ppShader)

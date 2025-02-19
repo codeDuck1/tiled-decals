@@ -98,9 +98,6 @@ extern RenderTarget* pFragmentDensityMask;
 #include "../../Application/Interfaces/IScreenshot.h"
 #endif
 
-extern void vk_addShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage,
-                                   ShaderReflection* pOutReflection);
-
 extern void vk_addRaytracingPipeline(const PipelineDesc*, Pipeline**);
 extern void vk_FillRaytracingDescriptorData(AccelerationStructure* ppAccelerationStructures, VkAccelerationStructureKHR* pOutHandle);
 static void SetVkObjectName(Renderer* pRenderer, uint64_t handle, VkObjectType type, VkDebugReportObjectTypeEXT typeExt, const char* pName);
@@ -6837,10 +6834,7 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
     ASSERT(ppShaderProgram);
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 
-    uint32_t counter = 0;
-
     size_t totalSize = sizeof(Shader);
-    totalSize += sizeof(PipelineReflection);
 
     for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
     {
@@ -6870,7 +6864,6 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             default:
                 break;
             }
-            ++counter;
         }
     }
 
@@ -6884,19 +6877,11 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             totalSize += (constant->mSize == sizeof(bool)) ? sizeof(VkBool32) : constant->mSize;
         }
     }
-
-    totalSize += counter * sizeof(VkShaderModule);
-    totalSize += counter * sizeof(char*);
     Shader* pShaderProgram = (Shader*)tf_calloc(1, totalSize);
     pShaderProgram->mStages = pDesc->mStages;
-    pShaderProgram->pReflection = (PipelineReflection*)(pShaderProgram + 1); //-V1027
-    pShaderProgram->mVk.pShaderModules = (VkShaderModule*)(pShaderProgram->pReflection + 1);
-    pShaderProgram->mVk.pEntryNames = (char**)(pShaderProgram->mVk.pShaderModules + counter);
     pShaderProgram->mVk.pSpecializationInfo = NULL;
 
-    uint8_t* mem = (uint8_t*)(pShaderProgram->mVk.pEntryNames + counter);
-    counter = 0;
-    ShaderReflection stageReflections[SHADER_STAGE_COUNT] = {};
+    uint8_t* mem = (uint8_t*)(pShaderProgram + 1);
 
     for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
     {
@@ -6907,103 +6892,71 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             create_info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
             create_info.pNext = NULL;
             create_info.flags = 0;
-
-            const BinaryShaderStageDesc* pStageDesc = nullptr;
             switch (stage_mask)
             {
             case SHADER_STAGE_VERT:
             {
-                vk_addShaderReflection((const uint8_t*)pDesc->mVert.pByteCode, (uint32_t)pDesc->mVert.mByteCodeSize, stage_mask,
-                                       &stageReflections[counter]);
-
                 create_info.codeSize = pDesc->mVert.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mVert.pByteCode;
-                pStageDesc = &pDesc->mVert;
                 CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
-                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
-                                                    &(pShaderProgram->mVk.pShaderModules[counter])));
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE), &(pShaderProgram->mVk.pVS)));
 
-                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
+                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pVS, VK_OBJECT_TYPE_SHADER_MODULE,
                                 VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mVert.pName);
             }
             break;
             case SHADER_STAGE_TESC:
             {
-                vk_addShaderReflection((const uint8_t*)pDesc->mHull.pByteCode, (uint32_t)pDesc->mHull.mByteCodeSize, stage_mask,
-                                       &stageReflections[counter]);
-
                 create_info.codeSize = pDesc->mHull.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mHull.pByteCode;
-                pStageDesc = &pDesc->mHull;
                 CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
-                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
-                                                    &(pShaderProgram->mVk.pShaderModules[counter])));
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE), &(pShaderProgram->mVk.pHS)));
 
-                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
+                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pHS, VK_OBJECT_TYPE_SHADER_MODULE,
                                 VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mHull.pName);
             }
             break;
             case SHADER_STAGE_TESE:
             {
-                vk_addShaderReflection((const uint8_t*)pDesc->mDomain.pByteCode, (uint32_t)pDesc->mDomain.mByteCodeSize, stage_mask,
-                                       &stageReflections[counter]);
-
                 create_info.codeSize = pDesc->mDomain.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mDomain.pByteCode;
-                pStageDesc = &pDesc->mDomain;
                 CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
-                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
-                                                    &(pShaderProgram->mVk.pShaderModules[counter])));
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE), &(pShaderProgram->mVk.pDS)));
 
-                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
+                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pDS, VK_OBJECT_TYPE_SHADER_MODULE,
                                 VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mDomain.pName);
             }
             break;
             case SHADER_STAGE_GEOM:
             {
-                vk_addShaderReflection((const uint8_t*)pDesc->mGeom.pByteCode, (uint32_t)pDesc->mGeom.mByteCodeSize, stage_mask,
-                                       &stageReflections[counter]);
-
                 create_info.codeSize = pDesc->mGeom.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mGeom.pByteCode;
-                pStageDesc = &pDesc->mGeom;
                 CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
-                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
-                                                    &(pShaderProgram->mVk.pShaderModules[counter])));
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE), &(pShaderProgram->mVk.pGS)));
 
-                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
+                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pGS, VK_OBJECT_TYPE_SHADER_MODULE,
                                 VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mGeom.pName);
             }
             break;
             case SHADER_STAGE_FRAG:
             {
-                vk_addShaderReflection((const uint8_t*)pDesc->mFrag.pByteCode, (uint32_t)pDesc->mFrag.mByteCodeSize, stage_mask,
-                                       &stageReflections[counter]);
-
                 create_info.codeSize = pDesc->mFrag.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mFrag.pByteCode;
-                pStageDesc = &pDesc->mFrag;
                 CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
-                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
-                                                    &(pShaderProgram->mVk.pShaderModules[counter])));
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE), &(pShaderProgram->mVk.pPS)));
 
-                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
+                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pPS, VK_OBJECT_TYPE_SHADER_MODULE,
                                 VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mFrag.pName);
             }
             break;
             case SHADER_STAGE_COMP:
             {
-                vk_addShaderReflection((const uint8_t*)pDesc->mComp.pByteCode, (uint32_t)pDesc->mComp.mByteCodeSize, stage_mask,
-                                       &stageReflections[counter]);
-
                 create_info.codeSize = pDesc->mComp.mByteCodeSize;
                 create_info.pCode = (const uint32_t*)pDesc->mComp.pByteCode;
-                pStageDesc = &pDesc->mComp;
                 CHECK_VKRESULT(vkCreateShaderModule(pRenderer->mVk.pDevice, &create_info,
-                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE),
-                                                    &(pShaderProgram->mVk.pShaderModules[counter])));
+                                                    GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE), &(pShaderProgram->mVk.pCS)));
 
-                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pShaderModules[counter], VK_OBJECT_TYPE_SHADER_MODULE,
+                SetVkObjectName(pRenderer, (uint64_t)pShaderProgram->mVk.pCS, VK_OBJECT_TYPE_SHADER_MODULE,
                                 VK_DEBUG_REPORT_OBJECT_TYPE_SHADER_MODULE_EXT, pDesc->mComp.pName);
             }
             break;
@@ -7011,11 +6964,6 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
                 ASSERT(false && "Shader Stage not supported!");
                 break;
             }
-
-            pShaderProgram->mVk.pEntryNames[counter] = (char*)mem;
-            mem += (strlen(pStageDesc->pEntryPoint) + 1) * sizeof(char); //-V522
-            strcpy(pShaderProgram->mVk.pEntryNames[counter], pStageDesc->pEntryPoint);
-            ++counter;
         }
     }
 
@@ -7059,13 +7007,6 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
         specializationInfo->pMapEntries = mapEntries;
     }
 
-    addPipelineReflection(stageReflections, counter, pShaderProgram->pReflection);
-
-    for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
-    {
-        removeShaderReflection(&stageReflections[i]);
-    }
-
 #if defined(QUEST_VR)
     pShaderProgram->mIsMultiviewVR = pDesc->mIsMultiviewVR;
 #endif
@@ -7081,41 +7022,34 @@ void removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 
     if (pShaderProgram->mStages & SHADER_STAGE_VERT)
     {
-        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mVertexStageIndex],
-                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
+        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pVS, GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
     if (pShaderProgram->mStages & SHADER_STAGE_TESC)
     {
-        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mHullStageIndex],
-                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
+        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pHS, GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
     if (pShaderProgram->mStages & SHADER_STAGE_TESE)
     {
-        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mDomainStageIndex],
-                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
+        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pDS, GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
     if (pShaderProgram->mStages & SHADER_STAGE_GEOM)
     {
-        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mGeometryStageIndex],
-                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
+        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pGS, GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
     if (pShaderProgram->mStages & SHADER_STAGE_FRAG)
     {
-        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mPixelStageIndex],
-                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
+        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pPS, GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
     if (pShaderProgram->mStages & SHADER_STAGE_COMP)
     {
-        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pShaderModules[0],
-                              GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
+        vkDestroyShaderModule(pRenderer->mVk.pDevice, pShaderProgram->mVk.pCS, GetAllocationCallbacks(VK_OBJECT_TYPE_SHADER_MODULE));
     }
 
-    removePipelineReflection(pShaderProgram->pReflection);
     SAFE_FREE(pShaderProgram);
 }
 /************************************************************************/
@@ -7182,13 +7116,9 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
     }
 
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
-    for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
-    {
-        ASSERT(VK_NULL_HANDLE != pShaderProgram->mVk.pShaderModules[i]);
-    }
 
     const VkSpecializationInfo* specializationInfo = pShaderProgram->mVk.pSpecializationInfo;
-
+    static const char*          defaultEntryName = "main";
     // Pipeline
     {
         uint32_t stage_count = 0;
@@ -7206,37 +7136,37 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
                 {
                 case SHADER_STAGE_VERT:
                 {
-                    stages[stage_count].pName = pShaderProgram->mVk.pEntryNames[pShaderProgram->pReflection->mVertexStageIndex];
+                    stages[stage_count].pName = defaultEntryName;
                     stages[stage_count].stage = VK_SHADER_STAGE_VERTEX_BIT;
-                    stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mVertexStageIndex];
+                    stages[stage_count].module = pShaderProgram->mVk.pVS;
                 }
                 break;
                 case SHADER_STAGE_TESC:
                 {
-                    stages[stage_count].pName = pShaderProgram->mVk.pEntryNames[pShaderProgram->pReflection->mHullStageIndex];
+                    stages[stage_count].pName = defaultEntryName;
                     stages[stage_count].stage = VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT;
-                    stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mHullStageIndex];
+                    stages[stage_count].module = pShaderProgram->mVk.pHS;
                 }
                 break;
                 case SHADER_STAGE_TESE:
                 {
-                    stages[stage_count].pName = pShaderProgram->mVk.pEntryNames[pShaderProgram->pReflection->mDomainStageIndex];
+                    stages[stage_count].pName = defaultEntryName;
                     stages[stage_count].stage = VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT;
-                    stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mDomainStageIndex];
+                    stages[stage_count].module = pShaderProgram->mVk.pDS;
                 }
                 break;
                 case SHADER_STAGE_GEOM:
                 {
-                    stages[stage_count].pName = pShaderProgram->mVk.pEntryNames[pShaderProgram->pReflection->mGeometryStageIndex];
+                    stages[stage_count].pName = defaultEntryName;
                     stages[stage_count].stage = VK_SHADER_STAGE_GEOMETRY_BIT;
-                    stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mGeometryStageIndex];
+                    stages[stage_count].module = pShaderProgram->mVk.pGS;
                 }
                 break;
                 case SHADER_STAGE_FRAG:
                 {
-                    stages[stage_count].pName = pShaderProgram->mVk.pEntryNames[pShaderProgram->pReflection->mPixelStageIndex];
+                    stages[stage_count].pName = defaultEntryName;
                     stages[stage_count].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-                    stages[stage_count].module = pShaderProgram->mVk.pShaderModules[pShaderProgram->pReflection->mPixelStageIndex];
+                    stages[stage_count].module = pShaderProgram->mVk.pPS;
                 }
                 break;
                 default:
@@ -7350,7 +7280,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
             ts.sType = VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO;
             ts.pNext = NULL;
             ts.flags = 0;
-            ts.patchControlPoints = pShaderProgram->pReflection->mNumControlPoint;
+            ts.patchControlPoints = pShaderProgram->mNumControlPoints;
         }
 
         DECLARE_ZERO(VkPipelineViewportStateCreateInfo, vs);
@@ -7473,7 +7403,7 @@ static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDes
 
     ASSERT(pDesc->pShaderProgram);
     ASSERT(pRenderer->mVk.pDevice != VK_NULL_HANDLE);
-    ASSERT(pDesc->pShaderProgram->mVk.pShaderModules[0] != VK_NULL_HANDLE);
+    ASSERT(pDesc->pShaderProgram->mVk.pCS != VK_NULL_HANDLE);
 
     Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
     ASSERT(pPipeline);
@@ -7486,8 +7416,8 @@ static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDes
         stage.pNext = NULL;
         stage.flags = 0;
         stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
-        stage.module = pDesc->pShaderProgram->mVk.pShaderModules[0];
-        stage.pName = pDesc->pShaderProgram->mVk.pEntryNames[0];
+        stage.module = pDesc->pShaderProgram->mVk.pCS;
+        stage.pName = "main";
         stage.pSpecializationInfo = pDesc->pShaderProgram->mVk.pSpecializationInfo;
 
         PipelineLayout* pipelineLayout = NULL;

@@ -99,9 +99,6 @@
 
 #define MAX_COMPILE_ARGS                  64
 
-extern void d3d12_addShaderReflection(const uint8_t* shaderCode, uint32_t shaderSize, ShaderStage shaderStage,
-                                      ShaderReflection* pOutReflection);
-
 // stubs for durango because Direct3D12Raytracing.cpp is not used on XBOX
 #if defined(D3D12_RAYTRACING_AVAILABLE)
 extern void fillRaytracingDescriptorHandle(AccelerationStructure* pAccelerationStructure, DxDescriptorID* pOutId);
@@ -1998,7 +1995,6 @@ void QueryGpuDesc(ID3D12Device* pDevice, const DXGPUInfo* pDXGPUInfo, GpuDesc* p
             snprintf(gpuDesc.mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%d.%d", subVersion, build);
         }
     }
-    gpuDesc.mMaxRootSignatureDWORDS = 13;
     gpuDesc.mMaxBoundTextures = UINT32_MAX;
 
     QueryRaytracingSupport(pDevice, pGpuDesc);
@@ -4140,92 +4136,46 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
     ASSERT(ppShaderProgram);
 
     size_t totalSize = sizeof(Shader);
-    totalSize += sizeof(PipelineReflection);
-
-    uint32_t reflectionCount = 0;
-    for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
-    {
-        ShaderStage                  stage_mask = (ShaderStage)(1 << i);
-        const BinaryShaderStageDesc* pStage = NULL;
-        if (stage_mask == (pDesc->mStages & stage_mask))
-        {
-            switch (stage_mask)
-            {
-            case SHADER_STAGE_VERT:
-                pStage = &pDesc->mVert;
-                break;
-            case SHADER_STAGE_HULL:
-                pStage = &pDesc->mHull;
-                break;
-            case SHADER_STAGE_DOMN:
-                pStage = &pDesc->mDomain;
-                break;
-            case SHADER_STAGE_GEOM:
-                pStage = &pDesc->mGeom;
-                break;
-            case SHADER_STAGE_FRAG:
-                pStage = &pDesc->mFrag;
-                break;
-            case SHADER_STAGE_COMP:
-#if defined(ENABLE_WORKGRAPH)
-            case SHADER_STAGE_WORKGRAPH:
-#endif
-                pStage = &pDesc->mComp;
-                break;
-            default:
-                LOGF(LogLevel::eERROR, "Unknown shader stage %i", stage_mask);
-                break;
-            }
-
-            totalSize += sizeof(ID3DBlob*);
-            totalSize += sizeof(LPCWSTR);
-            totalSize += pStage->pEntryPoint ? (strlen(pStage->pEntryPoint) + 1) * sizeof(WCHAR) : 0; //-V522
-            ++reflectionCount;
-        }
-    }
 
     Shader* pShaderProgram = (Shader*)tf_calloc(1, totalSize);
     ASSERT(pShaderProgram);
-
-    pShaderProgram->pReflection = (PipelineReflection*)(pShaderProgram + 1); //-V1027
-    pShaderProgram->mDx.pShaderBlobs = (IDxcBlobEncoding**)(pShaderProgram->pReflection + 1);
-    pShaderProgram->mDx.pEntryNames = (LPCWSTR*)(pShaderProgram->mDx.pShaderBlobs + reflectionCount);
     pShaderProgram->mStages = pDesc->mStages;
-
-    uint8_t* mem = (uint8_t*)(pShaderProgram->mDx.pEntryNames + reflectionCount);
-
-    reflectionCount = 0;
-
-    ShaderReflection stageReflections[SHADER_STAGE_COUNT] = {};
-
     for (uint32_t i = 0; i < SHADER_STAGE_COUNT; ++i)
     {
         ShaderStage                  stage_mask = (ShaderStage)(1 << i);
         const BinaryShaderStageDesc* pStage = NULL;
         if (stage_mask == (pShaderProgram->mStages & stage_mask))
         {
+            IDxcBlobEncoding** ppBlob = {};
+
             switch (stage_mask)
             {
             case SHADER_STAGE_VERT:
                 pStage = &pDesc->mVert;
+                ppBlob = &pShaderProgram->mDx.pVSBlob;
                 break;
             case SHADER_STAGE_HULL:
                 pStage = &pDesc->mHull;
+                ppBlob = &pShaderProgram->mDx.pHSBlob;
                 break;
             case SHADER_STAGE_DOMN:
                 pStage = &pDesc->mDomain;
+                ppBlob = &pShaderProgram->mDx.pDSBlob;
                 break;
             case SHADER_STAGE_GEOM:
                 pStage = &pDesc->mGeom;
+                ppBlob = &pShaderProgram->mDx.pGSBlob;
                 break;
             case SHADER_STAGE_FRAG:
                 pStage = &pDesc->mFrag;
+                ppBlob = &pShaderProgram->mDx.pPSBlob;
                 break;
             case SHADER_STAGE_COMP:
 #if defined(ENABLE_WORKGRAPH)
             case SHADER_STAGE_WORKGRAPH:
 #endif
                 pStage = &pDesc->mComp;
+                ppBlob = &pShaderProgram->mDx.pCSBlob;
                 break;
             default:
                 LOGF(LogLevel::eERROR, "Unknown shader stage %i", stage_mask);
@@ -4235,27 +4185,9 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
             IDxcUtils* pUtils;
             CHECK_HRESULT(DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&pUtils)));
             pUtils->CreateBlob(pStage->pByteCode, pStage->mByteCodeSize, DXC_CP_ACP, //-V522
-                               &pShaderProgram->mDx.pShaderBlobs[reflectionCount]);
+                               ppBlob);
             pUtils->Release();
-
-            d3d12_addShaderReflection((uint8_t*)(pShaderProgram->mDx.pShaderBlobs[reflectionCount]->GetBufferPointer()),
-                                      (uint32_t)pShaderProgram->mDx.pShaderBlobs[reflectionCount]->GetBufferSize(), stage_mask,
-                                      &stageReflections[reflectionCount]);
-
-            WCHAR* entryPointName = (WCHAR*)mem;
-            mbstowcs((WCHAR*)entryPointName, pStage->pEntryPoint, strlen(pStage->pEntryPoint));
-            pShaderProgram->mDx.pEntryNames[reflectionCount] = entryPointName;
-            mem += (strlen(pStage->pEntryPoint) + 1) * sizeof(WCHAR);
-
-            reflectionCount++;
         }
-    }
-
-    addPipelineReflection(stageReflections, reflectionCount, pShaderProgram->pReflection);
-
-    for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
-    {
-        removeShaderReflection(&stageReflections[i]);
     }
 
     *ppShaderProgram = pShaderProgram;
@@ -4266,11 +4198,12 @@ void removeShader(Renderer* pRenderer, Shader* pShaderProgram)
     UNREF_PARAM(pRenderer);
 
     // remove given shader
-    for (uint32_t i = 0; i < pShaderProgram->pReflection->mStageReflectionCount; ++i)
-    {
-        SAFE_RELEASE(pShaderProgram->mDx.pShaderBlobs[i]);
-    }
-    removePipelineReflection(pShaderProgram->pReflection);
+    SAFE_RELEASE(pShaderProgram->mDx.pVSBlob);
+    SAFE_RELEASE(pShaderProgram->mDx.pHSBlob);
+    SAFE_RELEASE(pShaderProgram->mDx.pDSBlob);
+    SAFE_RELEASE(pShaderProgram->mDx.pGSBlob);
+    SAFE_RELEASE(pShaderProgram->mDx.pPSBlob);
+    SAFE_RELEASE(pShaderProgram->mDx.pCSBlob);
 
     SAFE_FREE(pShaderProgram);
 }
@@ -4765,28 +4698,28 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
     DECLARE_ZERO(D3D12_SHADER_BYTECODE, GS);
     if (pShaderProgram->mStages & SHADER_STAGE_VERT)
     {
-        VS.BytecodeLength = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mVertexStageIndex]->GetBufferSize();
-        VS.pShaderBytecode = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mVertexStageIndex]->GetBufferPointer();
+        VS.BytecodeLength = pShaderProgram->mDx.pVSBlob->GetBufferSize();
+        VS.pShaderBytecode = pShaderProgram->mDx.pVSBlob->GetBufferPointer();
     }
     if (pShaderProgram->mStages & SHADER_STAGE_FRAG)
     {
-        PS.BytecodeLength = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mPixelStageIndex]->GetBufferSize();
-        PS.pShaderBytecode = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mPixelStageIndex]->GetBufferPointer();
+        PS.BytecodeLength = pShaderProgram->mDx.pPSBlob->GetBufferSize();
+        PS.pShaderBytecode = pShaderProgram->mDx.pPSBlob->GetBufferPointer();
     }
     if (pShaderProgram->mStages & SHADER_STAGE_HULL)
     {
-        HS.BytecodeLength = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mHullStageIndex]->GetBufferSize();
-        HS.pShaderBytecode = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mHullStageIndex]->GetBufferPointer();
+        HS.BytecodeLength = pShaderProgram->mDx.pHSBlob->GetBufferSize();
+        HS.pShaderBytecode = pShaderProgram->mDx.pHSBlob->GetBufferPointer();
     }
     if (pShaderProgram->mStages & SHADER_STAGE_DOMN)
     {
-        DS.BytecodeLength = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mDomainStageIndex]->GetBufferSize();
-        DS.pShaderBytecode = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mDomainStageIndex]->GetBufferPointer();
+        DS.BytecodeLength = pShaderProgram->mDx.pDSBlob->GetBufferSize();
+        DS.pShaderBytecode = pShaderProgram->mDx.pDSBlob->GetBufferPointer();
     }
     if (pShaderProgram->mStages & SHADER_STAGE_GEOM)
     {
-        GS.BytecodeLength = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mGeometryStageIndex]->GetBufferSize();
-        GS.pShaderBytecode = pShaderProgram->mDx.pShaderBlobs[pShaderProgram->pReflection->mGeometryStageIndex]->GetBufferPointer();
+        GS.BytecodeLength = pShaderProgram->mDx.pGSBlob->GetBufferSize();
+        GS.pShaderBytecode = pShaderProgram->mDx.pGSBlob->GetBufferPointer();
     }
 
     DECLARE_ZERO(D3D12_STREAM_OUTPUT_DESC, stream_output_desc);
@@ -5051,8 +4984,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
         break;
     case PRIMITIVE_TOPO_PATCH_LIST:
     {
-        const PipelineReflection* pReflection = pDesc->pShaderProgram->pReflection;
-        uint32_t                  controlPoint = pReflection->mNumControlPoint;
+        uint32_t controlPoint = pShaderProgram->mNumControlPoints;
         topology = (D3D_PRIMITIVE_TOPOLOGY)(D3D_PRIMITIVE_TOPOLOGY_1_CONTROL_POINT_PATCHLIST + (controlPoint - 1));
     }
     break;
@@ -5077,7 +5009,7 @@ static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDes
 
     ASSERT(pDesc->pShaderProgram);
     ASSERT(pRenderer->mDx.pComputeRootSignature);
-    ASSERT(pDesc->pShaderProgram->mDx.pShaderBlobs[0]);
+    ASSERT(pDesc->pShaderProgram->mDx.pCSBlob);
 
     // allocate new pipeline
     Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
@@ -5087,8 +5019,8 @@ static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDes
 
     // add pipeline specifying its for compute purposes
     DECLARE_ZERO(D3D12_SHADER_BYTECODE, CS);
-    CS.BytecodeLength = pDesc->pShaderProgram->mDx.pShaderBlobs[0]->GetBufferSize();
-    CS.pShaderBytecode = pDesc->pShaderProgram->mDx.pShaderBlobs[0]->GetBufferPointer();
+    CS.BytecodeLength = pDesc->pShaderProgram->mDx.pCSBlob->GetBufferSize();
+    CS.pShaderBytecode = pDesc->pShaderProgram->mDx.pCSBlob->GetBufferPointer();
 
     DECLARE_ZERO(D3D12_CACHED_PIPELINE_STATE, cached_pso_desc);
     cached_pso_desc.pCachedBlob = NULL;
@@ -6239,8 +6171,8 @@ static void addWorkgraphPipeline(Renderer* pRenderer, const PipelineDesc* pMainD
     subobjects[subobjectCount++] = { D3D12_STATE_SUBOBJECT_TYPE_GLOBAL_ROOT_SIGNATURE, &pRenderer->mDx.pComputeRootSignature };
 
     D3D12_DXIL_LIBRARY_DESC dxilDesc = {};
-    dxilDesc.DXILLibrary.BytecodeLength = desc->pShaderProgram->mDx.pShaderBlobs[0]->GetBufferSize();
-    dxilDesc.DXILLibrary.pShaderBytecode = desc->pShaderProgram->mDx.pShaderBlobs[0]->GetBufferPointer();
+    dxilDesc.DXILLibrary.BytecodeLength = desc->pShaderProgram->mDx.pCSBlob->GetBufferSize();
+    dxilDesc.DXILLibrary.pShaderBytecode = desc->pShaderProgram->mDx.pCSBlob->GetBufferPointer();
     subobjects[subobjectCount++] = { D3D12_STATE_SUBOBJECT_TYPE_DXIL_LIBRARY, &dxilDesc };
 
     D3D12_WORK_GRAPH_DESC workgraphDesc = {};

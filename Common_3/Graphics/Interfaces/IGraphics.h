@@ -357,9 +357,20 @@ typedef enum ShaderStage
 } ShaderStage;
 MAKE_ENUM_FLAG(uint32_t, ShaderStage)
 
-// This include is placed here because it uses data types defined previously in this file
-// and forward enums are not allowed for some compilers (Xcode).
-#include "IShaderReflection.h"
+typedef enum TextureDimension
+{
+    TEXTURE_DIM_1D,
+    TEXTURE_DIM_2D,
+    TEXTURE_DIM_2DMS,
+    TEXTURE_DIM_3D,
+    TEXTURE_DIM_CUBE,
+    TEXTURE_DIM_1D_ARRAY,
+    TEXTURE_DIM_2D_ARRAY,
+    TEXTURE_DIM_2DMS_ARRAY,
+    TEXTURE_DIM_CUBE_ARRAY,
+    TEXTURE_DIM_COUNT,
+    TEXTURE_DIM_UNDEFINED,
+} TextureDimension;
 
 typedef enum PrimitiveTopology
 {
@@ -1849,15 +1860,29 @@ typedef struct Shader
 #if defined(DIRECT3D12)
     struct
     {
-        IDxcBlobEncoding** pShaderBlobs;
-        LPCWSTR*           pEntryNames;
+        IDxcBlobEncoding* pVSBlob;
+        IDxcBlobEncoding* pHSBlob;
+        IDxcBlobEncoding* pDSBlob;
+        IDxcBlobEncoding* pGSBlob;
+        IDxcBlobEncoding* pPSBlob;
+        IDxcBlobEncoding* pCSBlob;
     } mDx;
 #endif
 #if defined(VULKAN)
     struct
     {
-        VkShaderModule*       pShaderModules;
-        char**                pEntryNames;
+        union
+        {
+            struct
+            {
+                VkShaderModule pVS;
+                VkShaderModule pDS;
+                VkShaderModule pHS;
+                VkShaderModule pGS;
+                VkShaderModule pPS;
+            };
+            VkShaderModule pCS;
+        };
         VkSpecializationInfo* pSpecializationInfo;
     } mVk;
 #endif
@@ -1871,31 +1896,14 @@ typedef struct Shader
         uint32_t        mICB : 1;
     };
 #endif
-#if defined(DIRECT3D11)
-    struct
-    {
-        union
-        {
-            struct
-            {
-                ID3D11VertexShader*   pVertexShader;
-                ID3D11PixelShader*    pPixelShader;
-                ID3D11GeometryShader* pGeometryShader;
-                ID3D11DomainShader*   pDomainShader;
-                ID3D11HullShader*     pHullShader;
-            };
-            ID3D11ComputeShader* pComputeShader;
-        };
-        ID3DBlob* pInputSignature;
-    } mDx11;
-#endif
 #if defined(ORBIS)
     OrbisShader mStruct;
 #endif
 #if defined(PROSPERO)
     ProsperoShader mStruct;
 #endif
-    PipelineReflection* pReflection;
+
+    uint32_t mNumControlPoints;
 
 } Shader;
 
@@ -2592,15 +2600,12 @@ typedef struct GpuDesc
     /*************************************************************************************/
     // update availableGpuProperties, setDefaultGPUProperties in GraphicsConfig.cpp
     // if you made changes to this list
-    uint64_t mVRAM;
-    uint32_t mUniformBufferAlignment;
-    uint32_t mUploadBufferAlignment;
-    uint32_t mUploadBufferTextureAlignment;
-    uint32_t mUploadBufferTextureRowAlignment;
-    uint32_t mMaxVertexInputBindings;
-#if defined(DIRECT3D12)
-    uint32_t mMaxRootSignatureDWORDS;
-#endif
+    uint64_t            mVRAM;
+    uint32_t            mUniformBufferAlignment;
+    uint32_t            mUploadBufferAlignment;
+    uint32_t            mUploadBufferTextureAlignment;
+    uint32_t            mUploadBufferTextureRowAlignment;
+    uint32_t            mMaxVertexInputBindings;
     uint32_t            mWaveLaneCount;
     WaveOpsSupportFlags mWaveOpsSupportFlags;
     GPUVendorPreset     mGpuVendorPreset;
