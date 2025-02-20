@@ -36,5 +36,4 @@
         DECL_BUFFER(PerFrame, ByteBuffer, gFilteredIndexBuffer)
         DECL_TEXTURE(PerFrame, Tex2D(float4), gNormalRoughness)
         DECL_TEXTURE(PerFrame, Tex2D(float4), gNormalRoughnessHistory)
-        DECL_TEXTURE(PerFrame, Tex2D(float2), gMotionVectors)
 	END_SRT_SET(PerFrame)

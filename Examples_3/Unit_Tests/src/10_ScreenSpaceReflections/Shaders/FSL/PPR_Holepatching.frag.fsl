@@ -28,7 +28,6 @@
 STRUCT(PsOut)
 {
 	DATA(float4, VBData,       SV_Target0);
-	DATA(float2, MotionVector, SV_Target1);
 };
 
 

@@ -345,7 +345,6 @@ VisibilityBuffer* pVisibilityBuffer = NULL;
 RenderTarget* pRenderTargetVBPass = NULL;
 RenderTarget* pSceneBuffer = NULL;
 RenderTarget* pNormalRoughnessBuffers[gDataBufferCount] = { NULL };
-RenderTarget* pMotionVectorsBuffers[gDataBufferCount] = { NULL };
 RenderTarget* pReflectionBuffer = NULL;
 RenderTarget* pDepthBuffer = NULL;
 
@@ -1806,9 +1805,6 @@ public:
         CameraMatrix ViewProjMat = projMat * viewMat;
         CameraMatrix mvp = ViewProjMat * gSanMiguelModelMat;
 
-        viewMat.setTranslation(vec3(0));
-        gUniformDataSky.mProjectView = projMat.mCamera * viewMat;
-
         gMeshInfoUniformData[gFrameIndex].mPrevWorldViewProjMat = gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat;
         gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat = mvp.mCamera;
 
@@ -1885,6 +1881,9 @@ public:
         gUniformSSSRConstantsData.g_roughness_threshold = gSSSR_RougnessThreshold;
         gUniformSSSRConstantsData.g_skip_denoiser = gSSSR_SkipDenoiser;
 
+        viewMat.setTranslation(vec3(0));
+        gUniformDataSky.mProjectView = projMat.mCamera * viewMat;
+
         if (gReflectionType != gLastReflectionType)
         {
             if (gReflectionType == PP_REFLECTION)
@@ -1903,11 +1902,8 @@ public:
 
     void drawVisibilityBufferPass(Cmd* cmd)
     {
-        RenderTarget* pMotionVectorsBuffer = pMotionVectorsBuffers[gFrameIndex];
-
         RenderTargetBarrier barriers[] = {
             { pRenderTargetVBPass, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
-            { pMotionVectorsBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
             { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
         };
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(barriers), barriers);
@@ -1916,9 +1912,8 @@ public:
         cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "VB pass");
 
         BindRenderTargetsDesc bindRenderTargets = {};
-        bindRenderTargets.mRenderTargetCount = 2;
+        bindRenderTargets.mRenderTargetCount = 1;
         bindRenderTargets.mRenderTargets[0] = { pRenderTargetVBPass, LOAD_ACTION_CLEAR };
-        bindRenderTargets.mRenderTargets[1] = { pMotionVectorsBuffer, LOAD_ACTION_CLEAR };
         bindRenderTargets.mDepthStencil = { pDepthBuffer, LOAD_ACTION_CLEAR };
         cmdBindRenderTargets(cmd, &bindRenderTargets);
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight, 0.0f, 1.0f);
@@ -2102,7 +2097,6 @@ public:
             cmdResourceBarrier(cmd, barrierCount, barriers2, 0, NULL, 0, NULL);
         }
 
-        RenderTarget* pMotionVectorsBuffer = pMotionVectorsBuffers[gFrameIndex];
         RenderTarget* pNormalRoughnessBuffer = pNormalRoughnessBuffers[gFrameIndex];
 
         drawVisibilityBufferPass(cmd);
@@ -2132,9 +2126,8 @@ public:
 
             rtBarriers[0] = { pSceneBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
             rtBarriers[1] = { pNormalRoughnessBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
-            rtBarriers[2] = { pMotionVectorsBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
-            rtBarriers[3] = { pReflectionBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
-            cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 4, rtBarriers);
+            rtBarriers[2] = { pReflectionBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+            cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 3, rtBarriers);
 
             cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "ReflectionPass");
 
@@ -2222,12 +2215,11 @@ public:
             bufferBarriers[3] = { pSSSR_TileListBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
             rtBarriers[0] = { pReflectionBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
             rtBarriers[1] = { pNormalRoughnessBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
-            rtBarriers[2] = { pMotionVectorsBuffer, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
             textureBarriers[0] = { pSSSR_TemporalVariance, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
             textureBarriers[1] = { pSSSR_TemporalResults[gFrameIndex]->pTexture, RESOURCE_STATE_UNORDERED_ACCESS,
                                    RESOURCE_STATE_UNORDERED_ACCESS };
             textureBarriers[2] = { pSSSR_RayLength->pTexture, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
-            cmdResourceBarrier(cmd, 4, bufferBarriers, 3, textureBarriers, 3, rtBarriers);
+            cmdResourceBarrier(cmd, 4, bufferBarriers, 3, textureBarriers, 2, rtBarriers);
 
             cmdBindPipeline(cmd, pSSSR_ClassifyTilesPipeline);
             cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
@@ -2606,7 +2598,7 @@ public:
             updateDescriptorSet(pRenderer, i, pDescriptorSetTriangleFilteringPerBatch, 3, indirectDrawClearParams);
         }
 
-        DescriptorData perFrameSetParams[13] = {};
+        DescriptorData perFrameSetParams[12] = {};
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             uint8_t prevIndex = (i + gDataBufferCount - 1) % gDataBufferCount;
@@ -2634,9 +2626,7 @@ public:
             perFrameSetParams[10].ppBuffers = &pSSSR_ConstantsBuffer[i];
             perFrameSetParams[11].mIndex = SRT_RES_IDX(SrtData, PerFrame, gNormalRoughnessHistory);
             perFrameSetParams[11].ppTextures = &pNormalRoughnessBuffers[prevIndex]->pTexture;
-            perFrameSetParams[12].mIndex = SRT_RES_IDX(SrtData, PerFrame, gMotionVectors);
-            perFrameSetParams[12].ppTextures = &pMotionVectorsBuffers[i]->pTexture;
-            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 13, perFrameSetParams);
+            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 12, perFrameSetParams);
         }
         if (gSSSRSupported)
         {
@@ -2885,14 +2875,13 @@ public:
 
             TinyImageFormat formats[2] = {};
             formats[0] = pRenderTargetVBPass->mFormat;
-            formats[1] = pMotionVectorsBuffers[0]->mFormat;
 
             PipelineDesc desc = {};
             PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(SrtData, Persistent), SRT_LAYOUT_DESC(SrtData, PerFrame), NULL, NULL);
             desc.mType = PIPELINE_TYPE_GRAPHICS;
             GraphicsPipelineDesc& vbPassPipelineSettings = desc.mGraphicsDesc;
             vbPassPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-            vbPassPipelineSettings.mRenderTargetCount = TF_ARRAY_COUNT(formats);
+            vbPassPipelineSettings.mRenderTargetCount = 1;
             vbPassPipelineSettings.pDepthState = &depthStateTestAndWriteDesc;
             vbPassPipelineSettings.pColorFormats = formats;
             vbPassPipelineSettings.mSampleCount = pRenderTargetVBPass->mSampleCount;
@@ -2930,7 +2919,7 @@ public:
             desc.mGraphicsDesc = {};
             GraphicsPipelineDesc& vbShadePipelineSettings = desc.mGraphicsDesc;
             vbShadePipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-            vbShadePipelineSettings.mRenderTargetCount = TF_ARRAY_COUNT(formats);
+            vbShadePipelineSettings.mRenderTargetCount = 2;
             vbShadePipelineSettings.pDepthState = &depthStateDisabledDesc;
             vbShadePipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
             vbShadePipelineSettings.pShaderProgram = pShaderVBShade;
@@ -3165,7 +3154,6 @@ public:
         VERIFY(addVisibilityBuffer());
         VERIFY(addSceneBuffer());
         VERIFY(addNormalRoughnessBuffer());
-        VERIFY(addMotionVectorsBuffer());
         VERIFY(addReflectionBuffer());
         VERIFY(addDepthBuffer());
         VERIFY(addIntermeditateBuffer());
@@ -3184,7 +3172,6 @@ public:
         for (uint8_t i = 0; i < gDataBufferCount; ++i)
         {
             removeRenderTarget(pRenderer, pNormalRoughnessBuffers[i]);
-            removeRenderTarget(pRenderer, pMotionVectorsBuffers[i]);
             removeRenderTarget(pRenderer, pSSSR_TemporalResults[i]);
         }
 
@@ -3259,33 +3246,6 @@ public:
             addRenderTarget(pRenderer, &desc, &pNormalRoughnessBuffers[i]);
 
             if (pNormalRoughnessBuffers[i] == NULL)
-                return false;
-        }
-
-        return true;
-    }
-
-    bool addMotionVectorsBuffer()
-    {
-        RenderTargetDesc desc = {};
-        desc.mArraySize = 1;
-        desc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
-        desc.mDepth = 1;
-        desc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        desc.mFormat = TinyImageFormat_R16G16_SFLOAT;
-        desc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        desc.mHeight = gSceneRes.mHeight;
-        desc.mWidth = gSceneRes.mWidth;
-        desc.mSampleCount = SAMPLE_COUNT_1;
-        desc.mSampleQuality = 0;
-        desc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
-        desc.pName = "Motion Vectors Buffer";
-
-        for (uint8_t i = 0; i < gDataBufferCount; ++i)
-        {
-            addRenderTarget(pRenderer, &desc, &pMotionVectorsBuffers[i]);
-
-            if (pMotionVectorsBuffers[i] == NULL)
                 return false;
         }
 

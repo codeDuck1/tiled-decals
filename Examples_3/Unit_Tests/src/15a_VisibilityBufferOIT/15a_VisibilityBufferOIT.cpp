@@ -3911,8 +3911,11 @@ public:
         currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].invVP =
             CameraMatrix::inverse(currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].vp);
         currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].projection = cameraProj;
+        currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].prevMVP = currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].mvp;
         currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].mvp =
             currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].vp * cameraModel;
+        currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].invMVP =
+            CameraMatrix::inverse(currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].mvp);
         /************************************************************************/
         // Culling data
         /************************************************************************/
@@ -3984,7 +3987,9 @@ public:
                 const uint32_t meshDataIdx = gSceneMeshCount + gStaticMeshInstanceCount + i;
 
                 MeshData* meshData = &currentFrame->pMeshData[meshDataIdx];
+                meshData->prevModelMtx = meshData->modelMtx;
                 meshData->modelMtx = mat4::translation(am->mTranslation) * mat4::rotation(am->mRotation) * mat4::scale(am->mScale);
+                meshData->invModelMtx = inverse(meshData->modelMtx);
                 meshData->preSkinnedVertexOffset = preSkinnedVertexStartOffsetInUnifiedBuffer + am->mPreSkinnedVertexOffset;
             }
         }

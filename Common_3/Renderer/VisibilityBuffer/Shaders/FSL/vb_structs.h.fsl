@@ -104,6 +104,8 @@ STRUCT(Transform)
 	DATA(CameraMatrix, mvp, None);
 	DATA(CameraMatrix, projection, None);
 	DATA(CameraMatrix, invVP, None);
+	DATA(CameraMatrix, prevMVP, None);
+	DATA(CameraMatrix, invMVP, None);
 };
 
 STRUCT(VBConstants)

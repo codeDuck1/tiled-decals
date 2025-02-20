@@ -43,15 +43,17 @@
 
 STRUCT(MeshData)
 {
-    DATA(float4x4, modelMtx, None);
+  DATA(float4x4, modelMtx, None);
+	DATA(float4x4, invModelMtx, None);
+	DATA(float4x4, prevModelMtx, None);
 	DATA(uint, indexOffset, None);
 	DATA(uint, vertexOffset, None);
-    DATA(uint, indirectVertexOffset, None);
+  DATA(uint, indirectVertexOffset, None);
 	DATA(uint, materialID_flags, None); // combination of MESH_CONSTANT_FLAG_* and materialID
 	DATA(uint, preSkinnedVertexOffset, None);
-    DATA(uint, pad0, None);
-    DATA(uint, pad1, None);
-    DATA(uint, pad2, None);
+  DATA(uint, pad0, None);
+  DATA(uint, pad1, None);
+  DATA(uint, pad2, None);
 };
 
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/vb_shader_defs.h.fsl"
