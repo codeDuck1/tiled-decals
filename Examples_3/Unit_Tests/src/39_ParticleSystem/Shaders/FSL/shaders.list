@@ -11,49 +11,14 @@
 #end
 
 #frag particle.frag
-
-#if defined(ORBIS)
-#define MAX_TRANSPARENCY_LAYERS	20
-#else
-#define MAX_TRANSPARENCY_LAYERS	24
-#endif
-
-#include "particle.frag.fsl"
-#end
-
-
-#frag particle_hq.frag
-
-#if defined(ORBIS)
-#define MAX_TRANSPARENCY_LAYERS	20
-#elif defined(PROSPERO) || defined(WINDOWS)
-#define MAX_TRANSPARENCY_LAYERS 64
-#else
-#define MAX_TRANSPARENCY_LAYERS	24
-#endif
-
 #include "particle.frag.fsl"
 #end
 
 #comp particle_simulate.comp
-
-#if defined(ORBIS)
-#define MAX_TRANSPARENCY_LAYERS	20
-#else
-#define MAX_TRANSPARENCY_LAYERS	24
-#endif
 #include "particle_simulate.comp.fsl"
 #end
 
-
 #comp particle_simulate_hq.comp
-#if defined(ORBIS)
-#define MAX_TRANSPARENCY_LAYERS	20
-#elif defined(PROSPERO) || defined(WINDOWS)
-#define MAX_TRANSPARENCY_LAYERS 64
-#else
-#define MAX_TRANSPARENCY_LAYERS	24
-#endif
 #define DETERMINISTIC_SIMULATION
 #include "particle_simulate.comp.fsl"
 #end
@@ -164,30 +129,8 @@
 #end
 
 #frag fsq.frag
-
-#if defined(ORBIS)
-#define MAX_TRANSPARENCY_LAYERS	20
-#else
-#define MAX_TRANSPARENCY_LAYERS	24
-#endif
-
 #include "fsq.frag.fsl"
 #end
-
-
-#frag fsq_hq.frag
-
-#if defined(ORBIS)
-#define MAX_TRANSPARENCY_LAYERS	20
-#elif defined(PROSPERO) || defined(WINDOWS)
-#define MAX_TRANSPARENCY_LAYERS 64
-#else
-#define MAX_TRANSPARENCY_LAYERS	24
-#endif
-
-#include "fsq.frag.fsl"
-#end
-
 
 #frag downsample_depth.frag
 #include "downsample_depth.frag.fsl"
