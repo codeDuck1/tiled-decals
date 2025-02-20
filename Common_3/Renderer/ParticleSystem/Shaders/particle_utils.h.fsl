@@ -26,17 +26,18 @@
 #define PARTICLE_SIMULATE_H
 
 #include "../../../Graphics/ShaderUtilities.h.fsl"
+#include "shader_defs.h.fsl"
 #include "particle_shared.h.fsl"
 #include "particle_packing.h.fsl"
 
 bool IsParticleSetVisible(ParticleSet particleSet)
 {
-	if (particleSet.Allocated < 1)
+	if (!IsParticleSetAllocated(particleSet))
 		return false;
 
 	uint2 colorBufferSize = gParticleConstantBuffer.ScreenSize;
 
-	float4 setPosition = float4(particleSet.AttractorIndex != -1 ? gParticleConstantBuffer.SeekPosition.xyz : particleSet.Position.xyz, 1.0);
+	float4 setPosition = float4(particleSet.PositionAndInitialAge.xyz, 1.0);
 	float4 clipSpacePos = mul(gParticleConstantBuffer.ViewProjTransform, setPosition);
 	float3 ndcPos = clipSpacePos.xyz / clipSpacePos.w;
 

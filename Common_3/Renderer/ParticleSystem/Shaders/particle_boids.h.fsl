@@ -25,39 +25,22 @@
 
 float3 Seek(float3 currPos, float3 currVel, float3 target, float maxSpeed)
 {
-	return normalize(target - currPos) * maxSpeed - currVel;
-}
-
-float3 Avoid(float3 currPos, float3 currVel, float3 otherPos, float maxForce, float avoidStrength)
-{
-	float3 dir = normalize(currVel);
-	float3 otherToCurr = otherPos - currPos;
-	
-	float targetDist = length(otherToCurr);
-	float proj = dot(otherToCurr, dir);
-
-	float3 target = currPos + dir * proj;
-	float3 forceDir = normalize(target - otherPos);
-
-	targetDist /= avoidStrength;
-	return forceDir * maxForce * (1.0/(targetDist*targetDist));
+	return (target - currPos) * maxSpeed - currVel;
 }
 
 float3 Separation(float3 currPos, float3 otherPos, float maxForce)
 {
-	float3 otherToCurr = currPos - otherPos;
-	float len = length(otherToCurr);
-	
-	otherToCurr = normalize(otherToCurr);
-	return (maxForce * otherToCurr) / (len + len*len);
+	float len = length(currPos - otherPos);
+	return ((currPos - otherPos) * maxForce) / (len + len * len);
 }
 
-float3 Cohesion(float3 currPos, float3 avgPos, float maxForce)
+float3 Cohesion(float3 currPos, float3 avgPos, float intensity)
 {
-	return maxForce * normalize(avgPos - currPos);
+	float len = length(avgPos - currPos);
+	return (intensity * (avgPos - currPos));
 }
 
-float3 Alignment(float3 currVel, float3 avgVel, float maxForce)
+float3 Alignment(float3 currVel, float3 avgVel, float intensity)
 {
-	return maxForce * normalize(avgVel - currVel);
+	return intensity * normalize(avgVel - currVel);
 }

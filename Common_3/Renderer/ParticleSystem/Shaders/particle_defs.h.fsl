@@ -36,12 +36,11 @@
 #define PARTICLES_BATCH_X			32
 #define PARTICLES_BATCH_Y			1
 #define MAX_PARTICLE_SET_COUNT		128
-#define MAX_PARTICLE_TEXTURES_COUNT	5
+#define MAX_PARTICLE_TEXTURES_COUNT	16
 
-// Pixels with a transparency lower than this value are discarded
-#define TRANSPARENCY_CONTRIBUTION_THRESHOLD	0.0
 // Threshold used to check whether or not a particle collided with the depth buffer
 #define PARTICLE_COLLISION_THRESHOLD		0.5
+#define MAX_PARTICLE_ATTRACTORS_COUNT		4
 
 // The particle buffer is divided in 3 sections, one for each light mode
 #define PARTICLE_BUFFER_SECTION_COUNT	3
@@ -60,9 +59,9 @@
 // Max particle set size, used to clamp position values between 0 and 1
 #define PARTICLE_PACKING_SCALE		64.0
 // Max distance between particles to be considered neighbors
-#define PARTICLE_NEIGHBOR_THRESHOLD	0.25
+#define PARTICLE_NEIGHBOR_THRESHOLD	0.5
 // Modifier to make color over speed more noticeable
-#define PARTICLE_COLOR_OVER_SPEED_STRENGTH	1
+#define PARTICLE_COLOR_OVER_SPEED_STRENGTH	1.2
 
 #define QUAD_VERTEX_COUNT	4
 
@@ -138,16 +137,15 @@ STRUCT(ParticleSet)
 	// Ending color of all particles in the set. float4 packed into a uint: X, Y, Z = color. W = time to begin linear fade out
 	DATA(uint,	EndColor, None);
 
-	DATA(uint, AttractorIndex, None);
-	DATA(uint, Allocated, None);
-	// First 16 bits: primray texture index, last 16 bits: secondary texture index (used for animation on contact)
-	DATA(uint, TextureIndices, None);
 	// Includes type of particle, which establishes its behaviour (flocking, rain...) and light settings, which
 	// describe whether particles should cast shadows or emit lights
 	DATA(uint, ParticleSetBitfield, None);
+	DATA(uint, AllocatedAndAttractorIndex, None);
+	// float4 packed into a uint2. X,Y,Z: start velocity. W: random velocity or not
+    DATA(uint2, StartVelocity, None);
 
-	// Position of the particle set
-	DATA(float4, Position, None);
+	// X, Y, Z: Position of the particle set, W: InitialAge
+	DATA(float4, PositionAndInitialAge, None);
 	
 	// Light radius and intensity of noise on trajectory (float2 packed in a uint)
 	DATA(uint, LightRadiusAndVelocityNoise, None);
@@ -157,33 +155,32 @@ STRUCT(ParticleSet)
 	DATA(uint, MinAndMaxAlpha, None);
 	DATA(float, VelocityStretch, None);
 
-	// Lifetime of the particle
-	DATA(float, InitialAge, None);
 	// Maximum size or speed, determined randomly when instantiating a particle
 	DATA(uint, MaxSizeAndSpeed, None);
 	// Start size and time to reach the final size
 	DATA(uint, StartSizeAndTime, None);
 	// End size and time when the transition to it starts
 	DATA(uint, EndSizeAndTime, None);
+	DATA(uint, Pad0, None);
 
 	// Forces for the flocking algorithm
-	DATA(uint, BoidsAvoidSeekStrength, None);
-	DATA(uint, BoidsSeparationFleeStrength, None);
+	DATA(uint, BoidsSeparationSeekStrength, None);
 	DATA(uint, BoidsCohesionAlignmentStrength, None);
 	DATA(uint, SteeringStrengthMinSpeed, None);
+	DATA(uint, Pad1, None);
 
 	// float4 packed into a uint2. X,Y,Z: acceleration, W: animation speed
 	DATA(uint2, Acceleration, None);
-	// Amount of particles to be spawned per second
-	DATA(float, ParticlesPerSecond, None);
+	// First 16 bits: primray texture index, last 16 bits: secondary texture index (used for animation on contact)
+	DATA(uint, TextureIndices, None);
 	// First 16 bits: amount of horizontal tiles, last 16 bits: amount of vertical tiles
 	DATA(uint, AnimationTiling, None);
 
 	// float4 packed into a uint2. X,Y,Z: visibility volume of the particle set, W: unused
 	DATA(uint2, VisibilityVolume, None);
 	DATA(uint, StartIdx, None);
-    DATA(uint, Pad3, None);
-	
+	// Amount of particles to be spawned per second
+	DATA(float, ParticlesPerSecond, None);
 };
 
 STRUCT(PackedParticleTransparencyNode)
@@ -207,8 +204,8 @@ STRUCT(ParticleConstantBufferData)
 	DATA(float4x4, ViewProjTransform, None);
 	DATA(float4, CameraPosition, None);
 
-	// Point to follow when flocking
-	DATA(float4, SeekPosition, None);
+	// Points to follow when flocking
+	DATA(float4, SeekPositions[MAX_PARTICLE_ATTRACTORS_COUNT], None);
 
 	// Seed used to generate random values
 	DATA(uint, Seed, None);

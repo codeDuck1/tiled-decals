@@ -51,7 +51,7 @@
 #define UnpackParticleAgeOverMaxAge(particleData)										(1.0 - unpack2Floats(particleData.VelocityAndAge.y).y)
 #define UnpackParticleSpeedOverMaxSpeed(particleData, particleSet, minSpeed, maxSpeed)	((length(float3(unpack2Floats(particleData.VelocityAndAge.x), unpack2Floats(particleData.VelocityAndAge.y).x)) * maxSpeed - \
 																							minSpeed) * (maxSpeed - minSpeed))
-#define UnpackParticlePosition(particleSet, particleData)								(unpackFloat3FixedPoint(particleData.Position) * PARTICLE_PACKING_SCALE + particleSet.Position.xyz);
+#define UnpackParticlePosition(particleSet, particleData)								(unpackFloat3FixedPoint(particleData.Position) * PARTICLE_PACKING_SCALE + particleSet.PositionAndInitialAge.xyz);
 
 /*****************************************/
 // Color
@@ -78,12 +78,14 @@
 // Lights
 #define UnpackLightModulationFactor(particleSet, time, particleIdx)		clamp(cos(unpack2Floats(particleSet.LightPulseSpeedAndOffset).x * float(time + particleIdx)) + unpack2Floats(particleSet.LightPulseSpeedAndOffset).y, 0.0, 1.0)
 
-#define UnpackMaxParticles(particleSet)									ceil(particleSet.ParticlesPerSecond * particleSet.InitialAge)
+#define UnpackMaxParticles(particleSet)									ceil(particleSet.ParticlesPerSecond * particleSet.PositionAndInitialAge.w)
 
 #define UnpackPrimaryTextureIndex(particleSet)							(particleSet.TextureIndices >> 16)
 #define UnpackSecondaryTextureIndex(particleSet)						(particleSet.TextureIndices & 0xFFFFU)
-
-
+#define IsParticleSetAllocated(particleSet)								((particleSet.AllocatedAndAttractorIndex >> 16) == 1)
+#define UnpackAttractorIndex(particleSet)								(particleSet.AllocatedAndAttractorIndex & 0xFFFF)
+#define UnpackAcceleration(particleSet)									float4(unpack2Floats(particleSet.Acceleration.x), unpack2Floats(particleSet.Acceleration.y))
+#define UnpackStartVelocity(particleSet)								float4(unpack2Floats(particleSet.StartVelocity.x), unpack2Floats(particleSet.StartVelocity.y))
 
 uint FirstBits(uint v, uint nBits)
 {
@@ -145,24 +147,25 @@ void UnpackParticle(ParticleSet particleSet, ParticleData particleData, out(floa
 {
 	position = unpackFloat3FixedPoint(particleData.Position);
 	position.xyz *= PARTICLE_PACKING_SCALE;
-	position.xyz += particleSet.Position.xyz;
+	position.xyz += particleSet.PositionAndInitialAge.xyz;
 
 	velocityAndAge.xy = unpack2Floats(particleData.VelocityAndAge.x);
 	velocityAndAge.zw = unpack2Floats(particleData.VelocityAndAge.y);
 	velocityAndAge.xyz *= unpack2Floats(particleSet.MaxSizeAndSpeed).y + 0.01;
-	velocityAndAge.w *= particleSet.InitialAge;
+	velocityAndAge.w *= particleSet.PositionAndInitialAge.w;
 }
 
 ParticleData PackParticle(ParticleSet particleSet, float3 position, float4 velocityAndAge)
 {
 	ParticleData ret;
-	position.xyz -= particleSet.Position.xyz;
+	position.xyz -= particleSet.PositionAndInitialAge.xyz;
 	position.xyz /= PARTICLE_PACKING_SCALE;
 
 	velocityAndAge.xyz /= (unpack2Floats(particleSet.MaxSizeAndSpeed).y + 0.01);
 
 	ret.Position = packFloat3FixedPoint(position);
-	ret.VelocityAndAge = uint2(pack2Floats(velocityAndAge.x, velocityAndAge.y), pack2Floats(velocityAndAge.z, velocityAndAge.w / particleSet.InitialAge));
+	ret.VelocityAndAge = uint2(pack2Floats(velocityAndAge.x, velocityAndAge.y), 
+		pack2Floats(velocityAndAge.z, velocityAndAge.w / particleSet.PositionAndInitialAge.w));
 
 	return ret;
 }
