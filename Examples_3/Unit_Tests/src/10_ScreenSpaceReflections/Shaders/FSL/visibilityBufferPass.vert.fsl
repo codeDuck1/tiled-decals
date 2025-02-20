@@ -35,8 +35,6 @@ PsInOpaque VS_MAIN( SV_VertexID(uint) vertexID )
 
 	float4 vertexPos = LoadVertex(vertexID);
 	Out.position = mul(gObjectUniformBlockPerFrame.worldViewProjMat, vertexPos);
-	Out.currPosition = Out.position;
-	Out.prevPosition = mul(gObjectUniformBlockPerFrame.prevWorldViewProjMat, vertexPos);
 
 	RETURN(Out);
 }

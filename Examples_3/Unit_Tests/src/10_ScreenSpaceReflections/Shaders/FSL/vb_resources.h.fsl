@@ -37,17 +37,13 @@ STRUCT(objectUniformBlockData)
 STRUCT(PsInOpaque)
 {
 	DATA(float4, position,     SV_Position);
-	DATA(float4, currPosition, TEXCOORD0);
-	DATA(float4, prevPosition, TEXCOORD1);
 };
 
 STRUCT(PsInAlphaTested)
 {
 	DATA(float4, position,     SV_Position);
-	DATA(float4, currPosition, TEXCOORD0);
-	DATA(float4, prevPosition, TEXCOORD1);
-	DATA(float2, texCoord,     TEXCOORD2);
-	DATA(FLAT(uint), materialID, TEXCOORD3);
+	DATA(float2, texCoord,     TEXCOORD0);
+	DATA(FLAT(uint), materialID, TEXCOORD1);
 };
 
 STRUCT(cbExtendCameraData)
