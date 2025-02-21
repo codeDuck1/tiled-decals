@@ -3320,8 +3320,9 @@ class AndroidTester:
 			print(f'Starting appium')
 			driver = webdriver.Remote(self.APPIUM_SERVER_URL, capabilities)
 
-			print(f'Starting screen recording')
-			driver.start_recording_screen()
+			if not quest:
+				print(f'Starting screen recording')
+				driver.start_recording_screen()
 
 			print(f'Waiting for {self.PACKAGE_NAME} to launch...')
 			MAX_WAIT_TIME = 60
@@ -3371,13 +3372,14 @@ class AndroidTester:
 					print(f'\n/sdcard/ exception:\n{e}\n')
 				finally:
 					print('Stopping data captures...')
-					recordResult64 = driver.stop_recording_screen()
+
+					if not quest:
+						recordResult64 = driver.stop_recording_screen()
+						print('Saving recording...')
+						with open(f'{self.UNIT_TEST_NAME}.mp4','wb+') as f:
+							f.write(base64.b64decode(recordResult64))
+
 					logcatOutput += driver.get_log('logcat')
-
-					print('Saving recording...')
-					with open(f'{self.UNIT_TEST_NAME}.mp4','wb+') as f:
-						f.write(base64.b64decode(recordResult64))
-
 					print('Saving logcat...')
 					logcatFileName = f'{self.UNIT_TEST_NAME}.logcat'
 					logcatFileValid = False
