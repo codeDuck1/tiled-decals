@@ -149,8 +149,8 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 			bool frustumCull = (max_p.x < 2) || (max_p.y < 1) || (min_p.x > windowSize.x - 1) || (min_p.y > windowSize.y - 1) || (verticesSS[0].z <= 0.0f);
 			float3 edge10 = verticesSS[1] - verticesSS[0];
 			float3 edge20 = verticesSS[2] - verticesSS[0];
-			min_p = clamp(min_p, float2(0.0f, 0.0f), float2(windowSize) - f2(2.0f));
-			max_p = clamp(max_p, float2(0.0f, 0.0f), float2(windowSize) - f2(2.0f));
+			min_p = clamp(min_p, float2(0.0f, 0.0f), float2(windowSize) - f2(1.0f));
+			max_p = clamp(max_p, float2(0.0f, 0.0f), float2(windowSize) - f2(1.0f));
 			float2 sizef = max_p - min_p;
 			float triBBArea = sizef.x * sizef.y;
 
@@ -170,10 +170,12 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 						continue;
 
 #if defined(SMALL_SCALE_FILTER_RASTER)
-					float determinant = edge20.x * edge10.y - edge20.y * edge10.x;
-					float4 texCoordDxy = float4(-edge20.y, edge10.y, edge20.x, -edge10.x) / determinant;
+					float  determinant = edge20.x * edge10.y - edge20.y * edge10.x;
+					float2 viewportBaryDx = float2(-edge20.y, edge10.y) / determinant;
+					float2 viewportBaryDy = float2(edge20.x, -edge10.x) / determinant;
+
 					float2 t = min_p - verticesSS[0].xy;
-					float4 texCoord = float4(texCoordDxy.xy * t.x, texCoordDxy.zw * t.y);
+					float2 viewportBaryBase = viewportBaryDx * t.x + viewportBaryDy * t.y;
 
 					float2 uvs[3];
 					if (geomSet == 1)
@@ -188,14 +190,13 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 					for (float iy = 0; iy <= sizef.y; iy += 1.0f)
 					{
 						float y = min_p.y + iy;
-						float2 texcoord = texCoord.xy + texCoord.zw;
 						for (float ix = 0; ix <= sizef.x; ix += 1.0f)
 						{
-							float x = min_p.x + ix;
-							if (texcoord.x >= 0.0f && texcoord.y >= 0.0f && texcoord.x + texcoord.y <= 1.0f)
+							float  x = min_p.x + ix;
+							float2 viewportBary = viewportBaryBase + viewportBaryDx * ix + viewportBaryDy * iy;
+							if (viewportBary.x >= 0.0f && viewportBary.y >= 0.0f && viewportBary.x + viewportBary.y <= 1.0f)
 							{
-
-								float2 texCoord = uv10 * texcoord.x + uv20 * texcoord.y + uvs[0];
+								float2 uv = uv10 * viewportBary.x + uv20 * viewportBary.y + uvs[0];
 								bool   visible = true;
 								if (visible && geomSet == 1) // needs alpha testing
 								{
@@ -204,7 +205,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 									float  lod = log2(d) * 4;// *0.5f;
 
 									BeginNonUniformResourceIndex(matID, MAX_TEXTURE_UNITS);
-									diffuseColor = SampleLvlTex2D(gdiffuseMaps[matID], gSamplerTrilinearWrap, texCoord, lod);
+									diffuseColor = SampleLvlTex2D(gdiffuseMaps[matID], gSamplerTrilinearWrap, uv, lod);
 									EndNonUniformResourceIndex();
 									if (diffuseColor.a <= 0.5f)
 										visible = false;
@@ -212,15 +213,12 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 								if (visible)
 								{
 									uint index = VisibilityBufferOffset(i, windowSize.x, x, y);
-									float depth = edge10.z * texcoord.x + edge20.z * texcoord.y + verticesSS[0].z;
+									float depth = edge10.z * viewportBary.x + edge20.z * viewportBary.y + verticesSS[0].z;
 									uint64_t packedDepthVBId = packDepthVBId(depth, triangleData);
 									AtomicMaxU64(gVisibilityBufferRW[index], packedDepthVBId);
 								}
-
 							}
-							texcoord += texCoordDxy.xy;
 						}
-						texCoord.zw += texCoordDxy.zw;
 					}
 #endif
 					continue;

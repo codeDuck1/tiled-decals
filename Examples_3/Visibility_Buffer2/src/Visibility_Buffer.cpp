@@ -210,6 +210,9 @@ typedef struct AppSettings
     float nearPlane = 10.0f;
     float farPlane = 3000.0f;
 
+    float lightNearPlane = -0.1f;
+    float lightFarPlane = 1500.0f;
+
     // adjust directional sunlight angle
     float2 mSunControl = { -2.1f, 0.164f };
 
@@ -1097,7 +1100,7 @@ public:
             checkbox.pData = &gAppSettings.mAsyncCompute;
             luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Async Compute", &checkbox, WIDGET_TYPE_CHECKBOX));
 
-#if defined(ENABLE_GRAPHICS_DEBUG)
+#if defined(FORGE_DEBUG)
             checkbox.pData = &gAppSettings.mVisualizeGeometry;
             luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Visualize Geometry", &checkbox, WIDGET_TYPE_CHECKBOX));
 
@@ -2717,10 +2720,9 @@ public:
         lightSourcePos += -800.0f * normalize(lightDir.getXYZ());
         mat4 translation = mat4::translation(-lightSourcePos);
 
-        mat4 lightModel = mat4::scale(vec3(SCENE_SCALE));
-        mat4 lightView = rotation * translation;
-        mat4 lightProj = mat4::orthographicLH(-600, 600, -950, 350, 1300, -300);
-
+        mat4   lightModel = mat4::scale(vec3(SCENE_SCALE));
+        mat4   lightView = rotation * translation;
+        mat4   lightProj = mat4::orthographicLH_ReverseZ(-600, 600, -950, 350, gAppSettings.lightNearPlane, gAppSettings.lightFarPlane);
         float2 twoOverRes = { 2.0f / float(width), 2.0f / float(height) };
 
         /************************************************************************/
@@ -2735,14 +2737,17 @@ public:
         // Matrix data
         /************************************************************************/
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp = lightProj * lightView;
+        currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].view = lightView;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].invVP =
             inverse(currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp);
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].projection = lightProj;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].mvp =
             currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp * lightModel;
-        currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].cameraPlane = { 500, -1100 };
+        currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].cameraPlane = { gAppSettings.lightNearPlane,
+                                                                                    gAppSettings.lightFarPlane };
 
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp = cameraProj * cameraView;
+        currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].view = cameraView;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].invVP =
             inverse(currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp);
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].projection = cameraProj;
@@ -2939,7 +2944,7 @@ public:
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdBindDescriptorSet(cmd, frameIdx * 3 + 1, pDescriptorSetRenderTargetPerBatch);
-        const uint32_t binRasterThreadsZCount = gAppSettings.mLargeBinRasterGroups ? 64 / 2 : 64;
+        const uint32_t binRasterThreadsZCount = 64;
         cmdDispatch(cmd, (pushConstantData.width + BIN_SIZE - 1) / BIN_SIZE, (pushConstantData.height + BIN_SIZE - 1) / BIN_SIZE,
                     binRasterThreadsZCount);
     }

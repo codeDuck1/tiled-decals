@@ -264,8 +264,8 @@ void CS_MAIN(SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId)
     {
         uint2 pt = threadOrigin + uint2(pi / 4, pi % 4);
         uint2 c = binCoord + pt;
-        uint index = VisibilityBufferOffset(view, viewportSize.x, c.x, c.y);
-        AtomicMaxU64(gVisibilityBuffer[index], sharedSubBin[pt.y][pt.x]);
+        uint index = VisibilityBufferOffset(gRenderTargetInfo.view, viewportSize.x, c.x, c.y);
+        AtomicMaxU64(gVisibilityBufferRW[index], sharedSubBin[pt.y][pt.x]);
     }
 #endif
 
