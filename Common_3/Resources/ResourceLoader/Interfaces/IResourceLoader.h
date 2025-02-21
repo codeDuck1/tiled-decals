@@ -468,7 +468,7 @@ typedef struct PipelineCacheSaveDesc
     const char* pFileName;
 } PipelineCacheSaveDesc;
 
-typedef struct RootSignatureInitDesc
+typedef struct RootSignatureDesc
 {
     const char* pGraphicsFileName;
     const char* pComputeFileName;
@@ -622,7 +622,7 @@ FORGE_RENDERER_API void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDe
 FORGE_RENDERER_API void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, PipelineCache** ppPipelineCache);
 FORGE_RENDERER_API void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, PipelineCacheSaveDesc* pDesc);
 
-FORGE_RENDERER_API void initRootSignature(Renderer* pRenderer, const RootSignatureInitDesc* pDesc);
+FORGE_RENDERER_API void initRootSignature(Renderer* pRenderer, const RootSignatureDesc* pDesc);
 FORGE_RENDERER_API void exitRootSignature(Renderer* pRenderer);
 
 /// Determines whether we are using Uniform Memory Architecture or not.

@@ -70,11 +70,6 @@ enum
 #endif
 
 #ifdef DIRECT3D12
-#ifndef D3D12MAAllocator
-// Forward declare opaque memory allocator structs
-typedef struct D3D12MAAllocator  D3D12MAAllocator;
-typedef struct D3D12MAAllocation D3D12MAAllocation;
-#endif
 typedef int32_t DxDescriptorID;
 #endif
 
@@ -83,9 +78,6 @@ typedef int32_t DxDescriptorID;
 #endif
 #if defined(PROSPERO)
 #include "../../../Prospero/Common_3/Graphics/Agc/AgcStructs.h"
-#endif
-#if defined(Xbox)
-#include "../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
 #endif
 
 typedef enum RendererApi
@@ -855,7 +847,8 @@ typedef struct ResourceHeapDesc
     const char* pName;
 } ResourceHeapDesc;
 
-typedef struct DEFINE_ALIGNED(ResourceHeap, 64)
+#define ALIGN_ResourceHeap 64
+typedef struct DEFINE_ALIGNED(ResourceHeap, ALIGN_ResourceHeap)
 {
 #if defined(DIRECT3D12)
     struct
@@ -952,7 +945,8 @@ typedef struct BufferDesc
     uint32_t             mSharedNodeIndexCount;
 } BufferDesc;
 
-typedef struct DEFINE_ALIGNED(Buffer, 64)
+#define ALIGN_Buffer 64
+typedef struct DEFINE_ALIGNED(Buffer, ALIGN_Buffer)
 {
     /// CPU address of the mapped buffer (applicable to buffers created in CPU accessible heaps (CPU, CPU_TO_GPU, GPU_TO_CPU)
     void* pCpuMappedAddress;
@@ -974,9 +968,9 @@ typedef struct DEFINE_ALIGNED(Buffer, 64)
         ID3D12Resource* pResource;
         union
         {
-            ID3D12Heap*        pMarkerBufferHeap;
+            ID3D12Heap*                pMarkerBufferHeap;
             /// Contains resource allocation info such as parent heap, offset in heap
-            D3D12MAAllocation* pAllocation;
+            struct D3D12MAAllocation_* pAllocation;
         };
     } mDx;
 #endif
@@ -1061,19 +1055,20 @@ typedef struct TextureDesc
     uint32_t             mNodeIndex;
 } TextureDesc;
 
-typedef struct DEFINE_ALIGNED(Texture, 64)
+#define ALIGN_Texture 64
+typedef struct DEFINE_ALIGNED(Texture, ALIGN_Texture)
 {
 #if defined(DIRECT3D12)
     struct
     {
         /// Descriptor handle of the SRV in a CPU visible descriptor heap (applicable to TEXTURE_USAGE_SAMPLED_IMAGE)
-        DxDescriptorID     mDescriptors;
+        DxDescriptorID             mDescriptors;
         /// Native handle of the underlying resource
-        ID3D12Resource*    pResource;
+        ID3D12Resource*            pResource;
         /// Contains resource allocation info such as parent heap, offset in heap
-        D3D12MAAllocation* pAllocation;
-        uint32_t           mHandleCount : 24;
-        uint32_t           mUavStartIndex;
+        struct D3D12MAAllocation_* pAllocation;
+        uint32_t                   mHandleCount : 24;
+        uint32_t                   mUavStartIndex;
     } mDx;
 #endif
 #if defined(VULKAN)
@@ -1176,7 +1171,8 @@ typedef struct RenderTargetDesc
     uint32_t             mNodeIndex;
 } RenderTargetDesc;
 
-typedef struct DEFINE_ALIGNED(RenderTarget, 64)
+#define ALIGN_RenderTarget 64
+typedef struct DEFINE_ALIGNED(RenderTarget, ALIGN_RenderTarget)
 {
     Texture* pTexture;
 #if defined(DIRECT3D12)
@@ -1260,7 +1256,8 @@ typedef struct SamplerDesc
 #endif
 } SamplerDesc;
 
-typedef struct DEFINE_ALIGNED(Sampler, 16)
+#define ALIGN_Sampler 16
+typedef struct DEFINE_ALIGNED(Sampler, ALIGN_Sampler)
 {
 #if defined(DIRECT3D12)
     struct
@@ -1355,7 +1352,8 @@ typedef struct DescriptorData
     };
 } DescriptorData;
 
-typedef struct DEFINE_ALIGNED(DescriptorSet, 64)
+#define ALIGN_DescriptorSet 64
+typedef struct DEFINE_ALIGNED(DescriptorSet, ALIGN_DescriptorSet)
 {
 #if defined(DIRECT3D12)
     struct
@@ -1475,7 +1473,8 @@ typedef struct MarkerDesc
 #define ESRAM_RESET_ALLOCS(...)
 #endif
 
-typedef struct DEFINE_ALIGNED(Cmd, 64)
+#define ALIGN_Cmd 64
+typedef struct DEFINE_ALIGNED(Cmd, ALIGN_Cmd)
 {
 #if defined(DIRECT3D12)
     struct
@@ -1775,12 +1774,13 @@ typedef struct Shader
 #if defined(DIRECT3D12)
     struct
     {
-        IDxcBlobEncoding* pVSBlob;
-        IDxcBlobEncoding* pHSBlob;
-        IDxcBlobEncoding* pDSBlob;
-        IDxcBlobEncoding* pGSBlob;
-        IDxcBlobEncoding* pPSBlob;
-        IDxcBlobEncoding* pCSBlob;
+        LPCWSTR*                 pEntryNames;
+        struct IDxcBlobEncoding* pVSBlob;
+        struct IDxcBlobEncoding* pHSBlob;
+        struct IDxcBlobEncoding* pDSBlob;
+        struct IDxcBlobEncoding* pGSBlob;
+        struct IDxcBlobEncoding* pPSBlob;
+        struct IDxcBlobEncoding* pCSBlob;
     } mDx;
 #endif
 #if defined(VULKAN)
@@ -1929,7 +1929,7 @@ struct MetalDescriptorSet
 };
 #endif
 
-struct Descriptor
+typedef struct Descriptor
 {
     IF_VALIDATE_DESCRIPTOR(const char* pName);
     IF_VALIDATE_DESCRIPTOR(uint32_t mSetIndex);
@@ -1939,7 +1939,7 @@ struct Descriptor
 #if defined(METAL)
     uint32_t mUseArgumentBuffer;
 #endif
-};
+} Descriptor;
 
 typedef struct DescriptorSetDesc
 {
@@ -2025,7 +2025,8 @@ typedef struct PipelineDesc
 #endif
 } PipelineDesc;
 
-typedef struct DEFINE_ALIGNED(Pipeline, 64)
+#define ALIGN_Pipeline 64
+typedef struct DEFINE_ALIGNED(Pipeline, ALIGN_Pipeline)
 {
 #if defined(DIRECT3D12)
     struct
@@ -2571,19 +2572,20 @@ typedef struct GpuDesc
     uint32_t mGPUTarget;
 } GpuDesc;
 
-typedef struct DEFINE_ALIGNED(Renderer, 64)
+#define ALIGN_Renderer 64
+typedef struct DEFINE_ALIGNED(Renderer, ALIGN_Renderer)
 {
 #if defined(DIRECT3D12)
     struct
     {
         // API specific descriptor heap and memory allocator
-        struct DescriptorHeap** pCPUDescriptorHeaps;
-        struct DescriptorHeap** pCbvSrvUavHeaps;
-        struct DescriptorHeap** pSamplerHeaps;
-        D3D12MAAllocator*       pResourceAllocator;
+        struct DescriptorHeap**   pCPUDescriptorHeaps;
+        struct DescriptorHeap**   pCbvSrvUavHeaps;
+        struct DescriptorHeap**   pSamplerHeaps;
+        struct D3D12MAAllocator_* pResourceAllocator;
         // Filled by user - See initGraphicsRootSignature, initComputeRootSignature
-        ID3D12RootSignature*    pGraphicsRootSignature;
-        ID3D12RootSignature*    pComputeRootSignature;
+        ID3D12RootSignature*      pGraphicsRootSignature;
+        ID3D12RootSignature*      pComputeRootSignature;
 #if defined(XBOX)
         ID3D12Device* pDevice;
         EsramManager* pESRAMManager;
@@ -2788,6 +2790,9 @@ typedef struct BindRenderTargetsDesc
 // clang-format off
 
 // API functions
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 // Multiple renderer API (optional)
 FORGE_RENDERER_API void FORGE_CALLCONV initRendererContext(const char* appName, const RendererContextDesc* pSettings, RendererContext** ppContext);
@@ -2931,3 +2936,6 @@ void setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char* pName
 /************************************************************************/
 /************************************************************************/
 // clang-format on
+#ifdef __cplusplus
+}
+#endif
