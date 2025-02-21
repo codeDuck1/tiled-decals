@@ -127,10 +127,12 @@ enum
     {                                                                          \
         continue;                                                              \
     }
-#define IF_VALIDATE_DESCRIPTOR(...) __VA_ARGS__
+#define IF_VALIDATE_DESCRIPTOR(...)            __VA_ARGS__
+#define IF_VALIDATE_DESCRIPTOR_MEMBER(T, Name) T Name;
 #else
 #define VALIDATE_DESCRIPTOR(descriptor, ...)
 #define IF_VALIDATE_DESCRIPTOR(...)
+#define IF_VALIDATE_DESCRIPTOR_MEMBER(T, Name)
 #endif
 
 #ifdef FORGE_PROFILE

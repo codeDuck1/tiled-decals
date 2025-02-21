@@ -1931,8 +1931,8 @@ struct MetalDescriptorSet
 
 typedef struct Descriptor
 {
-    IF_VALIDATE_DESCRIPTOR(const char* pName);
-    IF_VALIDATE_DESCRIPTOR(uint32_t mSetIndex);
+    IF_VALIDATE_DESCRIPTOR_MEMBER(const char*, pName)
+    IF_VALIDATE_DESCRIPTOR_MEMBER(uint32_t, mSetIndex)
     DescriptorType mType;
     uint32_t       mCount;
     uint32_t       mOffset;
