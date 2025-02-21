@@ -24,10 +24,13 @@
     <ClCompile Include="..\..\..\..\Common_3\Graphics\GraphicsConfig.cpp">
       <Filter>Source\Shared</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.cpp">
+    <ClCompile Include="..\..\..\..\Common_3\Graphics\Vulkan\Vulkan.c">
       <Filter>Source\Shared</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.cpp">
+    <ClCompile Include="..\..\..\..\Common_3\Graphics\Vulkan\Vulkan_cxx.cpp">
+      <Filter>Source\Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\Common_3\Graphics\Vulkan\VulkanRaytracing.c">
       <Filter>Source\Shared</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp">

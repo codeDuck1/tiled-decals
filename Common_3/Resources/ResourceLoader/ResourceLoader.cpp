@@ -92,17 +92,20 @@ enum
     MAPPED_RANGE_FLAG_TEMP_BUFFER = (1 << 1),
 };
 
-void getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
-void getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
-void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
-void removeBuffer(Renderer* pRenderer, Buffer* pBuffer);
-void mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange);
-void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer);
-void cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size);
-void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const struct SubresourceDataDesc* pSubresourceDesc);
-void cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const struct SubresourceDataDesc* pSubresourceDesc);
-void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture);
-void removeTexture(Renderer* pRenderer, Texture* pTexture);
+extern "C"
+{
+    void getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
+    void getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
+    void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
+    void removeBuffer(Renderer* pRenderer, Buffer* pBuffer);
+    void mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange);
+    void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer);
+    void cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size);
+    void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const struct SubresourceDataDesc* pSubresourceDesc);
+    void cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const struct SubresourceDataDesc* pSubresourceDesc);
+    void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture);
+    void removeTexture(Renderer* pRenderer, Texture* pTexture);
+}
 
 struct ShaderByteCodeBuffer
 {
@@ -4222,7 +4225,10 @@ void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, Pipel
 // Root signature
 /************************************************************************/
 #if defined(DIRECT3D12)
-static void initRootSignature(Renderer* pRenderer, const char* pFileName, ID3D12RootSignature** ppOutRootSignature)
+extern "C" void initRootSignatureImpl(Renderer*, const void*, uint32_t, ID3D12RootSignature**);
+extern "C" void exitRootSignatureImpl(Renderer*, ID3D12RootSignature*);
+
+static void loadRootSignature(Renderer* pRenderer, const char* pFileName, ID3D12RootSignature** ppOutRootSignature)
 {
     ShaderByteCodeBuffer shaderByteCodeBuffer = {};
     char                 bytecodeStack[ShaderByteCodeBuffer::kStackSize] = {};
@@ -4235,10 +4241,10 @@ static void initRootSignature(Renderer* pRenderer, const char* pFileName, ID3D12
         return;
     }
 
-    extern void initRootSignature(Renderer*, const void*, uint32_t, ID3D12RootSignature**);
-    initRootSignature(pRenderer, desc.mComp.pByteCode, desc.mComp.mByteCodeSize, ppOutRootSignature);
+    initRootSignatureImpl(pRenderer, desc.mComp.pByteCode, desc.mComp.mByteCodeSize, ppOutRootSignature);
     freeShaderByteCode(&shaderByteCodeBuffer, &desc);
 }
+
 #endif
 
 void initRootSignature(Renderer* pRenderer, const RootSignatureDesc* pDesc)
@@ -4249,12 +4255,13 @@ void initRootSignature(Renderer* pRenderer, const RootSignatureDesc* pDesc)
 
     if (pDesc->pGraphicsFileName)
     {
-        initRootSignature(pRenderer, pDesc->pGraphicsFileName, &pRenderer->mDx.pGraphicsRootSignature);
+        loadRootSignature(pRenderer, pDesc->pGraphicsFileName, &pRenderer->mDx.pGraphicsRootSignature);
     }
     if (pDesc->pComputeFileName)
     {
-        initRootSignature(pRenderer, pDesc->pComputeFileName, &pRenderer->mDx.pComputeRootSignature);
+        loadRootSignature(pRenderer, pDesc->pComputeFileName, &pRenderer->mDx.pComputeRootSignature);
     }
+
 #elif defined(VULKAN)
     DescriptorSetDesc setDesc = {};
     setDesc.mDescriptorCount = 0;
@@ -4275,16 +4282,15 @@ void exitRootSignature(Renderer* pRenderer)
 {
 #if defined(DIRECT3D12)
     ASSERT(pRenderer);
-    extern void exitRootSignature(Renderer*, ID3D12RootSignature*);
 
     if (pRenderer->mDx.pGraphicsRootSignature)
     {
-        exitRootSignature(pRenderer, pRenderer->mDx.pGraphicsRootSignature);
+        exitRootSignatureImpl(pRenderer, pRenderer->mDx.pGraphicsRootSignature);
         pRenderer->mDx.pGraphicsRootSignature = NULL;
     }
     if (pRenderer->mDx.pComputeRootSignature)
     {
-        exitRootSignature(pRenderer, pRenderer->mDx.pComputeRootSignature);
+        exitRootSignatureImpl(pRenderer, pRenderer->mDx.pComputeRootSignature);
         pRenderer->mDx.pComputeRootSignature = NULL;
     }
 #elif defined(VULKAN)

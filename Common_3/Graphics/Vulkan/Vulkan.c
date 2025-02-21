@@ -26,7 +26,29 @@
 
 #ifdef VULKAN
 
-#define VMA_IMPLEMENTATION
+#define MIN(a, b)        (((a) < (b)) ? (a) : (b))
+#define MAX(a, b)        (((a) > (b)) ? (a) : (b))
+#define CLAMP(v, mn, mx) MIN(MAX(v, mn), mx)
+uint32_t round_up(uint32_t a, uint32_t b) { return (a + b - 1) & ~(b - 1); }
+uint64_t round_up_64(uint64_t a, uint64_t b) { return (a + b - 1) & ~(b - 1); }
+
+static inline uint32_t count_bits(uint32_t v)
+{
+    uint32_t c = v - ((v >> 1) & 0x55555555);
+    c = ((c >> 2) & 0x33333333) + (c & 0x33333333);
+    c = ((c >> 4) + c) & 0x0F0F0F0F;
+    c = ((c >> 8) + c) & 0x00FF00FF;
+    c = ((c >> 16) + c) & 0x0000FFFF;
+    return c;
+}
+
+static inline size_t tf_mem_hash_uint8_t(const uint8_t* mem, size_t size, size_t prev)
+{
+    uint32_t result = (uint32_t)prev;
+    while (size--)
+        result = (result * 16777619) ^ *mem++;
+    return (size_t)result;
+}
 
 /************************************************************************/
 /************************************************************************/
@@ -47,12 +69,21 @@
 
 #include "../Interfaces/IGraphics.h"
 
-#include "../../Utilities/Math/MathTypes.h"
+//#include "../../Utilities/Math/MathTypes.h"
+
+#if defined(__clang__)
+// This warning is not consistent across platforms
+#pragma clang diagnostic ignored "-Wmissing-braces"
+#elif defined(__GNUC__)
+#pragma GCC diagnostic ignored "-Wunused-value"
+#endif
 
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnullability-completeness"
 #pragma clang diagnostic ignored "-Wunused-variable"
+#pragma clang diagnostic ignored "-Wunused-function"
+#pragma clang diagnostic ignored "-Wunused-const-variable"
 #pragma clang diagnostic ignored "-Wswitch"
 #elif defined(__GNUC__)
 #pragma GCC diagnostic push
@@ -102,12 +133,17 @@ extern void vk_addRaytracingPipeline(const PipelineDesc*, Pipeline**);
 extern void vk_FillRaytracingDescriptorData(AccelerationStructure* ppAccelerationStructures, VkAccelerationStructureKHR* pOutHandle);
 static void SetVkObjectName(Renderer* pRenderer, uint64_t handle, VkObjectType type, VkDebugReportObjectTypeEXT typeExt, const char* pName);
 
+#if VMA_STATS_STRING_ENABLED
+extern void vmaInitBufferUsage(VmaAllocation alloc, const VkBufferCreateInfo* pCreateInfo, bool useKhrMaintenance5);
+extern void vmaInitImageUsage(VmaAllocation alloc, const VkImageCreateInfo* pCreateInfo);
+#endif
+
 #define VK_FORMAT_VERSION(version, outVersionString)                     \
     ASSERT(VK_MAX_DESCRIPTION_SIZE == TF_ARRAY_COUNT(outVersionString)); \
     snprintf(outVersionString, 256, "%u.%u.%u", VK_VERSION_MAJOR(version), VK_VERSION_MINOR(version), VK_VERSION_PATCH(version));
 
 // clang-format off
-VkBlendOp gVkBlendOpTranslator[BlendMode::MAX_BLEND_MODES] =
+VkBlendOp gVkBlendOpTranslator[MAX_BLEND_MODES] =
 {
 	VK_BLEND_OP_ADD,
 	VK_BLEND_OP_SUBTRACT,
@@ -116,7 +152,7 @@ VkBlendOp gVkBlendOpTranslator[BlendMode::MAX_BLEND_MODES] =
 	VK_BLEND_OP_MAX,
 };
 
-VkBlendFactor gVkBlendConstantTranslator[BlendConstant::MAX_BLEND_CONSTANTS] =
+VkBlendFactor gVkBlendConstantTranslator[MAX_BLEND_CONSTANTS] =
 {
 	VK_BLEND_FACTOR_ZERO,
 	VK_BLEND_FACTOR_ONE,
@@ -133,7 +169,7 @@ VkBlendFactor gVkBlendConstantTranslator[BlendConstant::MAX_BLEND_CONSTANTS] =
 	VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR,
 };
 
-VkCompareOp gVkComparisonFuncTranslator[CompareMode::MAX_COMPARE_MODES] =
+VkCompareOp gVkComparisonFuncTranslator[MAX_COMPARE_MODES] =
 {
 	VK_COMPARE_OP_NEVER,
 	VK_COMPARE_OP_LESS,
@@ -145,7 +181,7 @@ VkCompareOp gVkComparisonFuncTranslator[CompareMode::MAX_COMPARE_MODES] =
 	VK_COMPARE_OP_ALWAYS,
 };
 
-VkStencilOp gVkStencilOpTranslator[StencilOp::MAX_STENCIL_OPS] =
+VkStencilOp gVkStencilOpTranslator[MAX_STENCIL_OPS] =
 {
 	VK_STENCIL_OP_KEEP,
 	VK_STENCIL_OP_ZERO,
@@ -157,14 +193,14 @@ VkStencilOp gVkStencilOpTranslator[StencilOp::MAX_STENCIL_OPS] =
 	VK_STENCIL_OP_DECREMENT_AND_CLAMP,
 };
 
-VkCullModeFlagBits gVkCullModeTranslator[CullMode::MAX_CULL_MODES] =
+VkCullModeFlagBits gVkCullModeTranslator[MAX_CULL_MODES] =
 {
 	VK_CULL_MODE_NONE,
 	VK_CULL_MODE_BACK_BIT,
 	VK_CULL_MODE_FRONT_BIT
 };
 
-VkPolygonMode gVkFillModeTranslator[FillMode::MAX_FILL_MODES] =
+VkPolygonMode gVkFillModeTranslator[MAX_FILL_MODES] =
 {
 	VK_POLYGON_MODE_FILL,
 	VK_POLYGON_MODE_LINE
@@ -176,14 +212,14 @@ VkFrontFace gVkFrontFaceTranslator[] =
 	VK_FRONT_FACE_CLOCKWISE
 };
 
-VkAttachmentLoadOp gVkAttachmentLoadOpTranslator[LoadActionType::MAX_LOAD_ACTION] =
+VkAttachmentLoadOp gVkAttachmentLoadOpTranslator[MAX_LOAD_ACTION] =
 {
 	VK_ATTACHMENT_LOAD_OP_DONT_CARE,
 	VK_ATTACHMENT_LOAD_OP_LOAD,
 	VK_ATTACHMENT_LOAD_OP_CLEAR,
 };
 
-VkAttachmentStoreOp gVkAttachmentStoreOpTranslator[StoreActionType::MAX_STORE_ACTION] =
+VkAttachmentStoreOp gVkAttachmentStoreOpTranslator[MAX_STORE_ACTION] =
 {
 	VK_ATTACHMENT_STORE_OP_STORE,
 	VK_ATTACHMENT_STORE_OP_DONT_CARE,
@@ -377,39 +413,38 @@ uint32_t GetTrackedObjectTypeCount()
 
 const char* GetTrackedObjectName(uint32_t typeIndex)
 {
-    static constexpr const char* vkTrackedObjectTypeNames[] = { "UNKNOWN",
-                                                                "INSTANCE",
-                                                                "PHYSICAL_DEVICE",
-                                                                "DEVICE",
-                                                                "QUEUE",
-                                                                "SEMAPHORE",
-                                                                "COMMAND_BUFFER",
-                                                                "FENCE",
-                                                                "DEVICE_MEMORY",
-                                                                "BUFFER",
-                                                                "IMAGE",
-                                                                "EVENT",
-                                                                "QUERY_POOL",
-                                                                "BUFFER_VIEW",
-                                                                "IMAGE_VIEW",
-                                                                "SHADER_MODULE",
-                                                                "PIPELINE_CACHE",
-                                                                "PIPELINE_LAYOUT",
-                                                                "RENDER_PASS",
-                                                                "PIPELINE",
-                                                                "DESCRIPTOR_SET_LAYOUT",
-                                                                "SAMPLER",
-                                                                "DESCRIPTOR_POOL",
-                                                                "DESCRIPTOR_SET",
-                                                                "FRAMEBUFFER",
-                                                                "COMMAND_POOL",
-                                                                "DESCRIPTOR_UPDATE_TEMPLATE",
-                                                                "SURFACE_KHR",
-                                                                "SWAPCHAIN_KHR",
-                                                                "DEBUG_UTILS_MESSENGER",
-                                                                "DEBUG_REPORT_CALLBACK",
-                                                                "ACCELERATION_STRUCTURE" };
-
+    static const char* vkTrackedObjectTypeNames[] = { "UNKNOWN",
+                                                      "INSTANCE",
+                                                      "PHYSICAL_DEVICE",
+                                                      "DEVICE",
+                                                      "QUEUE",
+                                                      "SEMAPHORE",
+                                                      "COMMAND_BUFFER",
+                                                      "FENCE",
+                                                      "DEVICE_MEMORY",
+                                                      "BUFFER",
+                                                      "IMAGE",
+                                                      "EVENT",
+                                                      "QUERY_POOL",
+                                                      "BUFFER_VIEW",
+                                                      "IMAGE_VIEW",
+                                                      "SHADER_MODULE",
+                                                      "PIPELINE_CACHE",
+                                                      "PIPELINE_LAYOUT",
+                                                      "RENDER_PASS",
+                                                      "PIPELINE",
+                                                      "DESCRIPTOR_SET_LAYOUT",
+                                                      "SAMPLER",
+                                                      "DESCRIPTOR_POOL",
+                                                      "DESCRIPTOR_SET",
+                                                      "FRAMEBUFFER",
+                                                      "COMMAND_POOL",
+                                                      "DESCRIPTOR_UPDATE_TEMPLATE",
+                                                      "SURFACE_KHR",
+                                                      "SWAPCHAIN_KHR",
+                                                      "DEBUG_UTILS_MESSENGER",
+                                                      "DEBUG_REPORT_CALLBACK",
+                                                      "ACCELERATION_STRUCTURE" };
     COMPILE_ASSERT(TF_ARRAY_COUNT(vkTrackedObjectTypeNames) == VK_TRACKED_OBJECT_TYPE_COUNT);
     return vkTrackedObjectTypeNames[typeIndex];
 }
@@ -448,6 +483,8 @@ VkTrackedObjectType GetTrackedObjectType(VkObjectType type)
 
 #if defined(GFX_DRIVER_MEMORY_TRACKING)
 
+#define GFX_DRIVER_MEMORY_TRACKING_ALIGNMENT 32
+
 typedef enum VkTrackedSystemAllocationScope
 {
     VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT = VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE + 1
@@ -455,25 +492,25 @@ typedef enum VkTrackedSystemAllocationScope
 
 bool gEnableDriverMemoryTracking = false;
 
-struct DriverMemoryStats
+typedef struct DriverMemoryStats
 {
     // Total driver memory and allocation amount
-    tfrg_atomic64_t mMemoryTotal = 0;
-    tfrg_atomic64_t mMemoryAllocCount = 0;
+    tfrg_atomic64_t mMemoryTotal;
+    tfrg_atomic64_t mMemoryAllocCount;
     // Amount of driver memory for every object type
-    tfrg_atomic64_t mMemoryPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT] = {};
+    tfrg_atomic64_t mMemoryPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT];
     // Amount of allocations for every object type
-    tfrg_atomic64_t mMemoryAllocsPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT] = {};
-};
+    tfrg_atomic64_t mMemoryAllocsPerObject[VK_TRACKED_OBJECT_TYPE_COUNT][VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT];
+} DriverMemoryStats;
 
-struct VkMemoryHeader
+typedef struct VkMemoryHeader
 {
     size_t                  size;
     VkSystemAllocationScope allocationScope;
     VkObjectType            type;
-};
+} VkMemoryHeader;
 
-static DriverMemoryStats gDriverMemStats = {};
+static DriverMemoryStats gDriverMemStats = { 0 };
 
 uint64_t GetDriverAllocationsCount() { return gDriverMemStats.mMemoryAllocCount; }
 
@@ -523,7 +560,7 @@ VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType type)
     };
 
     static VkAllocationCallbacks objectCallbacks[VK_TRACKED_OBJECT_TYPE_COUNT];
-    static uint32_t              objectUserData[VK_TRACKED_OBJECT_TYPE_COUNT] = {};
+    static uint32_t              objectUserData[VK_TRACKED_OBJECT_TYPE_COUNT] = { 0 };
 
     // Assign callbacks for each type of object, pass the type as the user data
     if (!objectCallbacks[0].pfnAllocation)
@@ -546,8 +583,7 @@ VkAllocationCallbacks* GetAllocationCallbacks(VkObjectType type)
 #if defined(GFX_DRIVER_MEMORY_TRACKING)
 void* gVkAllocation(void* pUserData, size_t size, size_t alignment, VkSystemAllocationScope allocationScope)
 {
-    static constexpr size_t kTrackingDataAlignment = 32;
-    VkObjectType            type = (VkObjectType)(*(uint32_t*)pUserData);
+    VkObjectType type = (VkObjectType)(*(uint32_t*)pUserData);
 
     tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryPerObject[type][allocationScope], size);
     tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryTotal, size);
@@ -555,7 +591,7 @@ void* gVkAllocation(void* pUserData, size_t size, size_t alignment, VkSystemAllo
     tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryAllocsPerObject[type][allocationScope], 1);
     tfrg_atomic64_add_relaxed(&gDriverMemStats.mMemoryAllocCount, 1);
 
-    alignment = max(alignment, kTrackingDataAlignment);
+    alignment = MAX(alignment, GFX_DRIVER_MEMORY_TRACKING_ALIGNMENT);
     uint8_t*        ret = (uint8_t*)tf_memalign(alignment, size + alignment);
     VkMemoryHeader* header = (VkMemoryHeader*)ret;
     header->size = size;
@@ -570,7 +606,7 @@ void* gVkReallocation(void* pUserData, void* pOriginal, size_t size, size_t alig
 {
     if (!pOriginal)
     {
-        VkObjectType type = static_cast<VkObjectType>(*reinterpret_cast<uint32_t*>(pUserData));
+        VkObjectType type = (VkObjectType)(*(uint32_t*)(pUserData));
         return GetAllocationCallbacks(type)->pfnAllocation(pUserData, size, alignment, allocationScope);
     }
     uint8_t* mem = (uint8_t*)pOriginal;
@@ -622,22 +658,22 @@ typedef struct VkObjectMemoryNode
 
 bool gEnableDeviceMemoryTracking = true;
 
-struct DeviceMemoryStats
+typedef struct DeviceMemoryStats
 {
     // Total device memory and allocation amount
-    tfrg_atomic64_t     mMemoryTotal = 0;
-    tfrg_atomic64_t     mMemoryAllocCount = 0;
+    tfrg_atomic64_t     mMemoryTotal;
+    tfrg_atomic64_t     mMemoryAllocCount;
     // Amount of device memory for every object type
-    tfrg_atomic64_t     mMemoryPerObject[VK_TRACKED_OBJECT_TYPE_COUNT] = {};
+    tfrg_atomic64_t     mMemoryPerObject[VK_TRACKED_OBJECT_TYPE_COUNT];
     // Amount of device allocations for every object type
-    tfrg_atomic64_t     mMemoryAllocsPerObject[VK_TRACKED_OBJECT_TYPE_COUNT] = {};
+    tfrg_atomic64_t     mMemoryAllocsPerObject[VK_TRACKED_OBJECT_TYPE_COUNT];
     // Amount of memory per object id (stb hashmap, must be freed on exit)
-    VkObjectMemoryNode* mMemoryMap = NULL;
+    VkObjectMemoryNode* mMemoryMap;
     // Mutex for memorymap
-    Mutex               mMemoryMapMutex = {};
-};
+    Mutex               mMemoryMapMutex;
+} DeviceMemoryStats;
 
-static DeviceMemoryStats gDeviceMemStats = {};
+static DeviceMemoryStats gDeviceMemStats = { 0 };
 
 uint64_t GetDeviceAllocationsCount() { return gDeviceMemStats.mMemoryAllocCount; }
 
@@ -666,8 +702,8 @@ static void MemoryReportCallback(const VkDeviceMemoryReportCallbackDataEXT* pCal
     }
 
     const VkTrackedObjectType objType = GetTrackedObjectType(pCallbackData->objectType);
-    MutexLock                 lock(gDeviceMemStats.mMemoryMapMutex);
-    int                       currObjIndex = (int)hmgeti(gDeviceMemStats.mMemoryMap, pCallbackData->memoryObjectId);
+    acquireMutex(&gDeviceMemStats.mMemoryMapMutex);
+    int currObjIndex = (int)hmgeti(gDeviceMemStats.mMemoryMap, pCallbackData->memoryObjectId);
 
     if (pCallbackData->type == VK_DEVICE_MEMORY_REPORT_EVENT_TYPE_ALLOCATE_EXT)
     {
@@ -712,6 +748,7 @@ static void MemoryReportCallback(const VkDeviceMemoryReportCallbackDataEXT* pCal
             hmdel(gDeviceMemStats.mMemoryMap, pCallbackData->memoryObjectId);
         }
     }
+    releaseMutex(&gDeviceMemStats.mMemoryMapMutex);
 }
 
 #endif
@@ -726,11 +763,6 @@ PFN_vkCmdDrawIndexedIndirectCountAMD pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
 /************************************************************************/
 // IMPLEMENTATION
 /************************************************************************/
-#if defined(__cplusplus)
-#define DECLARE_ZERO(type, var) type var = {};
-#else
-#define DECLARE_ZERO(type, var) type var = { 0 };
-#endif
 
 void OnVkDeviceLost(Renderer* pRenderer)
 {
@@ -743,7 +775,7 @@ void OnVkDeviceLost(Renderer* pRenderer)
     }
 
     VkDeviceFaultCountsEXT faultCounts = { VK_STRUCTURE_TYPE_DEVICE_FAULT_COUNTS_EXT };
-    VkResult               vkres = vkGetDeviceFaultInfoEXT(pRenderer->mVk.pDevice, &faultCounts, nullptr);
+    VkResult               vkres = vkGetDeviceFaultInfoEXT(pRenderer->mVk.pDevice, &faultCounts, NULL);
     if (vkres != VK_SUCCESS)
     {
         LOGF(eERROR, "vkGetDeviceFaultInfoEXT returned %d when getting fault count, skipping VK_EXT_device_fault report...", vkres);
@@ -778,7 +810,7 @@ void OnVkDeviceLost(Renderer* pRenderer)
             LOGF(eINFO, "   Fault data : %zu", (size_t)vendorInfo->vendorFaultData);
         }
 
-        static constexpr const char* addressTypeNames[] = {
+        static const char* addressTypeNames[] = {
             "NONE",
             "READ_INVALID",
             "WRITE_INVALID",
@@ -813,24 +845,27 @@ VkSampleCountFlagBits util_to_vk_sample_count(Renderer* pRenderer, SampleCount s
 VkColorSpaceKHR util_to_vk_colorspace(ColorSpace colorSpace);
 ColorSpace      util_from_vk_colorspace(VkColorSpaceKHR colorSpace);
 
-void        getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
-void        getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
-void        addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
-void        removeBuffer(Renderer* pRenderer, Buffer* pBuffer);
-void        mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange);
-void        unmapBuffer(Renderer* pRenderer, Buffer* pBuffer);
-void        cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size);
-void        cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const struct SubresourceDataDesc* pSubresourceDesc);
-void        cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const struct SubresourceDataDesc* pSubresourceDesc);
-void        addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture);
-void        removeTexture(Renderer* pRenderer, Texture* pTexture);
+typedef struct SubresourceDataDesc SubresourceDataDesc;
+
+void getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
+void getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, ResourceSizeAlign* pOut);
+void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** pp_buffer);
+void removeBuffer(Renderer* pRenderer, Buffer* pBuffer);
+void mapBuffer(Renderer* pRenderer, Buffer* pBuffer, ReadRange* pRange);
+void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer);
+void cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSrcBuffer, uint64_t srcOffset, uint64_t size);
+void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, const SubresourceDataDesc* pSubresourceDesc);
+void cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const SubresourceDataDesc* pSubresourceDesc);
+void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTexture);
+void removeTexture(Renderer* pRenderer, Texture* pTexture);
+
 /************************************************************************/
 // Descriptor Pool Functions
 /************************************************************************/
 static void AddDescriptorPool(Renderer* pRenderer, uint32_t numDescriptorSets, VkDescriptorPoolCreateFlags flags,
                               const VkDescriptorPoolSize* pPoolSizes, uint32_t numPoolSizes, VkDescriptorPool* pPool)
 {
-    VkDescriptorPoolCreateInfo poolCreateInfo = {};
+    VkDescriptorPoolCreateInfo poolCreateInfo = { 0 };
     poolCreateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     poolCreateInfo.pNext = NULL;
     poolCreateInfo.poolSizeCount = numPoolSizes;
@@ -844,14 +879,16 @@ static void AddDescriptorPool(Renderer* pRenderer, uint32_t numDescriptorSets, V
 static void AllocateDescriptorSets(Renderer* pRenderer, VkDescriptorPool pPool, const VkDescriptorSetLayout* pLayouts,
                                    uint32_t numDescriptorSets, VkDescriptorSet** pSets)
 {
-    DECLARE_ZERO(VkDescriptorSetAllocateInfo, alloc_info);
-    alloc_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-    alloc_info.pNext = NULL;
-    alloc_info.descriptorPool = pPool;
-    alloc_info.descriptorSetCount = numDescriptorSets;
-    alloc_info.pSetLayouts = pLayouts;
+    VkDescriptorSetAllocateInfo alloc_info = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+        .pNext = NULL,
+        .descriptorPool = pPool,
+        .descriptorSetCount = numDescriptorSets,
+        .pSetLayouts = pLayouts,
+    };
     CHECK_VKRESULT(vkAllocateDescriptorSets(pRenderer->mVk.pDevice, &alloc_info, *pSets));
 }
+
 /************************************************************************/
 /************************************************************************/
 VkPipelineBindPoint gPipelineBindPoint[PIPELINE_TYPE_COUNT] = {
@@ -869,8 +906,8 @@ struct DynamicUniformData
 /************************************************************************/
 // Render Pass Implementation
 /************************************************************************/
-static const LoadActionType  gDefaultLoadActions[MAX_RENDER_TARGET_ATTACHMENTS] = {};
-static const StoreActionType gDefaultStoreActions[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+static const LoadActionType  gDefaultLoadActions[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
+static const StoreActionType gDefaultStoreActions[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
 
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
 static inline FORGE_CONSTEXPR bool IsStoreActionResolve(StoreActionType action)
@@ -914,18 +951,18 @@ typedef struct FrameBuffer
 static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, RenderPass* pRenderPass)
 {
     ASSERT(pRenderPass);
-    *pRenderPass = {};
+    memset(pRenderPass, 0, sizeof(RenderPass));
     /************************************************************************/
     // Add render pass
     /************************************************************************/
     bool hasDepthAttachmentCount = (pDesc->mDepthStencilFormat != TinyImageFormat_UNDEFINED);
 
-    VkAttachmentDescription attachments[VK_MAX_ATTACHMENT_ARRAY_COUNT] = {};
-    VkAttachmentReference   colorAttachmentRefs[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+    VkAttachmentDescription attachments[VK_MAX_ATTACHMENT_ARRAY_COUNT] = { { 0 } };
+    VkAttachmentReference   colorAttachmentRefs[MAX_RENDER_TARGET_ATTACHMENTS] = { { 0 } };
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
-    VkAttachmentReference resolveAttachmentRefs[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+    VkAttachmentReference resolveAttachmentRefs[MAX_RENDER_TARGET_ATTACHMENTS] = { { 0 } };
 #endif
-    VkAttachmentReference dsAttachmentRef = {};
+    VkAttachmentReference dsAttachmentRef = { 0 };
     uint32_t              attachmentCount = 0;
 
     VkSampleCountFlagBits sampleCount = util_to_vk_sample_count(pRenderer, pDesc->mSampleCount);
@@ -996,7 +1033,7 @@ static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, Rend
 
     void* renderPassNext = NULL;
 #if defined(QUEST_VR)
-    DECLARE_ZERO(VkRenderPassFragmentDensityMapCreateInfoEXT, fragDensityCreateInfo);
+    VkRenderPassFragmentDensityMapCreateInfoEXT fragDensityCreateInfo = { 0 };
     if (pDesc->mVRFoveatedRendering && pQuest->mFoveatedRenderingEnabled)
     {
         uint32_t idx = attachmentCount++;
@@ -1018,36 +1055,38 @@ static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, Rend
     }
 #endif
 
-    DECLARE_ZERO(VkSubpassDescription, subpass);
-    subpass.flags = 0;
-    subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
-    subpass.inputAttachmentCount = 0;
-    subpass.pInputAttachments = NULL;
-    subpass.colorAttachmentCount = pDesc->mRenderTargetCount;
-    subpass.pColorAttachments = pDesc->mRenderTargetCount ? colorAttachmentRefs : NULL;
+    VkSubpassDescription subpass = {        
+        .flags = 0,
+        .pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS,
+        .inputAttachmentCount = 0,
+        .pInputAttachments = NULL,
+        .colorAttachmentCount = pDesc->mRenderTargetCount,
+        .pColorAttachments = pDesc->mRenderTargetCount ? colorAttachmentRefs : NULL,
+        .pDepthStencilAttachment = hasDepthAttachmentCount ? &dsAttachmentRef : NULL,
+        .preserveAttachmentCount = 0,
+        .pPreserveAttachments = NULL,
 #if defined(USE_MSAA_RESOLVE_ATTACHMENTS)
-    subpass.pResolveAttachments = pDesc->mRenderTargetCount ? resolveAttachmentRefs : NULL;
+        .pResolveAttachments = pDesc->mRenderTargetCount ? resolveAttachmentRefs : NULL,
 #else
-    subpass.pResolveAttachments = NULL;
+        .pResolveAttachments = NULL,
 #endif
-    subpass.pDepthStencilAttachment = hasDepthAttachmentCount ? &dsAttachmentRef : NULL;
-    subpass.preserveAttachmentCount = 0;
-    subpass.pPreserveAttachments = NULL;
+    };
 
-    DECLARE_ZERO(VkRenderPassCreateInfo, createInfo);
-    createInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
-    createInfo.pNext = renderPassNext;
-    createInfo.flags = 0;
-    createInfo.attachmentCount = attachmentCount;
-    createInfo.pAttachments = attachments;
-    createInfo.subpassCount = 1;
-    createInfo.pSubpasses = &subpass;
-    createInfo.dependencyCount = 0;
-    createInfo.pDependencies = NULL;
+    VkRenderPassCreateInfo createInfo = {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
+        .pNext = renderPassNext,
+        .flags = 0,
+        .attachmentCount = attachmentCount,
+        .pAttachments = attachments,
+        .subpassCount = 1,
+        .pSubpasses = &subpass,
+        .dependencyCount = 0,
+        .pDependencies = NULL,
+    };
 
 #if defined(QUEST_VR)
-    const uint viewMask = 0b11;
-    DECLARE_ZERO(VkRenderPassMultiviewCreateInfo, multiviewCreateInfo);
+    const uint                      viewMask = 0b11;
+    VkRenderPassMultiviewCreateInfo multiviewCreateInfo = { 0 };
 
     if (pDesc->mVRMultiview)
     {
@@ -1075,7 +1114,7 @@ static void RemoveRenderPass(Renderer* pRenderer, RenderPass* pRenderPass)
 static void AddFramebuffer(Renderer* pRenderer, VkRenderPass renderPass, const BindRenderTargetsDesc* pDesc, FrameBuffer* pFrameBuffer)
 {
     ASSERT(pFrameBuffer);
-    *pFrameBuffer = {};
+    memset(pFrameBuffer, 0, sizeof(FrameBuffer));
 
     uint32_t colorAttachmentCount = pDesc->mRenderTargetCount;
     uint32_t depthAttachmentCount = pDesc->mDepthStencil.pDepthStencil ? 1 : 0;
@@ -1127,7 +1166,7 @@ static void AddFramebuffer(Renderer* pRenderer, VkRenderPass renderPass, const B
     /************************************************************************/
     // Add frame buffer
     /************************************************************************/
-    VkImageView  imageViews[VK_MAX_ATTACHMENT_ARRAY_COUNT] = {};
+    VkImageView  imageViews[VK_MAX_ATTACHMENT_ARRAY_COUNT] = { 0 };
     VkImageView* iterViews = imageViews;
     bool         vrFoveatedRendering = false;
     UNREF_PARAM(vrFoveatedRendering);
@@ -1228,16 +1267,17 @@ static void AddFramebuffer(Renderer* pRenderer, VkRenderPass renderPass, const B
     }
 #endif
 
-    DECLARE_ZERO(VkFramebufferCreateInfo, createInfo);
-    createInfo.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
-    createInfo.pNext = NULL;
-    createInfo.flags = 0;
-    createInfo.renderPass = renderPass;
-    createInfo.attachmentCount = (uint32_t)(iterViews - imageViews);
-    createInfo.pAttachments = imageViews;
-    createInfo.width = pFrameBuffer->mWidth;
-    createInfo.height = pFrameBuffer->mHeight;
-    createInfo.layers = pFrameBuffer->mArraySize;
+    VkFramebufferCreateInfo createInfo = {
+        .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
+        .pNext = NULL,
+        .flags = 0,
+        .renderPass = renderPass,
+        .attachmentCount = (uint32_t)(iterViews - imageViews),
+        .pAttachments = imageViews,
+        .width = pFrameBuffer->mWidth,
+        .height = pFrameBuffer->mHeight,
+        .layers = pFrameBuffer->mArraySize,
+    };
     CHECK_VKRESULT(vkCreateFramebuffer(pRenderer->mVk.pDevice, &createInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_FRAMEBUFFER),
                                        &(pFrameBuffer->pFramebuffer)));
     /************************************************************************/
@@ -1339,7 +1379,7 @@ Mutex                              gDescriptorLayoutMutex[MAX_UNLINKED_GPUS];
 static RenderPassNode** get_render_pass_map(uint32_t rendererID)
 {
     // Only need a lock when creating a new renderpass map for this thread
-    MutexLock             lock(gRenderPassMutex[rendererID]);
+    acquireMutex(&gRenderPassMutex[rendererID]);
     ThreadRenderPassNode* threadMap = gRenderPassMap[rendererID];
     ThreadID              threadId = getCurrentThreadID();
     ThreadRenderPassNode* pNode = hmgetp_null(threadMap, threadId);
@@ -1347,10 +1387,13 @@ static RenderPassNode** get_render_pass_map(uint32_t rendererID)
     {
         // We need pointer to map, so that thread map can be reallocated without causing data races
         RenderPassNode** result = (RenderPassNode**)tf_calloc(1, sizeof(RenderPassNode*));
-        return hmput(gRenderPassMap[rendererID], threadId, result);
+        RenderPassNode** ppResult = hmput(gRenderPassMap[rendererID], threadId, result);
+        releaseMutex(&gRenderPassMutex[rendererID]);
+        return ppResult;
     }
     else
     {
+        releaseMutex(&gRenderPassMutex[rendererID]);
         return pNode->value;
     }
 }
@@ -1359,16 +1402,19 @@ static RenderPassNode** get_render_pass_map(uint32_t rendererID)
 static FrameBufferNode** get_frame_buffer_map(uint32_t rendererID)
 {
     // Only need a lock when creating a new framebuffer map for this thread
-    MutexLock              lock(gRenderPassMutex[rendererID]);
+    acquireMutex(&gRenderPassMutex[rendererID]);
     ThreadID               threadId = getCurrentThreadID();
     ThreadFrameBufferNode* pNode = hmgetp_null(gFrameBufferMap[rendererID], threadId);
     if (!pNode)
     {
         FrameBufferNode** result = (FrameBufferNode**)tf_calloc(1, sizeof(FrameBufferNode*));
-        return hmput(gFrameBufferMap[rendererID], threadId, result);
+        FrameBufferNode** ppResult = hmput(gFrameBufferMap[rendererID], threadId, result);
+        releaseMutex(&gRenderPassMutex[rendererID]);
+        return ppResult;
     }
     else
     {
+        releaseMutex(&gRenderPassMutex[rendererID]);
         return pNode->value;
     }
 }
@@ -1376,16 +1422,19 @@ static FrameBufferNode** get_frame_buffer_map(uint32_t rendererID)
 static DescriptorLayoutNode** GetDescriptorLayoutMap(uint32_t rendererID)
 {
     // Only need a lock when creating a new framebuffer map for this thread
-    MutexLock                   lock(gDescriptorLayoutMutex[rendererID]);
+    acquireMutex(&gDescriptorLayoutMutex[rendererID]);
     ThreadID                    threadId = getCurrentThreadID();
     ThreadDescriptorLayoutNode* pNode = hmgetp_null(gDescriptorLayoutMap[rendererID], threadId);
     if (!pNode)
     {
         DescriptorLayoutNode** result = (DescriptorLayoutNode**)tf_calloc(1, sizeof(DescriptorLayoutNode*));
-        return hmput(gDescriptorLayoutMap[rendererID], threadId, result);
+        DescriptorLayoutNode** ppResult = hmput(gDescriptorLayoutMap[rendererID], threadId, result);
+        releaseMutex(&gDescriptorLayoutMutex[rendererID]);
+        return ppResult;
     }
     else
     {
+        releaseMutex(&gDescriptorLayoutMutex[rendererID]);
         return pNode->value;
     }
 }
@@ -1393,16 +1442,19 @@ static DescriptorLayoutNode** GetDescriptorLayoutMap(uint32_t rendererID)
 static PipelineLayoutNode** GetPipelineLayoutMap(uint32_t rendererID)
 {
     // Only need a lock when creating a new framebuffer map for this thread
-    MutexLock                 lock(gDescriptorLayoutMutex[rendererID]);
+    acquireMutex(&gDescriptorLayoutMutex[rendererID]);
     ThreadID                  threadId = getCurrentThreadID();
     ThreadPipelineLayoutNode* pNode = hmgetp_null(gPipelineLayoutMap[rendererID], threadId);
     if (!pNode)
     {
         PipelineLayoutNode** result = (PipelineLayoutNode**)tf_calloc(1, sizeof(DescriptorLayoutNode*));
-        return hmput(gPipelineLayoutMap[rendererID], threadId, result);
+        PipelineLayoutNode** ppResult = hmput(gPipelineLayoutMap[rendererID], threadId, result);
+        releaseMutex(&gDescriptorLayoutMutex[rendererID]);
+        return ppResult;
     }
     else
     {
+        releaseMutex(&gDescriptorLayoutMutex[rendererID]);
         return pNode->value;
     }
 }
@@ -1410,16 +1462,19 @@ static PipelineLayoutNode** GetPipelineLayoutMap(uint32_t rendererID)
 static StaticSamplerNode** GetStaticSamplerMap(uint32_t rendererID)
 {
     // Only need a lock when creating a new framebuffer map for this thread
-    MutexLock                lock(gDescriptorLayoutMutex[rendererID]);
+    acquireMutex(&gDescriptorLayoutMutex[rendererID]);
     ThreadID                 threadId = getCurrentThreadID();
     ThreadStaticSamplerNode* pNode = hmgetp_null(gStaticSamplerMap[rendererID], threadId);
     if (!pNode)
     {
         StaticSamplerNode** result = (StaticSamplerNode**)tf_calloc(1, sizeof(StaticSamplerNode*));
-        return hmput(gStaticSamplerMap[rendererID], threadId, result);
+        StaticSamplerNode** ppResult = hmput(gStaticSamplerMap[rendererID], threadId, result);
+        releaseMutex(&gDescriptorLayoutMutex[rendererID]);
+        return ppResult;
     }
     else
     {
+        releaseMutex(&gDescriptorLayoutMutex[rendererID]);
         return pNode->value;
     }
 }
@@ -1451,11 +1506,11 @@ static VkBool32 VKAPI_PTR DebugUtilsCallback(VkDebugUtilsMessageSeverityFlagBits
     int32_t     messageCode = pCallbackData->messageIdNumber;
     if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT)
     {
-        LOGF(LogLevel::eINFO, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
+        LOGF(eINFO, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
     }
     else if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT)
     {
-        LOGF(LogLevel::eWARNING, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
+        LOGF(eWARNING, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
     }
     else if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT)
     {
@@ -1506,7 +1561,7 @@ static VkBool32 VKAPI_PTR DebugUtilsCallback(VkDebugUtilsMessageSeverityFlagBits
         }
         if (!ignoreError)
         {
-            LOGF(LogLevel::eERROR, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
+            LOGF(eERROR, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
             if (gAssertOnVkValidationError)
             {
                 ASSERT(false);
@@ -1527,19 +1582,19 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL DebugReportCallback(VkDebugReportFlagsEXT 
     UNREF_PARAM(pUserData);
     if (flags & VK_DEBUG_REPORT_INFORMATION_BIT_EXT)
     {
-        LOGF(LogLevel::eINFO, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
+        LOGF(eINFO, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
     }
     else if (flags & VK_DEBUG_REPORT_WARNING_BIT_EXT)
     {
-        LOGF(LogLevel::eWARNING, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
+        LOGF(eWARNING, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
     }
     else if (flags & VK_DEBUG_REPORT_PERFORMANCE_WARNING_BIT_EXT)
     {
-        LOGF(LogLevel::eWARNING, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
+        LOGF(eWARNING, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
     }
     else if (flags & VK_DEBUG_REPORT_ERROR_BIT_EXT)
     {
-        LOGF(LogLevel::eERROR, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
+        LOGF(eERROR, "[%s] : %s (%i)", pLayerPrefix, pMessage, messageCode);
         if (gAssertOnVkValidationError)
         {
             ASSERT(false);
@@ -1585,12 +1640,12 @@ static inline VkPipelineColorBlendStateCreateInfo util_to_blend_desc(const Blend
     {
         if (pDesc->mRenderTargetMask & (1 << i))
         {
-            ASSERT(pDesc->mSrcFactors[blendDescIndex] < BlendConstant::MAX_BLEND_CONSTANTS);
-            ASSERT(pDesc->mDstFactors[blendDescIndex] < BlendConstant::MAX_BLEND_CONSTANTS);
-            ASSERT(pDesc->mSrcAlphaFactors[blendDescIndex] < BlendConstant::MAX_BLEND_CONSTANTS);
-            ASSERT(pDesc->mDstAlphaFactors[blendDescIndex] < BlendConstant::MAX_BLEND_CONSTANTS);
-            ASSERT(pDesc->mBlendModes[blendDescIndex] < BlendMode::MAX_BLEND_MODES);
-            ASSERT(pDesc->mBlendAlphaModes[blendDescIndex] < BlendMode::MAX_BLEND_MODES);
+            ASSERT(pDesc->mSrcFactors[blendDescIndex] < MAX_BLEND_CONSTANTS);
+            ASSERT(pDesc->mDstFactors[blendDescIndex] < MAX_BLEND_CONSTANTS);
+            ASSERT(pDesc->mSrcAlphaFactors[blendDescIndex] < MAX_BLEND_CONSTANTS);
+            ASSERT(pDesc->mDstAlphaFactors[blendDescIndex] < MAX_BLEND_CONSTANTS);
+            ASSERT(pDesc->mBlendModes[blendDescIndex] < MAX_BLEND_MODES);
+            ASSERT(pDesc->mBlendAlphaModes[blendDescIndex] < MAX_BLEND_MODES);
         }
 
         if (pDesc->mIndependentBlend)
@@ -1623,7 +1678,7 @@ static inline VkPipelineColorBlendStateCreateInfo util_to_blend_desc(const Blend
             ++blendDescIndex;
     }
 
-    VkPipelineColorBlendStateCreateInfo cb = {};
+    VkPipelineColorBlendStateCreateInfo cb = { 0 };
     cb.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
     cb.pNext = NULL;
     cb.flags = 0;
@@ -1640,17 +1695,17 @@ static inline VkPipelineColorBlendStateCreateInfo util_to_blend_desc(const Blend
 
 static inline VkPipelineDepthStencilStateCreateInfo util_to_depth_desc(const DepthStateDesc* pDesc)
 {
-    ASSERT(pDesc->mDepthFunc < CompareMode::MAX_COMPARE_MODES);
-    ASSERT(pDesc->mStencilFrontFunc < CompareMode::MAX_COMPARE_MODES);
-    ASSERT(pDesc->mStencilFrontFail < StencilOp::MAX_STENCIL_OPS);
-    ASSERT(pDesc->mDepthFrontFail < StencilOp::MAX_STENCIL_OPS);
-    ASSERT(pDesc->mStencilFrontPass < StencilOp::MAX_STENCIL_OPS);
-    ASSERT(pDesc->mStencilBackFunc < CompareMode::MAX_COMPARE_MODES);
-    ASSERT(pDesc->mStencilBackFail < StencilOp::MAX_STENCIL_OPS);
-    ASSERT(pDesc->mDepthBackFail < StencilOp::MAX_STENCIL_OPS);
-    ASSERT(pDesc->mStencilBackPass < StencilOp::MAX_STENCIL_OPS);
+    ASSERT(pDesc->mDepthFunc < MAX_COMPARE_MODES);
+    ASSERT(pDesc->mStencilFrontFunc < MAX_COMPARE_MODES);
+    ASSERT(pDesc->mStencilFrontFail < MAX_STENCIL_OPS);
+    ASSERT(pDesc->mDepthFrontFail < MAX_STENCIL_OPS);
+    ASSERT(pDesc->mStencilFrontPass < MAX_STENCIL_OPS);
+    ASSERT(pDesc->mStencilBackFunc < MAX_COMPARE_MODES);
+    ASSERT(pDesc->mStencilBackFail < MAX_STENCIL_OPS);
+    ASSERT(pDesc->mDepthBackFail < MAX_STENCIL_OPS);
+    ASSERT(pDesc->mStencilBackPass < MAX_STENCIL_OPS);
 
-    VkPipelineDepthStencilStateCreateInfo ds = {};
+    VkPipelineDepthStencilStateCreateInfo ds = { 0 };
     ds.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
     ds.pNext = NULL;
     ds.flags = 0;
@@ -1663,7 +1718,7 @@ static inline VkPipelineDepthStencilStateCreateInfo util_to_depth_desc(const Dep
     ds.front.failOp = gVkStencilOpTranslator[pDesc->mStencilFrontFail];
     ds.front.passOp = gVkStencilOpTranslator[pDesc->mStencilFrontPass];
     ds.front.depthFailOp = gVkStencilOpTranslator[pDesc->mDepthFrontFail];
-    ds.front.compareOp = VkCompareOp(pDesc->mStencilFrontFunc);
+    ds.front.compareOp = (VkCompareOp)pDesc->mStencilFrontFunc;
     ds.front.compareMask = pDesc->mStencilReadMask;
     ds.front.writeMask = pDesc->mStencilWriteMask;
     ds.front.reference = 0;
@@ -1684,11 +1739,11 @@ static inline VkPipelineDepthStencilStateCreateInfo util_to_depth_desc(const Dep
 
 static inline VkPipelineRasterizationStateCreateInfo util_to_rasterizer_desc(Renderer* pRenderer, const RasterizerStateDesc* pDesc)
 {
-    ASSERT(pDesc->mFillMode < FillMode::MAX_FILL_MODES);
-    ASSERT(pDesc->mCullMode < CullMode::MAX_CULL_MODES);
+    ASSERT(pDesc->mFillMode < MAX_FILL_MODES);
+    ASSERT(pDesc->mCullMode < MAX_CULL_MODES);
     ASSERT(pDesc->mFrontFace == FRONT_FACE_CCW || pDesc->mFrontFace == FRONT_FACE_CW);
 
-    VkPipelineRasterizationStateCreateInfo rs = {};
+    VkPipelineRasterizationStateCreateInfo rs = { 0 };
     rs.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
     rs.pNext = NULL;
     rs.flags = 0;
@@ -1705,7 +1760,7 @@ static inline VkPipelineRasterizationStateCreateInfo util_to_rasterizer_desc(Ren
     rs.cullMode = gVkCullModeTranslator[pDesc->mCullMode];
     rs.frontFace = gVkFrontFaceTranslator[pDesc->mFrontFace];
     rs.depthBiasEnable = (pDesc->mDepthBias != 0) ? VK_TRUE : VK_FALSE;
-    rs.depthBiasConstantFactor = float(pDesc->mDepthBias);
+    rs.depthBiasConstantFactor = (float)pDesc->mDepthBias;
     rs.depthBiasClamp = 0.0f;
     rs.depthBiasSlopeFactor = pDesc->mSlopeScaledDepthBias;
     rs.lineWidth = 1;
@@ -1715,10 +1770,10 @@ static inline VkPipelineRasterizationStateCreateInfo util_to_rasterizer_desc(Ren
 /************************************************************************/
 // Create default resources to be used a null descriptors in case user does not specify some descriptors
 /************************************************************************/
-static VkPipelineRasterizationStateCreateInfo gDefaultRasterizerDesc = {};
-static VkPipelineDepthStencilStateCreateInfo  gDefaultDepthDesc = {};
-static VkPipelineColorBlendStateCreateInfo    gDefaultBlendDesc = {};
-static VkPipelineColorBlendAttachmentState    gDefaultBlendAttachments[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+static VkPipelineRasterizationStateCreateInfo gDefaultRasterizerDesc = { 0 };
+static VkPipelineDepthStencilStateCreateInfo  gDefaultDepthDesc = { 0 };
+static VkPipelineColorBlendStateCreateInfo    gDefaultBlendDesc = { 0 };
+static VkPipelineColorBlendAttachmentState    gDefaultBlendAttachments[MAX_RENDER_TARGET_ATTACHMENTS] = { { 0 } };
 
 typedef struct NullDescriptors
 {
@@ -1749,7 +1804,7 @@ static void TransitionInitialLayout(Renderer* pRenderer, Texture* pTexture, Reso
     TextureBarrier barrier = { pTexture, RESOURCE_STATE_UNDEFINED, startState };
     cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
     endCmd(cmd);
-    QueueSubmitDesc submitDesc = {};
+    QueueSubmitDesc submitDesc = { 0 };
     submitDesc.mCmdCount = 1;
     submitDesc.ppCmds = &cmd;
     submitDesc.pSignalFence = pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex];
@@ -1767,7 +1822,7 @@ static void ResetQueryPool(Renderer* pRenderer, QueryPool* pQueryPool)
     beginCmd(cmd);
     vkCmdResetQueryPool(cmd->mVk.pCmdBuf, pQueryPool->mVk.pQueryPool, 0, pQueryPool->mCount);
     endCmd(cmd);
-    QueueSubmitDesc submitDesc = {};
+    QueueSubmitDesc submitDesc = { 0 };
     submitDesc.mCmdCount = 1;
     submitDesc.ppCmds = &cmd;
     submitDesc.pSignalFence = pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex];
@@ -1784,7 +1839,7 @@ static void add_default_resources(Renderer* pRenderer)
     {
         uint32_t    nodeIndex = pRenderer->mGpuMode == GPU_MODE_UNLINKED ? pRenderer->mUnlinkedRendererIndex : i;
         // 1D texture
-        TextureDesc textureDesc = {};
+        TextureDesc textureDesc = { 0 };
         textureDesc.mNodeIndex = nodeIndex;
         textureDesc.mArraySize = 1;
         textureDesc.mDepth = 1;
@@ -1862,7 +1917,7 @@ static void add_default_resources(Renderer* pRenderer)
         textureDesc.pName = "DefaultTextureSRV_CUBE_ARRAY";
         addTexture(pRenderer, &textureDesc, &pRenderer->pNullDescriptors->pDefaultTextureSRV[i][TEXTURE_DIM_CUBE_ARRAY]);
 
-        BufferDesc bufferDesc = {};
+        BufferDesc bufferDesc = { 0 };
         bufferDesc.mNodeIndex = nodeIndex;
         bufferDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
@@ -1879,13 +1934,13 @@ static void add_default_resources(Renderer* pRenderer)
         addBuffer(pRenderer, &bufferDesc, &pRenderer->pNullDescriptors->pDefaultBufferUAV[i]);
     }
 
-    SamplerDesc samplerDesc = {};
+    SamplerDesc samplerDesc = { 0 };
     samplerDesc.mAddressU = ADDRESS_MODE_CLAMP_TO_BORDER;
     samplerDesc.mAddressV = ADDRESS_MODE_CLAMP_TO_BORDER;
     samplerDesc.mAddressW = ADDRESS_MODE_CLAMP_TO_BORDER;
     addSampler(pRenderer, &samplerDesc, &pRenderer->pNullDescriptors->pDefaultSampler);
 
-    BlendStateDesc blendStateDesc = {};
+    BlendStateDesc blendStateDesc = { { 0 } };
     blendStateDesc.mDstAlphaFactors[0] = BC_ZERO;
     blendStateDesc.mDstFactors[0] = BC_ZERO;
     blendStateDesc.mSrcAlphaFactors[0] = BC_ONE;
@@ -1895,7 +1950,7 @@ static void add_default_resources(Renderer* pRenderer)
     blendStateDesc.mIndependentBlend = false;
     gDefaultBlendDesc = util_to_blend_desc(&blendStateDesc, gDefaultBlendAttachments);
 
-    DepthStateDesc depthStateDesc = {};
+    DepthStateDesc depthStateDesc = { 0 };
     depthStateDesc.mDepthFunc = CMP_LEQUAL;
     depthStateDesc.mDepthTest = false;
     depthStateDesc.mDepthWrite = false;
@@ -1905,7 +1960,7 @@ static void add_default_resources(Renderer* pRenderer)
     depthStateDesc.mStencilWriteMask = 0xFF;
     gDefaultDepthDesc = util_to_depth_desc(&depthStateDesc);
 
-    RasterizerStateDesc rasterizerStateDesc = {};
+    RasterizerStateDesc rasterizerStateDesc = { 0 };
     rasterizerStateDesc.mCullMode = CULL_MODE_BACK;
     gDefaultRasterizerDesc = util_to_rasterizer_desc(pRenderer, &rasterizerStateDesc);
 
@@ -1915,20 +1970,20 @@ static void add_default_resources(Renderer* pRenderer)
     // Transition resources
     for (uint32_t nodeIndex = 0; nodeIndex < pRenderer->mLinkedNodeCount; ++nodeIndex)
     {
-        QueueDesc queueDesc = {};
+        QueueDesc queueDesc = { 0 };
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
         initQueue(pRenderer, &queueDesc, &pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex]);
-        CmdPoolDesc cmdPoolDesc = {};
+        CmdPoolDesc cmdPoolDesc = { 0 };
         cmdPoolDesc.pQueue = pRenderer->pNullDescriptors->pInitialTransitionQueue[nodeIndex];
         cmdPoolDesc.mTransient = true;
         initCmdPool(pRenderer, &cmdPoolDesc, &pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
-        CmdDesc cmdDesc = {};
+        CmdDesc cmdDesc = { 0 };
         cmdDesc.pPool = pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex];
         initCmd(pRenderer, &cmdDesc, &pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex]);
         initFence(pRenderer, &pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex]);
 
         Cmd*           cmd = pRenderer->pNullDescriptors->pInitialTransitionCmd[nodeIndex];
-        TextureBarrier barriers[TEXTURE_DIM_COUNT * 2] = {};
+        TextureBarrier barriers[TEXTURE_DIM_COUNT * 2] = { { 0 } };
         uint32_t       barrierCount = 0;
         resetCmdPool(pRenderer, pRenderer->pNullDescriptors->pInitialTransitionCmdPool[nodeIndex]);
         beginCmd(cmd);
@@ -1937,19 +1992,19 @@ static void add_default_resources(Renderer* pRenderer)
         {
             if (pRenderer->pNullDescriptors->pDefaultTextureSRV[nodeIndex][dim])
             {
-                barriers[barrierCount++] = { pRenderer->pNullDescriptors->pDefaultTextureSRV[nodeIndex][dim], RESOURCE_STATE_UNDEFINED,
-                                             RESOURCE_STATE_SHADER_RESOURCE };
+                barriers[barrierCount++] = (TextureBarrier){ pRenderer->pNullDescriptors->pDefaultTextureSRV[nodeIndex][dim],
+                                                             RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_SHADER_RESOURCE };
             }
             if (pRenderer->pNullDescriptors->pDefaultTextureUAV[nodeIndex][dim])
             {
-                barriers[barrierCount++] = { pRenderer->pNullDescriptors->pDefaultTextureUAV[nodeIndex][dim], RESOURCE_STATE_UNDEFINED,
-                                             RESOURCE_STATE_UNORDERED_ACCESS };
+                barriers[barrierCount++] = (TextureBarrier){ pRenderer->pNullDescriptors->pDefaultTextureUAV[nodeIndex][dim],
+                                                             RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_UNORDERED_ACCESS };
             }
         }
 
         cmdResourceBarrier(cmd, 0, NULL, barrierCount, barriers, 0, NULL);
         endCmd(cmd);
-        QueueSubmitDesc submitDesc = {};
+        QueueSubmitDesc submitDesc = { 0 };
         submitDesc.mCmdCount = 1;
         submitDesc.ppCmds = &cmd;
         submitDesc.pSignalFence = pRenderer->pNullDescriptors->pInitialTransitionFence[nodeIndex];
@@ -2044,7 +2099,7 @@ VkSampleCountFlagBits util_to_vk_sample_count(Renderer* pRenderer, SampleCount s
     {
         if ((pRenderer->pGpu->mFrameBufferSamplesCount & sampleCount) == 0)
         {
-            LOGF(LogLevel::eWARNING, "Sample Count (%u) not supported. Trying a lower sample count (%u)", sampleCount, sampleCount / 2);
+            LOGF(eWARNING, "Sample Count (%u) not supported. Trying a lower sample count (%u)", sampleCount, sampleCount / 2);
             sampleCount = (SampleCount)(sampleCount / 2);
         }
         else
@@ -2175,7 +2230,7 @@ VkImageUsageFlags util_to_vk_image_usage_flags(ResourceState startState)
 uint32_t util_vk_image_array_size(const TextureDesc* pDesc, VkImageUsageFlags usageFlags)
 {
     UNREF_PARAM(usageFlags);
-    uint arraySize = pDesc->mArraySize;
+    uint32_t arraySize = pDesc->mArraySize;
 #if defined(QUEST_VR)
     const VkImageUsageFlags renderTargetUsageFlags = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
     if ((usageFlags & renderTargetUsageFlags) == 0 && // If not a render target
@@ -2291,14 +2346,14 @@ VkImageLayout util_to_vk_image_layout(ResourceState usage)
     return VK_IMAGE_LAYOUT_UNDEFINED;
 }
 
-uint32_t util_get_memory_type(uint32_t typeBits, const VkPhysicalDeviceMemoryProperties& memoryProperties, VkMemoryPropertyFlags properties,
-                              VkBool32* memTypeFound = nullptr)
+uint32_t util_get_memory_type(uint32_t typeBits, const VkPhysicalDeviceMemoryProperties* pMemoryProperties,
+                              VkMemoryPropertyFlags properties, VkBool32* memTypeFound)
 {
-    for (uint32_t i = 0; i < memoryProperties.memoryTypeCount; i++)
+    for (uint32_t i = 0; i < pMemoryProperties->memoryTypeCount; i++)
     {
         if ((typeBits & 1) == 1)
         {
-            if ((memoryProperties.memoryTypes[i].propertyFlags & properties) == properties)
+            if ((pMemoryProperties->memoryTypes[i].propertyFlags & properties) == properties)
             {
                 if (memTypeFound)
                 {
@@ -2317,7 +2372,7 @@ uint32_t util_get_memory_type(uint32_t typeBits, const VkPhysicalDeviceMemoryPro
     }
     else
     {
-        LOGF(LogLevel::eERROR, "Could not find a matching memory type");
+        LOGF(eERROR, "Could not find a matching memory type");
         ASSERT(0);
         return 0;
     }
@@ -2669,7 +2724,7 @@ void util_find_queue_family_index(const Renderer* pRenderer, uint32_t nodeIndex,
         queueFamilyIndex = 0;
         queueIndex = 0;
 
-        LOGF(LogLevel::eWARNING, "Could not find queue of type %u. Using default queue", (uint32_t)queueType);
+        LOGF(eWARNING, "Could not find queue of type %u. Using default queue", (uint32_t)queueType);
     }
 
     if (pOutProps)
@@ -2912,7 +2967,7 @@ static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pCon
     vkGetPhysicalDeviceFeatures2KHR(pGpuDesc->mVk.pGpu, &gpuFeatures2);
 
     // Get memory properties
-    VkPhysicalDeviceMemoryProperties gpuMemoryProperties = {};
+    VkPhysicalDeviceMemoryProperties gpuMemoryProperties = { 0 };
     vkGetPhysicalDeviceMemoryProperties(pGpuDesc->mVk.pGpu, &gpuMemoryProperties);
 
     // Get device properties
@@ -3054,7 +3109,7 @@ static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pCon
     if (gpuVendorEquals(pGpuDesc->mGpuVendorPreset.mVendorId, "nvidia"))
     {
 #if defined(NVAPI)
-        if (NvAPI_Status::NVAPI_OK == gNvStatus)
+        if (NVAPI_OK == gNvStatus)
         {
             snprintf(pGpuDesc->mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%lu.%lu", gNvGpuInfo.driverVersion / 100,
                      gNvGpuInfo.driverVersion % 100);
@@ -3119,15 +3174,16 @@ void InitializeBufferCreateInfo(Renderer* pRenderer, const BufferDesc* pDesc, Vk
         allocationSize = round_up_64(allocationSize, minAlignment);
     }
 
-    DECLARE_ZERO(VkBufferCreateInfo, add_info);
-    add_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-    add_info.pNext = NULL;
-    add_info.flags = 0;
-    add_info.size = allocationSize;
-    add_info.usage = util_to_vk_buffer_usage(pDesc->mFlags, pDesc->mDescriptors, pDesc->mFormat != TinyImageFormat_UNDEFINED);
-    add_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    add_info.queueFamilyIndexCount = 0;
-    add_info.pQueueFamilyIndices = NULL;
+    VkBufferCreateInfo add_info = {
+        .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+        .pNext = NULL,
+        .flags = 0,
+        .size = allocationSize,
+        .usage = util_to_vk_buffer_usage(pDesc->mFlags, pDesc->mDescriptors, pDesc->mFormat != TinyImageFormat_UNDEFINED),
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        .queueFamilyIndexCount = 0,
+        .pQueueFamilyIndices = NULL,
+    };
 
     // Buffer can be used as dest in a transfer command (Uploading data to a storage buffer, Readback query data)
     if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY || pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_TO_CPU ||
@@ -3140,7 +3196,7 @@ void InitializeBufferCreateInfo(Renderer* pRenderer, const BufferDesc* pDesc, Vk
 }
 
 // Holds variables that might be pointed by VkImageCreateInfo::pNext and additional output from InitializeImageCreateInfo
-struct ImageCreateInfoExtras
+typedef struct ImageCreateInfoExtras
 {
     VmaAllocationCreateInfo mMemReq;
 
@@ -3154,7 +3210,7 @@ struct ImageCreateInfoExtras
     VkFormat mPlanarFormat;
 
     bool mLazilyAllocated;
-};
+} ImageCreateInfoExtras;
 
 void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, VkImageCreateInfo* pOutInfo, ImageCreateInfoExtras* pExtras)
 {
@@ -3166,7 +3222,7 @@ void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, Vk
     const DescriptorType descriptors = pDesc->mDescriptors;
 
     const VkImageUsageFlags additionalFlags = util_to_vk_image_usage_flags(pDesc->mStartState);
-    const uint              arraySize = util_vk_image_array_size(pDesc, additionalFlags);
+    const uint32_t          arraySize = util_vk_image_array_size(pDesc, additionalFlags);
     const VkImageType       image_type = util_to_vk_image_type(pDesc);
 
     const uint32_t numOfPlanes = TinyImageFormat_NumOfPlanes(pDesc->mFormat);
@@ -3178,26 +3234,24 @@ void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, Vk
     if (image_type == VK_IMAGE_TYPE_3D)
         arrayRequired = true;
 
-    DECLARE_ZERO(VkImageCreateInfo, add_info);
-    add_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-    add_info.pNext = NULL;
-    add_info.flags =
-        pDesc->mFlags & TEXTURE_CREATION_FLAG_SAMPLE_LOCATIONS_COMPATIBLE ? VK_IMAGE_CREATE_SAMPLE_LOCATIONS_COMPATIBLE_DEPTH_BIT_EXT : 0;
-    add_info.imageType = image_type;
-    add_info.format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
-    add_info.extent.width = pDesc->mWidth;
-    add_info.extent.height = pDesc->mHeight;
-    add_info.extent.depth = pDesc->mDepth;
-    add_info.mipLevels = pDesc->mMipLevels;
-    add_info.arrayLayers = arraySize;
-    add_info.samples = util_to_vk_sample_count(pRenderer, pDesc->mSampleCount);
-    add_info.tiling = VK_IMAGE_TILING_OPTIMAL;
-    add_info.usage = util_to_vk_image_usage(descriptors);
-    add_info.usage |= additionalFlags;
-    add_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    add_info.queueFamilyIndexCount = 0;
-    add_info.pQueueFamilyIndices = NULL;
-    add_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    VkImageCreateInfo add_info = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        .flags = pDesc->mFlags & TEXTURE_CREATION_FLAG_SAMPLE_LOCATIONS_COMPATIBLE
+                     ? VK_IMAGE_CREATE_SAMPLE_LOCATIONS_COMPATIBLE_DEPTH_BIT_EXT
+                     : 0,
+        .imageType = image_type,
+        .format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat),
+        .extent.width = pDesc->mWidth,
+        .extent.height = pDesc->mHeight,
+        .extent.depth = pDesc->mDepth,
+        .mipLevels = pDesc->mMipLevels,
+        .arrayLayers = arraySize,
+        .samples = util_to_vk_sample_count(pRenderer, pDesc->mSampleCount),
+        .tiling = VK_IMAGE_TILING_OPTIMAL,
+        .usage = util_to_vk_image_usage(descriptors) | additionalFlags,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+    };
 
     if ((DESCRIPTOR_TYPE_TEXTURE_CUBE == (descriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE)))
         add_info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;
@@ -3212,7 +3266,7 @@ void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, Vk
 
     ASSERT((pRenderer->pGpu->mFormatCaps[pDesc->mFormat] & FORMAT_CAP_READ) && "GPU shader can't' read from this format");
 
-    DECLARE_ZERO(VkFormatProperties, format_props);
+    VkFormatProperties format_props = { 0 };
     vkGetPhysicalDeviceFormatProperties(pRenderer->pGpu->mVk.pGpu, add_info.format, &format_props);
 
     // Verify that GPU supports this format
@@ -3237,8 +3291,7 @@ void InitializeImageCreateInfo(Renderer* pRenderer, const TextureDesc* pDesc, Vk
             void*                                 pHandle;
             VkExternalMemoryHandleTypeFlagBitsKHR mHandleType;
         };
-        ;
-        ImportHandleInfo* pHandleInfo = (ImportHandleInfo*)pDesc->pNativeHandle;
+        struct ImportHandleInfo* pHandleInfo = (struct ImportHandleInfo*)pDesc->pNativeHandle;
 
         pExtras->mExternalInfo.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO_KHR;
         pExtras->mExternalInfo.pNext = NULL;
@@ -3317,7 +3370,7 @@ void CreateInstance(const char* app_name, const RendererContextDesc* pDesc, uint
                     const char** userDefinedInstanceLayers, RendererContext* pContext)
 {
     // These are the extensions that we have loaded
-    const char* instanceExtensionCache[MAX_INSTANCE_EXTENSIONS] = {};
+    const char* instanceExtensionCache[MAX_INSTANCE_EXTENSIONS] = { 0 };
 
     uint32_t layerCount = 0;
     uint32_t extCount = 0;
@@ -3342,14 +3395,15 @@ void CreateInstance(const char* app_name, const RendererContextDesc* pDesc, uint
     }
 #endif
 
-    DECLARE_ZERO(VkApplicationInfo, app_info);
-    app_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-    app_info.pNext = NULL;
-    app_info.pApplicationName = app_name;
-    app_info.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
-    app_info.pEngineName = "TheForge";
-    app_info.engineVersion = VK_MAKE_VERSION(1, 0, 0);
-    app_info.apiVersion = TARGET_VULKAN_API_VERSION;
+    VkApplicationInfo app_info = {
+        .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
+        .pNext = NULL,
+        .pApplicationName = app_name,
+        .applicationVersion = VK_MAKE_VERSION(1, 0, 0),
+        .pEngineName = "TheForge",
+        .engineVersion = VK_MAKE_VERSION(1, 0, 0),
+        .apiVersion = TARGET_VULKAN_API_VERSION,
+    };
 
     const char** layerTemp = NULL;
     arrsetcap(layerTemp, userDefinedInstanceLayerCount);
@@ -3474,17 +3528,18 @@ void CreateInstance(const char* app_name, const RendererContextDesc* pDesc, uint
 #endif
 
         // Add more extensions here
-        DECLARE_ZERO(VkInstanceCreateInfo, create_info);
-        create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+        VkInstanceCreateInfo create_info = {            
+            .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
+            .flags = 0,
+            .pApplicationInfo = &app_info,
+            .enabledLayerCount = (uint32_t)arrlen(layerTemp),
+            .ppEnabledLayerNames = layerTemp,
+            .enabledExtensionCount = extension_count,
+            .ppEnabledExtensionNames = instanceExtensionCache,
 #if VK_HEADER_VERSION >= 108
-        create_info.pNext = &validationFeaturesExt;
+            .pNext = &validationFeaturesExt,
 #endif
-        create_info.flags = 0;
-        create_info.pApplicationInfo = &app_info;
-        create_info.enabledLayerCount = (uint32_t)arrlen(layerTemp);
-        create_info.ppEnabledLayerNames = layerTemp;
-        create_info.enabledExtensionCount = extension_count;
-        create_info.ppEnabledExtensionNames = instanceExtensionCache;
+        };
 
         LOGF(eINFO, "Creating VkInstance with %ti enabled instance layers:", arrlen(layerTemp));
         for (int i = 0; i < arrlen(layerTemp); i++)
@@ -3504,7 +3559,7 @@ void CreateInstance(const char* app_name, const RendererContextDesc* pDesc, uint
     VkResult debugCallbackRes = VK_ERROR_UNKNOWN;
     if (pContext->mVk.mDebugUtilsExtension)
     {
-        VkDebugUtilsMessengerCreateInfoEXT create_info = {};
+        VkDebugUtilsMessengerCreateInfoEXT create_info = { 0 };
         create_info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
         create_info.pfnUserCallback = DebugUtilsCallback;
         create_info.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
@@ -3527,15 +3582,18 @@ void CreateInstance(const char* app_name, const RendererContextDesc* pDesc, uint
     }
     if (debugCallbackRes != VK_SUCCESS && pContext->mVk.mDebugReportExtension)
     {
-        DECLARE_ZERO(VkDebugReportCallbackCreateInfoEXT, create_info);
-        create_info.sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CREATE_INFO_EXT;
-        create_info.pNext = NULL;
-        create_info.pfnCallback = DebugReportCallback;
-        create_info.flags = VK_DEBUG_REPORT_WARNING_BIT_EXT |
+        VkDebugReportCallbackCreateInfoEXT create_info = {
+            .sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CREATE_INFO_EXT,
+            .pNext = NULL,
+            .pfnCallback = DebugReportCallback,
+            .flags = VK_DEBUG_REPORT_WARNING_BIT_EXT 
+                | VK_DEBUG_REPORT_ERROR_BIT_EXT 
+                | VK_DEBUG_REPORT_DEBUG_BIT_EXT
+        /* | VK_DEBUG_REPORT_INFORMATION_BIT_EXT*/
 #if defined(NX64) || defined(__ANDROID__)
-                            VK_DEBUG_REPORT_PERFORMANCE_WARNING_BIT_EXT | // Performance warnings are not very vaild on desktop
-#endif
-                            VK_DEBUG_REPORT_ERROR_BIT_EXT | VK_DEBUG_REPORT_DEBUG_BIT_EXT /* | VK_DEBUG_REPORT_INFORMATION_BIT_EXT*/;
+                | VK_DEBUG_REPORT_PERFORMANCE_WARNING_BIT_EXT // Performance warnings are not very vaild on desktop
+#endif        
+        };
         VkResult res =
             vkCreateDebugReportCallbackEXT(pContext->mVk.pInstance, &create_info,
                                            GetAllocationCallbacks(VK_OBJECT_TYPE_DEBUG_REPORT_CALLBACK_EXT), &(pContext->mVk.pDebugReport));
@@ -3577,14 +3635,14 @@ static bool SelectBestGpu(Renderer* pRenderer)
 
     if (gpuCount < 1)
     {
-        LOGF(LogLevel::eERROR, "Failed to enumerate any physical Vulkan devices");
+        LOGF(eERROR, "Failed to enumerate any physical Vulkan devices");
         ASSERT(gpuCount);
         return false;
     }
 
     // update renderer gpu settings
 
-    GpuDesc gpuDesc[MAX_MULTIPLE_GPUS] = {};
+    GpuDesc gpuDesc[MAX_MULTIPLE_GPUS] = { 0 };
 
     for (uint32_t i = 0; i < pRenderer->pContext->mGpuCount; ++i)
     {
@@ -3621,25 +3679,28 @@ static bool SelectBestGpu(Renderer* pRenderer)
         return false;
     }
 
-    LOGF(LogLevel::eINFO, "GPU[%u] is selected as default GPU", gpuIndex);
-    LOGF(LogLevel::eINFO, "Name of selected gpu: %s", pRenderer->pGpu->mGpuVendorPreset.mGpuName);
-    LOGF(LogLevel::eINFO, "Vendor id of selected gpu: %#x", pRenderer->pGpu->mGpuVendorPreset.mVendorId);
-    LOGF(LogLevel::eINFO, "Model id of selected gpu: %#x", pRenderer->pGpu->mGpuVendorPreset.mModelId);
-    LOGF(LogLevel::eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pGpu->mGpuVendorPreset.mPresetLevel));
+    LOGF(eINFO, "GPU[%u] is selected as default GPU", gpuIndex);
+    LOGF(eINFO, "Name of selected gpu: %s", pRenderer->pGpu->mGpuVendorPreset.mGpuName);
+    LOGF(eINFO, "Vendor id of selected gpu: %#x", pRenderer->pGpu->mGpuVendorPreset.mVendorId);
+    LOGF(eINFO, "Model id of selected gpu: %#x", pRenderer->pGpu->mGpuVendorPreset.mModelId);
+    LOGF(eINFO, "Preset of selected gpu: %s", presetLevelToString(pRenderer->pGpu->mGpuVendorPreset.mPresetLevel));
 
     return true;
 }
+
+#define VULKAN_MAX_QUEUE_FAMILY_COUNT 16
+#define VULKAN_MAX_QUEUE_COUNT        64
 
 static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 {
     ASSERT(VK_NULL_HANDLE != pRenderer->pContext->mVk.pInstance);
 
     // These are the extensions that we have loaded
-    const char* deviceExtensionCache[MAX_DEVICE_EXTENSIONS] = {};
+    const char* deviceExtensionCache[MAX_DEVICE_EXTENSIONS] = { 0 };
     uint32_t    extension_count = 0;
 
     VkDeviceGroupDeviceCreateInfoKHR   deviceGroupInfo = { VK_STRUCTURE_TYPE_DEVICE_GROUP_DEVICE_CREATE_INFO_KHR };
-    VkPhysicalDeviceGroupPropertiesKHR props[MAX_LINKED_GPUS] = {};
+    VkPhysicalDeviceGroupPropertiesKHR props[MAX_LINKED_GPUS] = { 0 };
 
     pRenderer->mLinkedNodeCount = 1;
     if (pRenderer->mGpuMode == GPU_MODE_LINKED && pRenderer->pContext->mVk.mDeviceGroupCreationExtension)
@@ -3712,7 +3773,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     if (gSwappyEnabled)
     {
         // Determine the number of required extensions.
-        SwappyVk_determineDeviceExtensions(pGpu->mVk.pGpu, extCount, exts, &swappyExtensionCount, nullptr);
+        SwappyVk_determineDeviceExtensions(pGpu->mVk.pGpu, extCount, exts, &swappyExtensionCount, NULL);
 
         // Determine the required extensions.
         pSwappyExtensions = (char**)tf_malloc(swappyExtensionCount * sizeof(char*));
@@ -3859,7 +3920,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     // Note: on some devices this extention causes crash on swapchain creation even though it is reported as supported
     gEnableDeviceMemoryTracking &= !pRenderer->pGpu->mDeviceMemoryReportCrashWorkaround;
 
-    VkDeviceDeviceMemoryReportCreateInfoEXT memoryReport = {};
+    VkDeviceDeviceMemoryReportCreateInfoEXT memoryReport = { 0 };
     memoryReport.flags = 0;
     memoryReport.pfnUserCallback = MemoryReportCallback;
     memoryReport.pUserData = (void*)&gDeviceMemStats.mMemoryAllocCount;
@@ -3875,9 +3936,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     vkGetPhysicalDeviceQueueFamilyProperties(pRenderer->pGpu->mVk.pGpu, &queueFamiliesCount, queueFamiliesProperties);
 
     // need a queue_priority for each queue in the queue family we create
-    constexpr uint32_t       kMaxQueueFamilies = 16;
-    constexpr uint32_t       kMaxQueueCount = 64;
-    float                    queueFamilyPriorities[kMaxQueueFamilies][kMaxQueueCount] = {};
+    float                    queueFamilyPriorities[VULKAN_MAX_QUEUE_FAMILY_COUNT][VULKAN_MAX_QUEUE_COUNT] = { 0 };
     uint32_t                 queue_create_infos_count = 0;
     VkDeviceQueueCreateInfo* queue_create_infos = (VkDeviceQueueCreateInfo*)alloca(queueFamiliesCount * sizeof(VkDeviceQueueCreateInfo));
 
@@ -3900,17 +3959,17 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
                 queueCount = 1;
             }
 
-            ASSERT(queueCount <= kMaxQueueCount);
-            queueCount = min(queueCount, kMaxQueueCount);
+            ASSERT(queueCount <= VULKAN_MAX_QUEUE_COUNT);
+            queueCount = MIN(queueCount, VULKAN_MAX_QUEUE_COUNT);
 
-            queue_create_infos[queue_create_infos_count] = {};
-            queue_create_infos[queue_create_infos_count].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-            queue_create_infos[queue_create_infos_count].pNext = NULL;
-            queue_create_infos[queue_create_infos_count].flags = 0;
-            queue_create_infos[queue_create_infos_count].queueFamilyIndex = i;
-            queue_create_infos[queue_create_infos_count].queueCount = queueCount;
-            queue_create_infos[queue_create_infos_count].pQueuePriorities = queueFamilyPriorities[i];
-            queue_create_infos_count++;
+            queue_create_infos[queue_create_infos_count++] = (VkDeviceQueueCreateInfo){
+                .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+                .pNext = NULL,
+                .flags = 0,
+                .queueFamilyIndex = i,
+                .queueCount = queueCount,
+                .pQueuePriorities = queueFamilyPriorities[i],
+            };
 
             for (uint32_t n = 0; n < pRenderer->mLinkedNodeCount; ++n)
             {
@@ -3925,17 +3984,18 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
                                   sizeof(oculusVRDeviceExtensionBuffer));
 #endif
 
-    VkDeviceCreateInfo create_info = {};
-    create_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-    create_info.pNext = &gpuFeatures2;
-    create_info.flags = 0;
-    create_info.queueCreateInfoCount = queue_create_infos_count;
-    create_info.pQueueCreateInfos = queue_create_infos;
-    create_info.enabledLayerCount = 0;
-    create_info.ppEnabledLayerNames = NULL;
-    create_info.enabledExtensionCount = extension_count;
-    create_info.ppEnabledExtensionNames = deviceExtensionCache;
-    create_info.pEnabledFeatures = NULL;
+    VkDeviceCreateInfo create_info = {
+        .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+        .pNext = &gpuFeatures2,
+        .flags = 0,
+        .queueCreateInfoCount = queue_create_infos_count,
+        .pQueueCreateInfos = queue_create_infos,
+        .enabledLayerCount = 0,
+        .ppEnabledLayerNames = NULL,
+        .enabledExtensionCount = extension_count,
+        .ppEnabledExtensionNames = deviceExtensionCache,
+        .pEnabledFeatures = NULL,
+    };
 
     /************************************************************************/
     // Add Device Group Extension if requested and available
@@ -3953,13 +4013,13 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 
     if (pGpu->mDedicatedAllocationExtension)
     {
-        LOGF(LogLevel::eINFO, "Successfully loaded Dedicated Allocation extension");
+        LOGF(eINFO, "Successfully loaded Dedicated Allocation extension");
     }
 
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
     if (pGpu->mExternalMemoryExtension)
     {
-        LOGF(LogLevel::eINFO, "Successfully loaded External Memory extension");
+        LOGF(eINFO, "Successfully loaded External Memory extension");
     }
 #endif
 
@@ -3967,53 +4027,53 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
     {
         pfnVkCmdDrawIndirectCountKHR = vkCmdDrawIndirectCountKHR;
         pfnVkCmdDrawIndexedIndirectCountKHR = vkCmdDrawIndexedIndirectCountKHR;
-        LOGF(LogLevel::eINFO, "Successfully loaded Draw Indirect extension");
+        LOGF(eINFO, "Successfully loaded Draw Indirect extension");
     }
     else if (pGpu->mAMDDrawIndirectCountExtension)
     {
         pfnVkCmdDrawIndirectCountKHR = vkCmdDrawIndirectCountAMD;
         pfnVkCmdDrawIndexedIndirectCountKHR = vkCmdDrawIndexedIndirectCountAMD;
-        LOGF(LogLevel::eINFO, "Successfully loaded AMD Draw Indirect extension");
+        LOGF(eINFO, "Successfully loaded AMD Draw Indirect extension");
     }
 
     if (pGpu->mAMDGCNShaderExtension)
     {
-        LOGF(LogLevel::eINFO, "Successfully loaded AMD GCN Shader extension");
+        LOGF(eINFO, "Successfully loaded AMD GCN Shader extension");
     }
 
     if (pGpu->mAMDShaderInfoExtension)
     {
-        LOGF(LogLevel::eINFO, "Successfully loaded AMD Shader Info extension");
+        LOGF(eINFO, "Successfully loaded AMD Shader Info extension");
     }
 
     if (pGpu->mDescriptorIndexingExtension)
     {
-        LOGF(LogLevel::eINFO, "Successfully loaded Descriptor Indexing extension");
+        LOGF(eINFO, "Successfully loaded Descriptor Indexing extension");
     }
 
     if (pGpu->mRayPipelineSupported)
     {
-        LOGF(LogLevel::eINFO, "Successfully loaded Khronos Ray Pipeline extensions");
+        LOGF(eINFO, "Successfully loaded Khronos Ray Pipeline extensions");
     }
 
     if (pGpu->mRayQuerySupported)
     {
-        LOGF(LogLevel::eINFO, "Successfully loaded Khronos Ray Query extensions");
+        LOGF(eINFO, "Successfully loaded Khronos Ray Query extensions");
     }
 
     if (pGpu->m64BitAtomicsSupported)
     {
-        LOGF(LogLevel::eINFO, "Successfully loaded 64 bit Shader Atomic extension");
+        LOGF(eINFO, "Successfully loaded 64 bit Shader Atomic extension");
     }
 
     if (pGpu->mDynamicRenderingSupported)
     {
-        LOGF(LogLevel::eINFO, "Successfully loaded Dynamic Rendering extension");
+        LOGF(eINFO, "Successfully loaded Dynamic Rendering extension");
     }
 
     if (pGpu->mDeviceFaultExtension)
     {
-        LOGF(LogLevel::eINFO, "Successfully loaded Device Fault extension");
+        LOGF(eINFO, "Successfully loaded Device Fault extension");
     }
 
 #if defined(GFX_ENABLE_SWAPPY)
@@ -4038,14 +4098,14 @@ static void RemoveDevice(Renderer* pRenderer)
 
 VkDeviceMemory get_vk_device_memory(Renderer* pRenderer, Buffer* pBuffer)
 {
-    VmaAllocationInfo allocInfo = {};
+    VmaAllocationInfo allocInfo = { 0 };
     vmaGetAllocationInfo(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation, &allocInfo);
     return allocInfo.deviceMemory;
 }
 
 uint64_t get_vk_device_memory_offset(Renderer* pRenderer, Buffer* pBuffer)
 {
-    VmaAllocationInfo allocInfo = {};
+    VmaAllocationInfo allocInfo = { 0 };
     vmaGetAllocationInfo(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation, &allocInfo);
     return (uint64_t)allocInfo.offset;
 }
@@ -4061,21 +4121,21 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
     ASSERT(ppContext);
     ASSERT(gRendererCount == 0);
 
-    RendererContext* pContext = (RendererContext*)tf_calloc_memalign(1, alignof(RendererContext), sizeof(RendererContext));
+    RendererContext* pContext = (RendererContext*)tf_calloc_memalign(1, 64, sizeof(RendererContext));
 
     for (uint32_t i = 0; i < TF_ARRAY_COUNT(pContext->mGpus); ++i)
     {
         setDefaultGPUProperties(&pContext->mGpus[i]);
     }
 
-    AGSReturnCode agsRet = agsInit();
-    if (AGSReturnCode::AGS_SUCCESS == agsRet)
+    AGSReturnCode agsRet = (AGSReturnCode)agsInit();
+    if (AGS_SUCCESS == agsRet)
     {
         agsPrintDriverInfo();
     }
 
     NvAPI_Status nvStatus = nvapiInit();
-    if (NvAPI_Status::NVAPI_OK == nvStatus)
+    if (NVAPI_OK == nvStatus)
     {
         nvapiPrintDriverInfo();
     }
@@ -4084,7 +4144,7 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
     VkResult vkRes = volkInitializeWithDispatchTables(pRenderer);
     if (vkRes != VK_SUCCESS)
     {
-        LOGF(LogLevel::eERROR, "Failed to initialize Vulkan");
+        LOGF(eERROR, "Failed to initialize Vulkan");
         return false;
     }
 #else
@@ -4111,7 +4171,7 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
     VkResult vkRes = volkInitialize();
     if (vkRes != VK_SUCCESS)
     {
-        LOGF(LogLevel::eERROR, "Failed to initialize Vulkan");
+        LOGF(eERROR, "Failed to initialize Vulkan");
         return;
     }
 
@@ -4120,12 +4180,12 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
 
     uint32_t gpuCount = 0;
     CHECK_VKRESULT_INSTANCE(vkEnumeratePhysicalDevices(pContext->mVk.pInstance, &gpuCount, NULL));
-    gpuCount = min((uint32_t)MAX_MULTIPLE_GPUS, gpuCount);
+    gpuCount = MIN((uint32_t)MAX_MULTIPLE_GPUS, gpuCount);
 
-    VkPhysicalDevice gpus[MAX_MULTIPLE_GPUS] = {};
+    VkPhysicalDevice gpus[MAX_MULTIPLE_GPUS] = { 0 };
     CHECK_VKRESULT_INSTANCE(vkEnumeratePhysicalDevices(pContext->mVk.pInstance, &gpuCount, gpus));
 
-    bool     gpuValid[MAX_MULTIPLE_GPUS] = {};
+    bool     gpuValid[MAX_MULTIPLE_GPUS] = { 0 };
     uint32_t realGpuCount = 0;
 
     for (uint32_t i = 0; i < gpuCount; ++i)
@@ -4149,7 +4209,7 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
             }
         }
 
-        VkPhysicalDeviceProperties gpuProperties = {};
+        VkPhysicalDeviceProperties gpuProperties = { 0 };
         vkGetPhysicalDeviceProperties(gpus[i], &gpuProperties);
         gpuValid[i] = isGraphicsQueueAvailable && (VK_PHYSICAL_DEVICE_TYPE_CPU != gpuProperties.deviceType);
         if (gpuValid[i])
@@ -4177,7 +4237,7 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
         // ----- update vulkan features based on gpu.cfg
         pContext->mGpus[realGpu].mDynamicRenderingSupported &= gEnableDynamicRenderingExtension;
 
-        LOGF(LogLevel::eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", realGpu,
+        LOGF(eINFO, "GPU[%u] detected. Vendor ID: %#x, Model ID: %#x, Preset: %s, GPU Name: %s", realGpu,
              pContext->mGpus[realGpu].mGpuVendorPreset.mVendorId, pContext->mGpus[realGpu].mGpuVendorPreset.mModelId,
              presetLevelToString(pContext->mGpus[realGpu].mGpuVendorPreset.mPresetLevel),
              pContext->mGpus[realGpu].mGpuVendorPreset.mGpuName);
@@ -4200,12 +4260,12 @@ void exitRendererContext(RendererContext* pContext)
 #endif
 
 #if defined(GFX_DRIVER_MEMORY_TRACKING)
-    gDriverMemStats = {};
+    memset(&gDriverMemStats, 0, sizeof(DriverMemoryStats));
 #endif
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
     hmfree(gDeviceMemStats.mMemoryMap);
     exitMutex(&gDeviceMemStats.mMemoryMapMutex);
-    gDeviceMemStats = {};
+    memset(&gDeviceMemStats, 0, sizeof(DeviceMemoryStats));
 #endif
 
     SAFE_FREE(pContext);
@@ -4220,7 +4280,7 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
     ASSERT(pDesc);
     ASSERT(ppRenderer);
 
-    uint8_t* mem = (uint8_t*)tf_calloc_memalign(1, alignof(Renderer), sizeof(Renderer) + sizeof(NullDescriptors));
+    uint8_t* mem = (uint8_t*)tf_calloc_memalign(1, ALIGN_Renderer, sizeof(Renderer) + sizeof(NullDescriptors));
     ASSERT(mem);
 
     Renderer* pRenderer = (Renderer*)mem;
@@ -4262,7 +4322,7 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
                         if (gpuDesc->mDynamicRenderingSupported)
                         {
                             gpuDesc->mDynamicRenderingSupported = 0;
-                            LOGF(LogLevel::eWARNING, "Dynamic rendering feature was disabled for gpu: %u: %s.", gpuIndex,
+                            LOGF(eWARNING, "Dynamic rendering feature was disabled for gpu: %u: %s.", gpuIndex,
                                  gpuDesc->mVk.mGpuProperties.properties.deviceName);
                         }
                     }
@@ -4271,7 +4331,7 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
         }
         else
         {
-            RendererContextDesc contextDesc = {};
+            RendererContextDesc contextDesc = { 0 };
             contextDesc.mEnableGpuBasedValidation = pDesc->mEnableGpuBasedValidation;
 #if defined(SHADER_STATS_AVAILABLE)
             contextDesc.mEnableShaderStats = pDesc->mEnableShaderStats;
@@ -4308,8 +4368,8 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
                 exitRendererContext(pRenderer->pContext);
             }
             SAFE_FREE(pRenderer);
-            LOGF(LogLevel::eERROR, "Selected GPU has an Office Preset in gpu.cfg.");
-            LOGF(LogLevel::eERROR, "Office preset is not supported by The Forge.");
+            LOGF(eERROR, "Selected GPU has an Office Preset in gpu.cfg.");
+            LOGF(eERROR, "Office preset is not supported by The Forge.");
 
             // have the condition in the assert as well so its cleared when the assert message box appears
             ASSERT(pRenderer->pGpu->mGpuVendorPreset.mPresetLevel >= GPU_PRESET_VERYLOW); //-V547 //-V522
@@ -4342,7 +4402,7 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
             createInfo.flags |= VMA_ALLOCATOR_CREATE_AMD_DEVICE_COHERENT_MEMORY_BIT;
         }
 
-        VmaVulkanFunctions vulkanFunctions = {};
+        VmaVulkanFunctions vulkanFunctions = { 0 };
         vulkanFunctions.vkGetInstanceProcAddr = _vkGetInstanceProcAddr;
         vulkanFunctions.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
         vulkanFunctions.vkAllocateMemory = vkAllocateMemory;
@@ -4392,7 +4452,7 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
     // We still need to bind empty descriptor set here to keep some drivers happy
     VkDescriptorPoolSize descriptorPoolSizes[1] = { { VK_DESCRIPTOR_TYPE_SAMPLER, 1 } };
     AddDescriptorPool(pRenderer, 1, 0, descriptorPoolSizes, 1, &pRenderer->mVk.pEmptyDescriptorPool);
-    VkDescriptorSetLayoutCreateInfo layoutCreateInfo = {};
+    VkDescriptorSetLayoutCreateInfo layoutCreateInfo = { 0 };
     VkDescriptorSet*                emptySets[] = { &pRenderer->mVk.pEmptyDescriptorSet };
     layoutCreateInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     CHECK_VKRESULT(vkCreateDescriptorSetLayout(pRenderer->mVk.pDevice, &layoutCreateInfo,
@@ -4423,7 +4483,7 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
 
     if (pRenderer->pGpu->mNonUniformResourceIndexSupported)
     {
-        LOGF(LogLevel::eINFO, "GPU supports `nonuniformEXT`");
+        LOGF(eINFO, "GPU supports `nonuniformEXT`");
     }
 
     util_find_queue_family_index(pRenderer, 0, QUEUE_TYPE_GRAPHICS, NULL, &pRenderer->mVk.mGraphicsQueueFamilyIndex, NULL);
@@ -4442,7 +4502,7 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
         if (pDesc->mGpuMode != GPU_MODE_UNLINKED)
             exitRendererContext(pRenderer->pContext);
         SAFE_FREE(pRenderer);
-        LOGF(LogLevel::eERROR, "Failed to initialize VrApi Vulkan systems.");
+        LOGF(eERROR, "Failed to initialize VrApi Vulkan systems.");
 #endif
         *ppRenderer = NULL;
         return;
@@ -4571,6 +4631,7 @@ void exitRenderer(Renderer* pRenderer)
     SAFE_FREE(pRenderer->mVk.pUsedQueueCount);
     SAFE_FREE(pRenderer);
 }
+
 /************************************************************************/
 // Resource Creation Functions
 /************************************************************************/
@@ -4583,10 +4644,10 @@ void initFence(Renderer* pRenderer, Fence** ppFence)
     Fence* pFence = (Fence*)tf_calloc(1, sizeof(Fence));
     ASSERT(pFence);
 
-    DECLARE_ZERO(VkFenceCreateInfo, add_info);
-    add_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-    add_info.pNext = NULL;
-    add_info.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+    VkFenceCreateInfo add_info = {
+        .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+        .flags = VK_FENCE_CREATE_SIGNALED_BIT,
+    };
     CHECK_VKRESULT(vkCreateFence(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_FENCE), &pFence->mVk.pFence));
 
     *ppFence = pFence;
@@ -4613,10 +4674,7 @@ void initSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
     Semaphore* pSemaphore = (Semaphore*)tf_calloc(1, sizeof(Semaphore));
     ASSERT(pSemaphore);
 
-    DECLARE_ZERO(VkSemaphoreCreateInfo, add_info);
-    add_info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-    add_info.pNext = NULL;
-    add_info.flags = 0;
+    VkSemaphoreCreateInfo add_info = { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
     CHECK_VKRESULT(vkCreateSemaphore(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_SEMAPHORE),
                                      &(pSemaphore->mVk.pSemaphore)));
     // Set signal initial state.
@@ -4642,7 +4700,7 @@ void initQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
     ASSERT(pDesc != NULL);
 
     const uint32_t          nodeIndex = (pRenderer->mGpuMode == GPU_MODE_LINKED) ? pDesc->mNodeIndex : 0;
-    VkQueueFamilyProperties queueProps = {};
+    VkQueueFamilyProperties queueProps = { 0 };
     uint8_t                 queueFamilyIndex = UINT8_MAX;
     uint8_t                 queueIndex = UINT8_MAX;
 
@@ -4730,11 +4788,10 @@ void initCmdPool(Renderer* pRenderer, const CmdPoolDesc* pDesc, CmdPool** ppCmdP
 
     pCmdPool->pQueue = pDesc->pQueue;
 
-    DECLARE_ZERO(VkCommandPoolCreateInfo, add_info);
-    add_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-    add_info.pNext = NULL;
-    add_info.flags = 0;
-    add_info.queueFamilyIndex = pDesc->pQueue->mVk.mQueueFamilyIndex;
+    VkCommandPoolCreateInfo add_info = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
+        .queueFamilyIndex = pDesc->pQueue->mVk.mQueueFamilyIndex,
+    };
     if (pDesc->mTransient)
     {
         add_info.flags |= VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
@@ -4764,7 +4821,7 @@ void initCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
     ASSERT(VK_NULL_HANDLE != pDesc->pPool);
     ASSERT(ppCmd);
 
-    Cmd* pCmd = (Cmd*)tf_calloc_memalign(1, alignof(Cmd), sizeof(Cmd));
+    Cmd* pCmd = (Cmd*)tf_calloc_memalign(1, ALIGN_Cmd, sizeof(Cmd));
     ASSERT(pCmd);
 
     pCmd->pRenderer = pRenderer;
@@ -4773,12 +4830,12 @@ void initCmd(Renderer* pRenderer, const CmdDesc* pDesc, Cmd** ppCmd)
     pCmd->mVk.mType = pDesc->pPool->pQueue->mType;
     pCmd->mVk.mNodeIndex = pDesc->pPool->pQueue->mNodeIndex;
 
-    DECLARE_ZERO(VkCommandBufferAllocateInfo, alloc_info);
-    alloc_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    alloc_info.pNext = NULL;
-    alloc_info.commandPool = pDesc->pPool->pCmdPool;
-    alloc_info.level = pDesc->mSecondary ? VK_COMMAND_BUFFER_LEVEL_SECONDARY : VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    alloc_info.commandBufferCount = 1;
+    VkCommandBufferAllocateInfo alloc_info = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+        .commandPool = pDesc->pPool->pCmdPool,
+        .level = pDesc->mSecondary ? VK_COMMAND_BUFFER_LEVEL_SECONDARY : VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+        .commandBufferCount = 1,
+    };
     CHECK_VKRESULT(vkAllocateCommandBuffers(pRenderer->mVk.pDevice, &alloc_info, &(pCmd->mVk.pCmdBuf)));
 
     *ppCmd = pCmd;
@@ -4810,7 +4867,7 @@ void initCmd_n(Renderer* pRenderer, const CmdDesc* pDesc, uint32_t cmdCount, Cmd
     // add n new cmds to given pool
     for (uint32_t i = 0; i < cmdCount; ++i)
     {
-        ::initCmd(pRenderer, pDesc, &ppCmds[i]);
+        initCmd(pRenderer, pDesc, &ppCmds[i]);
     }
 
     *pppCmd = ppCmds;
@@ -4834,7 +4891,7 @@ void toggleVSync(Renderer* pRenderer, SwapChain** ppSwapChain)
 {
     SwapChain* pSwapChain = *ppSwapChain;
 
-    Queue queue = {};
+    Queue queue = { 0 };
     queue.mVk.mQueueFamilyIndex = pSwapChain->mVk.mPresentQueueFamilyIndex;
     Queue* queues[] = { &queue };
 
@@ -4859,7 +4916,7 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
         VkWin32SurfaceCreateInfoKHR add_info = { VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR };
         add_info.pNext = NULL;
         add_info.flags = 0;
-        add_info.hinstance = ::GetModuleHandle(NULL);
+        add_info.hinstance = GetModuleHandle(NULL);
         add_info.hwnd = (HWND)hwnd.window;
         CHECK_VKRESULT_INSTANCE(vkCreateWin32SurfaceKHR(pRenderer->pContext->mVk.pInstance, &add_info,
                                                         GetAllocationCallbacks(VK_OBJECT_TYPE_SURFACE_KHR), outSurface));
@@ -4935,6 +4992,10 @@ static void CreateSurface(Renderer* pRenderer, WindowHandle hwnd, VkSurfaceKHR* 
     }
 }
 
+#if defined(GFX_ENABLE_SWAPPY)
+extern jint AndroidAttachToCurrentThread(WindowDesc* pWindow, JNIEnv** ppEnv);
+#endif
+
 void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain)
 {
     ASSERT(pRenderer);
@@ -4942,7 +5003,7 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
     ASSERT(ppSwapChain);
     ASSERT(pDesc->ppPresentQueues);
 
-    LOGF(LogLevel::eINFO, "Adding Vulkan swapchain @ %ux%u", pDesc->mWidth, pDesc->mHeight);
+    LOGF(eINFO, "Adding Vulkan swapchain @ %ux%u", pDesc->mWidth, pDesc->mHeight);
 
 #if defined(QUEST_VR)
     hook_add_swap_chain(pRenderer, pDesc, ppSwapChain);
@@ -4966,18 +5027,18 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
         ((SwapChainDesc*)pDesc)->mImageCount = 2;
     }
 
-    DECLARE_ZERO(VkSurfaceCapabilitiesKHR, caps);
+    VkSurfaceCapabilitiesKHR caps = { 0 };
     CHECK_VKRESULT_INSTANCE(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pRenderer->pGpu->mVk.pGpu, vkSurface, &caps));
 
     if ((caps.maxImageCount > 0) && (pDesc->mImageCount > caps.maxImageCount))
     {
-        LOGF(LogLevel::eWARNING, "Changed requested SwapChain images {%u} to maximum allowed SwapChain images {%u}", pDesc->mImageCount,
+        LOGF(eWARNING, "Changed requested SwapChain images {%u} to maximum allowed SwapChain images {%u}", pDesc->mImageCount,
              caps.maxImageCount);
         ((SwapChainDesc*)pDesc)->mImageCount = caps.maxImageCount;
     }
     if (pDesc->mImageCount < caps.minImageCount)
     {
-        LOGF(LogLevel::eWARNING, "Changed requested SwapChain images {%u} to minimum required SwapChain images {%u}", pDesc->mImageCount,
+        LOGF(eWARNING, "Changed requested SwapChain images {%u} to minimum required SwapChain images {%u}", pDesc->mImageCount,
              caps.minImageCount);
         ((SwapChainDesc*)pDesc)->mImageCount = caps.minImageCount;
     }
@@ -4985,8 +5046,7 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
     // Surface format
     // Select a surface format, depending on whether HDR is available.
 
-    DECLARE_ZERO(VkSurfaceFormatKHR, surfaceFormat);
-    surfaceFormat.format = VK_FORMAT_UNDEFINED;
+    VkSurfaceFormatKHR  surfaceFormat = { .format = VK_FORMAT_UNDEFINED };
     uint32_t            surfaceFormatCount = 0;
     VkSurfaceFormatKHR* formats = NULL;
 
@@ -5069,8 +5129,8 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
 
     // Swapchain
     VkExtent2D extent = { 0 };
-    extent.width = clamp(pDesc->mWidth, caps.minImageExtent.width, caps.maxImageExtent.width);
-    extent.height = clamp(pDesc->mHeight, caps.minImageExtent.height, caps.maxImageExtent.height);
+    extent.width = CLAMP(pDesc->mWidth, caps.minImageExtent.width, caps.maxImageExtent.width);
+    extent.height = CLAMP(pDesc->mHeight, caps.minImageExtent.height, caps.maxImageExtent.height);
 
     // Get queue family properties
     uint32_t                 queueFamilyPropertyCount = 0;
@@ -5140,8 +5200,9 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
     };
 
     VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_FLAG_BITS_MAX_ENUM_KHR;
-    for (VkCompositeAlphaFlagBitsKHR flag : compositeAlphaFlags)
+    for (int i = 0; i < TF_ARRAY_COUNT(compositeAlphaFlags); ++i)
     {
+        VkCompositeAlphaFlagBitsKHR flag = compositeAlphaFlags[i];
         if (caps.supportedCompositeAlpha & flag)
         {
             compositeAlpha = flag;
@@ -5151,29 +5212,30 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
 
     ASSERT(compositeAlpha != VK_COMPOSITE_ALPHA_FLAG_BITS_MAX_ENUM_KHR);
 
-    VkSwapchainKHR vkSwapchain;
-    DECLARE_ZERO(VkSwapchainCreateInfoKHR, swapChainCreateInfo);
-    swapChainCreateInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
-    swapChainCreateInfo.pNext = NULL;
-    swapChainCreateInfo.flags = 0;
-    swapChainCreateInfo.surface = vkSurface;
-    swapChainCreateInfo.minImageCount = pDesc->mImageCount;
-    swapChainCreateInfo.imageFormat = surfaceFormat.format;
-    swapChainCreateInfo.imageColorSpace = surfaceFormat.colorSpace;
-    swapChainCreateInfo.imageExtent = extent;
-    swapChainCreateInfo.imageArrayLayers = 1;
-    swapChainCreateInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    VkSwapchainKHR           vkSwapchain;
+    VkSwapchainCreateInfoKHR swapChainCreateInfo = {
+        .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
+        .pNext = NULL,
+        .flags = 0,
+        .surface = vkSurface,
+        .minImageCount = pDesc->mImageCount,
+        .imageFormat = surfaceFormat.format,
+        .imageColorSpace = surfaceFormat.colorSpace,
+        .imageExtent = extent,
+        .imageArrayLayers = 1,
+        .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+        .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        .queueFamilyIndexCount = 0,
+        .pQueueFamilyIndices = NULL,
+        .preTransform = surfacePreTransform,
+        .compositeAlpha = compositeAlpha,
+        .presentMode = presentMode,
+        .clipped = VK_TRUE,
+        .oldSwapchain = 0,
+    };
 #ifdef AUTOMATED_TESTING
     swapChainCreateInfo.imageUsage |= VK_IMAGE_USAGE_SAMPLED_BIT;
 #endif
-    swapChainCreateInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    swapChainCreateInfo.queueFamilyIndexCount = 0;
-    swapChainCreateInfo.pQueueFamilyIndices = NULL;
-    swapChainCreateInfo.preTransform = surfacePreTransform;
-    swapChainCreateInfo.compositeAlpha = compositeAlpha;
-    swapChainCreateInfo.presentMode = presentMode;
-    swapChainCreateInfo.clipped = VK_TRUE;
-    swapChainCreateInfo.oldSwapchain = 0;
     CHECK_VKRESULT(vkCreateSwapchainKHR(pRenderer->mVk.pDevice, &swapChainCreateInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_SWAPCHAIN_KHR),
                                         &vkSwapchain));
     ((SwapChainDesc*)pDesc)->mColorFormat = TinyImageFormat_FromVkFormat((TinyImageFormat_VkFormat)surfaceFormat.format);
@@ -5187,13 +5249,13 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
         uint64_t          refreshDuration;
 
         JNIEnv* pJavaEnv = NULL;
-        gWindow.handle.activity->vm->AttachCurrentThread(&pJavaEnv, NULL);
+        AndroidAttachToCurrentThread(&gWindow, &pJavaEnv);
 
         SwappyVk_initAndGetRefreshCycleDuration(pJavaEnv, gWindow.handle.activity->clazz, pRenderer->pGpu->mVk.pGpu, pRenderer->mVk.pDevice,
                                                 vkSwapchain, &refreshDuration);
         SwappyVk_setAutoSwapInterval(false);
         // Don't swap faster than the monitor refresh rate
-        SwappyVk_setSwapIntervalNS(pRenderer->mVk.pDevice, vkSwapchain, max(refreshDuration, gSwapIntervalNS));
+        SwappyVk_setSwapIntervalNS(pRenderer->mVk.pDevice, vkSwapchain, MAX(refreshDuration, gSwapIntervalNS));
     }
 #endif
     // Create rendertargets from swapchain
@@ -5211,7 +5273,7 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
     pSwapChain->mVk.pDesc = (SwapChainDesc*)(pSwapChain->ppRenderTargets + imageCount);
     ASSERT(pSwapChain);
 
-    RenderTargetDesc descColor = {};
+    RenderTargetDesc descColor = { 0 };
     descColor.mWidth = extent.width;
     descColor.mHeight = extent.height;
     descColor.mDepth = 1;
@@ -5223,7 +5285,7 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
     descColor.mStartState = RESOURCE_STATE_PRESENT;
     descColor.mNodeIndex = pRenderer->mUnlinkedRendererIndex;
 
-    char buffer[32] = {};
+    char buffer[32] = { 0 };
     // Populate the vk_image field and add the Vulkan texture objects
     for (uint32_t i = 0; i < imageCount; ++i)
     {
@@ -5282,17 +5344,17 @@ void addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, Resourc
     ASSERT(ppHeap);
     ASSERT(pDesc->mAlignment != 0);
 
-    VmaAllocationCreateInfo vma_mem_reqs = {};
+    VmaAllocationCreateInfo vma_mem_reqs = { 0 };
     vma_mem_reqs.usage = (VmaMemoryUsage)pDesc->mMemoryUsage;
     vma_mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
 
-    VkMemoryRequirements vkMemReq = {};
+    VkMemoryRequirements vkMemReq = { 0 };
     vkMemReq.size = pDesc->mSize;
     vkMemReq.alignment = pDesc->mAlignment;
     vkMemReq.memoryTypeBits = UINT32_MAX;
 
-    VmaAllocationInfo alloc_info = {};
-    VmaAllocation     alloc = {};
+    VmaAllocationInfo alloc_info = { 0 };
+    VmaAllocation     alloc = { 0 };
     CHECK_VKRESULT(vmaAllocateMemory(pRenderer->mVk.pVmaAllocator, &vkMemReq, &vma_mem_reqs, &alloc, &alloc_info));
 
     ASSERT(alloc_info.size >= pDesc->mSize);
@@ -5320,13 +5382,13 @@ void getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSi
     ASSERT(pDesc);
     ASSERT(pOut);
 
-    DECLARE_ZERO(VkBufferCreateInfo, bufferInfo);
+    VkBufferCreateInfo bufferInfo = { 0 };
     InitializeBufferCreateInfo(pRenderer, pDesc, &bufferInfo);
 
     VkBuffer buffer = VK_NULL_HANDLE;
     CHECK_VKRESULT(vkCreateBuffer(pRenderer->mVk.pDevice, &bufferInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_BUFFER), &buffer));
 
-    VkMemoryRequirements vkMemReq = {};
+    VkMemoryRequirements vkMemReq = { 0 };
     vkGetBufferMemoryRequirements(pRenderer->mVk.pDevice, buffer, &vkMemReq);
 
     vkDestroyBuffer(pRenderer->mVk.pDevice, buffer, GetAllocationCallbacks(VK_OBJECT_TYPE_BUFFER));
@@ -5342,14 +5404,14 @@ void getTextureSizeAlign(Renderer* pRenderer, const TextureDesc* pDesc, Resource
     ASSERT(pDesc);
     ASSERT(pOut);
 
-    DECLARE_ZERO(ImageCreateInfoExtras, imageCreateInfoExtras);
-    DECLARE_ZERO(VkImageCreateInfo, add_info);
+    ImageCreateInfoExtras imageCreateInfoExtras = { 0 };
+    VkImageCreateInfo     add_info = { 0 };
     InitializeImageCreateInfo(pRenderer, pDesc, &add_info, &imageCreateInfoExtras);
 
     VkImage image = VK_NULL_HANDLE;
     vkCreateImage(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE), &image);
 
-    VkMemoryRequirements vkMemReq = {};
+    VkMemoryRequirements vkMemReq = { 0 };
     vkGetImageMemoryRequirements(pRenderer->mVk.pDevice, image, &vkMemReq);
 
     vkDestroyImage(pRenderer->mVk.pDevice, image, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE));
@@ -5366,15 +5428,15 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
     ASSERT(pRenderer->mGpuMode != GPU_MODE_UNLINKED || pDesc->mNodeIndex == pRenderer->mUnlinkedRendererIndex);
 
-    Buffer* pBuffer = (Buffer*)tf_calloc_memalign(1, alignof(Buffer), sizeof(Buffer));
+    Buffer* pBuffer = (Buffer*)tf_calloc_memalign(1, ALIGN_Buffer, sizeof(Buffer));
     ASSERT(ppBuffer);
 
-    DECLARE_ZERO(VkBufferCreateInfo, add_info);
+    VkBufferCreateInfo add_info = { 0 };
     InitializeBufferCreateInfo(pRenderer, pDesc, &add_info);
 
     const bool linkedMultiGpu = (pRenderer->mGpuMode == GPU_MODE_LINKED && (pDesc->pSharedNodeIndices || pDesc->mNodeIndex));
 
-    VmaAllocationCreateInfo vma_mem_reqs = {};
+    VmaAllocationCreateInfo vma_mem_reqs = { 0 };
     vma_mem_reqs.usage = (VmaMemoryUsage)pDesc->mMemoryUsage;
     if (pDesc->mFlags & BUFFER_CREATION_FLAG_OWN_MEMORY_BIT)
         vma_mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
@@ -5400,7 +5462,7 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
     }
 #endif
 
-    VmaAllocationInfo alloc_info = {};
+    VmaAllocationInfo alloc_info = { 0 };
     if (pDesc->pPlacement)
     {
         ResourceHeap*  pHeap = pDesc->pPlacement->pHeap;
@@ -5421,7 +5483,7 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
                                                   &pBuffer->mVk.pAllocation, &alloc_info));
         CHECK_VKRESULT(vmaBindBufferMemory2(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation, 0, pBuffer->mVk.pBuffer, NULL));
 #if VMA_STATS_STRING_ENABLED
-        pBuffer->mVk.pAllocation->InitBufferUsage(add_info, false);
+        vmaInitBufferUsage(pBuffer->mVk.pAllocation, &add_info, false);
 #endif
     }
 
@@ -5431,7 +5493,7 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
     /************************************************************************/
     if (linkedMultiGpu)
     {
-        VmaAllocationInfo allocInfo = {};
+        VmaAllocationInfo allocInfo = { 0 };
         vmaGetAllocationInfo(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation, &allocInfo);
         /************************************************************************/
         // Set all the device indices to the index of the device where we will create the buffer
@@ -5473,11 +5535,11 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
         viewInfo.format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
         viewInfo.offset = pDesc->mFirstElement * pDesc->mStructStride;
         viewInfo.range = pDesc->mElementCount * pDesc->mStructStride;
-        VkFormatProperties formatProps = {};
+        VkFormatProperties formatProps = { 0 };
         vkGetPhysicalDeviceFormatProperties(pRenderer->pGpu->mVk.pGpu, viewInfo.format, &formatProps);
         if (!(formatProps.bufferFeatures & VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT))
         {
-            LOGF(LogLevel::eWARNING, "Failed to create uniform texel buffer view for format %u", (uint32_t)pDesc->mFormat);
+            LOGF(eWARNING, "Failed to create uniform texel buffer view for format %u", (uint32_t)pDesc->mFormat);
         }
         else
         {
@@ -5493,11 +5555,11 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
         viewInfo.format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
         viewInfo.offset = pDesc->mFirstElement * pDesc->mStructStride;
         viewInfo.range = pDesc->mElementCount * pDesc->mStructStride;
-        VkFormatProperties formatProps = {};
+        VkFormatProperties formatProps = { 0 };
         vkGetPhysicalDeviceFormatProperties(pRenderer->pGpu->mVk.pGpu, viewInfo.format, &formatProps);
         if (!(formatProps.bufferFeatures & VK_FORMAT_FEATURE_STORAGE_TEXEL_BUFFER_BIT))
         {
-            LOGF(LogLevel::eWARNING, "Failed to create storage texel buffer view for format %u", (uint32_t)pDesc->mFormat);
+            LOGF(eWARNING, "Failed to create storage texel buffer view for format %u", (uint32_t)pDesc->mFormat);
         }
         else
         {
@@ -5546,7 +5608,7 @@ void removeBuffer(Renderer* pRenderer, Buffer* pBuffer)
     if (pBuffer->mVk.pAllocation)
     {
         vmaFreeMemory(pRenderer->mVk.pVmaAllocator, pBuffer->mVk.pAllocation);
-        pBuffer->mVk.pAllocation = VMA_NULL;
+        pBuffer->mVk.pAllocation = NULL;
     }
 
     SAFE_FREE(pBuffer);
@@ -5559,14 +5621,14 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
     ASSERT(pRenderer->mGpuMode != GPU_MODE_UNLINKED || pDesc->mNodeIndex == pRenderer->mUnlinkedRendererIndex);
     if (pDesc->mSampleCount > SAMPLE_COUNT_1 && pDesc->mMipLevels > 1)
     {
-        LOGF(LogLevel::eERROR, "Multi-Sampled textures cannot have mip maps");
+        LOGF(eERROR, "Multi-Sampled textures cannot have mip maps");
         ASSERT(false);
         return;
     }
 
     size_t totalSize = sizeof(Texture);
     totalSize += (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE ? (pDesc->mMipLevels * sizeof(VkImageView)) : 0);
-    Texture* pTexture = (Texture*)tf_calloc_memalign(1, alignof(Texture), totalSize);
+    Texture* pTexture = (Texture*)tf_calloc_memalign(1, ALIGN_Texture, totalSize);
     ASSERT(pTexture);
 
     if (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE)
@@ -5583,7 +5645,7 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
     }
 
     const VkImageUsageFlags additionalFlags = util_to_vk_image_usage_flags(pDesc->mStartState);
-    const uint              arraySize = util_vk_image_array_size(pDesc, additionalFlags);
+    const uint32_t          arraySize = util_vk_image_array_size(pDesc, additionalFlags);
     const VkImageType       image_type = util_to_vk_image_type(pDesc);
 
     const DescriptorType descriptors = pDesc->mDescriptors;
@@ -5600,8 +5662,8 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
 
     if (VK_NULL_HANDLE == pTexture->mVk.pImage)
     {
-        DECLARE_ZERO(ImageCreateInfoExtras, imageCreateInfoExtras);
-        DECLARE_ZERO(VkImageCreateInfo, add_info);
+        ImageCreateInfoExtras imageCreateInfoExtras = { 0 };
+        VkImageCreateInfo     add_info = { 0 };
         InitializeImageCreateInfo(pRenderer, pDesc, &add_info, &imageCreateInfoExtras);
         pTexture->mLazilyAllocated = imageCreateInfoExtras.mLazilyAllocated;
 
@@ -5623,7 +5685,7 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
                 vmaAllocateMemoryForImage(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pImage, &mem_reqs, &pTexture->mVk.pAllocation, NULL));
             CHECK_VKRESULT(vmaBindImageMemory2(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pAllocation, 0, pTexture->mVk.pImage, NULL));
 #if VMA_STATS_STRING_ENABLED
-            pTexture->mVk.pAllocation->InitImageUsage(add_info);
+            vmaInitImageUsage(pTexture->mVk.pAllocation, &add_info);
 #endif
         }
 
@@ -5632,7 +5694,7 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
         /************************************************************************/
         if (linkedMultiGpu)
         {
-            VmaAllocationInfo allocInfo = {};
+            VmaAllocationInfo allocInfo = { 0 };
             vmaGetAllocationInfo(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pAllocation, &allocInfo);
             /************************************************************************/
             // Set all the device indices to the index of the device where we will create the texture
@@ -5673,7 +5735,7 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
     case VK_IMAGE_TYPE_3D:
         if (arraySize > 1)
         {
-            LOGF(LogLevel::eERROR, "Cannot support 3D Texture Array in Vulkan");
+            LOGF(eERROR, "Cannot support 3D Texture Array in Vulkan");
             ASSERT(false);
         }
         view_type = VK_IMAGE_VIEW_TYPE_3D;
@@ -5685,7 +5747,7 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
 
     ASSERT(view_type != VK_IMAGE_VIEW_TYPE_MAX_ENUM && "Invalid Image View");
 
-    VkImageViewCreateInfo srvDesc = {};
+    VkImageViewCreateInfo srvDesc = { 0 };
     // SRV
     srvDesc.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     srvDesc.pNext = NULL;
@@ -5800,7 +5862,7 @@ void removeTexture(Renderer* pRenderer, Texture* pTexture)
         if (pTexture->mVk.pAllocation)
         {
             vmaFreeMemory(pRenderer->mVk.pVmaAllocator, pTexture->mVk.pAllocation);
-            pTexture->mVk.pAllocation = VMA_NULL;
+            pTexture->mVk.pAllocation = NULL;
         }
     }
 
@@ -5819,9 +5881,9 @@ void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderT
 
     ASSERT(!((isDepth) && (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE)) && "Cannot use depth stencil as UAV");
 
-    ((RenderTargetDesc*)pDesc)->mMipLevels = max(1U, pDesc->mMipLevels);
+    ((RenderTargetDesc*)pDesc)->mMipLevels = MAX(1U, pDesc->mMipLevels);
 
-    uint arraySize = pDesc->mArraySize;
+    uint32_t arraySize = pDesc->mArraySize;
 #if defined(QUEST_VR)
     if (pDesc->mFlags & TEXTURE_CREATION_FLAG_VR_MULTIVIEW)
     {
@@ -5837,7 +5899,7 @@ void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderT
         numRTVs *= depthOrArraySize;
     size_t totalSize = sizeof(RenderTarget);
     totalSize += numRTVs * sizeof(VkImageView);
-    RenderTarget* pRenderTarget = (RenderTarget*)tf_calloc_memalign(1, alignof(RenderTarget), totalSize);
+    RenderTarget* pRenderTarget = (RenderTarget*)tf_calloc_memalign(1, ALIGN_RenderTarget, totalSize);
     ASSERT(pRenderTarget);
 
     pRenderTarget->mVk.pSliceDescriptors = (VkImageView*)(pRenderTarget + 1);
@@ -5845,7 +5907,7 @@ void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderT
     // Monotonically increasing thread safe id generation
     pRenderTarget->mVk.mId = tfrg_atomic32_add_relaxed(&gRenderTargetIds, 1);
 
-    TextureDesc textureDesc = {};
+    TextureDesc textureDesc = { 0 };
     textureDesc.mArraySize = arraySize;
     textureDesc.mClearValue = pDesc->mClearValue;
     textureDesc.mDepth = pDesc->mDepth;
@@ -5890,7 +5952,7 @@ void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderT
         VkFormat vk_depth_stencil_format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mFormat);
         if (VK_FORMAT_UNDEFINED != vk_depth_stencil_format)
         {
-            DECLARE_ZERO(VkImageFormatProperties, properties);
+            VkImageFormatProperties properties = { 0 };
             VkResult vk_res = vkGetPhysicalDeviceImageFormatProperties(pRenderer->pGpu->mVk.pGpu, vk_depth_stencil_format, VK_IMAGE_TYPE_2D,
                                                                        VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
                                                                        0, &properties);
@@ -5898,7 +5960,7 @@ void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderT
             if (VK_SUCCESS != vk_res)
             {
                 textureDesc.mFormat = TinyImageFormat_D16_UNORM;
-                LOGF(LogLevel::eWARNING, "Depth stencil format (%i) not supported. Falling back to D16 format", pDesc->mFormat);
+                LOGF(eWARNING, "Depth stencil format (%i) not supported. Falling back to D16 format", pDesc->mFormat);
             }
         }
     }
@@ -5997,7 +6059,7 @@ void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderT
 
 void removeRenderTarget(Renderer* pRenderer, RenderTarget* pRenderTarget)
 {
-    ::removeTexture(pRenderer, pRenderTarget->pTexture);
+    removeTexture(pRenderer, pRenderTarget->pTexture);
 
     vkDestroyImageView(pRenderer->mVk.pDevice, pRenderTarget->mVk.pDescriptor, GetAllocationCallbacks(VK_OBJECT_TYPE_IMAGE_VIEW));
 
@@ -6034,7 +6096,7 @@ void addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSampl
     ASSERT(pDesc->mCompareFunc < MAX_COMPARE_MODES);
     ASSERT(ppSampler);
 
-    Sampler* pSampler = (Sampler*)tf_calloc_memalign(1, alignof(Sampler), sizeof(Sampler));
+    Sampler* pSampler = (Sampler*)tf_calloc_memalign(1, ALIGN_Sampler, sizeof(Sampler));
     ASSERT(pSampler);
 
     // default sampler lod values
@@ -6048,67 +6110,69 @@ void addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSampl
         maxSamplerLod = pDesc->mMaxLod;
     }
 
-    DECLARE_ZERO(VkSamplerCreateInfo, add_info);
-    add_info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    add_info.pNext = NULL;
-    add_info.flags = 0;
-    add_info.magFilter = util_to_vk_filter(pDesc->mMagFilter);
-    add_info.minFilter = util_to_vk_filter(pDesc->mMinFilter);
-    add_info.mipmapMode = util_to_vk_mip_map_mode(pDesc->mMipMapMode);
-    add_info.addressModeU = util_to_vk_address_mode(pDesc->mAddressU);
-    add_info.addressModeV = util_to_vk_address_mode(pDesc->mAddressV);
-    add_info.addressModeW = util_to_vk_address_mode(pDesc->mAddressW);
-    add_info.mipLodBias = pDesc->mMipLodBias;
-    add_info.anisotropyEnable = pRenderer->pGpu->mSamplerAnisotropySupported && (pDesc->mMaxAnisotropy > 0.0f) ? VK_TRUE : VK_FALSE;
-    add_info.maxAnisotropy = pDesc->mMaxAnisotropy;
-    add_info.compareEnable = (gVkComparisonFuncTranslator[pDesc->mCompareFunc] != VK_COMPARE_OP_NEVER) ? VK_TRUE : VK_FALSE;
-    add_info.compareOp = gVkComparisonFuncTranslator[pDesc->mCompareFunc];
-    add_info.minLod = minSamplerLod;
-    add_info.maxLod = maxSamplerLod;
-    add_info.borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
-    add_info.unnormalizedCoordinates = VK_FALSE;
+    VkSamplerCreateInfo add_info = {
+        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+        .pNext = NULL,
+        .flags = 0,
+        .magFilter = util_to_vk_filter(pDesc->mMagFilter),
+        .minFilter = util_to_vk_filter(pDesc->mMinFilter),
+        .mipmapMode = util_to_vk_mip_map_mode(pDesc->mMipMapMode),
+        .addressModeU = util_to_vk_address_mode(pDesc->mAddressU),
+        .addressModeV = util_to_vk_address_mode(pDesc->mAddressV),
+        .addressModeW = util_to_vk_address_mode(pDesc->mAddressW),
+        .mipLodBias = pDesc->mMipLodBias,
+        .anisotropyEnable = pRenderer->pGpu->mSamplerAnisotropySupported && (pDesc->mMaxAnisotropy > 0.0f) ? VK_TRUE : VK_FALSE,
+        .maxAnisotropy = pDesc->mMaxAnisotropy,
+        .compareEnable = (gVkComparisonFuncTranslator[pDesc->mCompareFunc] != VK_COMPARE_OP_NEVER) ? VK_TRUE : VK_FALSE,
+        .compareOp = gVkComparisonFuncTranslator[pDesc->mCompareFunc],
+        .minLod = minSamplerLod,
+        .maxLod = maxSamplerLod,
+        .borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK,
+        .unnormalizedCoordinates = VK_FALSE,
+    };
 
     if (TinyImageFormat_IsPlanar(pDesc->mSamplerConversionDesc.mFormat))
     {
-        auto&    conversionDesc = pDesc->mSamplerConversionDesc;
-        VkFormat format = (VkFormat)TinyImageFormat_ToVkFormat(conversionDesc.mFormat);
+        VkFormat format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mSamplerConversionDesc.mFormat);
 
         // Check format props
         {
             ASSERT((uint32_t)pRenderer->pGpu->mYCbCrExtension);
 
-            DECLARE_ZERO(VkFormatProperties, format_props);
+            VkFormatProperties format_props = { 0 };
             vkGetPhysicalDeviceFormatProperties(pRenderer->pGpu->mVk.pGpu, format, &format_props);
-            if (conversionDesc.mChromaOffsetX == SAMPLE_LOCATION_MIDPOINT)
+            if (pDesc->mSamplerConversionDesc.mChromaOffsetX == SAMPLE_LOCATION_MIDPOINT)
             {
                 ASSERT(format_props.optimalTilingFeatures & VK_FORMAT_FEATURE_MIDPOINT_CHROMA_SAMPLES_BIT);
             }
-            else if (conversionDesc.mChromaOffsetX == SAMPLE_LOCATION_COSITED)
+            else if (pDesc->mSamplerConversionDesc.mChromaOffsetX == SAMPLE_LOCATION_COSITED)
             {
                 ASSERT(format_props.optimalTilingFeatures & VK_FORMAT_FEATURE_COSITED_CHROMA_SAMPLES_BIT);
             }
         }
 
-        DECLARE_ZERO(VkSamplerYcbcrConversionCreateInfo, conversion_info);
-        conversion_info.sType = VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_CREATE_INFO;
-        conversion_info.pNext = NULL;
-        conversion_info.format = format;
-        conversion_info.ycbcrModel = (VkSamplerYcbcrModelConversion)conversionDesc.mModel;
-        conversion_info.ycbcrRange = (VkSamplerYcbcrRange)conversionDesc.mRange;
-        conversion_info.components = { VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
-                                       VK_COMPONENT_SWIZZLE_IDENTITY };
-        conversion_info.xChromaOffset = (VkChromaLocation)conversionDesc.mChromaOffsetX;
-        conversion_info.yChromaOffset = (VkChromaLocation)conversionDesc.mChromaOffsetY;
-        conversion_info.chromaFilter = util_to_vk_filter(conversionDesc.mChromaFilter);
-        conversion_info.forceExplicitReconstruction = conversionDesc.mForceExplicitReconstruction ? VK_TRUE : VK_FALSE;
+        VkSamplerYcbcrConversionCreateInfo conversion_info = {
+            .sType = VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_CREATE_INFO,
+            .pNext = NULL,
+            .format = format,
+            .ycbcrModel = (VkSamplerYcbcrModelConversion)pDesc->mSamplerConversionDesc.mModel,
+            .ycbcrRange = (VkSamplerYcbcrRange)pDesc->mSamplerConversionDesc.mRange,
+            .components = (VkComponentMapping){ VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+                                                VK_COMPONENT_SWIZZLE_IDENTITY },
+            .xChromaOffset = (VkChromaLocation)pDesc->mSamplerConversionDesc.mChromaOffsetX,
+            .yChromaOffset = (VkChromaLocation)pDesc->mSamplerConversionDesc.mChromaOffsetY,
+            .chromaFilter = util_to_vk_filter(pDesc->mSamplerConversionDesc.mChromaFilter),
+            .forceExplicitReconstruction = pDesc->mSamplerConversionDesc.mForceExplicitReconstruction ? VK_TRUE : VK_FALSE,
+        };
         CHECK_VKRESULT(vkCreateSamplerYcbcrConversion(pRenderer->mVk.pDevice, &conversion_info,
                                                       GetAllocationCallbacks(VK_OBJECT_TYPE_SAMPLER_YCBCR_CONVERSION),
                                                       &pSampler->mVk.pSamplerYcbcrConversion));
 
-        pSampler->mVk.mSamplerYcbcrConversionInfo = {};
-        pSampler->mVk.mSamplerYcbcrConversionInfo.sType = VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_INFO;
-        pSampler->mVk.mSamplerYcbcrConversionInfo.pNext = NULL;
-        pSampler->mVk.mSamplerYcbcrConversionInfo.conversion = pSampler->mVk.pSamplerYcbcrConversion;
+        pSampler->mVk.mSamplerYcbcrConversionInfo = (VkSamplerYcbcrConversionInfo){
+            .sType = VK_STRUCTURE_TYPE_SAMPLER_YCBCR_CONVERSION_INFO,
+            .pNext = NULL,
+            .conversion = pSampler->mVk.pSamplerYcbcrConversion,
+        };
         add_info.pNext = &pSampler->mVk.mSamplerYcbcrConversionInfo;
     }
 
@@ -6163,7 +6227,7 @@ void unmapBuffer(Renderer* pRenderer, Buffer* pBuffer)
 /************************************************************************/
 static void GetOrAddSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppOutSampler)
 {
-    size_t samplerHash = tf_mem_hash((uint8_t*)pDesc, sizeof(SamplerDesc), 0);
+    size_t samplerHash = tf_mem_hash_uint8_t((uint8_t*)pDesc, sizeof(SamplerDesc), 0);
 
     // Need pointer to pointer in order to reassign hash map when it is resized
     StaticSamplerNode** samplerMap = GetStaticSamplerMap(pRenderer->mUnlinkedRendererIndex);
@@ -6222,17 +6286,15 @@ static void AddDescriptorSetLayout(Renderer* pRenderer, const DescriptorSetLayou
 
 static size_t GetOrAddDescriptorSetLayout(Renderer* pRenderer, const DescriptorSetLayoutDesc* pDesc, VkDescriptorSetLayout* pOutLayout)
 {
-    size_t layoutHash = tf_mem_hash<uint32_t>(&pDesc->mDescriptorCount, sizeof(uint32_t), 0);
-    layoutHash = tf_mem_hash<uint32_t>(&pDesc->mStaticSamplerCount, sizeof(uint32_t), layoutHash);
+    size_t layoutHash = tf_mem_hash_uint8_t((const uint8_t*)&pDesc->mDescriptorCount, sizeof(uint32_t), 0);
+    layoutHash = tf_mem_hash_uint8_t((const uint8_t*)&pDesc->mStaticSamplerCount, sizeof(uint32_t), layoutHash);
     for (uint32_t descIndex = 0; descIndex < pDesc->mDescriptorCount; ++descIndex)
     {
-        layoutHash = tf_mem_hash<uint32_t>((uint32_t*)&pDesc->pDescriptors[descIndex], sizeof(pDesc->pDescriptors[0]) / sizeof(uint32_t),
-                                           layoutHash);
+        layoutHash = tf_mem_hash_uint8_t((const uint8_t*)&pDesc->pDescriptors[descIndex], sizeof(pDesc->pDescriptors[0]), layoutHash);
     }
     for (uint32_t descIndex = 0; descIndex < pDesc->mStaticSamplerCount; ++descIndex)
     {
-        layoutHash =
-            tf_mem_hash<uint32_t>((uint32_t*)&pDesc->pStaticSamplers[descIndex], sizeof(SamplerDesc) / sizeof(uint32_t), layoutHash);
+        layoutHash = tf_mem_hash_uint8_t((const uint8_t*)&pDesc->pStaticSamplers[descIndex], sizeof(SamplerDesc), layoutHash);
     }
 
     // Need pointer to pointer in order to reassign hash map when it is resized
@@ -6270,7 +6332,7 @@ static void GetOrAddPipelineLayout(Renderer* pRenderer, const DescriptorSetLayou
         }
 
         size_t layoutHash = GetOrAddDescriptorSetLayout(pRenderer, pLayouts[layoutIndex], &setLayouts[layoutIndex]);
-        pipelineLayoutHash = tf_mem_hash((uint8_t*)&layoutHash, sizeof(size_t), pipelineLayoutHash);
+        pipelineLayoutHash = tf_mem_hash_uint8_t((const uint8_t*)&layoutHash, sizeof(size_t), pipelineLayoutHash);
 
         if (pLayouts[layoutIndex]->mStaticSamplerCount && !pLayouts[layoutIndex]->mDescriptorCount)
         {
@@ -6293,7 +6355,7 @@ static void GetOrAddPipelineLayout(Renderer* pRenderer, const DescriptorSetLayou
         createInfo.pushConstantRangeCount = 1;
         createInfo.setLayoutCount = layoutCount;
 
-        VkPushConstantRange pushConstantRange{};
+        VkPushConstantRange pushConstantRange = { 0 };
         if (pipelineType == PIPELINE_TYPE_GRAPHICS)
         {
             pushConstantRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
@@ -6331,7 +6393,7 @@ static void CalculateDescriptorPoolSizes(const DescriptorSetDesc* pDesc,
     }
 
     uint32_t poolSizeCount = 0;
-    uint32_t poolSizeIndex[MAX_DESCRIPTOR_POOL_SIZE_ARRAY_COUNT] = {};
+    uint32_t poolSizeIndex[MAX_DESCRIPTOR_POOL_SIZE_ARRAY_COUNT] = { 0 };
     // Fill the descriptor pool sizes for this layout so it can be used later by the set allocator
     for (uint32_t b = 0; b < pDesc->mDescriptorCount; ++b)
     {
@@ -6378,7 +6440,7 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
 
     uint32_t totalSize = sizeof(DescriptorSet);
     totalSize += pDesc->mMaxSets * sizeof(VkDescriptorSet);
-    DescriptorSet* pDescriptorSet = (DescriptorSet*)tf_calloc_memalign(1, alignof(DescriptorSet), totalSize);
+    DescriptorSet* pDescriptorSet = (DescriptorSet*)tf_calloc_memalign(1, ALIGN_DescriptorSet, totalSize);
     ASSERT(pDescriptorSet);
 
     pDescriptorSet->mVk.mNodeIndex = nodeIndex;
@@ -6390,7 +6452,7 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
     pDescriptorSet->mVk.pHandles = (VkDescriptorSet*)pMem;
     pMem += pDesc->mMaxSets * sizeof(VkDescriptorSet);
 
-    VkDescriptorPoolSize poolSizes[MAX_DESCRIPTOR_POOL_SIZE_ARRAY_COUNT] = {};
+    VkDescriptorPoolSize poolSizes[MAX_DESCRIPTOR_POOL_SIZE_ARRAY_COUNT] = { 0 };
     uint32_t             poolSizeCount = 0;
     CalculateDescriptorPoolSizes(pDesc, poolSizes, &poolSizeCount);
 
@@ -6399,7 +6461,7 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
     VkDescriptorSet**      sets = (VkDescriptorSet**)alloca(pDesc->mMaxSets * sizeof(VkDescriptorSet*));
 
     VkDescriptorSetLayout   setLayout = VK_NULL_HANDLE;
-    DescriptorSetLayoutDesc layoutDesc = {};
+    DescriptorSetLayoutDesc layoutDesc = { 0 };
     layoutDesc.mDescriptorCount = pDesc->mDescriptorCount;
     layoutDesc.mStaticSamplerCount = pDesc->mStaticSamplerCount;
     layoutDesc.pDescriptors = pDesc->pDescriptors;
@@ -6418,7 +6480,7 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
         const Descriptor* descInfo = &pDesc->pDescriptors[descIndex];
         DescriptorType    type = (DescriptorType)descInfo->mType;
 
-        VkWriteDescriptorSet writeSet = {};
+        VkWriteDescriptorSet writeSet = { 0 };
         writeSet.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         writeSet.pNext = NULL;
         writeSet.descriptorCount = 1;
@@ -6527,6 +6589,10 @@ void removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
     SAFE_FREE(pDescriptorSet);
 }
 
+// #NOTE - Should be good enough to avoid splitting most of the update calls other than edge cases having huge update sizes
+#define VULKAN_MAX_DESCRIPTOR_SET_WRITES     256
+#define VULKAN_MAX_DESCRIPTOR_INFO_BYTE_SIZE (1024 * sizeof(VkDescriptorImageInfo))
+
 void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDescriptorSet, uint32_t count, const DescriptorData* pParams)
 {
     ASSERT(pRenderer);
@@ -6534,12 +6600,9 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
     ASSERT(pDescriptorSet->mVk.pHandles);
     ASSERT(index < pDescriptorSet->mVk.mMaxSets);
 
-    const uint32_t       maxWriteSets = 256;
-    // #NOTE - Should be good enough to avoid splitting most of the update calls other than edge cases having huge update sizes
-    const uint32_t       maxDescriptorInfoByteSize = sizeof(VkDescriptorImageInfo) * 1024;
-    VkWriteDescriptorSet writeSetArray[maxWriteSets] = {};
-    uint8_t              descriptorUpdateDataStart[maxDescriptorInfoByteSize] = {};
-    const uint8_t*       descriptorUpdateDataEnd = &descriptorUpdateDataStart[maxDescriptorInfoByteSize - 1];
+    VkWriteDescriptorSet writeSetArray[VULKAN_MAX_DESCRIPTOR_SET_WRITES] = { 0 };
+    uint8_t              descriptorUpdateDataStart[VULKAN_MAX_DESCRIPTOR_INFO_BYTE_SIZE] = { 0 };
+    const uint8_t*       descriptorUpdateDataEnd = &descriptorUpdateDataStart[VULKAN_MAX_DESCRIPTOR_INFO_BYTE_SIZE - 1];
     uint32_t             writeSetCount = 0;
 
     uint8_t* descriptorUpdateData = descriptorUpdateDataStart;
@@ -6574,10 +6637,10 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
 
         const DescriptorType type = pDesc->mType;
         const uint32_t       arrayStart = pParam->mArrayOffset;
-        const uint32_t       arrayCount = max(1U, pParam->mCount);
+        const uint32_t       arrayCount = MAX(1U, pParam->mCount);
 
         // #NOTE - Flush the update if we go above the max write set limit
-        if (writeSetCount >= maxWriteSets)
+        if (writeSetCount >= VULKAN_MAX_DESCRIPTOR_SET_WRITES)
         {
             vkUpdateDescriptorSets(pRenderer->mVk.pDevice, writeSetCount, writeSetArray, 0, NULL);
             writeSetCount = 0;
@@ -6609,7 +6672,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
             {
                 VALIDATE_DESCRIPTOR(pParam->ppSamplers[arr], "NULL Sampler (%s [%u] )", pDesc->pName, arr);
                 FLUSH_OVERFLOW_DESCRIPTOR_UPDATES(VkDescriptorImageInfo, pImageInfo, arrayCount) //-V1032
-                *currUpdateData = { pParam->ppSamplers[arr]->mVk.pSampler, VK_NULL_HANDLE };
+                *currUpdateData = (VkDescriptorImageInfo){ pParam->ppSamplers[arr]->mVk.pSampler, VK_NULL_HANDLE };
             }
             break;
         }
@@ -6623,7 +6686,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
             {
                 VALIDATE_DESCRIPTOR(pParam->ppTextures[arr], "NULL Texture (%s [%u] )", pDesc->pName, arr);
                 FLUSH_OVERFLOW_DESCRIPTOR_UPDATES(VkDescriptorImageInfo, pImageInfo, arrayCount)
-                *currUpdateData = {
+                *currUpdateData = (VkDescriptorImageInfo){
                     NULL,                                        // Sampler
                     pParam->ppTextures[arr]->mVk.pSRVDescriptor, // Image View
                     VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL     // Image Layout
@@ -6643,7 +6706,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                 {
                     VALIDATE_DESCRIPTOR(pParam->ppTextures[arr], "NULL Texture (%s [%u] )", pDesc->pName, arr);
                     FLUSH_OVERFLOW_DESCRIPTOR_UPDATES(VkDescriptorImageInfo, pImageInfo, arrayCount)
-                    *currUpdateData = {
+                    *currUpdateData = (VkDescriptorImageInfo){
                         VK_NULL_HANDLE,                              // Sampler
                         pParam->ppTextures[arr]->mVk.pSRVDescriptor, // Image View
                         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL     // Image Layout
@@ -6656,7 +6719,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                 {
                     VALIDATE_DESCRIPTOR(pParam->ppTextures[arr], "NULL Texture (%s [%u] )", pDesc->pName, arr);
                     FLUSH_OVERFLOW_DESCRIPTOR_UPDATES(VkDescriptorImageInfo, pImageInfo, arrayCount)
-                    *currUpdateData = {
+                    *currUpdateData = (VkDescriptorImageInfo){
                         VK_NULL_HANDLE,                                     // Sampler
                         pParam->ppTextures[arr]->mVk.pSRVStencilDescriptor, // Image View
                         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL            // Image Layout
@@ -6685,7 +6748,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                 for (uint32_t arr = 0; arr < mipCount; ++arr)
                 {
                     FLUSH_OVERFLOW_DESCRIPTOR_UPDATES(VkDescriptorImageInfo, pImageInfo, mipCount)
-                    *currUpdateData = {
+                    *currUpdateData = (VkDescriptorImageInfo){
                         VK_NULL_HANDLE,                                  // Sampler
                         pParam->ppTextures[0]->mVk.pUAVDescriptors[arr], // Image View
                         VK_IMAGE_LAYOUT_GENERAL                          // Image Layout
@@ -6704,7 +6767,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                                         pParam->ppTextures[arr]->mMipLevels);
 
                     FLUSH_OVERFLOW_DESCRIPTOR_UPDATES(VkDescriptorImageInfo, pImageInfo, arrayCount)
-                    *currUpdateData = {
+                    *currUpdateData = (VkDescriptorImageInfo){
                         VK_NULL_HANDLE,                                         // Sampler
                         pParam->ppTextures[arr]->mVk.pUAVDescriptors[mipSlice], // Image View
                         VK_IMAGE_LAYOUT_GENERAL                                 // Image Layout
@@ -6738,7 +6801,8 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
             {
                 VALIDATE_DESCRIPTOR(pParam->ppBuffers[arr], "NULL Buffer (%s [%u] )", pDesc->pName, arr);
                 FLUSH_OVERFLOW_DESCRIPTOR_UPDATES(VkDescriptorBufferInfo, pBufferInfo, arrayCount)
-                *currUpdateData = { pParam->ppBuffers[arr]->mVk.pBuffer, pParam->ppBuffers[arr]->mVk.mOffset, VK_WHOLE_SIZE };
+                *currUpdateData =
+                    (VkDescriptorBufferInfo){ pParam->ppBuffers[arr]->mVk.pBuffer, pParam->ppBuffers[arr]->mVk.mOffset, VK_WHOLE_SIZE };
 
                 if (pParam->pRanges)
                 {
@@ -6781,8 +6845,8 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
         {
             VALIDATE_DESCRIPTOR(pParam->ppAccelerationStructures, "NULL Acceleration Structure (%s)", pDesc->pName);
 
-            VkWriteDescriptorSetAccelerationStructureKHR writeSetKHR = {};
-            VkAccelerationStructureKHR                   currUpdateData = {};
+            VkWriteDescriptorSetAccelerationStructureKHR writeSetKHR = { 0 };
+            VkAccelerationStructureKHR                   currUpdateData = { 0 };
             writeSet->descriptorType = VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR;
             writeSet->pNext = &writeSetKHR;
             writeSet->descriptorCount = 1;
@@ -6824,7 +6888,6 @@ void cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorS
     vkCmdBindDescriptorSets(pCmd->mVk.pCmdBuf, gPipelineBindPoint[pCmd->mVk.mPipelineType], pCmd->mVk.pBoundPipelineLayout,
                             pDescriptorSet->mVk.mSetIndex, 1, &pDescriptorSet->mVk.pHandles[index], 0, NULL);
 }
-
 /************************************************************************/
 // Shader Functions
 /************************************************************************/
@@ -6889,7 +6952,7 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
         ShaderStage stage_mask = (ShaderStage)(1 << i);
         if (stage_mask == (pShaderProgram->mStages & stage_mask))
         {
-            DECLARE_ZERO(VkShaderModuleCreateInfo, create_info);
+            VkShaderModuleCreateInfo create_info = { 0 };
             create_info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
             create_info.pNext = NULL;
             create_info.flags = 0;
@@ -7067,7 +7130,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 
     ASSERT(pDesc->pShaderProgram);
 
-    Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
+    Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, ALIGN_Pipeline, sizeof(Pipeline));
     ASSERT(pPipeline);
 
     const Shader*       pShaderProgram = pDesc->pShaderProgram;
@@ -7076,11 +7139,11 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
     pPipeline->mVk.mType = PIPELINE_TYPE_GRAPHICS;
 
     // Create tempporary renderpass for pipeline creation
-    RenderPassDesc renderPassDesc = {};
-    RenderPass     renderPass = {};
+    RenderPassDesc renderPassDesc = { 0 };
+    RenderPass     renderPass = { 0 };
 
     VkPipelineRenderingCreateInfoKHR rc = { VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR };
-    VkFormat                         rcColorFormats[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+    VkFormat                         rcColorFormats[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
 
     if (pRenderer->pGpu->mDynamicRenderingSupported)
     {
@@ -7122,8 +7185,8 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
     static const char*          defaultEntryName = "main";
     // Pipeline
     {
-        uint32_t stage_count = 0;
-        DECLARE_ZERO(VkPipelineShaderStageCreateInfo, stages[5]);
+        uint32_t                        stage_count = 0;
+        VkPipelineShaderStageCreateInfo stages[5] = { 0 };
         for (uint32_t i = 0; i < 5; ++i)
         {
             ShaderStage stage_mask = (ShaderStage)(1 << i);
@@ -7184,12 +7247,11 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
         VkVertexInputBindingDescription   inputBindings[MAX_VERTEX_BINDINGS] = { { 0 } };
         VkVertexInputAttributeDescription inputAttributes[MAX_VERTEX_ATTRIBS] = { { 0 } };
 
-        DECLARE_ZERO(VkPipelineVertexInputStateCreateInfo, vi);
-        vi.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-        vi.pNext = NULL;
-        vi.flags = 0;
-        vi.pVertexBindingDescriptions = inputBindings;
-        vi.pVertexAttributeDescriptions = inputAttributes;
+        VkPipelineVertexInputStateCreateInfo vi = {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
+            .pVertexBindingDescriptions = inputBindings,
+            .pVertexAttributeDescriptions = inputAttributes,
+        };
 
         // Make sure there's attributes
         if (pVertexLayout != NULL)
@@ -7235,7 +7297,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
                 {
                     // guessing stride using attribute offset in case there are several attributes at the same binding
                     VkVertexInputBindingDescription* inputBinding = &inputBindings[attrib->mBinding];
-                    inputBinding->stride = max(attrib->mOffset + TinyImageFormat_BitSizeOfBlock(attrib->mFormat) / 8, inputBinding->stride);
+                    inputBinding->stride = MAX(attrib->mOffset + TinyImageFormat_BitSizeOfBlock(attrib->mFormat) / 8, inputBinding->stride);
                 }
             }
 
@@ -7268,61 +7330,56 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
             ASSERT(false && "Primitive Topo not supported!");
             break;
         }
-        DECLARE_ZERO(VkPipelineInputAssemblyStateCreateInfo, ia);
-        ia.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-        ia.pNext = NULL;
-        ia.flags = 0;
-        ia.topology = topology;
-        ia.primitiveRestartEnable = VK_FALSE;
+        VkPipelineInputAssemblyStateCreateInfo ia = {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
+            .topology = topology,
+            .primitiveRestartEnable = VK_FALSE,
+        };
 
-        DECLARE_ZERO(VkPipelineTessellationStateCreateInfo, ts);
+        VkPipelineTessellationStateCreateInfo ts = { VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO };
         if ((pShaderProgram->mStages & SHADER_STAGE_TESC) && (pShaderProgram->mStages & SHADER_STAGE_TESE))
         {
-            ts.sType = VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO;
-            ts.pNext = NULL;
-            ts.flags = 0;
             ts.patchControlPoints = pShaderProgram->mNumControlPoints;
         }
 
-        DECLARE_ZERO(VkPipelineViewportStateCreateInfo, vs);
-        vs.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-        vs.pNext = NULL;
-        vs.flags = 0;
-        // we are using dynamic viewports but we must set the count to 1
-        vs.viewportCount = 1;
-        vs.pViewports = NULL;
-        vs.scissorCount = 1;
-        vs.pScissors = NULL;
+        VkPipelineViewportStateCreateInfo vs = {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
+            // we are using dynamic viewports but we must set the count to 1
+            .viewportCount = 1,
+            .pViewports = NULL,
+            .scissorCount = 1,
+            .pScissors = NULL,
+        };
 
-        DECLARE_ZERO(VkPipelineMultisampleStateCreateInfo, ms);
-        ms.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-        ms.pNext = NULL;
-        ms.flags = 0;
-        ms.rasterizationSamples = util_to_vk_sample_count(pRenderer, pDesc->mSampleCount);
-        ms.sampleShadingEnable = VK_FALSE;
-        ms.minSampleShading = 0.0f;
-        ms.pSampleMask = 0;
-        ms.alphaToCoverageEnable = VK_FALSE;
-        ms.alphaToOneEnable = VK_FALSE;
+        VkPipelineMultisampleStateCreateInfo ms = {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
+            .pNext = NULL,
+            .flags = 0,
+            .rasterizationSamples = util_to_vk_sample_count(pRenderer, pDesc->mSampleCount),
+            .sampleShadingEnable = VK_FALSE,
+            .minSampleShading = 0.0f,
+            .pSampleMask = 0,
+            .alphaToCoverageEnable = VK_FALSE,
+            .alphaToOneEnable = VK_FALSE,
+        };
 
-        DECLARE_ZERO(VkPipelineSampleLocationsStateCreateInfoEXT, sl);
+        VkPipelineSampleLocationsStateCreateInfoEXT sl = { 0 };
         if (pDesc->mUseCustomSampleLocations)
         {
             sl.sType = VK_STRUCTURE_TYPE_PIPELINE_SAMPLE_LOCATIONS_STATE_CREATE_INFO_EXT;
             sl.sampleLocationsEnable = VK_TRUE;
-            sl.sampleLocationsInfo = { VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT };
+            sl.sampleLocationsInfo = (VkSampleLocationsInfoEXT){ VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT };
             ms.pNext = &sl;
         }
 
-        DECLARE_ZERO(VkPipelineRasterizationStateCreateInfo, rs);
-        rs = pDesc->pRasterizerState ? util_to_rasterizer_desc(pRenderer, pDesc->pRasterizerState) : gDefaultRasterizerDesc;
+        VkPipelineRasterizationStateCreateInfo rs =
+            pDesc->pRasterizerState ? util_to_rasterizer_desc(pRenderer, pDesc->pRasterizerState) : gDefaultRasterizerDesc;
 
         /// TODO: Dont create depth state if no depth stencil bound
-        DECLARE_ZERO(VkPipelineDepthStencilStateCreateInfo, ds);
-        ds = pDesc->pDepthState ? util_to_depth_desc(pDesc->pDepthState) : gDefaultDepthDesc;
+        VkPipelineDepthStencilStateCreateInfo ds = pDesc->pDepthState ? util_to_depth_desc(pDesc->pDepthState) : gDefaultDepthDesc;
 
-        DECLARE_ZERO(VkPipelineColorBlendStateCreateInfo, cb);
-        DECLARE_ZERO(VkPipelineColorBlendAttachmentState, cbAtt[MAX_RENDER_TARGET_ATTACHMENTS]);
+        VkPipelineColorBlendStateCreateInfo cb = { 0 };
+        VkPipelineColorBlendAttachmentState cbAtt[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
         cb = pDesc->pBlendState ? util_to_blend_desc(pDesc->pBlendState, cbAtt) : gDefaultBlendDesc;
         cb.attachmentCount = pDesc->mRenderTargetCount;
 
@@ -7335,38 +7392,39 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
             // Should be last in the list. Causes validation error if the state is enabled, but not used
             VK_DYNAMIC_STATE_SAMPLE_LOCATIONS_EXT,
         };
-        DECLARE_ZERO(VkPipelineDynamicStateCreateInfo, dy);
-        dy.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
-        dy.pNext = NULL;
-        dy.flags = 0;
-        dy.dynamicStateCount =
-            pDesc->mUseCustomSampleLocations ? sizeof(dyn_states) / sizeof(dyn_states[0]) : sizeof(dyn_states) / sizeof(dyn_states[0]) - 1;
-        dy.pDynamicStates = dyn_states;
+        VkPipelineDynamicStateCreateInfo dy = {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+            .dynamicStateCount = pDesc->mUseCustomSampleLocations ? sizeof(dyn_states) / sizeof(dyn_states[0])
+                                                                  : sizeof(dyn_states) / sizeof(dyn_states[0]) - 1,
+            .pDynamicStates = dyn_states,
+        };
 
         PipelineLayout* pipelineLayout = NULL;
         GetOrAddPipelineLayout(pRenderer, pMainDesc->pLayouts, pMainDesc->mLayoutCount, PIPELINE_TYPE_GRAPHICS, &pipelineLayout);
 
-        DECLARE_ZERO(VkGraphicsPipelineCreateInfo, add_info);
-        add_info.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-        add_info.pNext = NULL;
-        add_info.flags = 0;
-        add_info.stageCount = stage_count;
-        add_info.pStages = stages;
-        add_info.pVertexInputState = &vi;
-        add_info.pInputAssemblyState = &ia;
+        VkGraphicsPipelineCreateInfo add_info = {
+            .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
+            .stageCount = stage_count,
+            .pStages = stages,
+            .pVertexInputState = &vi,
+            .pInputAssemblyState = &ia,
+            .pViewportState = &vs,
+            .pRasterizationState = &rs,
+            .pMultisampleState = &ms,
+            .pDepthStencilState = &ds,
+            .pColorBlendState = &cb,
+            .pDynamicState = &dy,
+            .layout = pipelineLayout->pLayout,
+            .subpass = 0,
+            .basePipelineHandle = VK_NULL_HANDLE,
+            .basePipelineIndex = -1,
+        };
 
         if ((pShaderProgram->mStages & SHADER_STAGE_TESC) && (pShaderProgram->mStages & SHADER_STAGE_TESE))
             add_info.pTessellationState = &ts;
         else
             add_info.pTessellationState = NULL; // set tessellation state to null if we have no tessellation
 
-        add_info.pViewportState = &vs;
-        add_info.pRasterizationState = &rs;
-        add_info.pMultisampleState = &ms;
-        add_info.pDepthStencilState = &ds;
-        add_info.pColorBlendState = &cb;
-        add_info.pDynamicState = &dy;
-        add_info.layout = pipelineLayout->pLayout;
         if (pRenderer->pGpu->mDynamicRenderingSupported)
         {
             add_info.pNext = &rc;
@@ -7376,9 +7434,6 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
         {
             add_info.renderPass = renderPass.pRenderPass;
         }
-        add_info.subpass = 0;
-        add_info.basePipelineHandle = VK_NULL_HANDLE;
-        add_info.basePipelineIndex = -1;
         CHECK_VKRESULT(vkCreateGraphicsPipelines(pRenderer->mVk.pDevice, psoCache, 1, &add_info,
                                                  GetAllocationCallbacks(VK_OBJECT_TYPE_PIPELINE), &(pPipeline->mVk.pPipeline)));
 
@@ -7406,32 +7461,28 @@ static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDes
     ASSERT(pRenderer->mVk.pDevice != VK_NULL_HANDLE);
     ASSERT(pDesc->pShaderProgram->mVk.pCS != VK_NULL_HANDLE);
 
-    Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, alignof(Pipeline), sizeof(Pipeline));
+    Pipeline* pPipeline = (Pipeline*)tf_calloc_memalign(1, ALIGN_Pipeline, sizeof(Pipeline));
     ASSERT(pPipeline);
     pPipeline->mVk.mType = PIPELINE_TYPE_COMPUTE;
 
     // Pipeline
     {
-        DECLARE_ZERO(VkPipelineShaderStageCreateInfo, stage);
-        stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        stage.pNext = NULL;
-        stage.flags = 0;
-        stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
-        stage.module = pDesc->pShaderProgram->mVk.pCS;
-        stage.pName = "main";
-        stage.pSpecializationInfo = pDesc->pShaderProgram->mVk.pSpecializationInfo;
+        VkPipelineShaderStageCreateInfo stage = {
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_COMPUTE_BIT,
+            .module = pDesc->pShaderProgram->mVk.pCS,
+            .pName = "main",
+            .pSpecializationInfo = pDesc->pShaderProgram->mVk.pSpecializationInfo,
+        };
 
         PipelineLayout* pipelineLayout = NULL;
         GetOrAddPipelineLayout(pRenderer, pMainDesc->pLayouts, pMainDesc->mLayoutCount, PIPELINE_TYPE_COMPUTE, &pipelineLayout);
 
-        DECLARE_ZERO(VkComputePipelineCreateInfo, create_info);
-        create_info.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
-        create_info.pNext = NULL;
-        create_info.flags = 0;
-        create_info.stage = stage;
-        create_info.layout = pipelineLayout->pLayout;
-        create_info.basePipelineHandle = 0;
-        create_info.basePipelineIndex = 0;
+        VkComputePipelineCreateInfo create_info = {
+            .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
+            .stage = stage,
+            .layout = pipelineLayout->pLayout,
+        };
         CHECK_VKRESULT(vkCreateComputePipelines(pRenderer->mVk.pDevice, psoCache, 1, &create_info,
                                                 GetAllocationCallbacks(VK_OBJECT_TYPE_PIPELINE), &(pPipeline->mVk.pPipeline)));
 
@@ -7458,7 +7509,7 @@ void addPipeline(Renderer* pRenderer, const PipelineDesc* pDesc, Pipeline** ppPi
     default:
     {
         ASSERTFAIL("Unknown pipeline type %i", pDesc->mType);
-        *ppPipeline = {};
+        *ppPipeline = NULL;
         break;
     }
     }
@@ -7532,7 +7583,7 @@ void getPipelineCacheData(Renderer* pRenderer, PipelineCache* pPipelineCache, si
 #if defined(SHADER_STATS_AVAILABLE)
 void addPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generateDisassembly, PipelineStats* pOutStats)
 {
-    *pOutStats = {};
+    memset(pOutStats, 0, sizeof(PipelineStats));
     if (!pRenderer->pGpu->mAMDShaderInfoExtension)
     {
         return;
@@ -7544,8 +7595,8 @@ void addPipelineStats(Renderer* pRenderer, Pipeline* pPipeline, bool generateDis
         {
             continue;
         }
-        VkShaderStageFlagBits     stage = (VkShaderStageFlagBits)util_to_vk_shader_stage_flags(ShaderStage(1 << i));
-        VkShaderStatisticsInfoAMD statsAMD = {};
+        VkShaderStageFlagBits     stage = (VkShaderStageFlagBits)util_to_vk_shader_stage_flags((ShaderStage)(1 << i));
+        VkShaderStatisticsInfoAMD statsAMD = { 0 };
         size_t                    dataSize = sizeof(statsAMD);
         VkResult res = vkGetShaderInfoAMD(pRenderer->mVk.pDevice, pPipeline->mVk.pPipeline, stage, VK_SHADER_INFO_TYPE_STATISTICS_AMD,
                                           &dataSize, &statsAMD);
@@ -7653,11 +7704,10 @@ void beginCmd(Cmd* pCmd)
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
-    DECLARE_ZERO(VkCommandBufferBeginInfo, begin_info);
-    begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    begin_info.pNext = NULL;
-    begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    begin_info.pInheritanceInfo = NULL;
+    VkCommandBufferBeginInfo begin_info = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
+    };
 
     VkDeviceGroupCommandBufferBeginInfoKHR deviceGroupBeginInfo = { VK_STRUCTURE_TYPE_DEVICE_GROUP_COMMAND_BUFFER_BEGIN_INFO_KHR };
     deviceGroupBeginInfo.pNext = NULL;
@@ -7713,14 +7763,14 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     SampleCount sampleCount = SAMPLE_COUNT_1;
     bool        vrFoveatedRendering = false;
     UNREF_PARAM(vrFoveatedRendering);
-    VkRenderingAttachmentInfo colorAttachments[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+    VkRenderingAttachmentInfo colorAttachments[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
     VkRenderingAttachmentInfo depthAttachment = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
     VkRenderingAttachmentInfo stencilAttachment = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
     const bool                hasDepth = pDesc->mDepthStencil.pDepthStencil;
     const bool                hasStencil = hasDepth && TinyImageFormat_HasStencil(pDesc->mDepthStencil.pDepthStencil->mFormat);
     VkMemoryBarrier           barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
-    VkPipelineStageFlags      srcStageMask = {};
-    VkPipelineStageFlags      dstStageMask = {};
+    VkPipelineStageFlags      srcStageMask = { 0 };
+    VkPipelineStageFlags      dstStageMask = { 0 };
 
     for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
     {
@@ -7791,7 +7841,7 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 #endif
         }
         const ClearValue* clearValue = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pRenderTarget->mClearValue;
-        colorAttachments[i].clearValue.color = { { clearValue->r, clearValue->g, clearValue->b, clearValue->a } };
+        colorAttachments[i].clearValue.color = (VkClearColorValue){ { clearValue->r, clearValue->g, clearValue->b, clearValue->a } };
 
         if (LOAD_ACTION_LOAD == loadAction)
         {
@@ -7886,8 +7936,8 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         stencilAttachment.resolveImageView = depthAttachment.resolveImageView;
 
         const ClearValue* clearValue = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pDepthStencil->mClearValue;
-        depthAttachment.clearValue.depthStencil = { clearValue->depth, clearValue->stencil };
-        stencilAttachment.clearValue.depthStencil = { clearValue->depth, clearValue->stencil };
+        depthAttachment.clearValue.depthStencil = (VkClearDepthStencilValue){ clearValue->depth, clearValue->stencil };
+        stencilAttachment.clearValue.depthStencil = (VkClearDepthStencilValue){ clearValue->depth, clearValue->stencil };
 
         if (LOAD_ACTION_LOAD == depthLoadAction || LOAD_ACTION_LOAD == stencilLoadAction)
         {
@@ -7903,7 +7953,7 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         vkCmdPipelineBarrier(pCmd->mVk.pCmdBuf, srcStageMask, dstStageMask, 0, 1, &barrier, 0, NULL, 0, NULL);
     }
 
-    VkRect2D renderArea = {};
+    VkRect2D renderArea = { 0 };
     renderArea.offset.x = 0;
     renderArea.offset.y = 0;
 
@@ -7942,8 +7992,8 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     {
         // Empty render pass - Need to set layerCount to 1
         ASSERT(pDesc->mExtent[0] && pDesc->mExtent[1]);
-        renderArea.extent = { pDesc->mExtent[0], pDesc->mExtent[1] };
-        renderArea.offset = {};
+        renderArea.extent = (VkExtent2D){ pDesc->mExtent[0], pDesc->mExtent[1] };
+        renderArea.offset = (VkOffset2D){ 0 };
         layerCount = 1;
     }
 
@@ -7989,7 +8039,8 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 {
     if (pCmd->pRenderer && pCmd->pRenderer->pGpu->mDynamicRenderingSupported)
     {
-        return cmdBindRenderTargetsDynamic(pCmd, pDesc);
+        cmdBindRenderTargetsDynamic(pCmd, pDesc);
+        return;
     }
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
@@ -8010,13 +8061,13 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     size_t               renderPassHash = 0;
     size_t               frameBufferHash = 0;
     bool                 vrFoveatedRendering = false;
-    StoreActionType      colorStoreAction[MAX_RENDER_TARGET_ATTACHMENTS] = {};
-    StoreActionType      depthStoreAction = {};
-    StoreActionType      stencilStoreAction = {};
+    StoreActionType      colorStoreAction[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
+    StoreActionType      depthStoreAction = { 0 };
+    StoreActionType      stencilStoreAction = { 0 };
     uint32_t             frameBufferRenderTargetCount = 0;
     VkMemoryBarrier      barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
-    VkPipelineStageFlags srcStageMask = {};
-    VkPipelineStageFlags dstStageMask = {};
+    VkPipelineStageFlags srcStageMask = { 0 };
+    VkPipelineStageFlags dstStageMask = { 0 };
 
     // Generate hash for render pass and frame buffer
     // NOTE:
@@ -8050,8 +8101,8 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
             resolveAttachment ? desc->pRenderTarget->pResolveAttachment->mVk.mId : 0
 #endif
         };
-        renderPassHash = tf_mem_hash<uint32_t>(renderPassHashValues, TF_ARRAY_COUNT(renderPassHashValues), renderPassHash);
-        frameBufferHash = tf_mem_hash<uint32_t>(frameBufferHashValues, TF_ARRAY_COUNT(frameBufferHashValues), frameBufferHash);
+        renderPassHash = tf_mem_hash_uint8_t((const uint8_t*)renderPassHashValues, sizeof(renderPassHashValues), renderPassHash);
+        frameBufferHash = tf_mem_hash_uint8_t((const uint8_t*)frameBufferHashValues, sizeof(frameBufferHashValues), frameBufferHash);
         vrFoveatedRendering |= desc->pRenderTarget->mVRFoveatedRendering;
 
         ++frameBufferRenderTargetCount;
@@ -8091,8 +8142,8 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
             (uint32_t)desc->mArraySlice,
             (uint32_t)desc->mMipSlice,
         };
-        renderPassHash = tf_mem_hash<uint32_t>(renderPassHashValues, TF_ARRAY_COUNT(renderPassHashValues), renderPassHash);
-        frameBufferHash = tf_mem_hash<uint32_t>(frameBufferHashValues, TF_ARRAY_COUNT(frameBufferHashValues), frameBufferHash);
+        renderPassHash = tf_mem_hash_uint8_t((const uint8_t*)renderPassHashValues, sizeof(renderPassHashValues), renderPassHash);
+        frameBufferHash = tf_mem_hash_uint8_t((const uint8_t*)frameBufferHashValues, sizeof(frameBufferHashValues), frameBufferHash);
         vrFoveatedRendering |= desc->pDepthStencil->mVRFoveatedRendering;
         if (LOAD_ACTION_LOAD == desc->mLoadAction || LOAD_ACTION_LOAD == desc->mLoadActionStencil)
         {
@@ -8123,8 +8174,8 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     // If a render pass of this combination already exists just use it or create a new one
     if (!pNode)
     {
-        TinyImageFormat colorFormats[MAX_RENDER_TARGET_ATTACHMENTS] = {};
-        LoadActionType  colorLoadActions[MAX_RENDER_TARGET_ATTACHMENTS] = {};
+        TinyImageFormat colorFormats[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
+        LoadActionType  colorLoadActions[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
         TinyImageFormat depthStencilFormat = TinyImageFormat_UNDEFINED;
         bool            vrMultiview = false;
         for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
@@ -8143,8 +8194,8 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
             vrMultiview |= desc->pDepthStencil->mVRMultiview;
         }
 
-        RenderPass     renderPass = {};
-        RenderPassDesc renderPassDesc = {};
+        RenderPass     renderPass = { 0 };
+        RenderPassDesc renderPassDesc = { 0 };
         renderPassDesc.mRenderTargetCount = pDesc->mRenderTargetCount;
         renderPassDesc.mSampleCount = sampleCount;
         renderPassDesc.pColorFormats = colorFormats;
@@ -8170,7 +8221,7 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     // If a frame buffer of this combination already exists just use it or create a new one
     if (!pFrameBufferNode)
     {
-        FrameBuffer frameBuffer = {};
+        FrameBuffer frameBuffer = { 0 };
         AddFramebuffer(pCmd->pRenderer, pRenderPass->pRenderPass, pDesc, &frameBuffer);
 
         // No need of a lock here since this map is per thread
@@ -8181,37 +8232,37 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
 
     FrameBuffer* pFrameBuffer = &pFrameBufferNode->value;
 
-    VkRect2D renderArea = {};
+    VkRect2D renderArea = { 0 };
     renderArea.offset.x = 0;
     renderArea.offset.y = 0;
     renderArea.extent.width = pFrameBuffer->mWidth;
     renderArea.extent.height = pFrameBuffer->mHeight;
 
     uint32_t     clearValueCount = frameBufferRenderTargetCount;
-    VkClearValue clearValues[VK_MAX_ATTACHMENT_ARRAY_COUNT] = {};
+    VkClearValue clearValues[VK_MAX_ATTACHMENT_ARRAY_COUNT] = { 0 };
 
     for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
     {
         const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[i];
         const ClearValue*           clearValue = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pRenderTarget->mClearValue;
-        clearValues[i].color = { { clearValue->r, clearValue->g, clearValue->b, clearValue->a } };
+        clearValues[i].color = (VkClearColorValue){ { clearValue->r, clearValue->g, clearValue->b, clearValue->a } };
     }
     if (hasDepth)
     {
         const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
         const ClearValue*          clearValue = desc->mOverrideClearValue ? &desc->mClearValue : &desc->pDepthStencil->mClearValue;
-        clearValues[frameBufferRenderTargetCount].depthStencil = { clearValue->depth, clearValue->stencil };
+        clearValues[frameBufferRenderTargetCount].depthStencil = (VkClearDepthStencilValue){ clearValue->depth, clearValue->stencil };
         ++clearValueCount;
     }
 
-    DECLARE_ZERO(VkRenderPassBeginInfo, begin_info);
-    begin_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    begin_info.pNext = NULL;
-    begin_info.renderPass = pRenderPass->pRenderPass;
-    begin_info.framebuffer = pFrameBuffer->pFramebuffer;
-    begin_info.renderArea = renderArea;
-    begin_info.clearValueCount = clearValueCount;
-    begin_info.pClearValues = clearValues;
+    VkRenderPassBeginInfo begin_info = {
+        .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
+        .renderPass = pRenderPass->pRenderPass,
+        .framebuffer = pFrameBuffer->pFramebuffer,
+        .renderArea = renderArea,
+        .clearValueCount = clearValueCount,
+        .pClearValues = clearValues,
+    };
 
     vkCmdBeginRenderPass(pCmd->mVk.pCmdBuf, &begin_info, VK_SUBPASS_CONTENTS_INLINE);
     pCmd->mVk.pActiveRenderPass = pRenderPass->pRenderPass;
@@ -8224,13 +8275,14 @@ void cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, floa
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
-    DECLARE_ZERO(VkViewport, viewport);
-    viewport.x = x;
-    viewport.y = y + height;
-    viewport.width = width;
-    viewport.height = -height;
-    viewport.minDepth = minDepth;
-    viewport.maxDepth = maxDepth;
+    VkViewport viewport = {
+        .x = x,
+        .y = y + height,
+        .width = width,
+        .height = -height,
+        .minDepth = minDepth,
+        .maxDepth = maxDepth,
+    };
     vkCmdSetViewport(pCmd->mVk.pCmdBuf, 0, 1, &viewport);
 }
 
@@ -8239,11 +8291,10 @@ void cmdSetScissor(Cmd* pCmd, uint32_t x, uint32_t y, uint32_t width, uint32_t h
     ASSERT(pCmd);
     ASSERT(VK_NULL_HANDLE != pCmd->mVk.pCmdBuf);
 
-    DECLARE_ZERO(VkRect2D, rect);
-    rect.offset.x = x;
-    rect.offset.y = y;
-    rect.extent.width = width;
-    rect.extent.height = height;
+    VkRect2D rect = {
+        .offset = (VkOffset2D){ x, y },
+        .extent = (VkExtent2D){ width, height },
+    };
     vkCmdSetScissor(pCmd->mVk.pCmdBuf, 0, 1, &rect);
 }
 
@@ -8262,7 +8313,7 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
     ASSERT(pCmd->mVk.pCmdBuf != VK_NULL_HANDLE);
 
     // if compute then draw have same layout, we need to rebind all sets.
-    if (pPipeline->mVk.mType != pCmd->mVk.mPipelineType)
+    if ((uint32_t)pPipeline->mVk.mType != pCmd->mVk.mPipelineType)
     {
         pCmd->mVk.pBoundPipelineLayout = NULL;
     }
@@ -8300,16 +8351,16 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
     uint32_t sampleLocationsCount = pCmd->mVk.mGridSizeX * pCmd->mVk.mGridSizeY * pCmd->mVk.mSampleCount;
     if (sampleLocationsCount)
     {
-        VkSampleLocationEXT sampleLocations[MAX_SAMPLE_LOCATIONS] = {};
+        VkSampleLocationEXT sampleLocations[MAX_SAMPLE_LOCATIONS] = { 0 };
         for (uint32_t i = 0; i < sampleLocationsCount; i++)
         {
             sampleLocations[i] = util_to_vk_locations(pCmd->mVk.mSampleLocations[i]);
         }
-        VkSampleLocationsInfoEXT sampleLocationInfo = {};
+        VkSampleLocationsInfoEXT sampleLocationInfo = { 0 };
         sampleLocationInfo.sType = VK_STRUCTURE_TYPE_SAMPLE_LOCATIONS_INFO_EXT;
         sampleLocationInfo.pSampleLocations = sampleLocations;
         sampleLocationInfo.sampleLocationsPerPixel = util_to_vk_sample_count(pCmd->pRenderer, (SampleCount)pCmd->mVk.mSampleCount);
-        sampleLocationInfo.sampleLocationGridSize = { pCmd->mVk.mGridSizeX, pCmd->mVk.mGridSizeY };
+        sampleLocationInfo.sampleLocationGridSize = (VkExtent2D){ pCmd->mVk.mGridSizeX, pCmd->mVk.mGridSizeY };
         sampleLocationInfo.sampleLocationsCount = sampleLocationsCount;
         vkCmdSetSampleLocationsEXT(pCmd->mVk.pCmdBuf, &sampleLocationInfo);
     }
@@ -8341,9 +8392,8 @@ void cmdBindVertexBuffer(Cmd* pCmd, uint32_t bufferCount, Buffer** ppBuffers, co
     // No upper bound for this, so use 64 for now
     ASSERT(capped_buffer_count < 64);
 
-    DECLARE_ZERO(VkBuffer, buffers[64]);
-    DECLARE_ZERO(VkDeviceSize, offsets[64]);
-
+    VkBuffer     buffers[64] = { 0 };
+    VkDeviceSize offsets[64] = { 0 };
     for (uint32_t i = 0; i < capped_buffer_count; ++i)
     {
         buffers[i] = ppBuffers[i]->mVk.pBuffer;
@@ -8575,10 +8625,11 @@ void cmdUpdateBuffer(Cmd* pCmd, Buffer* pBuffer, uint64_t dstOffset, Buffer* pSr
     ASSERT(srcOffset + size <= pSrcBuffer->mSize);
     ASSERT(dstOffset + size <= pBuffer->mSize);
 
-    DECLARE_ZERO(VkBufferCopy, region);
-    region.srcOffset = srcOffset;
-    region.dstOffset = dstOffset;
-    region.size = (VkDeviceSize)size;
+    VkBufferCopy region = {
+        .srcOffset = srcOffset,
+        .dstOffset = dstOffset,
+        .size = (VkDeviceSize)size,
+    };
     vkCmdCopyBuffer(pCmd->mVk.pCmdBuf, pSrcBuffer->mVk.pBuffer, pBuffer->mVk.pBuffer, 1, &region);
 }
 
@@ -8598,13 +8649,13 @@ void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, cons
 
     if (isSinglePlane)
     {
-        const uint32_t width = max<uint32_t>(1, pTexture->mWidth >> pSubresourceDesc->mMipLevel);
-        const uint32_t height = max<uint32_t>(1, pTexture->mHeight >> pSubresourceDesc->mMipLevel);
-        const uint32_t depth = max<uint32_t>(1, pTexture->mDepth >> pSubresourceDesc->mMipLevel);
+        const uint32_t width = MAX(1, pTexture->mWidth >> pSubresourceDesc->mMipLevel);
+        const uint32_t height = MAX(1, pTexture->mHeight >> pSubresourceDesc->mMipLevel);
+        const uint32_t depth = MAX(1, pTexture->mDepth >> pSubresourceDesc->mMipLevel);
         const uint32_t numBlocksWide = pSubresourceDesc->mRowPitch / (TinyImageFormat_BitSizeOfBlock(fmt) >> 3);
         const uint32_t numBlocksHigh = (pSubresourceDesc->mSlicePitch / pSubresourceDesc->mRowPitch);
 
-        VkBufferImageCopy copy = {};
+        VkBufferImageCopy copy = { 0 };
         copy.bufferOffset = pSubresourceDesc->mSrcOffset;
         copy.bufferRowLength = numBlocksWide * TinyImageFormat_WidthOfBlock(fmt);
         copy.bufferImageHeight = numBlocksHigh * TinyImageFormat_HeightOfBlock(fmt);
@@ -8634,21 +8685,21 @@ void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, cons
 
         for (uint32_t i = 0; i < numOfPlanes; ++i)
         {
-            VkBufferImageCopy& copy = bufferImagesCopy[i];
-            copy.bufferOffset = offset;
-            copy.bufferRowLength = 0;
-            copy.bufferImageHeight = 0;
-            copy.imageSubresource.aspectMask = (VkImageAspectFlagBits)(VK_IMAGE_ASPECT_PLANE_0_BIT << i);
-            copy.imageSubresource.mipLevel = pSubresourceDesc->mMipLevel;
-            copy.imageSubresource.baseArrayLayer = pSubresourceDesc->mArrayLayer;
-            copy.imageSubresource.layerCount = 1;
-            copy.imageOffset.x = 0;
-            copy.imageOffset.y = 0;
-            copy.imageOffset.z = 0;
-            copy.imageExtent.width = TinyImageFormat_PlaneWidth(fmt, i, width);
-            copy.imageExtent.height = TinyImageFormat_PlaneHeight(fmt, i, height);
-            copy.imageExtent.depth = depth;
-            offset += copy.imageExtent.width * copy.imageExtent.height * TinyImageFormat_PlaneSizeOfBlock(fmt, i);
+            VkBufferImageCopy* pCopy = &bufferImagesCopy[i];
+            pCopy->bufferOffset = offset;
+            pCopy->bufferRowLength = 0;
+            pCopy->bufferImageHeight = 0;
+            pCopy->imageSubresource.aspectMask = (VkImageAspectFlagBits)(VK_IMAGE_ASPECT_PLANE_0_BIT << i);
+            pCopy->imageSubresource.mipLevel = pSubresourceDesc->mMipLevel;
+            pCopy->imageSubresource.baseArrayLayer = pSubresourceDesc->mArrayLayer;
+            pCopy->imageSubresource.layerCount = 1;
+            pCopy->imageOffset.x = 0;
+            pCopy->imageOffset.y = 0;
+            pCopy->imageOffset.z = 0;
+            pCopy->imageExtent.width = TinyImageFormat_PlaneWidth(fmt, i, width);
+            pCopy->imageExtent.height = TinyImageFormat_PlaneHeight(fmt, i, height);
+            pCopy->imageExtent.depth = depth;
+            offset += pCopy->imageExtent.width * pCopy->imageExtent.height * TinyImageFormat_PlaneSizeOfBlock(fmt, i);
         }
 
         vkCmdCopyBufferToImage(pCmd->mVk.pCmdBuf, pSrcBuffer->mVk.pBuffer, pTexture->mVk.pImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -8663,13 +8714,13 @@ void cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const 
 
     if (isSinglePlane)
     {
-        const uint32_t width = max<uint32_t>(1, pTexture->mWidth >> pSubresourceDesc->mMipLevel);
-        const uint32_t height = max<uint32_t>(1, pTexture->mHeight >> pSubresourceDesc->mMipLevel);
-        const uint32_t depth = max<uint32_t>(1, pTexture->mDepth >> pSubresourceDesc->mMipLevel);
+        const uint32_t width = MAX(1, pTexture->mWidth >> pSubresourceDesc->mMipLevel);
+        const uint32_t height = MAX(1, pTexture->mHeight >> pSubresourceDesc->mMipLevel);
+        const uint32_t depth = MAX(1, pTexture->mDepth >> pSubresourceDesc->mMipLevel);
         const uint32_t numBlocksWide = pSubresourceDesc->mRowPitch / (TinyImageFormat_BitSizeOfBlock(fmt) >> 3);
         const uint32_t numBlocksHigh = (pSubresourceDesc->mSlicePitch / pSubresourceDesc->mRowPitch);
 
-        VkBufferImageCopy copy = {};
+        VkBufferImageCopy copy = { 0 };
         copy.bufferOffset = pSubresourceDesc->mSrcOffset;
         copy.bufferRowLength = numBlocksWide * TinyImageFormat_WidthOfBlock(fmt);
         copy.bufferImageHeight = numBlocksHigh * TinyImageFormat_HeightOfBlock(fmt);
@@ -8699,21 +8750,21 @@ void cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const 
 
         for (uint32_t i = 0; i < numOfPlanes; ++i)
         {
-            VkBufferImageCopy& copy = bufferImagesCopy[i];
-            copy.bufferOffset = offset;
-            copy.bufferRowLength = 0;
-            copy.bufferImageHeight = 0;
-            copy.imageSubresource.aspectMask = (VkImageAspectFlagBits)(VK_IMAGE_ASPECT_PLANE_0_BIT << i);
-            copy.imageSubresource.mipLevel = pSubresourceDesc->mMipLevel;
-            copy.imageSubresource.baseArrayLayer = pSubresourceDesc->mArrayLayer;
-            copy.imageSubresource.layerCount = 1;
-            copy.imageOffset.x = 0;
-            copy.imageOffset.y = 0;
-            copy.imageOffset.z = 0;
-            copy.imageExtent.width = TinyImageFormat_PlaneWidth(fmt, i, width);
-            copy.imageExtent.height = TinyImageFormat_PlaneHeight(fmt, i, height);
-            copy.imageExtent.depth = depth;
-            offset += copy.imageExtent.width * copy.imageExtent.height * TinyImageFormat_PlaneSizeOfBlock(fmt, i);
+            VkBufferImageCopy* pCopy = &bufferImagesCopy[i];
+            pCopy->bufferOffset = offset;
+            pCopy->bufferRowLength = 0;
+            pCopy->bufferImageHeight = 0;
+            pCopy->imageSubresource.aspectMask = (VkImageAspectFlagBits)(VK_IMAGE_ASPECT_PLANE_0_BIT << i);
+            pCopy->imageSubresource.mipLevel = pSubresourceDesc->mMipLevel;
+            pCopy->imageSubresource.baseArrayLayer = pSubresourceDesc->mArrayLayer;
+            pCopy->imageSubresource.layerCount = 1;
+            pCopy->imageOffset.x = 0;
+            pCopy->imageOffset.y = 0;
+            pCopy->imageOffset.z = 0;
+            pCopy->imageExtent.width = TinyImageFormat_PlaneWidth(fmt, i, width);
+            pCopy->imageExtent.height = TinyImageFormat_PlaneHeight(fmt, i, height);
+            pCopy->imageExtent.depth = depth;
+            offset += pCopy->imageExtent.width * pCopy->imageExtent.height * TinyImageFormat_PlaneSizeOfBlock(fmt, i);
         }
 
         vkCmdCopyImageToBuffer(pCmd->mVk.pCmdBuf, pTexture->mVk.pImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, pDstBuffer->mVk.pBuffer,
@@ -8737,7 +8788,7 @@ void acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSi
     ASSERT(VK_NULL_HANDLE != pSwapChain->mVk.pSwapChain);
 #endif
 
-    VkResult vk_res = {};
+    VkResult vk_res = VK_SUCCESS;
 
     if (pFence != NULL)
     {
@@ -8775,7 +8826,7 @@ void acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSi
         // https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/vkAcquireNextImageKHR.html
         if (vk_res == VK_SUBOPTIMAL_KHR)
         {
-            LOGF(LogLevel::eINFO, "vkAcquireNextImageKHR returned VK_SUBOPTIMAL_KHR. If window was just resized, ignore this message.");
+            LOGF(eINFO, "vkAcquireNextImageKHR returned VK_SUBOPTIMAL_KHR. If window was just resized, ignore this message.");
             pSignalSemaphore->mVk.mSignaled = true;
             return;
         }
@@ -8845,16 +8896,16 @@ void queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
         }
     }
 
-    DECLARE_ZERO(VkSubmitInfo, submit_info);
-    submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submit_info.pNext = NULL;
-    submit_info.waitSemaphoreCount = waitCount;
-    submit_info.pWaitSemaphores = wait_semaphores;
-    submit_info.pWaitDstStageMask = wait_masks;
-    submit_info.commandBufferCount = cmdCount;
-    submit_info.pCommandBuffers = cmds;
-    submit_info.signalSemaphoreCount = signalCount;
-    submit_info.pSignalSemaphores = signal_semaphores;
+    VkSubmitInfo submit_info = {
+        .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+        .waitSemaphoreCount = waitCount,
+        .pWaitSemaphores = wait_semaphores,
+        .pWaitDstStageMask = wait_masks,
+        .commandBufferCount = cmdCount,
+        .pCommandBuffers = cmds,
+        .signalSemaphoreCount = signalCount,
+        .pSignalSemaphores = signal_semaphores,
+    };
 
     VkDeviceGroupSubmitInfo deviceGroupSubmitInfo = { VK_STRUCTURE_TYPE_DEVICE_GROUP_SUBMIT_INFO_KHR };
     if (pQueue->mVk.mGpuMode == GPU_MODE_LINKED)
@@ -8893,7 +8944,7 @@ void queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
     // Lock to make sure multiple threads dont use the same queue simultaneously
     // Many setups have just one queue family and one queue. In this case, async compute, async transfer doesn't exist and we end up using
     // the same queue for all three operations
-    MutexLock lock(*pQueue->mVk.pSubmitMutex);
+    acquireMutex(pQueue->mVk.pSubmitMutex);
     Renderer* pRenderer = pQueue->mVk.pRenderer;
     if (pFence)
     {
@@ -8903,6 +8954,7 @@ void queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
     }
 
     CHECK_VKRESULT(vkQueueSubmit(pQueue->mVk.pQueue, 1, &submit_info, pFence ? pFence->mVk.pFence : VK_NULL_HANDLE));
+    releaseMutex(pQueue->mVk.pSubmitMutex);
 }
 
 void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
@@ -8917,7 +8969,7 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 #if defined(AUTOMATED_TESTING)
         if (isScreenshotCaptureRequested())
         {
-            ScreenshotDesc desc = {};
+            ScreenshotDesc desc = { 0 };
             desc.pRenderTarget = pSwapChain->ppRenderTargets[pDesc->mIndex];
             desc.ppWaitSemaphores = pDesc->ppWaitSemaphores;
             desc.mWaitSemaphoresCount = pDesc->mWaitSemaphoreCount;
@@ -8955,18 +9007,17 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 
         uint32_t presentIndex = pDesc->mIndex;
 
-        DECLARE_ZERO(VkPresentInfoKHR, present_info);
-        present_info.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-        present_info.pNext = NULL;
-        present_info.waitSemaphoreCount = waitCount;
-        present_info.pWaitSemaphores = wait_semaphores;
-        present_info.swapchainCount = 1;
-        present_info.pSwapchains = &(pSwapChain->mVk.pSwapChain);
-        present_info.pImageIndices = &(presentIndex);
-        present_info.pResults = NULL;
+        VkPresentInfoKHR present_info = {
+            .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+            .waitSemaphoreCount = waitCount,
+            .pWaitSemaphores = wait_semaphores,
+            .swapchainCount = 1,
+            .pSwapchains = &(pSwapChain->mVk.pSwapChain),
+            .pImageIndices = &(presentIndex),
+        };
 
         // Lightweight lock to make sure multiple threads dont use the same queue simultaneously
-        MutexLock lock(*pQueue->mVk.pSubmitMutex);
+        acquireMutex(pQueue->mVk.pSubmitMutex);
 
         VkResult vk_res;
 #if defined(GFX_ENABLE_SWAPPY)
@@ -9000,6 +9051,8 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
         {
             ASSERT(0);
         }
+
+        releaseMutex(pQueue->mVk.pSubmitMutex);
     }
 }
 
@@ -9024,7 +9077,7 @@ void waitForFences(Renderer* pRenderer, uint32_t fenceCount, Fence** ppFences)
 
 void waitQueueIdle(Queue* pQueue)
 {
-    MutexLock lock(*pQueue->mVk.pSubmitMutex);
+    acquireMutex(pQueue->mVk.pSubmitMutex);
 
     Renderer* pRenderer = pQueue->mVk.pRenderer;
     CHECK_VKRESULT(vkQueueWaitIdle(pQueue->mVk.pQueue));
@@ -9036,6 +9089,7 @@ void waitQueueIdle(Queue* pQueue)
         CHECK_VKRESULT(vkDeviceWaitIdle(pRenderer->mVk.pDevice));
     }
 #endif
+    releaseMutex(pQueue->mVk.pSubmitMutex);
 }
 
 void getFenceStatus(Renderer* pRenderer, Fence* pFence, FenceStatus* pFenceStatus)
@@ -9062,7 +9116,7 @@ VkColorSpaceKHR util_to_vk_colorspace(ColorSpace colorSpace)
     default:
         break;
     }
-    LOGF(LogLevel::eERROR, "Color Space (%u) not supported for creating swapchain buffer", (uint32_t)colorSpace);
+    LOGF(eERROR, "Color Space (%u) not supported for creating swapchain buffer", (uint32_t)colorSpace);
 
     return VK_COLOR_SPACE_MAX_ENUM_KHR;
 }
@@ -9134,10 +9188,10 @@ uint32_t getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHand
 #else
     VkSurfaceKHR surface;
     CreateSurface(pRenderer, *hwnd, &surface);
-    VkSurfaceCapabilitiesKHR surfaceCaps = {};
+    VkSurfaceCapabilitiesKHR surfaceCaps = { 0 };
     vkGetPhysicalDeviceSurfaceCapabilitiesKHR(pRenderer->pGpu->mVk.pGpu, surface, &surfaceCaps);
     uint32_t imageCount = surfaceCaps.minImageCount + 1;
-    imageCount = min(surfaceCaps.maxImageCount ? surfaceCaps.maxImageCount : UINT32_MAX, imageCount);
+    imageCount = MIN(surfaceCaps.maxImageCount ? surfaceCaps.maxImageCount : UINT32_MAX, imageCount);
     vkDestroySurfaceKHR(pRenderer->pContext->mVk.pInstance, surface, GetAllocationCallbacks(VK_OBJECT_TYPE_SURFACE_KHR));
     return imageCount;
 #endif
@@ -9145,7 +9199,7 @@ uint32_t getRecommendedSwapchainImageCount(Renderer* pRenderer, const WindowHand
 /************************************************************************/
 // Indirect draw functions
 /************************************************************************/
-void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, uint maxCommandCount, Buffer* pIndirectBuffer, uint64_t bufferOffset,
+void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, uint32_t maxCommandCount, Buffer* pIndirectBuffer, uint64_t bufferOffset,
                         Buffer* pCounterBuffer, uint64_t counterBufferOffset)
 {
     static const uint32_t cmdStrides[3] = {
@@ -9153,9 +9207,9 @@ void cmdExecuteIndirect(Cmd* pCmd, IndirectArgumentType type, uint maxCommandCou
         sizeof(IndirectDrawIndexArguments),
         sizeof(IndirectDispatchArguments),
     };
-    const uint32_t                               stride = cmdStrides[type];
-    const PFN_vkCmdDrawIndirect                  drawIndirect = (type == INDIRECT_DRAW) ? vkCmdDrawIndirect : vkCmdDrawIndexedIndirect;
-    const decltype(pfnVkCmdDrawIndirectCountKHR) drawIndirectCount =
+    const uint32_t                      stride = cmdStrides[type];
+    const PFN_vkCmdDrawIndirect         drawIndirect = (type == INDIRECT_DRAW) ? vkCmdDrawIndirect : vkCmdDrawIndexedIndirect;
+    const PFN_vkCmdDrawIndirectCountKHR drawIndirectCount =
         (type == INDIRECT_DRAW) ? pfnVkCmdDrawIndirectCountKHR : pfnVkCmdDrawIndexedIndirectCountKHR;
 
     if (type == INDIRECT_DRAW || type == INDIRECT_DRAW_INDEX)
@@ -9221,7 +9275,7 @@ static inline FORGE_CONSTEXPR uint32_t ToQueryWidth(QueryType type)
     switch (type)
     {
     case QUERY_TYPE_PIPELINE_STATISTICS:
-        return VMA_COUNT_BITS_SET(gPipelineStatsFlags) * sizeof(uint64_t);
+        return count_bits(gPipelineStatsFlags) * sizeof(uint64_t);
     default:
         return sizeof(uint64_t);
     }
@@ -9260,10 +9314,10 @@ void initQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** 
     {
         pipelineStatsFlags &= ~VK_QUERY_PIPELINE_STATISTIC_TESSELLATION_CONTROL_SHADER_PATCHES_BIT;
         pipelineStatsFlags &= ~VK_QUERY_PIPELINE_STATISTIC_TESSELLATION_EVALUATION_SHADER_INVOCATIONS_BIT;
-        pQueryPool->mStride = VMA_COUNT_BITS_SET(pipelineStatsFlags) * sizeof(uint64_t);
+        pQueryPool->mStride = count_bits(pipelineStatsFlags) * sizeof(uint64_t);
     }
 
-    VkQueryPoolCreateInfo createInfo = {};
+    VkQueryPoolCreateInfo createInfo = { 0 };
     createInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
     createInfo.pNext = NULL;
     createInfo.queryCount = queryCount;
@@ -9359,7 +9413,7 @@ void getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryInde
     ASSERT(pOutData);
 
     const VkQueryType type = pQueryPool->mVk.mType;
-    *pOutData = {};
+    memset(pOutData, 0, sizeof(QueryData));
     pOutData->mValid = true;
 
     switch (type)
@@ -9378,7 +9432,7 @@ void getQueryData(Renderer* pRenderer, QueryPool* pQueryPool, uint32_t queryInde
     }
     case VK_QUERY_TYPE_PIPELINE_STATISTICS:
     {
-        uint64_t data[sizeof(PipelineStatisticsQueryData) / sizeof(uint64_t)] = {};
+        uint64_t data[sizeof(PipelineStatisticsQueryData) / sizeof(uint64_t)] = { 0 };
         vkGetQueryPoolResults(pRenderer->mVk.pDevice, pQueryPool->mVk.pQueryPool, queryIndex, 1, pQueryPool->mStride, data,
                               pQueryPool->mStride, VK_QUERY_RESULT_64_BIT);
         memcpy(&pOutData->mPipelineStats, data, pQueryPool->mStride);
@@ -9402,7 +9456,7 @@ void logMemoryStats(Renderer* pRenderer) { vmaBuildStatsString(pRenderer->mVk.pV
 
 void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* totalAllocatedBytes)
 {
-    VmaTotalStatistics stats = {};
+    VmaTotalStatistics stats = { 0 };
     vmaCalculateStatistics(pRenderer->mVk.pVmaAllocator, &stats);
     *usedBytes = stats.total.statistics.allocationBytes;
     *totalAllocatedBytes = stats.total.statistics.blockBytes;
@@ -9415,7 +9469,7 @@ void cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName
 #if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pCmd->pRenderer->pContext->mVk.mDebugUtilsExtension)
     {
-        VkDebugUtilsLabelEXT markerInfo = {};
+        VkDebugUtilsLabelEXT markerInfo = { 0 };
         markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT;
         markerInfo.color[0] = r;
         markerInfo.color[1] = g;
@@ -9426,7 +9480,7 @@ void cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName
     }
     else if (pCmd->pRenderer->pGpu->mDebugMarkerExtension)
     {
-        VkDebugMarkerMarkerInfoEXT markerInfo = {};
+        VkDebugMarkerMarkerInfoEXT markerInfo = { 0 };
         markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_MARKER_INFO_EXT;
         markerInfo.color[0] = r;
         markerInfo.color[1] = g;
@@ -9457,7 +9511,7 @@ void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 #if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
     if (pCmd->pRenderer->pContext->mVk.mDebugUtilsExtension)
     {
-        VkDebugUtilsLabelEXT markerInfo = {};
+        VkDebugUtilsLabelEXT markerInfo = { 0 };
         markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT;
         markerInfo.color[0] = r;
         markerInfo.color[1] = g;
@@ -9468,7 +9522,7 @@ void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
     }
     else if (pCmd->pRenderer->pGpu->mDebugMarkerExtension)
     {
-        VkDebugMarkerMarkerInfoEXT markerInfo = {};
+        VkDebugMarkerMarkerInfoEXT markerInfo = { 0 };
         markerInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_MARKER_INFO_EXT;
         markerInfo.color[0] = r;
         markerInfo.color[1] = g;
@@ -9501,7 +9555,7 @@ void cmdWriteMarker(Cmd* pCmd, const MarkerDesc* pDesc)
         if (pDesc->mFlags & MARKER_FLAG_WAIT_FOR_WRITE)
         {
             VkMemoryBarrier barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
-            barrier.srcAccessMask = util_to_vk_access_flags(ResourceState(UINT32_MAX)); //-V1016
+            barrier.srcAccessMask = util_to_vk_access_flags((ResourceState)UINT32_MAX); //-V1016
             barrier.dstAccessMask = barrier.srcAccessMask;
             vkCmdPipelineBarrier(pCmd->mVk.pCmdBuf, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &barrier,
                                  0, NULL, 0, NULL);
@@ -9526,7 +9580,7 @@ static void SetVkObjectName(Renderer* pRenderer, uint64_t handle, VkObjectType t
     }
     if (pRenderer->pContext->mVk.mDebugUtilsExtension)
     {
-        VkDebugUtilsObjectNameInfoEXT nameInfo = {};
+        VkDebugUtilsObjectNameInfoEXT nameInfo = { 0 };
         nameInfo.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT;
         nameInfo.objectType = type;
         nameInfo.objectHandle = handle;
@@ -9535,7 +9589,7 @@ static void SetVkObjectName(Renderer* pRenderer, uint64_t handle, VkObjectType t
     }
     else if (pRenderer->pGpu->mDebugMarkerExtension)
     {
-        VkDebugMarkerObjectNameInfoEXT nameInfo = {};
+        VkDebugMarkerObjectNameInfoEXT nameInfo = { 0 };
         nameInfo.sType = VK_STRUCTURE_TYPE_DEBUG_MARKER_OBJECT_NAME_INFO_EXT;
         nameInfo.objectType = typeExt;
         nameInfo.object = handle;
@@ -9587,7 +9641,7 @@ void setRenderTargetName(Renderer* pRenderer, RenderTarget* pRenderTarget, const
     setTextureName(pRenderer, pRenderTarget->pTexture, pName);
     SetVkObjectName(pRenderer, (uint64_t)pRenderTarget->mVk.pDescriptor, VK_OBJECT_TYPE_IMAGE_VIEW,
                     VK_DEBUG_REPORT_OBJECT_TYPE_IMAGE_VIEW_EXT, pName);
-    uint     arraySize = pRenderTarget->mArraySize;
+    uint32_t arraySize = pRenderTarget->mArraySize;
     uint32_t depthOrArraySize = arraySize * pRenderTarget->mDepth;
     uint32_t numRTVs = pRenderTarget->mMipLevels;
     if ((pRenderTarget->mDescriptors & DESCRIPTOR_TYPE_RENDER_TARGET_ARRAY_SLICES) ||
@@ -9613,4 +9667,5 @@ void setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char* pName
 #if defined(VK_USE_DISPATCH_TABLES)
 #include "../ThirdParty/OpenSource/volk/volkForgeExt.c"
 #endif
+
 #endif

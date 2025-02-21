@@ -188,44 +188,52 @@ typedef enum GPUPresetLevel
     GPU_PRESET_COUNT
 } GPUPresetLevel;
 
-// read gpu.cfg and store all its content in specific structures
-FORGE_API void addGPUConfigurationRules(ExtendedSettings* pExtendedSettings);
+#ifdef __cplusplus
+extern "C"
+{
+#endif
 
-// free all specific gpu.cfg structures
-FORGE_API void removeGPUConfigurationRules();
+    // read gpu.cfg and store all its content in specific structures
+    FORGE_API void addGPUConfigurationRules(ExtendedSettings* pExtendedSettings);
 
-// set default value, samplerAnisotropySupported, graphicsQueueSupported, primitiveID
-FORGE_API void setDefaultGPUProperties(struct GpuDesc* pGpuDesc);
+    // free all specific gpu.cfg structures
+    FORGE_API void removeGPUConfigurationRules();
 
-// selects best gpu depending on the gpu comparison rules stored in gpu.cfg
-FORGE_API uint32_t util_select_best_gpu(struct GpuDesc* availableSettings, uint32_t gpuCount);
+    // set default value, samplerAnisotropySupported, graphicsQueueSupported, primitiveID
+    FORGE_API void setDefaultGPUProperties(struct GpuDesc* pGpuDesc);
 
-// reads the gpu data and sets the preset level of all available gpu's
-FORGE_API GPUPresetLevel getDefaultPresetLevel();
-FORGE_API GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, const char* vendorName, const char* modelName);
+    // selects best gpu depending on the gpu comparison rules stored in gpu.cfg
+    FORGE_API uint32_t util_select_best_gpu(struct GpuDesc* availableSettings, uint32_t gpuCount);
 
-// apply the configuration rules stored in gpu.cfg to to a single GPUSettings and GPUCapBits
-FORGE_API void applyGPUConfigurationRules(struct GpuDesc* pGpuSettings);
+    // reads the gpu data and sets the preset level of all available gpu's
+    FORGE_API GPUPresetLevel getDefaultPresetLevel();
+    FORGE_API GPUPresetLevel getGPUPresetLevel(uint32_t vendorId, uint32_t modelId, const char* vendorName, const char* modelName);
 
-// apply the user extended configuration rules stored in gpu.cfg to the ExtendedSetting structure
-FORGE_API void       setupGPUConfigurationExtendedSettings(ExtendedSettings* pExtendedSettings, const struct GpuDesc* pGpuDesc);
-FORGE_API void       setupGPUConfigurationPlatformParameters(struct Renderer* pRenderer, ExtendedSettings* pExtendedSettings);
-FORGE_API void       initGPUConfiguration(ExtendedSettings* pExtendedSettings);
-FORGE_API void       exitGPUConfiguration();
-// Scene resolution is the resolution at which we want to render and shade the scene (world, terrain, ... skybox)
-// This needs to be customized based on the performance requirements and the hardware preset, user settings, ...
-// Usually, we render the scene at different resolution (sometimes lower than native) and UI at native resolution or close to native
-// resolution
-// Example: We might render the scene at 720p on a low-end mobile device but we would still want higher res UI
-// On a high-end console, we might render the scene at display resolution as the GPU is powerful enough
-FORGE_API Resolution getGPUCfgSceneResolution(uint32_t displayWidth, uint32_t displayHeight);
+    // apply the configuration rules stored in gpu.cfg to to a single GPUSettings and GPUCapBits
+    FORGE_API void       applyGPUConfigurationRules(struct GpuDesc* pGpuSettings);
+    // apply the user extended configuration rules stored in gpu.cfg to the ExtendedSetting structure
+    FORGE_API void       setupGPUConfigurationExtendedSettings(ExtendedSettings* pExtendedSettings, const struct GpuDesc* pGpuDesc);
+    FORGE_API void       setupGPUConfigurationPlatformParameters(struct Renderer* pRenderer, ExtendedSettings* pExtendedSettings);
+    FORGE_API void       initGPUConfiguration(ExtendedSettings* pExtendedSettings);
+    FORGE_API void       exitGPUConfiguration();
+    // Scene resolution is the resolution at which we want to render and shade the scene (world, terrain, ... skybox)
+    // This needs to be customized based on the performance requirements and the hardware preset, user settings, ...
+    // Usually, we render the scene at different resolution (sometimes lower than native) and UI at native resolution or close to native
+    // resolution
+    // Example: We might render the scene at 720p on a low-end mobile device but we would still want higher res UI
+    // On a high-end console, we might render the scene at display resolution as the GPU is powerful enough
+    FORGE_API Resolution getGPUCfgSceneResolution(uint32_t displayWidth, uint32_t displayHeight);
 
-// return if the the GpuDesc validate the current driver rejection rules
-FORGE_API bool checkDriverRejectionSettings(const struct GpuDesc* pGpuDesc);
+    // return if the the GpuDesc validate the current driver rejection rules
+    FORGE_API bool checkDriverRejectionSettings(const struct GpuDesc* pGpuDesc);
 
-// ------ utilities ------
-FORGE_API const char*    presetLevelToString(GPUPresetLevel preset);
-FORGE_API GPUPresetLevel stringToPresetLevel(const char* presetLevel);
-FORGE_API bool           gpuVendorEquals(uint32_t vendorId, const char* vendorName);
-FORGE_API const char*    getGPUVendorName(uint32_t modelId);
-FORGE_API uint32_t       getGPUVendorID(const char*);
+    // ------ utilities ------
+    FORGE_API const char*    presetLevelToString(GPUPresetLevel preset);
+    FORGE_API GPUPresetLevel stringToPresetLevel(const char* presetLevel);
+    FORGE_API bool           gpuVendorEquals(uint32_t vendorId, const char* vendorName);
+    FORGE_API const char*    getGPUVendorName(uint32_t modelId);
+    FORGE_API uint32_t       getGPUVendorID(const char*);
+
+#ifdef __cplusplus
+}
+#endif

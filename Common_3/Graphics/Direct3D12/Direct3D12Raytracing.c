@@ -29,18 +29,10 @@
 // Socket is used in microprofile this header need to be included before d3d12 headers
 #include <WinSock2.h>
 
-#ifdef XBOX
-#include "../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
-#else
-#define IID_ARGS IID_PPV_ARGS
-#endif
-
 // OS
 #include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
 #include "../../Utilities/Interfaces/ILog.h"
-
-#include "../../Utilities/Math/MathTypes.h"
 
 // Renderer
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_apis.h"
@@ -64,9 +56,9 @@ inline bool EnableD3D12ExperimentalFeatures(UUID* experimentalFeatures, uint32_t
 {
     ID3D12Device* testDevice = NULL;
     bool          ret = SUCCEEDED(D3D12EnableExperimentalFeatures(featureCount, experimentalFeatures, NULL, NULL)) &&
-               SUCCEEDED(D3D12CreateDevice(NULL, D3D_FEATURE_LEVEL_11_0, IID_ARGS(&testDevice)));
+               SUCCEEDED(D3D12CreateDevice(NULL, D3D_FEATURE_LEVEL_11_0, IID_ARGS(ID3D12Device, &testDevice)));
     if (ret)
-        testDevice->Release();
+        COM_CALL(Release, testDevice);
 
     return ret;
 }
@@ -89,14 +81,14 @@ D3D12_RAYTRACING_INSTANCE_FLAGS                     util_to_dx_instance_flags(Ac
 /************************************************************************/
 // Forge Raytracing Implementation using DXR
 /************************************************************************/
-struct Raytracing
+typedef struct Raytracing
 {
     Renderer*             pRenderer;
     ID3D12Device5*        prDevice;
     D3D12_RAYTRACING_TIER mTier;
-};
+} Raytracing;
 
-struct AccelerationStructure
+typedef struct AccelerationStructure
 {
     Buffer* pASBuffer;
     Buffer* pScratchBuffer;
@@ -114,7 +106,9 @@ struct AccelerationStructure
     uint32_t                                            mDescCount;
     D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAGS mFlags;
     D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE        mType;
-};
+} AccelerationStructure;
+
+EXTERN_C const GUID IID_ID3D12Device5_Copy;
 
 bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
@@ -130,10 +124,10 @@ bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
     ASSERT(pRaytracing);
 
     pRaytracing->pRenderer = pRenderer;
-    pRenderer->mDx.pDevice->QueryInterface(IID_ARGS(&pRaytracing->prDevice));
+    COM_CALL(QueryInterface, pRenderer->mDx.pDevice, IID_REF(ID3D12Device5_Copy), &pRaytracing->prDevice);
 
-    D3D12_FEATURE_DATA_D3D12_OPTIONS5 opts5 = {};
-    HRESULT hres = pRenderer->mDx.pDevice->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &opts5, sizeof(opts5));
+    D3D12_FEATURE_DATA_D3D12_OPTIONS5 opts5 = { 0 };
+    HRESULT hres = COM_CALL(CheckFeatureSupport, pRenderer->mDx.pDevice, D3D12_FEATURE_D3D12_OPTIONS5, &opts5, sizeof(opts5));
     ASSERT(SUCCEEDED(hres));
     pRaytracing->mTier = opts5.RaytracingTier;
 
@@ -146,8 +140,7 @@ void exitRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
     ASSERT(pRenderer);
     ASSERT(pRaytracing);
 
-    if (pRaytracing->prDevice)
-        pRaytracing->prDevice->Release();
+    COM_RELEASE(pRaytracing->prDevice);
 
     tf_free(pRaytracing);
 }
@@ -157,6 +150,8 @@ static inline FORGE_CONSTEXPR D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE ToDXR
     return ACCELERATION_STRUCTURE_TYPE_BOTTOM == type ? D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL
                                                       : D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
 }
+
+extern void AddSrv(Renderer*, struct DescriptorHeap*, ID3D12Resource*, const D3D12_SHADER_RESOURCE_VIEW_DESC*, DxDescriptorID*);
 
 void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructureDesc* pDesc,
                               AccelerationStructure** ppAccelerationStructure)
@@ -240,28 +235,29 @@ void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructu
         /************************************************************************/
         // Get the size requirement for the Acceleration Structures
         /************************************************************************/
-        D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS prebuildDesc = {};
-        prebuildDesc.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
-        prebuildDesc.Flags = pAS->mFlags;
-        prebuildDesc.NumDescs = pAS->mDescCount;
-        prebuildDesc.pGeometryDescs = pAS->pGeometryDescs;
-        prebuildDesc.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL;
-
-        D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO info = {};
-        pRaytracing->prDevice->GetRaytracingAccelerationStructurePrebuildInfo(&prebuildDesc, &info);
+        D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS prebuildDesc = {
+            .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
+            .Flags = pAS->mFlags,
+            .NumDescs = pAS->mDescCount,
+            .pGeometryDescs = pAS->pGeometryDescs,
+            .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL,
+        };
+        D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO info = { 0 };
+        COM_CALL(GetRaytracingAccelerationStructurePrebuildInfo, pRaytracing->prDevice, &prebuildDesc, &info);
 
         /************************************************************************/
         // Allocate Acceleration Structure Buffer
         /************************************************************************/
-        BufferDesc bufferDesc = {};
-        bufferDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER;
-        bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-        bufferDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT | BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION;
-        bufferDesc.mStructStride = 0;
-        bufferDesc.mFirstElement = 0;
-        bufferDesc.mElementCount = (uint32_t)(info.ResultDataMaxSizeInBytes / sizeof(UINT32));
-        bufferDesc.mSize = info.ResultDataMaxSizeInBytes;
-        bufferDesc.mStartState = RESOURCE_STATE_ACCELERATION_STRUCTURE_WRITE;
+        BufferDesc bufferDesc = {
+            .mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER,
+            .mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY,
+            .mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT | BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION,
+            .mStructStride = 0,
+            .mFirstElement = 0,
+            .mElementCount = (uint32_t)(info.ResultDataMaxSizeInBytes / sizeof(UINT32)),
+            .mSize = info.ResultDataMaxSizeInBytes,
+            .mStartState = RESOURCE_STATE_ACCELERATION_STRUCTURE_WRITE,
+        };
         addBuffer(pRaytracing->pRenderer, &bufferDesc, &pAS->pASBuffer);
         /************************************************************************/
         // Store the scratch buffer size so user can create the scratch buffer accordingly
@@ -274,15 +270,16 @@ void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructu
         /************************************************************************/
         // Get the size requirement for the Acceleration Structures
         /************************************************************************/
-        D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS prebuildDesc = {};
-        prebuildDesc.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
-        prebuildDesc.Flags = util_to_dx_acceleration_structure_build_flags(pDesc->mFlags);
-        prebuildDesc.NumDescs = pDesc->mTop.mDescCount;
-        prebuildDesc.pGeometryDescs = NULL;
-        prebuildDesc.Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL;
+        D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS prebuildDesc = {
+            .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
+            .Flags = util_to_dx_acceleration_structure_build_flags(pDesc->mFlags),
+            .NumDescs = pDesc->mTop.mDescCount,
+            .pGeometryDescs = NULL,
+            .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL,
+        };
 
-        D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO info = {};
-        pRaytracing->prDevice->GetRaytracingAccelerationStructurePrebuildInfo(&prebuildDesc, &info);
+        D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO info = { 0 };
+        COM_CALL(GetRaytracingAccelerationStructurePrebuildInfo, pRaytracing->prDevice, &prebuildDesc, &info);
 
         /************************************************************************/
         /*  Construct buffer with instances descriptions                        */
@@ -295,19 +292,22 @@ void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructu
             ASSERT(pInst->pBottomAS);
 
             const Buffer* pASBuffer = pInst->pBottomAS->pASBuffer;
-            instanceDescs[i].AccelerationStructure = pASBuffer->mDx.pResource->GetGPUVirtualAddress();
-            instanceDescs[i].Flags = util_to_dx_instance_flags(pInst->mFlags);
-            instanceDescs[i].InstanceContributionToHitGroupIndex = pInst->mInstanceContributionToHitGroupIndex;
-            instanceDescs[i].InstanceID = pInst->mInstanceID;
-            instanceDescs[i].InstanceMask = pInst->mInstanceMask;
+            instanceDescs[i] = (D3D12_RAYTRACING_INSTANCE_DESC){
+                .AccelerationStructure = COM_CALL(GetGPUVirtualAddress, pASBuffer->mDx.pResource),
+                .Flags = util_to_dx_instance_flags(pInst->mFlags),
+                .InstanceContributionToHitGroupIndex = pInst->mInstanceContributionToHitGroupIndex,
+                .InstanceID = pInst->mInstanceID,
+                .InstanceMask = pInst->mInstanceMask,
+            };
 
             memcpy(instanceDescs[i].Transform, pInst->mTransform, sizeof(float[12])); //-V595
         }
 
-        BufferDesc instanceDesc = {};
-        instanceDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        instanceDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-        instanceDesc.mSize = arrlenu(instanceDescs) * sizeof(instanceDescs[0]);
+        BufferDesc instanceDesc = {
+            .mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU,
+            .mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT,
+            .mSize = arrlenu(instanceDescs) * sizeof(instanceDescs[0]),
+        };
         addBuffer(pRaytracing->pRenderer, &instanceDesc, &pAS->pInstanceDescBuffer);
         if (arrlen(instanceDescs))
         {
@@ -317,24 +317,24 @@ void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructu
         /************************************************************************/
         // Allocate Acceleration Structure Buffer
         /************************************************************************/
-        BufferDesc bufferDesc = {};
-        bufferDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER_RAW | DESCRIPTOR_TYPE_BUFFER_RAW;
-        bufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-        bufferDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
-        bufferDesc.mStructStride = 0;
-        bufferDesc.mFirstElement = 0;
-        bufferDesc.mElementCount = (uint32_t)(info.ResultDataMaxSizeInBytes / sizeof(UINT32));
-        bufferDesc.mSize = info.ResultDataMaxSizeInBytes;
-        bufferDesc.mStartState = RESOURCE_STATE_ACCELERATION_STRUCTURE_WRITE;
+        BufferDesc bufferDesc = {
+            .mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER_RAW | DESCRIPTOR_TYPE_BUFFER_RAW,
+            .mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY,
+            .mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT,
+            .mStructStride = 0,
+            .mFirstElement = 0,
+            .mElementCount = (uint32_t)(info.ResultDataMaxSizeInBytes / sizeof(UINT32)),
+            .mSize = info.ResultDataMaxSizeInBytes,
+            .mStartState = RESOURCE_STATE_ACCELERATION_STRUCTURE_WRITE,
+        };
         addBuffer(pRaytracing->pRenderer, &bufferDesc, &pAS->pASBuffer);
 
-        extern void AddSrv(Renderer*, DescriptorHeap*, ID3D12Resource*, const D3D12_SHADER_RESOURCE_VIEW_DESC*, DxDescriptorID*);
-
-        D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
-        srvDesc.ViewDimension = D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE;
-        srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-        srvDesc.Format = DXGI_FORMAT_UNKNOWN;
-        srvDesc.RaytracingAccelerationStructure.Location = pAS->pASBuffer->mDx.mGpuAddress;
+        D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {
+            .ViewDimension = D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE,
+            .Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
+            .Format = DXGI_FORMAT_UNKNOWN,
+            .RaytracingAccelerationStructure.Location = pAS->pASBuffer->mDx.mGpuAddress,
+        };
         DxDescriptorID srv = pAS->pASBuffer->mDx.mDescriptors + pAS->pASBuffer->mDx.mSrvDescriptorOffset;
         AddSrv(pRaytracing->pRenderer, NULL, NULL, &srvDesc, &srv);
 
@@ -342,12 +342,13 @@ void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructu
     }
 
     // Create scratch buffer
-    BufferDesc scratchBufferDesc = {};
-    scratchBufferDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER;
-    scratchBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-    scratchBufferDesc.mStartState = RESOURCE_STATE_COMMON;
-    scratchBufferDesc.mFlags = BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION;
-    scratchBufferDesc.mSize = scratchBufferSize;
+    BufferDesc scratchBufferDesc = {
+        .mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER,
+        .mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY,
+        .mStartState = RESOURCE_STATE_COMMON,
+        .mFlags = BUFFER_CREATION_FLAG_NO_DESCRIPTOR_VIEW_CREATION,
+        .mSize = scratchBufferSize,
+    };
     addBuffer(pRaytracing->pRenderer, &scratchBufferDesc, &pAS->pScratchBuffer);
 
     *ppAccelerationStructure = pAS;
@@ -391,32 +392,33 @@ void cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Raytracin
     ASSERT(pDesc);
 
     ID3D12GraphicsCommandList4* dxrCmd = NULL;
-    pCmd->mDx.pCmdList->QueryInterface(IID_ARGS(&dxrCmd));
+    COM_CALL(QueryInterface, pCmd->mDx.pCmdList, IID_ARGS(ID3D12GraphicsCommandList4, &dxrCmd));
     ASSERT(dxrCmd);
 
     AccelerationStructure*                             as = pDesc->pAccelerationStructure;
     const D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE type = as->mType;
 
-    D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC buildDesc = {};
-    buildDesc.Inputs.DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY;
-    buildDesc.Inputs.Type = type;
-    buildDesc.DestAccelerationStructureData = as->pASBuffer->mDx.pResource->GetGPUVirtualAddress();
-    buildDesc.Inputs.Flags = as->mFlags;
-    buildDesc.Inputs.pGeometryDescs = NULL;
-
+    D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC buildDesc = {
+        .DestAccelerationStructureData = COM_CALL(GetGPUVirtualAddress, as->pASBuffer->mDx.pResource),
+        .ScratchAccelerationStructureData = COM_CALL(GetGPUVirtualAddress, as->pScratchBuffer->mDx.pResource),
+        .Inputs =
+            (D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS){
+                .DescsLayout = D3D12_ELEMENTS_LAYOUT_ARRAY,
+                .Type = type,
+                .Flags = as->mFlags,
+                .pGeometryDescs = NULL,
+                .NumDescs = as->mDescCount,
+            },
+    };
     if (type == D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL)
     {
         buildDesc.Inputs.pGeometryDescs = as->pGeometryDescs;
     }
     else if (type == D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL)
     {
-        buildDesc.Inputs.InstanceDescs = as->pInstanceDescBuffer->mDx.pResource->GetGPUVirtualAddress();
+        buildDesc.Inputs.InstanceDescs = COM_CALL(GetGPUVirtualAddress, as->pInstanceDescBuffer->mDx.pResource);
     }
-
-    buildDesc.Inputs.NumDescs = as->mDescCount;
-    buildDesc.ScratchAccelerationStructureData = as->pScratchBuffer->mDx.pResource->GetGPUVirtualAddress();
-
-    dxrCmd->BuildRaytracingAccelerationStructure(&buildDesc, 0, NULL);
+    COM_CALL(BuildRaytracingAccelerationStructure, dxrCmd, &buildDesc, 0, NULL);
 
     if (pDesc->mIssueRWBarrier)
     {
@@ -424,7 +426,7 @@ void cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Raytracin
         cmdResourceBarrier(pCmd, 1, &barrier, 0, NULL, 0, NULL);
     }
 
-    dxrCmd->Release();
+    COM_CALL(Release, dxrCmd);
 }
 
 /************************************************************************/
