@@ -212,7 +212,8 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 		psnrThreshold = 60.0 # OIT is not deterministic with very high amounts of overlapping surfaces
 	if (utName.lower() == '09_lightshadowplayground' or utName.lower() == 'visibility_buffer' ) and ( device == "macos" ):  # mac intel has driver glitches showing up with MSAA
 		psnrThreshold = 25.0
-
+	if (utName.lower() == 'visibility_buffer' ) and ( device == "quest" ):
+		psnrThreshold = 50 # Alpha tested geometry appears to render with jittering, so several green pixels shift around in-between runs.
 	if browserstack:
 		psnrThreshold = 20.0
 
