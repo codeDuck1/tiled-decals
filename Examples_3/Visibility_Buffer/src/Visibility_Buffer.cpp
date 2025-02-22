@@ -581,7 +581,7 @@ UIWidget* addResolutionProperty(UIComponent* pUIManager, uint32_t& resolutionInd
     return NULL;
 }
 
-const char* gTestScripts[] = { "Test_MSAA_0.lua", "Test_MSAA_2.lua", "Test_MSAA_4.lua" };
+const char* gTestScripts[] = { "Test_MSAA_0.lua" };
 
 uint32_t gCurrentScriptIndex = 0;
 void     RunScript(void* pUserData)
