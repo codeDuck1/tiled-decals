@@ -2036,6 +2036,7 @@ void QueryGpuDesc(ID3D12Device* pDevice, const DXGPUInfo* pDXGPUInfo, GpuDesc* p
             snprintf(pGpuDesc->mGpuVendorPreset.mGpuDriverVersion, MAX_GPU_VENDOR_STRING_LENGTH, "%d.%d", subVersion, build);
         }
     }
+    pGpuDesc->mMaxRootSignatureDWORDS = 13;
     pGpuDesc->mMaxBoundTextures = UINT32_MAX;
 
     QueryRaytracingSupport(pDevice, pGpuDesc);
