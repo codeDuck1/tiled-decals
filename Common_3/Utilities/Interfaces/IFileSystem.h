@@ -281,12 +281,12 @@ extern "C"
 #define FS_ERR_CTX (*__fs_err_ctx())
 
 // Operation resulted in no error
-#define __FS_NO_ERR                 \
+#define __FS_NO_ERR               \
     FS_ERR_CTX.code = FS_SUCCESS; \
     FS_ERR_CTX.func = NULL
 
 // Operation resulted in an error specified by errCode
-#define __FS_SET_ERR(errCode)                 \
+#define __FS_SET_ERR(errCode)               \
     FS_ERR_CTX.code = (FSErrorCode)errCode; \
     FS_ERR_CTX.func = __FUNCTION__;         \
     if (LOG_FS_ERRORS)                      \
