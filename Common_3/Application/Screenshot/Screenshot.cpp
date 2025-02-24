@@ -122,7 +122,8 @@ static void saveScreenshotToDisk(const char* name, Buffer* pBuffer, bool saveAsH
     }
     else
     {
-        LOGF(eERROR, "Failed to open file for a screenshot: %s", screenshotFileName);
+        LOGF(eERROR, "Failed to open file for a screenshot: %s.Function %s failed with error: %s", screenshotFileName, FS_ERR_CTX.func,
+             getFSErrCodeString(FS_ERR_CTX.code));
     }
 
     tf_free(pEncodedImage);

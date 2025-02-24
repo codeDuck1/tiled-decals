@@ -1362,6 +1362,11 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
                 res = loadXDDSTexture(pRenderer, &stream, pTextureDesc->pFileName, pTextureDesc->mFlags, pTextureDesc->ppTexture);
                 fsCloseStream(&stream);
             }
+            else
+            {
+                LOGF(eERROR, "Failed to open texture file %s.Function %s failed with error: %s", pTextureDesc->pFileName, FS_ERR_CTX.func,
+                     getFSErrCodeString(FS_ERR_CTX.code));
+            }
 
             if (!res)
             {
@@ -1374,6 +1379,11 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
             if (success)
             {
                 success = loadDDSTextureDesc(&stream, &textureDesc);
+            }
+            else
+            {
+                LOGF(eERROR, "Failed to open texture file %s.Function %s failed with error: %s", pTextureDesc->pFileName, FS_ERR_CTX.func,
+                     getFSErrCodeString(FS_ERR_CTX.code));
             }
 #endif
             break;
@@ -1393,6 +1403,11 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
                     fsReadFromStream(pStream, &mipSize, sizeof(mipSize));
                 };
             }
+            else
+            {
+                LOGF(eERROR, "Failed to open texture file %s.Function %s failed with error: %s", pTextureDesc->pFileName, FS_ERR_CTX.func,
+                     getFSErrCodeString(FS_ERR_CTX.code));
+            }
             break;
         }
         case TEXTURE_CONTAINER_GNF:
@@ -1406,6 +1421,11 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
                                                Texture** ppTexture);
                 res = loadGnfTexture(pRenderer, &stream, pTextureDesc->pFileName, pTextureDesc->mFlags, pTextureDesc->ppTexture);
                 fsCloseStream(&stream);
+            }
+            else
+            {
+                LOGF(eERROR, "Failed to open texture file %s.Function %s failed with error: %s", pTextureDesc->pFileName, FS_ERR_CTX.func,
+                     getFSErrCodeString(FS_ERR_CTX.code));
             }
 
             return res ? UPLOAD_FUNCTION_RESULT_INVALID_REQUEST : UPLOAD_FUNCTION_RESULT_COMPLETED;
@@ -1580,7 +1600,8 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
     FileStream file = {};
     if (!fsOpenStreamFromPath(RD_MESHES, pDesc->pFileName, FM_READ, &file))
     {
-        LOGF(eERROR, "Failed to open bin file %s", pDesc->pFileName);
+        LOGF(eERROR, "Failed to open bin file %s. Function %s failed with error: %s", pDesc->pFileName, FS_ERR_CTX.func,
+             getFSErrCodeString(FS_ERR_CTX.code));
         ASSERT(false);
         return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
     }
@@ -2443,6 +2464,8 @@ void initResourceLoaderInterface(Renderer* pRenderer, ResourceLoaderDesc* pDesc)
             }
             else
             {
+                LOGF(eERROR, "Failed to open the material_lib.ini file. Function %s failed with error: %s", FS_ERR_CTX.func,
+                     getFSErrCodeString(FS_ERR_CTX.code));
                 ASSERT(false);
                 return;
             }
@@ -2853,6 +2876,8 @@ uint32_t addMaterial(const char* pMaterialFileName, Material** pOutMaterial, Syn
     }
     else
     {
+        LOGF(eERROR, "Failed to open material file %s. Function %s failed with error: %s", pMaterialFileName, FS_ERR_CTX.func,
+             getFSErrCodeString(FS_ERR_CTX.code));
         return REGISTER_MATERIAL_BADFILE;
     }
 
@@ -3874,7 +3899,11 @@ static bool load_shader_stage_byte_code(Renderer* pRenderer, const char* name, S
 
     ASSERT(result);
     if (!result)
+    {
+        LOGF(eERROR, "Failed to open shader binary. Function %s failed with error: %s", FS_ERR_CTX.func,
+             getFSErrCodeString(FS_ERR_CTX.code));
         return result;
+    }
 
     ssize_t size = fsGetStreamFileSize(&binaryFileStream);
     ASSERT(size > 0);
@@ -4178,8 +4207,15 @@ void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, 
     }
     else
     {
-        LOGF(LogLevel::eINFO, "Failed to open the pipeline cache. Likely because the file is"
-                              "only created upon the first exit of the application");
+        if (FS_ERR_CTX.code == FS_NOT_FOUND_ERR)
+        {
+            LOGF(LogLevel::eINFO, "Pipeline cache not found. Initializing pipeline cache with NULL data");
+        }
+        else
+        {
+            LOGF(LogLevel::eERROR, "Failed to open pipeline cache file. Function %s failed with error code %d", FS_ERR_CTX.func,
+                 FS_ERR_CTX.code);
+        }
     }
 
     PipelineCacheDesc desc = {};
@@ -4218,6 +4254,11 @@ void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, Pipel
         }
 
         fsCloseStream(&stream);
+    }
+    else
+    {
+        LOGF(LogLevel::eERROR, "Failed to open pipeline cache file. Function %s failed with error: %s", FS_ERR_CTX.func,
+             getFSErrCodeString(FS_ERR_CTX.code));
     }
 #endif
 }

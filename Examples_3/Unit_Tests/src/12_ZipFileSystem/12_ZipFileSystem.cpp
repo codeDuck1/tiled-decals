@@ -263,7 +263,8 @@ static bool testReadFile(const char* testName, ReadError expectedError, Resource
     {
         if (!(expectedError & READ_OPEN_ERROR))
         {
-            LOGF(eERROR, "\"%s\": Couldn't open file '%s' for read.", testName, pFileName);
+            LOGF(eERROR, "\"%s\": Couldn't open file '%s' for read. Function %s failed with error: %s", testName, pFileName,
+                 FS_ERR_CTX.func, getFSErrCodeString(FS_ERR_CTX.code));
             return false;
         }
         return true;
@@ -617,7 +618,8 @@ public:
 
         if (!fsArchiveOpen(RD_OTHER_FILES, pZipReadFile, &openDesc, &gArchiveFileSystem))
         {
-            LOGF(eERROR, "Failed to open zip file for read.");
+            LOGF(eERROR, "Failed to open zip file for read. Function %s failed with error: %s", FS_ERR_CTX.func,
+                 getFSErrCodeString(FS_ERR_CTX.code));
             return false;
         }
 
