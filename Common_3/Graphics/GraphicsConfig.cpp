@@ -695,7 +695,9 @@ void parseGPUDataFile()
     FileStream fh = {};
     if (!fsOpenStreamFromPath(RD_OTHER_FILES, "gpu.data", FM_READ, &fh))
     {
-        LOGF(LogLevel::eWARNING, "gpu.data could not be found, setting preset will be set to Low as a default.");
+        LOGF(LogLevel::eERROR, "Failed to open gpu.data file. Function %s failed with error: %s", FS_ERR_CTX.func,
+             getFSErrCodeString(FS_ERR_CTX.code));
+        LOGF(LogLevel::eWARNING, "Setting preset will be set to Low as a default.");
         return;
     }
     DataParsingStatus parsingStatus = DataParsingStatus::DATA_PARSE_NONE;
@@ -845,7 +847,9 @@ void parseGPUConfigFile(ExtendedSettings* pExtendedSettings, uint32_t preferedGp
     FileStream fh = {};
     if (!fsOpenStreamFromPath(RD_GPU_CONFIG, "gpu.cfg", FM_READ, &fh))
     {
-        LOGF(LogLevel::eWARNING, "gpu.cfg could not be found, first gpu found set as active gpu.");
+        LOGF(LogLevel::eERROR, "Failed to open gpu.cfg file. Function %s failed with error: %s", FS_ERR_CTX.func,
+             getFSErrCodeString(FS_ERR_CTX.code));
+        LOGF(LogLevel::eWARNING, "Setting first gpu found as active gpu.");
         return;
     }
     ConfigParsingStatus parsingStatus = ConfigParsingStatus::CONFIG_PARSE_NONE;
