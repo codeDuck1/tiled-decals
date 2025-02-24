@@ -213,7 +213,7 @@ const D3D12_COMMAND_QUEUE_PRIORITY gDx12QueuePriorityTranslator[MAX_QUEUE_PRIORI
 
 #if defined(RENDERER_IMPLEMENTATION)
 
-#if defined(FORGE_DEBUG) && !defined(XBOX)
+#if !defined(XBOX)
 #pragma comment(lib, "dxguid.lib")
 #endif
 
@@ -5153,8 +5153,8 @@ void addPipelineCache(Renderer* pRenderer, const PipelineCacheDesc* pDesc, Pipel
             result = COM_CALL(QueryInterface, pRenderer->mDx.pDevice, IID_REF(ID3D12Device1_Copy), &device1);
             if (SUCCEEDED(result))
             {
-                result = COM_CALL(CreatePipelineLibrary, device1, pPipelineCache->mDx.pData, pDesc->mSize,
-                                  IID_ARGS(ID3D12PipelineLibrary, &pPipelineCache->mDx.pLibrary));
+                result = hook_CreatePipelineLibrary(device1, pPipelineCache->mDx.pData, pDesc->mSize,
+                                                    IID_ARGS(ID3D12PipelineLibrary, &pPipelineCache->mDx.pLibrary));
             }
             SAFE_RELEASE(device1);
         }
@@ -5893,7 +5893,7 @@ void queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 
     for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
     {
-        CHECK_HRESULT(COM_CALL(Wait, pQueue->mDx.pQueue, ppWaitSemaphores[i]->mDx.pFence, ppWaitSemaphores[i]->mDx.mFenceValue));
+        CHECK_HRESULT(hook_wait(pQueue, ppWaitSemaphores[i]->mDx.pFence, ppWaitSemaphores[i]->mDx.mFenceValue));
     }
 
     COM_CALL(ExecuteCommandLists, pQueue->mDx.pQueue, cmdCount, cmds);
@@ -5973,13 +5973,13 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
         if (SUCCEEDED(COM_CALL(QueryInterface, device, IID_ARGS(ID3D12DeviceRemovedExtendedData, &pDread))))
         {
             D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT breadcrumbs;
-            if (SUCCEEDED(COM_CALL(GetAutoBreadcrumbsOutput, pDread, &breadcrumbs)))
+            if (SUCCEEDED(hook_GetAutoBreadcrumbsOutput(pDread, &breadcrumbs)))
             {
                 LOGF(eINFO, "Gathered auto-breadcrumbs output.");
             }
 
             D3D12_DRED_PAGE_FAULT_OUTPUT pageFault;
-            if (SUCCEEDED(COM_CALL(GetPageFaultAllocationOutput, pDread, &pageFault)))
+            if (SUCCEEDED(hook_GetPageFaultAllocationOutput(pDread, &pageFault)))
             {
                 LOGF(eINFO, "Gathered page fault allocation output.");
             }
@@ -6175,7 +6175,7 @@ static void addWorkgraphPipeline(Renderer* pRenderer, const PipelineDesc* pMainD
         .NumSubobjects = subobjectCount,
         .pSubobjects = subobjects,
     };
-    hres = COM_CALL(CreateStateObject, device, &stateDesc, IID_ARGS(ID3D12StateObject, &pipeline->mDx.pStateObject));
+    hres = hook_CreateStateObject((ID3D12Device5*)device, &stateDesc, IID_ARGS(ID3D12StateObject, &pipeline->mDx.pStateObject)); // -V1027
     if (!SUCCEEDED(hres))
     {
         ASSERTFAIL("CreateStateObject failed");
@@ -6557,7 +6557,7 @@ void cmdWriteMarker(Cmd* pCmd, const MarkerDesc* pDesc)
         .Value = pDesc->mValue,
     };
     ID3D12GraphicsCommandList2* pCmdList2 = (ID3D12GraphicsCommandList2*)pCmd->mDx.pCmdList; // -V1027
-    COM_CALL(WriteBufferImmediate, pCmdList2, 1, &wbParam, &wbMode);
+    hook_WriteBufferImmediate(pCmdList2, 1, &wbParam, &wbMode);
 #endif
 }
 /************************************************************************/
