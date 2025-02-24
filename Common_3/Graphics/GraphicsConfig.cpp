@@ -226,6 +226,9 @@ const GPUProperty availableGpuProperties[] = {
     GPU_CONFIG_PROPERTY("indirectrootconstant", mIndirectRootConstant),
     GPU_CONFIG_PROPERTY("maxboundtextures", mMaxBoundTextures),
     GPU_CONFIG_PROPERTY("maxtotalcomputethreads", mMaxTotalComputeThreads),
+#if defined(DIRECT3D12)
+    GPU_CONFIG_PROPERTY("maxrootsignaturedwords", mMaxRootSignatureDWORDS),
+#endif
     GPU_CONFIG_PROPERTY("maxvertexinputbindings", mMaxVertexInputBindings),
     GPU_CONFIG_PROPERTY("multidrawindirect", mMultiDrawIndirect),
     GPU_CONFIG_PROPERTY("occlusionqueries", mOcclusionQueries),
@@ -259,6 +262,9 @@ void setDefaultGPUProperties(GpuDesc* pGpuDesc)
     pGpuDesc->mUploadBufferTextureAlignment = 0;
     pGpuDesc->mUploadBufferTextureRowAlignment = 0;
     pGpuDesc->mMaxVertexInputBindings = 0;
+#if defined(DIRECT3D12)
+    pGpuDesc->mMaxRootSignatureDWORDS = 0;
+#endif
     pGpuDesc->mWaveLaneCount = 0;
     pGpuDesc->mWaveOpsSupportFlags = WAVE_OPS_SUPPORT_FLAG_NONE;
     memset(&pGpuDesc->mGpuVendorPreset, 0, sizeof(GPUVendorPreset));

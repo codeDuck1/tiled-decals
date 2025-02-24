@@ -2469,12 +2469,15 @@ typedef struct GpuDesc
     /*************************************************************************************/
     // update availableGpuProperties, setDefaultGPUProperties in GraphicsConfig.cpp
     // if you made changes to this list
-    uint64_t            mVRAM;
-    uint32_t            mUniformBufferAlignment;
-    uint32_t            mUploadBufferAlignment;
-    uint32_t            mUploadBufferTextureAlignment;
-    uint32_t            mUploadBufferTextureRowAlignment;
-    uint32_t            mMaxVertexInputBindings;
+    uint64_t mVRAM;
+    uint32_t mUniformBufferAlignment;
+    uint32_t mUploadBufferAlignment;
+    uint32_t mUploadBufferTextureAlignment;
+    uint32_t mUploadBufferTextureRowAlignment;
+    uint32_t mMaxVertexInputBindings;
+#if defined(DIRECT3D12)
+    uint32_t mMaxRootSignatureDWORDS;
+#endif
     uint32_t            mWaveLaneCount;
     WaveOpsSupportFlags mWaveOpsSupportFlags;
     GPUVendorPreset     mGpuVendorPreset;
