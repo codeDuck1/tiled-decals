@@ -69,11 +69,11 @@
 //// Do not modify
 //////////////////////////////////////////////
 
-#ifdef D3D12_RAYTRACING_AABB_BYTE_ALIGNMENT
+#if defined(D3D12_RAYTRACING_AABB_BYTE_ALIGNMENT) && (defined(SCARLETT) || !defined(XBOX))
 #define D3D12_RAYTRACING_AVAILABLE
 #endif
 
-#if defined(D3D12_WORK_GRAPHS_BACKING_MEMORY_ALIGNMENT_IN_BYTES)
+#if defined(D3D12_WORK_GRAPHS_BACKING_MEMORY_ALIGNMENT_IN_BYTES) && !defined(XBOX)
 #define D3D12_WORKGRAPH_AVAILABLE
 #endif
 

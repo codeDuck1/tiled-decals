@@ -302,6 +302,11 @@ HRESULT hook_signal(Queue* pQueue, ID3D12Fence* pFence, uint64_t fenceValue)
     return COM_CALL(Signal, pQueue->mDx.pQueue, pFence, fenceValue);
 }
 
+HRESULT hook_wait(Queue* pQueue, ID3D12Fence* pFence, uint64_t fenceValue)
+{
+    return COM_CALL(Wait, pQueue->mDx.pQueue, pFence, fenceValue);
+}
+
 HRESULT hook_signal_flush(Queue* pQueue, ID3D12Fence* pFence, uint64_t fenceValue) { return hook_signal(pQueue, pFence, fenceValue); }
 
 extern void hook_fill_gpu_desc(ID3D12Device* pDevice, D3D_FEATURE_LEVEL featureLevel, DXGPUInfo* pInOutDesc)
@@ -423,6 +428,19 @@ HRESULT hook_GetTimestampFrequency(_Inout_ ID3D12CommandQueue* pQueue, _Out_ UIN
     return COM_CALL(GetTimestampFrequency, pQueue, pFreq);
 }
 
+HRESULT hook_CreatePipelineLibrary(ID3D12Device1* This, _In_reads_(BlobLength) const void* pLibraryBlob, SIZE_T BlobLength, REFIID riid,
+                                   _COM_Outptr_ void** ppPipelineLibrary)
+{
+    return COM_CALL(CreatePipelineLibrary, This, pLibraryBlob, BlobLength, riid, ppPipelineLibrary);
+}
+
+void hook_WriteBufferImmediate(ID3D12GraphicsCommandList2* This, UINT Count,
+                               _In_reads_(Count) const D3D12_WRITEBUFFERIMMEDIATE_PARAMETER* pParams,
+                               _In_reads_opt_(Count) const D3D12_WRITEBUFFERIMMEDIATE_MODE*  pModes)
+{
+    COM_CALL(WriteBufferImmediate, This, Count, pParams, pModes);
+}
+
 void hook_SetDescriptorHeaps(_Inout_ ID3D12GraphicsCommandList1* pCommandList, _In_ UINT NumDescriptorHeaps,
                              _In_reads_(NumDescriptorHeaps) ID3D12DescriptorHeap* const* pDescriptorHeaps)
 {
@@ -438,46 +456,40 @@ void hook_SetGraphicsRootSignature(_Inout_ ID3D12GraphicsCommandList1* pCommandL
     COM_CALL(SetGraphicsRootSignature, pCommandList, pRootSignature);
 }
 
-void hook_SetComputeRootDescriptorTable(_Inout_ ID3D12GraphicsCommandList1*                    pCommandList,
-                                        _In_range_(0, D3D12XBOX_ROOT_PARAMETER_MAX_INDEX) UINT RootParameterIndex,
-                                        _In_ D3D12_GPU_DESCRIPTOR_HANDLE                       BaseDescriptor)
+void hook_SetComputeRootDescriptorTable(_Inout_ ID3D12GraphicsCommandList1* pCommandList, UINT RootParameterIndex,
+                                        _In_ D3D12_GPU_DESCRIPTOR_HANDLE BaseDescriptor)
 {
     COM_CALL(SetComputeRootDescriptorTable, pCommandList, RootParameterIndex, BaseDescriptor);
 }
 
-void hook_SetGraphicsRootDescriptorTable(_Inout_ ID3D12GraphicsCommandList1*                    pCommandList,
-                                         _In_range_(0, D3D12XBOX_ROOT_PARAMETER_MAX_INDEX) UINT RootParameterIndex,
-                                         _In_ D3D12_GPU_DESCRIPTOR_HANDLE                       BaseDescriptor)
+void hook_SetGraphicsRootDescriptorTable(_Inout_ ID3D12GraphicsCommandList1* pCommandList, UINT RootParameterIndex,
+                                         _In_ D3D12_GPU_DESCRIPTOR_HANDLE BaseDescriptor)
 {
     COM_CALL(SetGraphicsRootDescriptorTable, pCommandList, RootParameterIndex, BaseDescriptor);
 }
 
-void hook_SetComputeRoot32BitConstants(_Inout_ ID3D12GraphicsCommandList1*                    pCommandList,
-                                       _In_range_(0, D3D12XBOX_ROOT_PARAMETER_MAX_INDEX) UINT RootParameterIndex,
+void hook_SetComputeRoot32BitConstants(_Inout_ ID3D12GraphicsCommandList1* pCommandList, UINT RootParameterIndex,
                                        _In_ UINT Num32BitValuesToSet, _In_reads_(Num32BitValuesToSet * sizeof(UINT)) const void* pSrcData,
                                        _In_ UINT DestOffsetIn32BitValues)
 {
     COM_CALL(SetComputeRoot32BitConstants, pCommandList, RootParameterIndex, Num32BitValuesToSet, pSrcData, DestOffsetIn32BitValues);
 }
 
-void hook_SetGraphicsRoot32BitConstants(_Inout_ ID3D12GraphicsCommandList1*                    pCommandList,
-                                        _In_range_(0, D3D12XBOX_ROOT_PARAMETER_MAX_INDEX) UINT RootParameterIndex,
+void hook_SetGraphicsRoot32BitConstants(_Inout_ ID3D12GraphicsCommandList1* pCommandList, UINT RootParameterIndex,
                                         _In_ UINT Num32BitValuesToSet, _In_reads_(Num32BitValuesToSet * sizeof(UINT)) const void* pSrcData,
                                         _In_ UINT DestOffsetIn32BitValues)
 {
     COM_CALL(SetGraphicsRoot32BitConstants, pCommandList, RootParameterIndex, Num32BitValuesToSet, pSrcData, DestOffsetIn32BitValues);
 }
 
-void hook_SetComputeRootConstantBufferView(_Inout_ ID3D12GraphicsCommandList1*                    pCommandList,
-                                           _In_range_(0, D3D12XBOX_ROOT_PARAMETER_MAX_INDEX) UINT RootParameterIndex,
-                                           _In_ D3D12_GPU_VIRTUAL_ADDRESS                         BufferLocation)
+void hook_SetComputeRootConstantBufferView(_Inout_ ID3D12GraphicsCommandList1* pCommandList, UINT RootParameterIndex,
+                                           _In_ D3D12_GPU_VIRTUAL_ADDRESS BufferLocation)
 {
     COM_CALL(SetComputeRootConstantBufferView, pCommandList, RootParameterIndex, BufferLocation);
 }
 
-void hook_SetGraphicsRootConstantBufferView(_Inout_ ID3D12GraphicsCommandList1*                    pCommandList,
-                                            _In_range_(0, D3D12XBOX_ROOT_PARAMETER_MAX_INDEX) UINT RootParameterIndex,
-                                            _In_ D3D12_GPU_VIRTUAL_ADDRESS                         BufferLocation)
+void hook_SetGraphicsRootConstantBufferView(_Inout_ ID3D12GraphicsCommandList1* pCommandList, UINT RootParameterIndex,
+                                            _In_ D3D12_GPU_VIRTUAL_ADDRESS BufferLocation)
 {
     COM_CALL(SetGraphicsRootConstantBufferView, pCommandList, RootParameterIndex, BufferLocation);
 }
@@ -584,5 +596,47 @@ void hook_ResolveQueryData(_Inout_ ID3D12GraphicsCommandList1* pCommandList, _In
     COM_CALL(ResolveQueryData, pCommandList, pQueryHeap, Type, StartElement, ElementCount, pDestinationBuffer,
              AlignedDestinationBufferOffset);
 }
+#if defined(D3D12_WORKGRAPH_AVAILABLE)
+
+HRESULT hook_CreateStateObject(ID3D12Device5* This, const D3D12_STATE_OBJECT_DESC* pDesc, REFIID riid, _COM_Outptr_ void** ppStateObject)
+{
+    return COM_CALL(CreateStateObject, This, pDesc, riid, ppStateObject);
+}
+
+#endif
+
+#if defined(D3D12_RAYTRACING_AVAILABLE)
+
+void hook_GetRaytracingAccelerationStructurePrebuildInfo(ID3D12Device5* This,
+                                                         _In_ const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS* pDesc,
+                                                         _Out_ D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO* pInfo)
+{
+    COM_CALL(GetRaytracingAccelerationStructurePrebuildInfo, This, pDesc, pInfo);
+}
+
+void hook_BuildRaytracingAccelerationStructure(ID3D12GraphicsCommandList4* This,
+                                               _In_ const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC* pDesc,
+                                               _In_ UINT                                                      NumPostbuildInfoDescs,
+                                               _In_reads_opt_(NumPostbuildInfoDescs)
+                                                   const D3D12_RAYTRACING_ACCELERATION_STRUCTURE_POSTBUILD_INFO_DESC* pPostbuildInfoDescs)
+{
+    COM_CALL(BuildRaytracingAccelerationStructure, This, pDesc, NumPostbuildInfoDescs, pPostbuildInfoDescs);
+}
+
+#endif
+
+#if defined(DRED)
+
+HRESULT hook_GetAutoBreadcrumbsOutput(ID3D12DeviceRemovedExtendedData* This, _Out_ D3D12_DRED_AUTO_BREADCRUMBS_OUTPUT* pOutput)
+{
+    return COM_CALL(GetAutoBreadcrumbsOutput, This, pOutput);
+}
+
+HRESULT hook_GetPageFaultAllocationOutput(ID3D12DeviceRemovedExtendedData* This, _Out_ D3D12_DRED_PAGE_FAULT_OUTPUT* pOutput)
+{
+    return COM_CALL(GetPageFaultAllocationOutput, This, pOutput);
+}
+
+#endif
 
 #endif

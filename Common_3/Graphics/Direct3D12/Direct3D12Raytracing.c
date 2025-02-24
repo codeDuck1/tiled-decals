@@ -243,7 +243,7 @@ void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructu
             .Type = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL,
         };
         D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO info = { 0 };
-        COM_CALL(GetRaytracingAccelerationStructurePrebuildInfo, pRaytracing->prDevice, &prebuildDesc, &info);
+        hook_GetRaytracingAccelerationStructurePrebuildInfo(pRaytracing->prDevice, &prebuildDesc, &info);
 
         /************************************************************************/
         // Allocate Acceleration Structure Buffer
@@ -279,7 +279,7 @@ void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructu
         };
 
         D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO info = { 0 };
-        COM_CALL(GetRaytracingAccelerationStructurePrebuildInfo, pRaytracing->prDevice, &prebuildDesc, &info);
+        hook_GetRaytracingAccelerationStructurePrebuildInfo(pRaytracing->prDevice, &prebuildDesc, &info);
 
         /************************************************************************/
         /*  Construct buffer with instances descriptions                        */
@@ -418,7 +418,7 @@ void cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Raytracin
     {
         buildDesc.Inputs.InstanceDescs = COM_CALL(GetGPUVirtualAddress, as->pInstanceDescBuffer->mDx.pResource);
     }
-    COM_CALL(BuildRaytracingAccelerationStructure, dxrCmd, &buildDesc, 0, NULL);
+    hook_BuildRaytracingAccelerationStructure(dxrCmd, &buildDesc, 0, NULL);
 
     if (pDesc->mIssueRWBarrier)
     {
