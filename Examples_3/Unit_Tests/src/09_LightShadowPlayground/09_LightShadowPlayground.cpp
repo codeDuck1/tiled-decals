@@ -7407,6 +7407,9 @@ public:
         /************************************************************************/
         // Main depth buffer
         /************************************************************************/
+        uint32_t currentOffsetESRAM = 0;
+
+        ESRAM_BEGIN_ALLOC(pRenderer, "Depth", currentOffsetESRAM);
         RenderTargetDesc depthRT = {};
         depthRT.mArraySize = 1;
         depthRT.mClearValue = depthStencilClear;
@@ -7422,9 +7425,14 @@ public:
         depthRT.mFlags = gAppSettings.mMsaaLevel > SAMPLE_COUNT_2 ? TEXTURE_CREATION_FLAG_NONE
                                                                   : (TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW);
         addRenderTarget(pRenderer, &depthRT, &pRenderTargetDepth);
+
+        ESRAM_CURRENT_OFFSET(pRenderer, depthOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
+
         /************************************************************************/
         // Intermediate render target
         /************************************************************************/
+        ESRAM_BEGIN_ALLOC(pRenderer, "Intermediate", currentOffsetESRAM);
         RenderTargetDesc postProcRTDesc = {};
         postProcRTDesc.mArraySize = 1;
         postProcRTDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
@@ -7438,11 +7446,19 @@ public:
         postProcRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
         postProcRTDesc.pName = "pIntermediateRenderTarget";
         postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        postProcRTDesc.mFlags |= TEXTURE_CREATION_FLAG_ESRAM;
         addRenderTarget(pRenderer, &postProcRTDesc, &pRenderTargetIntermediate);
+
+        ESRAM_CURRENT_OFFSET(pRenderer, intermediateOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
+
+        currentOffsetESRAM = max(intermediateOffsetESRAM, depthOffsetESRAM);
 
         /************************************************************************/
         // Shadow Map Render Target
         /************************************************************************/
+        ESRAM_BEGIN_ALLOC(pRenderer, "Shadow Map", currentOffsetESRAM);
+
         RenderTargetDesc shadowRTDesc = {};
         shadowRTDesc.mArraySize = 1;
         shadowRTDesc.mClearValue.depth = depthStencilClear.depth;
@@ -7464,7 +7480,58 @@ public:
         shadowRTDesc.mSampleCount = (SampleCount)ESM_MSAA_SAMPLES;
         shadowRTDesc.mSampleQuality = 0;
         shadowRTDesc.pName = "Shadow Map RT";
+        shadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
         addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadowMap);
+
+        ESRAM_CURRENT_OFFSET(pRenderer, shadowMapOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
+        currentOffsetESRAM = max(shadowMapOffsetESRAM, currentOffsetESRAM);
+
+        /************************************************************************/
+        // Screen Space Shadow Map Render Target
+        /************************************************************************/
+        ESRAM_BEGIN_ALLOC(pRenderer, "Screen Space Shadows", currentOffsetESRAM);
+        if (gSupportTextureAtomics)
+        {
+            TextureDesc SSSRTDesc = {};
+            SSSRTDesc.mWidth = sceneWidth;
+            SSSRTDesc.mHeight = sceneHeight;
+            SSSRTDesc.mDepth = 1;
+            SSSRTDesc.mArraySize = 1;
+            SSSRTDesc.mMipLevels = 1;
+            SSSRTDesc.mSampleCount = SAMPLE_COUNT_1;
+            SSSRTDesc.mFormat = TinyImageFormat_R32_UINT;
+            SSSRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            SSSRTDesc.mClearValue.r = 1.0f;
+            SSSRTDesc.mClearValue.g = 1.0f;
+            SSSRTDesc.mClearValue.b = 1.0f;
+            SSSRTDesc.mClearValue.a = 1.0f;
+            SSSRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+            SSSRTDesc.mFlags |= TEXTURE_CREATION_FLAG_ESRAM;
+            SSSRTDesc.pName = "Screen Space Shadows Texture";
+
+            TextureLoadDesc SSSTextureLoadDesc = {};
+            SSSTextureLoadDesc.pDesc = &SSSRTDesc;
+            SSSTextureLoadDesc.ppTexture = &pTextureSSS;
+            addResource(&SSSTextureLoadDesc, NULL);
+        }
+        else
+        {
+            BufferLoadDesc SSSRTDesc = {};
+            SSSRTDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+            SSSRTDesc.mDesc.mElementCount = sceneWidth * sceneHeight;
+            SSSRTDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+            SSSRTDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
+            SSSRTDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            SSSRTDesc.mDesc.mStructStride = sizeof(uint);
+            SSSRTDesc.mDesc.mSize = (uint64_t)SSSRTDesc.mDesc.mElementCount * SSSRTDesc.mDesc.mStructStride;
+            SSSRTDesc.mDesc.pName = "Screen Space Shadows Buffer";
+            SSSRTDesc.ppBuffer = &pBufferSSS;
+            addResource(&SSSRTDesc, NULL);
+        }
+        ESRAM_CURRENT_OFFSET(pRenderer, screenShadowOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
+        currentOffsetESRAM = max(screenShadowOffsetESRAM, currentOffsetESRAM);
 
         /************************************************************************/
         // VSM Render Target
@@ -7515,47 +7582,6 @@ public:
         addRenderTarget(pRenderer, &MSMRTDesc, &pRenderTargetMSM[0]);
         MSMRTDesc.pName = "MSM RT 1";
         addRenderTarget(pRenderer, &MSMRTDesc, &pRenderTargetMSM[1]);
-
-        /************************************************************************/
-        // Screen Space Shadow Map Render Target
-        /************************************************************************/
-        if (gSupportTextureAtomics)
-        {
-            TextureDesc SSSRTDesc = {};
-            SSSRTDesc.mWidth = sceneWidth;
-            SSSRTDesc.mHeight = sceneHeight;
-            SSSRTDesc.mDepth = 1;
-            SSSRTDesc.mArraySize = 1;
-            SSSRTDesc.mMipLevels = 1;
-            SSSRTDesc.mSampleCount = SAMPLE_COUNT_1;
-            SSSRTDesc.mFormat = TinyImageFormat_R32_UINT;
-            SSSRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-            SSSRTDesc.mClearValue.r = 1.0f;
-            SSSRTDesc.mClearValue.g = 1.0f;
-            SSSRTDesc.mClearValue.b = 1.0f;
-            SSSRTDesc.mClearValue.a = 1.0f;
-            SSSRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
-            SSSRTDesc.pName = "Screen Space Shadows Texture";
-
-            TextureLoadDesc SSSTextureLoadDesc = {};
-            SSSTextureLoadDesc.pDesc = &SSSRTDesc;
-            SSSTextureLoadDesc.ppTexture = &pTextureSSS;
-            addResource(&SSSTextureLoadDesc, NULL);
-        }
-        else
-        {
-            BufferLoadDesc SSSRTDesc = {};
-            SSSRTDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
-            SSSRTDesc.mDesc.mElementCount = sceneWidth * sceneHeight;
-            SSSRTDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-            SSSRTDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_OWN_MEMORY_BIT;
-            SSSRTDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-            SSSRTDesc.mDesc.mStructStride = sizeof(uint);
-            SSSRTDesc.mDesc.mSize = (uint64_t)SSSRTDesc.mDesc.mElementCount * SSSRTDesc.mDesc.mStructStride;
-            SSSRTDesc.mDesc.pName = "Screen Space Shadows Buffer";
-            SSSRTDesc.ppBuffer = &pBufferSSS;
-            addResource(&SSSRTDesc, NULL);
-        }
 
         /*************************************/
         // SDF mesh visualization render target
@@ -7618,6 +7644,7 @@ public:
         upSampleSDFShadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
         upSampleSDFShadowRTDesc.pName = "Upsample SDF Mesh Shadow";
         addRenderTarget(pRenderer, &upSampleSDFShadowRTDesc, &pRenderTargetUpSampleSDFShadow);
+
         /************************************************************************/
         // ASM Depth Pass Render Target
         /************************************************************************/
@@ -7668,7 +7695,7 @@ public:
         vbRTDesc.mHeight = sceneHeight;
         vbRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
         vbRTDesc.mSampleQuality = 0;
-        vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
         vbRTDesc.pName = "VB RT";
         addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
         /************************************************************************/

@@ -3151,12 +3151,20 @@ public:
 
     void addRenderTargets()
     {
+        // 1920x1080 VB is 8MB
+        ESRAM_BEGIN_ALLOC(pRenderer, "layout 0", 0);
         VERIFY(addVisibilityBuffer());
-        VERIFY(addSceneBuffer());
-        VERIFY(addNormalRoughnessBuffer());
+        ESRAM_END_ALLOC(pRenderer);
+
+        // layout 1 will overlap layout 0 in ESRAM.
+        // The Reflection Buffer at 1920x1080 is 16MB and will overlap and exceed VB.
+        ESRAM_BEGIN_ALLOC(pRenderer, "layout 1", 0);
         VERIFY(addReflectionBuffer());
         VERIFY(addDepthBuffer());
+        VERIFY(addSceneBuffer());
+        VERIFY(addNormalRoughnessBuffer());
         VERIFY(addIntermeditateBuffer());
+        ESRAM_END_ALLOC(pRenderer);
     }
 
     void removeRenderTargets()
@@ -3265,7 +3273,7 @@ public:
         RT.mWidth = gSceneRes.mWidth;
         RT.mSampleCount = SAMPLE_COUNT_1;
         RT.mSampleQuality = 0;
-        RT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        RT.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
         RT.pName = "Reflection Buffer";
 
         addRenderTarget(pRenderer, &RT, &pReflectionBuffer);
@@ -3287,7 +3295,7 @@ public:
         depthRT.mSampleCount = SAMPLE_COUNT_1;
         depthRT.mSampleQuality = 0;
         depthRT.mWidth = gSceneRes.mWidth;
-        depthRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        depthRT.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
         depthRT.pName = "Depth Buffer";
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
 
@@ -3420,7 +3428,7 @@ public:
         rayLengthDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
         rayLengthDesc.pName = "SSSR_RayLength";
         rayLengthDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
-        rayLengthDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        rayLengthDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
         addRenderTarget(pRenderer, &rayLengthDesc, &pSSSR_RayLength);
 
         if (pSSSR_RayLength == NULL)

@@ -1468,7 +1468,9 @@ typedef struct MarkerDesc
 
 #if !defined(GFX_ESRAM_ALLOCATIONS)
 #define ESRAM_BEGIN_ALLOC(...)
-#define ESRAM_CURRENT_OFFSET(...) 0u
+#define ESRAM_CURRENT_OFFSET(renderer, offset) \
+    uint32_t offset = 0u;                      \
+    UNREF_PARAM(offset);
 #define ESRAM_END_ALLOC(...)
 #define ESRAM_RESET_ALLOCS(...)
 #endif
