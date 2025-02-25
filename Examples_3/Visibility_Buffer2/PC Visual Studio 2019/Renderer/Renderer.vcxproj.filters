@@ -14,10 +14,10 @@
       <UniqueIdentifier>{4587ca16-35d7-44cb-8706-29e2695a1f67}</UniqueIdentifier>
     </Filter>
     <Filter Include="Misc\Shared">
-      <UniqueIdentifier>{bc88105e-c31d-4381-ba52-61c7dfcbf52a}</UniqueIdentifier>
+      <UniqueIdentifier>{471abe9f-0761-45ea-8e41-80585659d247}</UniqueIdentifier>
     </Filter>
     <Filter Include="Misc">
-      <UniqueIdentifier>{2873789d-d49c-48b7-b373-f432f973072a}</UniqueIdentifier>
+      <UniqueIdentifier>{03915bdf-98c7-4170-b209-916c8f715650}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -102,28 +102,28 @@
     <ClInclude Include="..\..\..\..\Common_3\Tools\ReloadServer\ReloadClient.h">
       <Filter>Headers\Shared</Filter>
     </ClInclude>
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\batch_compaction.h.fsl">
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\BatchCompaction.h.fsl">
       <Filter>Misc\Shared</Filter>
     </None>
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\clear_buffers.h.fsl">
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\ClearBuffers.h.fsl">
       <Filter>Misc\Shared</Filter>
     </None>
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\pre_skin_vertexes.h.fsl">
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\PreSkinVertexes.h.fsl">
       <Filter>Misc\Shared</Filter>
     </None>
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\triangle_filtering.h.fsl">
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\TriangleFiltering.h.fsl">
       <Filter>Misc\Shared</Filter>
     </None>
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_resources.h.fsl">
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferResources.h.fsl">
       <Filter>Misc\Shared</Filter>
     </None>
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shader_defs.h.fsl">
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferShaderDefs.h.fsl">
       <Filter>Misc\Shared</Filter>
     </None>
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shading_utilities.h.fsl">
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferShadingUtilities.h.fsl">
       <Filter>Misc\Shared</Filter>
     </None>
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_structs.h.fsl">
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferStructs.h.fsl">
       <Filter>Misc\Shared</Filter>
     </None>
   </ItemGroup>

@@ -42,14 +42,14 @@
     <ClInclude Include="..\..\..\..\Common_3\Tools\ReloadServer\ReloadClient.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\batch_compaction.h.fsl" />
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\clear_buffers.h.fsl" />
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\pre_skin_vertexes.h.fsl" />
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\triangle_filtering.h.fsl" />
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_resources.h.fsl" />
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shader_defs.h.fsl" />
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shading_utilities.h.fsl" />
-    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_structs.h.fsl" />
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\BatchCompaction.h.fsl" />
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\ClearBuffers.h.fsl" />
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\PreSkinVertexes.h.fsl" />
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\TriangleFiltering.h.fsl" />
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferResources.h.fsl" />
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferShaderDefs.h.fsl" />
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferShadingUtilities.h.fsl" />
+    <None Include="..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferStructs.h.fsl" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{DB6193E0-3C12-450F-B344-DC4DAED8C421}</ProjectGuid>

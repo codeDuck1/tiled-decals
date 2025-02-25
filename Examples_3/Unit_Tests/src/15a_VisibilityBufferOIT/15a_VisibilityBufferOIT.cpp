@@ -54,16 +54,16 @@
 
 #define NO_FSL_DEFINITIONS
 #include "../../../../Common_3/Graphics/FSL/fsl_srt.h"
-#include "Shaders/FSL/shader_defs.h.fsl"
+#include "Shaders/FSL/ShaderDefs.h.fsl"
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
-#include "./Shaders/FSL/display.srt.h"
-#include "./Shaders/FSL/godray_blur.comp.srt.h"
-#include "./Shaders/FSL/pre_skin_vertexes.comp.srt.h"
-#include "./Shaders/FSL/visibilityBuffer_pass_transparent.srt.h"
-#include "./Shaders/FSL/srt.h"
-#include "./Shaders/FSL/resolveVRS.srt.h"
-#include "./Shaders/FSL/cluster_lights.srt.h"
-#include "./Shaders/FSL/triangle_filtering.srt.h"
+#include "./Shaders/FSL/Display.srt.h"
+#include "./Shaders/FSL/GodrayBlur.srt.h"
+#include "./Shaders/FSL/PreSkinVertexes.srt.h"
+#include "./Shaders/FSL/VisibilityBufferPassTransparent.srt.h"
+#include "./Shaders/FSL/Global.srt.h"
+#include "./Shaders/FSL/ResolveVRS.srt.h"
+#include "./Shaders/FSL/LightClusters.srt.h"
+#include "./Shaders/FSL/TriangleFiltering.srt.h"
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
@@ -3078,8 +3078,8 @@ public:
         presentShaderDesc.mFrag.pFileName = "display.frag";
 
         ShaderLoadDesc skyboxTriShaderDesc = {};
-        skyboxTriShaderDesc.mVert.pFileName = "skybox_tri.vert";
-        skyboxTriShaderDesc.mFrag.pFileName = "skybox_tri.frag";
+        skyboxTriShaderDesc.mVert.pFileName = "Skybox.vert";
+        skyboxTriShaderDesc.mFrag.pFileName = "Skybox.frag";
 
         ShaderLoadDesc fillStencilDesc = {};
         fillStencilDesc.mVert.pFileName = "fillStencil.vert";

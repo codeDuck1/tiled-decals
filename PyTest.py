@@ -1200,7 +1200,7 @@ class TestReloadServer(TestExample):
         time.sleep(2.0)
         child = execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py')], wait=False, capture=False)
         # modify the shader
-        shader_path = SHADER_ROOT / 'basic.frag.fsl'
+        shader_path = SHADER_ROOT / 'Basic.frag.fsl'
         updated_shader_path = SHADER_ROOT / 'basic_rs_test.frag.fsl'
 
         original = shader_path.read_text()

@@ -11,10 +11,10 @@
     <File Name="../../src/01_Transformations/01_Transformations.cpp" ExcludeProjConfig=""/>
   </VirtualDirectory>
   <VirtualDirectory Name="Shaders">
-    <File Name="../../src/01_Transformations/Shaders/FSL/basic.frag.fsl"/>
-    <File Name="../../src/01_Transformations/Shaders/FSL/basic.vert.fsl"/>
-    <File Name="../../src/01_Transformations/Shaders/FSL/skybox.frag.fsl"/>
-    <File Name="../../src/01_Transformations/Shaders/FSL/skybox.vert.fsl"/>
+    <File Name="../../src/01_Transformations/Shaders/FSL/Basic.frag.fsl"/>
+    <File Name="../../src/01_Transformations/Shaders/FSL/Basic.vert.fsl"/>
+    <File Name="../../src/01_Transformations/Shaders/FSL/Skybox.frag.fsl"/>
+    <File Name="../../src/01_Transformations/Shaders/FSL/Skybox.vert.fsl"/>
     <File Name="../../src/01_Transformations/Shaders/FSL/shaders.list"/>
   </VirtualDirectory>
   <Dependencies Name="Debug">

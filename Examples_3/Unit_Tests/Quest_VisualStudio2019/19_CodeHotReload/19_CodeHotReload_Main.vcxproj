@@ -26,13 +26,13 @@
     <ClInclude Include="..\..\..\..\Common_3\Game\ThirdParty\OpenSource\flecs\flecs.h" />
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\..\src\19_CodeHotReload\Shaders\FSL\basic.frag.fsl" />
-    <FSLShader Include="..\..\src\19_CodeHotReload\Shaders\FSL\basic.vert.fsl" />
-    <FSLShader Include="..\..\src\19_CodeHotReload\Shaders\FSL\shaders.list" />
-  </ItemGroup>
-  <ItemGroup>
     <None Include="..\..\src\19_CodeHotReload\GPUCfg\gpu.cfg" />
     <None Include="..\..\src\19_CodeHotReload\Scripts\Test_HotReload.lua" />
+  </ItemGroup>
+  <ItemGroup>
+    <FSLShader Include="..\..\src\19_CodeHotReload\Shaders\FSL\Basic.frag.fsl" />
+    <FSLShader Include="..\..\src\19_CodeHotReload\Shaders\FSL\Basic.vert.fsl" />
+    <FSLShader Include="..\..\src\19_CodeHotReload\Shaders\FSL\Shaders.list" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{E531CA97-59D7-42EE-87BB-BC32E9EE8C5D}</ProjectGuid>

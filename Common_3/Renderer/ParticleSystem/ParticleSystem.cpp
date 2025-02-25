@@ -32,7 +32,7 @@
 #include "../Interfaces/IParticleSystem.h"
 
 #define NO_FSL_DEFINITIONS
-#include "Shaders/particle_shared.h.fsl"
+#include "Shaders/ParticleShared.h.fsl"
 #undef NO_FSL_DEFINITIONS
 
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"

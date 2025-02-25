@@ -70,10 +70,10 @@
 // fsl
 #define SHORT_CUT_RESOLVE_DEPTH
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
-#include "./Shaders/FSL/srt.h"
-#include "./Shaders/FSL/hair.srt.h"
-#include "./Shaders/FSL/compute_specular_comp.srt.h"
-#include "./Shaders/FSL/capsules.srt.h"
+#include "./Shaders/FSL/Global.srt.h"
+#include "./Shaders/FSL/Hair.srt.h"
+#include "./Shaders/FSL/PBR.srt.h"
+#include "./Shaders/FSL/Capsules.srt.h"
 
 #define HAIR_DEV_UI                  false
 #define MAX_FILENAME_LENGTH          128

@@ -55,15 +55,15 @@
 // fsl
 #define NO_FSL_DEFINITIONS
 #include "../../../../Common_3/Graphics/FSL/fsl_srt.h"
-#include "Shaders/FSL/shader_defs.h.fsl"
+#include "Shaders/FSL/ShaderDefs.h.fsl"
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
-#include "./Shaders/FSL/srt.h"
-#include "./Shaders/FSL/shadow_pass.srt.h"
-#include "./Shaders/FSL/shadow_filtering.srt.h"
-#include "./Shaders/FSL/triangle_filtering.srt.h"
-#include "./Shaders/FSL/cluster_lights.srt.h"
-#include "./Shaders/FSL/particle.srt.h"
-#include "./Shaders/FSL/visibilityBuffer_shade.srt.h"
+#include "./Shaders/FSL/Global.srt.h"
+#include "./Shaders/FSL/ShadowPass.srt.h"
+#include "./Shaders/FSL/ShadowFiltering.srt.h"
+#include "./Shaders/FSL/TriangleFiltering.srt.h"
+#include "./Shaders/FSL/LightClusters.srt.h"
+#include "./Shaders/FSL/Particle.srt.h"
+#include "./Shaders/FSL/VisibilityBufferShade.srt.h"
 
 #include "../../../../Common_3/Utilities/Math/ShaderUtilities.h"
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h" // Must be the last include in a cpp file

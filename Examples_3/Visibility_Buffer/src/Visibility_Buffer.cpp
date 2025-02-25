@@ -43,11 +43,11 @@
 
 // fsl
 #include "../../../Common_3/Graphics/FSL/defaults.h"
-#include "Shaders/FSL/shader_defs.h.fsl"
-#include "Shaders/FSL/srt.h"
-#include "Shaders/FSL/godray_blur.srt.h"
-#include "Shaders/FSL/cluster_lights.srt.h"
-#include "Shaders/FSL/triangle_filtering.srt.h"
+#include "Shaders/FSL/ShaderDefs.h.fsl"
+#include "Shaders/FSL/GLobal.srt.h"
+#include "Shaders/FSL/GodrayBlur.srt.h"
+#include "Shaders/FSL/LightClusters.srt.h"
+#include "Shaders/FSL/TriangleFiltering.srt.h"
 
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"
 

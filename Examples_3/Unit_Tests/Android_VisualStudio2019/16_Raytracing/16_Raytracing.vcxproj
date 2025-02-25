@@ -28,12 +28,12 @@
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DisplayTexture.frag.fsl" />
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\DisplayTexture.vert.fsl" />
     <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\RayQuery.comp.fsl" />
-    <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\shaders.list" />
+    <FSLShader Include="..\..\src\16_Raytracing\Shaders\FSL\Shaders.list" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h" />
     <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h" />
-    <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\srt.h" />
+    <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\Global.srt.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\src\16_Raytracing\GPUCfg\gpu.cfg" />

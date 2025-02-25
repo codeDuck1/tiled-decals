@@ -186,49 +186,49 @@
     <None Include="..\..\..\..\..\Common_3\Graphics\ShaderUtilities.h.fsl">
       <Filter>Graphics</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_boids.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\ParticleBoids.h.fsl">
       <Filter>Renderer\ParticleSystem\Shaders</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_defs.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\ParticleDefs.h.fsl">
       <Filter>Renderer\ParticleSystem\Shaders</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_packing.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\ParticlePacking.h.fsl">
       <Filter>Renderer\ParticleSystem\Shaders</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_random.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\ParticleRandom.h.fsl">
       <Filter>Renderer\ParticleSystem\Shaders</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_sets.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\ParticleSets.h.fsl">
       <Filter>Renderer\ParticleSystem\Shaders</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_shared.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\ParticleShared.h.fsl">
       <Filter>Renderer\ParticleSystem\Shaders</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\particle_utils.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\ParticleSystem\Shaders\ParticleUtils.h.fsl">
       <Filter>Renderer\ParticleSystem\Shaders</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\batch_compaction.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\BatchCompaction.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\clear_buffers.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\ClearBuffers.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\pre_skin_vertexes.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\PreSkinVertexes.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\triangle_filtering.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\TriangleFiltering.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_resources.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferResources.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shader_defs.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferShaderDefs.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_shading_utilities.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferShadingUtilities.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
-    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\vb_structs.h.fsl">
+    <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferStructs.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
   </ItemGroup>
