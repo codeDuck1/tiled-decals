@@ -3086,7 +3086,7 @@ static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pCon
 #endif
     pGpuDesc->mFrameBufferSamplesCount = (uint32_t)gpuProperties.properties.limits.framebufferColorSampleCounts;
 #if defined(ANDROID) || defined(NX64)
-    pGpuDesc->mUnifiedMemorySupported = true;
+    pGpuDesc->mUnifiedMemorySupport = UMA_SUPPORT_READ_WRITE;
 #endif
     // save vendor and model Id as string
     pGpuDesc->mGpuVendorPreset.mModelId = gpuProperties.properties.deviceID;

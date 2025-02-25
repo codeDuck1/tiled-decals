@@ -1978,7 +1978,7 @@ void QueryGpuDesc(ID3D12Device* pDevice, const DXGPUInfo* pDXGPUInfo, GpuDesc* p
 #endif
 
 #if defined(XBOX)
-    pGpuDesc->mUnifiedMemorySupported = true;
+    pGpuDesc->mUnifiedMemorySupport = UMA_SUPPORT_READ_WRITE;
 #endif
     pGpuDesc->mGpuMarkers = true;
     pGpuDesc->mHDRSupported = true;

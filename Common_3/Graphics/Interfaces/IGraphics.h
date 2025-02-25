@@ -302,6 +302,10 @@ typedef enum DescriptorType
     DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER = (DESCRIPTOR_TYPE_RENDER_TARGET_DEPTH_SLICES << 1),
     /// Raytracing acceleration structure
     DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE = (DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER << 1),
+
+    // Mask for UAV resources
+    DESCRIPTOR_TYPE_RW_MASK = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_RW_BUFFER,
+
 #if defined(VULKAN)
     /// Subpass input (descriptor type only available in Vulkan)
     DESCRIPTOR_TYPE_INPUT_ATTACHMENT = (DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE << 1),
@@ -2436,6 +2440,15 @@ typedef enum WaveOpsSupportFlags
 } WaveOpsSupportFlags;
 MAKE_ENUM_FLAG(uint32_t, WaveOpsSupportFlags);
 
+typedef enum UMASupportFlags
+{
+    UMA_SUPPORT_NONE = 0x0,
+    UMA_SUPPORT_READ = 0x1,
+    UMA_SUPPORT_WRITE = 0x2,
+    UMA_SUPPORT_READ_WRITE = UMA_SUPPORT_READ | UMA_SUPPORT_WRITE,
+} UMASupportFlags;
+MAKE_ENUM_FLAG(uint8_t, UMASupportFlags);
+
 typedef struct GpuDesc
 {
 #if defined(DIRECT3D12)
@@ -2503,7 +2516,7 @@ typedef struct GpuDesc
     uint32_t mPipelineStatsQueries : 1;
     uint32_t mAllowBufferTextureInSameHeap : 1;
     uint32_t mRaytracingSupported : 1;
-    uint32_t mUnifiedMemorySupported : 1;
+    uint32_t mUnifiedMemorySupport : 2;
     uint32_t mRayPipelineSupported : 1;
     uint32_t mRayQuerySupported : 1;
     uint32_t mWorkgraphSupported : 1;
