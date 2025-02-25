@@ -67,8 +67,8 @@
 
 // fsl
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
-#include "./Shaders/FSL/srt.h"
-#include "../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/animation_srt.h"
+#include "./Shaders/FSL/Global.srt.h"
+#include "../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/Animation.srt.h"
 
 //--------------------------------------------------------------------------------------------
 // RENDERING PIPELINE DATA

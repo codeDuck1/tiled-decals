@@ -19,15 +19,16 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\..\src\34_Input\Shaders\FSL\basic.frag.fsl" />
-    <FSLShader Include="..\..\src\34_Input\Shaders\FSL\basic.vert.fsl" />
-    <FSLShader Include="..\..\src\34_Input\Shaders\FSL\shaders.list" />
-  </ItemGroup>
-  <ItemGroup>
     <ClCompile Include="..\..\src\34_Input\34_Input.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\src\34_Input\ButtonDefs.h" />
+    <ClInclude Include="..\..\src\34_Input\Shaders\FSL\Global.srt.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <FSLShader Include="..\..\src\34_Input\Shaders\FSL\Basic.frag.fsl" />
+    <FSLShader Include="..\..\src\34_Input\Shaders\FSL\Basic.vert.fsl" />
+    <FSLShader Include="..\..\src\34_Input\Shaders\FSL\Shaders.list" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{c7fc5bca-5bfa-40f0-88da-2d04deafe352}</ProjectGuid>

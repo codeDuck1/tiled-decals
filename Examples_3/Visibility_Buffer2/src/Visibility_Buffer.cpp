@@ -43,17 +43,17 @@
 #include "SanMiguel.h"
 
 #include "../../../Common_3/Graphics/FSL/fsl_srt.h"
-#include "Shaders/FSL/shader_defs.h.fsl"
-#include "Shaders/FSL/triangle_binning.h.fsl"
+#include "Shaders/FSL/ShaderDefs.h.fsl"
+#include "Shaders/FSL/TriangleBinning.h.fsl"
 
 // fsl
 #include "../../../Common_3/Graphics/FSL/defaults.h"
-#include "Shaders/FSL/structs.h"
-#include "Shaders/FSL/srt.h"
-#include "Shaders/FSL/triangle_filtering.srt.h"
-#include "Shaders/FSL/display.srt.h"
-#include "Shaders/FSL/godray_blur.srt.h"
-#include "Shaders/FSL/cluster_lights.srt.h"
+#include "Shaders/FSL/Structs.h"
+#include "Shaders/FSL/Global.srt.h"
+#include "Shaders/FSL/TriangleFiltering.srt.h"
+#include "Shaders/FSL/Display.srt.h"
+#include "Shaders/FSL/GodrayBlur.srt.h"
+#include "Shaders/FSL/LightClusters.srt.h"
 
 #if defined(XBOX)
 #include "../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"

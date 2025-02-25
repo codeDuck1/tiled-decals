@@ -56,21 +56,21 @@
 
 #define NO_FSL_DEFINITIONS
 #include "../../../../Common_3/Graphics/FSL/fsl_srt.h"
-#include "Shaders/FSL/Shader_Defs.h.fsl"
+#include "Shaders/FSL/ShaderDefs.h.fsl"
 
 // Geometry
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
 
 // fsl
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
-#include "./Shaders/FSL/srt.h"
+#include "./Shaders/FSL/Global.srt.h"
 #include "./Shaders/FSL/SSSR.srt.h"
 #include "./Shaders/FSL/PPR.srt.h"
-#include "./Shaders/FSL/computeSpecularMap.srt.h"
-#include "./Shaders/FSL/generateMips.srt.h"
+#include "./Shaders/FSL/PBR.srt.h"
+#include "./Shaders/FSL/GenerateMips.srt.h"
 #include "./Shaders/FSL/DepthDownsample.srt.h"
-#include "./Shaders/FSL/copydepth.srt.h"
-#include "./Shaders/FSL/triangle_filtering.srt.h"
+#include "./Shaders/FSL/CopyDepth.srt.h"
+#include "./Shaders/FSL/TriangleFiltering.srt.h"
 
 #define MAX_PLANES  4
 #define SCENE_SCALE 10.0f

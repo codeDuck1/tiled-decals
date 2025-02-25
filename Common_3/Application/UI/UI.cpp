@@ -39,9 +39,9 @@
 
 #include "../../Graphics/FSL/fsl_srt.h"
 #include "../../Graphics/FSL/defaults.h"
-#include "./Shaders/FSL/imgui_srt.h"
+#include "./Shaders/FSL/ImGui.srt.h"
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
-#include "./Shaders/FSL/textured_srt.h"
+#include "./Shaders/FSL/Textured.srt.h"
 #endif
 
 #define FALLBACK_FONT_TEXTURE_INDEX 0

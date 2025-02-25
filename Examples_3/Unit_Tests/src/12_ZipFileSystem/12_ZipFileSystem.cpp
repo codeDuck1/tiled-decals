@@ -48,7 +48,7 @@
 
 // fsl
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
-#include "./Shaders/FSL/srt.h"
+#include "./Shaders/FSL/Global.srt.h"
 
 #define SIZEOF_ARR(x) sizeof(x) / sizeof(x[0])
 

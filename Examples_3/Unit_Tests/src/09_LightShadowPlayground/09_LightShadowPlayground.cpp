@@ -63,10 +63,10 @@
 // clang-format off
 #define NO_FSL_DEFINITIONS
 #include "../../../../Common_3/Graphics/FSL/fsl_srt.h"
-#include "Shaders/FSL/Shader_Defs.h.fsl"
-#include "Shaders/FSL/vb_resources.h.fsl"
-#include "Shaders/FSL/ASMShader_Defs.h.fsl"
-#include "Shaders/FSL/SDF_Constant.h.fsl"
+#include "Shaders/FSL/ShaderDefs.h.fsl"
+#include "Shaders/FSL/VisibilityBufferResources.h.fsl"
+#include "Shaders/FSL/ASMShaderDefs.h.fsl"
+#include "Shaders/FSL/SDFConstants.h.fsl"
 // clang-format on
 
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
@@ -76,15 +76,15 @@
 
 // fsl
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
-#include "./Shaders/FSL/srt.h"
-#include "./Shaders/FSL/visibility_buffer_pass.srt.h"
-#include "./Shaders/FSL/gaussian_blur.srt.h"
-#include "./Shaders/FSL/screenspace_shadows.srt.h"
-#include "./Shaders/FSL/display.srt.h"
-#include "./Shaders/FSL/quad_data.srt.h"
-#include "./Shaders/FSL/triangleFiltering.srt.h"
-#include "./Shaders/FSL/bakedSDFMeshShadow.srt.h"
-#include "./Shaders/FSL/updateRegion3DTexture.srt.h"
+#include "./Shaders/FSL/Global.srt.h"
+#include "./Shaders/FSL/VisibilityBuffer.srt.h"
+#include "./Shaders/FSL/GaussianBlur.srt.h"
+#include "./Shaders/FSL/ScreenSpaceShadows.srt.h"
+#include "./Shaders/FSL/Display.srt.h"
+#include "./Shaders/FSL/PackedQuads.srt.h"
+#include "./Shaders/FSL/TriangleFiltering.srt.h"
+#include "./Shaders/FSL/SDFMesh.srt.h"
+#include "./Shaders/FSL/UpdateRegion3DTexture.srt.h"
 
 #define Epilson                     (1.e-4f)
 
