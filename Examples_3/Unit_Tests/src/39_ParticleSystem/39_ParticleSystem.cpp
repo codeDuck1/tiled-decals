@@ -1088,32 +1088,6 @@ public:
                 return false;
             addRenderTargets();
 
-            // Shadow collector
-            TextureLoadDesc shadowCollectorLoad = {};
-            TextureDesc     shadowCollectorDesc = {};
-
-            shadowCollectorDesc.mArraySize = 1;
-            shadowCollectorDesc.mMipLevels = 1;
-            shadowCollectorDesc.mDepth = 1;
-            shadowCollectorDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
-            // R: shadow data, G: distance from occluder, B: distance from camera, A: shadow mask
-            shadowCollectorDesc.mFormat = TinyImageFormat_R16_SFLOAT; // TinyImageFormat_R16G16B16A16_SFLOAT;
-            shadowCollectorDesc.mHeight = gAppResolution.y;
-            shadowCollectorDesc.mWidth = gAppResolution.x;
-            shadowCollectorDesc.mSampleCount = SAMPLE_COUNT_1;
-            shadowCollectorDesc.mSampleQuality = 0;
-            shadowCollectorDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-            shadowCollectorDesc.pName = "ShadowCollector";
-
-            shadowCollectorLoad.ppTexture = &pShadowCollector;
-            shadowCollectorLoad.pDesc = &shadowCollectorDesc;
-            addResource(&shadowCollectorLoad, NULL);
-
-            shadowCollectorLoad.pDesc->pName = "FilteredShadowCollector";
-            shadowCollectorLoad.ppTexture = &pFilteredShadowCollector;
-            shadowCollectorLoad.pDesc->mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
-            addResource(&shadowCollectorLoad, NULL);
-
             // Setup lights cluster data
             BufferLoadDesc lightClustersCountBufferDesc = {};
             lightClustersCountBufferDesc.mDesc.mSize =
@@ -2109,6 +2083,8 @@ public:
         /************************************************************************/
         // Main depth buffer
         /************************************************************************/
+        uint32_t currentOffsetESRAM = 0;
+        ESRAM_BEGIN_ALLOC(pRenderer, "Depth", currentOffsetESRAM);
         // Add depth buffer
         RenderTargetDesc depthRT = {};
         depthRT.mArraySize = 1;
@@ -2122,60 +2098,16 @@ public:
         depthRT.mSampleQuality = 0;
         depthRT.mWidth = width;
         depthRT.pName = "Depth Buffer RT";
+        depthRT.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
 
-        /************************************************************************/
-        // Shadow pass render target
-        /************************************************************************/
-        RenderTargetDesc shadowRTDesc = {};
-        shadowRTDesc.mArraySize = 1;
-        shadowRTDesc.mClearValue = optimizedDepthClear;
-        shadowRTDesc.mDepth = 1;
-        shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        shadowRTDesc.mFormat = TinyImageFormat_D16_UNORM;
-        shadowRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        shadowRTDesc.mWidth = SHADOWMAP_SIZE;
-        shadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
-        shadowRTDesc.mSampleQuality = 0;
-        shadowRTDesc.mHeight = SHADOWMAP_SIZE;
-        shadowRTDesc.pName = "Shadow Map RT";
-        addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadow);
-
-        // Cube depth faces
-        RenderTargetDesc faceDesc = {};
-        faceDesc.mArraySize = CUBE_FACE_SIZE * MAX_SHADOW_COUNT;
-        faceDesc.mClearValue = optimizedDepthClear;
-        faceDesc.mDepth = 1;
-        faceDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_TEXTURE_CUBE | DESCRIPTOR_TYPE_RENDER_TARGET_DEPTH_SLICES;
-        faceDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        faceDesc.mWidth = CUBE_SHADOWS_FACE_SIZE;
-        faceDesc.mHeight = CUBE_SHADOWS_FACE_SIZE;
-        faceDesc.mFormat = TinyImageFormat_D16_UNORM;
-        faceDesc.pName = "DepthCubemap";
-        faceDesc.mSampleCount = SAMPLE_COUNT_1;
-        faceDesc.mSampleQuality = 0;
-        addRenderTarget(pRenderer, &faceDesc, &pDepthCube);
-
-        /************************************************************************/
-        // Visibility buffer pass render target
-        /************************************************************************/
-        RenderTargetDesc vbRTDesc = {};
-        vbRTDesc.mArraySize = 1;
-        vbRTDesc.mClearValue = optimizedColorClearWhite;
-        vbRTDesc.mDepth = 1;
-        vbRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        vbRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
-        vbRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        vbRTDesc.mHeight = height;
-        vbRTDesc.mSampleCount = SAMPLE_COUNT_1;
-        vbRTDesc.mSampleQuality = 0;
-        vbRTDesc.mWidth = width;
-        vbRTDesc.pName = "VB RT";
-        addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
+        ESRAM_CURRENT_OFFSET(pRenderer, depthOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
 
         /************************************************************************/
         // Intermediate render target
         /************************************************************************/
+        ESRAM_BEGIN_ALLOC(pRenderer, "Intermediate", currentOffsetESRAM);
         RenderTargetDesc postProcRTDesc = {};
         postProcRTDesc.mArraySize = 1;
         postProcRTDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
@@ -2188,10 +2120,136 @@ public:
         postProcRTDesc.mWidth = width;
         postProcRTDesc.mSampleCount = SAMPLE_COUNT_1;
         postProcRTDesc.mSampleQuality = 0;
-        postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
+        postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
         postProcRTDesc.pName = "Intermediate target";
         addRenderTarget(pRenderer, &postProcRTDesc, &pScreenRenderTarget);
 
+        ESRAM_CURRENT_OFFSET(pRenderer, intermediateOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
+
+        currentOffsetESRAM = max(depthOffsetESRAM, currentOffsetESRAM);
+        currentOffsetESRAM = max(intermediateOffsetESRAM, currentOffsetESRAM);
+
+        /************************************************************************/
+        // Shadow pass render target
+        /************************************************************************/
+        ESRAM_BEGIN_ALLOC(pRenderer, "Shadow Map", currentOffsetESRAM);
+
+        RenderTargetDesc shadowRTDesc = {};
+        shadowRTDesc.mArraySize = 1;
+        shadowRTDesc.mClearValue = optimizedDepthClear;
+        shadowRTDesc.mDepth = 1;
+        shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        shadowRTDesc.mFormat = TinyImageFormat_D16_UNORM;
+        shadowRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        shadowRTDesc.mWidth = SHADOWMAP_SIZE;
+        shadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
+        shadowRTDesc.mSampleQuality = 0;
+        shadowRTDesc.mHeight = SHADOWMAP_SIZE;
+        shadowRTDesc.pName = "Shadow Map RT";
+        shadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadow);
+
+        ESRAM_CURRENT_OFFSET(pRenderer, shadowOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
+
+        /************************************************************************/
+        // Shadow Collector
+        /************************************************************************/
+        TextureLoadDesc shadowCollectorLoad = {};
+        TextureDesc     shadowCollectorDesc = {};
+
+        shadowCollectorDesc.mArraySize = 1;
+        shadowCollectorDesc.mMipLevels = 1;
+        shadowCollectorDesc.mDepth = 1;
+        shadowCollectorDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+        // R: shadow data, G: distance from occluder, B: distance from camera, A: shadow mask
+        shadowCollectorDesc.mFormat = TinyImageFormat_R16_SFLOAT; // TinyImageFormat_R16G16B16A16_SFLOAT;
+        shadowCollectorDesc.mHeight = gAppResolution.y;
+        shadowCollectorDesc.mWidth = gAppResolution.x;
+        shadowCollectorDesc.mSampleCount = SAMPLE_COUNT_1;
+        shadowCollectorDesc.mSampleQuality = 0;
+        shadowCollectorDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+
+        ESRAM_BEGIN_ALLOC(pRenderer, "Filtered Shadow Collector", currentOffsetESRAM);
+
+        shadowCollectorDesc.pName = "FilteredShadowCollector";
+        shadowCollectorDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+        shadowCollectorLoad.pDesc = &shadowCollectorDesc;
+        shadowCollectorLoad.ppTexture = &pFilteredShadowCollector;
+        addResource(&shadowCollectorLoad, NULL);
+
+        ESRAM_CURRENT_OFFSET(pRenderer, filteredShadowCollectorOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
+
+        currentOffsetESRAM = max(shadowOffsetESRAM, currentOffsetESRAM);
+        currentOffsetESRAM = max(filteredShadowCollectorOffsetESRAM, currentOffsetESRAM);
+
+        ESRAM_BEGIN_ALLOC(pRenderer, "Shadow Collector", currentOffsetESRAM);
+
+        shadowCollectorLoad.pDesc->mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        shadowCollectorLoad.pDesc->pName = "ShadowCollector";
+        shadowCollectorLoad.ppTexture = &pShadowCollector;
+        addResource(&shadowCollectorLoad, NULL);
+
+        ESRAM_CURRENT_OFFSET(pRenderer, shadowCollectorOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
+
+        currentOffsetESRAM = max(shadowCollectorOffsetESRAM, currentOffsetESRAM);
+
+        /************************************************************************/
+        // Visibility buffer pass render target
+        /************************************************************************/
+        ESRAM_BEGIN_ALLOC(pRenderer, "VB RT", currentOffsetESRAM);
+
+        RenderTargetDesc vbRTDesc = {};
+        vbRTDesc.mArraySize = 1;
+        vbRTDesc.mClearValue = optimizedColorClearWhite;
+        vbRTDesc.mDepth = 1;
+        vbRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        vbRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
+        vbRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        vbRTDesc.mHeight = height;
+        vbRTDesc.mSampleCount = SAMPLE_COUNT_1;
+        vbRTDesc.mSampleQuality = 0;
+        vbRTDesc.mWidth = width;
+        vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        vbRTDesc.pName = "VB RT";
+        addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
+
+        ESRAM_CURRENT_OFFSET(pRenderer, vbOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
+
+        currentOffsetESRAM = max(vbOffsetESRAM, currentOffsetESRAM);
+
+        /************************************************************************/
+        // Cube depth faces
+        /************************************************************************/
+        ESRAM_BEGIN_ALLOC(pRenderer, "Depth Cubemap", currentOffsetESRAM);
+
+        RenderTargetDesc faceDesc = {};
+        faceDesc.mArraySize = CUBE_FACE_SIZE * MAX_SHADOW_COUNT;
+        faceDesc.mClearValue = optimizedDepthClear;
+        faceDesc.mDepth = 1;
+        faceDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_TEXTURE_CUBE | DESCRIPTOR_TYPE_RENDER_TARGET_DEPTH_SLICES;
+        faceDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        faceDesc.mWidth = CUBE_SHADOWS_FACE_SIZE;
+        faceDesc.mHeight = CUBE_SHADOWS_FACE_SIZE;
+        faceDesc.mFormat = TinyImageFormat_D16_UNORM;
+        faceDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        faceDesc.pName = "DepthCubemap";
+        faceDesc.mSampleCount = SAMPLE_COUNT_1;
+        faceDesc.mSampleQuality = 0;
+        addRenderTarget(pRenderer, &faceDesc, &pDepthCube);
+
+        ESRAM_CURRENT_OFFSET(pRenderer, depthCubemapOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
+
+        currentOffsetESRAM = max(depthCubemapOffsetESRAM, currentOffsetESRAM);
+
+        /************************************************************************/
+        // Downsampled Depth render target
+        /************************************************************************/
         RenderTargetDesc downsampledDesc = {};
         downsampledDesc.mArraySize = 1;
         downsampledDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };

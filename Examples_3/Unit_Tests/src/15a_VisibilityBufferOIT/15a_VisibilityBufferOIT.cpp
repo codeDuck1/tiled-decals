@@ -2753,10 +2753,36 @@ public:
         ClearValue optimizedColorClearBlack = { { 0.0f, 0.0f, 0.0f, 0.0f } };
         ClearValue optimizedColorClearWhite = { { 1.0f, 1.0f, 1.0f, 1.0f } };
 
+        uint32_t currentOffsetESRAM = 0;
+
+        /************************************************************************/
+        // Shadow pass render target
+        /************************************************************************/
+        ESRAM_BEGIN_ALLOC(pRenderer, "Shadow Maps", currentOffsetESRAM);
+        RenderTargetDesc shadowRTDesc = {};
+        shadowRTDesc.mArraySize = 1;
+        shadowRTDesc.mClearValue = optimizedDepthClear;
+        shadowRTDesc.mDepth = 1;
+        shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        shadowRTDesc.mFormat = TinyImageFormat_D32_SFLOAT;
+        shadowRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        shadowRTDesc.mWidth = gShadowMapSize;
+        shadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
+        shadowRTDesc.mSampleQuality = 0;
+        shadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        shadowRTDesc.mHeight = gShadowMapSize;
+        shadowRTDesc.pName = "Shadow Map RT";
+        addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadow);
+        ESRAM_CURRENT_OFFSET(pRenderer, shadowMapOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
+
+        currentOffsetESRAM = max(shadowMapOffsetESRAM, currentOffsetESRAM);
+
         /************************************************************************/
         // Main depth buffer
         /************************************************************************/
         // Add depth buffer
+        ESRAM_BEGIN_ALLOC(pRenderer, "Depth Buffer", currentOffsetESRAM);
         RenderTargetDesc depthRT = {};
         depthRT.mArraySize = 1;
         depthRT.mClearValue.depth = 0.0f; // optimizedDepthClear;
@@ -2771,48 +2797,17 @@ public:
         depthRT.mWidth = width / gDivider;
         depthRT.pName = "Depth Buffer RT";
         depthRT.mFlags = TEXTURE_CREATION_FLAG_SAMPLE_LOCATIONS_COMPATIBLE;
+        depthRT.mFlags |= TEXTURE_CREATION_FLAG_ESRAM;
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
+        ESRAM_CURRENT_OFFSET(pRenderer, depthOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
 
-        // Add OIT dummy depth buffer
-        RenderTargetDesc oitDepthRT = {};
-        oitDepthRT.mArraySize = 1;
-        oitDepthRT.mClearValue = optimizedDepthClear;
-        oitDepthRT.mDepth = 1;
-        oitDepthRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        oitDepthRT.mFormat = TinyImageFormat_D32_SFLOAT;
-        oitDepthRT.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        oitDepthRT.mHeight = height;
-        oitDepthRT.mSampleCount = SAMPLE_COUNT_1;
-        oitDepthRT.mSampleQuality = 0;
-        oitDepthRT.mFlags = TEXTURE_CREATION_FLAG_NONE;
-        oitDepthRT.mWidth = width;
-        oitDepthRT.pName = "Depth Buffer OIT RT";
-        addRenderTarget(pRenderer, &oitDepthRT, &pDepthBufferOIT);
+        currentOffsetESRAM = max(depthOffsetESRAM, currentOffsetESRAM);
 
-        /************************************************************************/
-        // Shadow pass render target
-        /************************************************************************/
-        RenderTargetDesc shadowRTDesc = {};
-        shadowRTDesc.mArraySize = 1;
-        shadowRTDesc.mClearValue = optimizedDepthClear;
-        shadowRTDesc.mDepth = 1;
-        shadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        shadowRTDesc.mFormat = TinyImageFormat_D32_SFLOAT;
-        shadowRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        shadowRTDesc.mWidth = gShadowMapSize;
-        shadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
-        shadowRTDesc.mSampleQuality = 0;
-        // shadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
-        shadowRTDesc.mHeight = gShadowMapSize;
-        shadowRTDesc.pName = "Shadow Map RT";
-        addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadow);
-
-        const uint32_t depthAllocationOffset = ESRAM_CURRENT_OFFSET(pRenderer);
-        UNREF_PARAM(depthAllocationOffset);
         /************************************************************************/
         // Visibility buffer pass render target
         /************************************************************************/
-        ESRAM_BEGIN_ALLOC(pRenderer, "VB RT", depthAllocationOffset);
+        ESRAM_BEGIN_ALLOC(pRenderer, "VB RT", currentOffsetESRAM);
         RenderTargetDesc vbRTDesc = {};
         vbRTDesc.mArraySize = 1;
         vbRTDesc.mClearValue = optimizedColorClearWhite;
@@ -2827,28 +2822,35 @@ public:
         vbRTDesc.mWidth = width / gDivider;
         vbRTDesc.pName = "VB RT";
         addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
+        ESRAM_CURRENT_OFFSET(pRenderer, vbOffsetESRAM);
         ESRAM_END_ALLOC(pRenderer);
-        /************************************************************************/
-        // MSAA render target
-        /************************************************************************/
-        RenderTargetDesc msaaRTDesc = {};
-        msaaRTDesc.mArraySize = 1;
-        msaaRTDesc.mClearValue = optimizedColorClearBlack;
-        msaaRTDesc.mDepth = 1;
-        msaaRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        msaaRTDesc.mFormat = pSwapChain->mFormat;
-        msaaRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        msaaRTDesc.mHeight = height / gDivider;
-        msaaRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
-        msaaRTDesc.mSampleQuality = 0;
-        msaaRTDesc.mWidth = width / gDivider;
-        msaaRTDesc.pName = "MSAA RT";
-        addRenderTarget(pRenderer, &msaaRTDesc, &pRenderTargetMSAA);
+
+        currentOffsetESRAM = max(vbOffsetESRAM, currentOffsetESRAM);
+
+        ESRAM_BEGIN_ALLOC(pRenderer, "OIT Depth", currentOffsetESRAM);
+        // Add OIT dummy depth buffer
+        RenderTargetDesc oitDepthRT = {};
+        oitDepthRT.mArraySize = 1;
+        oitDepthRT.mClearValue = optimizedDepthClear;
+        oitDepthRT.mDepth = 1;
+        oitDepthRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        oitDepthRT.mFormat = TinyImageFormat_D32_SFLOAT;
+        oitDepthRT.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+        oitDepthRT.mHeight = height;
+        oitDepthRT.mSampleCount = SAMPLE_COUNT_1;
+        oitDepthRT.mSampleQuality = 0;
+        oitDepthRT.mFlags = TEXTURE_CREATION_FLAG_NONE;
+        oitDepthRT.mFlags |= TEXTURE_CREATION_FLAG_ESRAM;
+        oitDepthRT.mWidth = width;
+        oitDepthRT.pName = "Depth Buffer OIT RT";
+        addRenderTarget(pRenderer, &oitDepthRT, &pDepthBufferOIT);
+        ESRAM_CURRENT_OFFSET(pRenderer, oitOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
 
         /************************************************************************/
         // Intermediate render target
         /************************************************************************/
-        ESRAM_BEGIN_ALLOC(pRenderer, "Intermediate", depthAllocationOffset);
+        ESRAM_BEGIN_ALLOC(pRenderer, "Intermediate", currentOffsetESRAM);
         RenderTargetDesc postProcRTDesc = {};
         postProcRTDesc.mArraySize = 1;
         postProcRTDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
@@ -2863,31 +2865,32 @@ public:
         postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
         postProcRTDesc.pName = "pIntermediateRenderTarget";
         addRenderTarget(pRenderer, &postProcRTDesc, &pIntermediateRenderTarget);
+        ESRAM_CURRENT_OFFSET(pRenderer, intermediateOffsetESRAM);
         ESRAM_END_ALLOC(pRenderer);
 
         /************************************************************************/
-        // GodRay render target
+        // MSAA render target
         /************************************************************************/
-        TinyImageFormat  GRRTFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_B10G11R11_UFLOAT] & (FORMAT_CAP_READ_WRITE)
-                                          ? TinyImageFormat_B10G11R11_UFLOAT
-                                          : TinyImageFormat_R8G8B8A8_UNORM;
-        RenderTargetDesc GRRTDesc = {};
-        GRRTDesc.mArraySize = 1;
-        GRRTDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 1.0f } };
-        GRRTDesc.mDepth = 1;
-        GRRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        GRRTDesc.mHeight = height / gGodrayScale;
-        GRRTDesc.mWidth = width / gGodrayScale;
-        GRRTDesc.mFormat = GRRTFormat;
-        GRRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
-        GRRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
-        GRRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+        ESRAM_BEGIN_ALLOC(pRenderer, "MSAA RT", currentOffsetESRAM);
+        RenderTargetDesc msaaRTDesc = {};
+        msaaRTDesc.mArraySize = 1;
+        msaaRTDesc.mClearValue = optimizedColorClearBlack;
+        msaaRTDesc.mDepth = 1;
+        msaaRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        msaaRTDesc.mFormat = pSwapChain->mFormat;
+        msaaRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        msaaRTDesc.mHeight = height / gDivider;
+        msaaRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
+        msaaRTDesc.mSampleQuality = 0;
+        msaaRTDesc.mWidth = width / gDivider;
+        msaaRTDesc.pName = "MSAA RT";
+        msaaRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        addRenderTarget(pRenderer, &msaaRTDesc, &pRenderTargetMSAA);
+        ESRAM_CURRENT_OFFSET(pRenderer, msaaOffsetESRAM);
+        ESRAM_END_ALLOC(pRenderer);
 
-        GRRTDesc.pName = "GodRay RT A";
-        addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetGodRay[0]);
-        GRRTDesc.pName = "GodRay RT B";
-        GRRTDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
-        addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetGodRay[1]);
+        currentOffsetESRAM = max(msaaOffsetESRAM, max(intermediateOffsetESRAM, max(oitOffsetESRAM, currentOffsetESRAM)));
+
         /************************************************************************/
         // VRS History render targets
         /************************************************************************/
@@ -2930,6 +2933,30 @@ public:
         resolveVRSRTDesc.pName = "VRS Debug RT";
         resolveVRSRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
         addRenderTarget(pRenderer, &resolveVRSRTDesc, &pDebugVRSRenderTarget);
+
+        /************************************************************************/
+        // GodRay render target
+        /************************************************************************/
+        TinyImageFormat  GRRTFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_B10G11R11_UFLOAT] & (FORMAT_CAP_READ_WRITE)
+                                          ? TinyImageFormat_B10G11R11_UFLOAT
+                                          : TinyImageFormat_R8G8B8A8_UNORM;
+        RenderTargetDesc GRRTDesc = {};
+        GRRTDesc.mArraySize = 1;
+        GRRTDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 1.0f } };
+        GRRTDesc.mDepth = 1;
+        GRRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        GRRTDesc.mHeight = height / gGodrayScale;
+        GRRTDesc.mWidth = width / gGodrayScale;
+        GRRTDesc.mFormat = GRRTFormat;
+        GRRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
+        GRRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
+        GRRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+        GRRTDesc.pName = "GodRay RT A";
+        addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetGodRay[0]);
+        GRRTDesc.pName = "GodRay RT B";
+        GRRTDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+        addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetGodRay[1]);
+
         /************************************************************************/
         /************************************************************************/
     }

@@ -2009,8 +2009,7 @@ public:
         depthRT.pName = "Depth Buffer RT";
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
 
-        const uint32_t depthAllocationOffset = ESRAM_CURRENT_OFFSET(pRenderer);
-        UNREF_PARAM(depthAllocationOffset);
+        ESRAM_CURRENT_OFFSET(pRenderer, depthAllocationOffset);
 
         ESRAM_END_ALLOC(pRenderer);
         /************************************************************************/
@@ -2049,8 +2048,7 @@ public:
         vbRTDesc.pName = "VB RT";
         addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
 
-        const uint32_t vbPassRTAllocationOffset = ESRAM_CURRENT_OFFSET(pRenderer);
-        UNREF_PARAM(vbPassRTAllocationOffset);
+        ESRAM_CURRENT_OFFSET(pRenderer, vbPassRTAllocationOffset);
 
         ESRAM_END_ALLOC(pRenderer);
         /************************************************************************/
