@@ -2246,6 +2246,13 @@ static void QueryGpuDesc(GpuDesc* pGpuDesc)
         pGpuDesc->mDrawBoundarySamplingSupported =
             pGpuDesc->pCounterSetTimestamp && [gpu supportsCounterSampling:MTLCounterSamplingPointAtDrawBoundary];
     }
+
+#ifdef TARGET_IOS
+    pGpuDesc->mUnifiedMemorySupport = [gpu hasUnifiedMemory] ? UMA_SUPPORT_READ_WRITE : UMA_SUPPORT_NONE;
+#else
+    // (m1,m2 are known to have problems with shared UAV resources )
+    pGpuDesc->mUnifiedMemorySupport = [gpu hasUnifiedMemory] ? UMA_SUPPORT_READ : UMA_SUPPORT_NONE;
+#endif
 }
 
 static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
@@ -2825,8 +2832,20 @@ void addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, Resourc
         return;
     }
 
+    const bool isUma =
+        pRenderer->pGpu->mUnifiedMemorySupport != UMA_SUPPORT_NONE &&
+        (pRenderer->pGpu->mUnifiedMemorySupport == UMA_SUPPORT_READ_WRITE || (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_MASK) == 0);
+
+    // Same reasoning as addBuffer. Forced to always create MTLStorageMode_Shared heap here.
     VmaAllocationCreateInfo vma_mem_reqs = {};
-    vma_mem_reqs.usage = (VmaMemoryUsage)pDesc->mMemoryUsage;
+    if (isUma && pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY)
+    {
+        vma_mem_reqs.usage = (VmaMemoryUsage)RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+    }
+    else
+    {
+        vma_mem_reqs.usage = (VmaMemoryUsage)pDesc->mMemoryUsage;
+    }
     vma_mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
 
     VkMemoryRequirements vkMemReq = {};
@@ -2921,8 +2940,23 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
     Buffer* pBuffer = (Buffer*)tf_calloc_memalign(1, alignof(Buffer), sizeof(Buffer));
     ASSERT(pBuffer);
 
-    uint64_t           allocationSize = pDesc->mSize;
-    const MemoryType   memoryType = util_to_memory_type(pDesc->mMemoryUsage);
+    uint64_t   allocationSize = pDesc->mSize;
+    MemoryType memoryType;
+
+    const bool isUma =
+        pRenderer->pGpu->mUnifiedMemorySupport != UMA_SUPPORT_NONE &&
+        (pRenderer->pGpu->mUnifiedMemorySupport == UMA_SUPPORT_READ_WRITE || (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_MASK) == 0);
+
+    // Resource Loader assumes devices support uma will always update a buffer from the cpu side directly.
+    // Naively allocate MTLStorageMode_Shared since there is no way of knowing whether a buffer will be updated or not here.
+    if (isUma && pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY)
+    {
+        memoryType = MEMORY_TYPE_CPU_TO_GPU;
+    }
+    else
+    {
+        memoryType = util_to_memory_type(pDesc->mMemoryUsage);
+    }
     MTLResourceOptions resourceOptions = gMemoryOptions[memoryType];
     // Align the buffer size to multiples of the dynamic uniform buffer minimum size
     if (pDesc->mDescriptors & DESCRIPTOR_TYPE_UNIFORM_BUFFER)

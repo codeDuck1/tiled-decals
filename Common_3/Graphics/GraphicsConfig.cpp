@@ -237,7 +237,7 @@ const GPUProperty availableGpuProperties[] = {
     GPU_CONFIG_PROPERTY("primitiveidpssupported", mPrimitiveIdPsSupported),
     GPU_CONFIG_PROPERTY("rasterorderviewsupport", mROVsSupported),
     GPU_CONFIG_PROPERTY("raytracingsupported", mRaytracingSupported),
-    GPU_CONFIG_PROPERTY("unifiedmemorysupported", mUnifiedMemorySupported),
+    GPU_CONFIG_PROPERTY("unifiedmemorysupport", mUnifiedMemorySupport),
     GPU_CONFIG_PROPERTY("rayquerysupported", mRayQuerySupported),
     GPU_CONFIG_PROPERTY("raypipelinesupported", mRayPipelineSupported),
     GPU_CONFIG_PROPERTY("softwarevrssupported", mSoftwareVRSSupported),
@@ -288,7 +288,7 @@ void setDefaultGPUProperties(GpuDesc* pGpuDesc)
     pGpuDesc->mPipelineStatsQueries = 0;
     pGpuDesc->mAllowBufferTextureInSameHeap = 0;
     pGpuDesc->mRaytracingSupported = 0;
-    pGpuDesc->mUnifiedMemorySupported = 0;
+    pGpuDesc->mUnifiedMemorySupport = UMA_SUPPORT_NONE;
     pGpuDesc->mRayPipelineSupported = 0;
     pGpuDesc->mRayQuerySupported = 0;
     pGpuDesc->mSoftwareVRSSupported = 0;

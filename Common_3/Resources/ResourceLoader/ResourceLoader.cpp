@@ -414,9 +414,9 @@ static void materialLoadBinaryShader(Renderer* pRenderer, const MaterialDesc* pM
 // so we dont need a command buffer to upload linear data
 // A simple memcpy suffices since the GPU memory is marked as CPU write combine
 // Will be filled from Graphics Config
-static bool gUma = false;
+static UMASupportFlags gUma = UMA_SUPPORT_NONE;
 
-bool isUma() { return gUma; }
+UMASupportFlags getUmaFlags() { return gUma; }
 
 #if defined(DIRECT3D12)
 #define STRICT_QUEUE_TYPE_BARRIERS
@@ -1515,7 +1515,8 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine,
         loadDesc.mElementCount = (uint32_t)(loadDesc.mSize / (structuredBuffers ? *indexStride : sizeof(uint32_t)));
         loadDesc.mStructStride = *indexStride;
         loadDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-        loadDesc.mStartState = gUma ? gIndexBufferState : RESOURCE_STATE_COPY_DEST;
+        // Note: buffers are rw, so check only for rw support here
+        loadDesc.mStartState = gUma == UMA_SUPPORT_READ_WRITE ? gIndexBufferState : RESOURCE_STATE_COPY_DEST;
         addBuffer(pRenderer, &loadDesc, &geom->pIndexBuffer);
         indexUpdateDesc->pBuffer = geom->pIndexBuffer;
         indexUpdateDesc->mDstOffset = 0;
@@ -1525,7 +1526,7 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine,
 
     // We need to check for pCpuMappedAddress because when we allocate a custom ResourceHeap with GPU_ONLY memory we don't get any CPU
     // mapped address and we need staging memory
-    if (gUma && indexUpdateDesc->pBuffer->pCpuMappedAddress)
+    if (gUma == UMA_SUPPORT_READ_WRITE && indexUpdateDesc->pBuffer->pCpuMappedAddress)
     {
         indexUpdateDesc->mInternal.mMappedRange = { (uint8_t*)indexUpdateDesc->pBuffer->pCpuMappedAddress + indexUpdateDesc->mDstOffset };
     }
@@ -1565,7 +1566,8 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine,
                 (uint32_t)(vertexBufferDesc.mSize / (structuredBuffers ? geom->mVertexStrides[i] : sizeof(uint32_t)));
             vertexBufferDesc.mStructStride = geom->mVertexStrides[i];
             vertexBufferDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-            vertexBufferDesc.mStartState = gUma ? gVertexBufferState : RESOURCE_STATE_COPY_DEST;
+            // Note: buffers are rw, so check only for rw support here
+            vertexBufferDesc.mStartState = gUma == UMA_SUPPORT_READ_WRITE ? gVertexBufferState : RESOURCE_STATE_COPY_DEST;
             vertexBufferDesc.pName = "VertexBuffer";
             addBuffer(pRenderer, &vertexBufferDesc, &geom->pVertexBuffers[bufferCounter]);
 
@@ -1577,7 +1579,7 @@ static void fillGeometryUpdateDesc(Renderer* pRenderer, CopyEngine* pCopyEngine,
 
         // We need to check for pCpuMappedAddress because when we allocate a custom ResourceHeap with GPU_ONLY memory we don't get any CPU
         // mapped address and we need staging memory
-        if (gUma && vertexUpdateDesc[i].pBuffer->pCpuMappedAddress)
+        if (gUma == UMA_SUPPORT_READ_WRITE && vertexUpdateDesc[i].pBuffer->pCpuMappedAddress)
         {
             vertexUpdateDesc[i].mInternal.mMappedRange = { (uint8_t*)vertexUpdateDesc[i].pBuffer->pCpuMappedAddress +
                                                            vertexUpdateDesc[i].mDstOffset };
@@ -1865,9 +1867,12 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
     BufferBarrier        barriers[MAX_VERTEX_BINDINGS + 1] = {};
     uint32_t             barrierCount = 0;
 
-    if (!gUma || (indexUpdateDesc.pMappedData && !indexUpdateDesc.pBuffer->pCpuMappedAddress))
+    const bool indexUma = gUma != UMA_SUPPORT_NONE &&
+                          (gUma == UMA_SUPPORT_READ_WRITE || (indexUpdateDesc.pBuffer->mDescriptors & DESCRIPTOR_TYPE_RW_MASK) == 0);
+
+    if (!indexUma || (indexUpdateDesc.pMappedData && !indexUpdateDesc.pBuffer->pCpuMappedAddress))
     {
-        indexUpdateDesc.mCurrentState = gUma ? indexUpdateDesc.mCurrentState : RESOURCE_STATE_COPY_DEST;
+        indexUpdateDesc.mCurrentState = indexUma ? indexUpdateDesc.mCurrentState : RESOURCE_STATE_COPY_DEST;
         indexUpdateDesc.mInternal.mMappedRange = allocateStagingMemory(pCopyEngine, indexUpdateDesc.mSize, 1, pDesc->mNodeIndex);
         ASSERT(indexUpdateDesc.pMappedData);
         memcpy(indexUpdateDesc.mInternal.mMappedRange.pData, indexUpdateDesc.pMappedData, indexUpdateDesc.mSize);
@@ -1882,13 +1887,19 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
 
     barriers[barrierCount++] = { indexUpdateDesc.pBuffer, RESOURCE_STATE_COPY_DEST, gIndexBufferState };
 
+    bool allVertexUma = true;
+
     for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
     {
         if (vertexUpdateDesc[i].pBuffer)
         {
-            if (!gUma || (vertexUpdateDesc[i].pMappedData && !vertexUpdateDesc[i].pBuffer->pCpuMappedAddress))
+            const bool vertexUma = gUma != UMA_SUPPORT_NONE && (gUma == UMA_SUPPORT_READ_WRITE ||
+                                                                (vertexUpdateDesc[i].pBuffer->mDescriptors & DESCRIPTOR_TYPE_RW_MASK) == 0);
+            allVertexUma = allVertexUma && vertexUma;
+
+            if (!vertexUma || (vertexUpdateDesc[i].pMappedData && !vertexUpdateDesc[i].pBuffer->pCpuMappedAddress))
             {
-                vertexUpdateDesc[i].mCurrentState = gUma ? vertexUpdateDesc[i].mCurrentState : RESOURCE_STATE_COPY_DEST;
+                vertexUpdateDesc[i].mCurrentState = vertexUma ? vertexUpdateDesc[i].mCurrentState : RESOURCE_STATE_COPY_DEST;
                 vertexUpdateDesc[i].mInternal.mMappedRange =
                     allocateStagingMemory(pCopyEngine, vertexUpdateDesc[i].mSize, 1, pDesc->mNodeIndex);
                 ASSERT(vertexUpdateDesc[i].pMappedData);
@@ -1905,7 +1916,7 @@ static UploadFunctionResult loadGeometry(Renderer* pRenderer, CopyEngine* pCopyE
         }
     }
 
-    if (!gUma && IssueBufferCopyBarriers())
+    if (!(indexUma && allVertexUma) && IssueBufferCopyBarriers())
     {
         Cmd* cmd = acquirePostCopyBarrierCmd(pCopyEngine);
         cmdResourceBarrier(cmd, barrierCount, barriers, 0, NULL, 0, NULL);
@@ -2176,7 +2187,7 @@ static void initResourceLoader(Renderer** ppRenderers, uint32_t rendererCount, R
         ASSERT(rendererCount == 1 || ppRenderers[i]->mGpuMode == GPU_MODE_UNLINKED);
         // Replicate single renderer in linked mode, for uniform handling of linked and unlinked multi gpu.
         pLoader->ppRenderers[i] = (rendererCount > 1) ? ppRenderers[i] : ppRenderers[0];
-        gUma = ppRenderers[i]->pGpu->mUnifiedMemorySupported;
+        gUma = (UMASupportFlags)ppRenderers[i]->pGpu->mUnifiedMemorySupport;
     }
 
     pLoader->mRun = true; //-V601
@@ -3141,7 +3152,9 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 
     Renderer*  pRenderer = pResourceLoader->ppRenderers[pBufferDesc->mDesc.mNodeIndex];
     const bool update = pBufferDesc->pData || pBufferDesc->mForceReset;
-    const bool gpuUpdate = pBufferDesc->mDesc.mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY && update && !gUma;
+    const bool isUma =
+        gUma != UMA_SUPPORT_NONE && (gUma == UMA_SUPPORT_READ_WRITE || (pBufferDesc->mDesc.mDescriptors & DESCRIPTOR_TYPE_RW_MASK) == 0);
+    const bool gpuUpdate = pBufferDesc->mDesc.mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY && update && !isUma;
 
     if (gpuUpdate)
     {
@@ -3389,13 +3402,15 @@ void addGeometryBuffer(GeometryBufferLoadDesc* pDesc)
     Buffer* pIndexBuffer = NULL;
     Buffer* pVertexBuffer = NULL;
 
+    const bool isUma = gUma != UMA_SUPPORT_NONE && (gUma == UMA_SUPPORT_READ_WRITE || (flags & DESCRIPTOR_TYPE_RW_MASK) == 0); //-V560
+
     loadDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
     loadDesc.mDesc.mSize = pDesc->mIndicesSize;
     loadDesc.ppBuffer = &pIndexBuffer;
     loadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER | flags;
     loadDesc.mDesc.mStructStride = sizeof(uint32_t);
     loadDesc.mDesc.mElementCount = (uint32_t)(loadDesc.mDesc.mSize / loadDesc.mDesc.mStructStride);
-    loadDesc.mDesc.mStartState = gUma ? gIndexBufferState : pDesc->mStartState;
+    loadDesc.mDesc.mStartState = isUma ? gIndexBufferState : pDesc->mStartState;
     loadDesc.mDesc.pName = pDesc->pNameIndexBuffer ? pDesc->pNameIndexBuffer : "GeometryBuffer Indices (unnamed)";
     loadDesc.mDesc.pPlacement = pDesc->pIndicesPlacement;
     addResource(&loadDesc, nullptr);
@@ -3413,7 +3428,7 @@ void addGeometryBuffer(GeometryBufferLoadDesc* pDesc)
         loadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER | flags;
         loadDesc.mDesc.mStructStride = sizeof(uint32_t);
         loadDesc.mDesc.mElementCount = (uint32_t)(loadDesc.mDesc.mSize / loadDesc.mDesc.mStructStride);
-        loadDesc.mDesc.mStartState = gUma ? gVertexBufferState : pDesc->mStartState;
+        loadDesc.mDesc.mStartState = isUma ? gVertexBufferState : pDesc->mStartState;
         loadDesc.mDesc.pName = pDesc->pNamesVertexBuffers[i] ? pDesc->pNamesVertexBuffers[i] : "GeometryBuffer Vertices (unnamed)";
         loadDesc.mDesc.pPlacement = pDesc->pVerticesPlacements[i];
         addResource(&loadDesc, nullptr);
@@ -3615,8 +3630,11 @@ void beginUpdateResource(BufferUpdateDesc* pBufferUpdate)
     uint64_t size = pBufferUpdate->mSize > 0 ? pBufferUpdate->mSize : (pBufferUpdate->pBuffer->mSize - pBufferUpdate->mDstOffset);
     ASSERT(pBufferUpdate->mDstOffset + size <= pBuffer->mSize);
 
+    const bool isUma =
+        gUma != UMA_SUPPORT_NONE && (gUma == UMA_SUPPORT_READ_WRITE || (pBuffer->mDescriptors & DESCRIPTOR_TYPE_RW_MASK) == 0);
+
     ResourceMemoryUsage memoryUsage = (ResourceMemoryUsage)pBufferUpdate->pBuffer->mMemoryUsage;
-    if (gUma || memoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY)
+    if (isUma || memoryUsage != RESOURCE_MEMORY_USAGE_GPU_ONLY)
     {
         ASSERTMSG(!pBufferUpdate->pSrcBuffer, "No point in staging buffer when we are directly writing into dst buffer. "
                                               "If this is not a GPU_ONLY buffer you can use use isUma() to handle this case, no need to "
@@ -3662,14 +3680,20 @@ void beginUpdateResource(BufferUpdateDesc* pBufferUpdate)
 
 void endUpdateResource(BufferUpdateDesc* pBufferUpdate)
 {
+    Buffer* pBuffer = pBufferUpdate->pBuffer;
+    ASSERT(pBuffer);
+
     const uint32_t nodeIndex = pBufferUpdate->pBuffer->mNodeIndex;
     if (pBufferUpdate->mInternal.mMappedRange.mFlags & MAPPED_RANGE_FLAG_UNMAP_BUFFER)
     {
         unmapBuffer(pResourceLoader->ppRenderers[nodeIndex], pBufferUpdate->pBuffer);
     }
 
+    const bool isUma =
+        gUma != UMA_SUPPORT_NONE && (gUma == UMA_SUPPORT_READ_WRITE || (pBuffer->mDescriptors & DESCRIPTOR_TYPE_RW_MASK) == 0);
+
     ResourceMemoryUsage memoryUsage = (ResourceMemoryUsage)pBufferUpdate->pBuffer->mMemoryUsage;
-    if (!gUma && memoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY)
+    if (!isUma && memoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY)
     {
         MutexLock   lock(pResourceLoader->mUploadEngineMutex);
         CopyEngine* pCopyEngine = &pResourceLoader->pUploadEngines[nodeIndex];

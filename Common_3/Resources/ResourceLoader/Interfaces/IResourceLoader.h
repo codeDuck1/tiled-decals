@@ -627,4 +627,4 @@ FORGE_RENDERER_API void exitRootSignature(Renderer* pRenderer);
 
 /// Determines whether we are using Uniform Memory Architecture or not.
 /// Do not assume this variable will be the same, if code was compiled with multiple APIs result of this function might change per API.
-FORGE_RENDERER_API bool isUma();
+FORGE_RENDERER_API UMASupportFlags getUmaFlags();
