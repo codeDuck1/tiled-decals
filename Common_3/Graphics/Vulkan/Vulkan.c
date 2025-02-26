@@ -6328,6 +6328,7 @@ static void GetOrAddPipelineLayout(Renderer* pRenderer, const DescriptorSetLayou
         {
             setLayouts[layoutIndex] = pRenderer->mVk.pEmptyDescriptorSetLayout;
             emptyLayouts |= (1 << layoutIndex);
+            pipelineLayoutHash = tf_mem_hash_uint8_t((const uint8_t*)&layoutIndex, sizeof(uint32_t), pipelineLayoutHash);
             continue;
         }
 
