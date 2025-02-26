@@ -227,6 +227,7 @@ bool initFileSystem(FileSystemInitDesc* pDesc)
         strcpy(gResourceDirectories[i].mPath, path);
     }
 
+    mkdir(gResourceDirectories[RD_PIPELINE_CACHE].mPath, ACCESSPERMS);
 #if defined(AUTOMATED_TESTING) && defined(ENABLE_SCREENSHOT)
     mkdir(gResourceDirectories[RD_SCREENSHOTS].mPath, ACCESSPERMS);
 #endif
