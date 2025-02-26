@@ -37,6 +37,57 @@
 #include "../../Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"
 #include "../ThirdParty/OpenSource/D3D12MemoryAllocator/Direct3D12MemoryAllocator.h"
 
+#if defined(FORGE_PROFILE)
+#define PROFILE_BUILD // This turns on USE_PIX so that we can set markers even in release build
+#endif
+#if defined(XBOX)
+#include <pix3.h>
+#else
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/winpixeventruntime/Include/WinPixEventRuntime/pix3.h"
+#endif
+#if defined(FORGE_PROFILE)
+#undef PROFILE_BUILD
+#endif
+
+extern "C" void PIX_BeginEvent(ID3D12GraphicsCommandList1* context, float r, float g, float b, const char* pName)
+{
+    // note: USE_PIX isn't the ideal test because we might be doing a debug build where pix
+    // is not installed, or a variety of other reasons. It should be a separate #ifdef flag?
+#ifdef USE_PIX
+    // color is in B8G8R8X8 format where X is padding
+    PIXBeginEvent(context, PIX_COLOR((BYTE)(r * 255), (BYTE)(g * 255), (BYTE)(b * 255)), pName);
+#else
+    UNREF_PARAM(context);
+    UNREF_PARAM(r);
+    UNREF_PARAM(g);
+    UNREF_PARAM(b);
+    UNREF_PARAM(pName);
+#endif
+}
+
+extern "C" void PIX_EndEvent(ID3D12GraphicsCommandList1* context)
+{
+#ifdef USE_PIX
+    PIXEndEvent(context);
+#else
+    UNREF_PARAM(context);
+#endif
+}
+
+extern "C" void PIX_SetMarker(ID3D12GraphicsCommandList1* context, float r, float g, float b, const char* pName)
+{
+#ifdef USE_PIX
+    // color is in B8G8R8X8 format where X is padding
+    PIXSetMarker(context, PIX_COLOR((BYTE)(r * 255), (BYTE)(g * 255), (BYTE)(b * 255)), pName);
+#else
+    UNREF_PARAM(context);
+    UNREF_PARAM(r);
+    UNREF_PARAM(g);
+    UNREF_PARAM(b);
+    UNREF_PARAM(pName);
+#endif
+}
+
 extern "C" HRESULT IDxcBlobEncoding_QueryInterface(struct IDxcBlobEncoding* pEncoding, struct IDxcBlobUtf8** pOut)
 {
     return pEncoding->QueryInterface(pOut);
