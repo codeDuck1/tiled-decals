@@ -6497,43 +6497,36 @@ void calculateMemoryUse(Renderer* pRenderer, uint64_t* usedBytes, uint64_t* tota
 /************************************************************************/
 void cmdBeginDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
+    PIX_BeginEvent(pCmd->mDx.pCmdList, r, g, b, pName);
+#else
     UNREF_PARAM(pCmd);
     UNREF_PARAM(r);
     UNREF_PARAM(g);
     UNREF_PARAM(b);
     UNREF_PARAM(pName);
-#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
-    // note: USE_PIX isn't the ideal test because we might be doing a debug build where pix
-    // is not installed, or a variety of other reasons. It should be a separate #ifdef flag?
-#if defined(USE_PIX)
-    // color is in B8G8R8X8 format where X is padding
-    PIXBeginEvent(pCmd->mDx.pCmdList, PIX_COLOR((BYTE)(r * 255), (BYTE)(g * 255), (BYTE)(b * 255)), pName);
-#endif
 #endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 }
 
 void cmdEndDebugMarker(Cmd* pCmd)
 {
-    UNREF_PARAM(pCmd);
 #if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
-#if defined(USE_PIX)
-    PIXEndEvent(pCmd->mDx.pCmdList);
-#endif
+    PIX_EndEvent(pCmd->mDx.pCmdList);
+#else
+    UNREF_PARAM(pCmd);
 #endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 }
 
 void cmdAddDebugMarker(Cmd* pCmd, float r, float g, float b, const char* pName)
 {
+#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
+    PIX_SetMarker(pCmd->mDx.pCmdList, r, g, b, pName);
+#else
     UNREF_PARAM(pCmd);
     UNREF_PARAM(r);
     UNREF_PARAM(g);
     UNREF_PARAM(b);
     UNREF_PARAM(pName);
-#if defined(ENABLE_GRAPHICS_DEBUG_ANNOTATION)
-#if defined(USE_PIX)
-    // color is in B8G8R8X8 format where X is padding
-    PIXSetMarker(pCmd->mDx.pCmdList, PIX_COLOR((BYTE)(r * 255), (BYTE)(g * 255), (BYTE)(b * 255)), pName);
-#endif
 #endif // ENABLE_GRAPHICS_DEBUG_ANNOTATION
 }
 

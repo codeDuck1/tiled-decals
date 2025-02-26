@@ -64,6 +64,10 @@ typedef IDXGIAdapter4 D3D12MA_IDXGIAdapter;
                                           ID3D12Resource** ppResource);
     extern void    D3D12MA_ReleaseAllocation(struct D3D12MAAllocation_* pAlloc);
 
+    extern void PIX_BeginEvent(ID3D12GraphicsCommandList1* context, float r, float g, float b, const char* pName);
+    extern void PIX_EndEvent(ID3D12GraphicsCommandList1* context);
+    extern void PIX_SetMarker(ID3D12GraphicsCommandList1* context, float r, float g, float b, const char* pName);
+
 #ifdef __cplusplus
 }
 #endif
