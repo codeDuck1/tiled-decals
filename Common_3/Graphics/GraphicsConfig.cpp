@@ -58,6 +58,7 @@ enum GPUTarget
     GPU_TARGET_IOS,
     GPU_TARGET_SWITCH,
     GPU_TARGET_MOBILE_END = GPU_TARGET_SWITCH,
+    GPU_TARGET_QUEST,
     GPU_TARGET_STEAM_DECK,
 };
 
@@ -606,6 +607,10 @@ static GPUTarget stringToTarget(const char* presetLevel)
     if (!stricmp(presetLevel, "switch"))
     {
         return GPU_TARGET_SWITCH;
+    }
+    if (!stricmp(presetLevel, "quest"))
+    {
+        return GPU_TARGET_QUEST;
     }
     if (!stricmp(presetLevel, "steam_deck"))
     {
