@@ -4080,8 +4080,9 @@ public:
         // Generate the shading rate image
         RenderTargetBarrier barriers[] = {
             { pHistoryRenderTarget[frameIdx], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+            { pRenderTargetVBPass, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
         };
-        cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
+        cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, barriers);
 
         cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, "VRS Filling Pass");
         BindRenderTargetsDesc bindRenderTargets = {};
@@ -4105,8 +4106,9 @@ public:
         cmdBindRenderTargets(cmd, NULL);
 
         barriers[0] = { pHistoryRenderTarget[frameIdx], RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
+        barriers[1] = { pRenderTargetVBPass, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
 
-        cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
+        cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, barriers);
     }
 
     // Render the scene to perform the Visibility Buffer pass. In this pass the (filtered) scene geometry is rendered
