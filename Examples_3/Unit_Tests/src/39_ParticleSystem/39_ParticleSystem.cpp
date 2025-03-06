@@ -92,7 +92,6 @@
 #define FOREACH_SETTING(X)       \
     X(BindlessSupported, 1)      \
     X(AddGeometryPassThrough, 0) \
-    X(OITSupported, 1)           \
     X(UseRelaxedThreadGroups, 0)
 
 #define GENERATE_ENUM(x, y)   x,
@@ -130,6 +129,8 @@ bool gUseLocalGroupRelaxed = false;
 
 uint32_t gLightClusterWidth = LIGHT_CLUSTER_WIDTH;
 uint32_t gLightClusterHeight = LIGHT_CLUSTER_HEIGHT;
+
+uint32_t gMaxParticlesCount = MAX_PARTICLES_COUNT_HIGH;
 
 /*****************************************************/
 /****************Particle System data*****************/
@@ -435,13 +436,6 @@ public:
             return false;
         }
 
-        if (!gGpuSettings.mOITSupported)
-        {
-            ShowUnsupportedMessage(
-                "Order Independent Transparency does not work on this device. Adreno doesn't support big enough storage buffers.");
-            return false;
-        }
-
         if (gGpuSettings.mUseRelaxedThreadGroups)
         {
             LOGF(LogLevel::eWARNING,
@@ -459,6 +453,11 @@ public:
                 ShowUnsupportedMessage("Allowed limit of total compute threads is lower than supported by this application.");
                 return false;
             }
+        }
+
+        if (pRenderer->pGpu->mGpuVendorPreset.mPresetLevel <= GPU_PRESET_LOW)
+        {
+            gMaxParticlesCount = MAX_PARTICLES_COUNT_LOW;
         }
 
         QueueDesc queueDesc = {};
@@ -650,11 +649,11 @@ public:
 
         // Buffer containing data for all particles
         bufferLoadDesc = {};
-        bufferLoadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+        bufferLoadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW;
         bufferLoadDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
         bufferLoadDesc.mDesc.mFirstElement = 0;
-        bufferLoadDesc.mDesc.mStructStride = sizeof(ParticleData);
-        bufferLoadDesc.mDesc.mElementCount = MAX_PARTICLES_COUNT;
+        bufferLoadDesc.mDesc.mStructStride = sizeof(uint32_t);
+        bufferLoadDesc.mDesc.mElementCount = gMaxParticlesCount * PARTICLE_DATA_STRIDE;
         bufferLoadDesc.mDesc.mSize = bufferLoadDesc.mDesc.mStructStride * (uint64_t)bufferLoadDesc.mDesc.mElementCount;
         bufferLoadDesc.pData = NULL;
         bufferLoadDesc.mForceReset = false;
@@ -662,12 +661,12 @@ public:
         bufferLoadDesc.ppBuffer = &pParticlesBuffer;
         bufferLoadDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
         addResource(&bufferLoadDesc, NULL);
-
         // Buffer containing the bitfields of the particles
         BufferLoadDesc bitfieldDesc = bufferLoadDesc;
         bitfieldDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
         bitfieldDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
         bitfieldDesc.mDesc.mStructStride = sizeof(uint32_t);
+        bitfieldDesc.mDesc.mElementCount = gMaxParticlesCount;
         bitfieldDesc.mDesc.mSize = sizeof(uint32_t) * (uint64_t)bitfieldDesc.mDesc.mElementCount;
         bitfieldDesc.mDesc.pName = "ParticlesBitfields";
         bitfieldDesc.ppBuffer = &pParticleBitfields;
@@ -677,9 +676,9 @@ public:
         BufferLoadDesc particleSetsDesc = bufferLoadDesc;
 
         pDefaultParticleSets = (ParticleSet*)tf_malloc(sizeof(ParticleSet) * MAX_PARTICLE_SET_COUNT);
-        pDefaultBitfields = (uint32_t*)tf_malloc(sizeof(uint32_t) * MAX_PARTICLES_COUNT);
+        pDefaultBitfields = (uint32_t*)tf_malloc(sizeof(uint32_t) * gMaxParticlesCount);
         memset((void*)pDefaultParticleSets, 0, sizeof(ParticleSet) * MAX_PARTICLE_SET_COUNT);
-        memset(pDefaultBitfields, 0, sizeof(uint32_t) * MAX_PARTICLES_COUNT);
+        memset(pDefaultBitfields, 0, sizeof(uint32_t) * gMaxParticlesCount);
 #if !defined(ENABLE_REMOTE_STREAMING)
         initDefaultParticleSets(pDefaultParticleSets, pDefaultBitfields);
 #endif
@@ -868,7 +867,7 @@ public:
         pParticleSets[particleSetIdx].StartVelocity = uint2(pack2Floats(0.0f, 0.0f), pack2Floats(0.0f, 0.0f));
         pParticleSets[particleSetIdx++].Acceleration = uint2(pack2Floats(0.0f, -9.8f), pack2Floats(0.0f, 5.0f));
 
-        memset((void*)pBitfields, 0, sizeof(uint32_t) * MAX_PARTICLES_COUNT);
+        memset((void*)pBitfields, 0, sizeof(uint32_t) * gMaxParticlesCount);
 
         for (uint32_t i = 0; i < DEFAULT_PARTICLE_SETS_COUNT; i++)
         {
@@ -1887,10 +1886,10 @@ public:
     {
         // Particle ranges
         DescriptorDataRange bitfieldLightRange = { 0, sizeof(uint) * MAX_LIGHT_COUNT, sizeof(uint) };
-        DescriptorDataRange particleLightRange = { 0, sizeof(ParticleData) * MAX_LIGHT_COUNT, sizeof(ParticleData) };
+        DescriptorDataRange particleLightRange = { 0, sizeof(uint) * PARTICLE_DATA_STRIDE * MAX_LIGHT_COUNT, sizeof(uint) };
 
         // DescriptorDataRange bitfieldShadowRange = { 0, sizeof(uint) * MAX_SHADOW_COUNT, sizeof(uint) };
-        DescriptorDataRange particleShadowRange = { 0, sizeof(ParticleData) * MAX_SHADOW_COUNT, sizeof(ParticleData) };
+        DescriptorDataRange particleShadowRange = { 0, sizeof(uint) * PARTICLE_DATA_STRIDE * MAX_SHADOW_COUNT, sizeof(uint) };
 
         // Persistent descriptor set
         {
@@ -2372,9 +2371,11 @@ public:
 
             shaderDesc = {};
 #if defined(AUTOMATED_TESTING)
-            shaderDesc.mComp = { "particle_simulate_hq.comp" };
+            const char* particle_simulate[] = { "particle_simulate_hq.comp", "particle_simulate_low_preset_hq.comp" };
+            shaderDesc.mComp = { particle_simulate[(pRenderer->pGpu->mGpuVendorPreset.mPresetLevel <= GPU_PRESET_LOW)] };
 #else
-            shaderDesc.mComp = { "particle_simulate.comp" };
+            const char* particle_simulate[] = { "particle_simulate.comp", "particle_simulate_low_preset.comp" };
+            shaderDesc.mComp = { particle_simulate[(pRenderer->pGpu->mGpuVendorPreset.mPresetLevel <= GPU_PRESET_LOW)] };
 #endif
 
             addShader(pRenderer, &shaderDesc, &pParticleSimulateShader);
