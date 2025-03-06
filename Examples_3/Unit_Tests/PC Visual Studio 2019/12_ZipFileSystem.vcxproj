@@ -28,6 +28,9 @@
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\ZipTexture.frag.fsl" />
     <FSLShader Include="..\src\12_ZipFileSystem\Shaders\FSL\ZipTexture.vert.fsl" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\12_ZipFileSystem\GPUCfg\gpu.cfg" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{66C74525-1E43-483E-8DAE-A7C5836FDBDF}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

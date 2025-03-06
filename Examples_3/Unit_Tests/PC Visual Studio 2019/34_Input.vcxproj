@@ -27,6 +27,9 @@
     <FSLShader Include="..\src\34_Input\Shaders\FSL\Basic.vert.fsl" />
     <FSLShader Include="..\src\34_Input\Shaders\FSL\Shaders.list" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\src\34_Input\GPUCfg\gpu.cfg" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{356397B9-E848-4BAF-873C-7B9DB3FA36A9}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>

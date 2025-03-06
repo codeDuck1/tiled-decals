@@ -10,6 +10,9 @@
     <Filter Include="FSLShaders">
       <UniqueIdentifier>{eb68c7aa-611f-4e12-9abd-89b7feae20b6}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Misc">
+      <UniqueIdentifier>{9cac49f3-3e31-44bf-8795-2b9cde821806}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\34_Input\34_Input.cpp">
@@ -30,5 +33,8 @@
     <FSLShader Include="..\src\34_Input\Shaders\FSL\Shaders.list">
       <Filter>FSLShaders</Filter>
     </FSLShader>
+    <None Include="..\src\34_Input\GPUCfg\gpu.cfg">
+      <Filter>Misc</Filter>
+    </None>
   </ItemGroup>
 </Project>
