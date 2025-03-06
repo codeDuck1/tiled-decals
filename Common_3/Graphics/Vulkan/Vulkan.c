@@ -1518,6 +1518,8 @@ static VkBool32 VKAPI_PTR DebugUtilsCallback(VkDebugUtilsMessageSeverityFlagBits
             // Bug in validation layer: https://github.com/KhronosGroup/Vulkan-ValidationLayers/issues/2521
             // #TODO: Remove once we upgrade to SDK with the fix
             "UNASSIGNED-CoreValidation-DrawState-QueryNotReset",
+            // Per stage limits can be ignored as long as we are under the descriptor set limitss
+            "maxPerStageDescriptor"
         };
         static const int32_t messageIdNumbersToIgnore[] = {
             // This ID is for validation of VkSwapChainCreateInfoKHR-imageExtent-01274
