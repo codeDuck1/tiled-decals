@@ -1309,7 +1309,17 @@ void parseGPUConfigurationLine(char* currentLine, uint32_t preferedGpuId)
                     (strcmp(currentConfigurationRule->pUpdateProperty->name, "deviceid") == 0))
                         ? 16
                         : 10;
-        bool validConversion = stringToLargeInteger(assignmentValue, &currentConfigurationRule->assignmentValue, base);
+        bool validConversion = false;
+        if (strcmp(currentConfigurationRule->pUpdateProperty->name, "gpupresetlevel") == 0)
+        {
+            currentConfigurationRule->assignmentValue = stringToPresetLevel(assignmentValue);
+            validConversion = currentConfigurationRule->assignmentValue != GPU_PRESET_NONE;
+            ASSERT(validConversion);
+        }
+        else
+        {
+            validConversion = stringToLargeInteger(assignmentValue, &currentConfigurationRule->assignmentValue, base);
+        }
         // parse comparison rules separated by ","
         parseConfigurationRules(&currentConfigurationRule->pConfigurationRules, &currentConfigurationRule->comparisonRulesCount, rulesBegin,
                                 preferedGpuId);
