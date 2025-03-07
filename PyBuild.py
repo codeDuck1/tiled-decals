@@ -3758,7 +3758,8 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 	for proj in projects:
 		if platformName in proj:
 			if arguments.bsonly and "Remote-Editor" in proj:
-				print("Avoid adding remote editor buildproj for android while running on browserstack")
+				#Avoid adding remote editor buildproj for android while running on browserstack
+				continue
 			else:
 				fileList.append(proj)
 
