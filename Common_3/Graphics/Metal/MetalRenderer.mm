@@ -2294,6 +2294,14 @@ static bool SelectBestGpu(const RendererDesc* settings, Renderer* pRenderer)
     //}
 
     ASSERT(gpuIndex < pContext->mGpuCount);
+
+    bool gpuSupported = util_check_is_gpu_supported(&gpuDesc[gpuIndex]);
+    if (!gpuSupported)
+    {
+        LOGF(eERROR, "Failed to Init Renderer: %s", getUnsupportedGPUMsg());
+        return false;
+    }
+
     pRenderer->pDevice = gpus[gpuIndex].pGPU;
     pRenderer->pGpu = &gpus[gpuIndex];
     pRenderer->mLinkedNodeCount = 1;
@@ -2386,7 +2394,15 @@ void initRenderer(const char* appName, const RendererDesc* settings, Renderer** 
 
     // Initialize the Metal bits
     {
-        SelectBestGpu(settings, pRenderer);
+        if (!SelectBestGpu(settings, pRenderer))
+        {
+            // set device to null
+            pRenderer->pDevice = nil;
+            // remove allocated renderer
+            SAFE_FREE(pRenderer);
+            *ppRenderer = NULL;
+            return;
+        }
 
         LOGF(LogLevel::eINFO, "Metal: Heaps: %s", pRenderer->pGpu->mHeaps ? "true" : "false");
         LOGF(LogLevel::eINFO, "Metal: Placement Heaps: %s", pRenderer->pGpu->mPlacementHeaps ? "true" : "false");

@@ -3651,8 +3651,15 @@ static bool SelectBestGpu(Renderer* pRenderer)
         gpuDesc[i] = pRenderer->pContext->mGpus[i];
     }
     uint32_t gpuIndex = util_select_best_gpu(gpuDesc, pRenderer->pContext->mGpuCount);
+    bool     gpuSupported = util_check_is_gpu_supported(&gpuDesc[gpuIndex]);
+    if (!gpuSupported)
+    {
+        LOGF(eERROR, "Failed to Init Renderer: %s", getUnsupportedGPUMsg());
+        return false;
+    }
+
     //  driver rejection rules from gpu.cfg
-    bool     driverValid = checkDriverRejectionSettings(&gpuDesc[gpuIndex]);
+    bool driverValid = checkDriverRejectionSettings(&gpuDesc[gpuIndex]);
     if (!driverValid)
     {
         return false;
