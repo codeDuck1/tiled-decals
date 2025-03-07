@@ -2291,6 +2291,13 @@ static bool SelectBestGpu(Renderer* pRenderer, const RendererDesc* pDesc, D3D_FE
     uint32_t gpuIndex = util_select_best_gpu(gpuDesc, pContext->mGpuCount);
     ASSERT(gpuIndex < pContext->mGpuCount);
 
+    bool gpuSupported = util_check_is_gpu_supported(&gpuDesc[gpuIndex]);
+    if (!gpuSupported)
+    {
+        LOGF(eERROR, "Failed to Init Renderer: %s", getUnsupportedGPUMsg());
+        return false;
+    }
+
     // Get the latest and greatest feature level gpu
     pRenderer->pGpu = &pRenderer->pContext->mGpus[gpuIndex];
     ASSERT(pRenderer->pGpu != NULL);
