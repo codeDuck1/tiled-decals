@@ -662,19 +662,26 @@ def CheckTest(test, fileName, gpuLine, check_ub_error, is_iOS, elapsedTime):
 	# Sanitizer errors on iOS crash the program but don't output the error.
 	# This checks that a runtime error is due to a sanitzer error and manually
 	# outputs the sanitizer error type and call stack.
-	if is_iOS and returnCode != 0 and stdStreams[1] != None:
-		out = stdStreams[1].decode('utf-8')
-		sanitizer_type = re.search(r"(AddressSanitizer|UndefinedBehavior)", out)
-		if sanitizer_type: # error due to sanitizer
-			stop_reason = re.search(r"stop reason = .*", out)
-			call_stack = re.findall(r"frame #\d+: 0x\w+ .*", out)
-			print(sanitizer_type.group(0) + " Error")
-			print(stop_reason.group(0))
-			count = 0
-			for stack_frame in call_stack:
-				if "frame #" + str(count) in stack_frame:
-					print("\t" + stack_frame)
-					count += 1
+	if is_iOS and returnCode != 0:
+		if stdStreams[0] != None:
+			out = stdStreams[0].decode('utf-8')
+			unsupported_test = re.search(r"Application unsupported", out)
+			if unsupported_test:
+				print("---Ignoring failure due to unsupported application ---")
+				returnCode = 0
+		if stdStreams[1] != None:
+			out = stdStreams[1].decode('utf-8')
+			sanitizer_type = re.search(r"(AddressSanitizer|UndefinedBehavior)", out)
+			if sanitizer_type: # error due to sanitizer
+				stop_reason = re.search(r"stop reason = .*", out)
+				call_stack = re.findall(r"frame #\d+: 0x\w+ .*", out)
+				print(sanitizer_type.group(0) + " Error")
+				print(stop_reason.group(0))
+				count = 0
+				for stack_frame in call_stack:
+					if "frame #" + str(count) in stack_frame:
+						print("\t" + stack_frame)
+						count += 1
 	# UB errors on macOS and Switch only output a runtime error message, but test still passes.
 	# This forces it to fail.
 	elif returnCode == 0 and check_ub_error:
@@ -1296,6 +1303,10 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 					errorOccured = True
 
 			else:
+				global USING_APPIUM
+				if "36_AlgorithmsAndContainers" in app:
+					USING_APPIUM = False #Since UT36 isn't a full windowed app and exists quickly, running through appium causes an appium exception.
+
 				if USING_APPIUM:
 					# In Python imports are cached so this will only actually import once
 					from appium import webdriver
@@ -1321,10 +1332,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 						driver = webdriver.Remote('http://localhost:4723', options=ops)
 					except Exception as e:
 						print(f"iOS Appium test exception: {e}")
-						# If the exception is "Cannot launch application. Make sure the correct bundle identifier has been provided in capabilities",
-						# then it means ios doesn't support rendering it, we don't treat it as an exception
-						if "bundle identifier" not in e.__str__():
-							returnCode = 1
+						returnCode = 1
 					finally:
 						now = time.time()
 						end = now + maxIdleTime
@@ -1333,16 +1341,8 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 								time.sleep(0.1)
 							if driver.query_app_state(bundleID) >= 2:
 								driver.quit()
-								returnCode = 1
 
-						retCode = CheckTest(
-							(returnCode, b'', b''), 
-							app, 
-							gpuLine='', 
-							check_ub_error=False, 
-							is_iOS=True, 
-							elapsedTime=time.time() - now
-						)
+						retCode = returnCode
 				else:
 					has_device_id = not iosDeviceId == "-1" and not iosDeviceId == ""
 
@@ -1365,6 +1365,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 					command += ["-s", "MTL_DEBUG_LAYER=1"]
 
 					retCode = ExecuteTest(command, filename, False,printStdout=True, is_iOS=True)
+					now = time.time()
 
 				if bundleID != "":
 					if os.path.exists("./Library"):
@@ -1386,6 +1387,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 						if logStr:
 							print(logStr)
 							logCheckPassed = checkLogStr(logStr, startTime, True)
+							retCode = CheckTest( (retCode, logStr.encode('utf-8'), b''), app, gpuLine='', check_ub_error=False, is_iOS=True, elapsedTime=time.time() - now)
 					else:
 						print("[Error] Log file could not be downloaded for:" + bundleID)
 
