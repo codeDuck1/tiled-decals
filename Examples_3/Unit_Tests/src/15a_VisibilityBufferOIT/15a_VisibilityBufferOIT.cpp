@@ -2274,7 +2274,7 @@ public:
                 if (gAppSettings.mEnableVRS)
                 {
                     cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "VRS Resolve Pass");
-                    pScreenRenderTarget = pResolveVRSRenderTarget[1 - frameIdx];
+                    pScreenRenderTarget = pResolveVRSRenderTarget[frameIdx];
                     RenderTargetBarrier barriers[] = {
                         { pRenderTargetMSAA, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE },
                         { pIntermediateRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
@@ -2285,7 +2285,7 @@ public:
 
                     cmdBindPipeline(graphicsCmd, pPipelineResolveCompute);
                     cmdBindDescriptorSet(graphicsCmd, 1 - frameIdx, pDescriptorSetResolveVRSPerBatch);
-                    cmdBindDescriptorSet(graphicsCmd, 1 - frameIdx, pDescriptorSetPerFrame);
+                    cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
                     const uint32_t* pThreadGroupSize = pShaderResolveCompute->mNumThreadsPerGroup;
                     cmdDispatch(graphicsCmd, gSceneRes.mWidth / (gDivider * pThreadGroupSize[0]) + 1,
                                 gSceneRes.mHeight / (gDivider * pThreadGroupSize[1]) + 1, pThreadGroupSize[2]);
@@ -2526,9 +2526,9 @@ public:
             perFrameParams[13].mIndex = SRT_RES_IDX(SrtData, PerFrame, gPrevFrameTex);
             perFrameParams[13].ppTextures = &pResolveVRSRenderTarget[1 - i]->pTexture;
             perFrameParams[14].mIndex = SRT_RES_IDX(SrtData, PerFrame, gPrevHistoryTex);
-            perFrameParams[14].ppTextures = &pHistoryRenderTarget[i]->pTexture;
+            perFrameParams[14].ppTextures = &pHistoryRenderTarget[1 - i]->pTexture;
             perFrameParams[15].mIndex = SRT_RES_IDX(SrtData, PerFrame, gHistoryTex);
-            perFrameParams[15].ppTextures = &pHistoryRenderTarget[1 - i]->pTexture;
+            perFrameParams[15].ppTextures = &pHistoryRenderTarget[i]->pTexture;
             perFrameParams[16].mIndex = SRT_RES_IDX(SrtData, PerFrame, gMsaaSource);
             perFrameParams[16].ppTextures = &pRenderTargetMSAA->pTexture;
             perFrameParams[17].mIndex = SRT_RES_IDX(SrtData, PerFrame, gHistoryTexVBShade);
@@ -4084,7 +4084,6 @@ public:
 
         cmdBindPipeline(cmd, pPipelineFillStencil);
         cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
-        cmdBindDescriptorSet(cmd, 1 - frameIdx, pDescriptorSetPerFrame);
 
         cmdSetStencilReferenceValue(cmd, 1);
         cmdDraw(cmd, 3, 0);
