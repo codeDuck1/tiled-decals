@@ -73,6 +73,14 @@
 #include "Vulkan/VulkanConfig.h"
 #endif
 
+#if defined(QUEST_VR)
+#if defined(VULKAN)
+#define XR_USE_GRAPHICS_API_VULKAN 1
+#define XR_USE_PLATFORM_ANDROID    1
+#endif // VULKAN
+#include <openxr/openxr.h>
+#endif // QUEST_VR
+
 // Uncomment this macro to define custom rendering max options
 // #define RENDERER_CUSTOM_MAX
 #ifdef RENDERER_CUSTOM_MAX

@@ -2786,7 +2786,7 @@ public:
         /*********************************************************/
         // Update particle system uniforms
         /*********************************************************/
-        mat4 cameraView = pCameraController->getViewMatrix();
+        mat4 cameraView = pCameraController->getViewMatrix().mCamera;
 
         pParticleSystemConstantData[currentFrameIdx].ViewTransform = cameraView;
         pParticleSystemConstantData[currentFrameIdx].ProjTransform = cameraProj.mCamera;
@@ -2825,7 +2825,7 @@ public:
         // Update visibility buffer uniforms
         /***********************************/
         mat4 vbCameraModel = mat4::identity();
-        mat4 vbCameraView = pCameraController->getViewMatrix();
+        mat4 vbCameraView = pCameraController->getViewMatrix().mCamera;
 
         Point3 lightSourcePos(10.f, 000.0f, 10.f);
         lightSourcePos[0] += (20.f);

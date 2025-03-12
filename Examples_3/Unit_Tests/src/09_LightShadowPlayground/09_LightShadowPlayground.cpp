@@ -3349,7 +3349,7 @@ public:
         lightCameraController->moveTo(vec3(0.f));
         lightCameraController->lookAt(-m_lightDir);
 
-        m_lightRotMat = lightCameraController->getViewMatrix();
+        m_lightRotMat = lightCameraController->getViewMatrix().mCamera;
         m_invLightRotMat = inverse(m_lightRotMat);
 
         static uint32_t s_IDGen = 1;
@@ -6800,7 +6800,7 @@ public:
     void UpdateUniformData()
     {
         // update camera with time
-        mat4           viewMat = pCameraController->getViewMatrix();
+        CameraMatrix   viewMat = pCameraController->getViewMatrix();
         /************************************************************************/
         // Update Camera
         /************************************************************************/
@@ -6813,11 +6813,11 @@ public:
         constexpr float farValue = 1000.f;
         CameraMatrix    projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue);
 
-        gCameraUniformData.mView = viewMat;
+        gCameraUniformData.mView = viewMat.mCamera;
         gCameraUniformData.mProject = projMat;
         gCameraUniformData.mViewProject = projMat * viewMat;
         gCameraUniformData.mInvProj = CameraMatrix::inverse(projMat);
-        gCameraUniformData.mInvView = inverse(viewMat);
+        gCameraUniformData.mInvView = inverse(viewMat.mCamera);
         gCameraUniformData.mInvViewProject = CameraMatrix::inverse(gCameraUniformData.mViewProject);
         gCameraUniformData.mNear = nearValue;
         gCameraUniformData.mFarNearDiff = farValue - nearValue; // if OpenGL convention was used this would be 2x the value

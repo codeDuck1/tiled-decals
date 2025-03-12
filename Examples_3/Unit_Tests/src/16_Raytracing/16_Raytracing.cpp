@@ -701,7 +701,7 @@ public:
             updateUIVisibility();
         }
 
-        mat4 viewMat = pCameraController->getViewMatrix();
+        mat4 viewMat = pCameraController->getViewMatrix().mCamera;
 
         const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float horizontalFOV = PI / 2.0f;

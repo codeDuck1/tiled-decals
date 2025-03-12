@@ -113,10 +113,7 @@ static inline size_t tf_mem_hash_uint8_t(const uint8_t* mem, size_t size, size_t
 #endif
 
 #if defined(QUEST_VR)
-#include "../../OS/Quest/VrApi.h"
-#include "../Quest/VrApiHooks.h"
-
-extern RenderTarget* pFragmentDensityMask;
+#include "../Quest/OpenXRVulkan.h"
 #endif
 
 #if defined(GFX_ENABLE_SWAPPY)
@@ -1032,28 +1029,6 @@ static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, Rend
     }
 
     void* renderPassNext = NULL;
-#if defined(QUEST_VR)
-    VkRenderPassFragmentDensityMapCreateInfoEXT fragDensityCreateInfo = { 0 };
-    if (pDesc->mVRFoveatedRendering && pQuest->mFoveatedRenderingEnabled)
-    {
-        uint32_t idx = attachmentCount++;
-        attachments[idx].flags = 0;
-        attachments[idx].format = VK_FORMAT_R8G8_UNORM;
-        attachments[idx].samples = VK_SAMPLE_COUNT_1_BIT;
-        attachments[idx].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        attachments[idx].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        attachments[idx].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
-        attachments[idx].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        attachments[idx].initialLayout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT;
-        attachments[idx].finalLayout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT;
-
-        fragDensityCreateInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_FRAGMENT_DENSITY_MAP_CREATE_INFO_EXT;
-        fragDensityCreateInfo.fragmentDensityMapAttachment.attachment = idx;
-        fragDensityCreateInfo.fragmentDensityMapAttachment.layout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT;
-
-        renderPassNext = &fragDensityCreateInfo;
-    }
-#endif
 
     VkSubpassDescription subpass = {        
         .flags = 0,
@@ -1258,14 +1233,6 @@ static void AddFramebuffer(Renderer* pRenderer, VkRenderPass renderPass, const B
             ++iterViews;
         }
     }
-
-#if defined(QUEST_VR)
-    if (vrFoveatedRendering && pQuest->mFoveatedRenderingEnabled)
-    {
-        *iterViews = pFragmentDensityMask->mVk.pDescriptor;
-        ++iterViews;
-    }
-#endif
 
     VkFramebufferCreateInfo createInfo = {
         .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
@@ -3512,8 +3479,8 @@ void CreateInstance(const char* app_name, const RendererContextDesc* pDesc, uint
 
 #if defined(QUEST_VR)
         char oculusVRInstanceExtensionBuffer[4096];
-        hook_add_vk_instance_extensions(instanceExtensionCache, &extension_count, MAX_INSTANCE_EXTENSIONS, oculusVRInstanceExtensionBuffer,
-                                        sizeof(oculusVRInstanceExtensionBuffer));
+        OpenXRAddVKInstanceExt(instanceExtensionCache, &extension_count, MAX_INSTANCE_EXTENSIONS, oculusVRInstanceExtensionBuffer,
+                               sizeof(oculusVRInstanceExtensionBuffer));
 #endif
 
 #if VK_HEADER_VERSION >= 108
@@ -3989,8 +3956,8 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 
 #if defined(QUEST_VR)
     char oculusVRDeviceExtensionBuffer[4096];
-    hook_add_vk_device_extensions(deviceExtensionCache, &extension_count, MAX_DEVICE_EXTENSIONS, oculusVRDeviceExtensionBuffer,
-                                  sizeof(oculusVRDeviceExtensionBuffer));
+    OpenXRAddVKDeviceExt(deviceExtensionCache, &extension_count, MAX_DEVICE_EXTENSIONS, oculusVRDeviceExtensionBuffer,
+                         sizeof(oculusVRDeviceExtensionBuffer));
 #endif
 
     VkDeviceCreateInfo create_info = {
@@ -4502,7 +4469,7 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
     add_default_resources(pRenderer);
 
 #if defined(QUEST_VR)
-    if (!hook_post_init_renderer(pRenderer->pContext->mVk.pInstance, pRenderer->pGpu->mVk.pGpu, pRenderer->mVk.pDevice))
+    if (!OpenXRPostInitVKRenderer(pRenderer->pContext->mVk.pInstance, pRenderer->mVk.pDevice, pRenderer->mVk.mGraphicsQueueFamilyIndex))
     {
         vmaDestroyAllocator(pRenderer->mVk.pVmaAllocator);
         SAFE_FREE(pRenderer->pName);
@@ -4516,7 +4483,7 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
         *ppRenderer = NULL;
         return;
     }
-#endif
+#endif // QUEST_VR
 
     ++gRendererCount;
     ASSERT(gRendererCount <= MAX_UNLINKED_GPUS);
@@ -4612,10 +4579,6 @@ void exitRenderer(Renderer* pRenderer)
     SAFE_FREE(gDescriptorLayoutMap[pRenderer->mUnlinkedRendererIndex]);
     SAFE_FREE(gPipelineLayoutMap[pRenderer->mUnlinkedRendererIndex]);
     SAFE_FREE(gStaticSamplerMap[pRenderer->mUnlinkedRendererIndex]);
-
-#if defined(QUEST_VR)
-    hook_pre_remove_renderer();
-#endif
 
     // Destroy the Vulkan bits
     vmaDestroyAllocator(pRenderer->mVk.pVmaAllocator);
@@ -4759,24 +4722,10 @@ void initQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
         SwappyVk_setQueueFamilyIndex(pRenderer->mVk.pDevice, pQueue->mVk.pQueue, queueFamilyIndex);
     }
 #endif
-
-#if defined(QUEST_VR)
-    extern Queue* pSynchronisationQueue;
-    if (pDesc->mType == QUEUE_TYPE_GRAPHICS)
-    {
-        pSynchronisationQueue = pQueue;
-    }
-#endif
 }
 
 void exitQueue(Renderer* pRenderer, Queue* pQueue)
 {
-#if defined(QUEST_VR)
-    extern Queue* pSynchronisationQueue;
-    if (pQueue == pSynchronisationQueue)
-        pSynchronisationQueue = NULL;
-#endif
-
     ASSERT(pRenderer);
     ASSERT(pQueue);
 
@@ -5015,7 +4964,7 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
     LOGF(eINFO, "Adding Vulkan swapchain @ %ux%u", pDesc->mWidth, pDesc->mHeight);
 
 #if defined(QUEST_VR)
-    hook_add_swap_chain(pRenderer, pDesc, ppSwapChain);
+    OpenXRAddVKSwapchain(pRenderer, pDesc, ppSwapChain);
     return;
 #endif
 
@@ -5331,7 +5280,7 @@ void removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 #endif
 
 #if defined(QUEST_VR)
-    hook_remove_swap_chain(pRenderer, pSwapChain);
+    OpenXRRemoveVKSwapchain(pRenderer, pSwapChain);
     return;
 #endif
 
@@ -8024,21 +7973,6 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     renderingInfo.renderArea = renderArea;
     renderingInfo.layerCount = layerCount;
 
-#if defined(QUEST_VR)
-    const uint viewMask = 0b11;
-    renderingInfo.viewMask = viewMask;
-
-    VkRenderingFragmentDensityMapAttachmentInfoEXT fragDensityAttachmentInfo = {
-        VK_STRUCTURE_TYPE_RENDERING_FRAGMENT_DENSITY_MAP_ATTACHMENT_INFO_EXT
-    };
-    if (vrFoveatedRendering && pQuest->mFoveatedRenderingEnabled)
-    {
-        fragDensityAttachmentInfo.imageLayout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT;
-        fragDensityAttachmentInfo.imageView = pFragmentDensityMask->mVk.pDescriptor;
-    }
-    renderingInfo.pNext = &fragDensityAttachmentInfo;
-#endif
-
     vkCmdBeginRenderingKHR(pCmd->mVk.pCmdBuf, &renderingInfo);
     pCmd->mVk.mIsRendering = true;
 
@@ -8791,8 +8725,7 @@ void acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSi
     ASSERT(pSignalSemaphore || pFence);
 
 #if defined(QUEST_VR)
-    ASSERT(VK_NULL_HANDLE != pSwapChain->mVR.pSwapChain);
-    hook_acquire_next_image(pSwapChain, pImageIndex);
+    OpenXRAcquireNextVKImage(pSwapChain, pImageIndex);
     return;
 #else
     ASSERT(VK_NULL_HANDLE != pSwapChain->mVk.pSwapChain);
@@ -8991,7 +8924,7 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 #endif
 
 #if defined(QUEST_VR)
-        hook_queue_present(pDesc);
+        OpenXRVKQueuePresent(pDesc);
         return;
 #endif // QUEST_VR
 

@@ -1784,7 +1784,7 @@ public:
         pCameraController->update(deltaTime);
 
         // Update camera
-        mat4         viewMat = pCameraController->getViewMatrix();
+        CameraMatrix viewMat = pCameraController->getViewMatrix();
         const float  aspectInverse = (float)gSceneRes.mHeight / (float)gSceneRes.mWidth;
         const float  horizontalFov = PI / 2.0f;
         const float  nearPlane = 0.1f;
@@ -1802,7 +1802,7 @@ public:
 
         // data uniforms
         gUniformDataExtenedCamera.mCameraWorldPos = vec4(pCameraController->getViewPosition(), 1.0);
-        gUniformDataExtenedCamera.mViewMat = viewMat;
+        gUniformDataExtenedCamera.mViewMat = viewMat.mCamera;
         gUniformDataExtenedCamera.mInvViewMat = inverse(gUniformDataExtenedCamera.mViewMat);
         gUniformDataExtenedCamera.mProjMat = projMat.mCamera;
         gUniformDataExtenedCamera.mViewProjMat = ViewProjMat.mCamera;
@@ -1870,7 +1870,7 @@ public:
         gUniformSSSRConstantsData.g_skip_denoiser = gSSSR_SkipDenoiser;
 
         viewMat.setTranslation(vec3(0));
-        gUniformDataSky.mProjectView = projMat.mCamera * viewMat;
+        gUniformDataSky.mProjectView = projMat.mCamera * viewMat.mCamera;
 
         if (gReflectionType != gLastReflectionType)
         {
