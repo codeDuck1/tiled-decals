@@ -2747,8 +2747,8 @@ public:
         const uint32_t frameIdx = currentFrameIdx;
         PerFrameData*  currentFrame = &gPerFrame[frameIdx];
 
-        mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
-        mat4 cameraView = pCameraController->getViewMatrix();
+        mat4         cameraModel = mat4::scale(vec3(SCENE_SCALE));
+        CameraMatrix cameraView = pCameraController->getViewMatrix();
 
         CameraMatrix cameraProj =
             CameraMatrix::perspectiveReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
@@ -2796,7 +2796,7 @@ public:
         currentFrame->gPerFrameVBUniformData.cullingMVP[VIEW_SHADOW] =
             currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].mvp.mCamera;
         currentFrame->gPerFrameVBUniformData.cullingMVP[VIEW_CAMERA] =
-            CameraMatrix::perspectiveCombinedVREyes(gAppSettings.nearPlane, gAppSettings.farPlane) * cameraView * cameraModel;
+            CameraMatrix::perspectiveCombinedVREyes(gAppSettings.nearPlane, gAppSettings.farPlane) * cameraView.mCamera * cameraModel;
 #endif
         /************************************************************************/
         // Culling data
@@ -2810,7 +2810,7 @@ public:
         // Cache eye position in object space for cluster culling on the CPU
         currentFrame->gEyeObjectSpace[VIEW_SHADOW] = (inverse(lightView * lightModel) * vec4(0, 0, 0, 1)).getXYZ();
         currentFrame->gEyeObjectSpace[VIEW_CAMERA] =
-            (inverse(cameraView * cameraModel) * vec4(0, 0, 0, 1)).getXYZ(); // vec4(0,0,0,1) is the camera position in eye space
+            (inverse(cameraView.mCamera * cameraModel) * vec4(0, 0, 0, 1)).getXYZ(); // vec4(0,0,0,1) is the camera position in eye space
         /************************************************************************/
         // Shading data
         /************************************************************************/

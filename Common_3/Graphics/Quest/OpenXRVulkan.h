@@ -25,33 +25,16 @@
 #pragma once
 
 #if defined(QUEST_VR)
+#include "../Interfaces/IGraphics.h"
+bool OpenXRAddVKInstanceExt(const char** instanceExtensionCache, uint* extensionCount, uint maxExtensionCount, char* pBuffer,
+                            uint bufferSize);
+bool OpenXRAddVKDeviceExt(const char** deviceExtensionCache, uint* extensionCount, uint maxExtensionCount, char* pBuffer, uint bufferSize);
 
-#include "../ThirdParty/PrivateOculus/ovr_sdk_mobile/VrApi/Include/VrApi.h"
-#include "../ThirdParty/PrivateOculus/ovr_sdk_mobile/VrApi/Include/VrApi_Helpers.h"
+bool OpenXRPostInitVKRenderer(VkInstance instance, VkDevice device, uint8_t queueFamilyIndex);
 
-#include "../Interfaces/IOperatingSystem.h"
+void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain);
+void OpenXRRemoveVKSwapchain(Renderer* pRenderer, SwapChain* pSwapChain);
 
-//#include "../../Utilities/Math/MathTypes.h"
-
-struct QuestVR
-{
-    ovrMobile*         pOvr;
-    ovrJava            mJava;
-    double             mPredictedDisplayTime;
-    unsigned long long mFrameIndex;
-    ovrTracking2       mHeadsetTracking;
-    uint               mEyeTextureWidth;
-    uint               mEyeTextureHeight;
-    float              mViewMatrix[16];
-    bool               mFoveatedRenderingEnabled;
-    bool               isSrgb;
-};
-extern struct QuestVR* pQuest;
-
-bool initVrApi(struct android_app* pAndroidApp, JNIEnv* pJavaEnv);
-void exitVrApi();
-void updateVrApi();
-
-void hook_poll_events(bool appResumed, bool windowReady, ANativeWindow* nativeWindow);
-
-#endif
+void OpenXRAcquireNextVKImage(SwapChain* pSwapChain, uint32_t* pImageIndex);
+void OpenXRVKQueuePresent(const QueuePresentDesc* pQueuePresentDesc);
+#endif // QUEST_VR

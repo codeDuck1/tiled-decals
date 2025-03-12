@@ -112,9 +112,6 @@
     <Filter Include="Resources">
       <UniqueIdentifier>{205e15b2-a144-4756-9165-a02a1341c1fc}</UniqueIdentifier>
     </Filter>
-    <Filter Include="OS\Quest">
-      <UniqueIdentifier>{1654e957-92df-4a91-ad6b-96a7ab618dfc}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Application\Fonts\Shaders\FSL">
       <UniqueIdentifier>{ce733fa0-95f0-4103-a973-ec7d437bbb41}</UniqueIdentifier>
     </Filter>
@@ -426,9 +423,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\SkeletonBatcher.cpp">
       <Filter>Resources\AnimationSystem\Animation</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\OS\Quest\VrApi.cpp">
-      <Filter>OS\Quest</Filter>
-    </ClCompile>
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\FontStash.srt.h">
       <Filter>Application\Fonts\Shaders\FSL</Filter>
     </ClInclude>
@@ -584,9 +578,6 @@
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\SkeletonBatcher.h">
       <Filter>Resources\AnimationSystem\Animation</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\OS\Quest\VrApi.h">
-      <Filter>OS\Quest</Filter>
     </ClInclude>
     <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\FontShaders.list">
       <Filter>Application\Fonts\Shaders\FSL</Filter>

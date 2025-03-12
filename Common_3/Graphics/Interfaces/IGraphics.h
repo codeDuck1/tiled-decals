@@ -2317,11 +2317,10 @@ typedef struct SwapChain
 #if defined(QUEST_VR)
     struct
     {
-        struct ovrTextureSwapChain* pSwapChain;
-        VkExtent2D*                 pFragmentDensityTextureSizes;
-        RenderTarget**              ppFragmentDensityMasks;
+        XrSwapchain                 pSwapchain;
+        XrSwapchainImageBaseHeader* pSwapchainImages;
     } mVR;
-#endif
+#endif // QUEST_VR
     uint32_t        mImageCount : 8;
     uint32_t        mEnableVsync : 1;
     ColorSpace      mColorSpace : 4;
