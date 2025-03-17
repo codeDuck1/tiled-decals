@@ -1012,7 +1012,17 @@ static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, Rend
     // Depth stencil
     if (hasDepthAttachmentCount)
     {
-        uint32_t idx = attachmentCount++;
+        // If we're only loading depth/stencil (for instance, z-prepass) the RenderPass layout should be READ_ONLY and not
+        // ATTACHMENT_OPTIMAL)
+        const bool noDepthWrites = pDesc->mStoreActionDepth == STORE_ACTION_NONE || pDesc->mStoreActionDepth == STORE_ACTION_DONTCARE;
+        const bool noStencilWrites = pDesc->mStoreActionStencil == STORE_ACTION_NONE || pDesc->mStoreActionStencil == STORE_ACTION_DONTCARE;
+        const bool isLoadingDepth = pDesc->mLoadActionDepth == LOAD_ACTION_LOAD;
+        const bool isLoadingStencil = pDesc->mLoadActionStencil == LOAD_ACTION_LOAD;
+
+        VkImageLayout imageLayout = noDepthWrites && noStencilWrites && (isLoadingDepth || isLoadingStencil)
+                                        ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
+                                        : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        uint32_t      idx = attachmentCount++;
         attachments[idx].flags = 0;
         attachments[idx].format = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mDepthStencilFormat);
         attachments[idx].samples = sampleCount;
@@ -1020,8 +1030,8 @@ static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, Rend
         attachments[idx].storeOp = gVkAttachmentStoreOpTranslator[pDesc->mStoreActionDepth];
         attachments[idx].stencilLoadOp = gVkAttachmentLoadOpTranslator[pDesc->mLoadActionStencil];
         attachments[idx].stencilStoreOp = gVkAttachmentStoreOpTranslator[pDesc->mStoreActionStencil];
-        attachments[idx].initialLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-        attachments[idx].finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        attachments[idx].initialLayout = imageLayout;
+        attachments[idx].finalLayout = imageLayout;
         dsAttachmentRef.attachment = idx; //-V522
         dsAttachmentRef.layout = pDesc->mStoreActionDepth == STORE_ACTION_NONE && pDesc->mStoreActionStencil == STORE_ACTION_NONE
                                      ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
@@ -5835,7 +5845,7 @@ void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderT
     ASSERT(ppRenderTarget);
     ASSERT(pRenderer->mGpuMode != GPU_MODE_UNLINKED || pDesc->mNodeIndex == pRenderer->mUnlinkedRendererIndex);
 
-    bool const isDepth = TinyImageFormat_IsDepthOnly(pDesc->mFormat) || TinyImageFormat_IsDepthAndStencil(pDesc->mFormat);
+    bool const isDepth = TinyImageFormat_HasDepthOrStencil(pDesc->mFormat);
 
     ASSERT(!((isDepth) && (pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE)) && "Cannot use depth stencil as UAV");
 
@@ -7112,7 +7122,9 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
         }
         rc.colorAttachmentCount = pDesc->mRenderTargetCount;
         rc.pColorAttachmentFormats = rcColorFormats;
-        rc.depthAttachmentFormat = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mDepthStencilFormat);
+        rc.depthAttachmentFormat = TinyImageFormat_HasDepth(pDesc->mDepthStencilFormat)
+                                       ? (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mDepthStencilFormat)
+                                       : VK_FORMAT_UNDEFINED;
         rc.stencilAttachmentFormat = TinyImageFormat_HasStencil(pDesc->mDepthStencilFormat)
                                          ? (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mDepthStencilFormat)
                                          : VK_FORMAT_UNDEFINED;
@@ -7725,11 +7737,12 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     VkRenderingAttachmentInfo colorAttachments[MAX_RENDER_TARGET_ATTACHMENTS] = { 0 };
     VkRenderingAttachmentInfo depthAttachment = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
     VkRenderingAttachmentInfo stencilAttachment = { VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO_KHR };
-    const bool                hasDepth = pDesc->mDepthStencil.pDepthStencil;
-    const bool                hasStencil = hasDepth && TinyImageFormat_HasStencil(pDesc->mDepthStencil.pDepthStencil->mFormat);
-    VkMemoryBarrier           barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
-    VkPipelineStageFlags      srcStageMask = { 0 };
-    VkPipelineStageFlags      dstStageMask = { 0 };
+    const bool hasDepth = pDesc->mDepthStencil.pDepthStencil && TinyImageFormat_HasDepth(pDesc->mDepthStencil.pDepthStencil->mFormat);
+    const bool hasStencil = pDesc->mDepthStencil.pDepthStencil && TinyImageFormat_HasStencil(pDesc->mDepthStencil.pDepthStencil->mFormat);
+    const bool hasDepthOrStencil = hasDepth || hasStencil;
+    VkMemoryBarrier      barrier = { VK_STRUCTURE_TYPE_MEMORY_BARRIER };
+    VkPipelineStageFlags srcStageMask = { 0 };
+    VkPipelineStageFlags dstStageMask = { 0 };
 
     for (uint32_t i = 0; i < pDesc->mRenderTargetCount; ++i)
     {
@@ -7810,7 +7823,7 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
             dstStageMask |= ToPipelineStageFlags(pCmd->pRenderer, RESOURCE_STATE_RENDER_TARGET, QUEUE_TYPE_GRAPHICS);
         }
     }
-    if (hasDepth)
+    if (hasDepthOrStencil)
     {
         const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
         sampleCount = desc->pDepthStencil->mSampleCount;
@@ -7932,7 +7945,7 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
             layerCount = desc->pRenderTarget->mVRMultiview ? 1 : desc->pRenderTarget->mArraySize;
         }
     }
-    else if (hasDepth)
+    else if (hasDepthOrStencil)
     {
         const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
         renderArea.extent.width = desc->pDepthStencil->mWidth >> (desc->mUseMipSlice ? desc->mMipSlice : 0);

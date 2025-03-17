@@ -22,6 +22,7 @@
     <ClInclude Include="..\src\Shaders\FSL\PerFrameSet.h" />
     <ClInclude Include="..\src\Shaders\FSL\PersistentSet.h" />
     <ClInclude Include="..\src\Shaders\FSL\TriangleFiltering.srt.h" />
+    <ClInclude Include="..\src\Shaders\FSL\Resolve.srt.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Unit_Tests\Android_VisualStudio2019\Libraries\OS\OS.vcxproj">
@@ -33,6 +34,7 @@
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\src\Shaders\FSL\BatchCompaction.comp.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\DebugMSAA.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Display.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Display.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Godray.frag.fsl" />
@@ -47,8 +49,6 @@
     <FSLShader Include="..\src\Shaders\FSL\ShadowPass.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\ShadowPassAlpha.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\ShadowPassAlpha.vert.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\Skybox.frag.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\Skybox.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\TriangleFiltering.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\TriangleFilteringClear.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferPass.frag.fsl" />
@@ -59,6 +59,8 @@
     <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferResourcesUtil.h.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferShade.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferShade.vert.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\MsaaEdgeDetect.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\MsaaStencilDownscale.frag.fsl" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}</ProjectGuid>

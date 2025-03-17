@@ -54,7 +54,13 @@
     <ClInclude Include="..\src\Shaders\FSL\GLobal.srt.h">
       <Filter>Headers</Filter>
     </ClInclude>
+    <ClInclude Include="..\src\Shaders\FSL\Resolve.srt.h">
+      <Filter>Headers</Filter>
+    </ClInclude>
     <FSLShader Include="..\src\Shaders\FSL\BatchCompaction.comp.fsl">
+      <Filter>FSLShaders</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\DebugMSAA.frag.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\TriangleFilteringClear.comp.fsl">
@@ -84,6 +90,12 @@
     <FSLShader Include="..\src\Shaders\FSL\Resolve.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\MsaaEdgeDetect.frag.fsl">
+      <Filter>FSLShaders</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\MsaaStencilDownscale.frag.fsl">
+      <Filter>FSLShaders</Filter>
+    </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\shaders.list">
       <Filter>FSLShaders</Filter>
     </FSLShader>
@@ -94,12 +106,6 @@
       <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\ShadowPassAlpha.vert.fsl">
-      <Filter>FSLShaders</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\Skybox.frag.fsl">
-      <Filter>FSLShaders</Filter>
-    </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\Skybox.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\TriangleFiltering.comp.fsl">

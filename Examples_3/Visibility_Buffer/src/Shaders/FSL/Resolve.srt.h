@@ -1,9 +1,9 @@
 /*
  * Copyright (c) 2017-2025 The Forge Interactive Inc.
- * 
+ *
  * This file is part of The-Forge
  * (see https://github.com/ConfettiFX/The-Forge).
- * 
+ *
  * Licensed to the Apache Software Foundation (ASF) under one
  * or more contributor license agreements.  See the NOTICE file
  * distributed with this work for additional information
@@ -11,9 +11,9 @@
  * to you under the Apache License, Version 2.0 (the
  * "License"); you may not use this file except in compliance
  * with the License.  You may obtain a copy of the License at
- * 
+ *
  *   http://www.apache.org/licenses/LICENSE-2.0
- * 
+ *
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
@@ -22,31 +22,18 @@
  * under the License.
 */
 
-#include "VisibilityBufferResources.h.fsl"
-#include "GLobal.srt.h"
+#ifndef resolve_srt_h
+#define resolve_srt_h
 
-STRUCT(VSInput) 
-{
-	DATA(float4, Position, POSITION);
-};
+BEGIN_SRT(SrtResolve)
+BEGIN_SRT_SET(PerDraw)
+#if FT_MULTIVIEW
+	DECL_TEXTURE(PerDraw, Tex2DArrayMS(float4, SAMPLE_COUNT), gResolveSource)
+#else
+	DECL_TEXTURE(PerDraw, Tex2DMS(float4, SAMPLE_COUNT), gResolveSource)
+#endif
+END_SRT_SET(PerDraw)
+END_SRT(SrtResolve)
 
-STRUCT(VSOutput) {
-	DATA(float4, Position, SV_Position);
-	DATA(float3, pos, POSITION);
-};
+#endif /* resolve_srt_h */
 
-ROOT_SIGNATURE(DefaultRootSignature)
-VSOutput VS_MAIN( VSInput Input )
-{
-    INIT_MAIN;
-    VSOutput result;
-	#if FT_MULTIVIEW
-		result.Position = mul(gUniformCameraSky.projView.mat[VR_VIEW_ID], Input.Position);
-	#else
-		result.Position = mul(gUniformCameraSky.projView.mat, Input.Position);
-	#endif
-	result.Position = result.Position.xyww; //this makes depth buffer 1.0
-
-	result.pos = Input.Position.xyz;
-    RETURN(result);
-}
