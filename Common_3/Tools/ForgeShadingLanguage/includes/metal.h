@@ -278,8 +278,10 @@ inline void AtomicExchange(threadgroup uint& dst, uint value, thread uint& origi
 inline void AtomicExchange(device uint& dst, uint value, thread uint& original)
 { original = atomic_exchange_explicit((device atomic_uint*)&dst, value, memory_order_relaxed); }
 
-#define AtomicCompareExchange(DEST, COMPARE_VALUE, VALUE, ORIGINAL_VALUE) \
-    atomic_compare_exchange_weak_explicit(&(DEST), &(COMPARE_VALUE), (VALUE), memory_order_relaxed, memory_order_relaxed)
+inline void AtomicCompareExchange(device uint& dst, thread uint& compare, uint value, thread uint& original)
+{ atomic_compare_exchange_weak_explicit((device atomic_uint*)&dst,&compare, value, memory_order_relaxed, memory_order_relaxed); }
+inline void AtomicCompareExchange(threadgroup uint& dst, thread uint& compare, uint value, thread uint& original)
+{ atomic_compare_exchange_weak_explicit((threadgroup atomic_uint*)&dst,&compare, value, memory_order_relaxed, memory_order_relaxed); }
 
 void AtomicMax(device uint& dst, uint val, thread uint& original)
 { original = atomic_fetch_max_explicit((device atomic_uint*)&(dst), val, memory_order_relaxed); }

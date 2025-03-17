@@ -342,6 +342,7 @@ class Platform(Enum):
 class Project(Enum):
     Aura = 'Aura'
     Ephemeris = 'Ephemeris'
+    RTGI = 'RTGI'
     UnitTests = 'UnitTests'
     VisibilityBuffer = 'VisibilityBuffer'
 
@@ -351,6 +352,7 @@ class Project(Enum):
             Project.UnitTests,
             Project.Aura,
             Project.Ephemeris,
+            Project.RTGI,
             Project.VisibilityBuffer,
         ]
 
@@ -390,7 +392,7 @@ class Project(Enum):
 
     def workspace(self, platform: Platform) -> Path:
         if self != Project.UnitTests and (platform == Platform.MacOS or platform == Platform.IOS):
-            # On macOS, Aura/Ephemeris/VisibilityBuffer use `xcodeproj` extension
+            # On macOS, Aura/Ephemeris/RTGI/VisibilityBuffer use `xcodeproj` extension
             # instead of `xcworkspace` used by `UnitTests`, so we do that here.
             ws = files_with_ext('xcodeproj', self.root(platform))
         else:
@@ -406,6 +408,8 @@ class Project(Enum):
             return 'Aura'
         elif self == Project.Ephemeris:
             return 'Ephemeris'
+        elif self == Project.RTGI:
+            return 'RTGI'
         elif self == Project.UnitTests:
             return 'Unit_Tests'
         elif self == Project.VisibilityBuffer:
@@ -2279,7 +2283,8 @@ def test_all(
             'AlgorithmsAndContainers',
             'Visibility_Buffer',
             'Aura',
-            'Ephemeris'
+            'Ephemeris',
+            'RTGI'
         ])
 
     tests = []
