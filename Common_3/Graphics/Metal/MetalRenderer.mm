@@ -1170,7 +1170,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                             [pDescriptorSet->mArgumentEncoder setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
                                                                  atIndex:bindIndex + arrayStart + j];
                             MTLResourceUsage usage = MTLResourceUsageRead | MTLResourceUsageWrite;
-                            TrackUntrackedResource(pDescriptorSet, index, usage, texture->pUAVDescriptors[j]);
+                            TrackUntrackedResource(pDescriptorSet, index, usage, texture->pUAVDescriptors[pParam->mUAVMipSlice]);
                         }
                     }
                 }

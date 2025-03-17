@@ -149,7 +149,7 @@ def GetScreenshotPaths(basePath, utPath, config, device, browserstack=False, pho
 		else:
 			platformName = "Windows"
 
-	utName = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer2|Visibility_Buffer|Aura|Ephemeris", resultsUTDirectory)[0]
+	utName = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer2|Visibility_Buffer|Aura|Ephemeris|RTGI", resultsUTDirectory)[0]
 
 	if browserstack:
 		referenceImageDir = "BrowserstackReferenceImages"
@@ -183,7 +183,7 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 
 	result = True
 
-	pathSplit = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer|Aura|Ephemeris", utPath)
+	pathSplit = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer|Aura|Ephemeris|RTGI", utPath)
 	if(len(pathSplit) > 0):
 		utName = pathSplit[0]
 	else:
@@ -214,6 +214,8 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 		psnrThreshold = 25.0
 	if (utName.lower() == 'visibility_buffer' ) and ( device == "quest" ):
 		psnrThreshold = 50 # Alpha tested geometry appears to render with jittering, so several green pixels shift around in-between runs.
+	if (utName.lower() == 'rtgi' ):
+		psnrThreshold = 50 # Animated shadow uses delta time so not deterministic
 	if browserstack:
 		psnrThreshold = 20.0
 
@@ -877,6 +879,8 @@ def selectActiveGpuConfig(forgeDir, projRootFolder, projectName, runIndex):
 		filename = "/../Custom-Middleware/Examples_3/Ephemeris/src/GPUCfg/activeTestingGpu.cfg"
 	elif "Aura" in projRootFolder:
 		filename = "/../Custom-Middleware/Examples_3/Aura/src/GPUCfg/activeTestingGpu.cfg"
+	elif "RTGI" in projRootFolder:
+		filename = "/../Custom-Middleware/Examples_3/RTGI/src/GPUCfg/activeTestingGpu.cfg"
 	else:
 		filename = "/Examples_3/"+projRootFolder+"/src/GPUCfg/activeTestingGpu.cfg"
 
@@ -1179,7 +1183,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 	shouldWarn = False
 
 	projects = GetFilesPathByExtension("./Examples_3/","app", True)
-	# Add Aura and Ephemeris
+	# Add Aura, Ephemeris, and RTGI
 	projects.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","app", True))
 	# Remote editor
 	projects.extend(GetFilesPathByExtension("../Remote-Editor/","app", False));
@@ -1203,7 +1207,8 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 			'09a_HybridRaytracing',
 			'10_ScreenSpaceReflections',
 			'15a_VisibilityBufferOIT',
-			'39_ParticleSystem'
+			'39_ParticleSystem',
+			'RTGI',
 		]
 
 	#version specific disables
@@ -1475,7 +1480,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 
 			leaksDetected = FindMemoryLeaks(memleakFile)
 
-		#strip ./ from path and ensure utPath is relative to current directory (ignoring ../ for Aura and Ephemeris)
+		#strip ./ from path and ensure utPath is relative to current directory (ignoring ../ for Aura, Ephemeris, and RTGI)
 		utPath = utPath.replace(currDir, '')
 		utPath = utPath.strip("/") if utPath.startswith("/") else utPath
 		utPath = utPath.replace("/", os.sep)
@@ -1669,6 +1674,8 @@ def BuildXcodeProjects(args):
 
 	if not sanitizer_pass:
 		xcodeProjects.append("/Common_3/Tools/AssetPipeline/Apple/AssetPipelineCmd.xcodeproj")
+		xcodeProjects.append("/../Custom-Middleware/Examples_3/RTGI/macOS Xcode/RTGI.xcodeproj")
+
 	#if --assetpipeline fully ignore
 	if args.assetpipeline and not sanitizer_pass:
 		xcodeProjects = ["/Common_3/Tools/AssetPipeline/Apple/AssetPipelineCmd.xcodeproj"]
@@ -1805,7 +1812,7 @@ def BuildLinuxProjects(args):
 	errorOccured = False
 
 	projsToBuild = GetFilesPathByExtension("./Examples_3/","workspace", False)
-	# Add Aura and Ephemeris
+	# Add Aura, Ephemeris, and RTGI
 	projsToBuild.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","workspace", False));
 	# Remote editor
 	projsToBuild.extend(GetFilesPathByExtension("../Remote-Editor/","workspace", False));
@@ -2047,7 +2054,7 @@ def TestLinuxProjects(benchmarkFrames):
 
 	forgeDir = os.getcwd()
 	projsToTest = GetFilesPathByExtension("./Examples_3/","workspace", False)
-	# Add Aura and Ephemeris
+	# Add Aura, Ephemeris, and RTGI
 	projsToTest.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","workspace", False));
 	# Remote editor
 	projsToTest.extend(GetFilesPathByExtension("../Remote-Editor/","workspace", False));
@@ -2232,7 +2239,7 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 	allLogsPresent: bool = True
 
 	projects = GetFilesPathByExtension("./Examples_3","exe",False)
-	# Add Aura and Ephemeris
+	# Add Aura, Ephemeris, and RTGI
 	projects.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","exe", False));
 	# Remote editor
 	projects.extend(f for f in GetFilesPathByExtension("../Remote-Editor/","exe", False) if  "adb.exe" not in f.lower());
@@ -3538,6 +3545,8 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 		projects += GetFilesPathByExtension(vb2_solutionPath,"apk",False)
 		ephemeris_solutionPath = "../Custom-Middleware/Examples_3/Ephemeris/Android_VisualStudio2019"
 		projects += GetFilesPathByExtension(ephemeris_solutionPath,"apk",False)
+		rtgi_solutionPath = "../Custom-Middleware/Examples_3/RTGI/Android_VisualStudio2019"
+		projects += GetFilesPathByExtension(rtgi_solutionPath,"apk",False)
 
 	fileList = []
 
@@ -3938,7 +3947,7 @@ def BuildWindowsProjects(args):
 	#if MSBuild tasks were not found then parse all projects
 	if len(projects) == 0:
 		projects = GetFilesPathByExtension("./Examples_3/","sln",False)
-		# Add Aura and Ephemeris
+		# Add Aura, Ephemeris, and RTGI
 		projects.extend(GetFilesPathByExtension("../Custom-Middleware/Examples_3/","sln", False));
 		# Remote editor
 		projects.extend(GetFilesPathByExtension("../Remote-Editor/","sln", False));
@@ -4401,14 +4410,21 @@ def CheckDiffContents(relevantChangeStr, targetBranch="origin/master", ignoreWhi
 
 	retValue = 0
 	currentDiff = ""
+	newFile = False
 	for line in output:
 		try:
 			utfLine = line.decode('utf-8')
 
 			if utfLine.startswith('diff'):
 				currentDiff = utfLine
+				newFile = False  #reset new file flag for each new diff section
 
-			if utfLine.startswith('+') or utfLine.startswith('-'):
+			#new files in git diff are indicated with /dev/null - no need to diff them
+			if "dev/null" in utfLine:
+				newFile = True
+				print(f"New file detected in diff: {currentDiff}")
+
+			if (utfLine.startswith('+') or utfLine.startswith('-')) and not newFile:
 				#filter out diffs on the actual jenkinsfile
 				if "JenkinsPipeline_Gitlab" in currentDiff:
 					continue
