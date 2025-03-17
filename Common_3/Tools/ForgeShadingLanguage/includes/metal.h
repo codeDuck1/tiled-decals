@@ -100,6 +100,9 @@ bool2 And( bool2 a, bool2 b)
 #define AnyLessThanEqual(X, Y)    any(LessThanEqual(X, Y))
 
 bool3 Equal(float3 X, float Y) { return X == f3(Y);}
+bool4 Equal(float4 X, float Y) { return X == f4(Y);}
+bool3 Equal(uint3 X, float Y) { return X == uint3(Y);}
+bool4 Equal(uint4 X, float Y) { return X == uint4(Y);}
 
 bool allGreaterThan(const float4 a, const float4 b)
 { return all(a > b); }

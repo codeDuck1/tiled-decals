@@ -38,7 +38,7 @@
 #define MAX_GPU_VENDOR_COUNT                64
 #define MAX_GPU_VENDOR_IDENTIFIER_LENGTH    20
 #define MAX_IDENTIFIER_PER_GPU_VENDOR_COUNT 8
-#define FORMAT_CAPABILITY_COUNT             6
+#define FORMAT_CAPABILITY_COUNT             7
 #define SCENE_RESOLUTION_COUNT              16
 
 enum GPUTarget
@@ -676,6 +676,8 @@ FormatCapability stringToFormatCapability(const char* str)
         return FORMAT_CAP_READ_WRITE;
     if (!stricmp(str, "FORMAT_CAP_RENDER_TARGET"))
         return FORMAT_CAP_RENDER_TARGET;
+    if (!stricmp(str, "FORMAT_CAP_DEPTH_STENCIL"))
+        return FORMAT_CAP_DEPTH_STENCIL;
 
     return FORMAT_CAP_NONE;
 }
@@ -696,6 +698,8 @@ const char* formatCapabilityToString(FormatCapability cap)
         return "FORMAT_CAP_READ_WRITE";
     case FORMAT_CAP_RENDER_TARGET:
         return "FORMAT_CAP_RENDER_TARGET";
+    case FORMAT_CAP_DEPTH_STENCIL:
+        return "FORMAT_CAP_DEPTH_STENCIL";
     default:
         return "null";
     }
@@ -2287,13 +2291,14 @@ bool parseDriverVersion(const char* driverStr, DriverVersion* pDriverVersionOut)
  * t:  supports being used as a render target
  * s:  supports being sample inside a shader
  * f:  supports being sample by a linear sampler
+ * d:  supports being used as a depth/stencil target
  * w:  supports being written in a UAV
  * rw/wr: supports being both written and readen in a UAV
  */
 void formatCapabilityToCapabilityFlags(FormatCapability caps, char* pStrOut)
 {
-    FormatCapability availableCaps[3] = { FORMAT_CAP_READ, FORMAT_CAP_LINEAR_FILTER, FORMAT_CAP_RENDER_TARGET };
-    char             availableCapStr[3] = { 's', 'f', 't' };
+    FormatCapability availableCaps[4] = { FORMAT_CAP_READ, FORMAT_CAP_LINEAR_FILTER, FORMAT_CAP_RENDER_TARGET, FORMAT_CAP_DEPTH_STENCIL };
+    char             availableCapStr[4] = { 's', 'f', 't', 'd' };
     uint8_t          writeIndex = 0;
 
     if (caps & FORMAT_CAP_READ_WRITE)
@@ -2306,7 +2311,7 @@ void formatCapabilityToCapabilityFlags(FormatCapability caps, char* pStrOut)
         pStrOut[writeIndex++] = 'w';
     }
 
-    for (uint8_t currentCap = 0; currentCap < 3; currentCap++)
+    for (uint8_t currentCap = 0; currentCap < 4; currentCap++)
     {
         if (caps & availableCaps[currentCap])
         {

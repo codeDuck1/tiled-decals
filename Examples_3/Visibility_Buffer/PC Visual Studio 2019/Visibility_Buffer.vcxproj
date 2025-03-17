@@ -25,9 +25,11 @@
     <ClInclude Include="..\src\Shaders\FSL\TriangleFiltering.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\VisibilityBufferResources.h.fsl" />
     <ClInclude Include="..\src\Shaders\FSL\GLobal.srt.h" />
+    <ClInclude Include="..\src\Shaders\FSL\Resolve.srt.h" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\src\Shaders\FSL\BatchCompaction.comp.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\DebugMSAA.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\TriangleFilteringClear.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\LightClustersClear.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\LightClusters.comp.fsl" />
@@ -37,12 +39,12 @@
     <FSLShader Include="..\src\Shaders\FSL\GodrayBlur.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Resolve.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Resolve.vert.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\MsaaEdgeDetect.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\MsaaStencilDownscale.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\shaders.list" />
     <FSLShader Include="..\src\Shaders\FSL\ShadowPass.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\ShadowPassAlpha.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\ShadowPassAlpha.vert.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\Skybox.frag.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\Skybox.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\TriangleFiltering.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferResourcesUtil.h.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferPass.frag.fsl" />
