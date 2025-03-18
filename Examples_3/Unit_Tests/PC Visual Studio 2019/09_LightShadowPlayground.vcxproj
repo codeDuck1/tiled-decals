@@ -75,6 +75,7 @@
     <ClInclude Include="..\src\09_LightShadowPlayground\Shaders\FSL\TriangleFiltering.srt.h" />
     <ClInclude Include="..\src\09_LightShadowPlayground\Shaders\FSL\UpdateRegion3DTexture.srt.h" />
     <ClInclude Include="..\src\09_LightShadowPlayground\Shaders\FSL\VisibilityBuffer.srt.h" />
+    <ClInclude Include="..\src\09_LightShadowPlayground\Shaders\FSL\VisibilityBufferDepthPass.srt.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\Common_3\Scripts\Test_MSAA_0.lua" />

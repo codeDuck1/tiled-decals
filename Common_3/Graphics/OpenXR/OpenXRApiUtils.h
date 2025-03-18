@@ -29,6 +29,11 @@
 void GetOpenXRViewMatrix(uint32_t eyeIndex, mat4* outMatrix);
 void GetOpenXRProjMatrixPerspective(uint32_t eyeIndex, float zNear, float zFar, mat4* outMatrix);
 void GetOpenXRProjMatrixPerspectiveReverseZ(uint32_t eyeIndex, float zNear, float zFar, mat4* outMatrix);
-void GetOpenXRProjMatrixPerspectiveCombinedReverseZ(float zNear, float zFar, mat4* outMatrix);
+struct EyesFOV
+{
+    float4 mLeftEye; // Order is (left, right, up, down)
+    float4 mRightEye;
+};
+EyesFOV GetOpenXRViewFovs();
 
 #endif // QUEST_VR

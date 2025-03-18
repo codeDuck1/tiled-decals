@@ -92,6 +92,7 @@
     <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\TriangleFiltering.srt.h" />
     <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\UpdateRegion3DTexture.srt.h" />
     <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\VisibilityBuffer.srt.h" />
+    <ClInclude Include="..\..\src\09_LightShadowPlayground\Shaders\FSL\VisibilityBufferDepthPass.srt.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{A99DA1E5-B36E-41E3-88D1-0154F0B60A29}</ProjectGuid>

@@ -69,6 +69,9 @@
     <ClInclude Include="..\src\09_LightShadowPlayground\Shaders\FSL\VisibilityBuffer.srt.h">
       <Filter>Headers</Filter>
     </ClInclude>
+    <ClInclude Include="..\src\09_LightShadowPlayground\Shaders\FSL\VisibilityBufferDepthPass.srt.h">
+      <Filter>Headers</Filter>
+    </ClInclude>
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\ASMShaderDefs.h.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>

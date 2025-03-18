@@ -65,7 +65,7 @@ public:
     static inline const CameraMatrix perspective(float fovxRadians, float aspectInverse, float zNear, float zFar);
     static inline const CameraMatrix perspectiveReverseZ(float fovxRadians, float aspectInverse, float zNear, float zFar);
 #ifdef QUEST_VR
-    static inline const mat4 perspectiveCombinedVREyes(float zNear, float zFar);
+    static inline void superFrustumReverseZ(const CameraMatrix& views, float zNear, float zFar, mat4& outView, mat4& outProject);
 #endif
 
     static inline const CameraMatrix orthographic(float left, float right, float bottom, float top, float zNear, float zFar);
@@ -168,15 +168,41 @@ inline const CameraMatrix CameraMatrix::perspectiveReverseZ(float fovxRadians, f
     return result;
 }
 
-#ifdef QUEST_VR
 // Create a new projection matrix based on the left and right eye asymmetric FOV matrices. This combines the maximum
 // field of view on each side (left, right, top, bottom). This will result in a new asymmetric matrix that will
-// encompass both eyes. This is useful to run a single pass triangle culling algorithm.
-inline const mat4 CameraMatrix::perspectiveCombinedVREyes(float zNear, float zFar)
+// encompass both eyes. Move camera back the necessary amount to get the new frustum to encompass both eyes.
+// This is useful to run a single pass triangle culling algorithm.
+// Inspired by Oculus' work here: https://i.sstatic.net/TpHYa.jpg
+#ifdef QUEST_VR
+inline void CameraMatrix::superFrustumReverseZ(const CameraMatrix& views, float zNear, float zFar, mat4& outView, mat4& outProject)
 {
-    mat4 combined;
-    GetOpenXRProjMatrixPerspectiveCombinedReverseZ(zNear, zFar, &combined);
-    return combined;
+    EyesFOV fovs = GetOpenXRViewFovs();
+
+    // Vector pointing from left eye to right eye
+    const Vector3 leftEyeToRightEyeDir = views.mRightEye.getTranslation() - views.mLeftEye.getTranslation();
+    const Vector3 normalizedLeftToRight = normalize(leftEyeToRightEyeDir);
+
+    // IPD is the distance between each view's origin, which is the real world distance between each eye
+    float ipd = length(leftEyeToRightEyeDir);
+
+    float leftFov = fovs.mLeftEye.x;
+    float rightFov = fovs.mRightEye.y;
+    float topFov = fovs.mLeftEye.z;
+    float bottomFov = fovs.mLeftEye.w;
+
+    // How we need the new view origin to go back
+    float recession = ipd / (tan(-leftFov) + tan(rightFov));
+    // The new view origin offset along the leftEyeToRightEyeDir axis
+    float viewCenterOffset = ipd * tan(-leftFov);
+
+    Vector3 viewDirection = normalize(-views.mLeftEye.getRow(2).getXYZ());
+
+    Vector3 superFrustumOrigin = views.mLeftEye.getTranslation();
+    superFrustumOrigin += viewCenterOffset * normalizedLeftToRight;
+    superFrustumOrigin -= recession * viewDirection;
+    outView = views.mLeftEye;
+    outView.setTranslation(superFrustumOrigin);
+    outProject = mat4::perspectiveLH_ReverseZ_AsymmetricFov(-leftFov, rightFov, topFov, -bottomFov, zNear, zFar, false);
 }
 #endif
 

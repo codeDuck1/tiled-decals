@@ -53,12 +53,10 @@ void GetOpenXRProjMatrixPerspectiveReverseZ(uint32_t eyeIndex, float zNear, floa
         mat4::perspectiveLH_ReverseZ_AsymmetricFov(-fov.angleLeft, fov.angleRight, fov.angleUp, -fov.angleDown, zNear, zFar, false);
 }
 
-void GetOpenXRProjMatrixPerspectiveCombinedReverseZ(float zNear, float zFar, mat4* outMatrix)
+EyesFOV GetOpenXRViewFovs()
 {
-    float4 leftEyeFov = *(float4*)&pOXR->mViews[LEFT_EYE_VIEW].fov;
-    float4 rightEyeFov = *(float4*)&pOXR->mViews[RIGHT_EYE_VIEW].fov;
-    float4 combinedFov = max(leftEyeFov, rightEyeFov);
-
-    *outMatrix =
-        mat4::perspectiveLH_ReverseZ_AsymmetricFov(-combinedFov.x, combinedFov.y, combinedFov.z, -combinedFov.w, zNear, zFar, false);
+    EyesFOV result;
+    result.mLeftEye = *(float4*)&pOXR->mViews[LEFT_EYE_VIEW].fov;
+    result.mRightEye = *(float4*)&pOXR->mViews[RIGHT_EYE_VIEW].fov;
+    return result;
 }
