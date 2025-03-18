@@ -425,16 +425,10 @@ public:
         // check for init success
         if (!pRenderer)
         {
-            ShowUnsupportedMessage("Failed To Initialize renderer!");
+            ShowUnsupportedMessage(getUnsupportedGPUMsg());
             return false;
         }
         setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
-
-        if (!gGpuSettings.mBindlessSupported)
-        {
-            ShowUnsupportedMessage("Visibility Buffer does not run on this device. Doesn't support enough bindless texture entries");
-            return false;
-        }
 
         if (gGpuSettings.mUseRelaxedThreadGroups)
         {
@@ -447,12 +441,6 @@ public:
 
             gLightClusterWidth = RELAXED_LOCAL_GROUP_SIZE;
             gLightClusterHeight = RELAXED_LOCAL_GROUP_SIZE;
-
-            if (pRenderer->pGpu->mMaxTotalComputeThreads < 256)
-            {
-                ShowUnsupportedMessage("Allowed limit of total compute threads is lower than supported by this application.");
-                return false;
-            }
         }
 
         if (pRenderer->pGpu->mGpuVendorPreset.mPresetLevel <= GPU_PRESET_LOW)

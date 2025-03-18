@@ -350,7 +350,7 @@ public:
             // check for init success
             if (!pRenderer[0])
             {
-                ShowUnsupportedMessage("Failed To Initialize renderer!");
+                ShowUnsupportedMessage(getUnsupportedGPUMsg());
                 return false;
             }
             initRootSignature(pRenderer[0], &rootDesc);
@@ -389,7 +389,7 @@ public:
                     // check for init success
                     if (!pRenderer[i])
                     {
-                        ShowUnsupportedMessage("Failed To Initialize renderer!");
+                        ShowUnsupportedMessage(getUnsupportedGPUMsg());
                         return false;
                     }
                     initRootSignature(pRenderer[i], &rootDesc);
