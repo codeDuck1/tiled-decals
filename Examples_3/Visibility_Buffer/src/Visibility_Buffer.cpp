@@ -2949,8 +2949,11 @@ public:
 #ifdef QUEST_VR
         currentFrame->gPerFrameVBUniformData.cullingMVP[VIEW_SHADOW] =
             currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].mvp.mCamera;
-        currentFrame->gPerFrameVBUniformData.cullingMVP[VIEW_CAMERA] =
-            CameraMatrix::perspectiveCombinedVREyes(gAppSettings.nearPlane, gAppSettings.farPlane) * cameraView.mCamera * cameraModel;
+        mat4 superFrustumView;
+        mat4 superFrustumProject;
+        CameraMatrix::superFrustumReverseZ(cameraView, gAppSettings.nearPlane, gAppSettings.farPlane, superFrustumView,
+                                           superFrustumProject);
+        currentFrame->gPerFrameVBUniformData.cullingMVP[VIEW_CAMERA] = superFrustumProject * superFrustumView * cameraModel;
 #endif
         /************************************************************************/
         // Culling data
