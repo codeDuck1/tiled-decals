@@ -2250,7 +2250,7 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		#we don't want to build Xbox one solutions when building PC
 		#we don't want to run ImageConvertTools when building PC
 		#we don't want to run AssetPipelineCmd when building PC
-		if "PC_Visual_Studio_2019" in proj and projConfig in proj and not "ImageConvertTools" in proj and not "AssetPipelineCmd" in proj:
+		if "PC_VS2019" in proj and projConfig in proj and not "ImageConvertTools" in proj and not "AssetPipelineCmd" in proj:
 			fileList.append(proj)
 
 	for proj in fileList:
@@ -2504,7 +2504,7 @@ def TestXboxProjects(benchmarkFrames):
 	fileList = []
 	filenameList = []
 	for proj in projects:
-		if "XBOX_Visual_Studio_2019" in proj:# and projConfig in proj:
+		if "XBOX_VS2019" in proj:# and projConfig in proj:
 			if "Loose" in proj and projConfig in proj:
 				fileList.append(os.path.dirname(proj))
 				filename = proj.split('\\')
@@ -2889,7 +2889,7 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 	fileList = []
 
 	for proj in projects:
-		if "NX_Visual_Studio_2019" in proj and config in proj:
+		if "NX_VS2019" in proj and config in proj:
 			fileList.append(proj)
 	
 	NXConnectToTarget()
@@ -3011,7 +3011,7 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 	config = "Debug" if (sanitizer_pass or arguments.rundebug) else "Release"
 
 	for proj in projects:
-		if "PS4_Visual_Studio_2019" in proj and config in proj :
+		if "PS4_VS2019" in proj and config in proj :
 			fileList.append(proj)
 
 	for filename in fileList:
@@ -3147,7 +3147,7 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 	config = "Debug" if (sanitizer_pass or arguments.rundebug) else "Release"
 
 	for proj in projects:
-		if "Prospero_Visual_Studio_2019" in proj and config in proj :
+		if "Prospero_VS2019" in proj and config in proj :
 			fileList.append(proj)
 
 	for filename in fileList:
@@ -3531,8 +3531,8 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 	errorOccured = False
 	shouldWarn = False
 
-	solutionPath = "./Examples_3/Unit_Tests/Android_VisualStudio2019" if not quest else "./Examples_3/Unit_Tests/Quest_VisualStudio2019"
-	solutionDir = "Android_VisualStudio2019" if not quest else "Quest_VisualStudio2019"
+	solutionPath = "./Examples_3/Unit_Tests/Android_VS2019" if not quest else "./Examples_3/Unit_Tests/Quest_VS2019"
+	solutionDir = "Android_VS2019" if not quest else "Quest_VS2019"
 
 	projects = GetFilesPathByExtension(solutionPath,"apk",False)
 	if (browserstackTesting == False):
@@ -3541,11 +3541,11 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 	vb_solutionPath = f"./Examples_3/Visibility_Buffer/{solutionDir}"
 	projects += GetFilesPathByExtension(vb_solutionPath,"apk",False)
 	if not quest:
-		vb2_solutionPath = "./Examples_3/Visibility_Buffer2/Android_VisualStudio2019"
+		vb2_solutionPath = "./Examples_3/Visibility_Buffer2/Android_VS2019"
 		projects += GetFilesPathByExtension(vb2_solutionPath,"apk",False)
-		ephemeris_solutionPath = "../Custom-Middleware/Examples_3/Ephemeris/Android_VisualStudio2019"
+		ephemeris_solutionPath = "../Custom-Middleware/Examples_3/Ephemeris/Android_VS2019"
 		projects += GetFilesPathByExtension(ephemeris_solutionPath,"apk",False)
-		rtgi_solutionPath = "../Custom-Middleware/Examples_3/RTGI/Android_VisualStudio2019"
+		rtgi_solutionPath = "../Custom-Middleware/Examples_3/RTGI/Android_VS2019"
 		projects += GetFilesPathByExtension(rtgi_solutionPath,"apk",False)
 
 	fileList = []
@@ -3761,7 +3761,7 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 		print("Could not find MSBuild 17, Is Visual Studio 17 installed ?")
 		sys.exit(-1)
 
-	solutionPath = "./Examples_3/Unit_Tests/Android_VisualStudio2019" if not quest else "./Examples_3/Unit_Tests/Quest_VisualStudio2019"
+	solutionPath = "./Examples_3/Unit_Tests/Android_VS2019" if not quest else "./Examples_3/Unit_Tests/Quest_VS2019"
 	platformName = "Android" if not quest else "Quest"
 
 	projects = GetFilesPathByExtension("./Jenkins/","buildproj",False)
@@ -3778,7 +3778,7 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 	if len(fileList) == 0:
 		fileList = GetFilesPathByExtension(solutionPath,"sln",False)
 		if not quest:
-			vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2019"
+			vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VS2019"
 			fileList += GetFilesPathByExtension(vb_solutionPath,"sln",False)
 
 	msbuildVerbosity = "/verbosity:minimal"
@@ -3829,7 +3829,7 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 		print("Validating APKs...")
 		apks = GetFilesPathByExtension(solutionPath,"apk",False)
 		if not quest:
-			vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VisualStudio2019"
+			vb_solutionPath = "./Examples_3/Visibility_Buffer/Android_VS2019"
 			apks += GetFilesPathByExtension(vb_solutionPath,"apk",False)
 		for apk in apks:
 			apkCmd = [os.environ['ANDROID_SDK_ROOT'] + "/cmdline-tools/latest/bin/apkanalyzer.bat", "apk", "summary", apk]
@@ -4040,7 +4040,7 @@ def BuildWindowsProjects(args):
 		#it's added to the Xbox build list only but should be compiled for PC
 		if ("Xbox" in proj or "XBOXOne" in proj) and not "debug_capture" in proj.lower():
 			currPlatform = xboxPlatform
-		elif "Switch" in proj or "NX_Visual_Studio_2019" in proj:
+		elif "Switch" in proj or "NX_VS2019" in proj:
 			currPlatform = switchPlatform
 		else:
 			currPlatform = pcPlatform

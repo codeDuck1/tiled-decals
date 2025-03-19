@@ -215,19 +215,19 @@ class Platform(Enum):
 
     def dir(self) -> str:
         if self == Platform.Win10:
-            return 'PC_Visual_Studio_2019'
+            return 'PC_VS2019'
         elif self == Platform.PS4:
-            return 'PS4_Visual_Studio_2019'
+            return 'PS4_VS2019'
         elif self == Platform.PS5:
-            return 'Prospero_Visual_Studio_2019'
+            return 'Prospero_VS2019'
         elif self == Platform.Switch:
-            return 'NX_Visual_Studio_2019'
+            return 'NX_VS2019'
         elif self == Platform.XboxS or self == Platform.XboxOne:
-            return 'XBOX_Visual_Studio_2019'
+            return 'XBOX_VS2019'
         elif self == Platform.Android:
-            return 'Android_VisualStudio2019'
+            return 'Android_VS2019'
         elif self == Platform.Quest:
-            return 'Quest_VisualStudio2019'
+            return 'Quest_VS2019'
         elif self == Platform.Linux:
             return 'SteamOS_CodeLite'
         elif self == Platform.MacOS or self == Platform.IOS:
