@@ -215,7 +215,7 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 	if (utName.lower() == 'visibility_buffer' or utName.lower() == '09_lightshadowplayground' ) and ( device == "quest" ):
 		psnrThreshold = 50 # Alpha tested geometry appears to render with jittering, so several green pixels shift around in-between runs.
 	if (utName.lower() == 'rtgi' ):
-		psnrThreshold = 50 # Animated shadow uses delta time so not deterministic
+		psnrThreshold = 30 # Animated shadow + noise + animated troopers uses delta time, so not deterministic
 	if browserstack:
 		psnrThreshold = 20.0
 
