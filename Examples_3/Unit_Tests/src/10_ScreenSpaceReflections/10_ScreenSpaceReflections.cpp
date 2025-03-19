@@ -50,7 +50,7 @@
 // Input
 #include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
 
-#include "samplerBlueNoiseErrorDistribution_128x128_OptimizedFor_2d2d2d2d_2spp.cpp"
+#include "SamplerBlueNoiseErrorDistribution_128x128_OptimizedFor_2d2d2d2d_2spp.cpp"
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 

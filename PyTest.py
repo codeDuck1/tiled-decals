@@ -215,15 +215,15 @@ class Platform(Enum):
 
     def dir(self) -> str:
         if self == Platform.Win10:
-            return 'PC Visual Studio 2019'
+            return 'PC_Visual_Studio_2019'
         elif self == Platform.PS4:
-            return 'PS4 Visual Studio 2019'
+            return 'PS4_Visual_Studio_2019'
         elif self == Platform.PS5:
-            return 'Prospero Visual Studio 2019'
+            return 'Prospero_Visual_Studio_2019'
         elif self == Platform.Switch:
-            return 'NX Visual Studio 2019'
+            return 'NX_Visual_Studio_2019'
         elif self == Platform.XboxS or self == Platform.XboxOne:
-            return 'XBOX Visual Studio 2019'
+            return 'XBOX_Visual_Studio_2019'
         elif self == Platform.Android:
             return 'Android_VisualStudio2019'
         elif self == Platform.Quest:
@@ -231,7 +231,7 @@ class Platform(Enum):
         elif self == Platform.Linux:
             return 'SteamOS_CodeLite'
         elif self == Platform.MacOS or self == Platform.IOS:
-            return 'macOS Xcode'
+            return 'macOS_Xcode'
         else:
             raise RuntimeError(f'Invalid platform `{self}`')
 
@@ -1205,7 +1205,7 @@ class TestReloadServer(TestExample):
         child = execute([sys.executable, str(SERVER_ROOT / 'ReloadServer.py')], wait=False, capture=False)
         # modify the shader
         shader_path = SHADER_ROOT / 'Basic.frag.fsl'
-        updated_shader_path = SHADER_ROOT / 'basic_rs_test.frag.fsl'
+        updated_shader_path = SHADER_ROOT / 'ReloadServerTestShader.frag.fsl'
 
         original = shader_path.read_text()
         modified = updated_shader_path.read_text()
