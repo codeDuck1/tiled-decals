@@ -1665,16 +1665,16 @@ def BuildXcodeProjects(args):
 
 	#since our projects for macos are all under a macos Xcode folder we can search for
 	#that specific folder name to gather source folders containing project/workspace for xcode
-	#macSourceFolders = FindFolderPathByName("Examples_3/","macOS Xcode", -1)
-	xcodeProjects = ["/../Custom-Middleware/Examples_3/Ephemeris/macOS Xcode/Ephemeris.xcodeproj",
-					"/../Custom-Middleware/Examples_3/Aura/macOS Xcode/Aura.xcodeproj",
-					"/Examples_3/Visibility_Buffer/macOS Xcode/Visibility_Buffer/Visibility_Buffer.xcodeproj",
-					"/Examples_3/Visibility_Buffer2/macOS Xcode/Visibility_Buffer2/Visibility_Buffer2.xcodeproj",
-					"/Examples_3/Unit_Tests/macOS Xcode/Unit_Tests.xcworkspace"]
+	#macSourceFolders = FindFolderPathByName("Examples_3/","macOS_Xcode", -1)
+	xcodeProjects = ["/../Custom-Middleware/Examples_3/Ephemeris/macOS_Xcode/Ephemeris.xcodeproj",
+					"/../Custom-Middleware/Examples_3/Aura/macOS_Xcode/Aura.xcodeproj",
+					"/Examples_3/Visibility_Buffer/macOS_Xcode/Visibility_Buffer/Visibility_Buffer.xcodeproj",
+					"/Examples_3/Visibility_Buffer2/macOS_Xcode/Visibility_Buffer2/Visibility_Buffer2.xcodeproj",
+					"/Examples_3/Unit_Tests/macOS_Xcode/Unit_Tests.xcworkspace"]
 
 	if not sanitizer_pass:
 		xcodeProjects.append("/Common_3/Tools/AssetPipeline/Apple/AssetPipelineCmd.xcodeproj")
-		xcodeProjects.append("/../Custom-Middleware/Examples_3/RTGI/macOS Xcode/RTGI.xcodeproj")
+		xcodeProjects.append("/../Custom-Middleware/Examples_3/RTGI/macOS_Xcode/RTGI.xcodeproj")
 
 	#if --assetpipeline fully ignore
 	if args.assetpipeline and not sanitizer_pass:
@@ -2250,7 +2250,7 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		#we don't want to build Xbox one solutions when building PC
 		#we don't want to run ImageConvertTools when building PC
 		#we don't want to run AssetPipelineCmd when building PC
-		if "PC Visual Studio 2019" in proj and projConfig in proj and not "ImageConvertTools" in proj and not "AssetPipelineCmd" in proj:
+		if "PC_Visual_Studio_2019" in proj and projConfig in proj and not "ImageConvertTools" in proj and not "AssetPipelineCmd" in proj:
 			fileList.append(proj)
 
 	for proj in fileList:
@@ -2498,13 +2498,13 @@ def TestXboxProjects(benchmarkFrames):
 
 	projConfig = "Release" if not arguments.rundebug else "Debug"
 	#get paths for exe in Loose folder
-	projects = GetFilesPathByExtension("Xbox/Examples_3", "exe", False)
+	projects = GetFilesPathByExtension("Xbox\\Examples_3", "exe", False)
 	# Remote editor
-	projects.extend(GetFilesPathByExtension("Xbox/Common_3/Tools/RemoteServer", "exe", False))
+	projects.extend(GetFilesPathByExtension("Xbox\\Common_3\\Tools\\RemoteServer", "exe", False))
 	fileList = []
 	filenameList = []
 	for proj in projects:
-		if "XBOX Visual Studio 2019" in proj:# and projConfig in proj:
+		if "XBOX_Visual_Studio_2019" in proj:# and projConfig in proj:
 			if "Loose" in proj and projConfig in proj:
 				fileList.append(os.path.dirname(proj))
 				filename = proj.split('\\')
@@ -2889,7 +2889,7 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 	fileList = []
 
 	for proj in projects:
-		if "NX Visual Studio 2019" in proj and config in proj:
+		if "NX_Visual_Studio_2019" in proj and config in proj:
 			fileList.append(proj)
 	
 	NXConnectToTarget()
@@ -3011,7 +3011,7 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 	config = "Debug" if (sanitizer_pass or arguments.rundebug) else "Release"
 
 	for proj in projects:
-		if "PS4 Visual Studio 2019" in proj and config in proj :
+		if "PS4_Visual_Studio_2019" in proj and config in proj :
 			fileList.append(proj)
 
 	for filename in fileList:
@@ -3147,7 +3147,7 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 	config = "Debug" if (sanitizer_pass or arguments.rundebug) else "Release"
 
 	for proj in projects:
-		if "Prospero Visual Studio 2019" in proj and config in proj :
+		if "Prospero_Visual_Studio_2019" in proj and config in proj :
 			fileList.append(proj)
 
 	for filename in fileList:
@@ -4040,7 +4040,7 @@ def BuildWindowsProjects(args):
 		#it's added to the Xbox build list only but should be compiled for PC
 		if ("Xbox" in proj or "XBOXOne" in proj) and not "debug_capture" in proj.lower():
 			currPlatform = xboxPlatform
-		elif "Switch" in proj or "NX Visual Studio 2019" in proj:
+		elif "Switch" in proj or "NX_Visual_Studio_2019" in proj:
 			currPlatform = switchPlatform
 		else:
 			currPlatform = pcPlatform
