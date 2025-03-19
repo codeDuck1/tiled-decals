@@ -11,11 +11,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
-    <ClCompile Include="..\src\Visibility_Buffer.cpp" />
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
+    <ClInclude Include="..\src\SanMiguel.h" />
     <ClInclude Include="..\src\Shaders\FSL\GLobal.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\GodrayBlur.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\LightClusters.srt.h" />
@@ -25,12 +21,16 @@
     <ClInclude Include="..\src\Shaders\FSL\Resolve.srt.h" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Unit_Tests\Android_VisualStudio2019\Libraries\OS\OS.vcxproj">
+    <ProjectReference Include="..\..\Unit_Tests\Quest_VS2019\Libraries\OS\OS.vcxproj">
       <Project>{3062376a-ea3d-4573-9a3f-cefdbe63c3aa}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\..\Unit_Tests\Android_VisualStudio2019\Libraries\Renderer\Renderer.vcxproj">
+    <ProjectReference Include="..\..\Unit_Tests\Quest_VS2019\Libraries\Renderer\Renderer.vcxproj">
       <Project>{db6193e0-3c12-450f-b344-dc4daed8c421}</Project>
     </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\src\SanMiguel.cpp" />
+    <ClCompile Include="..\src\Visibility_Buffer.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\src\Shaders\FSL\BatchCompaction.comp.fsl" />
@@ -67,7 +67,7 @@
     <RootNamespace>Visibility_Buffer</RootNamespace>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
-  <Import Project="..\..\Build_Props\VS\AGDEVersions.Android.props" />
+  <Import Project="..\..\Build_Props\VS\AGDEVersions.Quest.props" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="PropertySheets">
     <Import Project="..\..\..\Examples_3\Build_Props\VS\TF_Shared.props" />
@@ -76,14 +76,19 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Android-arm64-v8a'">
     <LinkIncremental>true</LinkIncremental>
     <IntDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\Intermediate\</IntDir>
-    <IncludePath>$(IncludePath)</IncludePath>
-    <LibraryPath>$(SolutionDir)\$(Platform)\$(Configuration);$(LibraryPath)</LibraryPath>
+    <IncludePath>
+    </IncludePath>
+    <LibraryPath>
+    </LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Android-arm64-v8a'">
     <LinkIncremental>false</LinkIncremental>
     <IntDir>$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\Intermediate\</IntDir>
     <IncludePath>$(IncludePath)</IncludePath>
     <LibraryPath>$(SolutionDir)\$(Platform)\$(Configuration);$(LibraryPath)</LibraryPath>
+    <AndroidGradleBuildType>$(Configuration)</AndroidGradleBuildType>
+    <CustomBuildAfterTargets>
+    </CustomBuildAfterTargets>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Android-arm64-v8a'">
     <ClCompile>
@@ -105,26 +110,25 @@
       </Command>
     </PreLinkEvent>
     <PostBuildEvent>
-      <Command>
-        %(Command)
-        set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
+      <Command>%(Command)
+      set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
-        xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
-        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
-        xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
-        xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
+      xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
+      xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
+      xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
+      xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
+      xcopy /Y /S /D "$(TheForgeRoot)\Common_3\Scripts\*.lua" "%ASSETS%Scripts\"
+      xcopy /Y /S /D "$(TheForgeRoot)\Examples_3\$(ProjectName)\src\Scripts\*.lua" "%ASSETS%Scripts\"
 
-        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
+      xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
 
-        if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
-        xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
-        xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
+      if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
+      xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
+      xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
-        xcopy /Y /S /D "$(SolutionDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"
-		xcopy /Y /S /D "$(SolutionDir)..\src\Scripts\*.lua" "%ASSETS%Scripts\"
-		xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "%ASSETS%Scripts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "%ASSETS%gpu.data*"
-      </Command>
+      xcopy /Y /S /D "$(TheForgeRoot)\Examples_3\$(ProjectName)\src\GPUCfg\*" "%ASSETS%GPUCfg\"
+      xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Quest\quest_gpu.data" "%ASSETS%gpu.data*"
+</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Android-arm64-v8a'">
@@ -137,6 +141,7 @@
       <SuppressStartupBanner>true</SuppressStartupBanner>
       <StandardLib>
       </StandardLib>
+      <PreprocessorDefinitions>QUEST_VR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
@@ -152,30 +157,35 @@
       </Command>
     </PreLinkEvent>
     <PostBuildEvent>
-      <Command>
-        %(Command)
-        set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
+      <Command>%(Command)
+      set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
-        xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
-        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
-        xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
-        xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
+      xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
+      xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
+      xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
+      xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
+      xcopy /Y /S /D "$(TheForgeRoot)\Common_3\Scripts\*.lua" "%ASSETS%Scripts\"
+      xcopy /Y /S /D "$(TheForgeRoot)\Examples_3\$(ProjectName)\src\Scripts\*.lua" "%ASSETS%Scripts\"
 
-        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
+      xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
 
-        if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
-        xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
-        xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
+      if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
+      xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
+      xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
-		xcopy /Y /S /D "$(SolutionDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"
-        xcopy /Y /S /D "$(SolutionDir)..\src\Scripts\*.lua" "%ASSETS%Scripts\"
-		xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "%ASSETS%Scripts\"
-        xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "%ASSETS%gpu.data*"
-      </Command>
+      xcopy /Y /S /D "$(TheForgeRoot)\Examples_3\$(ProjectName)\src\GPUCfg\*" "%ASSETS%GPUCfg\"
+      xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Quest\quest_gpu.data" "%ASSETS%gpu.data*"
+</Command>
     </PostBuildEvent>
     <Manifest>
       <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
     </Manifest>
+    <CustomBuildStep>
+      <Command>
+      </Command>
+      <Outputs>
+      </Outputs>
+    </CustomBuildStep>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

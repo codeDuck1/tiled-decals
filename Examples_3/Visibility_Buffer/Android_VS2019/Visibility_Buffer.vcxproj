@@ -11,57 +11,60 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\src\SanMiguel.cpp" />
+    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\Visibility_Buffer.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\SanMiguel.h" />
-    <ClInclude Include="..\src\Shaders\FSL\display.srt.h" />
-    <ClInclude Include="..\src\Shaders\FSL\Global.srt.h" />
+    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
+    <ClInclude Include="..\src\Shaders\FSL\GLobal.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\GodrayBlur.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\LightClusters.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\PerFrameSet.h" />
     <ClInclude Include="..\src\Shaders\FSL\PersistentSet.h" />
-    <ClInclude Include="..\src\Shaders\FSL\structs.h" />
     <ClInclude Include="..\src\Shaders\FSL\TriangleFiltering.srt.h" />
+    <ClInclude Include="..\src\Shaders\FSL\Resolve.srt.h" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Unit_Tests\Android_VisualStudio2019\Libraries\OS\OS.vcxproj">
+    <ProjectReference Include="..\..\Unit_Tests\Android_VS2019\Libraries\OS\OS.vcxproj">
       <Project>{3062376a-ea3d-4573-9a3f-cefdbe63c3aa}</Project>
     </ProjectReference>
-    <ProjectReference Include="Renderer\Renderer.vcxproj">
+    <ProjectReference Include="..\..\Unit_Tests\Android_VS2019\Libraries\Renderer\Renderer.vcxproj">
       <Project>{db6193e0-3c12-450f-b344-dc4daed8c421}</Project>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <FSLShader Include="..\src\Shaders\FSL\BinRasterizer.comp.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\ClearBuffers.comp.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\ClearRenderTarget.comp.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\CurveConversion.frag.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\DebugVisualize.h.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\BatchCompaction.comp.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\DebugMSAA.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Display.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Display.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Godray.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\GodrayBlur.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\LightClusters.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\LightClustersClear.comp.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\Rasterizer.h.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\Resolve.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\Resolve.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\ShaderDefs.h.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\Shaders.list" />
-    <FSLShader Include="..\src\Shaders\FSL\shading.h.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\Skybox.frag.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\Skybox.vert.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\TriangleBinning.h.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\shaders.list" />
+    <FSLShader Include="..\src\Shaders\FSL\Shading.h.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\ShadowPass.vert.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\ShadowPassAlpha.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\ShadowPassAlpha.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\TriangleFiltering.comp.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferBlitDepth.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\TriangleFilteringClear.comp.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferPass.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferPass.vert.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferPassAlpha.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferPassAlpha.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferResources.h.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferResourcesUtil.h.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferShade.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferShade.vert.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\MsaaEdgeDetect.frag.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\MsaaStencilDownscale.frag.fsl" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{610C39FA-F02B-4237-BA8C-4EED56FA8D9F}</ProjectGuid>
-    <RootNamespace>Visibility_Buffer2</RootNamespace>
-    <ProjectName>Visibility_Buffer2</ProjectName>
+    <RootNamespace>Visibility_Buffer</RootNamespace>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <Import Project="..\..\Build_Props\VS\AGDEVersions.Android.props" />
@@ -103,7 +106,7 @@
     </PreLinkEvent>
     <PostBuildEvent>
       <Command>
-        %(Command) 
+        %(Command)
         set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
         xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
@@ -111,13 +114,16 @@
         xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
 
+        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
+
         if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
         xcopy /Y /S /D "$(SolutionDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"
-        xcopy /Y /S /D "$(ProjectDir)..\..\..\Common_3\OS\Android\android_gpu.data" "%ASSETS%gpu.data*"
+		xcopy /Y /S /D "$(SolutionDir)..\src\Scripts\*.lua" "%ASSETS%Scripts\"
 		xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "%ASSETS%Scripts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "%ASSETS%gpu.data*"
       </Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -147,7 +153,7 @@
     </PreLinkEvent>
     <PostBuildEvent>
       <Command>
-        %(Command) 
+        %(Command)
         set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
         xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
@@ -155,13 +161,16 @@
         xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
 
+        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
+
         if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\CompiledShaders\" "%ASSETS%CompiledShaders\"
 
-        xcopy /Y /S /D "$(SolutionDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"
-        xcopy /Y /S /D "$(ProjectDir)..\..\..\Common_3\OS\Android\android_gpu.data" "%ASSETS%gpu.data*"
+		xcopy /Y /S /D "$(SolutionDir)..\src\GPUCfg\*" "%ASSETS%GPUCfg\"
+        xcopy /Y /S /D "$(SolutionDir)..\src\Scripts\*.lua" "%ASSETS%Scripts\"
 		xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "%ASSETS%Scripts\"
+        xcopy /Y /S /D "$(TheForgeRoot)Common_3\OS\Android\android_gpu.data" "%ASSETS%gpu.data*"
       </Command>
     </PostBuildEvent>
     <Manifest>
