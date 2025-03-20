@@ -73,7 +73,7 @@ git submodule update --init --recursive --remote "Switch"
 git submodule update --init --recursive --remote "Xbox"
 git submodule update --init --recursive --remote "Prospero"
 git submodule update --init --recursive --remote "Common_3/Graphics/ThirdParty/PrivateNvidia"
-git submodule update --init --recursive --remote "Common_3/OS/ThirdParty/PrivateOculus/ovr_sdk_mobile"
+git submodule update --init --recursive --remote "Common_3/OS/ThirdParty/PrivateOculus/ovr_openxr"
 
 echo.
 echo PRE_BUILD complete.
