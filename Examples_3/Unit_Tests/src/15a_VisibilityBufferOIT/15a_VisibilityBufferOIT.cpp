@@ -2276,7 +2276,7 @@ public:
                 if (gAppSettings.mEnableVRS)
                 {
                     cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "VRS Resolve Pass");
-                    pScreenRenderTarget = pResolveVRSRenderTarget[frameIdx];
+                    pScreenRenderTarget = pResolveVRSRenderTarget[1 - frameIdx];
                     RenderTargetBarrier barriers[] = {
                         { pRenderTargetMSAA, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE },
                         { pIntermediateRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
