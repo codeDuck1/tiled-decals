@@ -166,8 +166,8 @@ Buffer*   pSpriteIndexBuffer = NULL;
 Buffer*   pSpriteVertexBuffer = NULL;
 Pipeline* pSpritePipeline = NULL;
 
-DescriptorSet* pDescriptorSetTexture = NULL;
-DescriptorSet* pDescriptorSetUniforms = NULL;
+DescriptorSet* pDescriptorSetPersistent = NULL;
+DescriptorSet* pDescriptorSetPerFrame = NULL;
 
 Texture* pSpriteTexture = NULL;
 
@@ -953,8 +953,8 @@ public:
         {
             cmdBeginDebugMarker(cmd, 1, 0, 1, "Draw Sprites");
             cmdBindPipeline(cmd, pSpritePipeline);
-            cmdBindDescriptorSet(cmd, 0, pDescriptorSetTexture);
-            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetUniforms);
+            cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
+            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
             uint32_t vertexStride = sizeof(float);
             cmdBindVertexBuffer(cmd, 1, &pSpriteVertexBuffer, &vertexStride, NULL);
             cmdBindIndexBuffer(cmd, pSpriteIndexBuffer, INDEX_TYPE_UINT16, 0);
@@ -1030,15 +1030,15 @@ public:
     void addDescriptorSets()
     {
         DescriptorSetDesc setDesc = SRT_SET_DESC(SrtData, Persistent, 1, 0);
-        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTexture);
+        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPersistent);
         setDesc = SRT_SET_DESC(SrtData, PerFrame, gDataBufferCount, 0);
-        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUniforms);
+        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPerFrame);
     }
 
     void removeDescriptorSets()
     {
-        removeDescriptorSet(pRenderer, pDescriptorSetTexture);
-        removeDescriptorSet(pRenderer, pDescriptorSetUniforms);
+        removeDescriptorSet(pRenderer, pDescriptorSetPersistent);
+        removeDescriptorSet(pRenderer, pDescriptorSetPerFrame);
     }
 
     void addShaders()
@@ -1106,12 +1106,12 @@ public:
         DescriptorData params[1] = {};
         params[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gTexture);
         params[0].ppTextures = &pSpriteTexture;
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetTexture, 1, params);
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 1, params);
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             params[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gInstanceBuffer);
             params[0].ppBuffers = &pSpriteVertexBuffers[i];
-            updateDescriptorSet(pRenderer, i, pDescriptorSetUniforms, 1, params);
+            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 1, params);
         }
     }
 };

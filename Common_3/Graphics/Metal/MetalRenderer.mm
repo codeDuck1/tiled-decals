@@ -70,10 +70,10 @@
 #if defined(AUTOMATED_TESTING)
 #include "IScreenshot.h"
 #endif
-#define MAX_BUFFER_BINDINGS            31
+#define MAX_BUFFER_BINDINGS                        31
 // Start vertex attribute bindings at index 30 and decrement so we can bind regular buffers from index 0 for simplicity
-#define VERTEX_BINDING_OFFSET          (MAX_BUFFER_BINDINGS - 1)
-#define DESCRIPTOR_UPDATE_FREQ_PADDING 0
+#define VERTEX_BINDING_OFFSET                      (MAX_BUFFER_BINDINGS - 1)
+#define DESCRIPTOR_SET_ARGUMENT_BUFFER_START_INDEX 2
 
 VkAllocationCallbacks gMtlAllocationCallbacks = {
     // pUserData
@@ -397,8 +397,14 @@ void cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorS
     ASSERT(pDescriptorSet);
     ASSERT(index < pDescriptorSet->mMaxSets);
 
-    pCmd->mBoundDescriptorSets[pDescriptorSet->mNodeIndex] = pDescriptorSet;
-    pCmd->mBoundDescriptorSetIndices[pDescriptorSet->mNodeIndex] = index;
+    // if no pipeline is bound yet, mask this descriptor set to be bound when cmdBindPipeline is called
+    if (pCmd->pBoundPipeline == NULL)
+    {
+        pCmd->mBoundDescriptorSets[pDescriptorSet->mSetIndex] = pDescriptorSet;
+        pCmd->mBoundDescriptorSetIndices[pDescriptorSet->mSetIndex] = index;
+        pCmd->mShouldRebindDescriptorSetsMask |= 0x01 << pDescriptorSet->mSetIndex;
+        return;
+    }
     uint8_t stages = (pCmd->pBoundPipeline->mType == PIPELINE_TYPE_COMPUTE) ? SHADER_STAGE_COMP : SHADER_STAGE_VERT | SHADER_STAGE_FRAG;
     if (pDescriptorSet->pRootDescriptorData)
     {
@@ -488,17 +494,17 @@ void cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorS
         // argument buffers
         if (stages & SHADER_STAGE_VERT)
         {
-            [pCmd->pRenderEncoder setVertexBuffer:buffer offset:offset atIndex:pDescriptorSet->mNodeIndex];
+            [pCmd->pRenderEncoder setVertexBuffer:buffer offset:offset atIndex:pDescriptorSet->mArgumentBufferIndex];
         }
 
         if (stages & SHADER_STAGE_FRAG)
         {
-            [pCmd->pRenderEncoder setFragmentBuffer:buffer offset:offset atIndex:pDescriptorSet->mNodeIndex];
+            [pCmd->pRenderEncoder setFragmentBuffer:buffer offset:offset atIndex:pDescriptorSet->mArgumentBufferIndex];
         }
 
         if (stages & SHADER_STAGE_COMP)
         {
-            [pCmd->pComputeEncoder setBuffer:buffer offset:offset atIndex:pDescriptorSet->mNodeIndex];
+            [pCmd->pComputeEncoder setBuffer:buffer offset:offset atIndex:pDescriptorSet->mArgumentBufferIndex];
         }
 
         // useResource on the untracked resources (UAVs, RTs)
@@ -601,7 +607,10 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
     ASSERT(pDescriptorSet);
 
     pDescriptorSet->pDescriptors = pDesc->pDescriptors;
-    pDescriptorSet->mNodeIndex = pDesc->mIndex;
+    pDescriptorSet->mNodeIndex = pDesc->mNodeIndex;
+    // 0 and 1 are reserved for cmdWriteMarker
+    pDescriptorSet->mArgumentBufferIndex = pDesc->mIndex + DESCRIPTOR_SET_ARGUMENT_BUFFER_START_INDEX;
+    pDescriptorSet->mSetIndex = pDesc->mSetIndex;
     pDescriptorSet->mMaxSets = pDesc->mMaxSets;
     pDescriptorSet->mForceArgumentBuffer = pDesc->mForceArgumentBuffer;
 
@@ -4019,6 +4028,7 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
     ASSERT(pCmd);
     ASSERT(pPipeline);
 
+    uint32_t shouldRebind = pCmd->mShouldRebindPipeline;
     pCmd->pBoundPipeline = pPipeline;
     pCmd->mShouldRebindPipeline = 0;
 
@@ -4107,6 +4117,23 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
             ASSERT(false); // unknown pipeline type
         }
     }
+
+    // if pipeline type changed we need to force rebind the shared sets
+    bool     pipelineTypeChanged = barrierRequired;
+    uint32_t rebindMask = (pipelineTypeChanged || shouldRebind) ? MAX_DESCRIPTOR_SETS_MASK : pCmd->mShouldRebindDescriptorSetsMask;
+    for (uint32_t i = 0; i < MAX_DESCRIPTOR_SETS; i++)
+    {
+        uint32_t currSetMask = 0x01 << i;
+
+        if (rebindMask & currSetMask)
+        {
+            if (pCmd->mBoundDescriptorSets[i])
+            {
+                cmdBindDescriptorSet(pCmd, pCmd->mBoundDescriptorSetIndices[i], pCmd->mBoundDescriptorSets[i]);
+            }
+        }
+    }
+    pCmd->mShouldRebindDescriptorSetsMask = 0;
 }
 
 void cmdBindIndexBuffer(Cmd* pCmd, Buffer* pBuffer, uint32_t indexType, uint64_t offset)

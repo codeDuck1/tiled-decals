@@ -110,8 +110,8 @@ Buffer*        pSkyBoxVertexBuffer = NULL;
 Pipeline*      pSkyBoxDrawPipeline = NULL;
 Texture*       pSkyBoxTextures[6];
 Sampler*       pSkyBoxSampler = {};
-DescriptorSet* pDescriptorSetTexture = { NULL };
-DescriptorSet* pDescriptorSetUniforms = { NULL };
+DescriptorSet* pDescriptorSetPersistent = { NULL };
+DescriptorSet* pDescriptorSetPerFrame = { NULL };
 
 Buffer* pUniformBuffer[gDataBufferCount] = { NULL };
 
@@ -958,6 +958,8 @@ public:
 
         Cmd* cmd = elem.pCmds[0];
         beginCmd(cmd);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
+        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
 
         cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
         if (pRenderer->pGpu->mPipelineStatsQueries)
@@ -988,8 +990,6 @@ public:
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw Skybox");
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 1.0f, 1.0f);
         cmdBindPipeline(cmd, pSkyBoxDrawPipeline);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetTexture);
-        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetUniforms);
         cmdBindVertexBuffer(cmd, 1, &pSkyBoxVertexBuffer, &skyboxVbStride, NULL);
         cmdDraw(cmd, 36, 0);
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
@@ -1122,15 +1122,15 @@ public:
     void addDescriptorSets()
     {
         DescriptorSetDesc descPersisent = SRT_SET_DESC(SrtData, Persistent, 1, 0);
-        addDescriptorSet(pRenderer, &descPersisent, &pDescriptorSetTexture);
+        addDescriptorSet(pRenderer, &descPersisent, &pDescriptorSetPersistent);
         DescriptorSetDesc descUniforms = SRT_SET_DESC(SrtData, PerFrame, gDataBufferCount, 0);
-        addDescriptorSet(pRenderer, &descUniforms, &pDescriptorSetUniforms);
+        addDescriptorSet(pRenderer, &descUniforms, &pDescriptorSetPerFrame);
     }
 
     void removeDescriptorSets()
     {
-        removeDescriptorSet(pRenderer, pDescriptorSetUniforms);
-        removeDescriptorSet(pRenderer, pDescriptorSetTexture);
+        removeDescriptorSet(pRenderer, pDescriptorSetPerFrame);
+        removeDescriptorSet(pRenderer, pDescriptorSetPersistent);
     }
 
     void addShaders()
@@ -1225,14 +1225,14 @@ public:
         params[5].ppTextures = &pSkyBoxTextures[5];
         params[6].mIndex = SRT_RES_IDX(SrtData, Persistent, gSampler);
         params[6].ppSamplers = &pSkyBoxSampler;
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetTexture, TF_ARRAY_COUNT(params), params);
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, TF_ARRAY_COUNT(params), params);
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             DescriptorData uParams[1] = {};
             uParams[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gUniformBlock);
             uParams[0].ppBuffers = &pUniformBuffer[i];
-            updateDescriptorSet(pRenderer, i, pDescriptorSetUniforms, 1, uParams);
+            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 1, uParams);
         }
     }
 };

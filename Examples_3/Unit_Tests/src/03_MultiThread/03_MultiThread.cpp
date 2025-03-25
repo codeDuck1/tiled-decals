@@ -112,6 +112,12 @@ struct CpuGraph
     ViewPortState mViewPort;                       // view port for different core
 };
 
+struct UniformBlock
+{
+    CameraMatrix mProjectView;
+    CameraMatrix mSkyProjectView;
+};
+
 int      gTotalParticleCount = 2000000;
 uint32_t gGraphWidth = 200;
 uint32_t gGraphHeight = 100;
@@ -131,8 +137,7 @@ Shader*        pShader = NULL;
 Shader*        pSkyBoxDrawShader = NULL;
 Shader*        pGraphShader = NULL;
 Buffer*        pParticleVertexBuffer = NULL;
-Buffer*        pProjViewUniformBuffer[gDataBufferCount] = { NULL };
-Buffer*        pSkyboxUniformBuffer[gDataBufferCount] = { NULL };
+Buffer*        pUniformBuffer[gDataBufferCount] = { NULL };
 Buffer*        pSkyBoxVertexBuffer = NULL;
 Buffer*        pBackGroundVertexBuffer[gDataBufferCount] = { NULL };
 Buffer*        pPerDrawBuffers[gDataBufferCount][gMaxThreadCount];
@@ -141,8 +146,8 @@ Pipeline*      pSkyBoxDrawPipeline = NULL;
 Pipeline*      pGraphLinePipeline = NULL;
 Pipeline*      pGraphLineListPipeline = NULL;
 Pipeline*      pGraphTrianglePipeline = NULL;
-DescriptorSet* pDescriptorSet = NULL;
-DescriptorSet* pDescriptorSetUniforms = NULL;
+DescriptorSet* pDescriptorSetPersistent = NULL;
+DescriptorSet* pDescriptorSetPerFrame = NULL;
 DescriptorSet* pDescriptorSetPerDraw = NULL;
 Texture*       pTextures[5];
 Texture*       pSkyBoxTextures[6];
@@ -389,14 +394,12 @@ public:
         BufferLoadDesc ubDesc = {};
         ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        ubDesc.mDesc.mSize = sizeof(CameraMatrix);
+        ubDesc.mDesc.mSize = sizeof(UniformBlock);
         ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
         ubDesc.pData = NULL;
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            ubDesc.ppBuffer = &pProjViewUniformBuffer[i];
-            addResource(&ubDesc, NULL);
-            ubDesc.ppBuffer = &pSkyboxUniformBuffer[i];
+            ubDesc.ppBuffer = &pUniformBuffer[i];
             addResource(&ubDesc, NULL);
         }
 
@@ -522,8 +525,7 @@ public:
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            removeResource(pProjViewUniformBuffer[i]);
-            removeResource(pSkyboxUniformBuffer[i]);
+            removeResource(pUniformBuffer[i]);
         }
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
@@ -799,17 +801,17 @@ public:
 
         Cmd* cmd = elem.pCmds[0];
         beginCmd(cmd);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
+        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
         cmdBeginGpuFrameProfile(cmd, gGpuProfiletokens[0]); // pGpuProfiletokens[0] is reserved for main thread
 
-        BufferUpdateDesc viewProjCbv = { pProjViewUniformBuffer[gFrameIndex] };
+        BufferUpdateDesc viewProjCbv = { pUniformBuffer[gFrameIndex] };
         beginUpdateResource(&viewProjCbv);
-        memcpy(viewProjCbv.pMappedData, &gProjectView, sizeof(gProjectView));
+        UniformBlock ub = {};
+        ub.mProjectView = gProjectView;
+        ub.mSkyProjectView = gSkyboxProjectView;
+        memcpy(viewProjCbv.pMappedData, &ub, sizeof(UniformBlock));
         endUpdateResource(&viewProjCbv);
-
-        BufferUpdateDesc skyboxViewProjCbv = { pSkyboxUniformBuffer[gFrameIndex] };
-        beginUpdateResource(&skyboxViewProjCbv);
-        memcpy(skyboxViewProjCbv.pMappedData, &gSkyboxProjectView, sizeof(gSkyboxProjectView));
-        endUpdateResource(&skyboxViewProjCbv);
 
         RenderTargetBarrier barrier = { pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, &barrier);
@@ -823,8 +825,6 @@ public:
         //// draw skybox
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 1.0f, 1.0f);
         cmdBindPipeline(cmd, pSkyBoxDrawPipeline);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSet);
-        cmdBindDescriptorSet(cmd, gFrameIndex * 2 + 0, pDescriptorSetUniforms);
         const uint32_t skyboxStride = sizeof(float) * 4;
         cmdBindVertexBuffer(cmd, 1, &pSkyBoxVertexBuffer, &skyboxStride, NULL);
         cmdDraw(cmd, 36, 0);
@@ -986,9 +986,9 @@ public:
     void addDescriptorSets()
     {
         DescriptorSetDesc setDesc = SRT_SET_DESC(SrtData, Persistent, 1, 0);
-        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSet);
-        setDesc = SRT_SET_DESC(SrtData, PerBatch, gDataBufferCount * 2, 0);
-        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUniforms);
+        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPersistent);
+        setDesc = SRT_SET_DESC(SrtData, PerFrame, gDataBufferCount, 0);
+        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPerFrame);
         setDesc = SRT_SET_DESC(SrtData, PerDraw, gDataBufferCount * gMaxThreadCount, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPerDraw);
     }
@@ -996,8 +996,8 @@ public:
     void removeDescriptorSets()
     {
         removeDescriptorSet(pRenderer, pDescriptorSetPerDraw);
-        removeDescriptorSet(pRenderer, pDescriptorSetUniforms);
-        removeDescriptorSet(pRenderer, pDescriptorSet);
+        removeDescriptorSet(pRenderer, pDescriptorSetPerFrame);
+        removeDescriptorSet(pRenderer, pDescriptorSetPersistent);
     }
 
     void addShaders()
@@ -1051,7 +1051,7 @@ public:
         rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
 
         PipelineDesc graphicsPipelineDesc = {};
-        PIPELINE_LAYOUT_DESC(graphicsPipelineDesc, SRT_LAYOUT_DESC(SrtData, Persistent), NULL, SRT_LAYOUT_DESC(SrtData, PerBatch),
+        PIPELINE_LAYOUT_DESC(graphicsPipelineDesc, SRT_LAYOUT_DESC(SrtData, Persistent), SRT_LAYOUT_DESC(SrtData, PerFrame), NULL,
                              SRT_LAYOUT_DESC(SrtData, PerDraw));
         graphicsPipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
         GraphicsPipelineDesc& pipelineSettings = graphicsPipelineDesc.mGraphicsDesc;
@@ -1149,16 +1149,14 @@ public:
         params[7].mIndex = SRT_RES_IDX(SrtData, Persistent, gTexture);
         params[7].mCount = sizeof(pImageFileNames) / sizeof(pImageFileNames[0]);
         params[7].ppTextures = pTextures;
-        updateDescriptorSet(pRenderer, 0, pDescriptorSet, 8, params);
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 8, params);
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             params[0] = {};
-            params[0].mIndex = SRT_RES_IDX(SrtData, PerBatch, gUniformBlock);
-            params[0].ppBuffers = &pSkyboxUniformBuffer[i];
-            updateDescriptorSet(pRenderer, i * 2 + 0, pDescriptorSetUniforms, 1, params);
-            params[0].ppBuffers = &pProjViewUniformBuffer[i];
-            updateDescriptorSet(pRenderer, i * 2 + 1, pDescriptorSetUniforms, 1, params);
+            params[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gUniformBlock);
+            params[0].ppBuffers = &pUniformBuffer[i];
+            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 1, params);
         }
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
@@ -1347,6 +1345,8 @@ public:
         Cmd* cmd = data.pCmd;
         resetCmdPool(pRenderer, data.pCmdPool);
         beginCmd(cmd);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
+        cmdBindDescriptorSet(cmd, data.mFrameIndex, pDescriptorSetPerFrame);
         cmdBeginGpuFrameProfile(cmd, gGpuProfiletokens[data.mThreadIndex + 1], false); // pGpuProfiletokens[0] is reserved for main thread
         char buffer[32] = {};
         snprintf(buffer, TF_ARRAY_COUNT(buffer), "Particle Thread Cmd %d", data.mThreadIndex);
@@ -1359,8 +1359,6 @@ public:
         cmdSetScissor(cmd, 0, 0, data.pRenderTarget->mWidth, data.pRenderTarget->mHeight);
         const uint32_t parDataStride = sizeof(uint32_t);
         cmdBindPipeline(cmd, pPipeline);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSet);
-        cmdBindDescriptorSet(cmd, data.mFrameIndex * 2 + 1, pDescriptorSetUniforms);
         cmdBindDescriptorSet(cmd, data.mFrameIndex * gMaxThreadCount + data.mThreadIndex, pDescriptorSetPerDraw);
         cmdBindVertexBuffer(cmd, 1, &pParticleVertexBuffer, &parDataStride, NULL);
         cmdDrawInstanced(cmd, data.mDrawCount, data.mStartPoint, 1, 0);

@@ -101,8 +101,8 @@ Pipeline* pPlaneDrawPipeline = NULL;
 Shader*   pShaderSkinning = NULL;
 Pipeline* pPipelineSkinning = NULL;
 
-DescriptorSet* pDescriptorSet = NULL;
-DescriptorSet* pDescriptorSetSkinning[2] = { NULL };
+DescriptorSet* pDescriptorSetPersistent = NULL;
+DescriptorSet* pDescriptorSetPerDraw = NULL;
 
 struct UniformDataBones
 {
@@ -997,7 +997,7 @@ public:
             const uint32_t stride = sizeof(float) * 6;
             cmdBeginDebugMarker(cmd, 1, 0, 1, "Draw Plane");
             cmdBindPipeline(cmd, pPlaneDrawPipeline);
-            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSet);
+            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerDraw);
             cmdBindVertexBuffer(cmd, 1, &pPlaneVertexBuffer, &stride, NULL);
             cmdDraw(cmd, 6, 0);
             cmdEndDebugMarker(cmd);
@@ -1016,8 +1016,8 @@ public:
         {
             cmdBeginDebugMarker(cmd, 1, 0, 1, "Draw Skinned Mesh");
             cmdBindPipeline(cmd, pPipelineSkinning);
-            cmdBindDescriptorSet(cmd, 0, pDescriptorSetSkinning[0]);
-            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetSkinning[1]);
+            cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
+            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerDraw);
             cmdBindVertexBuffer(cmd, 1, &pGeom->pVertexBuffers[0], pGeom->mVertexStrides, (uint64_t*)NULL);
             cmdBindIndexBuffer(cmd, pGeom->pIndexBuffer, pGeom->mIndexType, (uint64_t)NULL);
             cmdDrawIndexed(cmd, pGeom->mIndexCount, 0, 0);
@@ -1108,18 +1108,15 @@ public:
     void addDescriptorSets()
     {
         DescriptorSetDesc setDesc = SRT_SET_DESC(SrtData, Persistent, 1, 0);
-        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkinning[0]);
+        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPersistent);
         setDesc = SRT_SET_DESC(SrtData, PerDraw, gDataBufferCount, 0);
-        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSet);
-        setDesc = SRT_SET_DESC(SrtData, PerDraw, gDataBufferCount, 0);
-        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetSkinning[1]);
+        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPerDraw);
     }
 
     void removeDescriptorSets()
     {
-        removeDescriptorSet(pRenderer, pDescriptorSet);
-        removeDescriptorSet(pRenderer, pDescriptorSetSkinning[0]);
-        removeDescriptorSet(pRenderer, pDescriptorSetSkinning[1]);
+        removeDescriptorSet(pRenderer, pDescriptorSetPerDraw);
+        removeDescriptorSet(pRenderer, pDescriptorSetPersistent);
     }
 
     void addShaders()
@@ -1214,20 +1211,16 @@ public:
         params[0].ppTextures = &pTextureDiffuse;
         params[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gDdefaultSampler);
         params[1].ppSamplers = &pDefaultSampler;
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetSkinning[0], 2, params);
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 2, params);
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             DescriptorData uParams[2] = {};
             uParams[0].mIndex = SRT_RES_IDX(SrtData, PerDraw, gUniformBlock);
             uParams[0].ppBuffers = &pPlaneUniformBuffer[i];
-            updateDescriptorSet(pRenderer, i, pDescriptorSet, 1, uParams);
-
-            uParams[0].mIndex = SRT_RES_IDX(SrtData, PerDraw, gUniformBlock);
-            uParams[0].ppBuffers = &pPlaneUniformBuffer[i];
             uParams[1].mIndex = SRT_RES_IDX(SrtData, PerDraw, gBoneMatrices);
             uParams[1].ppBuffers = &pUniformBufferBones[i];
-            updateDescriptorSet(pRenderer, i, pDescriptorSetSkinning[1], 2, uParams);
+            updateDescriptorSet(pRenderer, i, pDescriptorSetPerDraw, 2, uParams);
         }
     }
 
