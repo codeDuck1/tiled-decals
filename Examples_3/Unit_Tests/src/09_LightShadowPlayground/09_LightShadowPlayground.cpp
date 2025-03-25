@@ -3013,8 +3013,6 @@ public:
 
         cmdBindPipeline(pCurCmd, pPipelines[geomSet]);
 
-        cmdBindDescriptorSet(pCurCmd, 0, pDescriptorSetPersistent);
-        cmdBindDescriptorSet(pCurCmd, gFrameIndex, pDescriptorSetPerFrame);
         cmdBindDescriptorSet(pCurCmd, gFrameIndex + tileIndex * gDataBufferCount, pDescriptorSetASMDepthPass);
 
         uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW + tileIndex, geomSet, 0) * sizeof(uint32_t);
@@ -6205,10 +6203,7 @@ public:
         for (uint32_t i = 0; i < NUM_GEOMETRY_SETS; ++i)
         {
             cmdBindPipeline(cmd, pPipelines[i]);
-            cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
             cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetDepthVBPass);
-
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
             cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
@@ -6240,8 +6235,6 @@ public:
         rt[1] = { pRenderTargets[1], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 
         cmdBindPipeline(cmd, pPipelineBlur);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSet);
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, rt);
 
@@ -6459,7 +6452,6 @@ public:
         }
 
         cmdBindPipeline(cmd, pPipelineSSSClear);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, viewIndex * gDataBufferCount + gFrameIndex, pDescriptorSetSSSPerBatch);
 
         uint32_t dispatchSizeX = (gSceneRes.mWidth + 7) / 8;
@@ -6504,7 +6496,6 @@ public:
         }
 #endif
         cmdBindPipeline(cmd, pipeline);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, viewIndex * gDataBufferCount + gFrameIndex, pDescriptorSetSSSPerBatch);
 
         // Dispatch the compute shader
@@ -6554,9 +6545,7 @@ public:
         endUpdateResource(&meshSDFConstantUpdate);
 
         cmdBindPipeline(cmd, pPipelineUpdateSDFVolumeTextureAtlas);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetUpdateRegion3DTexture);
-        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
 
         uint32_t* threadGroup = pShaderUpdateSDFVolumeTextureAtlas->mNumThreadsPerGroup;
 
@@ -6573,9 +6562,7 @@ public:
         cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, pDrawMeshVisMarkerName);
 
         cmdBindPipeline(cmd, pPipelineSDFMeshVisualization);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetBakedSDFMeshShadow);
-        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
 
 #ifdef QUEST_VR
         const uint32_t bufferIndex = gFrameIndex * VR_MULTIVIEW_COUNT + viewIndex;
@@ -6595,9 +6582,7 @@ public:
         cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, pDrawMeshSDFShadowMarkerName);
 
         cmdBindPipeline(cmd, pPipelineSDFMeshShadow);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetBakedSDFMeshShadow);
-        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
 
 #ifdef QUEST_VR
         const uint32_t bufferIndex = gFrameIndex * VR_MULTIVIEW_COUNT + viewIndex;
@@ -6630,8 +6615,6 @@ public:
         const uint32_t quadStride = sizeof(float) * 6;
         cmdBindPipeline(cmd, pPipelineUpsampleSDFShadow);
         cmdBindVertexBuffer(cmd, 1, &pBufferQuadVertex, &quadStride, NULL);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
         cmdDraw(cmd, 6, 0);
 
         cmdBindRenderTargets(cmd, NULL);
@@ -6688,8 +6671,6 @@ public:
 #endif
             cmdBindPipeline(cmd, pipeline);
 
-            cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
             cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetVBPass);
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
@@ -6706,7 +6687,7 @@ public:
     // DrawVisibilityBufferPass
     //  to get the draw / triangle IDs to reconstruct and interpolate vertex attributes per pixel. This method doesn't set any vertex/index
     //  buffer because the triangle positions are calculated internally using vertex_id.
-    void drawVisibilityBufferShade(Cmd* cmd, uint32_t frameIdx)
+    void drawVisibilityBufferShade(Cmd* cmd)
     {
         if (gCurrentShadowType == SHADOW_TYPE_ASM)
             updateASMUniform();
@@ -6748,8 +6729,6 @@ public:
         }
 #endif
         cmdBindPipeline(cmd, pipeline);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
 
         // A single triangle is rendered without specifying a vertex buffer (triangle positions are calculated internally using vertex_id)
         cmdDraw(cmd, 3, 0);
@@ -6765,8 +6744,7 @@ public:
             // Draw the skybox
             const uint32_t skyboxStride = sizeof(float) * 4;
             cmdBindPipeline(cmd, pPipelineSkybox);
-            cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
+
             cmdBindVertexBuffer(cmd, 1, &pBufferSkyboxVertex, &skyboxStride, NULL);
             cmdDraw(cmd, 36, 0);
 
@@ -7086,6 +7064,8 @@ public:
         {
             Cmd* cmd = elem.pCmds[0];
             beginCmd(cmd);
+            cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
+            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
 
 #if TEST_GPU_BREADCRUMBS
             if (pRenderer->pGpu->mGpuMarkers)
@@ -7114,9 +7094,6 @@ public:
                 triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
                 triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
 
-                triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetPersistent;
-                triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetPersistent;
-                triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetPerFrame;
                 triangleFilteringDesc.pDescriptorSetTriangleFilteringPerBatch = pDescriptorSetTriangleFiltering;
 
                 triangleFilteringDesc.mFrameIndex = gFrameIndex;
@@ -7221,7 +7198,7 @@ public:
                 {
                     computeScreenSpaceShadows(cmd, viewIndex);
                 }
-                drawVisibilityBufferShade(cmd, gFrameIndex);
+                drawVisibilityBufferShade(cmd);
             }
             else if (gCurrentShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
             {
@@ -7299,7 +7276,7 @@ public:
                 barriers[0] = { pRenderTargetDepth, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
                 cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
-                drawVisibilityBufferShade(cmd, gFrameIndex);
+                drawVisibilityBufferShade(cmd);
             }
 
 #if TEST_GPU_BREADCRUMBS
@@ -7412,7 +7389,6 @@ public:
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)destRT->mWidth, (float)destRT->mHeight, 0.0f, 1.0f);
         cmdSetScissor(cmd, 0, 0, destRT->mWidth, destRT->mHeight);
         cmdBindPipeline(cmd, pPipelineResolve);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdDraw(cmd, 3, 0);
 
         cmdBindRenderTargets(cmd, NULL);
@@ -7458,7 +7434,6 @@ public:
         cmdSetScissor(cmd, 0, 0, pDstCol->mWidth, pDstCol->mHeight);
 
         cmdBindPipeline(cmd, pPipelinePresentPass);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, index, pDescriptorSetDisplayPerDraw);
         cmdDraw(cmd, 3, 0);
         cmdBindRenderTargets(cmd, NULL);
@@ -7900,6 +7875,10 @@ public:
         DescriptorSetDesc setDesc = SRT_SET_DESC(SrtData, Persistent, 1, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPersistent);
 
+        /// Per Frame set.
+        setDesc = SRT_SET_DESC(SrtData, PerFrame, gDataBufferCount, 0);
+        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPerFrame);
+
         /// baked SDF Mesh Shadow
         setDesc = SRT_SET_DESC(BakedSDFMeshShadowSrtData, PerBatch, 1, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetBakedSDFMeshShadow);
@@ -7912,10 +7891,6 @@ public:
         /// update region 3d texture
         setDesc = SRT_SET_DESC(UpdateRegion3DTextureSrtData, PerBatch, 1, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetUpdateRegion3DTexture);
-
-        /// Persistent set.
-        setDesc = SRT_SET_DESC(SrtData, PerFrame, gDataBufferCount, 0);
-        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPerFrame);
 
         /// triangle filtering set.
         setDesc = SRT_SET_DESC(TriangleFilteringSrtData, PerBatch, gDataBufferCount, 0);
@@ -8009,9 +7984,7 @@ public:
 #endif
         removeDescriptorSet(pRenderer, pDescriptorSetSSSPerDraw);
         removeDescriptorSet(pRenderer, pDescriptorSetSSSPerBatch);
-        removeDescriptorSet(pRenderer, pDescriptorSetPersistent);
         removeDescriptorSet(pRenderer, pDescriptorSetTriangleFiltering);
-        removeDescriptorSet(pRenderer, pDescriptorSetPerFrame);
         removeDescriptorSet(pRenderer, pDescriptorSetDisplayPerDraw);
         removeDescriptorSet(pRenderer, pDescriptorSetGaussianBlurMSMPerDraw);
         removeDescriptorSet(pRenderer, pDescriptorSetGaussianBlurVSMPerDraw);
@@ -8022,6 +7995,8 @@ public:
         removeDescriptorSet(pRenderer, pDescriptorSetASMDepthPass);
         removeDescriptorSet(pRenderer, pDescriptorSetASMFillIndirection[0]);
         removeDescriptorSet(pRenderer, pDescriptorSetASMFillIndirection[1]);
+        removeDescriptorSet(pRenderer, pDescriptorSetPerFrame);
+        removeDescriptorSet(pRenderer, pDescriptorSetPersistent);
     }
 
     void prepareDescriptorSets()

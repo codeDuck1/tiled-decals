@@ -1410,6 +1410,8 @@ public:
 
             resetCmdPool(pRenderer, computeElem.pCmdPool);
             beginCmd(computeCmd);
+            cmdBindDescriptorSet(computeCmd, 0, pDescriptorSetPersistent);
+            cmdBindDescriptorSet(computeCmd, frameIdx, pDescriptorSetPerFrame);
 
             // Filter triangles
             cmdBeginGpuFrameProfile(computeCmd, gComputeProfileToken);
@@ -1485,6 +1487,8 @@ public:
 
             Cmd* graphicsCmd = graphicsElem.pCmds[0];
             beginCmd(graphicsCmd);
+            cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPersistent);
+            cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
             cmdBeginGpuFrameProfile(graphicsCmd, gGraphicsProfileToken);
 
             /************************/
@@ -1505,8 +1509,6 @@ public:
             // Clear shadow collector
             cmdBindPipeline(graphicsCmd, pPipelineCleanTexture);
             cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetVisibilityBufferShadePerBatch);
-            cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPersistent);
-            cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
             cmdDispatch(graphicsCmd, (uint32_t)ceil((float)gAppResolution.x / TEXTURE_CLEAR_THREAD_COUNT),
                         (uint32_t)ceil((float)gAppResolution.y / TEXTURE_CLEAR_THREAD_COUNT), 1);
 
@@ -1622,8 +1624,8 @@ public:
                 /***********************************/
                 cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Compute depth clusters");
                 {
-                    clearLightClusters(graphicsCmd, frameIdx);
-                    computeDepthBounds(graphicsCmd, frameIdx);
+                    clearLightClusters(graphicsCmd);
+                    computeDepthBounds(graphicsCmd);
                 }
                 cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
@@ -1634,7 +1636,7 @@ public:
                                                          RESOURCE_STATE_UNORDERED_ACCESS };
                     cmdResourceBarrier(graphicsCmd, 1, &depthBoundsBarrier, 0, NULL, 0, NULL);
                     // Light clustering
-                    computeLightClusters(graphicsCmd, frameIdx);
+                    computeLightClusters(graphicsCmd);
 
                     BufferBarrier lightBarriers[4];
                     lightBarriers[0] = { pLightClustersCount, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
@@ -1650,7 +1652,7 @@ public:
                 /***********************************/
                 cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "VB Shading Pass");
                 {
-                    drawVisibilityBufferShade(graphicsCmd, frameIdx);
+                    drawVisibilityBufferShade(graphicsCmd);
                 }
                 cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
@@ -1671,8 +1673,6 @@ public:
                     cmdResourceBarrier(graphicsCmd, 0, NULL, 1, &texBarrier, 0, NULL);
 
                     cmdBindPipeline(graphicsCmd, pPipelineFilterShadows);
-                    cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPersistent);
-                    cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
                     BufferUpdateDesc updateVertical = { pShadowFilteringConstantsUniformBuffers[frameIdx][0] };
                     beginUpdateResource(&updateVertical);
                     memcpy(updateVertical.pMappedData, &constants, sizeof(constants));
@@ -1689,8 +1689,6 @@ public:
                     beginUpdateResource(&updateHorizontal);
                     memcpy(updateHorizontal.pMappedData, &constants, sizeof(constants));
                     endUpdateResource(&updateHorizontal);
-                    cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPersistent);
-                    cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
                     cmdBindDescriptorSet(graphicsCmd, frameIdx * 2 + 1, pDescriptorSetShadowFilteringPerDraw);
                     cmdDispatch(graphicsCmd, (uint32_t)ceil((float)gAppResolution.x / SHADOWMAP_BLUR_THREAD_COUNT),
                                 (uint32_t)ceil((float)gAppResolution.y / SHADOWMAP_BLUR_THREAD_COUNT), 1);
@@ -1750,8 +1748,6 @@ public:
                     cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)finalTarget->mWidth, (float)finalTarget->mHeight, 0.0f, 1.0f);
                     cmdSetScissor(graphicsCmd, 0, 0, finalTarget->mWidth, finalTarget->mHeight);
                     cmdBindPipeline(graphicsCmd, pPipelinePresent);
-                    cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPersistent);
-                    cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
                     cmdDraw(graphicsCmd, 3, 0);
                     cmdBindRenderTargets(graphicsCmd, NULL);
                 }
@@ -2934,9 +2930,6 @@ public:
         TriangleFilteringPassDesc triangleFilteringDesc = {};
         triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
         triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
-        triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetPerFrame;
-        triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetPersistent;
-        triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetPerFrame;
         triangleFilteringDesc.pDescriptorSetTriangleFilteringPerBatch = pDescriptorSetTriangleFilteringPerBatch;
         triangleFilteringDesc.mFrameIndex = frameIndex;
         triangleFilteringDesc.mBuffersIndex = frameIndex;
@@ -2958,8 +2951,6 @@ public:
         endUpdateResource(&shadowConstantsBufferUpdate);
 
         cmdBindPipeline(cmd, pPipelineShadowPass[resourceIndex]);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdBindDescriptorSet(cmd, frameIdx * SHADOW_CONSTANTS_BUFFERS_COUNT + bufferIndex, pDescriptorSetShadowConstantsPerDraw);
         uint32_t view = cubeIndex == 0 ? VIEW_SHADOW : VIEW_POINT_SHADOW + particleIndex;
         uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(view, geomSets[resourceIndex], 0) * sizeof(uint32_t);
@@ -3059,8 +3050,6 @@ public:
         for (uint32_t i = 0; i < NUM_GEOMETRY_SETS; ++i)
         {
             cmdBindPipeline(cmd, pPipelineVisibilityBufferPass[i]);
-            cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-            cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
@@ -3072,7 +3061,7 @@ public:
     // Render a fullscreen triangle to evaluate shading for every pixel. This render step uses the render target generated by
     // DrawVisibilityBufferPass to get the draw / triangle IDs to reconstruct and interpolate vertex attributes per pixel. This method
     // doesn't set any vertex/index buffer because the triangle positions are calculated internally using vertex_id.
-    void drawVisibilityBufferShade(Cmd* cmd, uint32_t frameIdx)
+    void drawVisibilityBufferShade(Cmd* cmd)
     {
         // Set load actions to clear the screen to black
         BindRenderTargetsDesc bindDesc = {};
@@ -3086,16 +3075,14 @@ public:
         cmdSetScissor(cmd, 0, 0, pScreenRenderTarget->mWidth, pScreenRenderTarget->mHeight);
 
         cmdBindPipeline(cmd, pPipelineVisibilityBufferShadeSrgb);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetVisibilityBufferShadePerBatch);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         // A single triangle is rendered without specifying a vertex buffer (triangle positions are calculated internally using vertex_id)
         cmdDraw(cmd, 3, 0);
 
         cmdBindRenderTargets(cmd, NULL);
     }
 
-    void downsampleDepthBuffer(Cmd* cmd, uint32_t frameIdx)
+    void downsampleDepthBuffer(Cmd* cmd)
     {
         BindRenderTargetsDesc bindDesc = {};
         bindDesc.mRenderTargetCount = 1;
@@ -3107,26 +3094,22 @@ public:
         cmdSetViewport(cmd, 0, 0, (float)pRenderTargetDownsampleDepth->mWidth, (float)pRenderTargetDownsampleDepth->mHeight, 0.0f, 1.0f);
         cmdSetScissor(cmd, 0, 0, pRenderTargetDownsampleDepth->mWidth, pRenderTargetDownsampleDepth->mHeight);
         cmdBindPipeline(cmd, pPipelineDownsampleDepth);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdDraw(cmd, 3, 0);
         cmdBindRenderTargets(cmd, NULL);
         rtBarrier = { pRenderTargetDownsampleDepth, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, &rtBarrier);
     }
 
-    void computeDepthBounds(Cmd* cmd, uint32_t frameIdx)
+    void computeDepthBounds(Cmd* cmd)
     {
-        downsampleDepthBuffer(cmd, frameIdx);
+        downsampleDepthBuffer(cmd);
 
         uint2 dispatchSize =
             uint2((uint32_t)ceil((float)pRenderTargetDownsampleDepth->mWidth / pShaderComputeDepthBounds->mNumThreadsPerGroup[0]),
                   (uint32_t)ceil((float)pRenderTargetDownsampleDepth->mHeight / pShaderComputeDepthBounds->mNumThreadsPerGroup[1]));
 
         cmdBindPipeline(cmd, pPipelineComputeDepthBounds);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetClusterLightsPerBatch);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdDispatch(cmd, dispatchSize.x, dispatchSize.y, 1);
 
         BufferBarrier bb = { pDepthBoundsBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
@@ -3137,30 +3120,24 @@ public:
             (uint32_t)ceil((float)pDepthBuffer->mHeight /
                            (pShaderComputeDepthCluster->mNumThreadsPerGroup[1] * DEPTH_ClUSTERS_KERNEL_SIZE)));
         cmdBindPipeline(cmd, pPipelineComputeDepthCluster);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdDispatch(cmd, dispatchSize.x, dispatchSize.y, 1);
     }
 
     // Executes a compute shader to clear (reset) the the light clusters on the GPU
-    void clearLightClusters(Cmd* cmd, uint32_t frameIdx)
+    void clearLightClusters(Cmd* cmd)
     {
         cmdBindPipeline(cmd, pPipelineClearLightClusters);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetClusterLightsPerBatch);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdDispatch(cmd, 1, 1, 1);
     }
 
     // Executes a compute shader that computes the light clusters on the GPU
-    void computeLightClusters(Cmd* cmd, uint32_t frameIdx)
+    void computeLightClusters(Cmd* cmd)
     {
         uint32_t dispatchCount = (uint32_t)ceil(sqrt((float)MAX_LIGHT_COUNT));
 
         cmdBindPipeline(cmd, pPipelineClusterLights);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetClusterLightsPerBatch);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdDispatch(cmd, dispatchCount, dispatchCount, 1);
     }
 

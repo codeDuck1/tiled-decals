@@ -56,15 +56,14 @@ enum
     MAX_GPU_VENDOR_STRING_LENGTH = 256, // max size for GPUVendorPreset strings
     MAX_SAMPLE_LOCATIONS = 16,
     MAX_PUSH_CONSTANTS_32BIT_COUNT = 16,
+    MAX_DESCRIPTOR_SETS = 4,
+    MAX_DESCRIPTOR_SETS_MASK = 0x0F,
 #if defined(DIRECT3D12)
     MAX_DESCRIPTOR_TABLES = 8,
 #endif
 #if defined(VULKAN)
     MAX_PLANE_COUNT = 3,
     MAX_DESCRIPTOR_POOL_SIZE_ARRAY_COUNT = VK_DESCRIPTOR_TYPE_INPUT_ATTACHMENT + 1,
-#endif
-#if defined(METAL)
-    MAX_DESCRIPTOR_SETS = 8,
 #endif
 };
 #endif
@@ -1390,6 +1389,7 @@ typedef struct DEFINE_ALIGNED(DescriptorSet, ALIGN_DescriptorSet)
         uint32_t                 mMaxSets;
         uint32_t                 mSetIndex;
         uint32_t                 mNodeIndex;
+        size_t                   mHash;
     } mVk;
 #endif
 #if defined(METAL)
@@ -1411,6 +1411,8 @@ typedef struct DEFINE_ALIGNED(DescriptorSet, ALIGN_DescriptorSet)
         uint32_t                       mRootTextureCount : 10;
         uint32_t                       mRootSamplerCount : 10;
         uint8_t                        mNodeIndex;
+        uint8_t                        mSetIndex;
+        uint8_t                        mArgumentBufferIndex;
         uint8_t                        mStages;
         uint8_t                        mForceArgumentBuffer;
     };
@@ -1501,13 +1503,14 @@ typedef struct DEFINE_ALIGNED(Cmd, ALIGN_Cmd)
         D3D12_GPU_DESCRIPTOR_HANDLE mBoundHeapStartHandles[2];
 
         // Command buffer state
-        D3D12_GPU_DESCRIPTOR_HANDLE mBoundDescriptorSets[2][MAX_DESCRIPTOR_TABLES];
+        D3D12_GPU_DESCRIPTOR_HANDLE mBoundDescriptorSets[MAX_DESCRIPTOR_TABLES];
 #if defined(XBOX)
         D3D12_SAMPLE_POSITION mSampleLocations[MAX_SAMPLE_LOCATIONS];
 #endif
         uint32_t mNodeIndex : 4;
         uint32_t mType : 3;
         uint32_t mPipelineType : 3;
+        uint32_t mDescriptorTableDirtyMask: MAX_DESCRIPTOR_TABLES;
 #if defined(XBOX)
         // Required for setting occlusion query control
         uint32_t mSampleCount : 5;
@@ -1535,6 +1538,10 @@ typedef struct DEFINE_ALIGNED(Cmd, ALIGN_Cmd)
         uint32_t         mGridSizeX : 2;
         uint32_t         mGridSizeY : 2;
         uint32_t         mSampleCount : 5;
+        uint32_t         mShouldRebindDescriptorSetsMask: MAX_DESCRIPTOR_SETS;
+        DescriptorSet*   mBoundDescriptorSets[MAX_DESCRIPTOR_SETS];
+        uint32_t         mBoundDescriptorSetIndices[MAX_DESCRIPTOR_SETS];
+        size_t           mBoundDescriptorSetHashes[MAX_DESCRIPTOR_SETS];
     } mVk;
 #endif
 #if defined(METAL)
@@ -1566,6 +1573,7 @@ typedef struct DEFINE_ALIGNED(Cmd, ALIGN_Cmd)
         uint32_t             mSelectedPrimitiveType : 4;
         uint32_t             mPipelineType : 3;
         uint32_t             mShouldRebindPipeline : 1;
+        uint32_t             mShouldRebindDescriptorSetsMask: MAX_DESCRIPTOR_SETS;
         DescriptorSet*       mBoundDescriptorSets[MAX_DESCRIPTOR_SETS];
         uint32_t             mBoundDescriptorSetIndices[MAX_DESCRIPTOR_SETS];
 #ifdef ENABLE_DRAW_INDEX_BASE_VERTEX_FALLBACK
@@ -1927,8 +1935,9 @@ typedef struct StaticSamplerDesc
 #endif
 
 #if defined(METAL)
-// for metal : Buffers 0 to 3 are reserved for Argument buffers
-#define METAL_BUFFER_BIND_START_INDEX  4
+// for metal : Buffers 0 and 1 are reserved for markers
+// for metal : Buffers 2 to 5 are reserved for Argument buffers
+#define METAL_BUFFER_BIND_START_INDEX  6
 #define METAL_TEXTURE_BIND_START_INDEX 0
 struct MetalDescriptorSet
 {
@@ -1958,6 +1967,7 @@ typedef struct DescriptorSetDesc
     uint32_t          mDescriptorCount;
     const Descriptor* pDescriptors;
 #if defined(METAL)
+    uint32_t                  mSetIndex;
     uint32_t                  mForceArgumentBuffer;
     const MetalDescriptorSet* pSrtSets;
     uint32_t                  mSrtSetCount;

@@ -125,8 +125,8 @@ float4        gOcclusion1Color = float4(0.0f, 1.0f, 0.0f, 1.0f);
 
 Buffer* pProjViewUniformBuffer[gDataBufferCount] = { NULL };
 
-DescriptorSet* pDescriptorSetFrameUniforms = NULL;
-DescriptorSet* pDescriptorSetTextures = NULL;
+DescriptorSet* pDescriptorSetPersistent = NULL;
+DescriptorSet* pDescriptorSetFramePerFrame = NULL;
 
 uint32_t gFrameIndex = 0;
 
@@ -959,15 +959,15 @@ public:
     void addDescriptorSets()
     {
         DescriptorSetDesc setDesc = SRT_SET_DESC(SrtData, Persistent, 1, 0);
-        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetTextures);
+        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetPersistent);
         setDesc = SRT_SET_DESC(SrtData, PerFrame, gDataBufferCount, 0);
-        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetFrameUniforms);
+        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetFramePerFrame);
     }
 
     void removeDescriptorSets()
     {
-        removeDescriptorSet(pRenderer, pDescriptorSetTextures);
-        removeDescriptorSet(pRenderer, pDescriptorSetFrameUniforms);
+        removeDescriptorSet(pRenderer, pDescriptorSetPersistent);
+        removeDescriptorSet(pRenderer, pDescriptorSetFramePerFrame);
     }
 
     void prepareDescriptorSets()
@@ -992,7 +992,7 @@ public:
             params[6].ppTextures = pZipTexture;
             params[7].mIndex = SRT_RES_IDX(SrtData, Persistent, gSampler);
             params[7].ppSamplers = &pSamplerSkybox;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetTextures, 8, params);
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 8, params);
         }
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
@@ -1000,7 +1000,7 @@ public:
             DescriptorData params[1] = {};
             params[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gUniformBlock);
             params[0].ppBuffers = &pProjViewUniformBuffer[i];
-            updateDescriptorSet(pRenderer, i, pDescriptorSetFrameUniforms, 1, params);
+            updateDescriptorSet(pRenderer, i, pDescriptorSetFramePerFrame, 1, params);
         }
     }
 
@@ -1212,6 +1212,8 @@ public:
         // simply record the screen cleaning command
         Cmd* cmd = elem.pCmds[0];
         beginCmd(cmd);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
+        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFramePerFrame);
 
         cmdBeginGpuFrameProfile(cmd, gGpuProfileToken);
 
@@ -1243,7 +1245,7 @@ public:
             cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 1.0f, 1.0f);
             cmdBindPipeline(cmd, pOcclusionMax);
 
-            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFrameUniforms);
+            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFramePerFrame);
 
             occlusionQueryDesc.mIndex = gOccTestOcclusionSphereMaxIndex;
             cmdBeginQuery(cmd, pOcclusionQueryPool[gFrameIndex], &occlusionQueryDesc);
@@ -1258,9 +1260,6 @@ public:
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw skybox");
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 1.0f, 1.0f);
         cmdBindPipeline(cmd, pPipelineSkybox);
-
-        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFrameUniforms);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetTextures);
 
         const uint32_t skyboxStride = sizeof(float) * 4;
         cmdBindVertexBuffer(cmd, 1, &pSkyboxVertexBuffer, &skyboxStride, NULL);
@@ -1292,7 +1291,7 @@ public:
             cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Occlusion Test");
             cmdBindPipeline(cmd, pOcclusionTest);
 
-            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFrameUniforms);
+            cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFramePerFrame);
 
             occlusionQueryDesc.mIndex = gOccTestOcclusionSphereIndex * gViewCount;
             cmdBeginQuery(cmd, pOcclusionQueryPool[gFrameIndex], &occlusionQueryDesc);

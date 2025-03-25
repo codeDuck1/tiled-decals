@@ -285,8 +285,8 @@ Texture*       pGamepad = NULL;
 Texture*       pKeyboardMouse = NULL;
 Texture*       pInputDeviceTexture = NULL;
 Texture*       pPrevInputDeviceTexture = NULL;
-DescriptorSet* pDescriptorDevice = NULL;
-DescriptorSet* pDescriptorInputData = NULL;
+DescriptorSet* pDescriptorSetPersistent = NULL;
+DescriptorSet* pDescriptorSetPerFrame = NULL;
 
 Buffer* pInputDataUniformBuffer[gDataBufferCount] = { NULL };
 
@@ -840,7 +840,7 @@ public:
             DescriptorData param = {};
             param.mIndex = SRT_RES_IDX(SrtData, Persistent, gTexture);
             param.ppTextures = &pInputDeviceTexture;
-            updateDescriptorSet(pRenderer, 0, pDescriptorDevice, 1, &param);
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 1, &param);
 
             pPrevInputDeviceTexture = pInputDeviceTexture;
         }
@@ -904,8 +904,8 @@ public:
         cmdBindPipeline(cmd, pBasicPipeline);
         cmdBindIndexBuffer(cmd, pQuadIndexBuffer, INDEX_TYPE_UINT16, 0);
 
-        cmdBindDescriptorSet(cmd, 0, pDescriptorDevice);
-        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorInputData);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
+        cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetPerFrame);
         cmdBindVertexBuffer(cmd, 1, &pQuadVertexBuffer, &stride, NULL);
         cmdDrawIndexed(cmd, 6, 0, 0);
 
@@ -1010,16 +1010,16 @@ public:
     void addDescriptorSets()
     {
         DescriptorSetDesc desc = SRT_SET_DESC(SrtData, Persistent, 1, 0);
-        addDescriptorSet(pRenderer, &desc, &pDescriptorDevice);
+        addDescriptorSet(pRenderer, &desc, &pDescriptorSetPersistent);
 
         desc = SRT_SET_DESC(SrtData, PerFrame, gDataBufferCount, 0);
-        addDescriptorSet(pRenderer, &desc, &pDescriptorInputData);
+        addDescriptorSet(pRenderer, &desc, &pDescriptorSetPerFrame);
     }
 
     void removeDescriptorSets()
     {
-        removeDescriptorSet(pRenderer, pDescriptorDevice);
-        removeDescriptorSet(pRenderer, pDescriptorInputData);
+        removeDescriptorSet(pRenderer, pDescriptorSetPersistent);
+        removeDescriptorSet(pRenderer, pDescriptorSetPerFrame);
     }
 
     void addShaders()
@@ -1080,11 +1080,11 @@ public:
         {
         case INPUT_DEVICE_GAMEPAD:
             param.ppTextures = &pGamepad;
-            updateDescriptorSet(pRenderer, 0, pDescriptorDevice, 1, &param);
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 1, &param);
             break;
         case INPUT_DEVICE_KBM:
             param.ppTextures = &pKeyboardMouse;
-            updateDescriptorSet(pRenderer, 0, pDescriptorDevice, 1, &param);
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 1, &param);
             break;
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
         case INPUT_DEVICE_TOUCH:
@@ -1097,7 +1097,7 @@ public:
             DescriptorData uParam = {};
             uParam.mIndex = SRT_RES_IDX(SrtData, PerFrame, gInputData);
             uParam.ppBuffers = &pInputDataUniformBuffer[i];
-            updateDescriptorSet(pRenderer, i, pDescriptorInputData, 1, &uParam);
+            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 1, &uParam);
         }
     }
 };

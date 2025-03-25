@@ -1315,6 +1315,7 @@ typedef struct PipelineLayout
     uint32_t         mLayoutCount;
     uint32_t         mEmptyLayouts : 31;
     uint32_t         mEmptyStaticSamplerLayout : 1;
+    size_t           mDescSetsHashes[MAX_DESCRIPTOR_SETS];
 } PipelineLayout;
 
 typedef struct PipelineLayoutNode
@@ -6289,6 +6290,7 @@ static void GetOrAddPipelineLayout(Renderer* pRenderer, const DescriptorSetLayou
     size_t   pipelineLayoutHash = 0;
     uint32_t emptyLayouts = 0;
     bool     emptyStaticSamplerLayout = false;
+    size_t   descSetsHashes[MAX_DESCRIPTOR_SETS] = { 0 };
 
     for (uint32_t layoutIndex = 0; layoutIndex < layoutCount; ++layoutIndex)
     {
@@ -6297,10 +6299,12 @@ static void GetOrAddPipelineLayout(Renderer* pRenderer, const DescriptorSetLayou
             setLayouts[layoutIndex] = pRenderer->mVk.pEmptyDescriptorSetLayout;
             emptyLayouts |= (1 << layoutIndex);
             pipelineLayoutHash = tf_mem_hash_uint8_t((const uint8_t*)&layoutIndex, sizeof(uint32_t), pipelineLayoutHash);
+            descSetsHashes[layoutIndex] = 0;
             continue;
         }
 
         size_t layoutHash = GetOrAddDescriptorSetLayout(pRenderer, pLayouts[layoutIndex], &setLayouts[layoutIndex]);
+        descSetsHashes[layoutIndex] = layoutHash;
         pipelineLayoutHash = tf_mem_hash_uint8_t((const uint8_t*)&layoutHash, sizeof(size_t), pipelineLayoutHash);
 
         if (pLayouts[layoutIndex]->mStaticSamplerCount && !pLayouts[layoutIndex]->mDescriptorCount)
@@ -6346,6 +6350,8 @@ static void GetOrAddPipelineLayout(Renderer* pRenderer, const DescriptorSetLayou
         pipelineLayout->mLayoutCount = layoutCount;
         pipelineLayout->mEmptyLayouts = emptyLayouts;
         pipelineLayout->mEmptyStaticSamplerLayout = emptyStaticSamplerLayout;
+
+        memcpy(pipelineLayout->mDescSetsHashes, descSetsHashes, sizeof(descSetsHashes));
         // No need of a lock here since this map is per thread
     }
 
@@ -6435,7 +6441,7 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
     layoutDesc.mStaticSamplerCount = pDesc->mStaticSamplerCount;
     layoutDesc.pDescriptors = pDesc->pDescriptors;
     layoutDesc.pStaticSamplers = pDesc->pStaticSamplers;
-    GetOrAddDescriptorSetLayout(pRenderer, &layoutDesc, &setLayout);
+    size_t descSetHash = GetOrAddDescriptorSetLayout(pRenderer, &layoutDesc, &setLayout);
 
     for (uint32_t i = 0; i < pDesc->mMaxSets; ++i)
     {
@@ -6545,6 +6551,7 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
         }
     }
 
+    pDescriptorSet->mVk.mHash = descSetHash;
     *ppDescriptorSet = pDescriptorSet;
 }
 
@@ -6853,6 +6860,17 @@ void cmdBindDescriptorSet(Cmd* pCmd, uint32_t index, DescriptorSet* pDescriptorS
     ASSERT(pDescriptorSet);
     ASSERT(pDescriptorSet->mVk.pHandles);
     ASSERT(index < pDescriptorSet->mVk.mMaxSets);
+
+    pCmd->mVk.mBoundDescriptorSets[pDescriptorSet->mVk.mSetIndex] = pDescriptorSet;
+    pCmd->mVk.mBoundDescriptorSetIndices[pDescriptorSet->mVk.mSetIndex] = index;
+    pCmd->mVk.mBoundDescriptorSetHashes[pDescriptorSet->mVk.mSetIndex] = pDescriptorSet->mVk.mHash;
+
+    // if no pipeline layout is bound yet, mask this descriptor set to be bound when cmdBindPipeline is called
+    if (pCmd->mVk.pBoundPipelineLayout == NULL)
+    {
+        pCmd->mVk.mShouldRebindDescriptorSetsMask |= 0x01 << pDescriptorSet->mVk.mSetIndex;
+        return;
+    }
 
     vkCmdBindDescriptorSets(pCmd->mVk.pCmdBuf, gPipelineBindPoint[pCmd->mVk.mPipelineType], pCmd->mVk.pBoundPipelineLayout,
                             pDescriptorSet->mVk.mSetIndex, 1, &pDescriptorSet->mVk.pHandles[index], 0, NULL);
@@ -7693,6 +7711,11 @@ void beginCmd(Cmd* pCmd)
 
     // Reset CPU side data
     pCmd->mVk.pBoundPipelineLayout = NULL;
+    pCmd->mVk.mShouldRebindDescriptorSetsMask = 0;
+    for (uint32_t i = 0; i < MAX_DESCRIPTOR_SETS; i++)
+    {
+        pCmd->mVk.mBoundDescriptorSetHashes[i] = 0;
+    }
 }
 
 void endCmd(Cmd* pCmd)
@@ -8225,6 +8248,11 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     pCmd->mVk.pActiveRenderPass = pRenderPass->pRenderPass;
 
     util_cache_sample_location_state(pCmd, &pDesc->mSampleLocation, sampleCount);
+
+#if defined(QUEST_VR)
+    // changing render targets invalidates the desc sets on quest ?
+    pCmd->mVk.mShouldRebindDescriptorSetsMask = MAX_DESCRIPTOR_SETS_MASK;
+#endif
 }
 
 void cmdSetViewport(Cmd* pCmd, float x, float y, float width, float height, float minDepth, float maxDepth)
@@ -8278,27 +8306,36 @@ void cmdBindPipeline(Cmd* pCmd, Pipeline* pPipeline)
 
     VkPipelineBindPoint bindPoint = gPipelineBindPoint[pPipeline->mVk.mType];
     vkCmdBindPipeline(pCmd->mVk.pCmdBuf, bindPoint, pPipeline->mVk.pPipeline);
+    bool   isNewlayout = pCmd->mVk.pBoundPipelineLayout != pPipeline->mVk.pPipelineLayout->pLayout;
+    /// layout changed, desc sets need to rebind
+    size_t shouldRebindMask = isNewlayout ? 0xff : pCmd->mVk.mShouldRebindDescriptorSetsMask;
 
-    if (pCmd->mVk.pBoundPipeline != pPipeline->mVk.pPipeline || pCmd->mVk.pBoundPipelineLayout != pPipeline->mVk.pPipelineLayout->pLayout)
+    if (pCmd->mVk.pBoundPipeline != pPipeline->mVk.pPipeline || isNewlayout)
     {
         pCmd->mVk.pBoundPipelineLayout = pPipeline->mVk.pPipelineLayout->pLayout;
-
         const PipelineLayout* layout = pPipeline->mVk.pPipelineLayout;
 
         // Vulkan requires to bind all descriptor sets upto the highest set number even if they are empty
         // Example: If shader uses only set 2, we still have to bind empty sets for set=0 and set=1
         for (uint32_t setIndex = 0; setIndex < layout->mLayoutCount; ++setIndex)
         {
+            uint32_t currSetMask = 0x01 << setIndex;
             if (layout->mEmptyStaticSamplerLayout && setIndex == 0)
             {
                 ASSERT(pCmd->pRenderer->mVk.pEmptyStaticSamplerDescriptorSet);
                 vkCmdBindDescriptorSets(pCmd->mVk.pCmdBuf, bindPoint, layout->pLayout, setIndex, 1,
                                         &pCmd->pRenderer->mVk.pEmptyStaticSamplerDescriptorSet->mVk.pHandles[0], 0, NULL);
             }
-            else if (layout->mEmptyLayouts & (1 << setIndex))
+            else if (layout->mEmptyLayouts & currSetMask)
             {
                 vkCmdBindDescriptorSets(pCmd->mVk.pCmdBuf, bindPoint, layout->pLayout, setIndex, 1,
                                         &pCmd->pRenderer->mVk.pEmptyDescriptorSet, 0, NULL);
+            }
+            else if ((shouldRebindMask & currSetMask) &&
+                     (pCmd->mVk.mBoundDescriptorSetHashes[setIndex] == pPipeline->mVk.pPipelineLayout->mDescSetsHashes[setIndex]))
+            {
+                cmdBindDescriptorSet(pCmd, pCmd->mVk.mBoundDescriptorSetIndices[setIndex], pCmd->mVk.mBoundDescriptorSets[setIndex]);
+                pCmd->mVk.mShouldRebindDescriptorSetsMask ^= currSetMask;
             }
         }
     }

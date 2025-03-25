@@ -501,7 +501,7 @@ uint32_t  gGodRayConstantIndex = 0;
 
 Shader*        pShaderGodRayBlurPass = nullptr;
 Pipeline*      pPipelineGodRayBlurPass = nullptr;
-DescriptorSet* pDescriptorSetGodRayBlurPassPerDraw = nullptr;
+DescriptorSet* pDescriptorSetGodRayBlurPassPerBatch = nullptr;
 Buffer*        pBufferBlurWeights = nullptr;
 Buffer*        pGodRayBlurBuffer[2][gDataBufferCount] = { { NULL } };
 uint32_t       gGodRayBlurConstantIndex = 0;
@@ -2013,14 +2013,14 @@ public:
 
             resetCmdPool(pRenderer, computeElem.pCmdPool);
             beginCmd(computeCmd);
+            cmdBindDescriptorSet(computeCmd, 0, pDescriptorSetPersistent);
+            cmdBindDescriptorSet(computeCmd, frameIdx, pDescriptorSetPerFrame);
             cmdBeginGpuFrameProfile(computeCmd, gComputeProfileToken);
 
             PreSkinVertexesPassDesc preSkinDesc = {};
             preSkinDesc.pPreSkinContainers = gPreSkinContainers;
             preSkinDesc.mPreSkinContainerCount = gAnimatedMeshInstanceCount;
             preSkinDesc.pPipelinePreSkinVertexes = pPipelinePreSkinVertexes[PRE_SKIN_ASYNC];
-            preSkinDesc.pDescriptorSetPreSkinVertexes = pDescriptorSetPersistent;
-            preSkinDesc.pDescriptorSetPreSkinVertexesPerFrame = pDescriptorSetPerFrame;
             preSkinDesc.pDescriptorSetPreSkinVertexesPerDraw = pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC];
 
             Buffer* pPreSkinnedVertexBuffers[] = {
@@ -2032,14 +2032,13 @@ public:
             preSkinDesc.mFrameIndex = frameIdx;
             preSkinDesc.mGpuProfileToken = gComputeProfileToken;
             preSkinDesc.mPreSkinBatchIndex = SRT_RES_IDX(SrtPreSkinVertexesComp, PerBatch, gBatchData);
+            preSkinDesc.pDescriptorSetPreSkinVertexes = pDescriptorSetPersistent;
+            preSkinDesc.pDescriptorSetPreSkinVertexesPerFrame = pDescriptorSetPerFrame;
             cmdVisibilityBufferPreSkinVertexesPass(pVisibilityBuffer, computeCmd, &preSkinDesc);
 
             TriangleFilteringPassDesc triangleFilteringDesc = {};
             triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
             triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
-            triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetPerFrame;
-            triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetPersistent;
-            triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetPerFrame;
             triangleFilteringDesc.pDescriptorSetTriangleFilteringPerBatch = pDescriptorTriangleFilteringPerBatch;
 
 #if defined(ENABLE_WORKGRAPH)
@@ -2047,8 +2046,6 @@ public:
             {
                 triangleFilteringDesc.pWorkgraph = pWorkgraphGpuPipeline;
                 triangleFilteringDesc.mInitWorkgraph = gFrameCount == 0;
-                triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetPersistent;
-                triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetPerFrame;
             }
 #endif
 
@@ -2160,7 +2157,8 @@ public:
             // Submit all render commands for this frame
             resetCmdPool(pRenderer, graphicsElem.pCmdPool);
             beginCmd(graphicsCmd);
-
+            cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPersistent);
+            cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
             cmdBeginGpuFrameProfile(graphicsCmd, gGraphicsProfileToken);
 
             if (!gAppSettings.mAsyncCompute && gAppSettings.mUpdateSimulation)
@@ -2196,9 +2194,6 @@ public:
                 TriangleFilteringPassDesc triangleFilteringDesc = {};
                 triangleFilteringDesc.pPipelineClearBuffers = pPipelineClearBuffers;
                 triangleFilteringDesc.pPipelineTriangleFiltering = pPipelineTriangleFiltering;
-                triangleFilteringDesc.pDescriptorSetClearBuffers = pDescriptorSetPerFrame;
-                triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetPersistent;
-                triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetPerFrame;
                 triangleFilteringDesc.pDescriptorSetTriangleFilteringPerBatch = pDescriptorTriangleFilteringPerBatch;
 
 #if defined(ENABLE_WORKGRAPH)
@@ -2206,8 +2201,6 @@ public:
                 {
                     triangleFilteringDesc.pWorkgraph = pWorkgraphGpuPipeline;
                     triangleFilteringDesc.mInitWorkgraph = gFrameCount == 0;
-                    triangleFilteringDesc.pDescriptorSetTriangleFiltering = pDescriptorSetPersistent;
-                    triangleFilteringDesc.pDescriptorSetTriangleFilteringPerFrame = pDescriptorSetPerFrame;
                 }
 #endif
 
@@ -2269,7 +2262,7 @@ public:
             cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, rtBarriersCount, rtBarriers);
 
             drawScene(graphicsCmd, frameIdx);
-            drawSkybox(graphicsCmd, frameIdx);
+            drawSkybox(graphicsCmd);
 
             if (gAppSettings.mMsaaLevel > 1)
             {
@@ -2287,7 +2280,6 @@ public:
 
                     cmdBindPipeline(graphicsCmd, pPipelineResolveCompute);
                     cmdBindDescriptorSet(graphicsCmd, 1 - frameIdx, pDescriptorSetResolveVRSPerBatch);
-                    cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
                     const uint32_t* pThreadGroupSize = pShaderResolveCompute->mNumThreadsPerGroup;
                     cmdDispatch(graphicsCmd, gSceneRes.mWidth / (gDivider * pThreadGroupSize[0]) + 1,
                                 gSceneRes.mHeight / (gDivider * pThreadGroupSize[1]) + 1, pThreadGroupSize[2]);
@@ -2397,7 +2389,7 @@ public:
 
         // God Ray Blur
         setDesc = SRT_SET_DESC(SrtGodrayBlurComp, PerDraw, 4, 0);
-        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayBlurPassPerDraw);
+        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetGodRayBlurPassPerBatch);
 
         // VB Pass transparent
         setDesc = SRT_SET_DESC(SrtVisibilityPassData, PerBatch, 1, 0);
@@ -2427,7 +2419,7 @@ public:
         removeDescriptorSet(pRenderer, pDescriptorSetDisplayPerDraw);
         removeDescriptorSet(pRenderer, pDescriptorSetPerFrame);
         removeDescriptorSet(pRenderer, pDescriptorSetPersistent);
-        removeDescriptorSet(pRenderer, pDescriptorSetGodRayBlurPassPerDraw);
+        removeDescriptorSet(pRenderer, pDescriptorSetGodRayBlurPassPerBatch);
         removeDescriptorSet(pRenderer, pDescriptorSetPreSkinVertexes[PRE_SKIN_SYNC]);
         removeDescriptorSet(pRenderer, pDescriptorSetPreSkinVertexes[PRE_SKIN_ASYNC]);
     }
@@ -2614,10 +2606,10 @@ public:
             {
                 params[1].ppBuffers = &pGodRayBlurBuffer[i][0];
                 params[1].mCount = 1;
-                updateDescriptorSet(pRenderer, i * 2, pDescriptorSetGodRayBlurPassPerDraw, 2, params);
+                updateDescriptorSet(pRenderer, i * 2, pDescriptorSetGodRayBlurPassPerBatch, 2, params);
                 params[1].ppBuffers = &pGodRayBlurBuffer[i][1];
                 params[1].mCount = 1;
-                updateDescriptorSet(pRenderer, i * 2 + 1, pDescriptorSetGodRayBlurPassPerDraw, 2, params);
+                updateDescriptorSet(pRenderer, i * 2 + 1, pDescriptorSetGodRayBlurPassPerBatch, 2, params);
             }
         }
 
@@ -4051,11 +4043,7 @@ public:
         for (uint32_t i = 0; i < NUM_GEOMETRY_SETS; ++i)
         {
             cmdBeginGpuTimestampQuery(cmd, pGpuProfiler, profileNames[i]);
-
             cmdBindPipeline(cmd, pPipelineShadowPass[i]);
-            cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-            cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
-
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_SHADOW, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
             cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectBuffer, indirectBufferByteOffset, NULL, 0);
@@ -4085,7 +4073,6 @@ public:
         cmdSetScissor(cmd, 0, 0, pDepthBuffer->mWidth, pDepthBuffer->mHeight);
 
         cmdBindPipeline(cmd, pPipelineFillStencil);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
 
         cmdSetStencilReferenceValue(cmd, 1);
         cmdDraw(cmd, 3, 0);
@@ -4124,9 +4111,7 @@ public:
 
         // A single triangle is rendered without specifying a vertex buffer (triangle positions are calculated internally using vertex_id)
         cmdBindPipeline(cmd, pPipelineClearHeadIndexOIT);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetVisibilityPassTransparentPerBatch);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdDraw(cmd, 3, 0);
 
         cmdBindRenderTargets(cmd, NULL);
@@ -4174,10 +4159,7 @@ public:
             }
 
             cmdBindPipeline(cmd, pPipelineVisibilityBufferPass[i]);
-
-            cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
             cmdBindDescriptorSet(cmd, 0, pDescriptorSetVisibilityPassTransparentPerBatch);
-            cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
@@ -4197,7 +4179,7 @@ public:
     // Render a fullscreen triangle to evaluate shading for every pixel. This render step uses the render target generated by
     // DrawVisibilityBufferPass to get the draw / triangle IDs to reconstruct and interpolate vertex attributes per pixel. This method
     // doesn't set any vertex/index buffer because the triangle positions are calculated internally using vertex_id.
-    void drawVisibilityBufferShade(Cmd* cmd, uint32_t frameIdx)
+    void drawVisibilityBufferShade(Cmd* cmd)
     {
         RenderTarget* pDestinationRenderTarget = gAppSettings.mMsaaLevel > 1 ? pRenderTargetMSAA : pScreenRenderTarget;
 
@@ -4211,9 +4193,7 @@ public:
         cmdSetScissor(cmd, 0, 0, pDestinationRenderTarget->mWidth, pDestinationRenderTarget->mHeight);
 
         cmdBindPipeline(cmd, pPipelineVisibilityBufferShadeSrgb[0]);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
 
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         if (gAppSettings.mEnableVRS)
         {
             cmdSetStencilReferenceValue(cmd, 1);
@@ -4241,9 +4221,7 @@ public:
         bindRenderTargets.mRenderTargets[0] = { destRT, LOAD_ACTION_CLEAR };
         cmdBindRenderTargets(cmd, &bindRenderTargets);
         cmdBindPipeline(cmd, pPipelineResolve);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdDraw(cmd, 3, 0);
-
         cmdBindRenderTargets(cmd, NULL);
     }
 
@@ -4251,9 +4229,7 @@ public:
     void clearLightClusters(Cmd* cmd, uint32_t frameIdx)
     {
         cmdBindPipeline(cmd, pPipelineClearLightClusters);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetClusterLightsPerBatch);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdDispatch(cmd, 1, 1, 1);
     }
 
@@ -4261,9 +4237,7 @@ public:
     void computeLightClusters(Cmd* cmd, uint32_t frameIdx)
     {
         cmdBindPipeline(cmd, pPipelineClusterLights);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
         cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetClusterLightsPerBatch);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdDispatch(cmd, LIGHT_COUNT, 1, 1);
     }
 
@@ -4303,18 +4277,18 @@ public:
         // Accumulate in shade pass...
         if (gAppSettings.mEnableGodray)
         {
-            drawGodray(cmd, frameIdx);
+            drawGodray(cmd);
             blurGodRay(cmd, frameIdx);
         }
 
         cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "VB Shading Pass");
 
-        drawVisibilityBufferShade(cmd, frameIdx);
+        drawVisibilityBufferShade(cmd);
 
         cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
     }
 
-    void drawSkybox(Cmd* cmd, int frameIdx)
+    void drawSkybox(Cmd* cmd)
     {
         cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Draw Skybox");
 
@@ -4328,7 +4302,6 @@ public:
         cmdSetScissor(cmd, 0, 0, pDestinationRenderTarget->mWidth, pDestinationRenderTarget->mHeight);
         // Draw the skybox
         cmdBindPipeline(cmd, pPipelineSkyboxTri);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         if (gAppSettings.mEnableVRS)
         {
             cmdSetStencilReferenceValue(cmd, 1);
@@ -4340,7 +4313,7 @@ public:
         cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
     }
 
-    void drawGodray(Cmd* cmd, uint frameIdx)
+    void drawGodray(Cmd* cmd)
     {
         RenderTargetBarrier barrier[2] = {
             { pRenderTargetGodRay[0], RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
@@ -4358,8 +4331,6 @@ public:
         cmdSetScissor(cmd, 0, 0, pRenderTargetGodRay[0]->mWidth, pRenderTargetGodRay[0]->mHeight);
 
         cmdBindPipeline(cmd, pPipelineGodRayPass);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdDraw(cmd, 3, 0);
 
         cmdBindRenderTargets(cmd, NULL);
@@ -4385,7 +4356,6 @@ public:
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, renderTargetBarrier);
 
         cmdBindPipeline(cmd, pPipelineGodRayBlurPass);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
 
         const uint32_t threadGroupSizeX = pRenderTargetGodRay[0]->mWidth / 16 + 1;
         const uint32_t threadGroupSizeY = pRenderTargetGodRay[0]->mHeight / 16 + 1;
@@ -4398,7 +4368,7 @@ public:
         beginUpdateResource(&update);
         memcpy(update.pMappedData, &gGodRayBlurConstant, sizeof(gGodRayBlurConstant));
         endUpdateResource(&update);
-        cmdBindDescriptorSet(cmd, frameIdx * 2, pDescriptorSetGodRayBlurPassPerDraw);
+        cmdBindDescriptorSet(cmd, frameIdx * 2, pDescriptorSetGodRayBlurPassPerBatch);
         cmdDispatch(cmd, threadGroupSizeX, threadGroupSizeY, 1);
 
         renderTargetBarrier[0] = { pRenderTargetGodRay[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
@@ -4412,7 +4382,7 @@ public:
         beginUpdateResource(&update);
         memcpy(update.pMappedData, &gGodRayBlurConstant, sizeof(gGodRayBlurConstant));
         endUpdateResource(&update);
-        cmdBindDescriptorSet(cmd, frameIdx * 2 + 1, pDescriptorSetGodRayBlurPassPerDraw);
+        cmdBindDescriptorSet(cmd, frameIdx * 2 + 1, pDescriptorSetGodRayBlurPassPerBatch);
         cmdDispatch(cmd, threadGroupSizeX, threadGroupSizeY, 1);
 
         renderTargetBarrier[0] = { pRenderTargetGodRay[0], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
@@ -4439,8 +4409,6 @@ public:
         cmdSetScissor(cmd, 0, 0, pDstCol->mWidth, pDstCol->mHeight);
 
         cmdBindPipeline(cmd, pPipelinePresentPass);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
         cmdBindDescriptorSet(cmd, (gAppSettings.mEnableVRS ? (2 - frameIdx) : 0), pDescriptorSetDisplayPerDraw);
         cmdDraw(cmd, 3, 0);
         cmdBindRenderTargets(cmd, NULL);
