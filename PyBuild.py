@@ -116,6 +116,13 @@ config_file_args = [
 	('profiler', 'ENABLE_PROFILER'),
 ]
 
+def GetUTNameFromPath(utPath):
+	pathSplit = re.findall(r"[0-9]{2}[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer2|Visibility_Buffer|Aura|Ephemeris|RTGI", utPath)
+	if(len(pathSplit) > 0):
+		return pathSplit[0]
+	else:
+		return None
+
 def GetScreenshotPaths(basePath, utPath, config, device, browserstack=False, phoneName=""):
 	#get the full path to the results UT directory
 	resultsUTDirectory = os.path.join(basePath, utPath, 'Screenshots')
@@ -149,7 +156,7 @@ def GetScreenshotPaths(basePath, utPath, config, device, browserstack=False, pho
 		else:
 			platformName = "Windows"
 
-	utName = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer2|Visibility_Buffer|Aura|Ephemeris|RTGI", resultsUTDirectory)[0]
+	utName = GetUTNameFromPath(utPath)
 
 	if browserstack:
 		referenceImageDir = "BrowserstackReferenceImages"
@@ -183,10 +190,8 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 
 	result = True
 
-	pathSplit = re.findall(r"[0-9]+[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer|Aura|Ephemeris|RTGI", utPath)
-	if(len(pathSplit) > 0):
-		utName = pathSplit[0]
-	else:
+	utName = GetUTNameFromPath(utPath)
+	if utName is None:
 		print("No UT found at this path")
 		print("Path", utPath)
 		return True
@@ -210,11 +215,11 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 		psnrThreshold = 60.0
 	if utName.lower() == '39_particlesystem':
 		psnrThreshold = 60.0 # OIT is not deterministic with very high amounts of overlapping surfaces
-	if (utName.lower() == '09_lightshadowplayground' or utName.lower() == 'visibility_buffer' ) and ( device == "macos" ):  # mac intel has driver glitches showing up with MSAA
+	if ( utName.lower() == '09_lightshadowplayground' or utName.lower() == 'visibility_buffer' or utName.lower() == 'visibility_buffer2' ) and ( device == "macos" ):  # mac intel has driver glitches showing up with MSAA
 		psnrThreshold = 25.0
-	if (utName.lower() == 'visibility_buffer' or utName.lower() == '09_lightshadowplayground' ) and ( device == "quest" ):
+	if ( utName.lower() == 'visibility_buffer' or utName.lower() == '09_lightshadowplayground' ) and ( device == "quest" ):
 		psnrThreshold = 50 # Alpha tested geometry appears to render with jittering, so several green pixels shift around in-between runs.
-	if (utName.lower() == 'rtgi' ):
+	if ( utName.lower() == 'rtgi' ):
 		psnrThreshold = 30 # Animated shadow + noise + animated troopers uses delta time, so not deterministic
 	if browserstack:
 		psnrThreshold = 20.0
