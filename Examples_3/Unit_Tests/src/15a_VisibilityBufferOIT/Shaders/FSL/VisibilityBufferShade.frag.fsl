@@ -41,7 +41,12 @@ struct NodeFinalOIT
 	float3 color;
 	float  alpha;
 	float  depth;
-	uint   next; 
+	uint   next;
+	#if defined(TARGET_ANDROID)
+	// Note: Required for some old Mali drivers
+	uint pad0;
+	uint pad1;
+	#endif
 };
 
 struct ShadedFragment

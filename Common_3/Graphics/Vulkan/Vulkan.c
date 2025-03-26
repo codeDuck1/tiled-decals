@@ -2989,6 +2989,7 @@ static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pCon
     pGpuDesc->mMultiDrawIndirect = gpuFeatures2.features.multiDrawIndirect;
     pGpuDesc->mMultiDrawIndirectCount = pGpuDesc->mDrawIndirectCountExtension || pGpuDesc->mAMDDrawIndirectCountExtension;
     pGpuDesc->mMaxBoundTextures = gpuProperties.properties.limits.maxPerStageDescriptorSampledImages;
+    pGpuDesc->mMaxStorageBufferSize = gpuProperties.properties.limits.maxStorageBufferRange;
     pGpuDesc->mMaxTotalComputeThreads = gpuProperties.properties.limits.maxComputeWorkGroupInvocations;
     pGpuDesc->mPrimitiveIdPsSupported = true;
     COMPILE_ASSERT(sizeof(pGpuDesc->mMaxComputeThreads) == sizeof(gpuProperties.properties.limits.maxComputeWorkGroupSize));
