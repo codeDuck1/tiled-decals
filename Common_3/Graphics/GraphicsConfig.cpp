@@ -232,6 +232,7 @@ const GPUProperty availableGpuProperties[] = {
     GPU_CONFIG_PROPERTY("indirectcommandbuffer", mIndirectCommandBuffer),
     GPU_CONFIG_PROPERTY("indirectrootconstant", mIndirectRootConstant),
     GPU_CONFIG_PROPERTY("maxboundtextures", mMaxBoundTextures),
+    GPU_CONFIG_PROPERTY("maxstoragebuffersize", mMaxStorageBufferSize),
     GPU_CONFIG_PROPERTY("maxtotalcomputethreads", mMaxTotalComputeThreads),
 #if defined(DIRECT3D12)
     GPU_CONFIG_PROPERTY("maxrootsignaturedwords", mMaxRootSignatureDWORDS),
@@ -361,6 +362,7 @@ void setDefaultGPUProperties(GpuDesc* pGpuDesc)
 
 #endif
     pGpuDesc->mMaxBoundTextures = 0;
+    pGpuDesc->mMaxStorageBufferSize = UINT32_MAX;
     pGpuDesc->mSamplerAnisotropySupported = 1;
     pGpuDesc->mGraphicsQueueSupported = 1;
 #if defined(METAL)

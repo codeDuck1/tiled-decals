@@ -2586,6 +2586,7 @@ typedef struct GpuDesc
 
 #endif
     uint32_t mMaxBoundTextures;
+    uint32_t mMaxStorageBufferSize;
     uint32_t mSamplerAnisotropySupported : 1;
     uint32_t mGraphicsQueueSupported : 1;
 #if defined(METAL)
