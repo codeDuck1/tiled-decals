@@ -7502,7 +7502,7 @@ public:
         /************************************************************************/
         // Intermediate render target
         /************************************************************************/
-        ESRAM_BEGIN_ALLOC(pRenderer, "Intermediate", currentOffsetESRAM);
+        ESRAM_BEGIN_ALLOC(pRenderer, "Intermediate", depthOffsetESRAM);
         RenderTargetDesc postProcRTDesc = {};
         postProcRTDesc.mArraySize = 1;
         postProcRTDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
@@ -7521,8 +7521,7 @@ public:
 
         ESRAM_CURRENT_OFFSET(pRenderer, intermediateOffsetESRAM);
         ESRAM_END_ALLOC(pRenderer);
-
-        currentOffsetESRAM = max(intermediateOffsetESRAM, depthOffsetESRAM);
+        currentOffsetESRAM = intermediateOffsetESRAM;
 
         /************************************************************************/
         // Shadow Map Render Target
