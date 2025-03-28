@@ -639,12 +639,10 @@ public:
         samplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
         addSampler(pRenderer, &samplerDesc, &pSamplerBilinear);
 
-        supportLinearFiltering = pRenderer->pGpu->mFormatCaps[TinyImageFormat_DXBC1_RGBA_UNORM] & FORMAT_CAP_LINEAR_FILTER;
-
         samplerDesc = {};
-        samplerDesc.mMinFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
-        samplerDesc.mMagFilter = supportLinearFiltering ? FILTER_LINEAR : FILTER_NEAREST;
-        samplerDesc.mMipMapMode = supportLinearFiltering ? MIPMAP_MODE_LINEAR : MIPMAP_MODE_NEAREST;
+        samplerDesc.mMinFilter = FILTER_LINEAR;
+        samplerDesc.mMagFilter = FILTER_LINEAR;
+        samplerDesc.mMipMapMode = MIPMAP_MODE_LINEAR;
         samplerDesc.mAddressU = ADDRESS_MODE_REPEAT;
         samplerDesc.mAddressV = ADDRESS_MODE_REPEAT;
         samplerDesc.mAddressW = ADDRESS_MODE_REPEAT;
