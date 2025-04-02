@@ -486,10 +486,12 @@ class TestAssetPipeline(Test):
         return Path(f'Common_3/Tools/AssetPipeline/{sub_dir}/Release/{cmd}')
 
     def res_root(self, relative=False) -> Path:
+        resources_path = self.art_root() / "Resources"
+        resources_path.mkdir(exist_ok=True)
         if relative:
-            return Path(os.path.relpath(Project.UnitTests.resources(self.platform), self.exe())[1:])
+            return Path(os.path.relpath(resources_path, self.exe())[1:])
         else:
-            return Project.UnitTests.resources(self.platform)
+            return resources_path
 
     def processed_root(self, relative=False) -> Path:
         return self.res_root(relative) / 'ProcessedFiles'
@@ -529,8 +531,11 @@ class TestAssetPipeline(Test):
             leaks.unlink(missing_ok=True)
 
             begin = time.time()
+            print("Executing Test : ", label)
             r = execute(command, check=False)
 
+            print("Test result", label, " : ")
+            print(r.stdout_str())
             # TODO: AssetPipeline sanitizer?
             if not check_test(r, self.platform, is_sanitizer=False):
                 self.failures.append(TestResult(label, '', 'Sanitizer errors', begin))
@@ -631,26 +636,30 @@ class TestAssetPipeline(Test):
         for item in compare_items:
             if len(item[0]) != len(item[1]):
                 print("Mismatch in Hashes for ", item[2])
+                print("Processed Hashes count : ", len(item[0]))
+                print("TestSet Hashes count : ", len(item[1]))
                 return False
             else:
                 for file, hash in item[0].items():
                     if (hash != item[1][file]):
                         print("Mismatch in Hashes for file ", file, item[2])
+                        print("Processed Hash: ", hash)
+                        print("TestSet Hash: ", item[1][file])
                         return False
 
         return True
 
     def commands(self) -> List[Tuple[str, List[Union[str, PathLike]]]]:
         exe = self.exe()
-        art = self.art_root(relative=True)
-        res_root = self.res_root(relative=True)
+        art = self.art_root()
+        res_root = self.res_root()
         processed_root = res_root / 'ProcessedFiles'
         return [
             ('Process Animations', [
                 exe,
                 '-pa',
                 '--input',
-                art / 'Meshes' / 'GLTF' / 'stormtrooper',
+                art / 'Meshes' / 'stormtrooper' / 'glTF',
                 '--output',
                 processed_root / 'Animation',
                 '--force',
@@ -660,7 +669,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input',
-                res_root / 'Textures',
+                art / 'Textures',
                 '--output',
                 processed_root / 'Textures',
                 '--force',
@@ -671,7 +680,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pgltf',
                 '--input',
-                art / 'Meshes' / 'GLTF',
+                art / 'Meshes' / 'glTF',
                 '--output',
                 processed_root / 'Meshes',
                 '--force',
@@ -681,7 +690,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'TheForge.png',
+                art / 'Textures' / 'TheForge.png',
                 '--output',
                 processed_root / 'Textures',
                 '--force',
@@ -691,7 +700,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'TheForge.png',
+                art / 'Textures' / 'TheForge.png',
                 '--output',
                 processed_root / 'Textures',
                 '--force',
@@ -712,7 +721,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_srgb.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgba8_srgb.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
                 '--force',
@@ -722,7 +731,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
                 '--force',
@@ -732,7 +741,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
                 '--force',
@@ -743,7 +752,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgb8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
                 '--force',
@@ -754,7 +763,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_ra8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_ra8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
                 '--force',
@@ -765,7 +774,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_r8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_r8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds',
                 '--force',
@@ -776,7 +785,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgb8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
                 '--force',
@@ -787,7 +796,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
                 '--force',
@@ -798,7 +807,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
                 '--force',
@@ -809,7 +818,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
                 '--force',
@@ -820,7 +829,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_r8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_r8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
                 '--force',
@@ -831,7 +840,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_r8_srgb.png',
+                art / 'Textures' / 'Testing' / 'test_image_r8_srgb.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
                 '--force',
@@ -842,7 +851,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_ra8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_ra8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
                 '--force',
@@ -853,7 +862,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_ra8_srgb.png',
+                art / 'Textures' / 'Testing' / 'test_image_ra8_srgb.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
                 '--force',
@@ -864,7 +873,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_srgb.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgba8_srgb.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
                 '--force',
@@ -874,7 +883,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgb8_srgb.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
                 '--force',
@@ -884,7 +893,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
                 '--force',
@@ -895,7 +904,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgb8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgb8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
                 '--force',
@@ -906,7 +915,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_ra8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_ra8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
                 '--force',
@@ -917,7 +926,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_r8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_r8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx',
                 '--force',
@@ -928,7 +937,7 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_srgb.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgba8_srgb.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx' / 'Compressed',
                 '--force',
@@ -939,51 +948,18 @@ class TestAssetPipeline(Test):
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
+                art / 'Textures' / 'Testing' / 'test_image_rgba8_unorm.png',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx' / 'Compressed',
                 '--force',
                 '--out-ktx',
                 '--astc8x8'
             ]),
-            ('Test Process Texture DDS -> DDS Cubemap BC3', [
+            ('Test Process Texture KTX HDR ASTC', [
                 exe,
                 '-pt',
                 '--input-file',
-                res_root / 'Textures' / 'Testing' / 'LA_Helipad3D_fromdds.dds',
-                '--output',
-                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
-                '--force',
-                '--out-dds',
-                '--bc'
-            ]),
-            ('Test Process Texture DDS -> KTX Cubemap ASTC', [
-                exe,
-                '-pt',
-                '--input-file',
-                res_root / 'Textures' / 'Testing' / 'LA_Helipad3D_fromdds.dds',
-                '--output',
-                res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx' / 'Compressed',
-                '--force',
-                '--out-ktx',
-                '--astc'
-            ]),
-            ('Test Process Texture KTX -> DDS Cubemap BC', [
-                exe,
-                '-pt',
-                '--input-file',
-                res_root / 'Textures' / 'Testing' / 'LA_Helipad3D_fromktx.ktx',
-                '--output',
-                res_root / 'Textures' / 'Testing' / 'Processed' / 'dds' / 'Compressed',
-                '--force',
-                '--out-dds',
-                '--bc'
-            ]),
-            ('Test Process Texture KTX -> KTX Cubemap ASTC', [
-                exe,
-                '-pt',
-                '--input-file',
-                res_root / 'Textures' / 'Testing' / 'LA_Helipad3D_fromktx.ktx',
+                art / 'Textures' / 'Testing' / 'mirrored_hall_4k.hdr',
                 '--output',
                 res_root / 'Textures' / 'Testing' / 'Processed' / 'ktx' / 'Compressed',
                 '--force',
@@ -2242,7 +2218,7 @@ def run_tests(
             else:
                 successes.append(TestResult(test.name(), gpu, 'success', test_begin))
         except Exception as e:
-            print(f'FAILED TESTING {test.name()} - `{test.exe}`')
+            print(f'FAILED TESTING {test.name()} - `{test.exe()}`')
             failures.append(TestResult(test.name(), gpu, str(e), test_begin))
             continue
 
