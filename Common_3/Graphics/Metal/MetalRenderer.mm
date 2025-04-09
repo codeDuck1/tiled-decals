@@ -1710,10 +1710,10 @@ bool FillGPUVendorPreset(id<MTLDevice> gpu, GPUVendorPreset& gpuVendor)
     return true;
 }
 
-uint32_t queryThreadExecutionWidth(id<MTLDevice> gpu)
+uvec2 queryThreadExecutionWidthAndTotalThreads(id<MTLDevice> gpu)
 {
     if (!gpu)
-        return 0;
+        return uvec2(0);
 
     NSError*  error = nil;
     NSString* defaultComputeShader =
@@ -1728,7 +1728,7 @@ uint32_t queryThreadExecutionWidth(id<MTLDevice> gpu)
     if (error != nil)
     {
         LOGF(LogLevel::eWARNING, "Could not create library for simple compute shader: %s", [error.description UTF8String]);
-        return 0;
+        return uvec2(0);
     }
 
     // Load the kernel function from the library
@@ -1739,10 +1739,10 @@ uint32_t queryThreadExecutionWidth(id<MTLDevice> gpu)
     if (error != nil)
     {
         LOGF(LogLevel::eWARNING, "Could not create compute pipeline state for simple compute shader: %s", [error.description UTF8String]);
-        return 0;
+        return uvec2(0);
     }
 
-    return (uint32_t)computePipelineState.threadExecutionWidth;
+    return uvec2((uint32_t)computePipelineState.threadExecutionWidth, (uint32_t)computePipelineState.maxTotalThreadsPerThreadgroup);
 }
 
 static MTLResourceOptions gMemoryOptions[VK_MAX_MEMORY_TYPES] = {
@@ -2126,8 +2126,11 @@ static void QueryGpuDesc(GpuDesc* pGpuDesc)
     pGpuDesc->mPipelineStatsQueries = false;
     pGpuDesc->mGpuMarkers = true;
 
+    uvec2 threadWidthAndTotalCount = queryThreadExecutionWidthAndTotalThreads(gpu);
+    pGpuDesc->mWaveLaneCount = threadWidthAndTotalCount.getX();
+    pGpuDesc->mMaxTotalComputeThreads = threadWidthAndTotalCount.getY();
+
     const MTLSize maxThreadsPerThreadgroup = [gpu maxThreadsPerThreadgroup];
-    pGpuDesc->mMaxTotalComputeThreads = (uint32_t)maxThreadsPerThreadgroup.width;
     pGpuDesc->mMaxComputeThreads[0] = (uint32_t)maxThreadsPerThreadgroup.width;
     pGpuDesc->mMaxComputeThreads[1] = (uint32_t)maxThreadsPerThreadgroup.height;
     pGpuDesc->mMaxComputeThreads[2] = (uint32_t)maxThreadsPerThreadgroup.depth;
@@ -2137,7 +2140,6 @@ static void QueryGpuDesc(GpuDesc* pGpuDesc)
     pGpuDesc->mROVsSupported = [gpu areRasterOrderGroupsSupported];
     pGpuDesc->mTessellationSupported = true;
     pGpuDesc->mGeometryShaderSupported = false;
-    pGpuDesc->mWaveLaneCount = queryThreadExecutionWidth(gpu);
 
     // Note: With enabled Shader Validation we are getting no performance benefit for stencil samples other than
     // first even if stencil test for those samples was failed
@@ -3600,8 +3602,6 @@ void addComputePipelineImpl(Renderer* pRenderer, const char* pName, const Comput
     ASSERT(pPipeline);
 
     pPipeline->mType = PIPELINE_TYPE_COMPUTE;
-    const uint32_t* numThreadsPerGroup = pDesc->pShaderProgram->mNumThreadsPerGroup;
-    pPipeline->mNumThreadsPerGroup = MTLSizeMake(numThreadsPerGroup[0], numThreadsPerGroup[1], numThreadsPerGroup[2]);
 
     MTLComputePipelineDescriptor* pipelineDesc = [[MTLComputePipelineDescriptor alloc] init];
     pipelineDesc.computeFunction = pDesc->pShaderProgram->pComputeShader;
@@ -3622,6 +3622,22 @@ void addComputePipelineImpl(Renderer* pRenderer, const char* pName, const Comput
         LOGF(LogLevel::eERROR, "Failed to create compute pipeline state, error:\n%s", [error.description UTF8String]);
         SAFE_FREE(pPipeline);
         return;
+    }
+
+    const uint32_t* numThreadsPerGroup = pDesc->pShaderProgram->mNumThreadsPerGroup;
+    uint32_t        totalThreadsPerGroup = numThreadsPerGroup[0] * numThreadsPerGroup[1] * numThreadsPerGroup[2];
+    uint32_t        maxTotalThreadsPerThreadgroup = (uint32_t)pPipeline->pComputePipelineState.maxTotalThreadsPerThreadgroup;
+    if (maxTotalThreadsPerThreadgroup < totalThreadsPerGroup)
+    {
+        LOGF(LogLevel::eERROR,
+             "The total threads per threadgroup for this pipeline (%d) is insufficient for the numThreadsPerGroup (%d). Failing Pipeline "
+             "creation",
+             maxTotalThreadsPerThreadgroup, totalThreadsPerGroup);
+        removePipeline(pRenderer, pPipeline);
+    }
+    else
+    {
+        pPipeline->mNumThreadsPerGroup = MTLSizeMake(numThreadsPerGroup[0], numThreadsPerGroup[1], numThreadsPerGroup[2]);
     }
 
     *ppPipeline = pPipeline;
