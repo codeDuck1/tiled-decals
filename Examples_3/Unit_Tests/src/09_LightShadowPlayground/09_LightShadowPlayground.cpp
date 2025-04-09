@@ -662,11 +662,6 @@ struct ASMAtlasQuadsUniform
     vec4 mTexCoordData;
 };
 
-struct ASMPackedAtlasQuadsUniform
-{
-    vec4 mQuadsData[PACKED_QUADS_ARRAY_REGS];
-};
-
 struct ASMUniformBlock
 {
     mat4 mIndexTexMat;
@@ -3984,10 +3979,8 @@ private:
         SFillQuad clearQuad = SFillQuad::Get(vec4(0.f), m_indirectionTextureSize, m_indirectionTextureSize, 0, 0, m_indirectionTextureSize,
                                              m_indirectionTextureSize);
 
-        // uint64_t fullPackedBufferSize = PACKED_QUADS_ARRAY_REGS * sizeof(float) * 4;
-
-        ASMPackedAtlasQuadsUniform packedClearAtlasQuads = { { clearQuad.m_pos, clearQuad.m_misc } };
-        BufferUpdateDesc           clearUpdateUbDesc = { indirectionRenderData.pBufferASMClearIndirectionQuadsUniform };
+        PackedAtlasQuads packedClearAtlasQuads = { { clearQuad.m_pos, clearQuad.m_misc } };
+        BufferUpdateDesc clearUpdateUbDesc = { indirectionRenderData.pBufferASMClearIndirectionQuadsUniform };
         beginUpdateResource(&clearUpdateUbDesc);
         memcpy(clearUpdateUbDesc.pMappedData, &packedClearAtlasQuads, sizeof(packedClearAtlasQuads));
         endUpdateResource(&clearUpdateUbDesc);
@@ -5059,7 +5052,7 @@ public:
         asmAtlasQuadsUbDesc.pData = NULL;
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            asmAtlasQuadsUbDesc.mDesc.mSize = sizeof(ASMPackedAtlasQuadsUniform);
+            asmAtlasQuadsUbDesc.mDesc.mSize = sizeof(PackedAtlasQuads);
 
             asmAtlasQuadsUbDesc.ppBuffer = &pBufferASMClearIndirectionQuadsUniform[i];
             addResource(&asmAtlasQuadsUbDesc, NULL);
@@ -5068,7 +5061,7 @@ public:
         BufferLoadDesc asmPackedAtlasQuadsUbDesc = {};
         asmPackedAtlasQuadsUbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
         asmPackedAtlasQuadsUbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-        asmPackedAtlasQuadsUbDesc.mDesc.mSize = sizeof(ASMPackedAtlasQuadsUniform) * 2;
+        asmPackedAtlasQuadsUbDesc.mDesc.mSize = sizeof(PackedAtlasQuads) * 2;
         asmPackedAtlasQuadsUbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
         for (uint32_t i = 0; i < gs_ASMMaxRefinement + 1; ++i)
         {
