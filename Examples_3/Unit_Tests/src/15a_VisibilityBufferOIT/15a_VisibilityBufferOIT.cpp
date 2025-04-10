@@ -3655,6 +3655,8 @@ public:
                         gPerFrame[i].pMeshData[meshCount].materialID_flags =
                             ((flag & FLAG_MASK) << FLAG_LOW_BIT) | ((materialId & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
                         gPerFrame[i].pMeshData[meshCount].modelMtx = mat4::identity();
+                        gPerFrame[i].pMeshData[meshCount].invModelMtx = mat4::identity();
+                        gPerFrame[i].pMeshData[meshCount].prevModelMtx = mat4::identity();
                         gPerFrame[i].pMeshData[meshCount].preSkinnedVertexOffset = PRE_SKINNED_VERTEX_OFFSET_NONE;
                         gPerFrame[i].pMeshData[meshCount].indirectVertexOffset = vertexCount;
                     }
@@ -3966,7 +3968,9 @@ public:
             StaticMeshInstance* sm = &gStaticMeshInstances[i];
 
             MeshData* meshData = &currentFrame->pMeshData[i + gSceneMeshCount];
+            meshData->prevModelMtx = meshData->modelMtx;
             meshData->modelMtx = mat4::translation(sm->mTranslation) * mat4::rotation(sm->mRotation) * mat4::scale(sm->mScale);
+            meshData->invModelMtx = inverse(meshData->modelMtx);
         }
 
         /************************************************************************/
