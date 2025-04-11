@@ -28,6 +28,7 @@
 #define NUM_SDF_MESHES       3
 #define MAX_BLUR_KERNEL_SIZE 16
 #define TEST_GPU_BREADCRUMBS 1
+#define MSAA_STENCIL_MASK    1
 
 #include "../../../../Common_3/Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
@@ -103,11 +104,12 @@
 #define VR_MULTIVIEW_COUNT 1
 #endif
 
-#define FOREACH_SETTING(X)       \
-    X(AddGeometryPassThrough, 0) \
-    X(BindlessSupported, 1)      \
-    X(MSAASampleCount, 2)        \
-    X(DisableScreenSpaceShadows, 3)
+#define FOREACH_SETTING(X)          \
+    X(AddGeometryPassThrough, 0)    \
+    X(BindlessSupported, 1)         \
+    X(MSAASampleCount, 4)           \
+    X(DisableScreenSpaceShadows, 0) \
+    X(MaxMSAALevel, 4)
 
 #define GENERATE_ENUM(x, y)   x,
 #define GENERATE_STRING(x, y) #x,
@@ -521,6 +523,7 @@ struct
     SampleCount mMsaaLevel = SAMPLE_COUNT_1;
     uint32_t    mMsaaIndex = (uint32_t)log2((uint32_t)mMsaaLevel);
     uint32_t    mMsaaIndexRequested = mMsaaIndex;
+    SampleCount mMaxMsaaLevel = SAMPLE_COUNT_4;
 } gAppSettings;
 
 typedef struct ObjectInfoStruct
@@ -598,7 +601,7 @@ typedef struct CameraUniform
     CameraMatrix mInvView = {};
     CameraMatrix mInvProj = {};
     CameraMatrix mInvViewProject = {};
-    CameraMatrix mSkyViewProject = {};
+    CameraMatrix mInverseSkyViewProject = {};
     vec4         mCameraPos = {};
     float        mNear = {};
     float        mFar = {};
@@ -736,6 +739,8 @@ RenderTarget* pRenderTargetIntermediate = NULL;
 
 RenderTarget* pRenderTargetMSAA = NULL;
 
+RenderTarget* pRenderTargetMSAAEdges = NULL;
+
 Texture* pTextureSkybox = NULL;
 Texture* pTextureSSS = NULL;
 Buffer*  pBufferSSS = NULL;
@@ -794,11 +799,6 @@ DescriptorSet* pDescriptorSetAsmAtlasQuads[2] = { NULL };
 DescriptorSet* pDescriptorSetAsmCopyDEM[2] = { NULL };
 DescriptorSet* pDescriptorSetAsmLodClamp = NULL;
 DescriptorSet* pDescriptorSetAsmClearIndirection = NULL;
-/************************************************************************/
-// Skybox Shader Pack
-/************************************************************************/
-Shader*        pShaderSkybox = NULL;
-Pipeline*      pPipelineSkybox = NULL;
 /************************************************************************/
 // Clear buffers pipeline
 /************************************************************************/
@@ -933,6 +933,11 @@ Pipeline* pPipelineResolve = nullptr;
 /************************************************************************/
 Shader*   pShaderPresentPass = NULL;
 Pipeline* pPipelinePresentPass = NULL;
+/************************************************************************/
+// Programmable MSAA resources
+/************************************************************************/
+Shader*   pShaderDrawMSAAEdges[MSAA_LEVELS_COUNT - 1] = { nullptr };
+Pipeline* pPipelineDrawMSAAEdges = nullptr;
 /************************************************************************/
 // Samplers
 /************************************************************************/
@@ -4890,7 +4895,9 @@ public:
                                     (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16_SFLOAT] & FORMAT_CAP_READ_WRITE) &&
                                     (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R32G32_SFLOAT] & FORMAT_CAP_READ_WRITE);
 
-        gAppSettings.mMsaaLevel = (SampleCount)clamp(gGpuSettings.mMSAASampleCount, (uint32_t)SAMPLE_COUNT_1, (uint32_t)SAMPLE_COUNT_4);
+        gAppSettings.mMaxMsaaLevel = (SampleCount)gGpuSettings.mMaxMSAALevel;
+        gAppSettings.mMsaaLevel =
+            (SampleCount)clamp(gGpuSettings.mMSAASampleCount, (uint32_t)SAMPLE_COUNT_1, (uint32_t)gAppSettings.mMaxMsaaLevel);
         gAppSettings.mMsaaIndex = (uint32_t)log2((uint32_t)gAppSettings.mMsaaLevel);
         gAppSettings.mMsaaIndexRequested = gAppSettings.mMsaaIndex;
         gCameraUniformData.mSSSEnabled = gGpuSettings.mDisableScreenSpaceShadows == 0;
@@ -5512,6 +5519,7 @@ public:
     void removeRenderTargets()
     {
         removeRenderTarget(pRenderer, pRenderTargetIntermediate);
+        removeRenderTarget(pRenderer, pRenderTargetMSAAEdges);
         removeRenderTarget(pRenderer, pRenderTargetMSAA);
         removeRenderTarget(pRenderer, pRenderTargetASMColorPass);
         removeRenderTarget(pRenderer, pRenderTargetASMDEMAtlas);
@@ -5828,7 +5836,9 @@ public:
 
                     while (gAppSettings.mMsaaIndex > 0)
                     {
-                        if ((pRenderer->pGpu->mFrameBufferSamplesCount & gAppSettings.mMsaaLevel) == 0)
+                        bool isValidLevel = (pRenderer->pGpu->mFrameBufferSamplesCount & gAppSettings.mMsaaLevel) != 0;
+                        isValidLevel &= gAppSettings.mMsaaLevel <= gAppSettings.mMaxMsaaLevel;
+                        if (!isValidLevel)
                         {
                             gAppSettings.mMsaaIndex--;
                             gAppSettings.mMsaaLevel = (SampleCount)(gAppSettings.mMsaaLevel / 2);
@@ -6432,7 +6442,9 @@ public:
         memcpy(bufferUpdate.pMappedData, &gSSSUniformData, sizeof(gSSSUniformData));
         endUpdateResource(&bufferUpdate);
 
-        RenderTargetBarrier rtb = { pRenderTargetDepth, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE };
+        ResourceState previousDepthState =
+            gAppSettings.mMsaaLevel > SAMPLE_COUNT_1 ? RESOURCE_STATE_PIXEL_SHADER_RESOURCE : RESOURCE_STATE_DEPTH_WRITE;
+        RenderTargetBarrier rtb = { pRenderTargetDepth, previousDepthState, RESOURCE_STATE_SHADER_RESOURCE };
         if (gSupportTextureAtomics)
         {
             TextureBarrier tb = { pTextureSSS, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
@@ -6502,16 +6514,15 @@ public:
             cmdDispatch(cmd, dispatchList[i].WaveCount[0], dispatchList[i].WaveCount[1], dispatchList[i].WaveCount[2]);
         }
 
-        rtb = { pRenderTargetDepth, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
         if (gSupportTextureAtomics)
         {
             TextureBarrier tb = { pTextureSSS, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-            cmdResourceBarrier(cmd, 0, NULL, 1, &tb, 1, &rtb);
+            cmdResourceBarrier(cmd, 0, NULL, 1, &tb, 0, NULL);
         }
         else
         {
             BufferBarrier bb = { pBufferSSS, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
-            cmdResourceBarrier(cmd, 1, &bb, 0, NULL, 1, &rtb);
+            cmdResourceBarrier(cmd, 1, &bb, 0, NULL, 0, NULL);
         }
         cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
     }
@@ -6706,6 +6717,11 @@ public:
         BindRenderTargetsDesc bindRenderTargets = {};
         bindRenderTargets.mRenderTargetCount = 1;
         bindRenderTargets.mRenderTargets[0] = { pDestRenderTarget, LOAD_ACTION_CLEAR };
+        if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+        {
+            bindRenderTargets.mDepthStencil = { pRenderTargetMSAAEdges, LOAD_ACTION_DONTCARE, LOAD_ACTION_LOAD, STORE_ACTION_DONTCARE,
+                                                STORE_ACTION_NONE };
+        }
         cmdBindRenderTargets(cmd, &bindRenderTargets);
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDestRenderTarget->mWidth, (float)pDestRenderTarget->mHeight, 0.0f, 1.0f);
         cmdSetScissor(cmd, 0, 0, pDestRenderTarget->mWidth, pDestRenderTarget->mHeight);
@@ -6722,27 +6738,12 @@ public:
         }
 #endif
         cmdBindPipeline(cmd, pipeline);
+        cmdSetStencilReferenceValue(cmd, MSAA_STENCIL_MASK);
 
         // A single triangle is rendered without specifying a vertex buffer (triangle positions are calculated internally using vertex_id)
         cmdDraw(cmd, 3, 0);
 
         cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-
-        {
-            cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Draw Skybox");
-
-            // Android Mali G-77 NaN precision workaround
-            cmdSetViewport(cmd, 0.0f, 0.0f, (float)pDestRenderTarget->mWidth, (float)pDestRenderTarget->mHeight, 1.0f, 1.0f);
-
-            // Draw the skybox
-            const uint32_t skyboxStride = sizeof(float) * 4;
-            cmdBindPipeline(cmd, pPipelineSkybox);
-
-            cmdBindVertexBuffer(cmd, 1, &pBufferSkyboxVertex, &skyboxStride, NULL);
-            cmdDraw(cmd, 36, 0);
-
-            cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-        }
 
         cmdBindRenderTargets(cmd, NULL);
     }
@@ -6862,6 +6863,7 @@ public:
         gCameraUniformData.mInvView = CameraMatrix::inverse(viewMat);
         gCameraUniformData.mInvViewProject = CameraMatrix::inverse(gCameraUniformData.mViewProject);
         gCameraUniformData.mNear = nearValue;
+        gCameraUniformData.mFar = farValue;
         gCameraUniformData.mFarNearDiff = farValue - nearValue; // if OpenGL convention was used this would be 2x the value
         gCameraUniformData.mFarNear = nearValue * farValue;
         gCameraUniformData.mCameraPos = vec4(pCameraController->getViewPosition(), 1.f);
@@ -6892,8 +6894,7 @@ public:
 #ifdef QUEST_VR
         viewMat.mRightEye.setTranslation(vec3(0));
 #endif
-        gCameraUniformData.mSkyViewProject =
-            CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue) * viewMat;
+        gCameraUniformData.mInverseSkyViewProject = CameraMatrix::inverse(projMat * viewMat);
 
         /************************************************************************/
         // Light Matrix Update
@@ -7187,6 +7188,10 @@ public:
                 gCurrentShadowType == SHADOW_TYPE_MSM)
             {
                 drawVisibilityBufferPass(cmd);
+                if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+                {
+                    drawMSAAEdgesStencil(cmd, gFrameIndex);
+                }
                 for (uint32_t viewIndex = 0; viewIndex < VR_MULTIVIEW_COUNT; ++viewIndex)
                 {
                     computeScreenSpaceShadows(cmd, viewIndex);
@@ -7217,12 +7222,14 @@ public:
                 }
 
                 drawVisibilityBufferPass(cmd);
-
+                if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+                {
+                    drawMSAAEdgesStencil(cmd, gFrameIndex);
+                }
                 for (uint32_t viewIndex = 0; viewIndex < VR_MULTIVIEW_COUNT; ++viewIndex)
                 {
                     computeScreenSpaceShadows(cmd, viewIndex);
                 }
-
                 if (volumeTextureNode || gBufferUpdateSDFMeshConstantFlags[gFrameIndex])
                 {
                     if (!volumeTextureNode)
@@ -7231,14 +7238,29 @@ public:
                     }
                 }
 
-                barriers[0] = { pRenderTargetDepth, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE };
+                ResourceState previousDepthState = RESOURCE_STATE_DEPTH_WRITE;
+
+                if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+                {
+                    previousDepthState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+                }
+
+                barriers[0] = { pRenderTargetDepth, previousDepthState, RESOURCE_STATE_SHADER_RESOURCE };
                 TextureBarrier textureBarriers[2];
                 textureBarriers[0] = { pTextureSDFVolumeAtlas, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
 
                 if (gBakedSDFMeshSettings.mDrawSDFMeshVisualization)
                 {
                     barriers[1] = { pRenderTargetSDFMeshVisualization, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-                    cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 2, barriers);
+                    // If we rendered screen space shadows the depth RT is already in the proper state
+                    if (gCameraUniformData.mSSSEnabled)
+                    {
+                        cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 1, &barriers[1]);
+                    }
+                    else
+                    {
+                        cmdResourceBarrier(cmd, 0, NULL, 1, textureBarriers, 2, barriers);
+                    }
 
                     for (uint32_t viewIndex = 0; viewIndex < VR_MULTIVIEW_COUNT; ++viewIndex)
                     {
@@ -7251,7 +7273,9 @@ public:
                 else
                 {
                     textureBarriers[1] = { pTextureSDFMeshShadow, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
-                    cmdResourceBarrier(cmd, 0, NULL, 2, textureBarriers, 1, barriers);
+                    // If we rendered screen space shadows the depth RT is already in the proper state
+                    uint32_t rtBarrierCount = gCameraUniformData.mSSSEnabled ? 0 : 1;
+                    cmdResourceBarrier(cmd, 0, NULL, 2, textureBarriers, rtBarrierCount, barriers);
 
                     for (uint32_t viewIndex = 0; viewIndex < VR_MULTIVIEW_COUNT; ++viewIndex)
                     {
@@ -7265,9 +7289,6 @@ public:
                     upSampleSDFShadow(cmd);
 #endif
                 }
-
-                barriers[0] = { pRenderTargetDepth, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
-                cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, barriers);
 
                 drawVisibilityBufferShade(cmd);
             }
@@ -7312,7 +7333,20 @@ public:
 
             barriers[0] = { pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
             barriers[1] = { pRenderTargetIntermediate, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
-            cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 2, barriers);
+            bool          depthNeedsBarrier = false;
+            ResourceState previousDepthState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+            if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+            {
+                previousDepthState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+                depthNeedsBarrier = true;
+            }
+            if (gCameraUniformData.mSSSEnabled || gCurrentShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
+            {
+                previousDepthState = RESOURCE_STATE_SHADER_RESOURCE;
+                depthNeedsBarrier = true;
+            }
+            barriers[2] = { pRenderTargetDepth, previousDepthState, RESOURCE_STATE_DEPTH_WRITE };
+            cmdResourceBarrier(cmd, 0, NULL, 0, NULL, depthNeedsBarrier ? 3 : 2, barriers);
             presentImage(cmd, pSrcRT->pTexture, index, pRenderTarget);
 
             drawGUI(cmd, swapchainImageIndex);
@@ -7366,6 +7400,45 @@ public:
         }
 
         gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
+    }
+
+    void drawMSAAEdgesStencil(Cmd* cmd, uint32_t frameIdx)
+    {
+        // This depth-only pass will render to the stencil buffer. Samples that must be shaded in
+        // future shading or post-processing passes will be set to 0x01.
+        cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "MSAA Edges Stencil Pass");
+
+        {
+            RenderTargetBarrier barriers[] = {
+                { pRenderTargetMSAAEdges, RESOURCE_STATE_DEPTH_READ, RESOURCE_STATE_DEPTH_WRITE },
+                { pRenderTargetDepth, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
+            };
+            cmdResourceBarrier(cmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(barriers), barriers);
+        }
+
+        BindRenderTargetsDesc bindRenderTargets = {};
+        bindRenderTargets.mDepthStencil = { pRenderTargetMSAAEdges, LOAD_ACTION_DONTCARE, LOAD_ACTION_CLEAR, STORE_ACTION_NONE,
+                                            STORE_ACTION_STORE };
+        cmdBindRenderTargets(cmd, &bindRenderTargets);
+        cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetMSAAEdges->mWidth, (float)pRenderTargetMSAAEdges->mHeight, 0.0f, 1.0f);
+        cmdSetScissor(cmd, 0, 0, pRenderTargetMSAAEdges->mWidth, pRenderTargetMSAAEdges->mHeight);
+
+        cmdBindPipeline(cmd, pPipelineDrawMSAAEdges);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
+        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetPerFrame);
+        cmdSetStencilReferenceValue(cmd, MSAA_STENCIL_MASK);
+        cmdDraw(cmd, 3, 0);
+
+        cmdBindRenderTargets(cmd, NULL);
+
+        {
+            RenderTargetBarrier barriers[] = {
+                { pRenderTargetMSAAEdges, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_DEPTH_READ },
+            };
+            cmdResourceBarrier(cmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(barriers), barriers);
+        }
+
+        cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
     }
 
     void resolveMSAA(Cmd* cmd, RenderTarget* msaaRT, RenderTarget* destRT)
@@ -7784,6 +7857,38 @@ public:
 #endif
         msaaRTDesc.mFlags |= TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
         addRenderTarget(pRenderer, &msaaRTDesc, &pRenderTargetMSAA);
+
+        /************************************************************************/
+        // MSAA edges render target
+        /************************************************************************/
+        TinyImageFormat       stencilImageFormat = TinyImageFormat_S8_UINT;
+        const TinyImageFormat candidateStencilFormats[] = { TinyImageFormat_S8_UINT, TinyImageFormat_D24_UNORM_S8_UINT,
+                                                            TinyImageFormat_D16_UNORM_S8_UINT, TinyImageFormat_D32_SFLOAT_S8_UINT };
+        for (uint32_t i = 0; i < TF_ARRAY_COUNT(candidateStencilFormats); ++i)
+        {
+            TinyImageFormat  candidateFormat = candidateStencilFormats[i];
+            FormatCapability capMask = FORMAT_CAP_DEPTH_STENCIL | FORMAT_CAP_READ;
+            if ((pRenderer->pGpu->mFormatCaps[candidateFormat] & capMask) == capMask)
+            {
+                stencilImageFormat = candidateFormat;
+                break;
+            }
+        }
+        RenderTargetDesc msaaStencilRT = {};
+        msaaStencilRT.mArraySize = 1;
+        msaaStencilRT.mClearValue = depthStencilClear;
+        msaaStencilRT.mDepth = 1;
+        msaaStencilRT.mFormat = stencilImageFormat;
+        msaaStencilRT.mStartState = RESOURCE_STATE_DEPTH_READ;
+        msaaStencilRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        msaaStencilRT.mHeight = sceneHeight;
+        msaaStencilRT.mWidth = sceneWidth;
+        msaaStencilRT.mSampleCount = gAppSettings.mMsaaLevel;
+        msaaStencilRT.mSampleQuality = 0;
+        msaaStencilRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        msaaStencilRT.pName = "Stencil Buffer MSAA";
+        addRenderTarget(pRenderer, &msaaStencilRT, &pRenderTargetMSAAEdges);
+
         /************************************************************************/
         // ASM Depth Atlas Render Target
         /************************************************************************/
@@ -8337,12 +8442,6 @@ public:
 
     void addShaders()
     {
-        ShaderLoadDesc skyboxShaderDesc = {};
-        skyboxShaderDesc.mVert.pFileName = "skybox.vert";
-        skyboxShaderDesc.mFrag.pFileName = "skybox.frag";
-
-        addShader(pRenderer, &skyboxShaderDesc, &pShaderSkybox);
-
         ShaderLoadDesc indirectDepthPassShaderDesc = {};
         indirectDepthPassShaderDesc.mVert.pFileName = "meshDepthPass.vert";
 
@@ -8469,9 +8568,9 @@ public:
         };
 
         const char* resolve[] = {
-            "resolve_SAMPLE_COUNT_1.frag",
-            "resolve_SAMPLE_COUNT_2.frag",
-            "resolve_SAMPLE_COUNT_4.frag",
+            "progMSAAResolve_SAMPLE_COUNT_1.frag",
+            "progMSAAResolve_SAMPLE_COUNT_2.frag",
+            "progMSAAResolve_SAMPLE_COUNT_4.frag",
         };
 
         WaveOpsSupportFlags waveFlags = pRenderer->pGpu->mWaveOpsSupportFlags;
@@ -8506,7 +8605,7 @@ public:
 
             // Resolve shader
             ShaderLoadDesc resolvePass = {};
-            resolvePass.mVert.pFileName = "resolve.vert";
+            resolvePass.mVert.pFileName = "progMSAAResolve.vert";
             resolvePass.mFrag.pFileName = resolve[i];
             addShader(pRenderer, &resolvePass, &pShaderResolve[i]);
 
@@ -8520,6 +8619,18 @@ public:
                 screenSpaceShadowsShaderDesc.mComp.pFileName = ScreenSpaceShadowsShaders[i];
             }
             addShader(pRenderer, &screenSpaceShadowsShaderDesc, &pShaderSSS[i]);
+        }
+
+        ShaderLoadDesc msaaEdgesShader[MSAA_LEVELS_COUNT - 1] = {};
+        const char*    edgeDetectShaders[] = { "msaa_edge_detect_SAMPLE_2.frag", "msaa_edge_detect_SAMPLE_4.frag" };
+        for (uint32_t i = 0; i < MSAA_LEVELS_COUNT - 1; ++i)
+        {
+            msaaEdgesShader[i].mVert.pFileName = "display.vert";
+            msaaEdgesShader[i].mFrag.pFileName = edgeDetectShaders[i];
+        }
+        for (uint32_t i = 0; i < MSAA_LEVELS_COUNT - 1; ++i)
+        {
+            addShader(pRenderer, &msaaEdgesShader[i], &pShaderDrawMSAAEdges[i]);
         }
 
 #if TEST_GPU_BREADCRUMBS
@@ -8565,7 +8676,6 @@ public:
     void removeShaders()
     {
         removeShader(pRenderer, pShaderPresentPass);
-        removeShader(pRenderer, pShaderSkybox);
 
         removeShader(pRenderer, pShaderASMCopyDEM);
         removeShader(pRenderer, pShaderASMCopyDepthQuadPass);
@@ -8610,6 +8720,10 @@ public:
         removeShader(pRenderer, pShaderSSSCrash);
         removeShader(pRenderer, pShaderVBShadeCrash);
 #endif
+        for (uint32_t i = 0; i < MSAA_LEVELS_COUNT - 1; ++i)
+        {
+            removeShader(pRenderer, pShaderDrawMSAAEdges[i]);
+        }
     }
 
     void addPipelines()
@@ -8664,17 +8778,6 @@ public:
         RasterizerStateDesc rasterStateCullNoneDesc = { CULL_MODE_NONE };
         RasterizerStateDesc rasterStateCullNoneMsDesc = { CULL_MODE_NONE, 0, 0, FILL_MODE_SOLID };
         rasterStateCullNoneMsDesc.mMultiSample = true;
-
-        BlendStateDesc blendStateSkyBoxDesc = {};
-        blendStateSkyBoxDesc.mBlendModes[0] = BM_ADD;
-        blendStateSkyBoxDesc.mBlendAlphaModes[0] = BM_ADD;
-        blendStateSkyBoxDesc.mSrcFactors[0] = BC_ONE_MINUS_DST_ALPHA;
-        blendStateSkyBoxDesc.mDstFactors[0] = BC_DST_ALPHA;
-        blendStateSkyBoxDesc.mSrcAlphaFactors[0] = BC_ZERO;
-        blendStateSkyBoxDesc.mDstAlphaFactors[0] = BC_ONE;
-        blendStateSkyBoxDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
-        blendStateSkyBoxDesc.mRenderTargetMask = BLEND_STATE_TARGET_0;
-        // blendStateSkyBoxDesc.mIndependentBlend = false;
 
         /************************************************************************/
         // Setup the resources needed for upsaming sdf model scene
@@ -8739,12 +8842,27 @@ public:
         addPipeline(pRenderer, &desc, &pPipelineVBBufferCrashPass);
 #endif
 
+        DepthStateDesc depthStateOnlyReadStencilDesc = {};
+        depthStateOnlyReadStencilDesc.mStencilWriteMask = 0x00;
+        depthStateOnlyReadStencilDesc.mStencilReadMask = 0xFF;
+        depthStateOnlyReadStencilDesc.mStencilTest = true;
+        depthStateOnlyReadStencilDesc.mStencilFrontFunc = CMP_EQUAL;
+        depthStateOnlyReadStencilDesc.mStencilFrontFail = STENCIL_OP_KEEP;
+        depthStateOnlyReadStencilDesc.mStencilFrontPass = STENCIL_OP_KEEP;
+        depthStateOnlyReadStencilDesc.mDepthFrontFail = STENCIL_OP_KEEP;
+        depthStateOnlyReadStencilDesc.mStencilBackFunc = CMP_EQUAL;
+        depthStateOnlyReadStencilDesc.mStencilBackFail = STENCIL_OP_KEEP;
+        depthStateOnlyReadStencilDesc.mStencilBackPass = STENCIL_OP_KEEP;
+        depthStateOnlyReadStencilDesc.mDepthBackFail = STENCIL_OP_KEEP;
+
         desc.mGraphicsDesc = {};
+        bool                  isMSAAEnabled = gAppSettings.mMsaaLevel > SAMPLE_COUNT_1;
         GraphicsPipelineDesc& vbShadePipelineSettings = desc.mGraphicsDesc;
         vbShadePipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         vbShadePipelineSettings.mRenderTargetCount = 1;
-        vbShadePipelineSettings.pDepthState = &depthStateDisableDesc;
-        vbShadePipelineSettings.pRasterizerState = gAppSettings.mMsaaLevel > 1 ? &rasterStateCullNoneMsDesc : &rasterStateCullNoneDesc;
+        vbShadePipelineSettings.pDepthState = isMSAAEnabled ? &depthStateOnlyReadStencilDesc : &depthStateDisableDesc;
+        vbShadePipelineSettings.mDepthStencilFormat = isMSAAEnabled ? pRenderTargetMSAAEdges->mFormat : TinyImageFormat_UNDEFINED;
+        vbShadePipelineSettings.pRasterizerState = isMSAAEnabled ? &rasterStateCullNoneMsDesc : &rasterStateCullNoneDesc;
         vbShadePipelineSettings.pShaderProgram = pShaderVBShade[gAppSettings.mMsaaIndex];
         vbShadePipelineSettings.mSampleCount = gAppSettings.mMsaaLevel;
 
@@ -8862,39 +8980,12 @@ public:
         addPipeline(pRenderer, &desc, &pPipelineSSSClear);
 
         /************************************************************************/
-        // Setup Skybox pipeline
-        /************************************************************************/
-        // layout and pipeline for skybox draw
-        VertexLayout vertexLayoutSkybox = {};
-        vertexLayoutSkybox.mBindingCount = 1;
-        vertexLayoutSkybox.mAttribCount = 1;
-        vertexLayoutSkybox.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-        vertexLayoutSkybox.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
-        vertexLayoutSkybox.mAttribs[0].mBinding = 0;
-        vertexLayoutSkybox.mAttribs[0].mLocation = 0;
-        vertexLayoutSkybox.mAttribs[0].mOffset = 0;
-
-        desc.mType = PIPELINE_TYPE_GRAPHICS;
-        desc.mGraphicsDesc = {};
-        GraphicsPipelineDesc& skyboxPipelineSettings = desc.mGraphicsDesc;
-        skyboxPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        skyboxPipelineSettings.mRenderTargetCount = 1;
-        skyboxPipelineSettings.pDepthState = NULL;
-        skyboxPipelineSettings.pBlendState = &blendStateSkyBoxDesc;
-        skyboxPipelineSettings.pColorFormats = &pRenderTargetIntermediate->mFormat;
-        skyboxPipelineSettings.mSampleCount = gAppSettings.mMsaaLevel;
-        skyboxPipelineSettings.mSampleQuality = 0;
-        skyboxPipelineSettings.pShaderProgram = pShaderSkybox;
-        skyboxPipelineSettings.pVertexLayout = &vertexLayoutSkybox;
-        skyboxPipelineSettings.pRasterizerState = &rasterStateCullNoneDesc;
-        addPipeline(pRenderer, &desc, &pPipelineSkybox);
-
-        /************************************************************************/
         // Setup the resources needed SDF volume texture update
         /************************************************************************/
         /************************************************************************/
         // Setup the resources needed for Sdf box
         /************************************************************************/
+        desc.mType = PIPELINE_TYPE_GRAPHICS;
         desc.mGraphicsDesc = {};
         PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(VisibilityBufferShadowPassSrtData, Persistent),
                              SRT_LAYOUT_DESC(VisibilityBufferShadowPassSrtData, PerFrame), NULL,
@@ -9058,12 +9149,50 @@ public:
         pipelineSettingsFinalPass.pShaderProgram = pShaderPresentPass;
 
         addPipeline(pRenderer, &desc, &pPipelinePresentPass);
+
+        /************************************************************************/
+        // Setup MSAA edge detect pipeline
+        /************************************************************************/
+        if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+        {
+            DepthStateDesc depthStateOnlyWriteStencilDesc = {};
+            depthStateOnlyWriteStencilDesc.mStencilWriteMask = 0xFF;
+            depthStateOnlyWriteStencilDesc.mStencilReadMask = 0xFF;
+            depthStateOnlyWriteStencilDesc.mStencilTest = true;
+            depthStateOnlyWriteStencilDesc.mStencilFrontFunc = CMP_GEQUAL;
+            depthStateOnlyWriteStencilDesc.mStencilFrontFail = STENCIL_OP_KEEP;
+            depthStateOnlyWriteStencilDesc.mStencilFrontPass = STENCIL_OP_REPLACE;
+            depthStateOnlyWriteStencilDesc.mDepthFrontFail = STENCIL_OP_KEEP;
+            depthStateOnlyWriteStencilDesc.mStencilBackFunc = CMP_GEQUAL;
+            depthStateOnlyWriteStencilDesc.mStencilBackFail = STENCIL_OP_KEEP;
+            depthStateOnlyWriteStencilDesc.mStencilBackPass = STENCIL_OP_REPLACE;
+            depthStateOnlyWriteStencilDesc.mDepthBackFail = STENCIL_OP_KEEP;
+
+            PipelineDesc pipelineDesc = {};
+            PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(SrtData, Persistent), SRT_LAYOUT_DESC(SrtData, PerFrame), NULL, NULL);
+            pipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
+            GraphicsPipelineDesc& msaaEdgesPipeline = pipelineDesc.mGraphicsDesc;
+            msaaEdgesPipeline = { 0 };
+            msaaEdgesPipeline.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+            msaaEdgesPipeline.mRenderTargetCount = 0;
+            msaaEdgesPipeline.pDepthState = &depthStateOnlyWriteStencilDesc;
+            msaaEdgesPipeline.mDepthStencilFormat = pRenderTargetMSAAEdges->mFormat;
+            msaaEdgesPipeline.mSampleCount = gAppSettings.mMsaaLevel;
+            msaaEdgesPipeline.mSampleQuality = 0;
+            msaaEdgesPipeline.pRasterizerState = &rasterStateCullNoneMsDesc;
+            msaaEdgesPipeline.pShaderProgram = pShaderDrawMSAAEdges[gAppSettings.mMsaaIndex - 1];
+            pipelineDesc.pName = "Render Stencil MSAA edges";
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineDrawMSAAEdges);
+        }
     }
 
     void removePipelines()
     {
+        if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+        {
+            removePipeline(pRenderer, pPipelineDrawMSAAEdges);
+        }
         removePipeline(pRenderer, pPipelinePresentPass);
-        removePipeline(pRenderer, pPipelineSkybox);
         removePipeline(pRenderer, pPipelineResolve);
 
         removePipeline(pRenderer, pPipelineESMIndirectDepthPass);
@@ -9262,13 +9391,13 @@ void GuiController::addGui()
 
     // MSAA Settings
     {
-        static const char*    msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
-        static const uint32_t msaaSampleCount = sizeof(msaaSampleNames) / sizeof(msaaSampleNames[0]);
+        static const char* msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
+        uint32_t           msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMsaaLevel) >> 1);
 
         DropdownWidget ddMSAA;
         ddMSAA.pData = &gAppSettings.mMsaaIndexRequested;
         ddMSAA.pNames = msaaSampleNames;
-        ddMSAA.mCount = msaaSampleCount;
+        ddMSAA.mCount = msaaOptionsCount;
         UIWidget* msaaWidget = uiAddComponentWidget(pGuiWindow, "MSAA", &ddMSAA, WIDGET_TYPE_DROPDOWN);
         uiSetWidgetOnEditedCallback(msaaWidget, nullptr,
                                     [](void* pUserData)
