@@ -7606,9 +7606,9 @@ public:
              (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16B16A16_UNORM] & (FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER)))
                 ? TinyImageFormat_R16G16B16A16_UNORM
             : ((FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER) ==
-               (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16B16A16_SFLOAT] & (FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER)))
-                ? TinyImageFormat_R16G16B16A16_SFLOAT
-                : TinyImageFormat_R32G32B32A32_SFLOAT;
+               (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R32G32B32A32_SFLOAT] & (FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER)))
+                ? TinyImageFormat_R32G32B32A32_SFLOAT
+                : TinyImageFormat_R16G16B16A16_SFLOAT;
 
         RenderTargetDesc VSMRTDesc = {};
         VSMRTDesc.mArraySize = 1;
