@@ -23,7 +23,7 @@
 */
 
 #include "VisibilityBufferResources.h.fsl"
-#include "Resolve.srt.h"
+#include "ProgMSAAResolve.srt.h"
 
 STRUCT(PsIn)
 {
@@ -50,6 +50,8 @@ float4 PS_MAIN( PsIn In )
         value += LoadTex2DMS(gResolveSource, gSamplerPointClamp, texCoord, i);
 #endif
     }
+
+    // The edge data is stored in the alpha channel. Meaning that each sample in edges will have a weight of 1.0/SAMPLE_COUNT.
     value /= max(1.0, value.a);
 
     Out = value;

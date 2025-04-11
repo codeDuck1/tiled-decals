@@ -135,7 +135,7 @@ STRUCT(CameraUniformBlock)
     DATA(CameraMatrix, InvView, None);
 	DATA(CameraMatrix, InvProj, None);
 	DATA(CameraMatrix, InvViewProject, None);
-	DATA(CameraMatrix, SkyProjView, None);
+	DATA(CameraMatrix, mInverseSkyViewProject, None);
 	DATA(float4, mCameraPos, None);
 	DATA(float, mNear, None);
 	DATA(float, mFar, None);

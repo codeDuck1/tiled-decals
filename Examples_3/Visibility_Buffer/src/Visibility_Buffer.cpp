@@ -48,16 +48,17 @@
 #include "Shaders/FSL/GodrayBlur.srt.h"
 #include "Shaders/FSL/LightClusters.srt.h"
 #include "Shaders/FSL/TriangleFiltering.srt.h"
-#include "Shaders/FSL/Resolve.srt.h"
+#include "Shaders/FSL/ProgMSAAResolve.srt.h"
 
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"
 
-#define FOREACH_SETTING(X)  \
-    X(BindlessSupported, 1) \
-    X(DisableAO, 0)         \
-    X(DisableGodRays, 0)    \
-    X(MSAASampleCount, 2)   \
-    X(AddGeometryPassThrough, 0)
+#define FOREACH_SETTING(X)       \
+    X(BindlessSupported, 1)      \
+    X(DisableAO, 0)              \
+    X(DisableGodRays, 0)         \
+    X(MSAASampleCount, 4)        \
+    X(AddGeometryPassThrough, 0) \
+    X(MaxMSAALevel, 4)
 
 #define GENERATE_ENUM(x, y)   x,
 #define GENERATE_STRING(x, y) #x,
@@ -251,6 +252,7 @@ typedef struct AppSettings
     DisplaySignalRange mDisplaySignalRange = Display_SIGNAL_RANGE_FULL;
 
     SampleCount mMsaaLevel = SAMPLE_COUNT_1;
+    SampleCount mMaxMsaaLevel = SAMPLE_COUNT_4;
     uint32_t    mMsaaIndex = (uint32_t)log2((uint32_t)mMsaaLevel);
     uint32_t    mMsaaIndexRequested = mMsaaIndex;
 
@@ -651,7 +653,9 @@ public:
         // turn off by default depending on gpu config rules
         gAppSettings.mEnableGodray &= !gGpuSettings.mDisableGodRays;
         gAppSettings.mEnableAO &= !gGpuSettings.mDisableAO;
-        gAppSettings.mMsaaLevel = (SampleCount)clamp(gGpuSettings.mMSAASampleCount, (uint32_t)SAMPLE_COUNT_1, (uint32_t)SAMPLE_COUNT_4);
+        gAppSettings.mMaxMsaaLevel = (SampleCount)gGpuSettings.mMaxMSAALevel;
+        gAppSettings.mMsaaLevel =
+            (SampleCount)clamp(gGpuSettings.mMSAASampleCount, (uint32_t)SAMPLE_COUNT_1, (uint32_t)gAppSettings.mMaxMsaaLevel);
         gAppSettings.mMsaaIndex = (uint32_t)log2((uint32_t)gAppSettings.mMsaaLevel);
         gAppSettings.mMsaaIndexRequested = gAppSettings.mMsaaIndex;
 
@@ -1183,7 +1187,8 @@ public:
             DropdownWidget ddMSAA;
             ddMSAA.pData = &gAppSettings.mMsaaIndexRequested;
             ddMSAA.pNames = msaaSampleNames;
-            ddMSAA.mCount = sizeof(msaaSampleNames) / sizeof(msaaSampleNames[0]);
+            uint32_t msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMsaaLevel) >> 1);
+            ddMSAA.mCount = msaaOptionsCount;
 
             UIWidget* msaaWidget = uiAddComponentWidget(pGuiWindow, "MSAA", &ddMSAA, WIDGET_TYPE_DROPDOWN);
             uiSetWidgetOnEditedCallback(msaaWidget, nullptr,
@@ -1264,7 +1269,9 @@ public:
                     gAppSettings.mMsaaLevel = (SampleCount)(1 << gAppSettings.mMsaaIndex);
                     while (gAppSettings.mMsaaIndex > 0)
                     {
-                        if ((pRenderer->pGpu->mFrameBufferSamplesCount & gAppSettings.mMsaaLevel) == 0)
+                        bool isValidLevel = (pRenderer->pGpu->mFrameBufferSamplesCount & gAppSettings.mMsaaLevel) != 0;
+                        isValidLevel &= gAppSettings.mMsaaLevel <= gAppSettings.mMaxMsaaLevel;
+                        if (!isValidLevel)
                         {
                             gAppSettings.mMsaaIndex--;
                             gAppSettings.mMsaaLevel = (SampleCount)(gAppSettings.mMsaaLevel / 2);
@@ -2254,9 +2261,9 @@ public:
         };
 
         const char* resolveShaders[] = {
-            "resolve_SAMPLE_1.frag",
-            "resolve_SAMPLE_2.frag",
-            "resolve_SAMPLE_4.frag",
+            "progMSAAResolve_SAMPLE_1.frag",
+            "progMSAAResolve_SAMPLE_2.frag",
+            "progMSAAResolve_SAMPLE_4.frag",
         };
 
         for (uint32_t i = 0; i < kNumVisBufShaderVariants; ++i)
@@ -2289,7 +2296,7 @@ public:
         for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
         {
             // Resolve shader
-            resolvePass[i].mVert.pFileName = "resolve.vert";
+            resolvePass[i].mVert.pFileName = "progMSAAResolve.vert";
             resolvePass[i].mFrag.pFileName = resolveShaders[i];
         }
 
@@ -2581,9 +2588,8 @@ public:
         pipelineSettingsGodRay.mSampleCount = gAppSettings.mMsaaLevel;
         pipelineSettingsGodRay.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
         pipelineSettingsGodRay.pShaderProgram = pGodRayPass[gAppSettings.mMsaaIndex];
-        vbShadePipelineSettings.pDepthState = isMSAAEnabled ? &depthStateOnlyReadStencilDesc : &depthStateDisableDesc;
-        vbShadePipelineSettings.mDepthStencilFormat =
-            isMSAAEnabled ? pDownscaledMSAAEdgesStencilBuffer->mFormat : TinyImageFormat_UNDEFINED;
+        pipelineSettingsGodRay.pDepthState = isMSAAEnabled ? &depthStateOnlyReadStencilDesc : &depthStateDisableDesc;
+        pipelineSettingsGodRay.mDepthStencilFormat = isMSAAEnabled ? pDownscaledMSAAEdgesStencilBuffer->mFormat : TinyImageFormat_UNDEFINED;
         pipelineDesc.pName = "God Ray";
         addPipeline(pRenderer, &pipelineDesc, &pPipelineGodRayPass);
 
