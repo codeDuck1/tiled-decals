@@ -915,23 +915,29 @@ int AndroidMain(void* param, IApp* app)
                 pApp->Unload(&gReloadDescriptor);
                 isLoaded = false;
             }
-
+#ifndef QUEST_VR
+            // When rendering in VR, we should still perform the rendering loop since the application will still be rendered in the
+            // background. Input is disabled by the runtime since the app is not in focus.
             usleep(1);
             continue;
+#endif
         }
 
-        // UPDATE APP
-        pApp->Update(deltaTime);
-        // Skip the fram we are changing refresh rate...
-        if (!gRefreshRateChanged)
+        if (windowReady)
         {
-            pApp->Draw();
-            baseSubsystemAppDrawn = true;
-        }
+            // UPDATE APP
+            pApp->Update(deltaTime);
+            // Skip the frame we are changing refresh rate...
+            if (!gRefreshRateChanged)
+            {
+                pApp->Draw();
+                baseSubsystemAppDrawn = true;
+            }
 
-        if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
-        {
-            togglePlatformUI();
+            if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
+            {
+                togglePlatformUI();
+            }
         }
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
