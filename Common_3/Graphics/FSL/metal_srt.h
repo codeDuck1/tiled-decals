@@ -161,3 +161,11 @@
 #define DECL_ARRAY_RWBUFFERS(freq, type, name, count)  DECLARE_SRT_RESOURCE(type, name[count], freq);
 
 #endif
+
+#if defined(STAGE_VERT)
+#define VR_VIEW_ID 0
+#else
+#define VR_VIEW_ID(VID) (0)
+#endif
+
+#define VR_MULTIVIEW_COUNT 1

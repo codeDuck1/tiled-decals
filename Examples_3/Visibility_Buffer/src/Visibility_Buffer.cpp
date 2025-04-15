@@ -1715,11 +1715,9 @@ public:
             acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &presentIndex);
             presentImage(graphicsCmd, pScreenRenderTarget, pSwapChain->ppRenderTargets[presentIndex]);
 
-#if !defined(QUEST_VR)
             cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "UI Pass");
             drawGUI(graphicsCmd, presentIndex);
             cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
-#endif
 
             RenderTargetBarrier barrierPresent = { pSwapChain->ppRenderTargets[presentIndex], RESOURCE_STATE_RENDER_TARGET,
                                                    RESOURCE_STATE_PRESENT };
@@ -1956,6 +1954,10 @@ public:
         swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
         swapChainDesc.mColorClearValue = { { 1, 1, 1, 1 } };
         swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
+        swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
+        swapChainDesc.mVR.m2DLayerOffset = { 0.0f, 0.0f, -1.0f };
+        swapChainDesc.mVR.m2DLayerScale = 1.0f;
+        swapChainDesc.mVR.m2DLayerRotQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
 
         TinyImageFormat hdrFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_P2020);
         const bool      wantsHDR = OUTPUT_MODE_P2020 == gAppSettings.mOutputMode;
@@ -3508,39 +3510,34 @@ public:
     {
         UNREF_PARAM(frameIdx);
 
-        RenderTarget*         rt = pSwapChain->ppRenderTargets[frameIdx];
-        BindRenderTargetsDesc bindRenderTargets = {};
-        bindRenderTargets.mRenderTargetCount = 1;
-        bindRenderTargets.mRenderTargets[0] = { rt, LOAD_ACTION_LOAD };
-        cmdBindRenderTargets(cmd, &bindRenderTargets);
-        cmdSetViewport(cmd, 0.0f, 0.0f, (float)rt->mWidth, (float)rt->mHeight, 0.0f, 1.0f);
-        cmdSetScissor(cmd, 0, 0, rt->mWidth, rt->mHeight);
-
-        gFrameTimeDraw.mFontColor = gAppSettings.mVisualizeAO ? 0xff000000 : 0xff00ffff;
-        gFrameTimeDraw.mFontSize = 18.0f;
-        gFrameTimeDraw.mFontID = gFontID;
-        cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
-
-        if (gAppSettings.mAsyncCompute)
+        RenderTarget* rt = pSwapChain->ppRenderTargets[frameIdx];
+        cmdBeginDrawingUserInterface(cmd, pSwapChain, rt);
         {
-            if (!gAppSettings.mHoldFilteredResults)
+            gFrameTimeDraw.mFontColor = gAppSettings.mVisualizeAO ? 0xff000000 : 0xff00ffff;
+            gFrameTimeDraw.mFontSize = 18.0f;
+            gFrameTimeDraw.mFontID = gFontID;
+            cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
+
+            if (gAppSettings.mAsyncCompute)
             {
-                cmdDrawGpuProfile(cmd, float2(8.0f, 100.0f), gComputeProfileToken, &gFrameTimeDraw);
-                cmdDrawGpuProfile(cmd, float2(8.0f, 425.0f), gGraphicsProfileToken, &gFrameTimeDraw);
+                if (!gAppSettings.mHoldFilteredResults)
+                {
+                    cmdDrawGpuProfile(cmd, float2(8.0f, 100.0f), gComputeProfileToken, &gFrameTimeDraw);
+                    cmdDrawGpuProfile(cmd, float2(8.0f, 425.0f), gGraphicsProfileToken, &gFrameTimeDraw);
+                }
+                else
+                {
+                    cmdDrawGpuProfile(cmd, float2(8.0f, 100.0f), gGraphicsProfileToken, &gFrameTimeDraw);
+                }
             }
             else
             {
                 cmdDrawGpuProfile(cmd, float2(8.0f, 100.0f), gGraphicsProfileToken, &gFrameTimeDraw);
             }
-        }
-        else
-        {
-            cmdDrawGpuProfile(cmd, float2(8.0f, 100.0f), gGraphicsProfileToken, &gFrameTimeDraw);
-        }
 
-        cmdDrawUserInterface(cmd);
-
-        cmdBindRenderTargets(cmd, NULL);
+            cmdDrawUserInterface(cmd);
+        }
+        cmdEndDrawingUserInterface(cmd, pSwapChain);
     }
 };
 

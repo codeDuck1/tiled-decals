@@ -3399,7 +3399,7 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
         pipelineDesc.pRasterizerState = &rasterizerStateDesc;
         pipelineDesc.pVertexLayout = &pUserInterface->mVertexLayoutTextured;
         pipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        pipelineDesc.mVRFoveatedRendering = true;
+        pipelineDesc.mVRFoveatedRendering = false;
         for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
         {
             pipelineDesc.pShaderProgram = pUserInterface->pShaderTextured[s];
@@ -3426,6 +3426,7 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
     loadVirtualJoystick((ReloadType)pDesc->mLoadType, (TinyImageFormat)pDesc->mColorFormat);
 #endif
+
 #else
     (void)pDesc;
 #endif
@@ -3434,6 +3435,7 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 void unloadUserInterface(uint32_t unloadType)
 {
 #ifdef ENABLE_FORGE_UI
+
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
     unloadVirtualJoystick((ReloadType)unloadType);
 #endif
@@ -3457,6 +3459,37 @@ void unloadUserInterface(uint32_t unloadType)
 #else
     (void)unloadType;
 #endif
+}
+
+RenderTarget* cmdBeginDrawingUserInterface(Cmd* pCmd, SwapChain* pSwapchain, RenderTarget* pRenderTarget)
+{
+#ifdef ENABLE_FORGE_UI
+#ifndef ENABLE_FORGE_VR_UI
+    UNREF_PARAM(pSwapchain);
+    BindRenderTargetsDesc bindRenderTargets = {};
+    bindRenderTargets.mRenderTargetCount = 1;
+    bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_LOAD };
+    cmdBindRenderTargets(pCmd, &bindRenderTargets);
+    cmdSetViewport(pCmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
+    cmdSetScissor(pCmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
+    return pRenderTarget;
+#else
+    UNREF_PARAM(pRenderTarget);
+    cmdBindRenderTargets(pCmd, NULL);
+
+    SwapChain* p2DLayerSwapChain = pSwapchain->mVR.m2DLayer.pSwapchain;
+    ASSERT(p2DLayerSwapChain);
+    RenderTarget*       p2DLayerRT = p2DLayerSwapChain->ppRenderTargets[pSwapchain->mVR.m2DLayer.mCurrentSwapChainIndex];
+    RenderTargetBarrier barrier = { p2DLayerRT, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
+    cmdResourceBarrier(pCmd, 0, NULL, 0, NULL, 1, &barrier);
+
+    BindRenderTargetsDesc bindRenderTargets = {};
+    bindRenderTargets.mRenderTargetCount = 1;
+    bindRenderTargets.mRenderTargets[0] = { p2DLayerRT, LOAD_ACTION_CLEAR };
+    cmdBindRenderTargets(pCmd, &bindRenderTargets);
+    return p2DLayerRT;
+#endif
+#endif // ENABLE_FORGE_UI
 }
 
 void cmdDrawUserInterface(Cmd* pCmd)
@@ -3575,6 +3608,22 @@ void cmdDrawUserInterface(Cmd* pCmd)
 #endif
 #else
     (void)pCmd;
+#endif
+}
+
+void cmdEndDrawingUserInterface(Cmd* pCmd, SwapChain* pSwapchain)
+{
+#ifdef ENABLE_FORGE_UI
+    UNREF_PARAM(pSwapchain);
+    cmdBindRenderTargets(pCmd, NULL);
+
+#ifdef ENABLE_FORGE_VR_UI
+    SwapChain* p2DLayerSwapChain = pSwapchain->mVR.m2DLayer.pSwapchain;
+    ASSERT(p2DLayerSwapChain);
+    RenderTarget*       p2DLayerRT = p2DLayerSwapChain->ppRenderTargets[pSwapchain->mVR.m2DLayer.mCurrentSwapChainIndex];
+    RenderTargetBarrier barrier = { p2DLayerRT, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
+    cmdResourceBarrier(pCmd, 0, NULL, 0, NULL, 1, &barrier);
+#endif
 #endif
 }
 

@@ -7462,29 +7462,19 @@ public:
 
     void drawGUI(Cmd* cmd, uint32_t frameIdx)
     {
-#ifndef QUEST_VR
         cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Draw UI");
+        cmdBeginDrawingUserInterface(cmd, pSwapChain, pSwapChain->ppRenderTargets[frameIdx]);
+        {
+            gFrameTimeDraw.mFontColor = 0xff00ffff;
+            gFrameTimeDraw.mFontSize = 18.0f;
+            gFrameTimeDraw.mFontID = gFontID;
+            float2 txtSize = cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
+            cmdDrawGpuProfile(cmd, float2(8.0f, txtSize.y + 75.f), gCurrentGpuProfileToken, &gFrameTimeDraw);
 
-        BindRenderTargetsDesc bindRenderTargets = {};
-        bindRenderTargets.mRenderTargetCount = 1;
-        bindRenderTargets.mRenderTargets[0] = { pSwapChain->ppRenderTargets[frameIdx], LOAD_ACTION_LOAD };
-        cmdBindRenderTargets(cmd, &bindRenderTargets);
-        cmdSetViewport(cmd, 0.0f, 0.0f, (float)pSwapChain->ppRenderTargets[frameIdx]->mWidth,
-                       (float)pSwapChain->ppRenderTargets[frameIdx]->mHeight, 0.0f, 1.0f);
-        cmdSetScissor(cmd, 0, 0, pSwapChain->ppRenderTargets[frameIdx]->mWidth, pSwapChain->ppRenderTargets[frameIdx]->mHeight);
-
-        gFrameTimeDraw.mFontColor = 0xff00ffff;
-        gFrameTimeDraw.mFontSize = 18.0f;
-        gFrameTimeDraw.mFontID = gFontID;
-        float2 txtSize = cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
-        cmdDrawGpuProfile(cmd, float2(8.0f, txtSize.y + 75.f), gCurrentGpuProfileToken, &gFrameTimeDraw);
-
-        cmdDrawUserInterface(cmd);
-
-        cmdBindRenderTargets(cmd, NULL);
-
+            cmdDrawUserInterface(cmd);
+        }
+        cmdEndDrawingUserInterface(cmd, pSwapChain);
         cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
-#endif
     }
 
     void presentImage(Cmd* cmd, Texture* pSrc, uint32_t index, RenderTarget* pDstCol)
@@ -7522,6 +7512,11 @@ public:
         swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
         swapChainDesc.mColorClearValue = { { 0, 0, 0, 0 } };
         swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
+        swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
+        swapChainDesc.mVR.m2DLayerOffset = { 0.0f, 0.0f, -1.0f };
+        swapChainDesc.mVR.m2DLayerScale = 1.0f;
+        swapChainDesc.mVR.m2DLayerRotQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
+
         ::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
         return pSwapChain != NULL;
     }

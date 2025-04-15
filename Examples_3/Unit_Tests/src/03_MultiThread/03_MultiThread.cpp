@@ -831,93 +831,99 @@ public:
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
 
         cmdBeginDebugMarker(cmd, 0, 1, 0, "Draw UI");
-
-        const float yTxtOffset = 12.f;
-        const float xTxtOffset = 8.f;
-        float       yTxtOrig = yTxtOffset;
-
-        gFrameTimeDraw.mFontColor = 0xff00ffff;
-        gFrameTimeDraw.mFontID = gFontID;
-
-        float2 txtSizePx = cmdDrawCpuProfile(cmd, float2(xTxtOffset, yTxtOrig), &gFrameTimeDraw);
-        yTxtOrig += txtSizePx.y + 7 * yTxtOffset;
-
-        txtSizePx = cmdDrawGpuProfile(cmd, float2(xTxtOffset, yTxtOrig), gGpuProfiletokens[0], &gFrameTimeDraw);
-        yTxtOrig += txtSizePx.y + yTxtOffset;
-
-        txtSizePx.y = 15.0f;
-
-        // Disable UI rendering when taking screenshots
-        if (uiIsRenderingEnabled())
+        Cmd*          graphCmd = elem.pCmds[1];
+        RenderTarget* pUIRenderTarget = cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
         {
-            for (uint32_t i = 0; i < gThreadCount + 1; ++i)
+            const float yTxtOffset = 12.f;
+            const float xTxtOffset = 8.f;
+            float       yTxtOrig = yTxtOffset;
+
+            gFrameTimeDraw.mFontColor = 0xff00ffff;
+            gFrameTimeDraw.mFontID = gFontID;
+
+            float2 txtSizePx = cmdDrawCpuProfile(cmd, float2(xTxtOffset, yTxtOrig), &gFrameTimeDraw);
+            yTxtOrig += txtSizePx.y + 7 * yTxtOffset;
+
+            txtSizePx = cmdDrawGpuProfile(cmd, float2(xTxtOffset, yTxtOrig), gGpuProfiletokens[0], &gFrameTimeDraw);
+            yTxtOrig += txtSizePx.y + yTxtOffset;
+
+            txtSizePx.y = 15.0f;
+
+            // Disable UI rendering when taking screenshots
+            if (getIsProfilerDrawing())
             {
-                if (i == 0)
+                for (uint32_t i = 0; i < gThreadCount + 1; ++i)
                 {
-                    snprintf(gParticleThreadText, 64, "GPU Main Thread - %f ms", getGpuProfileAvgTime(gGpuProfiletokens[i]));
+                    if (i == 0)
+                    {
+                        snprintf(gParticleThreadText, 64, "GPU Main Thread - %f ms", getGpuProfileAvgTime(gGpuProfiletokens[i]));
+                    }
+                    else
+                    {
+                        snprintf(gParticleThreadText, 64, "GPU Particle Thread %u - %f ms", i - 1,
+                                 getGpuProfileAvgTime(gGpuProfiletokens[i]));
+                    }
+                    gFrameTimeDraw.pText = gParticleThreadText;
+                    cmdDrawTextWithFont(cmd, float2(xTxtOffset, yTxtOrig), &gFrameTimeDraw);
+                    yTxtOrig += txtSizePx.y + yTxtOffset;
                 }
-                else
-                {
-                    snprintf(gParticleThreadText, 64, "GPU Particle Thread %u - %f ms", i - 1, getGpuProfileAvgTime(gGpuProfiletokens[i]));
-                }
-                gFrameTimeDraw.pText = gParticleThreadText;
-                cmdDrawTextWithFont(cmd, float2(xTxtOffset, yTxtOrig), &gFrameTimeDraw);
-                yTxtOrig += txtSizePx.y + yTxtOffset;
             }
-        }
 
-        cmdDrawUserInterface(cmd);
-        cmdEndDebugMarker(cmd);
+            cmdDrawUserInterface(cmd);
+            cmdEndDebugMarker(cmd);
 
-        cmdEndGpuFrameProfile(cmd, gGpuProfiletokens[0]); // pGpuProfiletokens[0] is reserved for main thread
-        endCmd(cmd);
+            cmdEndGpuFrameProfile(cmd, gGpuProfiletokens[0]); // pGpuProfiletokens[0] is reserved for main thread
+            endCmd(cmd);
 
-        Cmd* graphCmd = elem.pCmds[1];
-        beginCmd(graphCmd);
-        if (uiIsRenderingEnabled() && bShowThreadsPlot)
-        {
-            cmdBeginDebugMarker(graphCmd, 0, 1, 0, "Draw Graph");
+            beginCmd(graphCmd);
 
-            for (uint i = 0; i < gCoresCount; ++i)
+            if (getIsProfilerDrawing() && bShowThreadsPlot)
             {
-                gGraphWidth = pRenderTarget->mWidth / 6;
-                gGraphHeight = (pRenderTarget->mHeight - 30 - gCoresCount * 10) / gCoresCount;
-                pCpuGraph[i].mViewPort.mOffsetX = pRenderTarget->mWidth - 10.0f - gGraphWidth;
-                pCpuGraph[i].mViewPort.mWidth = (float)gGraphWidth;
-                pCpuGraph[i].mViewPort.mOffsetY = 36 + i * (gGraphHeight + 4.0f);
-                pCpuGraph[i].mViewPort.mHeight = (float)gGraphHeight;
+                cmdBeginDebugMarker(graphCmd, 0, 1, 0, "Draw Graph");
 
                 BindRenderTargetsDesc bindDesc = {};
                 bindDesc.mRenderTargetCount = 1;
-                bindDesc.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_LOAD };
+                bindDesc.mRenderTargets[0] = { pUIRenderTarget, LOAD_ACTION_LOAD };
                 cmdBindRenderTargets(graphCmd, &bindDesc);
-                cmdSetViewport(graphCmd, pCpuGraph[i].mViewPort.mOffsetX, pCpuGraph[i].mViewPort.mOffsetY, pCpuGraph[i].mViewPort.mWidth,
-                               pCpuGraph[i].mViewPort.mHeight, 0.0f, 1.0f);
-                cmdSetScissor(graphCmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 
-                const uint32_t graphDataStride = sizeof(GraphVertex); // vec2(position) + vec4(color)
+                gGraphWidth = pUIRenderTarget->mWidth / 6;
+                gGraphHeight = (pUIRenderTarget->mHeight - 30 - gCoresCount * 10) / gCoresCount;
 
-                cmdBindPipeline(graphCmd, pGraphTrianglePipeline);
-                cmdBindVertexBuffer(graphCmd, 1, &pBackGroundVertexBuffer[frameIdx], &graphDataStride, NULL);
-                cmdDraw(graphCmd, 4, 0);
+                for (uint i = 0; i < gCoresCount; ++i)
+                {
+                    pCpuGraph[i].mViewPort.mOffsetX = pUIRenderTarget->mWidth - 10.0f - gGraphWidth;
+                    pCpuGraph[i].mViewPort.mWidth = (float)gGraphWidth;
+                    pCpuGraph[i].mViewPort.mOffsetY = 36 + i * (gGraphHeight + 4.0f);
+                    pCpuGraph[i].mViewPort.mHeight = (float)gGraphHeight;
 
-                cmdBindPipeline(graphCmd, pGraphLineListPipeline);
-                cmdBindVertexBuffer(graphCmd, 1, &pBackGroundVertexBuffer[frameIdx], &graphDataStride, NULL);
-                cmdDraw(graphCmd, 38, 4);
+                    cmdSetViewport(graphCmd, pCpuGraph[i].mViewPort.mOffsetX, pCpuGraph[i].mViewPort.mOffsetY,
+                                   pCpuGraph[i].mViewPort.mWidth, pCpuGraph[i].mViewPort.mHeight, 0.0f, 1.0f);
+                    cmdSetScissor(graphCmd, 0, 0, pUIRenderTarget->mWidth, pUIRenderTarget->mHeight);
 
-                cmdBindPipeline(graphCmd, pGraphTrianglePipeline);
-                cmdBindVertexBuffer(graphCmd, 1, &(pCpuGraph[i].mVertexBuffer[frameIdx]), &graphDataStride, NULL);
-                cmdDraw(graphCmd, 2 * gSampleCount, 0);
+                    const uint32_t graphDataStride = sizeof(GraphVertex); // vec2(position) + vec4(color)
 
-                cmdBindPipeline(graphCmd, pGraphLinePipeline);
-                cmdBindVertexBuffer(graphCmd, 1, &pCpuGraph[i].mVertexBuffer[frameIdx], &graphDataStride, NULL);
-                cmdDraw(graphCmd, gSampleCount, 2 * gSampleCount);
+                    cmdBindPipeline(graphCmd, pGraphTrianglePipeline);
+                    cmdBindVertexBuffer(graphCmd, 1, &pBackGroundVertexBuffer[frameIdx], &graphDataStride, NULL);
+                    cmdDraw(graphCmd, 4, 0);
+
+                    cmdBindPipeline(graphCmd, pGraphLineListPipeline);
+                    cmdBindVertexBuffer(graphCmd, 1, &pBackGroundVertexBuffer[frameIdx], &graphDataStride, NULL);
+                    cmdDraw(graphCmd, 38, 4);
+
+                    cmdBindPipeline(graphCmd, pGraphTrianglePipeline);
+                    cmdBindVertexBuffer(graphCmd, 1, &(pCpuGraph[i].mVertexBuffer[frameIdx]), &graphDataStride, NULL);
+                    cmdDraw(graphCmd, 2 * gSampleCount, 0);
+
+                    cmdBindPipeline(graphCmd, pGraphLinePipeline);
+                    cmdBindVertexBuffer(graphCmd, 1, &pCpuGraph[i].mVertexBuffer[frameIdx], &graphDataStride, NULL);
+                    cmdDraw(graphCmd, gSampleCount, 2 * gSampleCount);
+                }
+                cmdBindRenderTargets(graphCmd, NULL);
+
+                cmdEndDebugMarker(graphCmd);
             }
-
-            cmdEndDebugMarker(graphCmd);
         }
-
-        cmdBindRenderTargets(graphCmd, NULL);
+        cmdEndDrawingUserInterface(graphCmd, pSwapChain);
 
         barrier = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
         cmdResourceBarrier(graphCmd, 0, NULL, 0, NULL, 1, &barrier);
@@ -978,6 +984,11 @@ public:
         swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
         swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
         swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
+        swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
+        swapChainDesc.mVR.m2DLayerOffset = { 0.0f, 0.0f, -1.0f };
+        swapChainDesc.mVR.m2DLayerScale = 1.0f;
+        swapChainDesc.mVR.m2DLayerRotQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
+
         ::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
         return pSwapChain != NULL;

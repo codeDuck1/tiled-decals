@@ -69,6 +69,20 @@ typedef struct OpenXRApp
     XrFoveationLevelFB mFoveationLevel;
 } OpenXRApp;
 
+typedef struct OpenXRSwapChainDesc
+{
+    XrSwapchain mSwapchainHandle;
+    uint32_t    mWidth;
+    uint32_t    mHeight;
+} OpenXRSwapChainDesc;
+
+typedef struct OpenXRPresentDesc
+{
+    OpenXRSwapChainDesc mMainView;
+    OpenXRSwapChainDesc m2DLayer;
+    SwapChainVRDesc     m2DLayerSettings;
+} OpenXRPresentDesc;
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -91,7 +105,7 @@ extern "C"
 
     // Functions to manage XRSwapchains
     bool VerifySwapchainFormat(int64_t format);
-    void CreateOpenXRSwapchain(uint32_t width, uint32_t height, int64_t format, uint32_t sampleCount, bool enableFoveation,
+    void CreateOpenXRSwapchain(uint32_t width, uint32_t height, bool multiView, int64_t format, uint32_t sampleCount, bool enableFoveation,
                                XrSwapchain* outSwapchain, uint32_t* outSwapchainImagesCount);
     void DestroyOpenXRSwapchain(const XrSwapchain swapchainHandle);
     void GetOpenXRSwapchainImages(const XrSwapchain swapchainHandle, uint32_t swapchainImagesCount,
@@ -102,7 +116,7 @@ extern "C"
     void PollOpenXREvent(bool* exitRequired);
 
     void BeginOpenXRDraw();
-    void EndOpenXRDraw(const XrSwapchain swapchainHandle, int32_t swapchainWidth, int32_t swapchainHeight);
+    void EndOpenXRDraw(OpenXRPresentDesc* desc);
 
     void AcquireOpenXRSwapchainImage(const XrSwapchain swapchainHandle, uint32_t* outSwapchainImageIndex);
     void ReleaseOpenXRSwapchainImage(const XrSwapchain swapchainHandle);

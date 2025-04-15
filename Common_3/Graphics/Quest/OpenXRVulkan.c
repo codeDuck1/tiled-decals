@@ -176,7 +176,7 @@ bool OpenXRPostInitVKRenderer(VkInstance instance, VkDevice device, uint8_t queu
     return true;
 }
 
-void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain)
+void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, bool multiView, SwapChain** ppSwapChain)
 {
     VkFormat vkFormat = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mColorFormat);
     ASSERTMSG(VerifySwapchainFormat(vkFormat), "Requested swapchain format is not a supported OpenXR swapchain format");
@@ -185,7 +185,8 @@ void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapC
     bool        foveationEnabled = pDesc->mFlags & SWAP_CHAIN_CREATION_FLAG_ENABLE_FOVEATED_RENDERING_VR;
     XrSwapchain swapchain;
     uint32_t    imageCount;
-    CreateOpenXRSwapchain(pDesc->mWidth, pDesc->mHeight, vkFormat, VK_SAMPLE_COUNT_1_BIT, foveationEnabled, &swapchain, &imageCount);
+    CreateOpenXRSwapchain(pDesc->mWidth, pDesc->mHeight, multiView, vkFormat, VK_SAMPLE_COUNT_1_BIT, foveationEnabled, &swapchain,
+                          &imageCount);
     ASSERT(imageCount >= pDesc->mImageCount);
 
     SwapChain* pSwapChain = (SwapChain*)tf_calloc(1, sizeof(SwapChain) + imageCount * sizeof(RenderTarget*) +
@@ -217,7 +218,10 @@ void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapC
     rtDesc.mSampleCount = SAMPLE_COUNT_1;
     rtDesc.mSampleQuality = 0;
     rtDesc.mStartState = RESOURCE_STATE_PRESENT;
-    rtDesc.mFlags |= TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+    if (multiView)
+    {
+        rtDesc.mFlags |= TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+    }
     if (foveationEnabled)
     {
         rtDesc.mFlags |= TEXTURE_CREATION_FLAG_VR_FOVEATED_RENDERING;
@@ -256,18 +260,36 @@ void OpenXRRemoveVKSwapchain(Renderer* pRenderer, SwapChain* pSwapChain)
         tf_free(pSwapChain);
 }
 
+void OpenXRBeginDraw() { BeginOpenXRDraw(); }
+
 void OpenXRAcquireNextVKImage(SwapChain* pSwapChain, uint32_t* pImageIndex)
 {
-    BeginOpenXRDraw();
     AcquireOpenXRSwapchainImage(pSwapChain->mVR.pSwapchain, pImageIndex);
 }
 
 void OpenXRVKQueuePresent(const QueuePresentDesc* pQueuePresentDesc)
 {
     SwapChain* pSwapchain = pQueuePresentDesc->pSwapChain;
+    SwapChain* p2DLayerSwapChain = pSwapchain->mVR.m2DLayer.pSwapchain;
+
+    OpenXRPresentDesc presentDesc;
+    presentDesc.mMainView.mSwapchainHandle = pSwapchain->mVR.pSwapchain;
+    presentDesc.mMainView.mWidth = pSwapchain->mVk.pDesc->mWidth;
+    presentDesc.mMainView.mHeight = pSwapchain->mVk.pDesc->mHeight;
+    presentDesc.m2DLayer.mSwapchainHandle = XR_NULL_HANDLE;
 
     ReleaseOpenXRSwapchainImage(pSwapchain->mVR.pSwapchain);
-    EndOpenXRDraw(pSwapchain->mVR.pSwapchain, pSwapchain->mVk.pDesc->mWidth, pSwapchain->mVk.pDesc->mHeight);
+    if (p2DLayerSwapChain != NULL)
+    {
+        ReleaseOpenXRSwapchainImage(p2DLayerSwapChain->mVR.pSwapchain);
+
+        presentDesc.m2DLayer.mWidth = p2DLayerSwapChain->mVk.pDesc->mWidth;
+        presentDesc.m2DLayer.mHeight = p2DLayerSwapChain->mVk.pDesc->mHeight;
+        presentDesc.m2DLayer.mSwapchainHandle = p2DLayerSwapChain->mVR.pSwapchain;
+        presentDesc.m2DLayerSettings = p2DLayerSwapChain->mVR.m2DLayer.mDesc;
+    }
+
+    EndOpenXRDraw(&presentDesc);
 }
 
 #endif // QUEST_VR
