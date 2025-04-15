@@ -32,9 +32,10 @@ bool OpenXRAddVKDeviceExt(const char** deviceExtensionCache, uint* extensionCoun
 
 bool OpenXRPostInitVKRenderer(VkInstance instance, VkDevice device, uint8_t queueFamilyIndex);
 
-void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** ppSwapChain);
+void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, bool multiView, SwapChain** ppSwapChain);
 void OpenXRRemoveVKSwapchain(Renderer* pRenderer, SwapChain* pSwapChain);
 
+void OpenXRBeginDraw();
 void OpenXRAcquireNextVKImage(SwapChain* pSwapChain, uint32_t* pImageIndex);
 void OpenXRVKQueuePresent(const QueuePresentDesc* pQueuePresentDesc);
 #endif // QUEST_VR

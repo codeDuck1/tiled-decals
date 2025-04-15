@@ -4971,15 +4971,32 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
     ASSERT(pRenderer);
     ASSERT(pDesc);
     ASSERT(ppSwapChain);
-    ASSERT(pDesc->ppPresentQueues);
 
     LOGF(eINFO, "Adding Vulkan swapchain @ %ux%u", pDesc->mWidth, pDesc->mHeight);
 
 #if defined(QUEST_VR)
-    OpenXRAddVKSwapchain(pRenderer, pDesc, ppSwapChain);
+    OpenXRAddVKSwapchain(pRenderer, pDesc, true, ppSwapChain);
+
+    bool shouldAdd2DLayer = pDesc->mFlags & SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
+    if (shouldAdd2DLayer)
+    {
+        SwapChainDesc swapChainDesc = {};
+        swapChainDesc.mPresentQueueCount = 0;
+        swapChainDesc.ppPresentQueues = NULL;
+        swapChainDesc.mWidth = pDesc->mWidth;
+        swapChainDesc.mHeight = pDesc->mHeight;
+        swapChainDesc.mImageCount = pDesc->mImageCount;
+        swapChainDesc.mColorFormat = (TinyImageFormat)pDesc->mColorFormat;
+        swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
+        OpenXRAddVKSwapchain(pRenderer, &swapChainDesc, false, &(*ppSwapChain)->mVR.m2DLayer.pSwapchain);
+        SwapChain* p2DSwapChain = (*ppSwapChain)->mVR.m2DLayer.pSwapchain;
+        p2DSwapChain->mVR.m2DLayer.mCurrentSwapChainIndex = 0;
+        p2DSwapChain->mVR.m2DLayer.mDesc = pDesc->mVR;
+    }
     return;
 #endif
 
+    ASSERT(pDesc->ppPresentQueues);
     /************************************************************************/
     // Create surface
     /************************************************************************/
@@ -5292,6 +5309,10 @@ void removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
 #endif
 
 #if defined(QUEST_VR)
+    if (pSwapChain->mVR.m2DLayer.pSwapchain)
+    {
+        OpenXRRemoveVKSwapchain(pRenderer, pSwapChain->mVR.m2DLayer.pSwapchain);
+    }
     OpenXRRemoveVKSwapchain(pRenderer, pSwapChain);
     return;
 #endif
@@ -8072,7 +8093,8 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         }
 
         uint32_t renderPassHashValues[] = { (uint32_t)desc->pRenderTarget->mFormat, (uint32_t)desc->pRenderTarget->mSampleCount,
-                                            (uint32_t)desc->mLoadAction, (uint32_t)colorStoreAction[i] };
+                                            (uint32_t)desc->mLoadAction, (uint32_t)colorStoreAction[i],
+                                            (uint32_t)desc->pRenderTarget->pTexture->mArraySizeMinusOne };
         uint32_t frameBufferHashValues[] = {
             desc->pRenderTarget->mVk.mId,
             ((uint32_t)desc->mUseArraySlice << 1) | ((uint32_t)desc->mUseMipSlice),
@@ -8773,13 +8795,18 @@ void acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSi
 {
     ASSERT(pRenderer);
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
-    ASSERT(pSignalSemaphore || pFence);
 
 #if defined(QUEST_VR)
+    OpenXRBeginDraw();
     OpenXRAcquireNextVKImage(pSwapChain, pImageIndex);
+    if (pSwapChain->mVR.m2DLayer.pSwapchain)
+    {
+        OpenXRAcquireNextVKImage(pSwapChain->mVR.m2DLayer.pSwapchain, &pSwapChain->mVR.m2DLayer.mCurrentSwapChainIndex);
+    }
     return;
 #else
     ASSERT(VK_NULL_HANDLE != pSwapChain->mVk.pSwapChain);
+    ASSERT(pSignalSemaphore || pFence);
 #endif
 
     VkResult vk_res = VK_SUCCESS;
@@ -8971,6 +8998,25 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
             desc.discardAlpha = true;
             desc.flipRedBlue = false;
             captureScreenshot(&desc);
+
+#if defined(QUEST_VR)
+            // When taking automated screenshots on Quest, we need to include a separate one for the 2D compositor layer.
+            SwapChain* p2DLayerSwapChain = pSwapChain->mVR.m2DLayer.pSwapchain;
+            if (p2DLayerSwapChain != NULL)
+            {
+                char* pScreenshotName = getScreenshotName();
+                strncat(pScreenshotName, "_UI", FS_MAX_PATH);
+                setScreenshotName(pScreenshotName);
+
+                desc.pRenderTarget = p2DLayerSwapChain->ppRenderTargets[pSwapChain->mVR.m2DLayer.mCurrentSwapChainIndex];
+                desc.ppWaitSemaphores = pDesc->ppWaitSemaphores;
+                desc.mWaitSemaphoresCount = pDesc->mWaitSemaphoreCount;
+                desc.mColorSpace = p2DLayerSwapChain->mColorSpace;
+                desc.discardAlpha = true;
+                desc.flipRedBlue = false;
+                captureScreenshot(&desc);
+            }
+#endif
         }
 #endif
 

@@ -1303,12 +1303,8 @@ public:
         }
 
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
+        cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
         {
-            bindRenderTargets = {};
-            bindRenderTargets.mRenderTargetCount = 1;
-            bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_LOAD };
-            cmdBindRenderTargets(cmd, &bindRenderTargets);
-
             gFrameTimeDraw.mFontColor = 0xff00ffff;
             gFrameTimeDraw.mFontSize = 18.0f;
             gFrameTimeDraw.mFontID = gFontID;
@@ -1318,6 +1314,7 @@ public:
             cmdDrawUserInterface(cmd);
             cmdBindRenderTargets(cmd, NULL);
         }
+        cmdEndDrawingUserInterface(cmd, pSwapChain);
         cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
         barriers[0] = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
@@ -1375,6 +1372,11 @@ public:
         swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
         swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
         swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
+        swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
+        swapChainDesc.mVR.m2DLayerOffset = { 0.0f, 0.0f, -1.0f };
+        swapChainDesc.mVR.m2DLayerScale = 1.0f;
+        swapChainDesc.mVR.m2DLayerRotQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
+
         ::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
         return pSwapChain != NULL;

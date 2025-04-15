@@ -2241,8 +2241,30 @@ typedef enum SwapChainCreationFlags
 {
     SWAP_CHAIN_CREATION_FLAG_NONE = 0x0,
     SWAP_CHAIN_CREATION_FLAG_ENABLE_FOVEATED_RENDERING_VR = 0x1,
+    SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER = 0x2,
 } SwapChainCreationFlags;
 MAKE_ENUM_FLAG(uint32_t, SwapChainCreationFlags);
+
+typedef struct SwapChainVRDesc
+{
+    /// World-space offset of the UI/2D layer
+    struct
+    {
+        float x;
+        float y;
+        float z;
+    } m2DLayerOffset;
+    // Layer rotation. Default rotation with surface normal facing the +Z axis.
+    struct
+    {
+        float x;
+        float y;
+        float z;
+        float w;
+    } m2DLayerRotQuat;
+    /// Scale of the UI layer
+    float m2DLayerScale;
+} SwapChainVRDesc;
 
 typedef struct SwapChainDesc
 {
@@ -2270,6 +2292,8 @@ typedef struct SwapChainDesc
     bool                   mUseFlipSwapEffect;
     /// Optional colorspace for HDR
     ColorSpace             mColorSpace;
+    // Optional VR settings
+    SwapChainVRDesc        mVR;
 } SwapChainDesc;
 
 typedef struct SwapChain
@@ -2332,6 +2356,12 @@ typedef struct SwapChain
     {
         XrSwapchain                 pSwapchain;
         XrSwapchainImageBaseHeader* pSwapchainImages;
+        struct
+        {
+            struct SwapChain*      pSwapchain;
+            uint32_t               mCurrentSwapChainIndex;
+            struct SwapChainVRDesc mDesc;
+        } m2DLayer;
     } mVR;
 #endif // QUEST_VR
     uint32_t        mImageCount : 8;

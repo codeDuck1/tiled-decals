@@ -2202,32 +2202,30 @@ public:
 
         cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "UI");
 
-        bindRenderTargets = {};
-        bindRenderTargets.mRenderTargetCount = 1;
-        bindRenderTargets.mRenderTargets[0] = { pRenderTarget, LOAD_ACTION_LOAD };
-        cmdBindRenderTargets(cmd, &bindRenderTargets);
-
-        // draw HUD text
-        float2 screenCoords = float2(8, 15);
-
-        gFrameTimeDraw.mFontColor = 0xff00ff00;
-        gFrameTimeDraw.mFontSize = 18.0f;
-        gFrameTimeDraw.mFontID = gFontID;
-        float2 txtSize = cmdDrawCpuProfile(cmd, screenCoords, &gFrameTimeDraw);
-
-        screenCoords = float2(8.0f, txtSize.y + 75.f);
-        cmdDrawGpuProfile(cmd, screenCoords, gCurrentGpuProfileToken, &gFrameTimeDraw);
-
-        if (!gbLuaScriptingSystemLoadedSuccessfully)
+        cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
         {
-            gErrMsgDrawDesc.pText = "Error loading LUA scripts!";
-            gErrMsgDrawDesc.mFontColor = 0xff0000ee;
-            gErrMsgDrawDesc.mFontSize = 18.0f;
-            cmdDrawTextWithFont(cmd, screenCoords, &gErrMsgDrawDesc);
-        }
+            // draw HUD text
+            float2 screenCoords = float2(8, 15);
 
-        cmdDrawUserInterface(cmd);
-        cmdBindRenderTargets(cmd, NULL);
+            gFrameTimeDraw.mFontColor = 0xff00ff00;
+            gFrameTimeDraw.mFontSize = 18.0f;
+            gFrameTimeDraw.mFontID = gFontID;
+            float2 txtSize = cmdDrawCpuProfile(cmd, screenCoords, &gFrameTimeDraw);
+
+            screenCoords = float2(8.0f, txtSize.y + 75.f);
+            cmdDrawGpuProfile(cmd, screenCoords, gCurrentGpuProfileToken, &gFrameTimeDraw);
+
+            if (!gbLuaScriptingSystemLoadedSuccessfully)
+            {
+                gErrMsgDrawDesc.pText = "Error loading LUA scripts!";
+                gErrMsgDrawDesc.mFontColor = 0xff0000ee;
+                gErrMsgDrawDesc.mFontSize = 18.0f;
+                cmdDrawTextWithFont(cmd, screenCoords, &gErrMsgDrawDesc);
+            }
+
+            cmdDrawUserInterface(cmd);
+        }
+        cmdEndDrawingUserInterface(cmd, pSwapChain);
         cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken); // UI
 
         // PRESENT THE GFX QUEUE
@@ -4432,6 +4430,11 @@ public:
         swapChainDesc.mColorClearValue.b = 0.0f;
         swapChainDesc.mColorClearValue.a = 0.0f;
         swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
+        swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
+        swapChainDesc.mVR.m2DLayerOffset = { 0.0f, 0.0f, -1.0f };
+        swapChainDesc.mVR.m2DLayerScale = 1.0f;
+        swapChainDesc.mVR.m2DLayerRotQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
+
         ::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
         return pSwapChain != NULL;
