@@ -1090,6 +1090,7 @@ public:
         swapChainDesc.mVR.m2DLayerOffset = { 0.0f, 0.0f, -0.85f };
         swapChainDesc.mVR.m2DLayerScale = 1.0f;
         swapChainDesc.mVR.m2DLayerRotQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
+        swapChainDesc.mVR.mFoveationLevel = FOVEATION_LEVEL_DYNAMIC;
 
         ::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
@@ -1112,7 +1113,8 @@ public:
         depthRT.mSampleCount = SAMPLE_COUNT_1;
         depthRT.mSampleQuality = 0;
         depthRT.mWidth = mSettings.mWidth;
-        depthRT.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_ON_TILE | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        depthRT.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_ON_TILE | TEXTURE_CREATION_FLAG_VR_MULTIVIEW |
+                         TEXTURE_CREATION_FLAG_VR_FOVEATED_RENDERING;
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
 
         ESRAM_END_ALLOC(pRenderer);

@@ -173,6 +173,8 @@ bool OpenXRPostInitVKRenderer(VkInstance instance, VkDevice device, uint8_t queu
     pOXR->mGraphicsBinding.device = device;
     pOXR->mGraphicsBinding.queueFamilyIndex = queueFamilyIndex;
     pOXR->mGraphicsBinding.queueIndex = 0;
+    pOXR->mFoveation.pCurrentFDM = NULL;
+    pOXR->mFoveation.mIsEnabled = false;
     return true;
 }
 
@@ -181,30 +183,71 @@ void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, bool 
     VkFormat vkFormat = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mColorFormat);
     ASSERTMSG(VerifySwapchainFormat(vkFormat), "Requested swapchain format is not a supported OpenXR swapchain format");
 
-    // TODO: Add support for multiple foveation levels.
-    bool        foveationEnabled = pDesc->mFlags & SWAP_CHAIN_CREATION_FLAG_ENABLE_FOVEATED_RENDERING_VR;
+    bool foveationEnabled = DidRequestFoveation(pDesc->mFlags);
+    pOXR->mFoveation.mIsEnabled = foveationEnabled;
+
     XrSwapchain swapchain;
     uint32_t    imageCount;
-    CreateOpenXRSwapchain(pDesc->mWidth, pDesc->mHeight, multiView, vkFormat, VK_SAMPLE_COUNT_1_BIT, foveationEnabled, &swapchain,
+    CreateOpenXRSwapchain(pDesc->mWidth, pDesc->mHeight, multiView, vkFormat, VK_SAMPLE_COUNT_1_BIT, pDesc->mFlags, &swapchain,
                           &imageCount);
     ASSERT(imageCount >= pDesc->mImageCount);
 
-    SwapChain* pSwapChain = (SwapChain*)tf_calloc(1, sizeof(SwapChain) + imageCount * sizeof(RenderTarget*) +
-                                                         imageCount * sizeof(XrSwapchainImageVulkanKHR) + sizeof(SwapChainDesc));
+    SwapChain* pSwapChain = (SwapChain*)tf_calloc(1, sizeof(SwapChain) + 2 * imageCount * sizeof(RenderTarget*) +
+                                                         imageCount * sizeof(XrSwapchainImageVulkanKHR) +
+                                                         imageCount * sizeof(XrSwapchainImageFoveationVulkanFB) + sizeof(SwapChainDesc));
     ASSERT(pSwapChain);
 
-    pSwapChain->ppRenderTargets = (RenderTarget**)(pSwapChain + 1);
-    pSwapChain->mVR.pSwapchainImages = (XrSwapchainImageBaseHeader*)(pSwapChain->ppRenderTargets + imageCount);
-    pSwapChain->mVk.pDesc = (SwapChainDesc*)((XrSwapchainImageVulkanKHR*)pSwapChain->mVR.pSwapchainImages + imageCount);
+    RenderTarget**                     ppRenderTargets = (RenderTarget**)(pSwapChain + 1);
+    RenderTarget**                     ppFragmentDensityMapRTs = ppRenderTargets + imageCount;
+    XrSwapchainImageVulkanKHR*         pSwapchainImages = (XrSwapchainImageVulkanKHR*)(ppFragmentDensityMapRTs + imageCount);
+    XrSwapchainImageFoveationVulkanFB* pFoveationImages = (XrSwapchainImageFoveationVulkanFB*)(pSwapchainImages + imageCount);
+    SwapChainDesc*                     pSwapchainDesc = (SwapChainDesc*)(pFoveationImages + imageCount);
+
+    pSwapChain->ppRenderTargets = ppRenderTargets;
+    pSwapChain->mVR.ppFoveationFragmentDensityMaps = ppFragmentDensityMapRTs;
+    pSwapChain->mVR.pSwapchainImages = (XrSwapchainImageBaseHeader*)pSwapchainImages;
+    pSwapChain->mVk.pDesc = pSwapchainDesc;
 
     pSwapChain->mVR.pSwapchain = swapchain;
 
+    if (foveationEnabled)
+    {
+        XrFoveationDynamicFB dynamicFoveationLevel = (pDesc->mVR.mFoveationLevel == FOVEATION_LEVEL_DYNAMIC)
+                                                         ? XR_FOVEATION_DYNAMIC_LEVEL_ENABLED_FB
+                                                         : XR_FOVEATION_DYNAMIC_DISABLED_FB;
+        XrFoveationLevelFB   foveationLevel;
+
+        switch (pDesc->mFlags)
+        {
+        case FOVEATION_LEVEL_LOW:
+            foveationLevel = XR_FOVEATION_LEVEL_LOW_FB;
+            break;
+        case FOVEATION_LEVEL_MEDIUM:
+            foveationLevel = XR_FOVEATION_LEVEL_MEDIUM_FB;
+            break;
+        case FOVEATION_LEVEL_HIGH:
+        default:
+            foveationLevel = XR_FOVEATION_LEVEL_HIGH_FB;
+            break;
+        }
+
+        SetOpenXRFoveation(foveationLevel, 0, dynamicFoveationLevel, pSwapChain->mVR.pSwapchain);
+    }
+
     for (uint32_t imageIndex = 0; imageIndex < imageCount; imageIndex++)
     {
-        XrSwapchainImageVulkanKHR* pSwapchainImage = ((XrSwapchainImageVulkanKHR*)pSwapChain->mVR.pSwapchainImages) + imageIndex;
+        XrSwapchainImageVulkanKHR* pSwapchainImage = pSwapchainImages + imageIndex;
         pSwapchainImage->type = XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR;
-        pSwapchainImage->next = NULL;
         pSwapchainImage->image = VK_NULL_HANDLE;
+
+        if (foveationEnabled)
+        {
+            XrSwapchainImageFoveationVulkanFB* pFoveationImage = pFoveationImages + imageIndex;
+            pFoveationImage->type = XR_TYPE_SWAPCHAIN_IMAGE_FOVEATION_VULKAN_FB;
+            pFoveationImage->next = NULL;
+
+            pSwapchainImage->next = pFoveationImage;
+        }
     }
     GetOpenXRSwapchainImages(pSwapChain->mVR.pSwapchain, imageCount, pSwapChain->mVR.pSwapchainImages);
 
@@ -225,14 +268,31 @@ void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, bool 
     if (foveationEnabled)
     {
         rtDesc.mFlags |= TEXTURE_CREATION_FLAG_VR_FOVEATED_RENDERING;
-        SetOpenXRFoveation(XR_FOVEATION_LEVEL_HIGH_FB, 0, XR_FOVEATION_DYNAMIC_DISABLED_FB, pSwapChain->mVR.pSwapchain);
     }
+
+    RenderTargetDesc fragmentDensityMapDesc = {};
+    fragmentDensityMapDesc.mDepth = 1;
+    fragmentDensityMapDesc.mArraySize = 1;
+    fragmentDensityMapDesc.mFormat = TinyImageFormat_R8G8_UNORM;
+    fragmentDensityMapDesc.mSampleCount = SAMPLE_COUNT_1;
+    fragmentDensityMapDesc.mSampleQuality = 0;
+    fragmentDensityMapDesc.mStartState = RESOURCE_STATE_SHADING_RATE_SOURCE;
+    fragmentDensityMapDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
 
     for (uint32_t rtIndex = 0; rtIndex < imageCount; rtIndex++)
     {
         XrSwapchainImageVulkanKHR* pSwapchainImage = &((XrSwapchainImageVulkanKHR*)pSwapChain->mVR.pSwapchainImages)[rtIndex];
         rtDesc.pNativeHandle = (void*)pSwapchainImage->image;
         addRenderTarget(pRenderer, &rtDesc, &pSwapChain->ppRenderTargets[rtIndex]);
+
+        if (foveationEnabled)
+        {
+            XrSwapchainImageFoveationVulkanFB* pFoveationImage = (XrSwapchainImageFoveationVulkanFB*)pSwapchainImage->next;
+            fragmentDensityMapDesc.mWidth = pFoveationImage->width;
+            fragmentDensityMapDesc.mHeight = pFoveationImage->height;
+            fragmentDensityMapDesc.pNativeHandle = (void*)pFoveationImage->image;
+            addRenderTarget(pRenderer, &fragmentDensityMapDesc, &pSwapChain->mVR.ppFoveationFragmentDensityMaps[rtIndex]);
+        }
     }
 
     *pSwapChain->mVk.pDesc = *pDesc;
@@ -254,6 +314,17 @@ void OpenXRRemoveVKSwapchain(Renderer* pRenderer, SwapChain* pSwapChain)
         removeRenderTarget(pRenderer, pSwapChain->ppRenderTargets[i]);
     }
 
+    pOXR->mFoveation.mIsEnabled = false;
+    pOXR->mFoveation.pCurrentFDM = NULL;
+    for (uint32_t i = 0; i < pSwapChain->mImageCount; ++i)
+    {
+        RenderTarget* pFDM = pSwapChain->mVR.ppFoveationFragmentDensityMaps[i];
+        if (pFDM != NULL)
+        {
+            removeRenderTarget(pRenderer, pFDM);
+        }
+    }
+
     DestroyOpenXRSwapchain(pSwapChain->mVR.pSwapchain);
 
     if (pSwapChain)
@@ -265,7 +336,12 @@ void OpenXRBeginDraw() { BeginOpenXRDraw(); }
 void OpenXRAcquireNextVKImage(SwapChain* pSwapChain, uint32_t* pImageIndex)
 {
     AcquireOpenXRSwapchainImage(pSwapChain->mVR.pSwapchain, pImageIndex);
+    pOXR->mFoveation.pCurrentFDM = pSwapChain->mVR.ppFoveationFragmentDensityMaps[*pImageIndex];
 }
+
+bool OpenXRIsFoveationEnabled() { return pOXR->mFoveation.mIsEnabled; }
+
+RenderTarget* OpenXRGetFoveationFDM() { return pOXR->mFoveation.pCurrentFDM; }
 
 void OpenXRVKQueuePresent(const QueuePresentDesc* pQueuePresentDesc)
 {

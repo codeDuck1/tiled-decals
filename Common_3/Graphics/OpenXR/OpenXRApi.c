@@ -53,9 +53,11 @@ const char* const REQUIRED_EXTENSIONS[] = {
     XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME,
     XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME,
     XR_FB_FOVEATION_EXTENSION_NAME,
+    XR_FB_FOVEATION_CONFIGURATION_EXTENSION_NAME,
 
 #if defined(XR_USE_GRAPHICS_API_VULKAN)
     XR_KHR_VULKAN_ENABLE_EXTENSION_NAME,
+    XR_FB_FOVEATION_VULKAN_EXTENSION_NAME,
 #endif // XR_USE_GRAPHICS_API_VULKAN
 
 #if defined(XR_USE_PLATFORM_ANDROID)
@@ -464,8 +466,13 @@ bool VerifySwapchainFormat(int64_t format)
     return verified;
 }
 
-void CreateOpenXRSwapchain(uint32_t width, uint32_t height, bool multiView, int64_t format, uint32_t sampleCount, bool enableFoveation,
-                           XrSwapchain* outSwapchain, uint32_t* outSwapchainImagesCount)
+bool DidRequestFoveation(SwapChainCreationFlags swapchainFlags)
+{
+    return (bool)(swapchainFlags & SWAP_CHAIN_CREATION_FLAG_ENABLE_FOVEATED_RENDERING_VR);
+}
+
+void CreateOpenXRSwapchain(uint32_t width, uint32_t height, bool multiView, int64_t format, uint32_t sampleCount,
+                           SwapChainCreationFlags swapchainFlags, XrSwapchain* outSwapchain, uint32_t* outSwapchainImagesCount)
 {
     ASSERT(pOXR->mViewCount == MAX_OPENXR_VIEWS);
 
@@ -482,9 +489,10 @@ void CreateOpenXRSwapchain(uint32_t width, uint32_t height, bool multiView, int6
         sampleCount == 0 ? pOXR->mViewConfigViews[LEFT_EYE_VIEW].recommendedSwapchainSampleCount : sampleCount;
     swapchainCreateInfo.usageFlags = XR_SWAPCHAIN_USAGE_SAMPLED_BIT | XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT;
 
-    if (enableFoveation)
+    XrSwapchainCreateInfoFoveationFB swapchainFoveationCreateInfo = { XR_TYPE_SWAPCHAIN_CREATE_INFO_FOVEATION_FB };
+    if (DidRequestFoveation(swapchainFlags))
     {
-        XrSwapchainCreateInfoFoveationFB swapchainFoveationCreateInfo = { XR_TYPE_SWAPCHAIN_CREATE_INFO_FOVEATION_FB };
+        swapchainFoveationCreateInfo.flags = XR_SWAPCHAIN_CREATE_FOVEATION_FRAGMENT_DENSITY_MAP_BIT_FB;
         swapchainCreateInfo.next = &swapchainFoveationCreateInfo;
     }
 

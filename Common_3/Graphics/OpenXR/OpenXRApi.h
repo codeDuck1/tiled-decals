@@ -67,6 +67,12 @@ typedef struct OpenXRApp
 #endif // XR_USE_PLATFORM_ANDROID
 
     XrFoveationLevelFB mFoveationLevel;
+
+    struct
+    {
+        bool          mIsEnabled;
+        RenderTarget* pCurrentFDM;
+    } mFoveation;
 } OpenXRApp;
 
 typedef struct OpenXRSwapChainDesc
@@ -105,8 +111,9 @@ extern "C"
 
     // Functions to manage XRSwapchains
     bool VerifySwapchainFormat(int64_t format);
-    void CreateOpenXRSwapchain(uint32_t width, uint32_t height, bool multiView, int64_t format, uint32_t sampleCount, bool enableFoveation,
-                               XrSwapchain* outSwapchain, uint32_t* outSwapchainImagesCount);
+    bool DidRequestFoveation(SwapChainCreationFlags swapchainFlags);
+    void CreateOpenXRSwapchain(uint32_t width, uint32_t height, bool multiView, int64_t format, uint32_t sampleCount,
+                               SwapChainCreationFlags swapchainFlags, XrSwapchain* outSwapchain, uint32_t* outSwapchainImagesCount);
     void DestroyOpenXRSwapchain(const XrSwapchain swapchainHandle);
     void GetOpenXRSwapchainImages(const XrSwapchain swapchainHandle, uint32_t swapchainImagesCount,
                                   XrSwapchainImageBaseHeader* outSwapchainImages);
