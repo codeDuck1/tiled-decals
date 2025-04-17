@@ -37,5 +37,9 @@ void OpenXRRemoveVKSwapchain(Renderer* pRenderer, SwapChain* pSwapChain);
 
 void OpenXRBeginDraw();
 void OpenXRAcquireNextVKImage(SwapChain* pSwapChain, uint32_t* pImageIndex);
+
+bool          OpenXRIsFoveationEnabled();
+RenderTarget* OpenXRGetFoveationFDM();
+
 void OpenXRVKQueuePresent(const QueuePresentDesc* pQueuePresentDesc);
 #endif // QUEST_VR

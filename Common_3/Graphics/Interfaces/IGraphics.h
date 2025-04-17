@@ -2245,6 +2245,15 @@ typedef enum SwapChainCreationFlags
 } SwapChainCreationFlags;
 MAKE_ENUM_FLAG(uint32_t, SwapChainCreationFlags);
 
+typedef enum VRFoveationLevel
+{
+    FOVEATION_LEVEL_LOW = 0,
+    FOVEATION_LEVEL_MEDIUM = 1,
+    FOVEATION_LEVEL_HIGH = 2,
+    FOVEATION_LEVEL_DYNAMIC = 3
+} VRFoveationLevel;
+MAKE_ENUM_FLAG(uint32_t, VRFoveationLevel);
+
 typedef struct SwapChainVRDesc
 {
     /// World-space offset of the UI/2D layer
@@ -2263,7 +2272,8 @@ typedef struct SwapChainVRDesc
         float w;
     } m2DLayerRotQuat;
     /// Scale of the UI layer
-    float m2DLayerScale;
+    float            m2DLayerScale;
+    VRFoveationLevel mFoveationLevel;
 } SwapChainVRDesc;
 
 typedef struct SwapChainDesc
@@ -2362,6 +2372,7 @@ typedef struct SwapChain
             uint32_t               mCurrentSwapChainIndex;
             struct SwapChainVRDesc mDesc;
         } m2DLayer;
+        RenderTarget** ppFoveationFragmentDensityMaps;
     } mVR;
 #endif // QUEST_VR
     uint32_t        mImageCount : 8;

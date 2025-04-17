@@ -1039,6 +1039,29 @@ static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, Rend
     }
 
     void* renderPassNext = NULL;
+#ifdef QUEST_VR
+    VkRenderPassFragmentDensityMapCreateInfoEXT fragDensityCreateInfo = { 0 };
+    // Foveation / Fragment Density Maps
+    if (pDesc->mVRFoveatedRendering && OpenXRIsFoveationEnabled())
+    {
+        uint32_t idx = attachmentCount++;
+        attachments[idx].flags = 0;
+        attachments[idx].format = VK_FORMAT_R8G8_UNORM;
+        attachments[idx].samples = VK_SAMPLE_COUNT_1_BIT;
+        attachments[idx].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        attachments[idx].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        attachments[idx].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        attachments[idx].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        attachments[idx].initialLayout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT;
+        attachments[idx].finalLayout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT;
+
+        fragDensityCreateInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_FRAGMENT_DENSITY_MAP_CREATE_INFO_EXT;
+        fragDensityCreateInfo.fragmentDensityMapAttachment.attachment = idx;
+        fragDensityCreateInfo.fragmentDensityMapAttachment.layout = VK_IMAGE_LAYOUT_FRAGMENT_DENSITY_MAP_OPTIMAL_EXT;
+
+        renderPassNext = &fragDensityCreateInfo;
+    }
+#endif
 
     VkSubpassDescription subpass = {        
         .flags = 0,
@@ -1243,6 +1266,16 @@ static void AddFramebuffer(Renderer* pRenderer, VkRenderPass renderPass, const B
             ++iterViews;
         }
     }
+
+#if defined(QUEST_VR)
+    if (vrFoveatedRendering && OpenXRIsFoveationEnabled())
+    {
+        RenderTarget* pFoveationFDM = OpenXRGetFoveationFDM();
+        ASSERT(pFoveationFDM != NULL);
+        *iterViews = pFoveationFDM->mVk.pDescriptor;
+        ++iterViews;
+    }
+#endif
 
     VkFramebufferCreateInfo createInfo = {
         .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
@@ -8092,9 +8125,12 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
             colorStoreAction[i] = desc->pRenderTarget->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreAction;
         }
 
-        uint32_t renderPassHashValues[] = { (uint32_t)desc->pRenderTarget->mFormat, (uint32_t)desc->pRenderTarget->mSampleCount,
-                                            (uint32_t)desc->mLoadAction, (uint32_t)colorStoreAction[i],
-                                            (uint32_t)desc->pRenderTarget->pTexture->mArraySizeMinusOne };
+        uint32_t renderPassHashValues[] = { (uint32_t)desc->pRenderTarget->mFormat,
+                                            (uint32_t)desc->pRenderTarget->mSampleCount,
+                                            (uint32_t)desc->mLoadAction,
+                                            (uint32_t)colorStoreAction[i],
+                                            (uint32_t)desc->pRenderTarget->pTexture->mArraySizeMinusOne,
+                                            (uint32_t)desc->pRenderTarget->mVRFoveatedRendering };
         uint32_t frameBufferHashValues[] = {
             desc->pRenderTarget->mVk.mId,
             ((uint32_t)desc->mUseArraySlice << 1) | ((uint32_t)desc->mUseMipSlice),
@@ -8138,6 +8174,7 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
             (uint32_t)desc->mLoadActionStencil,
             (uint32_t)depthStoreAction,
             (uint32_t)stencilStoreAction,
+            (uint32_t)desc->pDepthStencil->mVRFoveatedRendering,
         };
         uint32_t frameBufferHashValues[] = {
             desc->pDepthStencil->mVk.mId,

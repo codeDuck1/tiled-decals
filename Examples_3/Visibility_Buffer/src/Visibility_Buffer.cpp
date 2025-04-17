@@ -1565,6 +1565,9 @@ public:
 
             GpuCmdRingElement graphicsElem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 
+            // Get the current render target for this frame
+            acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &presentIndex);
+
             // check to see if we can use the cmd buffer
             FenceStatus fenceStatus;
             getFenceStatus(pRenderer, graphicsElem.pFence, &fenceStatus);
@@ -1711,8 +1714,6 @@ public:
 
             cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, 0, NULL);
 
-            // Get the current render target for this frame
-            acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &presentIndex);
             presentImage(graphicsCmd, pScreenRenderTarget, pSwapChain->ppRenderTargets[presentIndex]);
 
             cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "UI Pass");
@@ -1954,10 +1955,11 @@ public:
         swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
         swapChainDesc.mColorClearValue = { { 1, 1, 1, 1 } };
         swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
-        swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
+        swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER | SWAP_CHAIN_CREATION_FLAG_ENABLE_FOVEATED_RENDERING_VR;
         swapChainDesc.mVR.m2DLayerOffset = { 0.0f, 0.0f, -1.0f };
         swapChainDesc.mVR.m2DLayerScale = 1.0f;
         swapChainDesc.mVR.m2DLayerRotQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
+        swapChainDesc.mVR.mFoveationLevel = FOVEATION_LEVEL_HIGH;
 
         TinyImageFormat hdrFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_P2020);
         const bool      wantsHDR = OUTPUT_MODE_P2020 == gAppSettings.mOutputMode;
@@ -1997,6 +1999,10 @@ public:
         ClearValue optimizedColorClearBlack = { { 0.0f, 0.0f, 0.0f, 0.0f } };
         ClearValue optimizedColorClearWhite = { { 1.0f, 1.0f, 1.0f, 1.0f } };
 
+        // Disable foveation when rendering with MSAA (stencil + foveation)
+        TextureCreationFlags foveationFlags =
+            gAppSettings.mMsaaLevel > SAMPLE_COUNT_1 ? TEXTURE_CREATION_FLAG_NONE : TEXTURE_CREATION_FLAG_VR_FOVEATED_RENDERING;
+
         /************************************************************************/
         // Main depth buffer
         /************************************************************************/
@@ -2012,8 +2018,8 @@ public:
         depthRT.mHeight = height;
         depthRT.mSampleCount = gAppSettings.mMsaaLevel;
         depthRT.mSampleQuality = 0;
-        depthRT.mFlags = gAppSettings.mMsaaLevel > SAMPLE_COUNT_2 ? TEXTURE_CREATION_FLAG_VR_MULTIVIEW
-                                                                  : TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        depthRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW | foveationFlags |
+                         (gAppSettings.mMsaaLevel > SAMPLE_COUNT_2 ? TEXTURE_CREATION_FLAG_NONE : TEXTURE_CREATION_FLAG_ESRAM);
         depthRT.mWidth = width;
         depthRT.pName = "Depth Buffer RT";
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
@@ -2052,7 +2058,7 @@ public:
         vbRTDesc.mHeight = height;
         vbRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
         vbRTDesc.mSampleQuality = 0;
-        vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW | foveationFlags;
         vbRTDesc.mWidth = width;
         vbRTDesc.pName = "VB RT";
         addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
@@ -2075,7 +2081,7 @@ public:
         msaaRTDesc.mSampleQuality = 0;
         msaaRTDesc.mWidth = width;
         msaaRTDesc.pName = "MSAA RT";
-        msaaRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        msaaRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW | foveationFlags;
         // Disabling compression data will avoid decompression phase before resolve pass.
         // However, the shading pass will require more memory bandwidth.
         // We measured with and without compression and without compression is faster in our case.
@@ -2106,7 +2112,7 @@ public:
         postProcRTDesc.mWidth = width;
         postProcRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
         postProcRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-        postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW | foveationFlags;
         postProcRTDesc.pName = "pIntermediateRenderTarget";
         addRenderTarget(pRenderer, &postProcRTDesc, &pIntermediateRenderTarget);
 
@@ -2128,7 +2134,7 @@ public:
         GRRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
         GRRTDesc.mSampleCount = SAMPLE_COUNT_1;
         GRRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-        GRRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        GRRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW | foveationFlags;
 
         GRRTDesc.pName = "GodRay RT A";
         addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetGodRay[0]);
@@ -2458,6 +2464,7 @@ public:
         rasterizerStateCullNoneMsDesc.mMultiSample = true;
 
         const bool isMSAAEnabled = gAppSettings.mMsaaLevel > SAMPLE_COUNT_1;
+        const bool isFoveationEnabled = !isMSAAEnabled;
 
         /************************************************************************/
         // Setup the Shadow Pass Pipeline
@@ -2501,6 +2508,7 @@ public:
         vbPassPipelineSettings.pVertexLayout = NULL;
         vbPassPipelineSettings.pRasterizerState =
             (gAppSettings.mMsaaLevel > 1) ? &rasterizerStateCullNoneMsDesc : &rasterizerStateCullNoneDesc;
+        vbPassPipelineSettings.mVRFoveatedRendering = isFoveationEnabled;
 
         for (uint32_t i = 0; i < gNumGeomSets; ++i)
         {
@@ -2538,7 +2546,7 @@ public:
         vbShadePipelineSettings.pDepthState = isMSAAEnabled ? &depthStateOnlyReadStencilDesc : &depthStateDisableDesc;
         vbShadePipelineSettings.mDepthStencilFormat = isMSAAEnabled ? pMSAAEdgesStencilBuffer->mFormat : TinyImageFormat_UNDEFINED;
         vbShadePipelineSettings.pRasterizerState = isMSAAEnabled ? &rasterizerStateCullNoneMsDesc : &rasterizerStateCullNoneDesc;
-
+        vbShadePipelineSettings.mVRFoveatedRendering = isFoveationEnabled;
         // Shader variants excluding godray
         const uint32_t kNumShaderVariantsExGodray = 2 * MSAA_LEVELS_COUNT;
         for (uint32_t i = 0; i < 2; ++i)
@@ -2585,6 +2593,7 @@ public:
         pipelineSettingsGodRay = { 0 };
         pipelineSettingsGodRay.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         pipelineSettingsGodRay.pRasterizerState = &rasterizerStateCullNoneDesc;
+        pipelineSettingsGodRay.mVRFoveatedRendering = isFoveationEnabled;
         pipelineSettingsGodRay.mRenderTargetCount = 1;
         pipelineSettingsGodRay.pColorFormats = isMSAAEnabled ? &pRenderTargetGodRayMS->mFormat : &pRenderTargetGodRay[0]->mFormat;
         pipelineSettingsGodRay.mSampleCount = gAppSettings.mMsaaLevel;
@@ -2603,6 +2612,7 @@ public:
         pipelineSettingsFinalPass = { 0 };
         pipelineSettingsFinalPass.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         pipelineSettingsFinalPass.pRasterizerState = &rasterizerStateCullNoneDesc;
+        pipelineSettingsFinalPass.mVRFoveatedRendering = true;
         pipelineSettingsFinalPass.mRenderTargetCount = 1;
         pipelineSettingsFinalPass.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
         pipelineSettingsFinalPass.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
