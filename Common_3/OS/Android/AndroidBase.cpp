@@ -50,7 +50,7 @@
 #include "../CPUConfig.h"
 
 #if defined(QUEST_VR)
-#include "../../Graphics/OpenXR/OpenXRApi.h"
+#include "../../OS/OpenXR/OpenXRApi.h"
 #endif
 
 #include "../../Utilities/Interfaces/IMemory.h"
@@ -592,11 +592,14 @@ static int32_t HandleInputEvent(struct android_app* app, AInputEvent* event)
     const int32_t keyCode = AKeyEvent_getKeyCode(event);
     const int32_t action = AKeyEvent_getAction(event);
 
+    // Quest input is handled by OpenXR
+#ifndef QUEST_VR
     extern int32_t platformInputEvent(struct android_app*, AInputEvent*);
     if (platformInputEvent(app, event))
     {
         return 1;
     }
+#endif
 
     if (AKEYCODE_BACK == keyCode && AKEY_EVENT_ACTION_UP == action)
     {
@@ -982,11 +985,11 @@ int AndroidMain(void* param, IApp* app)
 
     pApp->Exit();
 
+    exitBaseSubsystems();
+
 #if defined(QUEST_VR)
     ExitOpenXRLoader();
 #endif
-
-    exitBaseSubsystems();
 
     exitWindowSystem();
 

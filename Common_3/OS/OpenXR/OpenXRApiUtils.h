@@ -23,12 +23,13 @@
  */
 
 #if defined(QUEST_VR)
-#include "OpenXRApi.h"
+#include "../../OS/OpenXR/OpenXRApi.h"
 #include "../../Utilities/Math/MathTypes.h"
 
-void GetOpenXRViewMatrix(uint32_t eyeIndex, mat4* outMatrix);
-void GetOpenXRProjMatrixPerspective(uint32_t eyeIndex, float zNear, float zFar, mat4* outMatrix);
-void GetOpenXRProjMatrixPerspectiveReverseZ(uint32_t eyeIndex, float zNear, float zFar, mat4* outMatrix);
+XrPath ToOpenXRPath(const char* pathStr);
+void   GetOpenXRViewMatrix(uint32_t eyeIndex, mat4* outMatrix);
+void   GetOpenXRProjMatrixPerspective(uint32_t eyeIndex, float zNear, float zFar, mat4* outMatrix);
+void   GetOpenXRProjMatrixPerspectiveReverseZ(uint32_t eyeIndex, float zNear, float zFar, mat4* outMatrix);
 struct EyesFOV
 {
     float4 mLeftEye; // Order is (left, right, up, down)

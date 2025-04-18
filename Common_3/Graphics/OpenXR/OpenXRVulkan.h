@@ -25,7 +25,9 @@
 #pragma once
 
 #if defined(QUEST_VR)
+
 #include "../Interfaces/IGraphics.h"
+
 bool OpenXRAddVKInstanceExt(const char** instanceExtensionCache, uint* extensionCount, uint maxExtensionCount, char* pBuffer,
                             uint bufferSize);
 bool OpenXRAddVKDeviceExt(const char** deviceExtensionCache, uint* extensionCount, uint maxExtensionCount, char* pBuffer, uint bufferSize);
@@ -36,7 +38,7 @@ void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, bool 
 void OpenXRRemoveVKSwapchain(Renderer* pRenderer, SwapChain* pSwapChain);
 
 void OpenXRBeginDraw();
-void OpenXRAcquireNextVKImage(SwapChain* pSwapChain, uint32_t* pImageIndex);
+void OpenXRAcquireNextVKImage(SwapChain* pSwapChain, uint32_t* pImageIndex, bool shouldUpdateFoveation);
 
 bool          OpenXRIsFoveationEnabled();
 RenderTarget* OpenXRGetFoveationFDM();

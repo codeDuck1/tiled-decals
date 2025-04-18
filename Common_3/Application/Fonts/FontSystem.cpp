@@ -423,7 +423,6 @@ void loadFontSystem(const FontSystemLoadDesc* pDesc)
         PIPELINE_LAYOUT_DESC(pipelineDesc, NULL, NULL, NULL, SRT_LAYOUT_DESC(FontSrtData, PerDraw))
         pipelineDesc.pCache = pDesc->pCache;
         pipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
-        pipelineDesc.mGraphicsDesc.mVRFoveatedRendering = true;
         pipelineDesc.mGraphicsDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         pipelineDesc.mGraphicsDesc.mRenderTargetCount = 1;
         pipelineDesc.mGraphicsDesc.mSampleCount = SAMPLE_COUNT_1;
