@@ -3487,6 +3487,8 @@ RenderTarget* cmdBeginDrawingUserInterface(Cmd* pCmd, SwapChain* pSwapchain, Ren
     bindRenderTargets.mRenderTargetCount = 1;
     bindRenderTargets.mRenderTargets[0] = { p2DLayerRT, LOAD_ACTION_CLEAR };
     cmdBindRenderTargets(pCmd, &bindRenderTargets);
+    cmdSetViewport(pCmd, 0.0f, 0.0f, (float)p2DLayerRT->mWidth, (float)p2DLayerRT->mHeight, 0.0f, 1.0f);
+    cmdSetScissor(pCmd, 0, 0, p2DLayerRT->mWidth, p2DLayerRT->mHeight);
     return p2DLayerRT;
 #endif
 #endif // ENABLE_FORGE_UI

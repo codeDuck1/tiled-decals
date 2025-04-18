@@ -26,7 +26,7 @@
 
 #if defined(QUEST_VR)
 #include "../../OS/Interfaces/IOperatingSystem.h"
-#include "../Interfaces/IGraphics.h"
+#include "../../Graphics/Interfaces/IGraphics.h"
 
 #include <openxr/openxr_platform.h>
 #include <meta_openxr_preview/openxr_oculus_helpers.h>
@@ -49,10 +49,6 @@ typedef struct OpenXRApp
     XrSessionState mSessionState;
     bool           mSessionStarted;
 
-#if defined(XR_USE_GRAPHICS_API_VULKAN)
-    XrGraphicsBindingVulkanKHR mGraphicsBinding;
-#endif // XR_USE_GRAPHICS_API_VULKAN
-
     XrViewConfigurationProperties mViewConfig;
     XrViewConfigurationView       mViewConfigViews[MAX_OPENXR_VIEWS];
     XrView                        mViews[MAX_OPENXR_VIEWS];
@@ -61,33 +57,13 @@ typedef struct OpenXRApp
     XrSpace mViewSpace;
     XrSpace mLocalSpace;
 
-    XrFrameState mCurrentFrameState;
 #if defined(XR_USE_PLATFORM_ANDROID)
     ANativeActivity* mAndroidActivity;
 #endif // XR_USE_PLATFORM_ANDROID
 
-    XrFoveationLevelFB mFoveationLevel;
-
-    struct
-    {
-        bool          mIsEnabled;
-        RenderTarget* pCurrentFDM;
-    } mFoveation;
+    struct OpenXRGraphicsBindings* pGraphicsBinding;
+    struct OpenXRInputBindings*    pInputBindings;
 } OpenXRApp;
-
-typedef struct OpenXRSwapChainDesc
-{
-    XrSwapchain mSwapchainHandle;
-    uint32_t    mWidth;
-    uint32_t    mHeight;
-} OpenXRSwapChainDesc;
-
-typedef struct OpenXRPresentDesc
-{
-    OpenXRSwapChainDesc mMainView;
-    OpenXRSwapChainDesc m2DLayer;
-    SwapChainVRDesc     m2DLayerSettings;
-} OpenXRPresentDesc;
 
 #ifdef __cplusplus
 extern "C"
@@ -109,27 +85,16 @@ extern "C"
     bool RequestOpenXRRefreshRate(float refreshRate);
     void GetOpenXRRecommendedResolution(RectDesc* rect);
 
-    // Functions to manage XRSwapchains
-    bool VerifySwapchainFormat(int64_t format);
-    bool DidRequestFoveation(SwapChainCreationFlags swapchainFlags);
-    void CreateOpenXRSwapchain(uint32_t width, uint32_t height, bool multiView, int64_t format, uint32_t sampleCount,
-                               SwapChainCreationFlags swapchainFlags, XrSwapchain* outSwapchain, uint32_t* outSwapchainImagesCount);
-    void DestroyOpenXRSwapchain(const XrSwapchain swapchainHandle);
-    void GetOpenXRSwapchainImages(const XrSwapchain swapchainHandle, uint32_t swapchainImagesCount,
-                                  XrSwapchainImageBaseHeader* outSwapchainImages);
-    void SetOpenXRFoveation(XrFoveationLevelFB level, float verticalOffset, XrFoveationDynamicFB dynamic,
-                            const XrSwapchain swapchainHandle);
-
     void PollOpenXREvent(bool* exitRequired);
 
-    void BeginOpenXRDraw();
-    void EndOpenXRDraw(OpenXRPresentDesc* desc);
-
-    void AcquireOpenXRSwapchainImage(const XrSwapchain swapchainHandle, uint32_t* outSwapchainImageIndex);
-    void ReleaseOpenXRSwapchainImage(const XrSwapchain swapchainHandle);
+    XrResult VerifyOXRResult(XrResult res, const char* func, const char* cmd, bool assertOnErr);
 
 #ifdef __cplusplus
 }
 #endif
+
+#define VERIFY_OXR_CMD(func)          VerifyOXRResult(func, __FUNCTION__, #func, true)
+
+#define CHECK_OXR_RESULT(res, cmdStr) VerifyOXRResult(res, __FUNCTION__, cmdStr, false) == XR_SUCCESS
 
 #endif // QUEST_VR

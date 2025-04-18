@@ -113,7 +113,7 @@ static inline size_t tf_mem_hash_uint8_t(const uint8_t* mem, size_t size, size_t
 #endif
 
 #if defined(QUEST_VR)
-#include "../Quest/OpenXRVulkan.h"
+#include "../OpenXR/OpenXRVulkan.h"
 #endif
 
 #if defined(GFX_ENABLE_SWAPPY)
@@ -8835,10 +8835,10 @@ void acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSi
 
 #if defined(QUEST_VR)
     OpenXRBeginDraw();
-    OpenXRAcquireNextVKImage(pSwapChain, pImageIndex);
+    OpenXRAcquireNextVKImage(pSwapChain, pImageIndex, true);
     if (pSwapChain->mVR.m2DLayer.pSwapchain)
     {
-        OpenXRAcquireNextVKImage(pSwapChain->mVR.m2DLayer.pSwapchain, &pSwapChain->mVR.m2DLayer.mCurrentSwapChainIndex);
+        OpenXRAcquireNextVKImage(pSwapChain->mVR.m2DLayer.pSwapchain, &pSwapChain->mVR.m2DLayer.mCurrentSwapChainIndex, false);
     }
     return;
 #else

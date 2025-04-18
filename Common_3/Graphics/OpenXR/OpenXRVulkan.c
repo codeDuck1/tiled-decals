@@ -24,8 +24,8 @@
 
 #if defined(QUEST_VR)
 #include "OpenXRVulkan.h"
+#include "OpenXRGraphics.h"
 
-#include "../../Graphics/OpenXR/OpenXRApi.h"
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_apis.h"
 
 XrResult GetVulkanGraphicsRequirementsKHR(XrInstance instance, XrSystemId systemId, XrGraphicsRequirementsVulkanKHR* graphicsRequirements)
@@ -166,15 +166,16 @@ bool OpenXRPostInitVKRenderer(VkInstance instance, VkDevice device, uint8_t queu
     VkPhysicalDevice vkPhysicalDevice;
     GetVulkanGraphicsDeviceKHR(pOXR->mInstance, pOXR->mSystemId, instance, &vkPhysicalDevice);
 
-    memset(&pOXR->mGraphicsBinding, 0, sizeof(XrGraphicsBindingVulkanKHR));
-    pOXR->mGraphicsBinding.type = XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR;
-    pOXR->mGraphicsBinding.instance = instance;
-    pOXR->mGraphicsBinding.physicalDevice = vkPhysicalDevice;
-    pOXR->mGraphicsBinding.device = device;
-    pOXR->mGraphicsBinding.queueFamilyIndex = queueFamilyIndex;
-    pOXR->mGraphicsBinding.queueIndex = 0;
-    pOXR->mFoveation.pCurrentFDM = NULL;
-    pOXR->mFoveation.mIsEnabled = false;
+    XrGraphicsBindingVulkanKHR* pGraphicsBinding = &pOXR->pGraphicsBinding->mGraphicsBinding;
+    memset(pGraphicsBinding, 0, sizeof(XrGraphicsBindingVulkanKHR));
+    pGraphicsBinding->type = XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR;
+    pGraphicsBinding->instance = instance;
+    pGraphicsBinding->physicalDevice = vkPhysicalDevice;
+    pGraphicsBinding->device = device;
+    pGraphicsBinding->queueFamilyIndex = queueFamilyIndex;
+    pGraphicsBinding->queueIndex = 0;
+    pOXR->pGraphicsBinding->mFoveation.pCurrentFDM = NULL;
+    pOXR->pGraphicsBinding->mFoveation.mIsEnabled = false;
     return true;
 }
 
@@ -184,7 +185,7 @@ void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, bool 
     ASSERTMSG(VerifySwapchainFormat(vkFormat), "Requested swapchain format is not a supported OpenXR swapchain format");
 
     bool foveationEnabled = DidRequestFoveation(pDesc->mFlags);
-    pOXR->mFoveation.mIsEnabled = foveationEnabled;
+    pOXR->pGraphicsBinding->mFoveation.mIsEnabled |= foveationEnabled;
 
     XrSwapchain swapchain;
     uint32_t    imageCount;
@@ -314,8 +315,8 @@ void OpenXRRemoveVKSwapchain(Renderer* pRenderer, SwapChain* pSwapChain)
         removeRenderTarget(pRenderer, pSwapChain->ppRenderTargets[i]);
     }
 
-    pOXR->mFoveation.mIsEnabled = false;
-    pOXR->mFoveation.pCurrentFDM = NULL;
+    pOXR->pGraphicsBinding->mFoveation.mIsEnabled = false;
+    pOXR->pGraphicsBinding->mFoveation.pCurrentFDM = NULL;
     for (uint32_t i = 0; i < pSwapChain->mImageCount; ++i)
     {
         RenderTarget* pFDM = pSwapChain->mVR.ppFoveationFragmentDensityMaps[i];
@@ -333,15 +334,18 @@ void OpenXRRemoveVKSwapchain(Renderer* pRenderer, SwapChain* pSwapChain)
 
 void OpenXRBeginDraw() { BeginOpenXRDraw(); }
 
-void OpenXRAcquireNextVKImage(SwapChain* pSwapChain, uint32_t* pImageIndex)
+void OpenXRAcquireNextVKImage(SwapChain* pSwapChain, uint32_t* pImageIndex, bool shouldUpdateFoveation)
 {
     AcquireOpenXRSwapchainImage(pSwapChain->mVR.pSwapchain, pImageIndex);
-    pOXR->mFoveation.pCurrentFDM = pSwapChain->mVR.ppFoveationFragmentDensityMaps[*pImageIndex];
+    if (shouldUpdateFoveation)
+    {
+        pOXR->pGraphicsBinding->mFoveation.pCurrentFDM = pSwapChain->mVR.ppFoveationFragmentDensityMaps[*pImageIndex];
+    }
 }
 
-bool OpenXRIsFoveationEnabled() { return pOXR->mFoveation.mIsEnabled; }
+bool OpenXRIsFoveationEnabled() { return pOXR->pGraphicsBinding->mFoveation.mIsEnabled; }
 
-RenderTarget* OpenXRGetFoveationFDM() { return pOXR->mFoveation.pCurrentFDM; }
+RenderTarget* OpenXRGetFoveationFDM() { return pOXR->pGraphicsBinding->mFoveation.pCurrentFDM; }
 
 void OpenXRVKQueuePresent(const QueuePresentDesc* pQueuePresentDesc)
 {

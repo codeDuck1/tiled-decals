@@ -60,3 +60,10 @@ EyesFOV GetOpenXRViewFovs()
     result.mRightEye = *(float4*)&pOXR->mViews[RIGHT_EYE_VIEW].fov;
     return result;
 }
+
+XrPath ToOpenXRPath(const char* pathStr)
+{
+    XrPath result = XR_NULL_PATH;
+    VERIFY_OXR_CMD(xrStringToPath(pOXR->mInstance, pathStr, &result));
+    return result;
+}

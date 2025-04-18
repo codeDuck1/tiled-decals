@@ -54,6 +54,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "21_Animations", "21_Animati
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "09_LightShadowPlayground", "09_LightShadowPlayground\09_LightShadowPlayground.vcxproj", "{8842AD1E-52F0-4B85-A0E6-6F20B8184A26}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "34_Input", "34_Input\34_Input.vcxproj", "{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Android-arm64-v8a = Debug|Android-arm64-v8a
@@ -116,6 +118,10 @@ Global
 		{8842AD1E-52F0-4B85-A0E6-6F20B8184A26}.Debug|Android-arm64-v8a.Build.0 = Debug|Android-arm64-v8a
 		{8842AD1E-52F0-4B85-A0E6-6F20B8184A26}.Release|Android-arm64-v8a.ActiveCfg = Release|Android-arm64-v8a
 		{8842AD1E-52F0-4B85-A0E6-6F20B8184A26}.Release|Android-arm64-v8a.Build.0 = Release|Android-arm64-v8a
+		{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352}.Debug|Android-arm64-v8a.ActiveCfg = Debug|Android-arm64-v8a
+		{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352}.Debug|Android-arm64-v8a.Build.0 = Debug|Android-arm64-v8a
+		{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352}.Release|Android-arm64-v8a.ActiveCfg = Release|Android-arm64-v8a
+		{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352}.Release|Android-arm64-v8a.Build.0 = Release|Android-arm64-v8a
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -134,6 +140,7 @@ Global
 		{D85CCBD5-D98B-4A0D-98D8-D07244E63056} = {6CF62059-3AC3-43CD-A29E-2F1E01EA4115}
 		{44CC5C1B-ECFA-41A9-8ACF-DCB45A05E8E2} = {28423D1E-F232-4C3F-9872-F24CFC9D8493}
 		{8842AD1E-52F0-4B85-A0E6-6F20B8184A26} = {6CF62059-3AC3-43CD-A29E-2F1E01EA4115}
+		{C7FC5BCA-5BFA-40F0-88DA-2D04DEAFE352} = {6CF62059-3AC3-43CD-A29E-2F1E01EA4115}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {948F21A0-5B36-35C9-B219-88B1DAC0D0C2}

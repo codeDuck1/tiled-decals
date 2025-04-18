@@ -31,8 +31,8 @@
 #include "../../Utilities/Math/MathTypes.h"
 
 #if defined(QUEST_VR)
-#include "../../Graphics/OpenXR/OpenXRApi.h"
-#include "../../Graphics/OpenXR/OpenXRApiUtils.h"
+#include "../../OS/OpenXR/OpenXRApi.h"
+#include "../../OS/OpenXR/OpenXRApiUtils.h"
 #endif
 
 struct CameraMotionParameters

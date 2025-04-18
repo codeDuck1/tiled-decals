@@ -14,12 +14,14 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Screenshot\Screenshot.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Android\AndroidBase.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Android\AndroidFileSystem.cpp" />
-    <ClCompile Include="..\..\..\..\..\Common_3\OS\Android\AndroidInput.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Android\AndroidLog.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Android\AndroidThread.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Android\AndroidTime.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Android\AndroidWindow.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\CameraController.cpp" />
+    <ClCompile Include="..\..\..\..\..\Common_3\OS\OpenXR\OpenXRApi.c" />
+    <ClCompile Include="..\..\..\..\..\Common_3\OS\OpenXR\OpenXRApiUtils.cpp" />
+    <ClCompile Include="..\..\..\..\..\Common_3\OS\OpenXR\OpenXRInput.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Math\Algorithms.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\OS\CPUConfig.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Math\StbDs.c" />
@@ -111,6 +113,8 @@
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Input\InputCommon.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Input\TouchInput.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Interfaces\IInput.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\OS\OpenXR\OpenXRApi.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\OS\OpenXR\OpenXRApiUtils.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\Animation.srt.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\AnimationResources.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Algorithms.h" />
