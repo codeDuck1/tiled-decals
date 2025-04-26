@@ -2254,7 +2254,7 @@ typedef enum VRFoveationLevel
 } VRFoveationLevel;
 MAKE_ENUM_FLAG(uint32_t, VRFoveationLevel);
 
-typedef struct SwapChainVRDesc
+typedef struct VR2DLayerDesc
 {
     /// World-space offset of the UI/2D layer
     struct
@@ -2274,7 +2274,7 @@ typedef struct SwapChainVRDesc
     /// Scale of the UI layer
     float            m2DLayerScale;
     VRFoveationLevel mFoveationLevel;
-} SwapChainVRDesc;
+} VR2DLayerDesc;
 
 typedef struct SwapChainDesc
 {
@@ -2303,7 +2303,7 @@ typedef struct SwapChainDesc
     /// Optional colorspace for HDR
     ColorSpace             mColorSpace;
     // Optional VR settings
-    SwapChainVRDesc        mVR;
+    VR2DLayerDesc          mVR;
 } SwapChainDesc;
 
 typedef struct SwapChain
@@ -2368,9 +2368,9 @@ typedef struct SwapChain
         XrSwapchainImageBaseHeader* pSwapchainImages;
         struct
         {
-            struct SwapChain*      pSwapchain;
-            uint32_t               mCurrentSwapChainIndex;
-            struct SwapChainVRDesc mDesc;
+            struct SwapChain*    pSwapchain;
+            uint32_t             mCurrentSwapChainIndex;
+            struct VR2DLayerDesc mDesc;
         } m2DLayer;
         RenderTarget** ppFoveationFragmentDensityMaps;
     } mVR;
@@ -2709,6 +2709,13 @@ typedef struct DEFINE_ALIGNED(Renderer, ALIGN_Renderer)
         MTLTimestamp        mPrevGpuTimestamp;
     };
 #endif
+#if defined(QUEST_VR)
+    struct
+    {
+        bool          mIsFoveationEnabled;
+        RenderTarget* pCurrentFDM;
+    } mVR;
+#endif
 
     struct NullDescriptors* pNullDescriptors;
     struct RendererContext* pContext;
@@ -2786,6 +2793,14 @@ typedef struct RendererContext
     {
         uint32_t mExtendedEncoderDebugReport : 1;
     } mMtl;
+#endif
+#if defined(QUEST_VR)
+    struct
+    {
+#ifdef XR_USE_GRAPHICS_API_VULKAN
+        XrGraphicsBindingVulkanKHR mXRGraphicsBinding;
+#endif
+    } mVR;
 #endif
     GpuDesc  mGpus[MAX_MULTIPLE_GPUS];
     uint32_t mGpuCount;

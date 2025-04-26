@@ -462,12 +462,6 @@
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Interfaces\IInput.h">
       <Filter>OS\Interfaces</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\OS\OpenXR\OpenXRApi.h">
-      <Filter>OS\OpenXR</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\OS\OpenXR\OpenXRApiUtils.h">
-      <Filter>OS\OpenXR</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\Animation.srt.h">
       <Filter>Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
     </ClInclude>
