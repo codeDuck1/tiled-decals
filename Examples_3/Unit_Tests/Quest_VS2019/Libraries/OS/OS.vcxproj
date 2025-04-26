@@ -113,8 +113,6 @@
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Input\InputCommon.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Input\TouchInput.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Interfaces\IInput.h" />
-    <ClInclude Include="..\..\..\..\..\Common_3\OS\OpenXR\OpenXRApi.h" />
-    <ClInclude Include="..\..\..\..\..\Common_3\OS\OpenXR\OpenXRApiUtils.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\Animation.srt.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\AnimationResources.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Algorithms.h" />

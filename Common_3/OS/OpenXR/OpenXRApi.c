@@ -24,11 +24,60 @@
 
 #include "../../Utilities/Interfaces/ILog.h"
 
-#include "OpenXRApi.h"
-#include "../../Graphics/OpenXR/OpenXRGraphics.h"
+#include "../../OS/Interfaces/IOperatingSystem.h"
+#include "../../Graphics/Interfaces/IGraphics.h"
+
+#include <openxr/openxr_platform.h>
+#include <meta_openxr_preview/openxr_oculus_helpers.h>
+#include <android_native_app_glue.h>
+
+#define MAX_OPENXR_VIEWS 2
+#define LEFT_EYE_VIEW    0
+#define RIGHT_EYE_VIEW   1
+
+#define LOG_OXR_ERRORS
+
+#define ENGINE_NAME "The-Forge"
+
+typedef struct OpenXRApp
+{
+    XrInstance     mInstance;
+    XrSystemId     mSystemId;
+    XrSessionState mSessionState;
+    bool           mSessionStarted;
+
+    XrViewConfigurationProperties mViewConfig;
+    XrViewConfigurationView       mViewConfigViews[MAX_OPENXR_VIEWS];
+    XrView                        mViews[MAX_OPENXR_VIEWS];
+    uint32_t                      mViewCount;
+
+    XrSpace mViewSpace;
+    XrSpace mLocalSpace;
+
+    XrFrameState mCurrentFrameState;
+#if defined(XR_USE_PLATFORM_ANDROID)
+    ANativeActivity* mAndroidActivity;
+#endif // XR_USE_PLATFORM_ANDROID
+
+    XrSession mSession;
+
+    // Move to global in OpenXRInput.c
+    struct OpenXRInputBindings* pInputBindings;
+} OpenXRApp;
 
 OpenXRApp* pOXR = NULL;
-XrInstance GetCurrentXRInstance() { return pOXR->mInstance; }
+
+// Getters to be used by shared code (input, rendering, platform)
+XrInstance                    GetCurrentXRInstance() { return pOXR->mInstance; }
+XrSession                     GetCurrentXRSession() { return pOXR->mSession; }
+XrSystemId                    GetXRSystemId() { return pOXR->mSystemId; }
+XrFrameState*                 GetCurrentXRFrameState() { return &pOXR->mCurrentFrameState; }
+XrViewConfigurationProperties GetXRViewConfig() { return pOXR->mViewConfig; }
+uint32_t                      GetXRViewCount() { return pOXR->mViewCount; }
+XrView*                       GetXRViews() { return &pOXR->mViews[0]; }
+XrView                        GetXRView(uint32_t viewIndex) { return pOXR->mViews[viewIndex]; }
+XrSpace                       GetXRLocalSpace() { return pOXR->mLocalSpace; }
+XrSpace                       GetXRViewSpace() { return pOXR->mViewSpace; }
 
 XrResult VerifyOXRResult(XrResult res, const char* func, const char* cmd, bool assertOnErr)
 {
@@ -44,6 +93,10 @@ XrResult VerifyOXRResult(XrResult res, const char* func, const char* cmd, bool a
 
     return res;
 }
+
+// OpenXR specific debugging macros to check function results (similar to CHECK_VKRESULT)
+#define CHECK_OXRCMD(func)           VerifyOXRResult(func, __FUNCTION__, #func, true)
+#define CHECK_OXRRESULT(res, cmdStr) VerifyOXRResult(res, __FUNCTION__, cmdStr, false) == XR_SUCCESS
 
 const char* const REQUIRED_EXTENSIONS[] = {
     XR_FB_COLOR_SPACE_EXTENSION_NAME,
@@ -79,44 +132,15 @@ bool InitOpenXRLoader(struct android_app* pAndroidApp)
         loaderInitializeInfoAndroid.applicationVM = pOXR->mAndroidActivity->vm;
         loaderInitializeInfoAndroid.applicationContext = pOXR->mAndroidActivity->clazz;
         result = xrInitializeLoaderKHR((XrLoaderInitInfoBaseHeaderKHR*)&loaderInitializeInfoAndroid);
-
-        InitOpenXRGraphics();
     }
 
-    return CHECK_OXR_RESULT(result, "xrGetInstanceProcAddr-xrIntializeLoaderKHR");
-}
-
-void ExitOpenXRLoader()
-{
-    ExitOpenXRGraphics();
-
-    if (pOXR->mLocalSpace != XR_NULL_HANDLE)
-    {
-        xrDestroySpace(pOXR->mLocalSpace);
-    }
-
-    if (pOXR->mViewSpace != XR_NULL_HANDLE)
-    {
-        xrDestroySpace(pOXR->mViewSpace);
-    }
-
-    if (pOXR->mSession != XR_NULL_HANDLE)
-    {
-        xrDestroySession(pOXR->mSession);
-    }
-
-    if (pOXR->mInstance != XR_NULL_HANDLE)
-    {
-        xrDestroyInstance(pOXR->mInstance);
-    }
-
-    tf_free(pOXR);
+    return CHECK_OXRRESULT(result, "xrGetInstanceProcAddr-xrIntializeLoaderKHR");
 }
 
 void LogAvailableLayers()
 {
     uint32_t layerCount = 0;
-    VERIFY_OXR_CMD(xrEnumerateApiLayerProperties(0, &layerCount, NULL));
+    CHECK_OXRCMD(xrEnumerateApiLayerProperties(0, &layerCount, NULL));
 
     LOGF(eINFO, "xrEnumerateApiLayerProperties Found %d layers", layerCount);
     XrApiLayerProperties* layerProperties = (XrApiLayerProperties*)tf_malloc(layerCount * sizeof(XrApiLayerProperties));
@@ -127,7 +151,7 @@ void LogAvailableLayers()
         layerProperties[layerIndex].next = NULL;
     }
 
-    VERIFY_OXR_CMD(xrEnumerateApiLayerProperties(layerCount, &layerCount, layerProperties));
+    CHECK_OXRCMD(xrEnumerateApiLayerProperties(layerCount, &layerCount, layerProperties));
 
     for (uint32_t layerIndex = 0; layerIndex < layerCount; layerIndex++)
     {
@@ -141,13 +165,13 @@ void GetAvailableViewConfigurations()
 {
     // Enumerate the viewport configurations.
     uint32_t viewportConfigTypeCount = 0;
-    VERIFY_OXR_CMD(xrEnumerateViewConfigurations(pOXR->mInstance, pOXR->mSystemId, 0, &viewportConfigTypeCount, NULL));
+    CHECK_OXRCMD(xrEnumerateViewConfigurations(pOXR->mInstance, pOXR->mSystemId, 0, &viewportConfigTypeCount, NULL));
 
     XrViewConfigurationType* viewportConfigurationTypes =
         (XrViewConfigurationType*)tf_malloc(viewportConfigTypeCount * sizeof(XrViewConfigurationType));
 
-    VERIFY_OXR_CMD(xrEnumerateViewConfigurations(pOXR->mInstance, pOXR->mSystemId, viewportConfigTypeCount, &viewportConfigTypeCount,
-                                                 viewportConfigurationTypes));
+    CHECK_OXRCMD(xrEnumerateViewConfigurations(pOXR->mInstance, pOXR->mSystemId, viewportConfigTypeCount, &viewportConfigTypeCount,
+                                               viewportConfigurationTypes));
 
     LOGF(eINFO, "Available Viewport Configuration Types: %d", viewportConfigTypeCount);
 
@@ -158,11 +182,11 @@ void GetAvailableViewConfigurations()
         LOGF(eINFO, "Viewport configuration type %d : %s", viewportConfigType, viewportConfigType == DEFAULT_VIEW_CONFIG ? "Selected" : "");
 
         XrViewConfigurationProperties viewportConfig = { .type = XR_TYPE_VIEW_CONFIGURATION_PROPERTIES };
-        VERIFY_OXR_CMD(xrGetViewConfigurationProperties(pOXR->mInstance, pOXR->mSystemId, viewportConfigType, &viewportConfig));
+        CHECK_OXRCMD(xrGetViewConfigurationProperties(pOXR->mInstance, pOXR->mSystemId, viewportConfigType, &viewportConfig));
         LOGF(eINFO, "FovMutable=%s ConfigurationType %d", viewportConfig.fovMutable ? "true" : "false",
              viewportConfig.viewConfigurationType);
 
-        VERIFY_OXR_CMD(xrEnumerateViewConfigurationViews(pOXR->mInstance, pOXR->mSystemId, viewportConfigType, 0, &pOXR->mViewCount, NULL));
+        CHECK_OXRCMD(xrEnumerateViewConfigurationViews(pOXR->mInstance, pOXR->mSystemId, viewportConfigType, 0, &pOXR->mViewCount, NULL));
 
         if (pOXR->mViewCount > 0)
         {
@@ -174,8 +198,8 @@ void GetAvailableViewConfigurations()
                 elements[e].next = NULL;
             }
 
-            VERIFY_OXR_CMD(xrEnumerateViewConfigurationViews(pOXR->mInstance, pOXR->mSystemId, viewportConfigType, pOXR->mViewCount,
-                                                             &pOXR->mViewCount, elements));
+            CHECK_OXRCMD(xrEnumerateViewConfigurationViews(pOXR->mInstance, pOXR->mSystemId, viewportConfigType, pOXR->mViewCount,
+                                                           &pOXR->mViewCount, elements));
 
             // Log the view config info for each view type for debugging purposes.
             for (uint32_t e = 0; e < pOXR->mViewCount; e++)
@@ -211,13 +235,13 @@ void GetAvailableViewConfigurations()
 
     pOXR->mViewConfig.type = XR_TYPE_VIEW_CONFIGURATION_PROPERTIES;
 
-    VERIFY_OXR_CMD(xrGetViewConfigurationProperties(pOXR->mInstance, pOXR->mSystemId, DEFAULT_VIEW_CONFIG, &pOXR->mViewConfig));
+    CHECK_OXRCMD(xrGetViewConfigurationProperties(pOXR->mInstance, pOXR->mSystemId, DEFAULT_VIEW_CONFIG, &pOXR->mViewConfig));
 }
 
 bool CheckAvailableExtensions()
 {
     uint32_t extensionCount = 0;
-    VERIFY_OXR_CMD(xrEnumerateInstanceExtensionProperties(NULL, 0, &extensionCount, NULL));
+    CHECK_OXRCMD(xrEnumerateInstanceExtensionProperties(NULL, 0, &extensionCount, NULL));
 
     LOGF(eINFO, "xrEnumerateInstanceExtensionProperties found %u extension(s).", extensionCount);
 
@@ -229,7 +253,7 @@ bool CheckAvailableExtensions()
         extensionProperties[i].next = NULL;
     }
 
-    VERIFY_OXR_CMD(xrEnumerateInstanceExtensionProperties(NULL, extensionCount, &extensionCount, extensionProperties));
+    CHECK_OXRCMD(xrEnumerateInstanceExtensionProperties(NULL, extensionCount, &extensionCount, extensionProperties));
     for (uint32_t extensionIndex = 0; extensionIndex < extensionCount; extensionIndex++)
     {
         LOGF(eINFO, "Extension #%d = '%s'.", extensionIndex, extensionProperties[extensionIndex].extensionName);
@@ -258,98 +282,55 @@ bool CheckAvailableExtensions()
     return true;
 }
 
-void SetColorSpace()
+void InitOpenXRSystem()
 {
-    PFN_xrEnumerateColorSpacesFB pfnxrEnumerateColorSpacesFB = NULL;
-    VERIFY_OXR_CMD(xrGetInstanceProcAddr(pOXR->mInstance, "xrEnumerateColorSpacesFB", (PFN_xrVoidFunction*)(&pfnxrEnumerateColorSpacesFB)));
+    ASSERT(pOXR->mInstance != XR_NULL_HANDLE);
+    ASSERT(pOXR->mSystemId == XR_NULL_SYSTEM_ID);
 
-    uint32_t colorSpaceCountOutput = 0;
-    VERIFY_OXR_CMD(pfnxrEnumerateColorSpacesFB(pOXR->mSession, 0, &colorSpaceCountOutput, NULL));
+    XrSystemGetInfo systemInfo = { .type = XR_TYPE_SYSTEM_GET_INFO };
+    systemInfo.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY; // Quest only supports this form factor
+    CHECK_OXRCMD(xrGetSystem(pOXR->mInstance, &systemInfo, &pOXR->mSystemId));
 
-    XrColorSpaceFB* colorSpaces = (XrColorSpaceFB*)malloc(colorSpaceCountOutput * sizeof(XrColorSpaceFB));
+    ASSERT(pOXR->mInstance != XR_NULL_HANDLE);
+    ASSERT(pOXR->mSystemId != XR_NULL_SYSTEM_ID);
 
-    VERIFY_OXR_CMD(pfnxrEnumerateColorSpacesFB(pOXR->mSession, colorSpaceCountOutput, &colorSpaceCountOutput, colorSpaces));
-    LOGF(eINFO, "Supported ColorSpaces:");
+    XrSystemProperties systemProperties = { XR_TYPE_SYSTEM_PROPERTIES };
+    CHECK_OXRCMD(xrGetSystemProperties(pOXR->mInstance, pOXR->mSystemId, &systemProperties));
 
-    for (uint32_t i = 0; i < colorSpaceCountOutput; i++)
+    LOGF(eINFO, "System Properties: Name=%s VendorId=%x", systemProperties.systemName, systemProperties.vendorId);
+    LOGF(eINFO, "System Graphics Properties: MaxWidth=%d MaxHeight=%d MaxLayers=%d",
+         systemProperties.graphicsProperties.maxSwapchainImageWidth, systemProperties.graphicsProperties.maxSwapchainImageHeight,
+         systemProperties.graphicsProperties.maxLayerCount);
+    LOGF(eINFO, "System Tracking Properties: OrientationTracking=%s PositionTracking=%s",
+         systemProperties.trackingProperties.orientationTracking ? "True" : "False",
+         systemProperties.trackingProperties.positionTracking ? "True" : "False");
+
+    GetAvailableViewConfigurations();
+}
+
+void ExitOpenXRLoader()
+{
+    if (pOXR->mLocalSpace != XR_NULL_HANDLE)
     {
-        LOGF(eINFO, "%d:%d", i, colorSpaces[i]);
+        xrDestroySpace(pOXR->mLocalSpace);
     }
 
-    const XrColorSpaceFB requestColorSpace = XR_COLOR_SPACE_REC2020_FB;
-
-    PFN_xrSetColorSpaceFB pfnxrSetColorSpaceFB = NULL;
-    VERIFY_OXR_CMD(xrGetInstanceProcAddr(pOXR->mInstance, "xrSetColorSpaceFB", (PFN_xrVoidFunction*)(&pfnxrSetColorSpaceFB)));
-
-    VERIFY_OXR_CMD(pfnxrSetColorSpaceFB(pOXR->mSession, requestColorSpace));
-
-    free(colorSpaces);
-}
-
-void QueryOpenXRRefreshRates(float* outSupportedRefreshRates, uint32_t* outRefreshRatesCount, uint32_t* currentRefreshRateIndex)
-{
-    PFN_xrEnumerateDisplayRefreshRatesFB pfnxrEnumerateDisplayRefreshRatesFB = NULL;
-    VERIFY_OXR_CMD(xrGetInstanceProcAddr(pOXR->mInstance, "xrEnumerateDisplayRefreshRatesFB",
-                                         (PFN_xrVoidFunction*)(&pfnxrEnumerateDisplayRefreshRatesFB)));
-
-    PFN_xrGetDisplayRefreshRateFB pfnGetDisplayRefreshRate;
-    VERIFY_OXR_CMD(xrGetInstanceProcAddr(pOXR->mInstance, "xrGetDisplayRefreshRateFB", (PFN_xrVoidFunction*)(&pfnGetDisplayRefreshRate)));
-
-    float currentDisplayRefreshRate = 0.0f;
-    VERIFY_OXR_CMD(pfnGetDisplayRefreshRate(pOXR->mSession, &currentDisplayRefreshRate));
-    LOGF(eINFO, "Current System Display Refresh Rate: %f", currentDisplayRefreshRate);
-
-    VERIFY_OXR_CMD(pfnxrEnumerateDisplayRefreshRatesFB(pOXR->mSession, 0, outRefreshRatesCount, NULL));
-
-    VERIFY_OXR_CMD(
-        pfnxrEnumerateDisplayRefreshRatesFB(pOXR->mSession, *outRefreshRatesCount, outRefreshRatesCount, outSupportedRefreshRates));
-    LOGF(eINFO, "Supported Refresh Rates:");
-    for (uint32_t refreshRateIndex = 0; refreshRateIndex < *outRefreshRatesCount; refreshRateIndex++)
+    if (pOXR->mViewSpace != XR_NULL_HANDLE)
     {
-        LOGF(eINFO, "%d:%f", refreshRateIndex, outSupportedRefreshRates[refreshRateIndex]);
-
-        if (currentDisplayRefreshRate == outSupportedRefreshRates[refreshRateIndex])
-        {
-            *currentRefreshRateIndex = refreshRateIndex;
-        }
+        xrDestroySpace(pOXR->mViewSpace);
     }
-}
 
-bool RequestOpenXRRefreshRate(float refreshRate)
-{
-    PFN_xrRequestDisplayRefreshRateFB pfnRequestDisplayRefreshRate;
-    xrGetInstanceProcAddr(pOXR->mInstance, "xrRequestDisplayRefreshRateFB", (PFN_xrVoidFunction*)(&pfnRequestDisplayRefreshRate));
-
-    XrResult result = pfnRequestDisplayRefreshRate(pOXR->mSession, refreshRate);
-    LOGF(eINFO, "Requesting display refresh rate: %f", refreshRate);
-
-    return CHECK_OXR_RESULT(result, "xrRequestDisplayRefreshRateFB");
-}
-
-void GetOpenXRRecommendedResolution(RectDesc* rect)
-{
-    rect->left = 0;
-    rect->top = 0;
-    rect->bottom = pOXR->mViewConfigViews[LEFT_EYE_VIEW].recommendedImageRectHeight;
-    rect->right = pOXR->mViewConfigViews[LEFT_EYE_VIEW].recommendedImageRectWidth;
-}
-
-void GetReferenceSpaces()
-{
-    ASSERT(pOXR->mSession != XR_NULL_HANDLE);
-
-    uint32_t spaceCount;
-    VERIFY_OXR_CMD(xrEnumerateReferenceSpaces(pOXR->mSession, 0, &spaceCount, NULL));
-    const uint32_t       MAX_SPACES = 32;
-    XrReferenceSpaceType spaces[MAX_SPACES];
-    ASSERT(spaceCount < MAX_SPACES);
-    VERIFY_OXR_CMD(xrEnumerateReferenceSpaces(pOXR->mSession, spaceCount, &spaceCount, spaces));
-
-    LOGF(eINFO, "Available reference spaces: %d", spaceCount);
-    for (uint32_t spaceIndex = 0; spaceIndex < spaceCount; spaceIndex++)
+    if (pOXR->mSession != XR_NULL_HANDLE)
     {
-        LOGF(eINFO, "  Name: %d", spaces[spaceIndex]);
+        xrDestroySession(pOXR->mSession);
     }
+
+    if (pOXR->mInstance != XR_NULL_HANDLE)
+    {
+        xrDestroyInstance(pOXR->mInstance);
+    }
+
+    tf_free(pOXR);
 }
 
 bool CreateOpenXRInstance(const char* appName)
@@ -383,10 +364,10 @@ bool CreateOpenXRInstance(const char* appName)
     instanceCreateInfo.next = (XrBaseInStructure*)&instanceCreateInfoAndroid;
 
     XrResult initResult = xrCreateInstance(&instanceCreateInfo, &pOXR->mInstance);
-    if (CHECK_OXR_RESULT(initResult, "xrCreateInstance"))
+    if (CHECK_OXRRESULT(initResult, "xrCreateInstance"))
     {
         XrInstanceProperties instanceProps = { .type = XR_TYPE_INSTANCE_PROPERTIES };
-        VERIFY_OXR_CMD(xrGetInstanceProperties(pOXR->mInstance, &instanceProps));
+        CHECK_OXRCMD(xrGetInstanceProperties(pOXR->mInstance, &instanceProps));
         LOGF(eINFO, "OpenXR: Created Instance | Runtime %s: Version info: %u.%u.%u", instanceProps.runtimeName,
              XR_VERSION_MAJOR(instanceProps.runtimeVersion), XR_VERSION_MINOR(instanceProps.runtimeVersion),
              XR_VERSION_PATCH(instanceProps.runtimeVersion));
@@ -399,41 +380,116 @@ bool CreateOpenXRInstance(const char* appName)
     }
 }
 
-void InitOpenXRSystem()
+void InitOpenXR(struct android_app* pAndroidApp, const char* appName)
 {
-    ASSERT(pOXR->mInstance != XR_NULL_HANDLE);
-    ASSERT(pOXR->mSystemId == XR_NULL_SYSTEM_ID);
-
-    XrSystemGetInfo systemInfo = { .type = XR_TYPE_SYSTEM_GET_INFO };
-    systemInfo.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY; // Quest only supports this form factor
-    VERIFY_OXR_CMD(xrGetSystem(pOXR->mInstance, &systemInfo, &pOXR->mSystemId));
-
-    ASSERT(pOXR->mInstance != XR_NULL_HANDLE);
-    ASSERT(pOXR->mSystemId != XR_NULL_SYSTEM_ID);
-
-    XrSystemProperties systemProperties = { XR_TYPE_SYSTEM_PROPERTIES };
-    VERIFY_OXR_CMD(xrGetSystemProperties(pOXR->mInstance, pOXR->mSystemId, &systemProperties));
-
-    LOGF(eINFO, "System Properties: Name=%s VendorId=%x", systemProperties.systemName, systemProperties.vendorId);
-    LOGF(eINFO, "System Graphics Properties: MaxWidth=%d MaxHeight=%d MaxLayers=%d",
-         systemProperties.graphicsProperties.maxSwapchainImageWidth, systemProperties.graphicsProperties.maxSwapchainImageHeight,
-         systemProperties.graphicsProperties.maxLayerCount);
-    LOGF(eINFO, "System Tracking Properties: OrientationTracking=%s PositionTracking=%s",
-         systemProperties.trackingProperties.orientationTracking ? "True" : "False",
-         systemProperties.trackingProperties.positionTracking ? "True" : "False");
-
-    GetAvailableViewConfigurations();
+    InitOpenXRLoader(pAndroidApp);
+    CreateOpenXRInstance(appName);
+    InitOpenXRSystem();
 }
 
-void InitOpenXRSession()
+void SetColorSpace()
+{
+    PFN_xrEnumerateColorSpacesFB pfnxrEnumerateColorSpacesFB = NULL;
+    CHECK_OXRCMD(xrGetInstanceProcAddr(pOXR->mInstance, "xrEnumerateColorSpacesFB", (PFN_xrVoidFunction*)(&pfnxrEnumerateColorSpacesFB)));
+
+    uint32_t colorSpaceCountOutput = 0;
+    CHECK_OXRCMD(pfnxrEnumerateColorSpacesFB(pOXR->mSession, 0, &colorSpaceCountOutput, NULL));
+
+    XrColorSpaceFB* colorSpaces = (XrColorSpaceFB*)malloc(colorSpaceCountOutput * sizeof(XrColorSpaceFB));
+
+    CHECK_OXRCMD(pfnxrEnumerateColorSpacesFB(pOXR->mSession, colorSpaceCountOutput, &colorSpaceCountOutput, colorSpaces));
+    LOGF(eINFO, "Supported ColorSpaces:");
+
+    for (uint32_t i = 0; i < colorSpaceCountOutput; i++)
+    {
+        LOGF(eINFO, "%d:%d", i, colorSpaces[i]);
+    }
+
+    const XrColorSpaceFB requestColorSpace = XR_COLOR_SPACE_REC2020_FB;
+
+    PFN_xrSetColorSpaceFB pfnxrSetColorSpaceFB = NULL;
+    CHECK_OXRCMD(xrGetInstanceProcAddr(pOXR->mInstance, "xrSetColorSpaceFB", (PFN_xrVoidFunction*)(&pfnxrSetColorSpaceFB)));
+
+    CHECK_OXRCMD(pfnxrSetColorSpaceFB(pOXR->mSession, requestColorSpace));
+
+    free(colorSpaces);
+}
+
+void QueryOpenXRRefreshRates(float* outSupportedRefreshRates, uint32_t* outRefreshRatesCount, uint32_t* currentRefreshRateIndex)
+{
+    PFN_xrEnumerateDisplayRefreshRatesFB pfnxrEnumerateDisplayRefreshRatesFB = NULL;
+    CHECK_OXRCMD(xrGetInstanceProcAddr(pOXR->mInstance, "xrEnumerateDisplayRefreshRatesFB",
+                                       (PFN_xrVoidFunction*)(&pfnxrEnumerateDisplayRefreshRatesFB)));
+
+    PFN_xrGetDisplayRefreshRateFB pfnGetDisplayRefreshRate;
+    CHECK_OXRCMD(xrGetInstanceProcAddr(pOXR->mInstance, "xrGetDisplayRefreshRateFB", (PFN_xrVoidFunction*)(&pfnGetDisplayRefreshRate)));
+
+    float currentDisplayRefreshRate = 0.0f;
+    CHECK_OXRCMD(pfnGetDisplayRefreshRate(pOXR->mSession, &currentDisplayRefreshRate));
+    LOGF(eINFO, "Current System Display Refresh Rate: %f", currentDisplayRefreshRate);
+
+    CHECK_OXRCMD(pfnxrEnumerateDisplayRefreshRatesFB(pOXR->mSession, 0, outRefreshRatesCount, NULL));
+
+    CHECK_OXRCMD(
+        pfnxrEnumerateDisplayRefreshRatesFB(pOXR->mSession, *outRefreshRatesCount, outRefreshRatesCount, outSupportedRefreshRates));
+    LOGF(eINFO, "Supported Refresh Rates:");
+    for (uint32_t refreshRateIndex = 0; refreshRateIndex < *outRefreshRatesCount; refreshRateIndex++)
+    {
+        LOGF(eINFO, "%d:%f", refreshRateIndex, outSupportedRefreshRates[refreshRateIndex]);
+
+        if (currentDisplayRefreshRate == outSupportedRefreshRates[refreshRateIndex])
+        {
+            *currentRefreshRateIndex = refreshRateIndex;
+        }
+    }
+}
+
+bool RequestOpenXRRefreshRate(float refreshRate)
+{
+    PFN_xrRequestDisplayRefreshRateFB pfnRequestDisplayRefreshRate;
+    xrGetInstanceProcAddr(pOXR->mInstance, "xrRequestDisplayRefreshRateFB", (PFN_xrVoidFunction*)(&pfnRequestDisplayRefreshRate));
+
+    XrResult result = pfnRequestDisplayRefreshRate(pOXR->mSession, refreshRate);
+    LOGF(eINFO, "Requesting display refresh rate: %f", refreshRate);
+
+    return CHECK_OXRRESULT(result, "xrRequestDisplayRefreshRateFB");
+}
+
+void GetOpenXRRecommendedResolution(RectDesc* rect)
+{
+    rect->left = 0;
+    rect->top = 0;
+    rect->bottom = pOXR->mViewConfigViews[LEFT_EYE_VIEW].recommendedImageRectHeight;
+    rect->right = pOXR->mViewConfigViews[LEFT_EYE_VIEW].recommendedImageRectWidth;
+}
+
+void GetReferenceSpaces()
+{
+    ASSERT(pOXR->mSession != XR_NULL_HANDLE);
+
+    uint32_t spaceCount;
+    CHECK_OXRCMD(xrEnumerateReferenceSpaces(pOXR->mSession, 0, &spaceCount, NULL));
+    const uint32_t       MAX_SPACES = 32;
+    XrReferenceSpaceType spaces[MAX_SPACES];
+    ASSERT(spaceCount < MAX_SPACES);
+    CHECK_OXRCMD(xrEnumerateReferenceSpaces(pOXR->mSession, spaceCount, &spaceCount, spaces));
+
+    LOGF(eINFO, "Available reference spaces: %d", spaceCount);
+    for (uint32_t spaceIndex = 0; spaceIndex < spaceCount; spaceIndex++)
+    {
+        LOGF(eINFO, "  Name: %d", spaces[spaceIndex]);
+    }
+}
+
+void InitXRSession(Renderer* pRenderer)
 {
     ASSERT(pOXR->mInstance != XR_NULL_HANDLE);
     ASSERT(pOXR->mSession == XR_NULL_HANDLE);
 
     XrSessionCreateInfo createInfo = { .type = XR_TYPE_SESSION_CREATE_INFO };
-    createInfo.next = (const XrBaseInStructure*)&pOXR->pGraphicsBinding->mGraphicsBinding;
+    createInfo.next = (const XrBaseInStructure*)&pRenderer->pContext->mVR.mXRGraphicsBinding;
     createInfo.systemId = pOXR->mSystemId;
-    VERIFY_OXR_CMD(xrCreateSession(pOXR->mInstance, &createInfo, &pOXR->mSession));
+    CHECK_OXRCMD(xrCreateSession(pOXR->mInstance, &createInfo, &pOXR->mSession));
 
     SetColorSpace();
     GetReferenceSpaces();
@@ -441,13 +497,13 @@ void InitOpenXRSession()
     XrReferenceSpaceCreateInfo referenceSpaceCreateInfo = { .type = XR_TYPE_REFERENCE_SPACE_CREATE_INFO };
     XrPosef_CreateIdentity(&referenceSpaceCreateInfo.poseInReferenceSpace);
     referenceSpaceCreateInfo.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_LOCAL;
-    VERIFY_OXR_CMD(xrCreateReferenceSpace(pOXR->mSession, &referenceSpaceCreateInfo, &pOXR->mLocalSpace));
+    CHECK_OXRCMD(xrCreateReferenceSpace(pOXR->mSession, &referenceSpaceCreateInfo, &pOXR->mLocalSpace));
 
     referenceSpaceCreateInfo.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_VIEW;
-    VERIFY_OXR_CMD(xrCreateReferenceSpace(pOXR->mSession, &referenceSpaceCreateInfo, &pOXR->mViewSpace));
+    CHECK_OXRCMD(xrCreateReferenceSpace(pOXR->mSession, &referenceSpaceCreateInfo, &pOXR->mViewSpace));
 }
 
-void PollOpenXREvent(bool* exitRequired)
+bool PollOpenXREvent(bool* exitRequired)
 {
     XrEventDataBuffer eventDataBuffer = { .type = XR_TYPE_EVENT_DATA_BUFFER };
 
@@ -457,7 +513,7 @@ void PollOpenXREvent(bool* exitRequired)
         baseEventHeader->type = XR_TYPE_EVENT_DATA_BUFFER;
         baseEventHeader->next = NULL;
         XrResult res = xrPollEvent(pOXR->mInstance, &eventDataBuffer);
-        if (CHECK_OXR_RESULT(res, "xrPollEvent") == false)
+        if (CHECK_OXRRESULT(res, "xrPollEvent") == false)
         {
             break;
         }
@@ -489,14 +545,14 @@ void PollOpenXREvent(bool* exitRequired)
                 ASSERT(pOXR->mSession != XR_NULL_HANDLE);
                 XrSessionBeginInfo sessionBeginInfo = { .type = XR_TYPE_SESSION_BEGIN_INFO };
                 sessionBeginInfo.primaryViewConfigurationType = pOXR->mViewConfig.viewConfigurationType;
-                VERIFY_OXR_CMD(xrBeginSession(pOXR->mSession, &sessionBeginInfo));
+                CHECK_OXRCMD(xrBeginSession(pOXR->mSession, &sessionBeginInfo));
                 pOXR->mSessionStarted = true;
                 break;
             }
             case XR_SESSION_STATE_STOPPING:
             {
                 ASSERT(pOXR->mSession != XR_NULL_HANDLE);
-                VERIFY_OXR_CMD(xrEndSession(pOXR->mSession));
+                CHECK_OXRCMD(xrEndSession(pOXR->mSession));
                 pOXR->mSessionStarted = false;
                 break;
             }
@@ -521,4 +577,6 @@ void PollOpenXREvent(bool* exitRequired)
         }
         }
     }
+
+    return pOXR->mSessionStarted;
 }

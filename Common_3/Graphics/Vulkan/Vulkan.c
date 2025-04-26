@@ -112,10 +112,6 @@ static inline size_t tf_mem_hash_uint8_t(const uint8_t* mem, size_t size, size_t
 #include "../../../Common_3/Graphics/ThirdParty/OpenSource/volk/volkForgeExt.h"
 #endif
 
-#if defined(QUEST_VR)
-#include "../OpenXR/OpenXRVulkan.h"
-#endif
-
 #if defined(GFX_ENABLE_SWAPPY)
 #include "swappy/swappyVk.h"
 #endif
@@ -757,6 +753,73 @@ PFN_vkCmdDrawIndexedIndirectCountKHR pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
 PFN_vkCmdDrawIndirectCountAMD pfnVkCmdDrawIndirectCountKHR = NULL;
 PFN_vkCmdDrawIndexedIndirectCountAMD pfnVkCmdDrawIndexedIndirectCountKHR = NULL;
 #endif
+
+// OpenXR functions declarations
+#ifdef QUEST_VR
+
+#define MAX_OPENXR_LAYERS 16
+#define MAX_OPENXR_VIEWS  2
+#define LEFT_EYE_VIEW     0
+#define RIGHT_EYE_VIEW    1
+
+typedef struct OpenXRSwapChainDesc
+{
+    XrSwapchain mSwapchainHandle;
+    uint32_t    mWidth;
+    uint32_t    mHeight;
+} OpenXRSwapChainDesc;
+
+typedef struct OpenXRPresentDesc
+{
+    OpenXRSwapChainDesc mMainView;
+    OpenXRSwapChainDesc m2DLayer;
+    VR2DLayerDesc       m2DLayerSettings;
+} OpenXRPresentDesc;
+
+// OpenXR functions shared with other system/platforms.
+// Only tested on the Meta Quest platform.
+extern XrInstance                    GetCurrentXRInstance();
+extern XrSession                     GetCurrentXRSession();
+extern XrSystemId                    GetXRSystemId();
+extern XrFrameState*                 GetCurrentXRFrameState();
+extern XrViewConfigurationProperties GetXRViewConfig();
+extern uint32_t                      GetXRViewCount();
+extern XrView*                       GetXRViews();
+extern XrSpace                       GetXRLocalSpace();
+extern XrSpace                       GetXRViewSpace();
+extern XrResult                      VerifyOXRResult(XrResult res, const char* func, const char* cmd, bool assertOnErr);
+extern void                          InitXRSession(Renderer* pRenderer);
+
+// OpenXR specific debugging macro to check function results (similar to CHECK_VKRESULT)
+#define CHECK_OXRRESULT(func) VerifyOXRResult(func, __FUNCTION__, #func, true)
+
+// Functions to manage XRSwapchains
+bool VerifySwapchainFormat(int64_t format);
+void AddOpenXRSwapchain(uint32_t width, uint32_t height, bool multiView, int64_t format, uint32_t sampleCount,
+                        SwapChainCreationFlags swapchainFlags, XrSwapchain* outSwapchain, uint32_t* outSwapchainImagesCount);
+void RemoveOpenXRSwapchain(const XrSwapchain swapchainHandle);
+void GetOpenXRSwapchainImages(const XrSwapchain swapchainHandle, uint32_t swapchainImagesCount,
+                              XrSwapchainImageBaseHeader* outSwapchainImages);
+
+bool DidRequestFoveation(SwapChainCreationFlags swapchainFlags);
+void SetOpenXRFoveation(XrFoveationLevelFB level, float verticalOffset, XrFoveationDynamicFB dynamic, const XrSwapchain swapchainHandle);
+
+void AcquireOpenXRSwapchainImage(const XrSwapchain swapchainHandle, uint32_t* outSwapchainImageIndex);
+void ReleaseOpenXRSwapchainImage(const XrSwapchain swapchainHandle);
+
+void BeginOpenXRFrame();
+void EndOpenXRFrame(OpenXRPresentDesc* desc);
+
+bool OpenXRAddVKInstanceExt(const char** instanceExtensionCache, uint* extensionCount, uint maxExtensionCount, char* pBuffer,
+                            uint bufferSize);
+bool OpenXRAddVKDeviceExt(const char** deviceExtensionCache, uint* extensionCount, uint maxExtensionCount, char* pBuffer, uint bufferSize);
+bool OpenXRPostInitVKRenderer(Renderer* pRenderer, VkInstance instance, VkDevice device, uint8_t queueFamilyIndex);
+void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, bool multiView, SwapChain** ppSwapChain);
+void OpenXRRemoveVKSwapchain(Renderer* pRenderer, SwapChain* pSwapChain);
+void OpenXRVKQueuePresent(const QueuePresentDesc* pQueuePresentDesc);
+
+#endif
+
 /************************************************************************/
 // IMPLEMENTATION
 /************************************************************************/
@@ -1042,7 +1105,7 @@ static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, Rend
 #ifdef QUEST_VR
     VkRenderPassFragmentDensityMapCreateInfoEXT fragDensityCreateInfo = { 0 };
     // Foveation / Fragment Density Maps
-    if (pDesc->mVRFoveatedRendering && OpenXRIsFoveationEnabled())
+    if (pDesc->mVRFoveatedRendering && pRenderer->mVR.mIsFoveationEnabled)
     {
         uint32_t idx = attachmentCount++;
         attachments[idx].flags = 0;
@@ -1268,9 +1331,9 @@ static void AddFramebuffer(Renderer* pRenderer, VkRenderPass renderPass, const B
     }
 
 #if defined(QUEST_VR)
-    if (vrFoveatedRendering && OpenXRIsFoveationEnabled())
+    if (vrFoveatedRendering && pRenderer->mVR.mIsFoveationEnabled)
     {
-        RenderTarget* pFoveationFDM = OpenXRGetFoveationFDM();
+        RenderTarget* pFoveationFDM = pRenderer->mVR.pCurrentFDM;
         ASSERT(pFoveationFDM != NULL);
         *iterViews = pFoveationFDM->mVk.pDescriptor;
         ++iterViews;
@@ -4514,7 +4577,8 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
     add_default_resources(pRenderer);
 
 #if defined(QUEST_VR)
-    if (!OpenXRPostInitVKRenderer(pRenderer->pContext->mVk.pInstance, pRenderer->mVk.pDevice, pRenderer->mVk.mGraphicsQueueFamilyIndex))
+    if (!OpenXRPostInitVKRenderer(pRenderer, pRenderer->pContext->mVk.pInstance, pRenderer->mVk.pDevice,
+                                  pRenderer->mVk.mGraphicsQueueFamilyIndex))
     {
         vmaDestroyAllocator(pRenderer->mVk.pVmaAllocator);
         SAFE_FREE(pRenderer->pName);
@@ -8834,11 +8898,13 @@ void acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSi
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 
 #if defined(QUEST_VR)
-    OpenXRBeginDraw();
-    OpenXRAcquireNextVKImage(pSwapChain, pImageIndex, true);
-    if (pSwapChain->mVR.m2DLayer.pSwapchain)
+    BeginOpenXRFrame();
+    AcquireOpenXRSwapchainImage(pSwapChain->mVR.pSwapchain, pImageIndex);
+    pRenderer->mVR.pCurrentFDM = pSwapChain->mVR.ppFoveationFragmentDensityMaps[*pImageIndex];
+    SwapChain* p2DLayerSwapchain = pSwapChain->mVR.m2DLayer.pSwapchain;
+    if (p2DLayerSwapchain != NULL)
     {
-        OpenXRAcquireNextVKImage(pSwapChain->mVR.m2DLayer.pSwapchain, &pSwapChain->mVR.m2DLayer.mCurrentSwapChainIndex, false);
+        AcquireOpenXRSwapchainImage(p2DLayerSwapchain->mVR.pSwapchain, &pSwapChain->mVR.m2DLayer.mCurrentSwapChainIndex);
     }
     return;
 #else
@@ -9739,6 +9805,575 @@ void setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char* pName
     SetVkObjectName(pRenderer, (uint64_t)pPipeline->mVk.pPipeline, VK_OBJECT_TYPE_PIPELINE, VK_DEBUG_REPORT_OBJECT_TYPE_PIPELINE_EXT,
                     pName);
 }
+
+// OpenXR Vulkan functionality and bindings
+#ifdef QUEST_VR
+
+bool VerifySwapchainFormat(int64_t format)
+{
+    uint32_t  swapchainFormatCount;
+    XrSession xrSession = GetCurrentXRSession();
+    CHECK_OXRRESULT(xrEnumerateSwapchainFormats(xrSession, 0, &swapchainFormatCount, NULL));
+    int64_t* swapchainFormats = (int64_t*)tf_malloc(swapchainFormatCount * sizeof(int64_t));
+    CHECK_OXRRESULT(xrEnumerateSwapchainFormats(xrSession, swapchainFormatCount, &swapchainFormatCount, swapchainFormats));
+    bool verified = false;
+    for (uint32_t formatIndex = 0; formatIndex < swapchainFormatCount; formatIndex++)
+    {
+        if (format == swapchainFormats[formatIndex])
+        {
+            verified = true;
+            break;
+        }
+    }
+    tf_free(swapchainFormats);
+
+    return verified;
+}
+
+bool DidRequestFoveation(SwapChainCreationFlags swapchainFlags)
+{
+    return (bool)(swapchainFlags & SWAP_CHAIN_CREATION_FLAG_ENABLE_FOVEATED_RENDERING_VR);
+}
+
+void AddOpenXRSwapchain(uint32_t width, uint32_t height, bool multiView, int64_t format, uint32_t sampleCount,
+                        SwapChainCreationFlags swapchainFlags, XrSwapchain* outSwapchain, uint32_t* outSwapchainImagesCount)
+{
+    ASSERT(GetXRViewCount() == MAX_OPENXR_VIEWS);
+
+    LOGF(eINFO, "Creating OpenXR Swapchains with dimensions %d X %d and SampleCount %d", width, height, sampleCount);
+
+    XrSwapchainCreateInfo swapchainCreateInfo = { .type = XR_TYPE_SWAPCHAIN_CREATE_INFO };
+    swapchainCreateInfo.arraySize = multiView ? GetXRViewCount() : 1;
+    swapchainCreateInfo.format = format;
+    swapchainCreateInfo.width = width;
+    swapchainCreateInfo.height = height;
+    swapchainCreateInfo.mipCount = 1;
+    swapchainCreateInfo.faceCount = 1;
+    swapchainCreateInfo.sampleCount = sampleCount;
+    swapchainCreateInfo.usageFlags = XR_SWAPCHAIN_USAGE_SAMPLED_BIT | XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT;
+
+    XrSwapchainCreateInfoFoveationFB swapchainFoveationCreateInfo = { XR_TYPE_SWAPCHAIN_CREATE_INFO_FOVEATION_FB };
+    if (DidRequestFoveation(swapchainFlags))
+    {
+        swapchainFoveationCreateInfo.flags = XR_SWAPCHAIN_CREATE_FOVEATION_FRAGMENT_DENSITY_MAP_BIT_FB;
+        swapchainCreateInfo.next = &swapchainFoveationCreateInfo;
+    }
+
+    CHECK_OXRRESULT(xrCreateSwapchain(GetCurrentXRSession(), &swapchainCreateInfo, outSwapchain));
+
+    CHECK_OXRRESULT(xrEnumerateSwapchainImages(*outSwapchain, 0, outSwapchainImagesCount, NULL));
+}
+
+void RemoveOpenXRSwapchain(const XrSwapchain swapchainHandle)
+{
+    ASSERT(swapchainHandle != XR_NULL_HANDLE);
+    CHECK_OXRRESULT(xrDestroySwapchain(swapchainHandle));
+}
+
+void GetOpenXRSwapchainImages(const XrSwapchain swapchainHandle, uint32_t swapchainImagesCount,
+                              XrSwapchainImageBaseHeader* outSwapchainImages)
+{
+    ASSERT(swapchainHandle != XR_NULL_HANDLE);
+
+    CHECK_OXRRESULT(xrEnumerateSwapchainImages(swapchainHandle, swapchainImagesCount, &swapchainImagesCount, outSwapchainImages));
+}
+
+void AcquireOpenXRSwapchainImage(const XrSwapchain swapchainHandle, uint32_t* outSwapchainImageIndex)
+{
+    XrSwapchainImageAcquireInfo acquireInfo = { .type = XR_TYPE_SWAPCHAIN_IMAGE_ACQUIRE_INFO };
+    CHECK_OXRRESULT(xrAcquireSwapchainImage(swapchainHandle, &acquireInfo, outSwapchainImageIndex));
+
+    XrSwapchainImageWaitInfo waitInfo = { .type = XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO };
+    waitInfo.timeout = XR_INFINITE_DURATION;
+    CHECK_OXRRESULT(xrWaitSwapchainImage(swapchainHandle, &waitInfo));
+}
+
+void ReleaseOpenXRSwapchainImage(const XrSwapchain swapchainHandle)
+{
+    XrSwapchainImageReleaseInfo releaseInfo = { .type = XR_TYPE_SWAPCHAIN_IMAGE_RELEASE_INFO };
+    CHECK_OXRRESULT(xrReleaseSwapchainImage(swapchainHandle, &releaseInfo));
+}
+
+void SetOpenXRFoveation(XrFoveationLevelFB level, float verticalOffset, XrFoveationDynamicFB dynamic, const XrSwapchain swapchainHandle)
+{
+    XrInstance                     xrInstance = GetCurrentXRInstance();
+    PFN_xrCreateFoveationProfileFB pfnCreateFoveationProfileFB;
+    CHECK_OXRRESULT(xrGetInstanceProcAddr(xrInstance, "xrCreateFoveationProfileFB", (PFN_xrVoidFunction*)(&pfnCreateFoveationProfileFB)));
+
+    PFN_xrDestroyFoveationProfileFB pfnDestroyFoveationProfileFB;
+    CHECK_OXRRESULT(xrGetInstanceProcAddr(xrInstance, "xrDestroyFoveationProfileFB", (PFN_xrVoidFunction*)(&pfnDestroyFoveationProfileFB)));
+
+    PFN_xrUpdateSwapchainFB pfnUpdateSwapchainFB;
+    CHECK_OXRRESULT(xrGetInstanceProcAddr(xrInstance, "xrUpdateSwapchainFB", (PFN_xrVoidFunction*)(&pfnUpdateSwapchainFB)));
+
+    XrFoveationLevelProfileCreateInfoFB levelProfileCreateInfo = { .type = XR_TYPE_FOVEATION_LEVEL_PROFILE_CREATE_INFO_FB };
+    levelProfileCreateInfo.level = level;
+    levelProfileCreateInfo.verticalOffset = verticalOffset;
+    levelProfileCreateInfo.dynamic = dynamic;
+
+    XrFoveationProfileCreateInfoFB profileCreateInfo = { .type = XR_TYPE_FOVEATION_PROFILE_CREATE_INFO_FB };
+    profileCreateInfo.next = &levelProfileCreateInfo;
+
+    XrFoveationProfileFB foveationProfile;
+
+    pfnCreateFoveationProfileFB(GetCurrentXRSession(), &profileCreateInfo, &foveationProfile);
+
+    XrSwapchainStateFoveationFB foveationUpdateState = { .type = XR_TYPE_SWAPCHAIN_STATE_FOVEATION_FB };
+    foveationUpdateState.profile = foveationProfile;
+
+    pfnUpdateSwapchainFB(swapchainHandle, (XrSwapchainStateBaseHeaderFB*)(&foveationUpdateState));
+
+    pfnDestroyFoveationProfileFB(foveationProfile);
+}
+
+void BeginOpenXRFrame()
+{
+    XrSession xrSession = GetCurrentXRSession();
+    ASSERT(xrSession != XR_NULL_HANDLE);
+
+    XrFrameState*   pXrFrameState = GetCurrentXRFrameState();
+    XrFrameWaitInfo frameWaitInfo = { .type = XR_TYPE_FRAME_WAIT_INFO };
+    memset(pXrFrameState, 0, sizeof(XrFrameState));
+    pXrFrameState->type = XR_TYPE_FRAME_STATE;
+    CHECK_OXRRESULT(xrWaitFrame(xrSession, &frameWaitInfo, pXrFrameState));
+
+    XrFrameBeginInfo frameBeginInfo = { .type = XR_TYPE_FRAME_BEGIN_INFO };
+    CHECK_OXRRESULT(xrBeginFrame(xrSession, &frameBeginInfo));
+
+    XrViewState viewState;
+    viewState.type = XR_TYPE_VIEW_STATE;
+    uint32_t viewCapacityInput = (uint32_t)MAX_OPENXR_VIEWS;
+    uint32_t viewCountOutput;
+
+    XrViewLocateInfo viewLocateInfo = { .type = XR_TYPE_VIEW_LOCATE_INFO };
+    viewLocateInfo.viewConfigurationType = GetXRViewConfig().viewConfigurationType;
+    viewLocateInfo.displayTime = pXrFrameState->predictedDisplayTime;
+    viewLocateInfo.space = GetXRLocalSpace();
+
+    CHECK_OXRRESULT(xrLocateViews(xrSession, &viewLocateInfo, &viewState, viewCapacityInput, &viewCountOutput, GetXRViews()));
+    ASSERTMSG(viewCountOutput == GetXRViewCount(), "Mismatch in Viewcount from xrLocateViews");
+
+    XrView mViewSpaceViews[MAX_OPENXR_VIEWS];
+    mViewSpaceViews[0].type = XR_TYPE_VIEW;
+    mViewSpaceViews[1].type = XR_TYPE_VIEW;
+
+    viewLocateInfo.space = GetXRViewSpace();
+    CHECK_OXRRESULT(xrLocateViews(xrSession, &viewLocateInfo, &viewState, viewCapacityInput, &viewCountOutput, mViewSpaceViews));
+}
+
+void EndOpenXRFrame(OpenXRPresentDesc* desc)
+{
+    XrSession xrSession = GetCurrentXRSession();
+    ASSERT(xrSession != XR_NULL_HANDLE);
+
+    XrCompositionLayerProjectionView    projectionLayerViews[MAX_OPENXR_VIEWS] = { [LEFT_EYE_VIEW] = { 0 }, [RIGHT_EYE_VIEW] = { 0 } };
+    const XrCompositionLayerBaseHeader* layerPtrs[MAX_OPENXR_LAYERS] = { 0 };
+    uint32_t                            layerCount = 0;
+    uint32_t                            viewCount = GetXRViewCount();
+    XrView*                             pXRViews = GetXRViews();
+
+    for (uint32_t layerViewIndex = 0; layerViewIndex < viewCount; layerViewIndex++)
+    {
+        projectionLayerViews[layerViewIndex].type = XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW;
+        projectionLayerViews[layerViewIndex].pose = pXRViews[layerViewIndex].pose;
+        projectionLayerViews[layerViewIndex].fov = pXRViews[layerViewIndex].fov;
+        projectionLayerViews[layerViewIndex].subImage.swapchain = desc->mMainView.mSwapchainHandle;
+        projectionLayerViews[layerViewIndex].subImage.imageRect.offset.x = 0;
+        projectionLayerViews[layerViewIndex].subImage.imageRect.offset.y = 0;
+        projectionLayerViews[layerViewIndex].subImage.imageRect.extent.width = desc->mMainView.mWidth;
+        projectionLayerViews[layerViewIndex].subImage.imageRect.extent.height = desc->mMainView.mHeight;
+        projectionLayerViews[layerViewIndex].subImage.imageArrayIndex = layerViewIndex;
+    }
+
+    XrCompositionLayerProjection layer = { .type = XR_TYPE_COMPOSITION_LAYER_PROJECTION };
+    layer.space = GetXRLocalSpace();
+    layer.layerFlags = 0;
+    layer.viewCount = viewCount;
+    layer.views = projectionLayerViews;
+    layerPtrs[layerCount] = (XrCompositionLayerBaseHeader*)&layer;
+    ++layerCount;
+
+    XrCompositionLayerQuad quadLayer = { .type = XR_TYPE_COMPOSITION_LAYER_QUAD };
+    if (desc->m2DLayer.mSwapchainHandle != XR_NULL_HANDLE)
+    {
+        quadLayer.next = NULL;
+        quadLayer.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+        quadLayer.space = GetXRViewSpace();
+        quadLayer.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+        quadLayer.subImage.swapchain = desc->m2DLayer.mSwapchainHandle;
+        quadLayer.subImage.imageRect.offset.x = 0;
+        quadLayer.subImage.imageRect.offset.y = 0;
+        quadLayer.subImage.imageRect.extent.width = desc->m2DLayer.mWidth;
+        quadLayer.subImage.imageRect.extent.height = desc->m2DLayer.mHeight;
+
+        XrPosef pose;
+        XrPosef_CreateIdentity(&pose);
+        pose.position.x = desc->m2DLayerSettings.m2DLayerOffset.x;
+        pose.position.y = desc->m2DLayerSettings.m2DLayerOffset.y;
+        pose.position.z = desc->m2DLayerSettings.m2DLayerOffset.z;
+        pose.orientation.x = desc->m2DLayerSettings.m2DLayerRotQuat.x;
+        pose.orientation.y = desc->m2DLayerSettings.m2DLayerRotQuat.y;
+        pose.orientation.z = desc->m2DLayerSettings.m2DLayerRotQuat.z;
+        pose.orientation.w = desc->m2DLayerSettings.m2DLayerRotQuat.w;
+        quadLayer.pose = pose;
+
+        float effectiveScale = desc->m2DLayerSettings.m2DLayerScale;
+        effectiveScale = effectiveScale <= 0.0f ? 1.0f : effectiveScale;
+        float aspectRatio = (float)desc->m2DLayer.mHeight / (float)desc->m2DLayer.mWidth;
+        quadLayer.size.width = effectiveScale;
+        quadLayer.size.height = effectiveScale * aspectRatio;
+
+        layerPtrs[layerCount] = (XrCompositionLayerBaseHeader*)&quadLayer;
+        ++layerCount;
+    }
+
+    XrFrameState* pCurrentFrameState = GetCurrentXRFrameState();
+    ASSERT(pCurrentFrameState->type == XR_TYPE_FRAME_STATE);
+    XrFrameEndInfo frameEndInfo = { .type = XR_TYPE_FRAME_END_INFO };
+    frameEndInfo.displayTime = pCurrentFrameState->predictedDisplayTime;
+    frameEndInfo.environmentBlendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE; // TODO: Add support for additional blend modes?
+    frameEndInfo.layerCount = layerCount;
+    frameEndInfo.layers = layerPtrs;
+    CHECK_OXRRESULT(xrEndFrame(xrSession, &frameEndInfo));
+}
+
+XrResult GetVulkanGraphicsRequirementsKHR(XrInstance instance, XrSystemId systemId, XrGraphicsRequirementsVulkanKHR* graphicsRequirements)
+{
+    PFN_xrGetVulkanGraphicsRequirementsKHR pfnGetVulkanGraphicsRequirementsKHR = NULL;
+    xrGetInstanceProcAddr(instance, "xrGetVulkanGraphicsRequirementsKHR", (PFN_xrVoidFunction*)&pfnGetVulkanGraphicsRequirementsKHR);
+
+    pfnGetVulkanGraphicsRequirementsKHR(instance, systemId, graphicsRequirements);
+
+    return XR_SUCCESS;
+}
+
+XrResult GetVulkanGraphicsDeviceKHR(XrInstance instance, const XrSystemId systemId, VkInstance vkInstance, VkPhysicalDevice* physicalDevice)
+{
+    PFN_xrGetVulkanGraphicsDeviceKHR pfnGetVulkanGraphicsDeviceKHR = NULL;
+    xrGetInstanceProcAddr(instance, "xrGetVulkanGraphicsDeviceKHR", (PFN_xrVoidFunction*)&pfnGetVulkanGraphicsDeviceKHR);
+
+    return pfnGetVulkanGraphicsDeviceKHR(instance, systemId, vkInstance, physicalDevice);
+}
+
+bool OpenXRAddVKInstanceExt(const char** instanceExtensionCache, uint* extensionCount, uint maxExtensionCount, char* pExtensionsBuffer,
+                            uint extensionsBufferSize)
+{
+    XrInstance                           xrInstance = GetCurrentXRInstance();
+    XrSystemId                           xrSystemId = GetXRSystemId();
+    PFN_xrGetVulkanInstanceExtensionsKHR pfnGetVulkanInstanceExtensionsKHR = NULL;
+    xrGetInstanceProcAddr(xrInstance, "xrGetVulkanInstanceExtensionsKHR", (PFN_xrVoidFunction*)&pfnGetVulkanInstanceExtensionsKHR);
+
+    pfnGetVulkanInstanceExtensionsKHR(xrInstance, xrSystemId, 0, &extensionsBufferSize, NULL);
+    pfnGetVulkanInstanceExtensionsKHR(xrInstance, xrSystemId, extensionsBufferSize, &extensionsBufferSize, pExtensionsBuffer);
+
+    const char* vrExtensions[32];
+    vrExtensions[0] = pExtensionsBuffer;
+    int vrExtensionCount = 1;
+    for (int i = 0; i < extensionsBufferSize; ++i)
+    {
+        if (pExtensionsBuffer[i] == ' ')
+        {
+            vrExtensions[vrExtensionCount] = &pExtensionsBuffer[i + 1];
+            pExtensionsBuffer[i] = '\0';
+            ++vrExtensionCount;
+        }
+        else if (pExtensionsBuffer[i] == '\0')
+            break;
+    }
+
+    for (int i = 0; i < vrExtensionCount; ++i)
+    {
+        bool alreadyInCache = false;
+        for (int j = 0; j < (*extensionCount); ++j)
+        {
+            if (strcmp(vrExtensions[i], instanceExtensionCache[j]) == 0)
+            {
+                alreadyInCache = true;
+                break;
+            }
+        }
+
+        if (!alreadyInCache)
+        {
+            if ((*extensionCount) == maxExtensionCount)
+            {
+                LOGF(eERROR, "Reached maximum instance extension count");
+                ASSERT(false);
+                return false;
+            }
+            instanceExtensionCache[*extensionCount] = vrExtensions[i];
+            LOGF(eINFO, "Adding %s Vk Instance Extensions requested by the OpenXR runtime", vrExtensions[i]);
+            ++(*extensionCount);
+        }
+    }
+
+    return true;
+}
+
+bool OpenXRAddVKDeviceExt(const char** deviceExtensionCache, uint* extensionCount, uint maxExtensionCount, char* pExtensionsBuffer,
+                          uint extensionsBufferSize)
+{
+    XrInstance                         xrInstance = GetCurrentXRInstance();
+    PFN_xrGetVulkanDeviceExtensionsKHR pfnGetVulkanDeviceExtensionsKHR = NULL;
+    xrGetInstanceProcAddr(xrInstance, "xrGetVulkanDeviceExtensionsKHR", (PFN_xrVoidFunction*)(&pfnGetVulkanDeviceExtensionsKHR));
+
+    extensionsBufferSize = 0;
+    XrSystemId xrSystemId = GetXRSystemId();
+    pfnGetVulkanDeviceExtensionsKHR(xrInstance, xrSystemId, 0, &extensionsBufferSize, NULL);
+    if (extensionsBufferSize > 0)
+    {
+        pfnGetVulkanDeviceExtensionsKHR(xrInstance, xrSystemId, extensionsBufferSize, &extensionsBufferSize, pExtensionsBuffer);
+    }
+
+    const char* vrExtensions[32];
+    vrExtensions[0] = pExtensionsBuffer;
+    int vrExtensionCount = 1;
+    for (int i = 0; i < extensionsBufferSize; ++i)
+    {
+        if (pExtensionsBuffer[i] == ' ')
+        {
+            vrExtensions[vrExtensionCount] = &pExtensionsBuffer[i + 1];
+            pExtensionsBuffer[i] = '\0';
+            ++vrExtensionCount;
+        }
+        else if (pExtensionsBuffer[i] == '\0')
+            break;
+    }
+
+    for (int i = 0; i < vrExtensionCount; ++i)
+    {
+        bool alreadyInCache = false;
+        for (int j = 0; j < (*extensionCount); ++j)
+        {
+            if (strcmp(vrExtensions[i], deviceExtensionCache[j]) == 0)
+            {
+                alreadyInCache = true;
+                break;
+            }
+        }
+
+        if (!alreadyInCache)
+        {
+            if ((*extensionCount) == maxExtensionCount)
+            {
+                LOGF(eERROR, "Reached maximum device extension count");
+                ASSERT(false);
+                return false;
+            }
+            deviceExtensionCache[*extensionCount] = vrExtensions[i];
+            LOGF(eINFO, "Adding %s Vk Device Extensions requested by the OpenXR runtime", vrExtensions[i]);
+            ++(*extensionCount);
+        }
+    }
+
+    return true;
+}
+
+bool OpenXRPostInitVKRenderer(Renderer* pRenderer, VkInstance instance, VkDevice device, uint8_t queueFamilyIndex)
+{
+    // Create the Vulkan device for the adapter associated with the system.
+    // Extension function must be loaded by name
+    XrInstance                      xrInstance = GetCurrentXRInstance();
+    XrGraphicsRequirementsVulkanKHR graphicsRequirements = { .type = XR_TYPE_GRAPHICS_REQUIREMENTS_VULKAN_KHR };
+    GetVulkanGraphicsRequirementsKHR(xrInstance, GetXRSystemId(), &graphicsRequirements);
+
+    VkPhysicalDevice vkPhysicalDevice;
+    GetVulkanGraphicsDeviceKHR(xrInstance, GetXRSystemId(), instance, &vkPhysicalDevice);
+
+    XrGraphicsBindingVulkanKHR* pGraphicsBinding = &pRenderer->pContext->mVR.mXRGraphicsBinding;
+    memset(pGraphicsBinding, 0, sizeof(XrGraphicsBindingVulkanKHR));
+    pGraphicsBinding->type = XR_TYPE_GRAPHICS_BINDING_VULKAN_KHR;
+    pGraphicsBinding->instance = instance;
+    pGraphicsBinding->physicalDevice = vkPhysicalDevice;
+    pGraphicsBinding->device = device;
+    pGraphicsBinding->queueFamilyIndex = queueFamilyIndex;
+    pGraphicsBinding->queueIndex = 0;
+    pRenderer->mVR.pCurrentFDM = NULL;
+    pRenderer->mVR.mIsFoveationEnabled = false;
+
+    InitXRSession(pRenderer);
+
+    return true;
+}
+
+void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, bool multiView, SwapChain** ppSwapChain)
+{
+    VkFormat vkFormat = (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mColorFormat);
+    ASSERTMSG(VerifySwapchainFormat(vkFormat), "Requested swapchain format is not a supported OpenXR swapchain format");
+
+    bool foveationEnabled = DidRequestFoveation(pDesc->mFlags);
+    pRenderer->mVR.mIsFoveationEnabled |= foveationEnabled;
+
+    XrSwapchain swapchain;
+    uint32_t    imageCount;
+    AddOpenXRSwapchain(pDesc->mWidth, pDesc->mHeight, multiView, vkFormat, VK_SAMPLE_COUNT_1_BIT, pDesc->mFlags, &swapchain, &imageCount);
+    ASSERT(imageCount >= pDesc->mImageCount);
+
+    SwapChain* pSwapChain = (SwapChain*)tf_calloc(1, sizeof(SwapChain) + 2 * imageCount * sizeof(RenderTarget*) +
+                                                         imageCount * sizeof(XrSwapchainImageVulkanKHR) +
+                                                         imageCount * sizeof(XrSwapchainImageFoveationVulkanFB) + sizeof(SwapChainDesc));
+    ASSERT(pSwapChain);
+
+    RenderTarget**                     ppRenderTargets = (RenderTarget**)(pSwapChain + 1);
+    RenderTarget**                     ppFragmentDensityMapRTs = ppRenderTargets + imageCount;
+    XrSwapchainImageVulkanKHR*         pSwapchainImages = (XrSwapchainImageVulkanKHR*)(ppFragmentDensityMapRTs + imageCount);
+    XrSwapchainImageFoveationVulkanFB* pFoveationImages = (XrSwapchainImageFoveationVulkanFB*)(pSwapchainImages + imageCount);
+    SwapChainDesc*                     pSwapchainDesc = (SwapChainDesc*)(pFoveationImages + imageCount);
+
+    pSwapChain->ppRenderTargets = ppRenderTargets;
+    pSwapChain->mVR.ppFoveationFragmentDensityMaps = ppFragmentDensityMapRTs;
+    pSwapChain->mVR.pSwapchainImages = (XrSwapchainImageBaseHeader*)pSwapchainImages;
+    pSwapChain->mVk.pDesc = pSwapchainDesc;
+
+    pSwapChain->mVR.pSwapchain = swapchain;
+
+    if (foveationEnabled)
+    {
+        XrFoveationDynamicFB dynamicFoveationLevel = (pDesc->mVR.mFoveationLevel == FOVEATION_LEVEL_DYNAMIC)
+                                                         ? XR_FOVEATION_DYNAMIC_LEVEL_ENABLED_FB
+                                                         : XR_FOVEATION_DYNAMIC_DISABLED_FB;
+        XrFoveationLevelFB   foveationLevel;
+
+        switch (pDesc->mFlags)
+        {
+        case FOVEATION_LEVEL_LOW:
+            foveationLevel = XR_FOVEATION_LEVEL_LOW_FB;
+            break;
+        case FOVEATION_LEVEL_MEDIUM:
+            foveationLevel = XR_FOVEATION_LEVEL_MEDIUM_FB;
+            break;
+        case FOVEATION_LEVEL_HIGH:
+        default:
+            foveationLevel = XR_FOVEATION_LEVEL_HIGH_FB;
+            break;
+        }
+
+        SetOpenXRFoveation(foveationLevel, 0, dynamicFoveationLevel, pSwapChain->mVR.pSwapchain);
+    }
+
+    for (uint32_t imageIndex = 0; imageIndex < imageCount; imageIndex++)
+    {
+        XrSwapchainImageVulkanKHR* pSwapchainImage = pSwapchainImages + imageIndex;
+        pSwapchainImage->type = XR_TYPE_SWAPCHAIN_IMAGE_VULKAN_KHR;
+        pSwapchainImage->image = VK_NULL_HANDLE;
+
+        if (foveationEnabled)
+        {
+            XrSwapchainImageFoveationVulkanFB* pFoveationImage = pFoveationImages + imageIndex;
+            pFoveationImage->type = XR_TYPE_SWAPCHAIN_IMAGE_FOVEATION_VULKAN_FB;
+            pFoveationImage->next = NULL;
+
+            pSwapchainImage->next = pFoveationImage;
+        }
+    }
+    GetOpenXRSwapchainImages(pSwapChain->mVR.pSwapchain, imageCount, pSwapChain->mVR.pSwapchainImages);
+
+    RenderTargetDesc rtDesc = {};
+    rtDesc.mWidth = pDesc->mWidth;
+    rtDesc.mHeight = pDesc->mHeight;
+    rtDesc.mDepth = 1;
+    rtDesc.mArraySize = 1; // TODO: Support non multiview rendering
+    rtDesc.mFormat = pDesc->mColorFormat;
+    rtDesc.mClearValue = pDesc->mColorClearValue;
+    rtDesc.mSampleCount = SAMPLE_COUNT_1;
+    rtDesc.mSampleQuality = 0;
+    rtDesc.mStartState = RESOURCE_STATE_PRESENT;
+    if (multiView)
+    {
+        rtDesc.mFlags |= TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+    }
+    if (foveationEnabled)
+    {
+        rtDesc.mFlags |= TEXTURE_CREATION_FLAG_VR_FOVEATED_RENDERING;
+    }
+
+    RenderTargetDesc fragmentDensityMapDesc = {};
+    fragmentDensityMapDesc.mDepth = 1;
+    fragmentDensityMapDesc.mArraySize = 1;
+    fragmentDensityMapDesc.mFormat = TinyImageFormat_R8G8_UNORM;
+    fragmentDensityMapDesc.mSampleCount = SAMPLE_COUNT_1;
+    fragmentDensityMapDesc.mSampleQuality = 0;
+    fragmentDensityMapDesc.mStartState = RESOURCE_STATE_SHADING_RATE_SOURCE;
+    fragmentDensityMapDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+
+    for (uint32_t rtIndex = 0; rtIndex < imageCount; rtIndex++)
+    {
+        XrSwapchainImageVulkanKHR* pSwapchainImage = &((XrSwapchainImageVulkanKHR*)pSwapChain->mVR.pSwapchainImages)[rtIndex];
+        rtDesc.pNativeHandle = (void*)pSwapchainImage->image;
+        addRenderTarget(pRenderer, &rtDesc, &pSwapChain->ppRenderTargets[rtIndex]);
+
+        if (foveationEnabled)
+        {
+            XrSwapchainImageFoveationVulkanFB* pFoveationImage = (XrSwapchainImageFoveationVulkanFB*)pSwapchainImage->next;
+            fragmentDensityMapDesc.mWidth = pFoveationImage->width;
+            fragmentDensityMapDesc.mHeight = pFoveationImage->height;
+            fragmentDensityMapDesc.pNativeHandle = (void*)pFoveationImage->image;
+            addRenderTarget(pRenderer, &fragmentDensityMapDesc, &pSwapChain->mVR.ppFoveationFragmentDensityMaps[rtIndex]);
+        }
+    }
+
+    *pSwapChain->mVk.pDesc = *pDesc;
+    pSwapChain->mEnableVsync = pDesc->mEnableVsync;
+    pSwapChain->mImageCount = imageCount;
+    pSwapChain->mVk.pSurface = NULL;
+    pSwapChain->mVk.mPresentQueueFamilyIndex = 0;
+    pSwapChain->mVk.pPresentQueue = NULL;
+    pSwapChain->mVk.pSwapChain = NULL;
+    pSwapChain->mFormat = pDesc->mColorFormat;
+
+    *ppSwapChain = pSwapChain;
+}
+
+void OpenXRRemoveVKSwapchain(Renderer* pRenderer, SwapChain* pSwapChain)
+{
+    for (uint32_t i = 0; i < pSwapChain->mImageCount; ++i)
+    {
+        removeRenderTarget(pRenderer, pSwapChain->ppRenderTargets[i]);
+    }
+
+    pRenderer->mVR.pCurrentFDM = NULL;
+    pRenderer->mVR.mIsFoveationEnabled = false;
+    for (uint32_t i = 0; i < pSwapChain->mImageCount; ++i)
+    {
+        RenderTarget* pFDM = pSwapChain->mVR.ppFoveationFragmentDensityMaps[i];
+        if (pFDM != NULL)
+        {
+            removeRenderTarget(pRenderer, pFDM);
+        }
+    }
+
+    RemoveOpenXRSwapchain(pSwapChain->mVR.pSwapchain);
+
+    if (pSwapChain)
+        tf_free(pSwapChain);
+}
+
+void OpenXRVKQueuePresent(const QueuePresentDesc* pQueuePresentDesc)
+{
+    SwapChain* pSwapchain = pQueuePresentDesc->pSwapChain;
+    SwapChain* p2DLayerSwapChain = pSwapchain->mVR.m2DLayer.pSwapchain;
+
+    OpenXRPresentDesc presentDesc;
+    presentDesc.mMainView.mSwapchainHandle = pSwapchain->mVR.pSwapchain;
+    presentDesc.mMainView.mWidth = pSwapchain->mVk.pDesc->mWidth;
+    presentDesc.mMainView.mHeight = pSwapchain->mVk.pDesc->mHeight;
+    presentDesc.m2DLayer.mSwapchainHandle = XR_NULL_HANDLE;
+
+    ReleaseOpenXRSwapchainImage(pSwapchain->mVR.pSwapchain);
+    if (p2DLayerSwapChain != NULL)
+    {
+        ReleaseOpenXRSwapchainImage(p2DLayerSwapChain->mVR.pSwapchain);
+
+        presentDesc.m2DLayer.mWidth = p2DLayerSwapChain->mVk.pDesc->mWidth;
+        presentDesc.m2DLayer.mHeight = p2DLayerSwapChain->mVk.pDesc->mHeight;
+        presentDesc.m2DLayer.mSwapchainHandle = p2DLayerSwapChain->mVR.pSwapchain;
+        presentDesc.m2DLayerSettings = p2DLayerSwapChain->mVR.m2DLayer.mDesc;
+    }
+
+    EndOpenXRFrame(&presentDesc);
+}
+
+#endif
 
 #include "../ThirdParty/OpenSource/volk/volk.c"
 #if defined(VK_USE_DISPATCH_TABLES)

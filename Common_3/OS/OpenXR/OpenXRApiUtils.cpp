@@ -22,7 +22,17 @@
  * under the License.
  */
 
-#include "OpenXRApiUtils.h"
+#include "../../Utilities/Math/MathTypes.h"
+
+#include "openxr/openxr.h"
+
+#define LEFT_EYE_VIEW  0
+#define RIGHT_EYE_VIEW 1
+
+extern "C"
+{
+    extern XrView GetXRView(uint32_t viewIndex);
+}
 
 void GetOpenXRViewMatrix(uint32_t eyeIndex, mat4* outMatrix)
 {
@@ -31,8 +41,9 @@ void GetOpenXRViewMatrix(uint32_t eyeIndex, mat4* outMatrix)
     // Need to keep the Quest headset absolutely static for screenshot testing.
     *outMatrix = mat4::identity();
 #else
-    vec3 pos = f3Tov3(*(float3*)&pOXR->mViews[eyeIndex].pose.position);
-    Quat orientation = *(Quat*)&pOXR->mViews[eyeIndex].pose.orientation;
+    XrView view = GetXRView(eyeIndex);
+    vec3   pos = f3Tov3(*(float3*)&view.pose.position);
+    Quat   orientation = *(Quat*)&view.pose.orientation;
 
     // Invert the roll to use left handed system
     orientation.setZ(-orientation.getZ());
@@ -42,28 +53,23 @@ void GetOpenXRViewMatrix(uint32_t eyeIndex, mat4* outMatrix)
 
 void GetOpenXRProjMatrixPerspective(uint32_t eyeIndex, float zNear, float zFar, mat4* outMatrix)
 {
-    XrFovf fov = pOXR->mViews[eyeIndex].fov;
+    XrView view = GetXRView(eyeIndex);
+    XrFovf fov = view.fov;
     *outMatrix = mat4::perspectiveLH_AsymmetricFov(-fov.angleLeft, fov.angleRight, fov.angleUp, -fov.angleDown, zNear, zFar, false);
 }
 
 void GetOpenXRProjMatrixPerspectiveReverseZ(uint32_t eyeIndex, float zNear, float zFar, mat4* outMatrix)
 {
-    XrFovf fov = pOXR->mViews[eyeIndex].fov;
+    XrView view = GetXRView(eyeIndex);
+    XrFovf fov = view.fov;
     *outMatrix =
         mat4::perspectiveLH_ReverseZ_AsymmetricFov(-fov.angleLeft, fov.angleRight, fov.angleUp, -fov.angleDown, zNear, zFar, false);
 }
 
-EyesFOV GetOpenXRViewFovs()
+void GetOpenXRViewFovs(float4& outLeftEye, float4& outRightEye)
 {
-    EyesFOV result;
-    result.mLeftEye = *(float4*)&pOXR->mViews[LEFT_EYE_VIEW].fov;
-    result.mRightEye = *(float4*)&pOXR->mViews[RIGHT_EYE_VIEW].fov;
-    return result;
-}
-
-XrPath ToOpenXRPath(const char* pathStr)
-{
-    XrPath result = XR_NULL_PATH;
-    VERIFY_OXR_CMD(xrStringToPath(pOXR->mInstance, pathStr, &result));
-    return result;
+    XrView leftView = GetXRView(LEFT_EYE_VIEW);
+    XrView rightView = GetXRView(RIGHT_EYE_VIEW);
+    outLeftEye = *(float4*)&leftView.fov;
+    outRightEye = *(float4*)&rightView.fov;
 }

@@ -49,10 +49,6 @@
 #endif
 #include "../CPUConfig.h"
 
-#if defined(QUEST_VR)
-#include "../../OS/OpenXR/OpenXRApi.h"
-#endif
-
 #include "../../Utilities/Interfaces/IMemory.h"
 
 static IApp*       pApp = NULL;
@@ -160,6 +156,21 @@ extern "C" jint AndroidAttachToCurrentThread(WindowDesc* pWindow, JNIEnv** ppEnv
     ASSERT(pWindow->handle.activity->vm);
     return pWindow->handle.activity->vm->AttachCurrentThread(ppEnv, NULL);
 }
+
+#ifdef QUEST_VR
+
+// Shared OpenXR platform functions
+extern "C"
+{
+    extern void InitOpenXR(struct android_app* pAndroidApp, const char* appName);
+    extern void GetOpenXRRecommendedResolution(RectDesc* rect);
+    extern void QueryOpenXRRefreshRates(float* outSupportedRefreshRates, uint32_t* outRefreshRatesCount, uint32_t* currentRefreshRateIndex);
+    extern bool RequestOpenXRRefreshRate(float refreshRate);
+    extern bool PollOpenXREvent(bool* exitRequired);
+    extern void ExitOpenXRLoader();
+}
+
+#endif
 
 // this callback is called only for states other then MEMORYADVICE_STATE_OK.
 void memoryStateWatcherCallback(MemoryAdvice_MemoryState state, void* userData)
@@ -684,9 +695,7 @@ int AndroidMain(void* param, IApp* app)
     pSettings->mMonitorIndex = 0;
     RectDesc rect = {};
 #if defined(QUEST_VR)
-    InitOpenXRLoader(android_app);
-    CreateOpenXRInstance(app->GetName());
-    InitOpenXRSystem();
+    InitOpenXR(android_app, pApp->GetName());
     GetOpenXRRecommendedResolution(&rect);
 #else
     getRecommendedResolution(&rect);
@@ -743,7 +752,6 @@ int AndroidMain(void* param, IApp* app)
     }
 
 #if defined(QUEST_VR)
-    InitOpenXRSession();
     QueryOpenXRRefreshRates(gSupportedRefreshRates, &gSupportedRefreshRatesCount, &gSelectedRefreshRateIndex);
 #else
     // Query supported refresh rates
@@ -787,10 +795,10 @@ int AndroidMain(void* param, IApp* app)
         }
 
 #if defined(QUEST_VR)
-        PollOpenXREvent(&gShutdownRequested);
+        bool xrSessionStarted = PollOpenXREvent(&gShutdownRequested);
 
         bool isNotShuttingDown = !(gShutdownRequested || android_app->destroyRequested);
-        if (isNotShuttingDown && !pOXR->mSessionStarted)
+        if (isNotShuttingDown && !xrSessionStarted)
         {
             usleep(250); // Throttle the next call to Poll since XrWaitFrame is not called
             continue;
