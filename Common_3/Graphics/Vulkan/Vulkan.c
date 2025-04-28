@@ -991,6 +991,7 @@ typedef struct RenderPassDesc
     StoreActionType        mStoreActionStencil;
     bool                   mVRMultiview;
     bool                   mVRFoveatedRendering;
+    bool                   mDepthLazilyAllocated;
 } RenderPassDesc;
 
 typedef struct RenderPass
@@ -1081,8 +1082,9 @@ static void AddRenderPass(Renderer* pRenderer, const RenderPassDesc* pDesc, Rend
         const bool noStencilWrites = pDesc->mStoreActionStencil == STORE_ACTION_NONE || pDesc->mStoreActionStencil == STORE_ACTION_DONTCARE;
         const bool isLoadingDepth = pDesc->mLoadActionDepth == LOAD_ACTION_LOAD;
         const bool isLoadingStencil = pDesc->mLoadActionStencil == LOAD_ACTION_LOAD;
+        const bool isDepthLazilyAllocated = pDesc->mDepthLazilyAllocated;
 
-        VkImageLayout imageLayout = noDepthWrites && noStencilWrites && (isLoadingDepth || isLoadingStencil)
+        VkImageLayout imageLayout = !isDepthLazilyAllocated && noDepthWrites && noStencilWrites && (isLoadingDepth || isLoadingStencil)
                                         ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
                                         : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
         uint32_t      idx = attachmentCount++;
@@ -7284,6 +7286,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 #endif
         renderPassDesc.mStoreActionDepth = gDefaultStoreActions[0];
         renderPassDesc.mStoreActionStencil = gDefaultStoreActions[1];
+        renderPassDesc.mDepthLazilyAllocated = false;
         AddRenderPass(pRenderer, &renderPassDesc, &renderPass);
     }
 
@@ -8168,6 +8171,8 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     VkPipelineStageFlags srcStageMask = { 0 };
     VkPipelineStageFlags dstStageMask = { 0 };
 
+    bool isDepthLazilyAllocated = false;
+
     // Generate hash for render pass and frame buffer
     // NOTE:
     // Render pass does not care about underlying VkImageView. It only cares about the format and sample count of the attachments.
@@ -8223,6 +8228,7 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     if (hasDepth)
     {
         const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
+        isDepthLazilyAllocated = desc->pDepthStencil->pTexture->mLazilyAllocated;
         depthStoreAction = desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreAction;
         stencilStoreAction = desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreActionStencil;
 
@@ -8312,6 +8318,7 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         renderPassDesc.mStoreActionStencil = stencilStoreAction;
         renderPassDesc.mVRMultiview = vrMultiview;
         renderPassDesc.mVRFoveatedRendering = vrFoveatedRendering;
+        renderPassDesc.mDepthLazilyAllocated = isDepthLazilyAllocated;
         AddRenderPass(pCmd->pRenderer, &renderPassDesc, &renderPass);
 
         // No need of a lock here since this map is per thread
