@@ -4,6 +4,7 @@
   <Project Name="Renderer" Path="Renderer/Renderer.project" Active="No"/>
   <Project Name="01_Transformations" Path="01_Transformations/01_Transformations.project" Active="No"/>
   <Project Name="03_MultiThread" Path="03_MultiThread/03_MultiThread.project" Active="No"/>
+  <Project Name="04_QueueSubmitProfiling" Path="04_QueueSubmitProfiling/04_QueueSubmitProfiling.project" Active="No"/>
   <Project Name="06_MaterialPlayground" Path="06_MaterialPlayground/06_MaterialPlayground.project" Active="No"/>
   <Project Name="09_LightShadowPlayground" Path="09_LightShadowPlayground/09_LightShadowPlayground.project" Active="No"/>
   <Project Name="10_ScreenSpaceReflections" Path="10_ScreenSpaceReflections/10_ScreenSpaceReflections.project" Active="No"/>
@@ -28,6 +29,7 @@
       <Project Name="OS" ConfigName="Debug"/>
       <Project Name="01_Transformations" ConfigName="Debug"/>
       <Project Name="03_MultiThread" ConfigName="Debug"/>
+      <Project Name="04_QueueSubmitProfiling" ConfigName="Debug"/>
       <Project Name="06_MaterialPlayground" ConfigName="Debug"/>
       <Project Name="06_MaterialPlayground" ConfigName="Debug"/>
       <Project Name="09_LightShadowPlayground" ConfigName="Debug"/>
@@ -77,6 +79,7 @@
       <Project Name="09_LightShadowPlayground" ConfigName="Release"/>
       <Project Name="06_MaterialPlayground" ConfigName="Release"/>
       <Project Name="03_MultiThread" ConfigName="Release"/>
+      <Project Name="04_QueueSubmitProfiling" ConfigName="Release"/>
       <Project Name="01_Transformations" ConfigName="Release"/>
       <Project Name="29_InverseKinematic" ConfigName="Release"/>
       <Project Name="15a_VisibilityBufferOIT" ConfigName="Release"/>
