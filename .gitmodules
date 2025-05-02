@@ -13,7 +13,7 @@
 [submodule "Switch"]
 	path = Switch
 	url = ../../Private/Switch.git
-	branch = master
+	branch = switch-cfg
 [submodule "PS4"]
 	path = PS4
 	url = ../../Private/PS4.git

@@ -58,7 +58,8 @@
     X(DisableGodRays, 0)         \
     X(MSAASampleCount, 4)        \
     X(AddGeometryPassThrough, 0) \
-    X(MaxMSAALevel, 4)
+    X(MaxMSAALevel, 4)           \
+    X(DisableAsyncCompute, 0)
 
 #define GENERATE_ENUM(x, y)   x,
 #define GENERATE_STRING(x, y) #x,
@@ -658,6 +659,7 @@ public:
             (SampleCount)clamp(gGpuSettings.mMSAASampleCount, (uint32_t)SAMPLE_COUNT_1, (uint32_t)gAppSettings.mMaxMsaaLevel);
         gAppSettings.mMsaaIndex = (uint32_t)log2((uint32_t)gAppSettings.mMsaaLevel);
         gAppSettings.mMsaaIndexRequested = gAppSettings.mMsaaIndex;
+        gAppSettings.mAsyncCompute &= !gGpuSettings.mDisableAsyncCompute;
 
         QueueDesc queueDesc = {};
         queueDesc.mType = QUEUE_TYPE_GRAPHICS;
@@ -1061,15 +1063,6 @@ public:
             /************************************************************************/
             // Most important options
             /************************************************************************/
-            // Default NX settings for better performance.
-#if NX64
-            // Async compute is not optimal on the NX platform. Turning this off to make use of default graphics queue for triangle
-            // visibility.
-            gAppSettings.mAsyncCompute = false;
-            // High fill rate features are also disabled by default for performance.
-            gAppSettings.mEnableGodray = false;
-            gAppSettings.mEnableAO = false;
-#endif
 
             gAppSettings.mHoldFilteredResults = false;
 
