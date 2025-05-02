@@ -1210,11 +1210,10 @@ public:
         swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
         swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
         swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
-        swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_FOVEATED_RENDERING_VR | SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
+        swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
         swapChainDesc.mVR.m2DLayerOffset = { 0.0f, 0.0f, -0.85f };
         swapChainDesc.mVR.m2DLayerScale = 1.0f;
         swapChainDesc.mVR.m2DLayerRotQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
-        swapChainDesc.mVR.mFoveationLevel = FOVEATION_LEVEL_DYNAMIC;
 
         ::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
@@ -1238,7 +1237,7 @@ public:
         depthRT.mSampleQuality = 0;
         depthRT.mWidth = mSettings.mWidth;
         depthRT.mFlags = gTotalSubmits > 1 ? TEXTURE_CREATION_FLAG_NONE : TEXTURE_CREATION_FLAG_ON_TILE;
-        depthRT.mFlags |= TEXTURE_CREATION_FLAG_VR_MULTIVIEW | TEXTURE_CREATION_FLAG_VR_FOVEATED_RENDERING;
+        depthRT.mFlags |= TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
 
         ESRAM_END_ALLOC(pRenderer);
@@ -1311,7 +1310,6 @@ public:
         pipelineSettings.pShaderProgram = pSphereShader;
         pipelineSettings.pVertexLayout = &gSphereVertexLayout;
         pipelineSettings.pRasterizerState = &sphereRasterizerStateDesc;
-        pipelineSettings.mVRFoveatedRendering = true;
         addPipeline(pRenderer, &desc, &pSpherePipeline);
 
         // layout and pipeline for skybox draw
