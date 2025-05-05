@@ -2256,13 +2256,13 @@ MAKE_ENUM_FLAG(uint32_t, VRFoveationLevel);
 
 typedef struct VR2DLayerDesc
 {
-    /// World-space offset of the UI/2D layer
+    /// World-space position of the UI/2D layer
     struct
     {
         float x;
         float y;
         float z;
-    } m2DLayerOffset;
+    } m2DLayerPosition;
     // Layer rotation. Default rotation with surface normal facing the +Z axis.
     struct
     {
@@ -2272,8 +2272,7 @@ typedef struct VR2DLayerDesc
         float w;
     } m2DLayerRotQuat;
     /// Scale of the UI layer
-    float            m2DLayerScale;
-    VRFoveationLevel mFoveationLevel;
+    float m2DLayerScale;
 } VR2DLayerDesc;
 
 typedef struct SwapChainDesc
@@ -2303,7 +2302,11 @@ typedef struct SwapChainDesc
     /// Optional colorspace for HDR
     ColorSpace             mColorSpace;
     // Optional VR settings
-    VR2DLayerDesc          mVR;
+    struct
+    {
+        VR2DLayerDesc    m2DLayer;
+        VRFoveationLevel mFoveationLevel;
+    } mVR;
 } SwapChainDesc;
 
 typedef struct SwapChain

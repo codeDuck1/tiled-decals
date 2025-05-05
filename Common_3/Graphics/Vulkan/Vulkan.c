@@ -5090,7 +5090,7 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
         OpenXRAddVKSwapchain(pRenderer, &swapChainDesc, false, &(*ppSwapChain)->mVR.m2DLayer.pSwapchain);
         SwapChain* p2DSwapChain = (*ppSwapChain)->mVR.m2DLayer.pSwapchain;
         p2DSwapChain->mVR.m2DLayer.mCurrentSwapChainIndex = 0;
-        p2DSwapChain->mVR.m2DLayer.mDesc = pDesc->mVR;
+        p2DSwapChain->mVR.m2DLayer.mDesc = pDesc->mVR.m2DLayer;
     }
     return;
 #endif
@@ -10015,9 +10015,9 @@ void EndOpenXRFrame(OpenXRPresentDesc* desc)
 
         XrPosef pose;
         XrPosef_CreateIdentity(&pose);
-        pose.position.x = desc->m2DLayerSettings.m2DLayerOffset.x;
-        pose.position.y = desc->m2DLayerSettings.m2DLayerOffset.y;
-        pose.position.z = desc->m2DLayerSettings.m2DLayerOffset.z;
+        pose.position.x = desc->m2DLayerSettings.m2DLayerPosition.x;
+        pose.position.y = desc->m2DLayerSettings.m2DLayerPosition.y;
+        pose.position.z = desc->m2DLayerSettings.m2DLayerPosition.z;
         pose.orientation.x = desc->m2DLayerSettings.m2DLayerRotQuat.x;
         pose.orientation.y = desc->m2DLayerSettings.m2DLayerRotQuat.y;
         pose.orientation.z = desc->m2DLayerSettings.m2DLayerRotQuat.z;

@@ -32,3 +32,11 @@
 #vert textured_mesh.vert
 #include "TexturedMesh.vert.fsl"
 #end
+
+#frag vr_marker.frag
+#include "VRMarker.frag.fsl"
+#end
+
+#vert vr_marker.vert
+#include "VRMarker.vert.fsl"
+#end

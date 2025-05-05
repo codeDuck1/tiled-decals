@@ -110,6 +110,7 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\ImGuiResources.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\Textured.srt.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\TexturedResources.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\VRMarker.srt.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Input\InputCommon.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Input\TouchInput.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\OS\Interfaces\IInput.h" />
@@ -168,6 +169,8 @@
     <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\TexturedMesh.frag.fsl" />
     <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\TexturedMesh.vert.fsl" />
     <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\UIShaders.list" />
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\VRMarker.frag.fsl" />
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\VRMarker.vert.fsl" />
     <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\AnimationShaders.list" />
     <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\Bone.frag.fsl" />
     <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\Bone.vert.fsl" />
