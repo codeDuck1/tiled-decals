@@ -121,6 +121,8 @@ ProfileToken gGpuProfileToken = PROFILE_INVALID_TOKEN;
 int              gNumberOfSpherePoints;
 UniformBlock     gUniformData;
 PlanetInfoStruct gPlanetInfoData[gNumPlanets];
+// VR 2D layer transform (positioned at -1 along the Z axis, default rotation, default scale)
+VR2DLayerDesc    gVR2DLayer{ { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f };
 
 ICameraController* pCameraController = NULL;
 
@@ -772,6 +774,9 @@ public:
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
         uiLoad.mLoadType = pReloadDesc->mType;
+        uiLoad.mVR2DLayer.mPosition = float3(gVR2DLayer.m2DLayerPosition.x, gVR2DLayer.m2DLayerPosition.y, gVR2DLayer.m2DLayerPosition.z);
+        uiLoad.mVR2DLayer.mScale = gVR2DLayer.m2DLayerScale;
+
         loadUserInterface(&uiLoad);
 
         FontSystemLoadDesc fontLoad = {};
@@ -1087,9 +1092,7 @@ public:
         swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
         swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
         swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_FOVEATED_RENDERING_VR | SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
-        swapChainDesc.mVR.m2DLayerOffset = { 0.0f, 0.0f, -0.85f };
-        swapChainDesc.mVR.m2DLayerScale = 1.0f;
-        swapChainDesc.mVR.m2DLayerRotQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
+        swapChainDesc.mVR.m2DLayer = gVR2DLayer;
         swapChainDesc.mVR.mFoveationLevel = FOVEATION_LEVEL_DYNAMIC;
 
         ::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);

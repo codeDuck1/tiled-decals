@@ -484,6 +484,13 @@ typedef struct UserInterfaceLoadDesc
     uint32_t       mHeight;
     uint32_t       mDisplayWidth;
     uint32_t       mDisplayHeight;
+    struct
+    {
+        // The world-space position of the UI layer when rendering in VR
+        float3 mPosition;
+        // The world-space scale of the UI layer when rendering in VR
+        float  mScale;
+    } mVR2DLayer;
 } UserInterfaceLoadDesc;
 
 /****************************************************************************/
