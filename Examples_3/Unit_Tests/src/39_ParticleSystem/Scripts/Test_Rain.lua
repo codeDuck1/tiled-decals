@@ -4,5 +4,5 @@ if loader.GetSelectAPI ~= nil then
 end
 
 if loader.RequestScreenshotCapture ~= nil then
-	loader.RequestScreenshotCapture("API" .. selectedAPIIndex .. "_" .. "AllSets")
+	loader.RequestScreenshotCapture("API" .. selectedAPIIndex .. "_" .. "Rain")
 end
