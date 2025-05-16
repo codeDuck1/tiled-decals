@@ -75,7 +75,6 @@ typedef int Socket;
     ssize_t socketSend(Socket* sock, const void* data, size_t dataSize);
     /// Receive data from the connected socket
     ssize_t socketRecv(Socket* sock, void* data, size_t dataSize);
-
 #ifdef __cplusplus
 }
 #endif

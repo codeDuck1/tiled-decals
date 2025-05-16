@@ -42,7 +42,7 @@ float4 PS_MAIN( PsIn In )
 
 	float2 uv = float2(In.position.xy) / float2(gPerFrameConstants.finalPresentSize.x, gPerFrameConstants.finalPresentSize.y);
 	Out = SampleTex2D(gInputTexture, gSamplerBilinearClamp, uv);
-	Out.xyz *= SampleTex2D(gShadowCollector, gSamplerPointBorder, uv).x;
+	Out.xyz *= SampleTex2D(gShadowCollector, gSamplerBilinearClamp, uv).x;
 
 	uint bufferIdx = screenCoords.y * gPerFrameConstants.finalPresentSize.x + screenCoords.x;
 	uint nodeCount = gTransparencyListHeads[bufferIdx];
@@ -88,3 +88,4 @@ float4 PS_MAIN( PsIn In )
 	Out = float4(transparentColor, 1.0);
     RETURN(Out);
 }
+

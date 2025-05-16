@@ -138,8 +138,16 @@
 #include "FullScreenQuad.vert.fsl"
 #end
 
-#frag fsq.frag
+#frag OitCompose.frag
 #include "OitCompose.frag.fsl"
+#end
+
+#frag Blit.frag
+#include "Blit.frag.fsl"
+#end
+
+#comp OitCompose.comp
+#include "OitCompose.comp.fsl"
 #end
 
 #frag downsample_depth.frag

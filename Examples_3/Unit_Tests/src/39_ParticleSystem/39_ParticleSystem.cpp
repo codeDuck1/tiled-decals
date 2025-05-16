@@ -30,7 +30,9 @@
  * The purpose of this demo is to show GPU-driven particle system of The-Forge.
  *
  *********************************************************************************************************/
-
+#if defined(ENABLE_REMOTE_STREAMING)
+#include "../../../../../Remote-Editor/RemoteEditor/src/Stream/IStream.h"
+#endif
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
 #include "../../../../Common_3/Application/Interfaces/ICameraController.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
@@ -46,7 +48,6 @@
 #include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
-#include "../../../../Common_3/Tools/Network/Network.h"
 
 #include "../../../../Common_3/Utilities/Math/MathTypes.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
@@ -84,11 +85,7 @@
 
 #define pack2Floats(x, y)           (half(x).sh | (half(y).sh << 16))
 
-#if defined(ENABLE_REMOTE_STREAMING)
-#include "../../../../../Remote-Editor/RemoteServer/IStream.h"
-#endif
-
-#define SHADOWMAP_SIZE 2048
+#define SHADOWMAP_SIZE              2048
 
 #define FOREACH_SETTING(X)       \
     X(BindlessSupported, 1)      \
@@ -327,8 +324,9 @@ Pipeline* pParticleSimulatePipeline = NULL;
 // Present pipeline
 /************************************************************************/
 Shader*   pShaderPresent = NULL;
+Shader*   pShaderOITCompose = NULL;
 Pipeline* pPipelinePresent = NULL;
-uint32_t  gPresentPushConstantsIndex = 0;
+Pipeline* pPipelineOITCompose = NULL;
 
 /************************************************************************/
 // Render targets
@@ -524,11 +522,6 @@ public:
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
         initProfiler(&profiler);
-
-        // Init Stream Server
-#ifdef REMOTE_SERVER
-        initStreamServer(pRenderer, pGraphicsQueue, REMOTE_CONNECTION_PORT);
-#endif
 
         gGraphicsProfileToken = initGpuProfiler(pRenderer, pGraphicsQueue, "Graphics");
         gComputeProfileToken = initGpuProfiler(pRenderer, pComputeQueue, "Compute");
@@ -1251,14 +1244,17 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
+        // Init Stream Server
 #ifdef REMOTE_SERVER
-        StreamServerLoadDesc loadDesc{};
-        loadDesc.mLoadType = pReloadDesc->mType;
-        loadDesc.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
-        loadDesc.mHeight = gAppResolution.y;
-        loadDesc.mWidth = gAppResolution.x;
-        loadDesc.mBitrate = DECODER_DEFAULT_BITRATE;
-        addStreamServer(&loadDesc);
+        StreamServerLoadDesc serverLoadDesc = {};
+        serverLoadDesc.pRenderTarget = pScreenRenderTarget;
+        serverLoadDesc.pRenderer = pRenderer;
+        serverLoadDesc.pGraphicsQueue = pGraphicsQueue;
+        serverLoadDesc.mPort = REMOTE_CONNECTION_PORT;
+        serverLoadDesc.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
+        serverLoadDesc.mHeight = gAppResolution.y;
+        serverLoadDesc.mWidth = gAppResolution.x;
+        initStreamServer(&serverLoadDesc);
 #endif
 
         gJustLoaded = true;
@@ -1295,13 +1291,6 @@ public:
         unloadFontSystem(pReloadDesc->mType);
         unloadUserInterface(pReloadDesc->mType);
 
-#ifdef REMOTE_SERVER
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeStreamServer();
-        }
-#endif
-
         if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
         {
             removePipelines();
@@ -1324,6 +1313,9 @@ public:
             unloadProfilerUI();
 
             exitParticleSystem();
+#ifdef REMOTE_SERVER
+            exitStreamServer();
+#endif
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
@@ -1391,6 +1383,8 @@ public:
         }
 
 #ifdef REMOTE_SERVER
+        updateStreamServer(deltaTime);
+
         if (streamServerIsConnected())
         {
             if (!userInput)
@@ -1398,9 +1392,9 @@ public:
                 RemoteCameraInput remoteCameraInput = {};
                 if (streamServerReceiveData(REMOTE_STREAM_DATA_TYPE_CAMERA, &remoteCameraInput, sizeof(RemoteCameraInput)))
                 {
-                    pCameraController->onMove({ remoteCameraInput.mMove.x, remoteCameraInput.mMove.y });
-                    pCameraController->setViewRotationXY({ remoteCameraInput.mViewRotation.x, remoteCameraInput.mViewRotation.y });
-                    pCameraController->onMoveY(remoteCameraInput.mMoveUp);
+                    pCameraController->moveTo(
+                        { remoteCameraInput.mCameraPosition.x, remoteCameraInput.mCameraPosition.y, remoteCameraInput.mCameraPosition.z });
+                    pCameraController->setViewRotationXY({ remoteCameraInput.mCameraRotation.x, remoteCameraInput.mCameraRotation.y });
                     uiToggleRendering(remoteCameraInput.mToggleUIVisible);
                 }
             }
@@ -1586,12 +1580,19 @@ public:
                 triangleFilteringPass(graphicsCmd, frameIdx, gGraphicsProfileToken);
             }
 
-            TextureBarrier texBarriers[] = { { pShadowCollector, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS } };
-            BufferBarrier  bufBarriers[] = {
+#if !defined(REMOTE_SERVER)
+            uint32_t numTexBarriers = 1;
+            TextureBarrier shadowCollectorBarrier[] = { { pShadowCollector, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS } };
+#else
+            uint32_t        numTexBarriers = 0;
+            TextureBarrier* shadowCollectorBarrier = NULL;
+#endif
+
+            BufferBarrier bufBarriers[] = {
                 { pTransparencyListBuffer, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
                 { pTransparencyListHeadBuffer, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
             };
-            cmdResourceBarrier(graphicsCmd, 2, bufBarriers, 1, texBarriers, 0, NULL);
+            cmdResourceBarrier(graphicsCmd, 2, bufBarriers, numTexBarriers, shadowCollectorBarrier, 0, NULL);
 
             // Clear shadow collector
             cmdBindPipeline(graphicsCmd, pPipelineCleanTexture);
@@ -1815,18 +1816,32 @@ public:
                 // Resolve transparency
                 /***********************************/
                 acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &presentIndex);
-                RenderTarget* finalTarget = pSwapChain->ppRenderTargets[presentIndex];
-                rtBarriers[0] = { finalTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
-                rtBarriers[1] = { pScreenRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
-                rtBarriers[2] = { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_READ };
+                RenderTarget*  finalTarget = pSwapChain->ppRenderTargets[presentIndex];
+                uint32_t       rtBarrierIdx = 0;
+                uint32_t       texBarrierIdx = 0;
+                TextureBarrier texBarriers[1];
+                rtBarriers[rtBarrierIdx++] = { finalTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
+#if defined(REMOTE_SERVER)
+                rtBarriers[rtBarrierIdx++] = { pScreenRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_UNORDERED_ACCESS };
+#else
+                rtBarriers[rtBarrierIdx++] = { pScreenRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+                texBarriers[0] = { pShadowCollector, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+                texBarrierIdx++;
+#endif
+                rtBarriers[rtBarrierIdx++] = { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_READ };
 
-                TextureBarrier texBarrier[] = { { pShadowCollector, RESOURCE_STATE_UNORDERED_ACCESS,
-                                                  RESOURCE_STATE_PIXEL_SHADER_RESOURCE } };
-
-                cmdResourceBarrier(graphicsCmd, 0, NULL, 1, texBarrier, 3, rtBarriers);
+                cmdResourceBarrier(graphicsCmd, 0, NULL, texBarrierIdx, texBarriers, rtBarrierIdx, rtBarriers);
                 cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "OIT Compose");
-                // Draw full screen quad
                 {
+#if defined(REMOTE_SERVER)
+                    cmdBindPipeline(graphicsCmd, pPipelineOITCompose);
+                    cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPersistent);
+                    cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
+                    cmdDispatch(graphicsCmd, (uint32_t)ceil((float)mSettings.mWidth / 8), (uint32_t)ceil((float)mSettings.mHeight / 8), 1);
+
+                    rtBarriers[0] = { pScreenRenderTarget, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+                    cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 1, rtBarriers);
+#endif
                     BindRenderTargetsDesc bindDesc = {};
 
                     bindDesc.mRenderTargetCount = 1;
@@ -1880,7 +1895,9 @@ public:
                 submitDesc.ppWaitSemaphores = waitSemaphores;
                 submitDesc.mWaitSemaphoreCount = TF_ARRAY_COUNT(waitSemaphores) - (gAsyncComputeEnabled ? 0 : 1);
                 queueSubmit(pGraphicsQueue, &submitDesc);
-
+#ifdef REMOTE_SERVER
+                streamFrame(signalSemaphores, 2, &gGraphicsProfileToken);
+#endif
                 gPrevGraphicsSemaphore = graphicsElem.pSemaphore;
 
                 QueuePresentDesc presentDesc = {};
@@ -1890,10 +1907,6 @@ public:
                 presentDesc.pSwapChain = pSwapChain;
                 presentDesc.mSubmitDone = true;
 
-#ifdef REMOTE_SERVER
-                // streamServerEncodeAndPackFrame(pSwapChain, presentIndex);
-                streamFrame(pSwapChain, presentIndex);
-#endif
                 queuePresent(pGraphicsQueue, &presentDesc);
                 flipProfiler();
 
@@ -1967,7 +1980,7 @@ public:
 
         // Persistent descriptor set
         {
-            DescriptorData persistentParams[32] = {};
+            DescriptorData persistentParams[33] = {};
             persistentParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gDownsampledDepthBuffer);
             persistentParams[0].ppTextures = &pRenderTargetDownsampleDepth->pTexture;
             persistentParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gBitfieldBuffer);
@@ -2034,9 +2047,13 @@ public:
             persistentParams[28].ppSamplers = &pSamplerBilinearClamp;
             persistentParams[29].mIndex = SRT_RES_IDX(SrtData, Persistent, gBilinearClampMiplessSampler);
             persistentParams[29].ppSamplers = &pSamplerBilinearClampMipless;
-            persistentParams[30].mIndex = SRT_RES_IDX(SrtData, Persistent, gPerlinNoise);
-            persistentParams[30].ppTextures = &pPerlinNoise;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 31, persistentParams);
+            persistentParams[30].mIndex = SRT_RES_IDX(SrtData, Persistent, gOITResolveOutput);
+            persistentParams[30].ppTextures = &pScreenRenderTarget->pTexture;
+            persistentParams[31].mIndex = SRT_RES_IDX(SrtData, Persistent, gShadowCollectorRW);
+            persistentParams[31].ppTextures = &pShadowCollector;
+            persistentParams[32].mIndex = SRT_RES_IDX(SrtData, Persistent, gPerlinNoise);
+            persistentParams[32].ppTextures = &pPerlinNoise;
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 33, persistentParams);
         }
 
         // cluster lights bet batch set
@@ -2262,7 +2279,11 @@ public:
 
         ESRAM_BEGIN_ALLOC(pRenderer, "Shadow Collector", currentOffsetESRAM);
 
+#if defined(REMOTE_SERVER)
+        shadowCollectorLoad.pDesc->mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+#else
         shadowCollectorLoad.pDesc->mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+#endif
         shadowCollectorLoad.pDesc->pName = "ShadowCollector";
         shadowCollectorLoad.ppTexture = &pShadowCollector;
         addResource(&shadowCollectorLoad, NULL);
@@ -2375,6 +2396,7 @@ public:
         ShaderLoadDesc depthClusters = {};
         ShaderLoadDesc downsampleDepth = {};
         ShaderLoadDesc present = {};
+        ShaderLoadDesc oitCompose = {};
 
         shadowPass.mVert.pFileName = "shadow_pass.vert";
         shadowPass.mFrag.pFileName = "shadow_pass.frag";
@@ -2420,7 +2442,13 @@ public:
 
         // Present shader
         present.mVert.pFileName = "fsq.vert";
-        present.mFrag.pFileName = "fsq.frag";
+#if defined(REMOTE_SERVER)
+        present.mFrag.pFileName = "Blit.frag";
+#else
+        present.mFrag.pFileName = "OitCompose.frag";
+#endif
+        // OIT compose
+        oitCompose.mComp.pFileName = "OitCompose.comp";
 
         addShader(pRenderer, &shadowPass, &pShaderShadowPass[GEOMSET_OPAQUE]);
         addShader(pRenderer, &shadowPassAlpha, &pShaderShadowPass[GEOMSET_ALPHA_CUTOUT]);
@@ -2437,6 +2465,7 @@ public:
         addShader(pRenderer, &depthBounds, &pShaderComputeDepthBounds);
         addShader(pRenderer, &depthClusters, &pShaderComputeDepthCluster);
         addShader(pRenderer, &downsampleDepth, &pShaderDownsampleDepth);
+        addShader(pRenderer, &oitCompose, &pShaderOITCompose);
 
         // particles shaders
         {
@@ -2477,6 +2506,7 @@ public:
         removeShader(pRenderer, pShaderComputeDepthBounds);
         removeShader(pRenderer, pShaderComputeDepthCluster);
         removeShader(pRenderer, pShaderDownsampleDepth);
+        removeShader(pRenderer, pShaderOITCompose);
     }
 
     void addPipelines()
@@ -2538,6 +2568,10 @@ public:
         pipelineDesc.pName = "Compute depth clusters";
         compPipelineSettings.pShaderProgram = pShaderComputeDepthCluster;
         addPipeline(pRenderer, &pipelineDesc, &pPipelineComputeDepthCluster);
+
+        pipelineDesc.pName = "Compose OIT";
+        compPipelineSettings.pShaderProgram = pShaderOITCompose;
+        addPipeline(pRenderer, &pipelineDesc, &pPipelineOITCompose);
 
         /************************************************************************/
         /************************************************************************/
@@ -2725,6 +2759,7 @@ public:
         removePipeline(pRenderer, pPipelineComputeDepthCluster);
         removePipeline(pRenderer, pPipelineComputeDepthBounds);
         removePipeline(pRenderer, pPipelineDownsampleDepth);
+        removePipeline(pRenderer, pPipelineOITCompose);
     }
 
     void addTriangleFilteringBuffers(Scene* pScene)
