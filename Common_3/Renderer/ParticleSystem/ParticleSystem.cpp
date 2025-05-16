@@ -120,7 +120,7 @@ bool initParticleSystem(const ParticleSystemInitDesc* pDesc)
     bufferLoadDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
     bufferLoadDesc.pData = NULL;
     bufferLoadDesc.mDesc.mStructStride = sizeof(uint);
-    bufferLoadDesc.mDesc.mElementCount = gMaxParticlesCount / 10;
+    bufferLoadDesc.mDesc.mElementCount = gMaxParticlesCount / 100;
     bufferLoadDesc.mDesc.mSize = bufferLoadDesc.mDesc.mStructStride * bufferLoadDesc.mDesc.mElementCount;
     bufferLoadDesc.mDesc.pName = "ParticlesToRasterize";
     bufferLoadDesc.ppBuffer = &gPSSettings.pParticlesToRasterize;
