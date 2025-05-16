@@ -23,7 +23,7 @@
 """ HLSL shader generation """
 
 from utils import Stages, WaveopsFlags, ShaderBinary, Platforms, iter_lines
-from utils import isArray, getArrayLen, getArrayBaseName, getMacroName, is_groupshared_decl
+from utils import isArray, getArrayLen, getArrayLenFlat, getArrayBaseName, getMacroName, is_groupshared_decl, cleaneval
 from utils import getMacroFirstArg, getHeader, getShader, getMacro, platform_langs, get_whitespace
 from utils import get_fn_table, Features
 import os, re
@@ -52,7 +52,7 @@ def resources_declaration(resources_dict):
         for resources in items:
             for line in resources:
                 valid_case = False
-                line_tokens = re.findall(r'\w+', line)
+                line_tokens = re.findall(r'\w+|\[.+\]', line)
                 tokens_len = len(line_tokens)
                 #print( f'resource = ' + line + ' token count = ' + str(tokens_len) )
                 if tokens_len == 2 and 'RWByteBuffer' in line_tokens[0]:
@@ -197,7 +197,6 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
 
     parsing_struct = None
     skip_semantics = False
-    declarations_code = ''
     parsing_resources = False
     all_resources = {}
     curr_res_freq = ''
@@ -211,8 +210,6 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
         skip_line = False
         stripped_line = line.strip()
         shader_src_len = len(shader_src)
-        line_tokens = re.findall(r'\w+', line)
-        tokens_len = len(line_tokens)
 
         if pssl:
             if 'RayQueryCallBegin(' in line:
@@ -231,14 +228,13 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
                         sets_to_check.append(stripped_line)
                 
                 if any( stripped_line.startswith(word) for word in sets_to_check):
+                    line_tokens = re.findall(r'\w+|\[.+\]', line)
                     curr_res_freq = line_tokens[1][3:]
                 if any( stripped_line.startswith(word) for word in resources_to_check) or any( word in stripped_line for word in resources_to_check_end):
                     cleaned_line = stripped_line.replace(";", "").replace("\n", "")
                     if curr_res_freq not in all_resources:
                         all_resources[curr_res_freq] = []
                     all_resources[curr_res_freq].append([f"{cleaned_line}"])
-                    if tokens_len == 3:
-                        declarations_code += f"//static {cleaned_line} = gSRT.pNone->{line_tokens[2]};\n"
             
             if 'struct globalSRT' in line:
                 parsing_resources = True
@@ -276,10 +272,7 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
                     # skip empty lines and comments
                     if len(stripped_line) > 0 and stripped_line.startswith('#') is False:
                         #check if this is an array and get the count, otherwise its 1
-                        array_count = 1
-                        match = re.search(r'\[\s*(\d+)\s*U?\s*\]', stripped_line)
-                        if match:
-                            array_count = int(match.group(1))
+                        array_count = int(cleaneval(getArrayLenFlat(stripped_line))) if isArray(stripped_line) else 1
                         # get the substring staring with 'register' and strip it from spaces
                         register_start_index = stripped_line.find("register")
                         if register_start_index != -1:
