@@ -896,3 +896,7 @@ def get_fn_table(lines):
     if overloading_detected:
         raise Exception('error: function overloading is not supported.')
     return table
+
+def cleaneval(exp: str):
+    exp = re.sub(r"[A-Za-z]"," ",exp)
+    return eval(exp)

@@ -24,7 +24,7 @@
 
 from utils import WaveopsFlags, Stages, Features, Platforms, ShaderBinary
 from utils import getHeader, getShader, getMacro, getMacroName, iter_lines, isBaseType
-from utils import isArray, getArrayLen , getArrayBaseName, get_interpolation_modifier
+from utils import isArray, getArrayLen , getArrayBaseName, get_interpolation_modifier, cleaneval
 from utils import is_input_struct, get_input_struct_var, fsl_assert, get_whitespace, getArrayLenFlat
 from utils import get_array_decl, get_fn_table, is_groupshared_decl, collect_shader_decl, line_is_srt_declaration, get_srt_tuple
 import os, sys, re
@@ -95,9 +95,6 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
     def is_cbuffer_embedded(binary, parsing_cbuffer):
         return Features.ICB in binary.features or Features.RAYTRACING in binary.features
 
-    def cleaneval(exp: str):
-        exp = re.sub(r"[A-Za-z]"," ",exp)
-        return eval(exp)
     # shader resource table sets
     srt_sets = [
     ]

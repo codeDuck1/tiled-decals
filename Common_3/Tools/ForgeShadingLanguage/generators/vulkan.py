@@ -23,7 +23,7 @@
 """ GLSL shader generation """
 
 from utils import Stages, WaveopsFlags, Features, ShaderBinary, Platforms
-from utils import isArray, getArrayLen, getArrayBaseName, fsl_assert, getHeader, getMacro
+from utils import isArray, getArrayLen, getArrayBaseName, getArrayLenFlat, fsl_assert, getHeader, getMacro, cleaneval
 from utils import is_input_struct, get_input_struct_var, is_groupshared_decl, getShader, iter_lines
 from utils import getMacroFirstArg, get_interpolation_modifier, getMacroName, get_whitespace, get_fn_table
 import os, re
@@ -503,17 +503,14 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
                 # skip empty lines and comments
                 if len(stripped_line) > 0 and stripped_line.startswith('#') is False:
                     #check if this is an array and get the count, otherwise its 1
-                    array_count = 1
-                    match = re.search(r'\[\s*(\d+)\s*U?\s*\]', stripped_line)
-                    if match:
-                       array_count = int(match.group(1))
+                    array_count = int(cleaneval(getArrayLenFlat(stripped_line))) if isArray(stripped_line) else 1
                     # get the substring starting with 'binding =' and strip it from spaces
                     binding_start_index = stripped_line.find("binding =")
                     if binding_start_index != -1:
                         binding_subtring = stripped_line[binding_start_index:]
                         binding_end_index = binding_subtring.find(')')
                         # in case there is a + (happens with samplers)
-                        plus_sign_index = binding_subtring.find('+')
+                        plus_sign_index = binding_subtring[:binding_end_index].find('+')
                         if plus_sign_index > -1:
                             binding_end_index = plus_sign_index
                         binding_end_index = binding_start_index + binding_end_index
