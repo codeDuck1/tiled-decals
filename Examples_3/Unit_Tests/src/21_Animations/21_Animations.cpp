@@ -2940,6 +2940,15 @@ public:
         uint32_t swapchainImageIndex;
         acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
 
+        // FRAME SYNC & ACQUIRE SWAPCHAIN RENDER TARGET
+        //
+        // Stall if CPU is running "gDataBufferCount" frames ahead of GPU
+        GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
+        FenceStatus       fenceStatus;
+        getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
+        if (fenceStatus == FENCE_STATUS_INCOMPLETE)
+            waitForFences(pRenderer, 1, &elem.pFence);
+
         // UPDATE UNIFORM BUFFERS
         //
 
@@ -2984,15 +2993,6 @@ public:
             gOzzLogoSkeletonBatcher.PreSetInstanceUniforms(gFrameIndex);
             gOzzLogoSkeletonBatcher.SetPerInstanceUniforms(gFrameIndex);
         }
-
-        // FRAME SYNC & ACQUIRE SWAPCHAIN RENDER TARGET
-        //
-        // Stall if CPU is running "gDataBufferCount" frames ahead of GPU
-        GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
-        FenceStatus       fenceStatus;
-        getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
-        if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-            waitForFences(pRenderer, 1, &elem.pFence);
 
         BufferUpdateDesc planeViewProjCbv = { pPlaneUniformBuffer[gFrameIndex] };
         beginUpdateResource(&planeViewProjCbv);
