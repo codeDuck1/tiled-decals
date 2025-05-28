@@ -485,7 +485,7 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
             
         # those macros are skipped and will not be in generated shader
         # we use them to detect start and end of SRT and SRT sets
-        if stripped_line.startswith('BEGIN_SRT(') or stripped_line.startswith('BEGIN_SRT_NO_AB('):
+        if stripped_line.startswith('BEGIN_SRT('):
             parsing_resources = True
             skip_line = True
         elif stripped_line.startswith('END_SRT('):

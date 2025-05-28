@@ -23,8 +23,7 @@
  */
 
 
-// for low end iOS devices, do not use Argument buffers
-BEGIN_SRT_NO_AB(SrtData)
+BEGIN_SRT(SrtData)
 #include "PersistentSet.h"
 #include "PerFrameSet.h"
     BEGIN_SRT_SET(PerDraw)

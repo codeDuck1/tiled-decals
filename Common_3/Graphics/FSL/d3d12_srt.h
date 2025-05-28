@@ -58,7 +58,6 @@ static inline uint32_t SRTAddOffset(uint32_t* pInOutOffset, uint32_t inc)
 #define BEGIN_SRT(name) \
     struct SRT_##name   \
     {
-#define BEGIN_SRT_NO_AB(name) BEGIN_SRT(name)
 #define END_SRT(name) \
     }                 \
     ;

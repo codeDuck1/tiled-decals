@@ -39,14 +39,7 @@
 /************************************************************************/
 #define BEGIN_SRT(name) \
     struct SRT_##name   \
-    {                   \
-        static const uint32_t isParamsOnly() { return 0; }
-
-#define BEGIN_SRT_NO_AB(name) \
-    struct SRT_##name         \
-    {                         \
-        static const uint32_t isParamsOnly() { return 1; }
-
+    {
 #define END_SRT(name)                                                         \
     }                                                                         \
     ;                                                                         \
@@ -93,10 +86,10 @@
             SRT_SET_COUNT(SRT_##srt)                                                                                   \
     }
 
-#define IS_AB_RES(is_ab) (is_ab & (isParamsOnly() ? 0u : 1u))
+#define IS_AB_RES(is_ab) is_ab
 
 #define DECL_SAMPLER(freq, type, name) \
-    const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_SAMPLER, 1, 0, IS_AB_RES(0) };
+    const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_SAMPLER, 1, 0, IS_AB_RES(1) };
 #define DECL_CBUFFER(freq, type, name) \
     const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, 0, IS_AB_RES(1) };
 #define DECL_TEXTURE(freq, type, name) \

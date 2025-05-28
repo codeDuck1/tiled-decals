@@ -22,8 +22,7 @@
  * under the License.
  */
 
-// for low end iOS devices, do not use Argument buffers
-BEGIN_SRT_NO_AB(SrtHairData)
+BEGIN_SRT(SrtHairData)
     #include "PersistentSet.h"
     #include "PerFrameSet.h"
     BEGIN_SRT_SET(PerBatch)

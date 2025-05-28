@@ -36,8 +36,7 @@ STRUCT(ParticleData)
 
 
 
-// for low end iOS devices, do not use Argument buffers
-BEGIN_SRT_NO_AB(SrtData)
+BEGIN_SRT(SrtData)
     BEGIN_SRT_SET(Persistent)
         DECL_TEXTURE(Persistent, Tex2D(float4), gRightText)
         DECL_TEXTURE(Persistent, Tex2D(float4), gLeftText)

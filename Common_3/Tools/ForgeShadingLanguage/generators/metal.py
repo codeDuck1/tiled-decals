@@ -213,7 +213,7 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             # make AB declaration only active if any member is defined
             space = 'constant'
             ifreq = srt_sets.index(freq)
-            mainArgs.insert(buffer_index, [space, ' struct ', argBufType, '& ', argBufType, f'[[buffer({buffer_index})]]'])
+            mainArgs.insert(buffer_index, [space, ' struct ', argBufType, '* ', argBufType, f'[[buffer({buffer_index})]]'])
             mainArgsNames.insert(buffer_index, argBufType)
             buffer_index = buffer_index + 1
             ab_decl += ['struct ', argBufType, '\n{\n']
@@ -235,8 +235,6 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
     global_scope_count = 0
     parsing_srt = False
     
-    is_no_ab = False
-
     main_entry_line_index = -1
     main_body_line_index = -1
     for fi, line_index, line in iter_lines(shader.lines):
@@ -350,8 +348,6 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             shader_src += ['\t// End of GroupShared Declaration: ', basename, '\n']
             continue
 
-        if 'BEGIN_SRT_NO_AB' in line and parsing_srt is False:
-            is_no_ab = True
         if 'BEGIN_SRT' in line and parsing_srt is False:
             parsing_srt = True
         if 'END_SRT(' in line:
@@ -363,29 +359,15 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             resource = get_srt_tuple(line)
             resType, resName, freq = resource[:3]
             baseName = getArrayBaseName(resName)
+
             is_embedded = True
-            # RW resources remain out og any Arguemnt buffers
+            # RW resources remain out of any argument buffers
             if 'RW' in resType or resType.startswith('WTex') or resType.startswith('RTex3D'):
                 is_embedded = False
-            else:
-                is_embedded = True
-            
-            if is_no_ab:
-                is_embedded = False
-                #if isArray(resName):
-                #    is_embedded = True
-                if 'Buffer' in resType and resType.startswith('CBUFFER') is False and is_no_ab is False:
-                    is_embedded = True
-                if 'RW' in resType or resType.startswith('WTex') or resType.startswith('RTex3D'):
-                    is_embedded = False
-                
+
             # some cases when more than 8 RW buffers are needed , we enforce AB
             is_embedded = is_embedded or Features.ICB in binary.features or Features.RAYTRACING in binary.features
             
-            # but samplers remain out of AB, for low end devices support
-            if 'SamplerState' in resType or 'SamplerComparisonState' in resType:
-                is_embedded = False
-                
             if freq not in srt_sets:
                 srt_sets.append(freq)
                 ab_elements[freq] = []
@@ -482,17 +464,9 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
                 ab_elements[freq] += [( '0', ab_element )]
 
                 global_reference_paths[baseName] = argBufType
-                if not isArray(resName):
-                    global_reference_args[baseName] = 'constant ' + resType + '& ' + resName
-                    if 'Buffer' in resType:
-                        global_reference_args[baseName] = 'constant ' + resType + '* ' + resName
-                else:
-                    array = resName[resName.find('['):]
-                    global_reference_args[baseName] = 'constant ' + resType + '(&' + baseName+') ' + array
-                global_reference_args[baseName] = 'constant struct ' + argBufType + '& ' + argBufType
-
+                global_reference_args[baseName] = 'constant struct ' + argBufType + '* ' + argBufType
                 
-                reGlobalResources += [ (f'{argBufType}.{baseName}', re.compile(fr'\b{baseName}\b', re.DOTALL)) ]
+                reGlobalResources += [ (f'{argBufType}->{baseName}', re.compile(fr'\b{baseName}\b', re.DOTALL)) ]
             last_res_decl = len(shader_src)+1
             shader_src += ['#line {}\n'.format(line_index)]
             continue
@@ -579,8 +553,8 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
         if shader_src_len != len(shader_src):
             shader_src += ['#line {}\n'.format(line_index)]
             
-        if line.strip().startswith('BEGIN_SRT(') or line.strip().startswith('END_SRT(') or line.strip().startswith('BEGIN_SRT_NO_AB('):
-            continue;
+        if line.strip().startswith('BEGIN_SRT(') or line.strip().startswith('END_SRT('):
+            continue
 
         shader_src += [line]
 

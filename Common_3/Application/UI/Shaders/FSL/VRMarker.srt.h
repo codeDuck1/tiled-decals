@@ -29,7 +29,7 @@ STRUCT(VRMarkerConstants)
     DATA(float4, mColor, None);
 };
 
-BEGIN_SRT_NO_AB(SrtVRMarker)
+BEGIN_SRT(SrtVRMarker)
 	BEGIN_SRT_SET(Persistent)
 		DECL_CBUFFER(Persistent, CBUFFER(VRMarkerConstants), gVRMarkerConstants)
 	END_SRT_SET(Persistent)

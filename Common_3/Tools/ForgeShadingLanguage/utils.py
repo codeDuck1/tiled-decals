@@ -78,7 +78,6 @@ class Features(Enum):
     RAYTRACING = 1,
     VRS = 2,
     MULTIVIEW = 3,
-    NO_AB = 5,
     ICB = 6, # indirect command
     VDP, = 7, # Vertex Draw Parameters
     INVARIANT = 8,
@@ -569,7 +568,6 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
         include_dirs += [ f'-I{d}' for d in args.includes ]
 
     current_stage = Stages.NONE
-    vs_reference_found = False
 
     global_features = set()
 
@@ -639,7 +637,6 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
         if line == '#end':
             fsl_assert(current_stage != Stages.NONE, filepath, message=' error: #end found without an opening stage')
             current_stage = Stages.NONE
-            vs_reference_found = False
             meta_source += [ b'#endif\n' ]
             continue
 
