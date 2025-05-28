@@ -736,15 +736,13 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
     }
     uint32_t textureBindingIndex = METAL_TEXTURE_BIND_START_INDEX;
     uint32_t bufferBindingIndex = METAL_BUFFER_BIND_START_INDEX;
-    uint32_t samplerBindingIndex = 0;
     uint32_t abMemberIndex = 0;
     uint32_t samplerResIndex = 0;
     uint32_t textureResIndex = 0;
     uint32_t bufferResIndex = 0;
 
-    // for devices with limited AB support : aka iPhone7 :
     // extract the correct texture and buffer binding points here
-    // only when there is no support for argument buffers
+    // for writable textures/buffers
     MetalDescriptorSet* pSrtSets = (MetalDescriptorSet*)pDesc->pSrtSets;
     if (pDesc->mIndex > 0)
     {
@@ -781,42 +779,27 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
         switch (desc->mType)
         {
         case DESCRIPTOR_TYPE_SAMPLER:
+            ASSERT(useArgumentBuffer);
+            pDescriptorSet->pBindings[i] = abMemberIndex;
+            abMemberIndex += arrayCount;
+            pDescriptorSet->pResourceIndices[i] = samplerResIndex;
+            samplerResIndex += arrayCount;
+            break;
         case DESCRIPTOR_TYPE_TEXTURE:
         case DESCRIPTOR_TYPE_RW_TEXTURE:
             if (useArgumentBuffer)
             {
                 pDescriptorSet->pBindings[i] = abMemberIndex;
                 abMemberIndex += arrayCount;
-                if (desc->mType == DESCRIPTOR_TYPE_SAMPLER)
-                {
-                    pDescriptorSet->pResourceIndices[i] = samplerResIndex;
-                    samplerResIndex += arrayCount;
-                }
-                else
-                {
-                    pDescriptorSet->pResourceIndices[i] = textureResIndex;
-                    textureResIndex += arrayCount;
-                }
             }
             else
             {
-                if (desc->mType == DESCRIPTOR_TYPE_SAMPLER)
-                {
-                    pDescriptorSet->pBindings[i] = samplerBindingIndex;
-                    samplerBindingIndex += arrayCount;
-                    pDescriptorSet->pResourceIndices[i] = samplerResIndex;
-                    samplerResIndex += arrayCount;
-                }
-                else
-                {
-                    pDescriptorSet->pBindings[i] = textureBindingIndex;
-                    textureBindingIndex += arrayCount;
-                    pDescriptorSet->pResourceIndices[i] = textureResIndex;
-                    textureResIndex += arrayCount;
-                }
+                pDescriptorSet->pBindings[i] = textureBindingIndex;
+                textureBindingIndex += arrayCount;
             }
+            pDescriptorSet->pResourceIndices[i] = textureResIndex;
+            textureResIndex += arrayCount;
             break;
-
         case DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER:
         case DESCRIPTOR_TYPE_UNIFORM_BUFFER:
         case DESCRIPTOR_TYPE_BUFFER:
@@ -827,16 +810,14 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
             {
                 pDescriptorSet->pBindings[i] = abMemberIndex;
                 abMemberIndex += arrayCount;
-                pDescriptorSet->pResourceIndices[i] = bufferResIndex;
-                bufferResIndex += arrayCount;
             }
             else
             {
                 pDescriptorSet->pBindings[i] = bufferBindingIndex;
                 bufferBindingIndex += arrayCount;
-                pDescriptorSet->pResourceIndices[i] = bufferResIndex;
-                bufferResIndex += arrayCount;
             }
+            pDescriptorSet->pResourceIndices[i] = bufferResIndex;
+            bufferResIndex += arrayCount;
             break;
         case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
             if (IOS17_RUNTIME)
@@ -867,13 +848,11 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
                 {
                 case DESCRIPTOR_TYPE_SAMPLER:
                 {
-                    if (useArgumentBuffer)
+                    ASSERT(useArgumentBuffer);
+                    for (uint32_t j = 0; j < arrayCount; ++j)
                     {
-                        for (uint32_t j = 0; j < arrayCount; ++j)
-                        {
-                            [pDescriptorSet->mArgumentEncoder setSamplerState:pDefaultSampler->pSamplerState
-                                                                      atIndex:argumentMemberIndex + arrayStart + j];
-                        }
+                        [pDescriptorSet->mArgumentEncoder setSamplerState:pDefaultSampler->pSamplerState
+                                                                  atIndex:argumentMemberIndex + arrayStart + j];
                     }
                     break;
                 }
@@ -1070,91 +1049,48 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
             {
             case DESCRIPTOR_TYPE_SAMPLER:
             {
-                if (useArgumentBuffer)
+                ASSERT(useArgumentBuffer);
+                for (uint32_t j = 0; j < arrayCount; ++j)
                 {
-                    for (uint32_t j = 0; j < arrayCount; ++j)
-                    {
-                        [pDescriptorSet->mArgumentEncoder setSamplerState:pParam->ppSamplers[j]->pSamplerState
-                                                                  atIndex:bindIndex + arrayStart + j];
-                    }
-                }
-                else
-                {
-                    RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pSamplers[resIndex];
-                    pData->mBinding = bindIndex;
-                    resize_roothandle(pData, arrayCount);
-                    pData->mCount = arrayCount;
-                    pData->mNonABResource = 1;
-                    for (uint32_t j = 0; j < arrayCount; ++j)
-                    {
-                        Sampler* sampler = pParam->ppSamplers[j];
-                        pData->pArr[j] = sampler->pSamplerState;
-                    }
+                    [pDescriptorSet->mArgumentEncoder setSamplerState:pParam->ppSamplers[j]->pSamplerState
+                                                              atIndex:bindIndex + arrayStart + j];
                 }
                 break;
             }
             case DESCRIPTOR_TYPE_TEXTURE:
             {
-                if (useArgumentBuffer)
+                ASSERT(useArgumentBuffer);
+                for (uint32_t j = 0; j < arrayCount; ++j)
                 {
-                    for (uint32_t j = 0; j < arrayCount; ++j)
+                    const Texture* texture = pParam->ppTextures[j];
+                    NOREFS id<MTLTexture> untracked = nil;
+
+                    if (pParam->mBindStencilResource)
                     {
-                        const Texture* texture = pParam->ppTextures[j];
-                        NOREFS id<MTLTexture> untracked = nil;
+                        [pDescriptorSet->mArgumentEncoder setTexture:texture->pStencilTexture atIndex:bindIndex + arrayStart + j];
+                        untracked = texture->pStencilTexture;
+                    }
+                    else if (pParam->mUAVMipSlice)
+                    {
+                        [pDescriptorSet->mArgumentEncoder setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
+                                                             atIndex:bindIndex + arrayStart + j];
+                        untracked = texture->pUAVDescriptors[pParam->mUAVMipSlice];
+                    }
+                    else
+                    {
+                        [pDescriptorSet->mArgumentEncoder setTexture:texture->pTexture atIndex:bindIndex + arrayStart + j];
+                        untracked = texture->pTexture;
+                    }
 
-                        if (pParam->mBindStencilResource)
-                        {
-                            [pDescriptorSet->mArgumentEncoder setTexture:texture->pStencilTexture atIndex:bindIndex + arrayStart + j];
-                            untracked = texture->pStencilTexture;
-                        }
-                        else if (pParam->mUAVMipSlice)
-                        {
-                            [pDescriptorSet->mArgumentEncoder setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
-                                                                 atIndex:bindIndex + arrayStart + j];
-                            untracked = texture->pUAVDescriptors[pParam->mUAVMipSlice];
-                        }
-                        else
-                        {
-                            [pDescriptorSet->mArgumentEncoder setTexture:texture->pTexture atIndex:bindIndex + arrayStart + j];
-                            untracked = texture->pTexture;
-                        }
+                    bool isRT = texture->pTexture.usage & MTLTextureUsageRenderTarget;
+                    if (isRT || texture->mUav || !texture->pAllocation)
+                    {
+                        // TODO: pDesc->mUsage?
+                        MTLResourceUsage usage = MTLResourceUsageRead;
 
-                        bool isRT = texture->pTexture.usage & MTLTextureUsageRenderTarget;
-                        if (isRT || texture->mUav || !texture->pAllocation)
-                        {
-                            // TODO: pDesc->mUsage?
-                            MTLResourceUsage usage = MTLResourceUsageRead;
-
-                            TrackUntrackedResource(pDescriptorSet, index, usage, untracked);
-                        }
+                        TrackUntrackedResource(pDescriptorSet, index, usage, untracked);
                     }
                 }
-                else
-                {
-                    RootDescriptorHandle* pData = &pDescriptorSet->pRootDescriptorData[index].pTextures[resIndex];
-
-                    resize_roothandle(pData, arrayCount);
-                    pData->mCount = arrayCount;
-                    pData->mBinding = bindIndex;
-                    pData->mNonABResource = 1;
-                    for (uint32_t j = 0; j < arrayCount; ++j)
-                    {
-                        Texture* texture = pParam->ppTextures[j];
-                        if (pParam->mBindStencilResource)
-                        {
-                            pData->pArr[j] = pParam->ppTextures[j]->pStencilTexture;
-                        }
-                        else if (pParam->mUAVMipSlice)
-                        {
-                            pData->pArr[j] = pParam->ppTextures[j]->pUAVDescriptors[pParam->mUAVMipSlice];
-                        }
-                        else
-                        {
-                            pData->pArr[j] = texture->pTexture;
-                        }
-                    }
-                }
-
                 break;
             }
             case DESCRIPTOR_TYPE_RW_TEXTURE:

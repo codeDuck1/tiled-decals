@@ -1400,8 +1400,7 @@ typedef struct DEFINE_ALIGNED(DescriptorSet, ALIGN_DescriptorSet)
         struct UntrackedResourceData** ppUntrackedData;
         const struct Descriptor*       pDescriptors;
         /// Descriptors that are bound without argument buffers
-        /// This is necessary since there are argument buffers bugs in some iOS Metal drivers which causes shader compiler crashes or
-        /// incorrect shader generation. This makes it necessary to keep fallback descriptor binding path alive
+        /// This is necessary to support Tier 1 argument buffers, which can't include writable textures
         struct RootDescriptorData*     pRootDescriptorData;
         uint32_t*                      pBindings;
         uint32_t*                      pResourceIndices;

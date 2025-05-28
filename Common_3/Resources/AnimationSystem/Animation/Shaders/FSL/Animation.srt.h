@@ -26,8 +26,7 @@
 #define ANIMATION_SRT_H
 
 
-// for low end iOS devices, do not use Argument buffers
-BEGIN_SRT_NO_AB(SrtAnimationData)
+BEGIN_SRT(SrtAnimationData)
 	BEGIN_SRT_SET(PerDraw)
 		DECL_CBUFFER(PerDraw, CBUFFER(UniformBlock), gUniformBlock)
 	END_SRT_SET(PerDraw)

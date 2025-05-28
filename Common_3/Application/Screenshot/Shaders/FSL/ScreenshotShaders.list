@@ -1,11 +1,11 @@
 #include "../../../../Graphics/FSL/defaults.h"
 
 
-#comp FT_NO_AB copy.comp
+#comp copy.comp
 #include "Copy.comp.fsl"
 #end
 
-#comp FT_NO_AB copy_array.comp
+#comp copy_array.comp
 #define COPY_MULTI_VIEW
 #include "Copy.comp.fsl"
 #end

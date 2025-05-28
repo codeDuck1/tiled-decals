@@ -25,8 +25,7 @@
 #ifndef IMGUI_SRT_H
 #define IMGUI_SRT_H
 
-// for low end iOS devices, do not use Argument buffers
-BEGIN_SRT_NO_AB(ImguiSrtData)
+BEGIN_SRT(ImguiSrtData)
 	BEGIN_SRT_SET(PerBatch)
 		DECL_CBUFFER(PerBatch, CBUFFER(UniformBlock), gUniformBlock)
 #if SAMPLE_COUNT == 1

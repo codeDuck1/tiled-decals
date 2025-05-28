@@ -35,8 +35,7 @@
 
 #include "Resources.h"
 
-// for low end iOS devices, do not use Argument buffers
-BEGIN_SRT_NO_AB(FontSrtData)
+BEGIN_SRT(FontSrtData)
 	BEGIN_SRT_SET(PerDraw)
         DECL_CBUFFER(PerDraw, CBUFFER(UniformBlock), gUniformBlock)
         DECL_TEXTURE(PerDraw, Tex2D(float4), gFontAtlas)

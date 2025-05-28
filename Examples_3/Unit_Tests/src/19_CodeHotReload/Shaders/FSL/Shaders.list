@@ -6,11 +6,11 @@
 #rootsig compute.rootsig
 #end
 
-#frag FT_NO_AB  basic.frag
+#frag basic.frag
 #include "Basic.frag.fsl"
 #end
 
-#vert FT_NO_AB basic.vert
+#vert basic.vert
 #include "Basic.vert.fsl"
 #end
 

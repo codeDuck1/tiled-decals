@@ -24,8 +24,7 @@
 
 #pragma once
 
-// for low end iOS devices, do not use Argument buffers
-BEGIN_SRT_NO_AB(SrtComputeData)
+BEGIN_SRT(SrtComputeData)
     BEGIN_SRT_SET(Persistent)
         DECL_TEXTURE(Persistent, TexCube(float4), gSrcTexture)
     END_SRT_SET(Persistent)

@@ -24,8 +24,7 @@
 
 #pragma once
 
-// required For low end iOS devices, do not use Argument buffers
-BEGIN_SRT_NO_AB(SrtTexturedData)
+BEGIN_SRT(SrtTexturedData)
 	BEGIN_SRT_SET(PerDraw)
 		DECL_CBUFFER(PerDraw, CBUFFER(TexturedConstants), gUniformBlock)
 		DECL_TEXTURE(PerDraw, Tex2D(float4), gTexture)

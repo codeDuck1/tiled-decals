@@ -32,8 +32,7 @@ STRUCT(ScreenShotParams)
     DATA(uint, pad0, None);
 };
 
-// for low end iOS devices, do not use Argument buffers
-BEGIN_SRT_NO_AB(SrtCopyCompData)
+BEGIN_SRT(SrtCopyCompData)
 	BEGIN_SRT_SET(PerDraw)
 		DECL_CBUFFER(PerDraw, CBUFFER(ScreenShotParams), gScreenShotConstants);
 		DECL_RWBUFFER(PerDraw, RWByteBuffer, gOutputBuffer)
