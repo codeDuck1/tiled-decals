@@ -23,7 +23,7 @@
  */
 
 #include "../GraphicsConfig.h"
-
+#include "../Interfaces/IGraphics.h"
 #ifdef DIRECT3D12
 #include "Direct3D12_Cxx.h"
 
@@ -175,5 +175,12 @@ extern "C" void D3D12MA_CalculateMemoryUse(struct D3D12MAAllocator_* pAllocator,
 extern "C" void D3D12MA_BuildStatsString(struct D3D12MAAllocator_* pAllocator, BOOL detailedMap)
 {
     ((D3D12MAAllocator*)pAllocator)->BuildStatsString(detailedMap);
+}
+
+extern "C" void setDefaultGPUDirect3D12Properties(GpuDesc* pGpuDesc)
+{
+    pGpuDesc->mUniformBufferAlignment = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
+    pGpuDesc->mUploadBufferTextureAlignment = D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT;
+    pGpuDesc->mUploadBufferTextureRowAlignment = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
 }
 #endif

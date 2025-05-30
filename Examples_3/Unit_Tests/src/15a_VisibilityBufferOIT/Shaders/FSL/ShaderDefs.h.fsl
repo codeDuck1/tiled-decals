@@ -77,7 +77,7 @@ STRUCT(PerFrameConstantsData)
     // TonemapInfo
     DATA(float, mLinearScale, None);
     DATA(uint, mOutputMode, None);
-    DATA(uint, _pad0, None);
+    DATA(uint, mFrameCounter, None);
     DATA(uint, _pad1, None);
 	//========================================
 	DATA(float4, lightDir, None);
@@ -91,7 +91,7 @@ STRUCT(PerFrameConstantsData)
 	DATA(float, esmControl, None);
 	DATA(uint, screenWidth, None); 
 	DATA(uint, screenHeight, None);
-	DATA(uint, _pad2, None);
+	DATA(uint, materialCount, None);
 	DATA(float4, transAlphaPerFlag, None); // TheForge UnitTest specific, stores the alpha of each of the flags in the SanMiguel scene
 	DATA(Transform, transform[NUM_CULLING_VIEWPORTS], None);
 	DATA(CullingViewPort, cullingViewports[NUM_CULLING_VIEWPORTS], None);

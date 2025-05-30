@@ -21,6 +21,8 @@
     <File Name="../../../../Common_3/Graphics/Interfaces/IGraphics.h"/>
     <File Name="../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"/>
     <File Name="../../../../Common_3/Resources/ResourceLoader/ResourceLoader.cpp"/>
+    <File Name="../../../../Common_3/Resources/Streaming/Interfaces/IStreaming.h"/>
+    <File Name="../../../../Common_3/Resources/Streaming/Streaming.cpp"/>
     <File Name="../../../../Common_3/Graphics/GraphicsConfig.cpp"/>
     <File Name="../../../../Common_3/Graphics/ShaderUtilities.h.fsl"/>
   </VirtualDirectory>

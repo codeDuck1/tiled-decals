@@ -31,8 +31,11 @@
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\DebugMSAA.frag.fsl" />
+    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\Line.frag.fsl" />
+    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\Line.vert.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\MsaaEdgeDetect.frag.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\MsaaStencilDownscale.frag.fsl" />
+    <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\PixelCoverage.comp.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\Shaders.list" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\TriangleFilteringClear.comp.fsl" />
     <FSLShader Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\LightClustersClear.comp.fsl" />

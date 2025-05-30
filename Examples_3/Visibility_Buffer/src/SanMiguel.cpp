@@ -54,7 +54,7 @@ static void setDefaultTextures(Scene* pScene, int index)
     setTextures(pScene, index, DEFAULT_ALBEDO, DEFAULT_SPEC, DEFAULT_NORMAL, MATERIAL_FLAG_NONE);
 }
 
-static void SetMaterials(Scene* pScene, bool transparentFlags)
+void initSanMiguelMaterials(Scene* pScene, uint32_t materialCount, bool transparentFlags)
 {
     int index = 0;
 
@@ -743,7 +743,7 @@ static void SetMaterials(Scene* pScene, bool transparentFlags)
     const size_t defaultAlbedoSize = strlen(DEFAULT_ALBEDO) + 1;
     const size_t defaultNormalSize = strlen(DEFAULT_NORMAL) + 1;
     const size_t defaultSpecSize = strlen(DEFAULT_SPEC) + 1;
-    for (uint32_t i = index; i < pScene->geom->mDrawArgCount; i++)
+    for (uint32_t i = index; i < materialCount; i++)
     {
         pScene->materialFlags[i] = MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED;
 
@@ -804,7 +804,7 @@ Scene* initSanMiguel(const GeometryLoadDesc* pTemplate, SyncToken& token, bool t
     scene->normalMaps = (char**)tf_calloc(scene->geom->mDrawArgCount, sizeof(char*));
     scene->specularMaps = (char**)tf_calloc(scene->geom->mDrawArgCount, sizeof(char*));
 
-    SetMaterials(scene, transparentFlags);
+    initSanMiguelMaterials(scene, scene->geom->mDrawArgCount, transparentFlags);
 
     return scene;
 }

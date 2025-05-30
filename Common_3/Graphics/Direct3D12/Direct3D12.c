@@ -1942,13 +1942,13 @@ static void Query64BitAtomicsSupport(ID3D12Device* pDevice, GpuDesc* pGpuDesc)
     }
 }
 
+void setDefaultGPUDirect3D12Properties(GpuDesc* pGpuDesc);
+
 void QueryGpuDesc(ID3D12Device* pDevice, const DXGPUInfo* pDXGPUInfo, GpuDesc* pGpuDesc)
 {
     setDefaultGPUProperties(pGpuDesc);
-    pGpuDesc->mUniformBufferAlignment = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
+    setDefaultGPUDirect3D12Properties(pGpuDesc);
     pGpuDesc->mUploadBufferAlignment = 1;
-    pGpuDesc->mUploadBufferTextureAlignment = D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT;
-    pGpuDesc->mUploadBufferTextureRowAlignment = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
     pGpuDesc->mMultiDrawIndirect = true;
     pGpuDesc->mMultiDrawIndirectCount = true;
     pGpuDesc->mPrimitiveIdPsSupported = true;

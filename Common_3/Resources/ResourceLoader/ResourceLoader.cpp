@@ -535,7 +535,8 @@ typedef struct BufferLoadDescInternal
 
 struct TextureLoadDescInternal
 {
-    Texture** ppTexture;
+    Texture**          ppTexture;
+    ResourcePlacement* pPlacement;
     union
     {
         struct
@@ -551,7 +552,10 @@ struct TextureLoadDescInternal
             ResourceState mStartState;
         };
     };
-    bool mForceReset;
+    bool            mForceReset;
+    /// optional call back
+    OnTextureLoaded mOnTextureLoaded;
+    void*           pUserData;
 };
 
 typedef struct TextureUpdateDescInternal
@@ -1434,11 +1438,33 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
         default:
             break;
         }
-
+        ResourcePlacement placement = {};
         if (success)
         {
             textureDesc.mStartState = RESOURCE_STATE_COPY_DEST;
             textureDesc.mNodeIndex = pTextureDesc->mNodeIndex;
+            textureDesc.pPlacement = pTextureDesc->pPlacement;
+
+            if (pTextureDesc->mOnTextureLoaded)
+            {
+                OnTextureLoadedData textureLoadedData = {};
+                textureLoadedData.pTextureDesc = &textureDesc;
+                textureLoadedData.pUserData = pTextureDesc->pUserData;
+                const TinyImageFormat fmt = (TinyImageFormat)textureDesc.mFormat;
+
+                const uint32_t sliceAlignment = util_get_texture_subresource_alignment(pRenderer, fmt);
+                const uint32_t rowAlignment = util_get_texture_row_alignment(pRenderer);
+                textureLoadedData.mSize =
+                    util_get_surface_size(fmt, textureDesc.mWidth, textureDesc.mHeight, textureDesc.mDepth, rowAlignment, sliceAlignment, 0,
+                                          textureDesc.mMipLevels, 0, textureDesc.mArraySize);
+
+                pTextureDesc->mOnTextureLoaded(&textureLoadedData, &placement);
+
+                if (placement.pHeap)
+                {
+                    textureDesc.pPlacement = &placement;
+                }
+            }
 
 #if defined(VULKAN)
             if (pTextureDesc->pYcbcrSampler)
@@ -1790,6 +1816,7 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
             ASSERT(false);
         }
     }
+    void* pVertexPositions = NULL;
 
     for (uint32_t i = 0; i < MAX_SEMANTICS; ++i)
     {
@@ -1806,6 +1833,24 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
         const uint8_t* src = (uint8_t*)geomData->pShadow->pAttributes[i];
         uint8_t*       dst = (uint8_t*)vertexUpdateDesc[binding].pMappedData;
         ASSERT(src && dst);
+
+        // we need the vertex position to prepare the bounding boxes
+        if (SEMANTIC_POSITION == i)
+        {
+            pVertexPositions = (void*)src;
+
+            // prepare the bounding boxes using vertex positions + index buffer + draw args
+            if (pDesc->pOnGeometryLoaded)
+            {
+                OnGeometryDataLoadedData streamingDesc = {};
+                streamingDesc.geom = geom;
+                streamingDesc.pIndexData = indexUpdateDesc->pMappedData;
+                streamingDesc.pVertexPositions = pVertexPositions;
+                streamingDesc.mIndexStride = indexStride;
+                streamingDesc.pUserData = pDesc->pOnGeometryLoadedUserData;
+                pDesc->pOnGeometryLoaded(&streamingDesc);
+            }
+        }
 
         // If this vertex attribute is not interleaved with any other attribute use fast path instead of copying one by one
         // In this case a simple memcpy will be enough to transfer the data to the buffer
@@ -3241,6 +3286,8 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
             loadDesc.ppTexture = pTextureDesc->ppTexture;
             loadDesc.mForceReset = true;
             loadDesc.mStartState = pTextureDesc->pDesc->mStartState;
+            loadDesc.mOnTextureLoaded = pTextureDesc->mOnTextureLoaded;
+            loadDesc.pUserData = pTextureDesc->pUserData;
             queueTextureLoad(pResourceLoader, &loadDesc, token);
 #endif
             return;
@@ -3266,6 +3313,8 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
         loadDesc.mNodeIndex = pTextureDesc->mNodeIndex;
         loadDesc.pFileName = pTextureDesc->pFileName;
         loadDesc.pYcbcrSampler = pTextureDesc->pYcbcrSampler;
+        loadDesc.mOnTextureLoaded = pTextureDesc->mOnTextureLoaded;
+        loadDesc.pUserData = pTextureDesc->pUserData;
         queueTextureLoad(pResourceLoader, &loadDesc, token);
     }
 }
@@ -3626,6 +3675,105 @@ void removeGeometryBufferPart(BufferChunkAllocator* pBuffer, BufferChunk* pChunk
     }
 
     arrins(pBuffer->mUnusedChunks, i, *pChunk);
+}
+
+void addHeapAllocator(const HeapAllocatorDesc* pDesc, HeapAllocator** ppAllocator)
+{
+    uint64_t allocationSize = sizeof(HeapAllocator);
+    allocationSize += pDesc->mMaxChunksCount * sizeof(HeapChunk);
+    HeapAllocator* allocator = (HeapAllocator*)tf_malloc(allocationSize);
+    allocator->mTotalSize = pDesc->mSize;
+    allocator->mFreeChunksCount = 1;
+    allocator->mMaxChunksCount = pDesc->mMaxChunksCount;
+    allocator->pFreeChunks = (HeapChunk*)(allocator + 1);
+    allocator->mAlignement = pDesc->mAlignement;
+    allocator->mUsedMemory = 0;
+
+    // Start with one large free chunk
+    allocator->pFreeChunks[0].mOffset = 0;
+    allocator->pFreeChunks[0].mSize = pDesc->mSize;
+    *ppAllocator = allocator;
+}
+
+void removeHeapAllocator(HeapAllocator* pAllocator) { tf_free(pAllocator); }
+
+void heapAllocatorAlloc(HeapAllocator* allocator, uint64_t size, HeapChunk* pOut)
+{
+    uint64_t alignement = allocator->mAlignement;
+    for (size_t i = 0; i < allocator->mFreeChunksCount; i++)
+    {
+        HeapChunk* block = &allocator->pFreeChunks[i];
+
+        uint64_t alignedOffset = (block->mOffset + (alignement - 1)) & ~(alignement - 1);
+        uint64_t padding = alignedOffset - block->mOffset;
+
+        if (block->mSize >= size + padding)
+        {
+            uint64_t allocatedOffset = alignedOffset;
+
+            // Update free list
+            if (block->mSize == size + padding)
+            {
+                // Remove block completely
+                memmove(&allocator->pFreeChunks[i], &allocator->pFreeChunks[i + 1],
+                        (allocator->mFreeChunksCount - i - 1) * sizeof(HeapChunk));
+                allocator->mFreeChunksCount--;
+            }
+            else
+            {
+                // Shrink block
+                block->mOffset = alignedOffset + size;
+                block->mSize -= (size + padding);
+            }
+            pOut->mOffset = allocatedOffset;
+            pOut->mSize = size;
+            allocator->mUsedMemory += size;
+            break;
+        }
+    }
+    // assert on failure
+    ASSERTMSG(!(pOut->mSize == 0), "failed to allocate from resource heap, consider increasing its size ");
+}
+
+void heapAllocatorFree(HeapAllocator* allocator, uint64_t offset, uint64_t size)
+{
+    // Add the freed block back to the free list
+    allocator->pFreeChunks[allocator->mFreeChunksCount].mOffset = offset;
+    allocator->pFreeChunks[allocator->mFreeChunksCount].mSize = size;
+    allocator->mFreeChunksCount++;
+
+    // Sort and merge free blocks
+    for (size_t i = 0; i < allocator->mFreeChunksCount - 1; i++)
+    {
+        for (size_t j = i + 1; j < allocator->mFreeChunksCount; j++)
+        {
+            if (allocator->pFreeChunks[i].mOffset > allocator->pFreeChunks[j].mOffset)
+            {
+                HeapChunk temp = allocator->pFreeChunks[i];
+                allocator->pFreeChunks[i] = allocator->pFreeChunks[j];
+                allocator->pFreeChunks[j] = temp;
+            }
+        }
+    }
+
+    // Merge adjacent free blocks
+    uint32_t mergedCount = 1;
+    for (size_t i = 1; i < allocator->mFreeChunksCount; i++)
+    {
+        HeapChunk* prev = &allocator->pFreeChunks[mergedCount - 1];
+        HeapChunk* curr = &allocator->pFreeChunks[i];
+
+        if (prev->mOffset + prev->mSize == curr->mOffset)
+        {
+            prev->mSize += curr->mSize;
+        }
+        else
+        {
+            allocator->pFreeChunks[mergedCount++] = *curr;
+        }
+    }
+    allocator->mFreeChunksCount = mergedCount;
+    allocator->mUsedMemory -= size;
 }
 
 void beginUpdateResource(BufferUpdateDesc* pBufferUpdate)
