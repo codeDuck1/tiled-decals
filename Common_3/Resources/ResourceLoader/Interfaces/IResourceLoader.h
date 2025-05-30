@@ -82,6 +82,15 @@ typedef struct BufferLoadDesc
     uint64_t mSrcOffset;
 } BufferLoadDesc;
 
+typedef struct OnTextureLoadedData
+{
+    uint64_t     mSize;
+    TextureDesc* pTextureDesc;
+    void*        pUserData;
+} OnTextureLoadedData;
+
+typedef void (*OnTextureLoaded)(const OnTextureLoadedData*, ResourcePlacement* placement);
+
 typedef struct TextureLoadDesc
 {
     Texture** ppTexture;
@@ -105,7 +114,33 @@ typedef struct TextureLoadDesc
     TextureCreationFlags mCreationFlag;
     /// The texture file format (dds/ktx/...)
     TextureContainerType mContainer;
+    /// optional call back
+    OnTextureLoaded      mOnTextureLoaded;
+    void*                pUserData;
 } TextureLoadDesc;
+
+typedef struct HeapChunk
+{
+    uint64_t mOffset;
+    uint64_t mSize;
+} HeapChunk;
+
+typedef struct HeapAllocator
+{
+    uint64_t   mTotalSize;
+    uint64_t   mAlignement;
+    uint64_t   mFreeChunksCount;
+    uint64_t   mMaxChunksCount;
+    uint64_t   mUsedMemory;
+    HeapChunk* pFreeChunks;
+} HeapAllocator;
+
+typedef struct HeapAllocatorDesc
+{
+    uint64_t mSize;
+    uint64_t mMaxChunksCount;
+    uint64_t mAlignement;
+} HeapAllocatorDesc;
 
 typedef struct BufferChunk
 {
@@ -216,6 +251,17 @@ typedef struct Geometry
 
 static_assert(sizeof(Geometry) == 352, "If Geometry size changes we need to rebuild all custom binary meshes");
 static_assert(sizeof(Geometry) % 16 == 0, "Geometry size must be a multiple of 16");
+
+typedef struct OnGeometryDataLoadedData
+{
+    Geometry* geom;
+    uint32_t  mIndexStride;
+    void*     pIndexData;
+    void*     pVertexPositions;
+    void*     pUserData;
+} OnGeometryDataLoadedData;
+
+typedef void (*OnGeometryLoaded)(const OnGeometryDataLoadedData*);
 
 // Outputs data that's only needed in the CPU side, OTOH the Geometry object holds GPU related information and buffers
 typedef struct GeometryData
@@ -336,6 +382,10 @@ typedef struct GeometryLoadDesc
 
     /// Used to convert data to desired state inside GeometryBuffer.
     GeometryBufferLayoutDesc* pGeometryBufferLayoutDesc;
+
+    /// call back that can be called right when data is loaded in memory, before buffer creation
+    OnGeometryLoaded pOnGeometryLoaded;
+    void*            pOnGeometryLoadedUserData;
 } GeometryLoadDesc;
 
 typedef struct BufferUpdateDesc
@@ -556,6 +606,12 @@ FORGE_RENDERER_API void addGeometryBufferPart(BufferChunkAllocator* buffer, uint
 /// Release previously claimed chunk to buffer.
 /// Buffer must be the one passed to claimGeometryBufferPart for this chunk.
 FORGE_RENDERER_API void removeGeometryBufferPart(BufferChunkAllocator* buffer, BufferChunk* chunk);
+
+/// allocation/deallocation from inside pre-allocated resource heaps
+FORGE_RENDERER_API void addHeapAllocator(const HeapAllocatorDesc* pDesc, HeapAllocator** ppAllocator);
+FORGE_RENDERER_API void removeHeapAllocator(HeapAllocator* pAllocator);
+FORGE_RENDERER_API void heapAllocatorAlloc(HeapAllocator* allocator, uint64_t size, HeapChunk* pOut);
+FORGE_RENDERER_API void heapAllocatorFree(HeapAllocator* allocator, uint64_t offset, uint64_t size);
 
 typedef struct FlushResourceUpdateDesc
 {

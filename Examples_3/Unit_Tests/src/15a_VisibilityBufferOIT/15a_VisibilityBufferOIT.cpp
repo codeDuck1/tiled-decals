@@ -67,6 +67,7 @@
 #include "./Shaders/FSL/ProgMSAAResolve.srt.h"
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
+#include "../../../../Common_3/Resources/Streaming/Interfaces/IStreaming.h"
 
 #define FOREACH_SETTING(X)       \
     X(BindlessSupported, 1)      \
@@ -81,12 +82,15 @@
 #define GENERATE_VALUE(x, y)  y,
 #define INIT_STRUCT(s)        s = { FOREACH_SETTING(GENERATE_VALUE) }
 
+#define ENABLE_STREAMING      1
+
 typedef enum ESettings
 {
     FOREACH_SETTING(GENERATE_ENUM) Count
 } ESettings;
 
 const char* gSettingNames[] = { FOREACH_SETTING(GENERATE_STRING) };
+char        gDebugText[256];
 
 // Useful for using names directly instead of subscripting an array
 struct ConfigSettings
@@ -344,12 +348,28 @@ typedef struct AppSettings
     bool  cameraWalking = false;
     float cameraWalkingSpeed = 1.0f;
 
+    // Streaming
+    bool mDrawDebugBoxes = false;
+
+    // TO BE FIXED : pixel coverage
+    bool mUsePixelCoverage = false;
+
+    uint32_t mLiveTexturesMaxCount = 0;
+
 } AppSettings;
 
 /************************************************************************/
-// Constants
+// Pixel Coverage pipeline
 /************************************************************************/
-Scene* pScene = NULL;
+Shader*   pShaderPixelCoverage[MSAA_LEVELS_COUNT] = {};
+Pipeline* pPipelinePixelCoverage = NULL;
+
+Buffer*   gPixelCoverageBuffers[gDataBufferCount] = { NULL };
+/************************************************************************/
+// Debug drawing
+/************************************************************************/
+Shader*   pShaderLine = nullptr;
+Pipeline* pPipelineLine = nullptr;
 
 /************************************************************************/
 // Constants
@@ -684,6 +704,277 @@ static FORGE_CONSTEXPR inline uint32_t IndexTypeToSize(uint32_t type)
     ASSERT(type == INDEX_TYPE_UINT16 || type == INDEX_TYPE_UINT32);
     return type == INDEX_TYPE_UINT32 ? sizeof(uint32_t) : sizeof(uint16_t);
 }
+/************************************************************************/
+// world sectors definition and streaming functions
+/************************************************************************/
+typedef struct WorldSector
+{
+    Scene*    pScene;
+    Geometry* pGeom;
+    int2      mCoords;
+    bool      mGenesisSector;
+} WorldSector;
+
+typedef struct WorldLocation
+{
+    // sector coord in an infinite grid, could be +ve or -ve
+    int2 mSectorCoord;
+    // -1 -1 is bottom left, 1 1 is top right.. the sign indicate the closest neighbour sector index coord by adding to mSectorCoord
+    int2 mQuadrants;
+} WorldLocation;
+
+const uint32_t gWorldSectorsSizeX = 2;
+const uint32_t gWorldSectorsSizeY = 2;
+const uint32_t gWorldSectorsCount = gWorldSectorsSizeX * gWorldSectorsSizeY;
+
+WorldLocation gWorldLocation = { int2(0, 0), int2(0, 0) };
+WorldSector   gWorldSectors[gWorldSectorsCount];
+Vector3       gWorldSectorSize = Vector3(60.0f, 20.0f, 25.0f);
+
+ThreadHandle gWorldStreamingUpdateThread;
+Mutex        gWorldStreamingUpdateMutex;
+bool         gWorldStreamingUpdateFinished = false;
+
+int firstWorldSectorAvailableIndex()
+{
+    int result = -1;
+    for (uint32_t i = 0; i < gWorldSectorsCount; i++)
+    {
+        if (gWorldSectors[i].pScene == NULL)
+        {
+            result = i;
+            break;
+        }
+    }
+    return result;
+}
+
+int firstWorldSector(int si, int sj)
+{
+    int result = -1;
+    for (uint32_t i = 0; i < gWorldSectorsCount; i++)
+    {
+        if ((gWorldSectors[i].mCoords.getX() == si) && (gWorldSectors[i].mCoords.getY() == sj))
+        {
+            result = i;
+            break;
+        }
+    }
+    return result;
+}
+
+void calculateWorldLocation(const vec3* cameraLocation, WorldLocation* worldLocation)
+{
+    float fCameraX = cameraLocation->getX() / SCENE_SCALE;
+    float fCameraZ = cameraLocation->getZ() / SCENE_SCALE;
+    float fCameraSectorX = fCameraX / (gWorldSectorSize.getX()) + (0.5f);
+    float fCameraSectorZ = fCameraZ / (gWorldSectorSize.getZ()) + (0.5f);
+    int   cellIndexX = int(floor(fCameraSectorX));
+    int   cellIndexZ = int(floor(fCameraSectorZ));
+    worldLocation->mSectorCoord.setX(cellIndexX);
+    worldLocation->mSectorCoord.setY(cellIndexZ);
+    worldLocation->mQuadrants.setX(((fCameraSectorX - float(cellIndexX)) > 0.5f) ? 1 : -1);
+    worldLocation->mQuadrants.setY(((fCameraSectorZ - float(cellIndexZ)) > 0.5f) ? 1 : -1);
+}
+void updateWorldSectorMeshConstants(WorldSector* pSector)
+{
+    Geometry* part = gGeometry[0];
+    if (part == NULL)
+    {
+        return;
+    }
+    uint32_t materialID = 0;
+    int      si = pSector->mCoords.getX();
+    int      sj = pSector->mCoords.getY();
+
+    Scene* pSharedScene = NULL;
+
+    for (uint32_t i = 0; i < gWorldSectorsCount; i++)
+    {
+        if (gWorldSectors[i].pScene)
+        {
+            pSharedScene = gWorldSectors[i].pScene;
+            part = pSharedScene->geom;
+            break;
+        }
+    }
+
+    mat4 sectorMtx = mat4::identity();
+    sectorMtx.setTranslation(Vector3(gWorldSectorSize.getX() * si, 0.0f, gWorldSectorSize.getZ() * sj));
+    mat4 sectorInvMtx = inverse(sectorMtx);
+
+    // should fall between 0 and max sectors - 1
+    int64_t sectorIndex = pSector - &gWorldSectors[0];
+    ASSERT(sectorIndex >= 0);
+    ASSERT(sectorIndex < gWorldSectorsCount);
+    uint32_t meshCount = part->mDrawArgCount * (uint32_t)sectorIndex;
+
+    // extract the offset from the global vertex buffer only if geometry is loaded, otherwise
+    // this sector is not loaded yet and should not render
+    uint32_t globalVertexOffset = (pSector->pGeom->mVertexBufferChunks[0].mOffset) / sizeof(float3);
+
+    for (uint32_t di = 0; di < part->mDrawArgCount; ++di)
+    {
+        uint32_t flag = pSharedScene ? pSharedScene->materialFlags[di] : 0;
+        uint32_t materialId = materialID++;
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            gPerFrame[i].pMeshData[meshCount].indexOffset =
+                part->mIndexBufferChunk.mOffset / IndexTypeToSize(part->mIndexType) + part->pDrawArgs[di].mStartIndex;
+            gPerFrame[i].pMeshData[meshCount].vertexOffset =
+                part->mVertexBufferChunks[0].mOffset / part->mVertexStrides[0] + part->pDrawArgs[di].mVertexOffset;
+            gPerFrame[i].pMeshData[meshCount].vertexOffset += globalVertexOffset;
+            gPerFrame[i].pMeshData[meshCount].materialID_flags =
+                ((flag & FLAG_MASK) << FLAG_LOW_BIT) | ((materialId & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
+            gPerFrame[i].pMeshData[meshCount].modelMtx = sectorMtx;
+            gPerFrame[i].pMeshData[meshCount].invModelMtx = sectorInvMtx;
+            gPerFrame[i].pMeshData[meshCount].prevModelMtx = sectorMtx;
+            gPerFrame[i].pMeshData[meshCount].preSkinnedVertexOffset = PRE_SKINNED_VERTEX_OFFSET_NONE;
+            gPerFrame[i].pMeshData[meshCount].indirectVertexOffset = globalVertexOffset;
+        }
+
+        uint32_t geomSet = GEOMSET_OPAQUE;
+        if (flag & MATERIAL_FLAG_ALPHA_TESTED)
+            geomSet = GEOMSET_ALPHA_CUTOUT;
+        if (flag & MATERIAL_FLAG_TRANSPARENT)
+            geomSet = GEOMSET_ALPHA_BLEND;
+
+        pVBMeshInstances[meshCount].mGeometrySet = geomSet;
+        pVBMeshInstances[meshCount].mMeshIndex = meshCount;
+        pVBMeshInstances[meshCount].mTriangleCount = part->pDrawArgs[di].mIndexCount / 3;
+        pVBMeshInstances[meshCount].mInstanceIndex = 0;
+        ++meshCount;
+    }
+}
+
+void onWorldSectorLoaded(const OnGeometryDataLoadedData* geometryData)
+{
+    WorldSector* pSector = (WorldSector*)geometryData->pUserData;
+    if (pSector)
+    {
+        /// alter y of vertex position to visually show these are not the same
+        float3* pvPositions = (float3*)geometryData->pVertexPositions;
+        float   raisedUp = (pSector->mCoords.getX() * 5.0f) + (pSector->mCoords.getY() * 5.0f);
+        for (uint32_t ii = 0; ii < geometryData->geom->mVertexCount; ii++)
+        {
+            pvPositions[ii].y += raisedUp;
+        }
+        pSector->pGeom = geometryData->geom;
+        /// only genesis sector <first one created> needs to be used to create the bounding boxes used for streaming
+        if (pSector->mGenesisSector)
+        {
+            onStreamingGeometryLoaded(geometryData);
+        }
+    }
+}
+
+void loadWorldSector(int si, int sj, bool genesisSector)
+{
+    SyncToken        loadToken = {};
+    Scene*           pSanMiguelScene = NULL;
+    GeometryLoadDesc sceneLoadDesc = {};
+    sceneLoadDesc.pGeometryBuffer = pGeometryBuffer;
+    sceneLoadDesc.pGeometryBufferLayoutDesc = &gGeometryLayout;
+    sceneLoadDesc.pOnGeometryLoaded = onWorldSectorLoaded;
+    int iSectorIndex = firstWorldSectorAvailableIndex();
+    if (iSectorIndex >= 0)
+    {
+        gWorldSectors[iSectorIndex].mCoords = int2(si, sj);
+        gWorldSectors[iSectorIndex].mGenesisSector = genesisSector;
+        sceneLoadDesc.pOnGeometryLoadedUserData = &(gWorldSectors[iSectorIndex]);
+        pSanMiguelScene = initSanMiguel(&sceneLoadDesc, loadToken, true);
+        gWorldSectors[iSectorIndex].pScene = pSanMiguelScene;
+    }
+}
+
+void unloadWorldSector(int si, int sj)
+{
+    int sectorIndex = firstWorldSector(si, sj);
+    if (sectorIndex > -1)
+    {
+        WorldSector* sector = &gWorldSectors[sectorIndex];
+        Scene*       pScene = sector->pScene;
+        if (pScene)
+        {
+            removeResource(pScene->geom);
+            removeResource(pScene->geomData);
+            exitSanMiguel(pScene);
+            sector->pScene = NULL;
+        }
+    }
+}
+
+static void worldStreamingUpdateThreadFunc(void*)
+{
+    int32_t baseIndexI = gWorldLocation.mSectorCoord.getX();
+    int32_t baseIndexJ = gWorldLocation.mSectorCoord.getY();
+
+    int32_t nearestIndexI = gWorldLocation.mSectorCoord.getX() + gWorldLocation.mQuadrants.getX();
+    int32_t nearestIndexJ = gWorldLocation.mSectorCoord.getY() + gWorldLocation.mQuadrants.getY();
+
+    // loop on the live ones, any sector not using these indices should be unloaded
+    for (uint32_t i = 0; i < gWorldSectorsCount; i++)
+    {
+        WorldSector* currSector = gWorldSectors + i;
+        int2         currCoords = currSector->mCoords;
+        if (((currCoords.getX() != baseIndexI) && (currCoords.getX() != nearestIndexI)) ||
+            ((currCoords.getY() != baseIndexJ) && (currCoords.getY() != nearestIndexJ)))
+        {
+            unloadWorldSector(currCoords.getX(), currCoords.getY());
+        }
+    }
+
+    int iFirst = firstWorldSector(baseIndexI, baseIndexJ);
+    if (iFirst == -1)
+    {
+        loadWorldSector(baseIndexI, baseIndexJ, false);
+    }
+    int iSecond = firstWorldSector(nearestIndexI, baseIndexJ);
+    if (iSecond == -1)
+    {
+        loadWorldSector(nearestIndexI, baseIndexJ, false);
+    }
+    int iThird = firstWorldSector(baseIndexI, nearestIndexJ);
+    if (iThird == -1)
+    {
+        loadWorldSector(baseIndexI, nearestIndexJ, false);
+    }
+    int iFourth = firstWorldSector(nearestIndexI, nearestIndexJ);
+    if (iFourth == -1)
+    {
+        loadWorldSector(nearestIndexI, nearestIndexJ, false);
+    }
+    for (uint32_t i = 0; i < gWorldSectorsCount; i++)
+    {
+        updateWorldSectorMeshConstants(&gWorldSectors[i]);
+    }
+    gWorldStreamingUpdateFinished = true;
+}
+
+const char* GetSanMiguelTextureFilename(uint32_t id, StreamingResourceType type)
+{
+    Scene* pSharedScene = NULL;
+    for (uint32_t i = 0; i < gWorldSectorsCount; i++)
+    {
+        if (gWorldSectors[i].pScene)
+        {
+            pSharedScene = gWorldSectors[i].pScene;
+            break;
+        }
+    }
+    ASSERT(pSharedScene);
+
+    switch (type)
+    {
+    case NormalTexture:
+        return pSharedScene->normalMaps[id];
+    case SpecularTexture:
+        return pSharedScene->specularMaps[id];
+    case DiffuseTexture:
+        return pSharedScene->textures[id];
+    }
+    return NULL;
+}
 
 /************************************************************************/
 // App implementation
@@ -961,8 +1252,8 @@ public:
         //       This shouldn't be part of the App, the geometry should be packed by the AssetPipeline and generate a
         //       manifest with this information so that then we can load it and allocate the memory based on that.
         //       This would make the App data driven instead of hardcoding these values.
-        const uint32_t mainSceneIndexCount = 7881594;
-        const uint32_t mainSceneVertexCount = 2924717;
+        const uint32_t mainSceneIndexCount = 7881594 * gWorldSectorsCount;
+        const uint32_t mainSceneVertexCount = 2924717 * gWorldSectorsCount;
 
         const uint32_t stormtrooperIndexCount = 19554;
         const uint32_t stormtrooperVertexCount = 5860;
@@ -1070,19 +1361,30 @@ public:
         }
 
         // Main Scene
-        GeometryLoadDesc sceneLoadDesc = {};
-        sceneLoadDesc.pGeometryBuffer = pGeometryBuffer;
-        sceneLoadDesc.pGeometryBufferLayoutDesc = &gGeometryLayout;
-        pScene = initSanMiguel(&sceneLoadDesc, token, true);
-        if (!pScene)
-            return false;
-        gSceneMeshCount = pScene->geom->mDrawArgCount;
+        gSceneMeshCount = 0;
+        Scene* pSanMiguelScene = NULL;
+        initMutex(&gWorldStreamingUpdateMutex);
 
+        int sectorIndex = 0;
+        for (uint32_t j = 0; j < gWorldSectorsSizeY; j++)
+        {
+            for (uint32_t i = 0; i < gWorldSectorsSizeX; i++)
+            {
+                gWorldSectors[sectorIndex].mCoords = int2(i, j);
+                // only first one needs to be used for the debug bound boxes
+                gWorldSectors[sectorIndex].mGenesisSector = (i == 0 && j == 0);
+                loadWorldSector(i, j, (i == 0 && j == 0));
+                pSanMiguelScene = gWorldSectors[sectorIndex].pScene;
+                gSceneMeshCount += pSanMiguelScene->geom->mDrawArgCount;
+                sectorIndex++;
+            }
+        }
+
+        Scene* pScene = gWorldSectors[0].pScene;
         pSanMiguelGeometry = pScene->geom;
 
         LOGF(LogLevel::eINFO, "Load scene : %f ms", getHiresTimerUSec(&sceneLoadTimer, true) / 1000.0f);
-
-        gMaxMeshCount = pSanMiguelGeometry->mDrawArgCount + gMaxMeshInstances;
+        gMaxMeshCount = gSceneMeshCount + gMaxMeshInstances;
 
         const uint32_t mainSceneMaterialCount = pScene->materialCount;
         gMaterialCount = mainSceneMaterialCount + 1; // +1 to store the stormtrooper material too
@@ -1130,6 +1432,39 @@ public:
         gNormalMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
         gSpecularMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
 
+#ifdef ENABLE_STREAMING
+
+        gAppSettings.mLiveTexturesMaxCount = gMaterialCount * 3;
+
+        StreamingDesc streamingDesc = {};
+
+        streamingDesc.getTextureFilename = GetSanMiguelTextureFilename;
+        streamingDesc.ppTextures = gDiffuseMapsStorage;
+        streamingDesc.ppNormalMaps = gNormalMapsStorage;
+        streamingDesc.ppSpecularMaps = gSpecularMapsStorage;
+        streamingDesc.mLiveCountMax = gAppSettings.mLiveTexturesMaxCount;
+        streamingDesc.pRenderer = pRenderer;
+        // TODO : each platform should be separately investigated what is the optimal heap size
+#ifdef METAL
+        streamingDesc.mTexturesHeapSize = 512 * 1024 * 1024;
+#else
+        streamingDesc.mTexturesHeapSize = 256 * 1024 * 1024;
+#endif
+
+        initStreamingInterface(&streamingDesc);
+
+        // get the default 1x1 textures to immediately start rendering without loading any textures
+        StreamingState streamingState = {};
+        getStreamingState(&streamingState);
+        for (uint32_t i = 0; i < mainSceneMaterialCount; ++i)
+        {
+            gDiffuseMapsStorage[i] = streamingState.pDefaultDiffuseTexture;
+            gNormalMapsStorage[i] = streamingState.pDefaultNormalTexture;
+            gSpecularMapsStorage[i] = streamingState.pDefaultSpecularTexture;
+        }
+
+#else
+
         for (uint32_t i = 0; i < mainSceneMaterialCount; ++i)
         {
             TextureLoadDesc desc = {};
@@ -1149,8 +1484,8 @@ public:
             desc.ppTexture = &gSpecularMapsStorage[i];
             addResource(&desc, NULL);
         }
-
-        // Load stormtrooper materials and place them at the end of the material texture arrays
+#endif // ENABLE_STREAMING
+       // Load stormtrooper materials and place them at the end of the material texture arrays
         {
             const uint32_t materialID = mainSceneMaterialCount; // Place after the main scene materials
 
@@ -1200,7 +1535,7 @@ public:
             if (materialFlags & MATERIAL_FLAG_TRANSPARENT)
                 geomSet = GEOMSET_ALPHA_BLEND;
 
-            visibilityBufferFilteredIndexCount[geomSet] += (pSanMiguelGeometry->pDrawArgs + i)->mIndexCount;
+            visibilityBufferFilteredIndexCount[geomSet] += (pSanMiguelGeometry->pDrawArgs + i)->mIndexCount * gWorldSectorsCount;
         }
 
         removeGeometryShadowData(pScene->geomData);
@@ -1322,6 +1657,8 @@ public:
         initHiresTimer(&setupBuffersTimer);
         addTriangleFilteringBuffers(pScene);
 
+        addPixelCoverageBuffers(pScene->materialCount);
+
         UpdateVBMeshFilterGroupsDesc updateVBMeshFilterGroupsDesc = {};
         updateVBMeshFilterGroupsDesc.mNumMeshInstance = gMaxMeshCount;
         updateVBMeshFilterGroupsDesc.pVBMeshInstances = pVBMeshInstances;
@@ -1369,6 +1706,7 @@ public:
         removeResource(pBufferBlurWeights);
 
         removeResource(pSkyboxTri);
+        removePixelCoverageBuffers();
         removeTriangleFilteringBuffers();
 
         exitProfiler();
@@ -1380,16 +1718,23 @@ public:
         /************************************************************************/
         // Remove loaded scene
         /************************************************************************/
-        removeResource(pScene->geomData);
-        exitSanMiguel(pScene);
+        for (uint32_t i = 0; i < gWorldSectorsCount; i++)
+        {
+            Scene* pScene = gWorldSectors[i].pScene;
+            if (pScene)
+            {
+                // Destroy scene buffers
+                removeResource(pScene->geom);
+                removeResource(pScene->geomData);
+                exitSanMiguel(pScene);
+            }
+        }
+        exitMutex(&gWorldStreamingUpdateMutex);
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             tf_free(gPerFrame[i].pMeshData);
         }
-        // Destroy scene buffers
-        removeResource(pSanMiguelGeometry);
-        pSanMiguelGeometry = nullptr;
 
         removeResource(pTroopGeometry);
         pTroopGeometry = nullptr;
@@ -1420,6 +1765,16 @@ public:
         gClip.Exit();
         gRig.Exit();
 
+#ifdef ENABLE_STREAMING
+
+        exitStreamingInterface();
+
+        // only textures for storm troopers here
+        removeResource(gDiffuseMapsStorage[gMaterialCount - 1]);
+        removeResource(gNormalMapsStorage[gMaterialCount - 1]);
+        removeResource(gSpecularMapsStorage[gMaterialCount - 1]);
+
+#else
         // Remove Textures
         for (uint32_t i = 0; i < gMaterialCount; ++i)
         {
@@ -1427,6 +1782,8 @@ public:
             removeResource(gNormalMapsStorage[i]);
             removeResource(gSpecularMapsStorage[i]);
         }
+
+#endif
 
         tf_free(gDiffuseMapsStorage);
         tf_free(gNormalMapsStorage);
@@ -1597,6 +1954,19 @@ public:
             luaRegisterWidget(msaaWidget);
 
             CheckboxWidget checkbox;
+
+#ifdef ENABLE_STREAMING
+            checkbox.pData = &gAppSettings.mDrawDebugBoxes;
+            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Draw Debug Boxes", &checkbox, WIDGET_TYPE_CHECKBOX));
+
+            Scene*           pScene = gWorldSectors[0].pScene;
+            SliderUintWidget liveTexturesProp;
+            liveTexturesProp.pData = &gAppSettings.mLiveTexturesMaxCount;
+            liveTexturesProp.mMin = 0;
+            liveTexturesProp.mMax = pScene->materialCount * 3;
+            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Max live Textures", &liveTexturesProp, WIDGET_TYPE_SLIDER_UINT));
+
+#endif
             checkbox.pData = &gAppSettings.mEnableVRS;
             UIWidget* vrsWidget = uiAddComponentWidget(pGuiWindow, "Enable Variable Rate Shading", &checkbox, WIDGET_TYPE_CHECKBOX);
             uiSetWidgetOnEditedCallback(vrsWidget, nullptr,
@@ -1998,6 +2368,78 @@ public:
             }
         }
 
+#ifdef ENABLE_STREAMING
+
+        StreamingUpdateDesc streamingUpdate = {};
+        streamingUpdate.mCameraPosition = pCameraController->getViewPosition();
+        streamingUpdate.mMaxLiveMaterials = gAppSettings.mLiveTexturesMaxCount / 3;
+        streamingUpdate.mMode = (gAppSettings.mUsePixelCoverage) ? StreamingPixelCoverage : StreamingBoundingBoxes;
+        uint32_t frameIdx = 1 - (gFrameCount % gDataBufferCount);
+
+        if (gPixelCoverageBuffers[frameIdx]->pCpuMappedAddress)
+        {
+            streamingUpdate.pPixelCoverageData = (uint32_t*)gPixelCoverageBuffers[frameIdx]->pCpuMappedAddress;
+        }
+        updateStreaming(&streamingUpdate);
+
+        if (gFrameCount == 0)
+        {
+            calculateWorldLocation(&streamingUpdate.mCameraPosition, &gWorldLocation);
+        }
+
+        WorldLocation currWorldLocation;
+        calculateWorldLocation(&streamingUpdate.mCameraPosition, &currWorldLocation);
+
+        if (gWorldStreamingUpdateFinished == true)
+        {
+            UpdateVBMeshFilterGroupsDesc updateVBMeshFilterGroupsDesc = {};
+            updateVBMeshFilterGroupsDesc.mNumMeshInstance = gMaxMeshCount;
+            updateVBMeshFilterGroupsDesc.pVBMeshInstances = pVBMeshInstances;
+            for (uint32_t i = 0; i < gDataBufferCount; ++i)
+            {
+                updateVBMeshFilterGroupsDesc.mFrameIndex = i;
+                gVBPreFilterStats[i] = updateVBMeshFilterGroups(pVisibilityBuffer, &updateVBMeshFilterGroupsDesc);
+            }
+            gWorldStreamingUpdateFinished = false;
+        }
+        if (tryAcquireMutex(&gWorldStreamingUpdateMutex))
+        {
+            // any change happening means we need to unload/load
+            if ((currWorldLocation.mSectorCoord.getX() != gWorldLocation.mSectorCoord.getX()) ||
+                (currWorldLocation.mSectorCoord.getY() != gWorldLocation.mSectorCoord.getY()) ||
+                (currWorldLocation.mQuadrants.getX() != gWorldLocation.mQuadrants.getX()) ||
+                (currWorldLocation.mQuadrants.getY() != gWorldLocation.mQuadrants.getY()))
+            {
+                // unload and load
+                gWorldLocation = currWorldLocation;
+                ThreadDesc threadDesc = {};
+                threadDesc.pFunc = worldStreamingUpdateThreadFunc;
+                threadDesc.pData = NULL;
+                strncpy(threadDesc.mThreadName, "World Streaming", sizeof(threadDesc.mThreadName));
+                initThread(&threadDesc, &gWorldStreamingUpdateThread);
+            }
+            releaseMutex(&gWorldStreamingUpdateMutex);
+        }
+
+        StreamingState streamingState = {};
+        getStreamingState(&streamingState);
+
+        if (streamingState.mState == StreamingActive)
+        {
+            DescriptorData persistentSetParams[3] = {};
+            persistentSetParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gDiffuseMaps);
+            persistentSetParams[0].mCount = gMaterialCount;
+            persistentSetParams[0].ppTextures = gDiffuseMapsStorage;
+            persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gNormalMaps);
+            persistentSetParams[1].mCount = gMaterialCount;
+            persistentSetParams[1].ppTextures = gNormalMapsStorage;
+            persistentSetParams[2].mIndex = SRT_RES_IDX(SrtData, Persistent, gSpecularMaps);
+            persistentSetParams[2].mCount = gMaterialCount;
+            persistentSetParams[2].ppTextures = gSpecularMapsStorage;
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 3, persistentSetParams);
+        }
+
+#endif
         updateUniformData(gFrameCount % gDataBufferCount);
 
         if (gGaussianBlurSigma[1] != gGaussianBlurSigma[0])
@@ -2181,10 +2623,10 @@ public:
             endUpdateResource(&update);
 
             // Update MeshData
-            update = { pMeshDataBuffer[frameIdx], sizeof(MeshData) * gSceneMeshCount };
-            update.mSize = sizeof(MeshData) * gMaxMeshInstances;
+            update = { pMeshDataBuffer[frameIdx], 0 };
+            update.mSize = sizeof(MeshData) * gSceneMeshCount + sizeof(MeshData) * gMaxMeshInstances;
             beginUpdateResource(&update);
-            memcpy(update.pMappedData, gPerFrame[frameIdx].pMeshData + gSceneMeshCount, update.mSize);
+            memcpy(update.pMappedData, gPerFrame[frameIdx].pMeshData, update.mSize);
             endUpdateResource(&update);
 
             // Update Joint matrixes
@@ -2572,29 +3014,25 @@ public:
             perFrameParams[5].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
             perFrameParams[6].mIndex = SRT_RES_IDX(SrtData, PerFrame, gIndirectDataBuffer);
             perFrameParams[6].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-            perFrameParams[7].mIndex = SRT_RES_IDX(SrtData, PerFrame, gIndirectDataBuffer);
-            perFrameParams[7].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-            perFrameParams[8].mIndex = SRT_RES_IDX(SrtData, PerFrame, gLightClustersCount);
-            perFrameParams[8].ppBuffers = &pLightClustersCount[i];
-            perFrameParams[9].mIndex = SRT_RES_IDX(SrtData, PerFrame, gLightClusters);
-            perFrameParams[9].ppBuffers = &pLightClusters[i];
-            perFrameParams[10].mIndex = SRT_RES_IDX(SrtData, PerFrame, gFilteredIndexBuffer);
-            perFrameParams[10].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS + VIEW_CAMERA];
-            perFrameParams[11].mIndex = SRT_RES_IDX(SrtData, PerFrame, gIndirectDataBuffer);
-            perFrameParams[11].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-            perFrameParams[12].mIndex = SRT_RES_IDX(SrtData, PerFrame, gSkyboxUniformBuffer);
-            perFrameParams[12].ppBuffers = &pUniformBufferSkyTri[i];
-            perFrameParams[13].mIndex = SRT_RES_IDX(SrtData, PerFrame, gPrevFrameTex);
-            perFrameParams[13].ppTextures = &pResolveVRSRenderTarget[1 - i]->pTexture;
-            perFrameParams[14].mIndex = SRT_RES_IDX(SrtData, PerFrame, gPrevHistoryTex);
-            perFrameParams[14].ppTextures = &pHistoryRenderTarget[1 - i]->pTexture;
-            perFrameParams[15].mIndex = SRT_RES_IDX(SrtData, PerFrame, gHistoryTex);
+            perFrameParams[7].mIndex = SRT_RES_IDX(SrtData, PerFrame, gLightClustersCount);
+            perFrameParams[7].ppBuffers = &pLightClustersCount[i];
+            perFrameParams[8].mIndex = SRT_RES_IDX(SrtData, PerFrame, gLightClusters);
+            perFrameParams[8].ppBuffers = &pLightClusters[i];
+            perFrameParams[9].mIndex = SRT_RES_IDX(SrtData, PerFrame, gFilteredIndexBuffer);
+            perFrameParams[9].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * NUM_CULLING_VIEWPORTS + VIEW_CAMERA];
+            perFrameParams[10].mIndex = SRT_RES_IDX(SrtData, PerFrame, gSkyboxUniformBuffer);
+            perFrameParams[10].ppBuffers = &pUniformBufferSkyTri[i];
+            perFrameParams[11].mIndex = SRT_RES_IDX(SrtData, PerFrame, gPrevFrameTex);
+            perFrameParams[11].ppTextures = &pResolveVRSRenderTarget[1 - i]->pTexture;
+            perFrameParams[12].mIndex = SRT_RES_IDX(SrtData, PerFrame, gPrevHistoryTex);
+            perFrameParams[12].ppTextures = &pHistoryRenderTarget[1 - i]->pTexture;
+            perFrameParams[13].mIndex = SRT_RES_IDX(SrtData, PerFrame, gHistoryTex);
+            perFrameParams[13].ppTextures = &pHistoryRenderTarget[i]->pTexture;
+            perFrameParams[14].mIndex = SRT_RES_IDX(SrtData, PerFrame, gMsaaSource);
+            perFrameParams[14].ppTextures = &pRenderTargetMSAA->pTexture;
+            perFrameParams[15].mIndex = SRT_RES_IDX(SrtData, PerFrame, gHistoryTexVBShade);
             perFrameParams[15].ppTextures = &pHistoryRenderTarget[i]->pTexture;
-            perFrameParams[16].mIndex = SRT_RES_IDX(SrtData, PerFrame, gMsaaSource);
-            perFrameParams[16].ppTextures = &pRenderTargetMSAA->pTexture;
-            perFrameParams[17].mIndex = SRT_RES_IDX(SrtData, PerFrame, gHistoryTexVBShade);
-            perFrameParams[17].ppTextures = &pHistoryRenderTarget[i]->pTexture;
-            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 18, perFrameParams);
+            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 16, perFrameParams);
         }
 
         // resolve VRS set
@@ -2624,7 +3062,7 @@ public:
         // triangle filtering set
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            DescriptorData triangleFilteringParams[3] = {};
+            DescriptorData triangleFilteringParams[4] = {};
             triangleFilteringParams[0].mIndex = SRT_RES_IDX(TriangleFilteringSrtData, PerBatch, gIndirectDrawClearArgsRW);
             triangleFilteringParams[0].ppBuffers = &pVisibilityBuffer->ppIndirectDrawArgBuffer[i];
             triangleFilteringParams[1].mIndex = SRT_RES_IDX(TriangleFilteringSrtData, PerBatch, gFilteredIndexBufferRW);
@@ -2632,7 +3070,16 @@ public:
             triangleFilteringParams[1].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * gNumViews];
             triangleFilteringParams[2].mIndex = SRT_RES_IDX(TriangleFilteringSrtData, PerBatch, gIndirectDataBufferRW);
             triangleFilteringParams[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-            updateDescriptorSet(pRenderer, i, pDescriptorTriangleFilteringPerBatch, 3, triangleFilteringParams);
+            if (gAppSettings.mUsePixelCoverage)
+            {
+                triangleFilteringParams[3].mIndex = SRT_RES_IDX(TriangleFilteringSrtData, PerBatch, gPixelCoverageBufferRW);
+                triangleFilteringParams[3].ppBuffers = &gPixelCoverageBuffers[i];
+                updateDescriptorSet(pRenderer, i, pDescriptorTriangleFilteringPerBatch, 4, triangleFilteringParams);
+            }
+            else
+            {
+                updateDescriptorSet(pRenderer, i, pDescriptorTriangleFilteringPerBatch, 3, triangleFilteringParams);
+            }
         }
 
         // Pre Skin Triangles
@@ -3119,11 +3566,13 @@ public:
         ShaderLoadDesc vbShade[kNumVisBufShaderVariants] = {};
         ShaderLoadDesc resolvePass[MSAA_LEVELS_COUNT] = {};
         ShaderLoadDesc clearBuffer = {};
+        ShaderLoadDesc pixelCoverage[MSAA_LEVELS_COUNT] = {};
         ShaderLoadDesc preSkinVertexes = {};
         ShaderLoadDesc preSkinVertexesAsync = {};
         ShaderLoadDesc triangleCulling = {};
         ShaderLoadDesc clearLights = {};
         ShaderLoadDesc clusterLights = {};
+        ShaderLoadDesc lineShader = {};
 
         shadowPass.mVert.pFileName = "shadow_pass.vert";
 
@@ -3186,12 +3635,16 @@ public:
 
         const char* resolve[] = { "progMSAAResolve_SAMPLE_COUNT_1.frag", "progMSAAResolve_SAMPLE_COUNT_2.frag",
                                   "progMSAAResolve_SAMPLE_COUNT_4.frag" };
-
+        const char* pixelCoverageNames[] = { "pixel_coverage_SAMPLE_COUNT_1.comp", "pixel_coverage_SAMPLE_COUNT_2.comp",
+                                             "pixel_coverage_SAMPLE_COUNT_4.comp" };
         for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
         {
             // Resolve shader
             resolvePass[i].mVert.pFileName = "progMSAAResolve.vert";
             resolvePass[i].mFrag.pFileName = resolve[i];
+
+            // pixel coverage compute shader
+            pixelCoverage[i].mComp.pFileName = pixelCoverageNames[i];
         }
 
         preSkinVertexes.mComp.pFileName = "pre_skin_vertexes.comp";
@@ -3201,10 +3654,14 @@ public:
         triangleCulling.mComp.pFileName = "triangle_filtering.comp";
         // Clear buffers compute shader
         clearBuffer.mComp.pFileName = "clear_buffers.comp";
+
         // Clear light clusters compute shader
         clearLights.mComp.pFileName = "clear_light_clusters.comp";
         // Cluster lights compute shader
         clusterLights.mComp.pFileName = "cluster_lights.comp";
+
+        lineShader.mVert.pFileName = "line.vert";
+        lineShader.mFrag.pFileName = "line.frag";
 
         ShaderLoadDesc oitHeadIndexClearDesc = {};
         oitHeadIndexClearDesc.mVert.pFileName = "display.vert";
@@ -3272,6 +3729,7 @@ public:
         for (uint32_t i = 0; i < kNumVisBufShaderVariants; ++i)
             addShader(pRenderer, &vbShade[i], &pShaderVisibilityBufferShade[i]);
         addShader(pRenderer, &clearBuffer, &pShaderClearBuffers);
+
         addShader(pRenderer, &preSkinVertexes, &pShaderPreSkinVertexes[PRE_SKIN_SYNC]);
         addShader(pRenderer, &preSkinVertexesAsync, &pShaderPreSkinVertexes[PRE_SKIN_ASYNC]);
         addShader(pRenderer, &triangleCulling, &pShaderTriangleFiltering);
@@ -3280,6 +3738,7 @@ public:
         for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
         {
             addShader(pRenderer, &resolvePass[i], &pShaderResolve[i]);
+            addShader(pRenderer, &pixelCoverage[i], &pShaderPixelCoverage[i]);
         }
         addShader(pRenderer, &fillStencilDesc, &pShaderFillStencil);
         addShader(pRenderer, &resolveComputeDesc, &pShaderResolveCompute);
@@ -3292,6 +3751,8 @@ public:
             addShader(pRenderer, &gpuPipelineDesc, &pShaderGpuPipeline);
         }
 #endif
+
+        addShader(pRenderer, &lineShader, &pShaderLine);
         for (uint32_t i = 0; i < MSAA_LEVELS_COUNT - 1; ++i)
         {
             addShader(pRenderer, &msaaEdgesShader[i], &pShaderDrawMSAAEdges[i]);
@@ -3302,6 +3763,7 @@ public:
 
     void removeShaders()
     {
+        removeShader(pRenderer, pShaderLine);
         removeShader(pRenderer, pShaderShadowPass[GEOMSET_OPAQUE]);
         removeShader(pRenderer, pShaderShadowPass[GEOMSET_ALPHA_CUTOUT]);
         removeShader(pRenderer, pShaderShadowPass[GEOMSET_ALPHA_BLEND]);
@@ -3317,12 +3779,14 @@ public:
         removeShader(pRenderer, pShaderPreSkinVertexes[PRE_SKIN_SYNC]);
         removeShader(pRenderer, pShaderPreSkinVertexes[PRE_SKIN_ASYNC]);
         removeShader(pRenderer, pShaderTriangleFiltering);
+
         removeShader(pRenderer, pShaderClearBuffers);
         removeShader(pRenderer, pShaderClusterLights);
         removeShader(pRenderer, pShaderClearLightClusters);
         for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
         {
             removeShader(pRenderer, pShaderResolve[i]);
+            removeShader(pRenderer, pShaderPixelCoverage[i]);
         }
 
         removeShader(pRenderer, pShaderClearHeadIndexOIT);
@@ -3414,6 +3878,9 @@ public:
         ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
         computePipelineSettings.pShaderProgram = pShaderClearBuffers;
         addPipeline(pRenderer, &pipelineDesc, &pPipelineClearBuffers);
+
+        computePipelineSettings.pShaderProgram = pShaderPixelCoverage[gAppSettings.mMsaaIndex];
+        addPipeline(pRenderer, &pipelineDesc, &pPipelinePixelCoverage);
 
         // God Ray Blur Pass
         PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(SrtGodrayBlurComp, Persistent), NULL, NULL,
@@ -3739,6 +4206,39 @@ public:
         addPipeline(pRenderer, &pipelineComputeDesc, &pPipelineResolveCompute);
 
         /************************************************************************/
+        // Setup Debug drawing pipeline
+        /************************************************************************/
+        pipelineDesc = {};
+        PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(SrtData, Persistent), SRT_LAYOUT_DESC(SrtData, PerFrame), NULL, NULL);
+        pipelineDesc.pCache = pPipelineCache;
+        pipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
+
+        VertexLayout vertexLayout = {};
+        vertexLayout.mBindingCount = 1;
+        vertexLayout.mBindings[0].mStride = sizeof(float3);
+        vertexLayout.mAttribCount = 1;
+        vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+        vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+        vertexLayout.mAttribs[0].mBinding = 0;
+        vertexLayout.mAttribs[0].mLocation = 0;
+        vertexLayout.mAttribs[0].mOffset = 0;
+
+        GraphicsPipelineDesc& linesPipeline = pipelineDesc.mGraphicsDesc;
+        linesPipeline = { 0 };
+        linesPipeline.mPrimitiveTopo = PRIMITIVE_TOPO_LINE_LIST;
+        linesPipeline.pRasterizerState = &rasterizerStateCullNoneDesc;
+        linesPipeline.mRenderTargetCount = 1;
+        linesPipeline.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
+        linesPipeline.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
+        linesPipeline.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+        linesPipeline.pDepthState = NULL;
+        linesPipeline.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
+        linesPipeline.pShaderProgram = pShaderLine;
+        linesPipeline.pVertexLayout = &vertexLayout;
+        pipelineDesc.pName = "Debug Lines";
+
+        addPipeline(pRenderer, &pipelineDesc, &pPipelineLine);
+
         // Setup MSAA edge detect pipeline
         /************************************************************************/
         if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
@@ -3802,6 +4302,7 @@ public:
 
     void removePipelines()
     {
+        removePipeline(pRenderer, pPipelineLine);
         removePipeline(pRenderer, pPipelineResolveCompute);
         removePipeline(pRenderer, pPipelineFillStencil);
         removePipeline(pRenderer, pPipelineResolveGodRay);
@@ -3832,6 +4333,7 @@ public:
         removePipeline(pRenderer, pPipelinePreSkinVertexes[PRE_SKIN_ASYNC]);
         removePipeline(pRenderer, pPipelineTriangleFiltering);
         removePipeline(pRenderer, pPipelineClearBuffers);
+        removePipeline(pRenderer, pPipelinePixelCoverage);
 
 #if defined(ENABLE_WORKGRAPH)
         if (pPipelineGpuPipeline)
@@ -3859,51 +4361,47 @@ public:
         /************************************************************************/
         // Mesh constants
         /************************************************************************/
-        // create mesh constants buffer
-        uint32_t meshCount = 0;
-        uint32_t vertexCount = 0;
-        uint32_t materialID = 0;
-        for (size_t pi = 0; pi < TF_ARRAY_COUNT(gGeometry); ++pi)
+        for (uint32_t si = 0; si < gWorldSectorsCount; si++)
         {
-            Geometry* part = gGeometry[pi];
-            for (uint32_t instanceIdx = 0; instanceIdx < (pi == 0 ? 1 : gMaxMeshInstances); ++instanceIdx)
+            updateWorldSectorMeshConstants(&gWorldSectors[si]);
+        }
+
+        // create mesh constants buffer
+        Geometry* staticPart = gGeometry[0];
+        uint32_t  materialID = staticPart->mDrawArgCount;
+        uint32_t  vertexCount = staticPart->mVertexCount * (gWorldSectorsSizeX * gWorldSectorsSizeY);
+        uint32_t  meshCount = staticPart->mDrawArgCount * (gWorldSectorsSizeX * gWorldSectorsSizeY);
+
+        Geometry* skinnedPart = gGeometry[1];
+        for (uint32_t instanceIdx = 0; instanceIdx < gMaxMeshInstances; ++instanceIdx)
+        {
+            for (uint32_t di = 0; di < skinnedPart->mDrawArgCount; ++di)
             {
-                for (uint32_t di = 0; di < part->mDrawArgCount; ++di)
+                uint32_t materialId = materialID;
+                for (uint32_t i = 0; i < gDataBufferCount; ++i)
                 {
-                    uint32_t flag = pi == 0 ? pScene->materialFlags[meshCount] : 0;
-                    uint32_t materialId = pi == 0 ? materialID++ : materialID;
-                    for (uint32_t i = 0; i < gDataBufferCount; ++i)
-                    {
-                        gPerFrame[i].pMeshData[meshCount].indexOffset =
-                            part->mIndexBufferChunk.mOffset / IndexTypeToSize(part->mIndexType) + part->pDrawArgs[di].mStartIndex;
-                        gPerFrame[i].pMeshData[meshCount].vertexOffset =
-                            part->mVertexBufferChunks[0].mOffset / part->mVertexStrides[0] + part->pDrawArgs[di].mVertexOffset;
-                        gPerFrame[i].pMeshData[meshCount].materialID_flags =
-                            ((flag & FLAG_MASK) << FLAG_LOW_BIT) | ((materialId & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
-                        gPerFrame[i].pMeshData[meshCount].modelMtx = mat4::identity();
-                        gPerFrame[i].pMeshData[meshCount].invModelMtx = mat4::identity();
-                        gPerFrame[i].pMeshData[meshCount].prevModelMtx = mat4::identity();
-                        gPerFrame[i].pMeshData[meshCount].preSkinnedVertexOffset = PRE_SKINNED_VERTEX_OFFSET_NONE;
-                        gPerFrame[i].pMeshData[meshCount].indirectVertexOffset = vertexCount;
-                    }
-
-                    uint32_t geomSet = GEOMSET_OPAQUE;
-                    if (flag & MATERIAL_FLAG_ALPHA_TESTED)
-                        geomSet = GEOMSET_ALPHA_CUTOUT;
-                    if (flag & MATERIAL_FLAG_TRANSPARENT)
-                        geomSet = GEOMSET_ALPHA_BLEND;
-
-                    pVBMeshInstances[meshCount].mGeometrySet = geomSet;
-                    pVBMeshInstances[meshCount].mMeshIndex = meshCount;
-                    pVBMeshInstances[meshCount].mTriangleCount = part->pDrawArgs[di].mIndexCount / 3;
-                    pVBMeshInstances[meshCount].mInstanceIndex = instanceIdx;
-
-                    ++meshCount;
+                    gPerFrame[i].pMeshData[meshCount].indexOffset =
+                        skinnedPart->mIndexBufferChunk.mOffset / IndexTypeToSize(skinnedPart->mIndexType) +
+                        skinnedPart->pDrawArgs[di].mStartIndex;
+                    gPerFrame[i].pMeshData[meshCount].vertexOffset =
+                        skinnedPart->mVertexBufferChunks[0].mOffset / skinnedPart->mVertexStrides[0] +
+                        skinnedPart->pDrawArgs[di].mVertexOffset;
+                    gPerFrame[i].pMeshData[meshCount].materialID_flags = ((materialId & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
+                    gPerFrame[i].pMeshData[meshCount].modelMtx = mat4::identity();
+                    gPerFrame[i].pMeshData[meshCount].invModelMtx = mat4::identity();
+                    gPerFrame[i].pMeshData[meshCount].prevModelMtx = mat4::identity();
+                    gPerFrame[i].pMeshData[meshCount].preSkinnedVertexOffset = PRE_SKINNED_VERTEX_OFFSET_NONE;
+                    gPerFrame[i].pMeshData[meshCount].indirectVertexOffset = vertexCount;
                 }
-                // TODO: Reduce to an offset per mesh to align with VB_COMPUTE_THREADS
-                // Requires to have vertex count information within submeshes "part->pDrawArgs[di]"
-                vertexCount += part->mVertexCount;
+                pVBMeshInstances[meshCount].mGeometrySet = GEOMSET_OPAQUE;
+                pVBMeshInstances[meshCount].mMeshIndex = meshCount;
+                pVBMeshInstances[meshCount].mTriangleCount = skinnedPart->pDrawArgs[di].mIndexCount / 3;
+                pVBMeshInstances[meshCount].mInstanceIndex = instanceIdx;
+                ++meshCount;
             }
+            // TODO: Reduce to an offset per mesh to align with VB_COMPUTE_THREADS
+            // Requires to have vertex count information within submeshes "part->pDrawArgs[di]"
+            vertexCount += skinnedPart->mVertexCount;
         }
 
         BufferLoadDesc meshConstantDesc = {};
@@ -4080,6 +4578,34 @@ public:
         /************************************************************************/
         /************************************************************************/
     }
+
+    void addPixelCoverageBuffers(uint32_t indexCount)
+    {
+        BufferLoadDesc pixelCoverageDesc = {};
+        pixelCoverageDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER_RAW;
+        pixelCoverageDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_TO_CPU;
+        pixelCoverageDesc.mDesc.mElementCount = indexCount;
+        pixelCoverageDesc.mDesc.mStructStride = sizeof(uint32_t);
+        pixelCoverageDesc.mDesc.mSize = pixelCoverageDesc.mDesc.mElementCount * pixelCoverageDesc.mDesc.mStructStride;
+        pixelCoverageDesc.mDesc.mStartState = RESOURCE_STATE_COMMON;
+        pixelCoverageDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+        pixelCoverageDesc.mDesc.pName = "PixelCoverage buffer";
+        pixelCoverageDesc.pData = nullptr;
+
+        for (uint32_t i = 0; i < gDataBufferCount; i++)
+        {
+            pixelCoverageDesc.ppBuffer = &gPixelCoverageBuffers[i];
+            addResource(&pixelCoverageDesc, NULL);
+        }
+    }
+
+    void removePixelCoverageBuffers()
+    {
+        for (uint32_t i = 0; i < gDataBufferCount; i++)
+        {
+            removeResource(gPixelCoverageBuffers[i]);
+        }
+    }
     /************************************************************************/
     // Scene update
     /************************************************************************/
@@ -4092,6 +4618,7 @@ public:
         const float    aspectRatioInv = (float)height / width;
         const uint32_t frameIdx = currentFrameIdx;
         PerFrameData*  currentFrame = &gPerFrame[frameIdx];
+        Scene*         pScene = gWorldSectors[0].pScene;
 
         mat4         cameraModel = mat4::scale(vec3(SCENE_SCALE));
         CameraMatrix cameraView = pCameraController->getViewMatrix();
@@ -4122,6 +4649,8 @@ public:
         currentFrame->gPerFrameUniformData.transAlphaPerFlag[3] = gFlagAlphaPurple;
         currentFrame->gPerFrameUniformData.screenWidth = width;
         currentFrame->gPerFrameUniformData.screenHeight = height;
+        currentFrame->gPerFrameUniformData.mFrameCounter = (uint32_t)gFrameCount;
+
         /************************************************************************/
         // Lighting data
         /************************************************************************/
@@ -4131,6 +4660,10 @@ public:
         currentFrame->gPerFrameUniformData.lightDir = v4ToF4(vec4(lightDir));
         currentFrame->gPerFrameUniformData.twoOverRes = twoOverRes;
         currentFrame->gPerFrameUniformData.esmControl = gAppSettings.mEsmControl;
+        if (pScene)
+        {
+            currentFrame->gPerFrameUniformData.materialCount = pScene->materialCount;
+        }
         currentFrame->gPerFrameUniformData.mGodRayScatterFactor = gGodRayConstant.mScatterFactor;
         currentFrame->gPerFrameUniformData.drawVRSDebug = gAppSettings.mDrawDebugTargets ? 1.0f : 0.0f;
         /************************************************************************/
@@ -4470,6 +5003,20 @@ public:
         cmdResourceBarrier(cmd, 2, bufferBarriers, 0, NULL, 0, NULL);
     }
 
+    /// dispatch Pixel Coverage
+    void computePixelCoverage(Cmd* cmd, uint32_t frameIdx)
+    {
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "VB Pixel Coverage");
+        BufferBarrier bufferBarrier = { gPixelCoverageBuffers[frameIdx], RESOURCE_STATE_COPY_SOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+        cmdResourceBarrier(cmd, 1, &bufferBarrier, 0, NULL, 0, NULL);
+        cmdBindPipeline(cmd, pPipelinePixelCoverage);
+        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorTriangleFilteringPerBatch);
+        cmdDispatch(cmd, 1, 1, 1);
+        bufferBarrier = { gPixelCoverageBuffers[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_COPY_SOURCE };
+        cmdResourceBarrier(cmd, 1, &bufferBarrier, 0, NULL, 0, NULL);
+        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+    }
+
     void resolveMSAA(Cmd* cmd, uint32_t frameIdx, uint32_t passIndex, RenderTarget* msaaRT, RenderTarget* destRT)
     {
         // transition world render target to be used as input texture in post process pass
@@ -4568,6 +5115,12 @@ public:
         drawVisibilityBufferShade(cmd);
 
         cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+#ifdef ENABLE_STREAMING
+        if (gAppSettings.mUsePixelCoverage)
+        {
+            computePixelCoverage(cmd, frameIdx);
+        }
+#endif
     }
 
     void drawGodray(Cmd* cmd)
@@ -4749,6 +5302,14 @@ public:
         cmdBindPipeline(cmd, pPipelinePresentPass);
         cmdBindDescriptorSet(cmd, (gAppSettings.mEnableVRS ? (2 - frameIdx) : 0), pDescriptorSetDisplayPerDraw);
         cmdDraw(cmd, 3, 0);
+
+#ifdef ENABLE_STREAMING
+        if (gAppSettings.mDrawDebugBoxes)
+        {
+            cmdBindPipeline(cmd, pPipelineLine);
+            cmdStreamingDebugDraw(cmd);
+        }
+#endif
         cmdBindRenderTargets(cmd, NULL);
 
         cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
@@ -4820,6 +5381,56 @@ public:
         {
             cmdDrawGpuProfile(cmd, float2(8.0f, 100.0f), gGraphicsProfileToken, &gFrameTimeDraw);
         }
+
+#if defined(ENABLE_STREAMING) && !defined(AUTOMATED_TESTING)
+        /// debug text for streaming
+        StreamingState streamingState = {};
+        getStreamingState(&streamingState);
+
+        float2 textPosition = { 768, 50 };
+        gFrameTimeDraw.pText = "Streaming Demo";
+        cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);
+
+        snprintf(gDebugText, 256, "VRAM heap size: %d MB", (uint32_t)streamingState.mHeapSize / (1024 * 1024));
+        gFrameTimeDraw.pText = gDebugText;
+        textPosition += float2(0.0f, 40.0f);
+        cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);
+
+        snprintf(gDebugText, 256, "Used VRAM heap : %d MB", (uint32_t)streamingState.mUsedHeapMemory / (1024 * 1024));
+        gFrameTimeDraw.pText = gDebugText;
+        textPosition += float2(0.0f, 40.0f);
+        cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);
+
+        snprintf(gDebugText, 256, "free chunks count : %u", (uint32_t)streamingState.mFreeChunksCount);
+        gFrameTimeDraw.pText = gDebugText;
+        textPosition += float2(0.0f, 40.0f);
+        cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);
+
+        snprintf(gDebugText, 256, "textures in memory : %u", (uint32_t)streamingState.mLiveTexturesCount);
+        gFrameTimeDraw.pText = gDebugText;
+        textPosition += float2(0.0f, 40.0f);
+        cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);
+        snprintf(gDebugText, 256, streamingState.mState == StreamingIdle ? "Streaming is converged" : "Streaming is active");
+
+        gFrameTimeDraw.pText = gDebugText;
+        textPosition += float2(0.0f, 40.0f);
+        cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);
+
+        snprintf(gDebugText, 256, "current sector index is %d %d %d %d", gWorldLocation.mSectorCoord.getX(),
+                 gWorldLocation.mSectorCoord.getY(), gWorldLocation.mQuadrants.getX(), gWorldLocation.mQuadrants.getY());
+        gFrameTimeDraw.pText = gDebugText;
+        textPosition += float2(0.0f, 40.0f);
+        cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);
+
+        vec3 cameraPosition = pCameraController->getViewPosition();
+
+        snprintf(gDebugText, 256, "camera position is %f %f %f", (double)cameraPosition.getX(), (double)cameraPosition.getY(),
+                 (double)cameraPosition.getZ());
+        gFrameTimeDraw.pText = gDebugText;
+        textPosition += float2(0.0f, 40.0f);
+        cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);
+
+#endif
 
         cmdDrawUserInterface(cmd);
 

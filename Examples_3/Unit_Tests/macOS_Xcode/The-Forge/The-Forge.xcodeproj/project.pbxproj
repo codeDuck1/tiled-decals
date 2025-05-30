@@ -281,6 +281,9 @@
 		F24250E92D10508600E26E50 /* Animation.srt.h in Headers */ = {isa = PBXBuildFile; fileRef = F24250E82D10508600E26E50 /* Animation.srt.h */; };
 		F25971552D0310E40046C26C /* Copy.comp.srt.h in Headers */ = {isa = PBXBuildFile; fileRef = F25971542D0310E40046C26C /* Copy.comp.srt.h */; };
 		F25971572D0328B50046C26C /* FontStash.srt.h in Headers */ = {isa = PBXBuildFile; fileRef = F25971562D0328B50046C26C /* FontStash.srt.h */; };
+		F278DDC82D9FEE32001AC8ED /* Streaming.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F278DDC72D9FEE32001AC8ED /* Streaming.cpp */; };
+		F278DDC92D9FEE32001AC8ED /* Streaming.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F278DDC72D9FEE32001AC8ED /* Streaming.cpp */; };
+		F278DDCB2D9FEE89001AC8ED /* IStreaming.h in Headers */ = {isa = PBXBuildFile; fileRef = F278DDCA2D9FEE89001AC8ED /* IStreaming.h */; };
 		F2A6F6802D60AA5C00145514 /* TexturedResources.h in Headers */ = {isa = PBXBuildFile; fileRef = F2A6F67F2D60AA5C00145514 /* TexturedResources.h */; };
 		F2A6F6842D60ADCE00145514 /* AnimationResources.h in Headers */ = {isa = PBXBuildFile; fileRef = F2A6F6832D60ADCE00145514 /* AnimationResources.h */; };
 		F2A6F6862D60B15D00145514 /* ImGuiResources.h in Headers */ = {isa = PBXBuildFile; fileRef = F2A6F6852D60B15D00145514 /* ImGuiResources.h */; };
@@ -493,7 +496,7 @@
 		DD3ABA8E2B6956C500DA53AE /* ReloadClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = ReloadClient.h; path = Tools/ReloadServer/ReloadClient.h; sourceTree = "<group>"; };
 		DD3ABA922B69576300DA53AE /* Network.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = Network.c; path = Tools/Network/Network.c; sourceTree = "<group>"; };
 		DD3ABA932B69576300DA53AE /* Network.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = Network.h; path = Tools/Network/Network.h; sourceTree = "<group>"; };
-		E6B91E702B71BC730041B100 /* apple_gpu.data */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = apple_gpu.data; path = "../../Examples_3/Unit_Tests/macOS_Xcode/apple_gpu.data"; sourceTree = "<group>"; };
+		E6B91E702B71BC730041B100 /* apple_gpu.data */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; name = apple_gpu.data; path = ../../Examples_3/Unit_Tests/macOS_Xcode/apple_gpu.data; sourceTree = "<group>"; };
 		E967DE38233B0A2C0032E4BA /* DarwinThread.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = DarwinThread.c; sourceTree = "<group>"; };
 		E967DE39233B0A2C0032E4BA /* DarwinLog.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = DarwinLog.c; sourceTree = "<group>"; };
 		E967DE3E233B0A520032E4BA /* CocoaFileSystem.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = CocoaFileSystem.mm; sourceTree = "<group>"; };
@@ -529,6 +532,8 @@
 		F24F1A072CDEAFA500AD4AAD /* AnimationShaders.list */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = AnimationShaders.list; sourceTree = "<group>"; };
 		F25971542D0310E40046C26C /* Copy.comp.srt.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Copy.comp.srt.h; sourceTree = "<group>"; };
 		F25971562D0328B50046C26C /* FontStash.srt.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = FontStash.srt.h; path = Shaders/FSL/FontStash.srt.h; sourceTree = "<group>"; };
+		F278DDC72D9FEE32001AC8ED /* Streaming.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; name = Streaming.cpp; path = ../Resources/Streaming/Streaming.cpp; sourceTree = "<group>"; };
+		F278DDCA2D9FEE89001AC8ED /* IStreaming.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = IStreaming.h; path = ../Resources/Streaming/Interfaces/IStreaming.h; sourceTree = "<group>"; };
 		F2A6F67F2D60AA5C00145514 /* TexturedResources.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = TexturedResources.h; path = FSL/TexturedResources.h; sourceTree = "<group>"; };
 		F2A6F6832D60ADCE00145514 /* AnimationResources.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AnimationResources.h; sourceTree = "<group>"; };
 		F2A6F6852D60B15D00145514 /* ImGuiResources.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = ImGuiResources.h; path = FSL/ImGuiResources.h; sourceTree = "<group>"; };
@@ -1134,6 +1139,7 @@
 		EA463CE01EF81FC5005AC8C7 /* Renderer */ = {
 			isa = PBXGroup;
 			children = (
+				F278DDC72D9FEE32001AC8ED /* Streaming.cpp */,
 				641F524D2AE66809005B8EC1 /* ParticleSystem */,
 				E6B91E702B71BC730041B100 /* apple_gpu.data */,
 				B2D10F85299A49040089617D /* ShaderUtilities.h.fsl */,
@@ -1149,6 +1155,7 @@
 				5C172F4A214148840074EE71 /* MetalRenderer.mm */,
 				5C172F4D214148840074EE71 /* ResourceLoader.cpp */,
 				5C172F44214148830074EE71 /* IResourceLoader.h */,
+				F278DDCA2D9FEE89001AC8ED /* IStreaming.h */,
 			);
 			name = Renderer;
 			path = Graphics;
@@ -1220,6 +1227,7 @@
 				5C6B57512C10A248003F8514 /* InputCommon.h in Headers */,
 				2683447E29783D5E00F4F318 /* zstd_deps.h in Headers */,
 				5C6B57502C10A248003F8514 /* TouchInput.h in Headers */,
+				F278DDCB2D9FEE89001AC8ED /* IStreaming.h in Headers */,
 				5CED8128247C65AE00266BCD /* MetalAvailabilityMacros.h in Headers */,
 				55EF1A6226E0EA9800880C04 /* MetalConfig.h in Headers */,
 				2683449929783D9B00F4F318 /* zstd_decompress_internal.h in Headers */,
@@ -1465,6 +1473,7 @@
 				B23498C12693B83600504010 /* lauxlib.c in Sources */,
 				B2432511287480BC00B1A081 /* GraphicsConfig.cpp in Sources */,
 				2683447D29783D5E00F4F318 /* zstd_common.c in Sources */,
+				F278DDC92D9FEE32001AC8ED /* Streaming.cpp in Sources */,
 				5C172FF121414CC60074EE71 /* MetalRenderer.mm in Sources */,
 				5C172FF321414CC60074EE71 /* ResourceLoader.cpp in Sources */,
 				55E0CF0927FEF32500A60EF1 /* Algorithms.c in Sources */,
@@ -1591,6 +1600,7 @@
 				26E0A3012983B40400FAFF50 /* ThreadSystem.c in Sources */,
 				9901BBB728173F900024D01D /* impl_aarch64_iOS.c in Sources */,
 				E967DE3A233B0A2C0032E4BA /* DarwinThread.c in Sources */,
+				F278DDC82D9FEE32001AC8ED /* Streaming.cpp in Sources */,
 				B23498C22693B83600504010 /* llex.c in Sources */,
 				B23498BE2693B83600504010 /* lcorolib.c in Sources */,
 				DD3ABA942B69576300DA53AE /* Network.c in Sources */,

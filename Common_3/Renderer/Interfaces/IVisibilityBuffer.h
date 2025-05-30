@@ -42,7 +42,9 @@ typedef struct VisibilityBuffer
     Buffer** ppFilterDispatchGroupDataBuffer; // Per batch indirection data, uint32_t per each batch. Stores material id, geometry set and
                                               // the maximum number of triangles in a batch.
     Buffer** ppIndirectDrawArgBuffer;
-    VBConstants* pVBConstants;
+    VBConstants*  pVBConstants;
+    ResourceHeap* pFilteredIndexBufferHeap;
+    Renderer*     pRenderer;
 } VisibilityBuffer;
 
 typedef struct VisibilityBufferDesc

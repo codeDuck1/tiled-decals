@@ -2809,6 +2809,11 @@ void addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, Resourc
     {
         vma_mem_reqs.usage = (VmaMemoryUsage)pDesc->mMemoryUsage;
     }
+    /// for textures or buffers only heaps, we need this as gpu only usage
+    if (pDesc->mMemoryUsage == RESOURCE_MEMORY_USAGE_GPU_ONLY && pDesc->mFlags == RESOURCE_HEAP_FLAG_ALLOW_ALL_BUFFERS_AND_TEXTURES)
+    {
+        vma_mem_reqs.usage = (VmaMemoryUsage)RESOURCE_MEMORY_USAGE_GPU_ONLY;
+    }
     vma_mem_reqs.flags |= VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
 
     VkMemoryRequirements vkMemReq = {};
@@ -2830,7 +2835,7 @@ void addResourceHeap(Renderer* pRenderer, const ResourceHeapDesc* pDesc, Resourc
     ASSERT(alloc_info.size >= pDesc->mSize);
     ASSERT(alloc_info.offset == 0);
 
-    ResourceHeap* pHeap = (ResourceHeap*)tf_calloc(1, sizeof(ResourceHeap));
+    ResourceHeap* pHeap = (ResourceHeap*)tf_calloc_memalign(1, sizeof(ResourceHeap), 64);
     pHeap->pAllocation = alloc;
     pHeap->pHeap = alloc_info.deviceMemory->pHeap;
     pHeap->mSize = pDesc->mSize;

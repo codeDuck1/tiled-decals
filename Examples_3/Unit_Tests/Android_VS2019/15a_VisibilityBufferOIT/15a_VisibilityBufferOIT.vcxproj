@@ -47,6 +47,7 @@
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\MsaaEdgeDetect.frag.fsl" />
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\MsaaStencilDownscale.frag.fsl" />
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\OitClear.frag.fsl" />
+    <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\PixelCoverage.comp.fsl" />
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\PreSkinVertexes.comp.fsl" />
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\ProgMSAAResolve.frag.fsl" />
     <FSLShader Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\ProgMSAAResolve.vert.fsl" />

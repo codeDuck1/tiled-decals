@@ -22,6 +22,9 @@
     <Filter Include="Resources">
       <UniqueIdentifier>{411d1d89-edb8-4fb0-8ef8-5378fc12fead}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Resources\Streaming">
+      <UniqueIdentifier>{e86db323-59fb-4f08-a3f6-32e33275a71c}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Tools\Network">
       <UniqueIdentifier>{90e0b53b-2482-4525-8a11-a33020697a7c}</UniqueIdentifier>
     </Filter>
@@ -36,6 +39,9 @@
     </Filter>
     <Filter Include="Graphics\Interfaces">
       <UniqueIdentifier>{2a384d29-454f-44e0-b221-fd282ad3f1e8}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resources\Streaming\Interfaces">
+      <UniqueIdentifier>{3e5246b8-3ab5-45f7-9f12-017927d808ec}</UniqueIdentifier>
     </Filter>
     <Filter Include="Tools\ForgeShadingLanguage\includes">
       <UniqueIdentifier>{3ba37d9b-7b10-4340-9c65-f96c8f3b5fee}</UniqueIdentifier>
@@ -99,6 +105,9 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp">
       <Filter>Resources\ResourceLoader</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\Streaming\Streaming.cpp">
+      <Filter>Resources\Streaming</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Tools\Network\Network.c">
       <Filter>Tools\Network</Filter>
     </ClCompile>
@@ -134,6 +143,9 @@
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\Interfaces\IRay.h">
       <Filter>Graphics\Interfaces</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Resources\Streaming\Interfaces\IStreaming.h">
+      <Filter>Resources\Streaming\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Tools\ForgeShadingLanguage\includes\d3d.h">
       <Filter>Tools\ForgeShadingLanguage\includes</Filter>

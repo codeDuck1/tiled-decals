@@ -22,6 +22,9 @@
     <Filter Include="Resources">
       <UniqueIdentifier>{281db319-c424-4f05-b31b-90018cfc77fb}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Resources\Streaming">
+      <UniqueIdentifier>{824fff20-a0b4-4769-bd9a-0bec46f8ec6f}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Tools\Network">
       <UniqueIdentifier>{15dcb90b-d96a-46b8-b503-4aa11b3fefa0}</UniqueIdentifier>
     </Filter>
@@ -39,6 +42,9 @@
     </Filter>
     <Filter Include="Resources\ResourceLoader\Interfaces">
       <UniqueIdentifier>{0582b247-33de-4b9c-b0e5-301bfaccc819}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resources\Streaming\Interfaces">
+      <UniqueIdentifier>{1971631d-8a26-4d60-a4fb-b42139b3e41b}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -62,6 +68,9 @@
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoader.cpp">
       <Filter>Resources\ResourceLoader</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Resources\Streaming\Streaming.cpp">
+      <Filter>Resources\Streaming</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Tools\Network\Network.c">
       <Filter>Tools\Network</Filter>
@@ -89,6 +98,9 @@
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\Interfaces\IResourceLoader.h">
       <Filter>Resources\ResourceLoader\Interfaces</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Resources\Streaming\Interfaces\IStreaming.h">
+      <Filter>Resources\Streaming\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Tools\Network\Network.h">
       <Filter>Tools\Network</Filter>

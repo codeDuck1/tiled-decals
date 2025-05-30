@@ -56,6 +56,8 @@ typedef struct Scene
 Scene* initSanMiguel(const GeometryLoadDesc* pTemplate, SyncToken& token, bool transparentFlags);
 void   exitSanMiguel(Scene* scene);
 
+void initSanMiguelMaterials(Scene* pScene, uint32_t materialCount, bool transparentFlags);
+
 void createCubeBuffers(Renderer* pRenderer, Buffer** outVertexBuffer, Buffer** outIndexBuffer);
 
 #endif

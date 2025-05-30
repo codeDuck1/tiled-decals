@@ -27,6 +27,7 @@
 #include "../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../Common_3/Utilities/Interfaces/ILog.h"
 #include "../../../Common_3/Utilities/Interfaces/ITime.h"
+#include "../../../Common_3/Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 #include "../Interfaces/IVisibilityBuffer.h"
 
 #include "../../../Common_3/Utilities/RingBuffer.h"
@@ -469,6 +470,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
     ASSERT(pDesc->mComputeThreads > 0);
 
     VisibilityBuffer* pVisibilityBuffer = (VisibilityBuffer*)tf_malloc(sizeof(VisibilityBuffer));
+    pVisibilityBuffer->pRenderer = pRenderer;
     gVBSettings.mUniformBufferAlignment = pRenderer->pGpu->mUniformBufferAlignment;
     gVBSettings.mNumGeomSets = pDesc->mNumGeometrySets;
     gVBSettings.mNumViews = pDesc->mNumViews;
@@ -535,6 +537,19 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
         addResource(&indirectIbDesc, NULL);
     }
 
+    // create dedicated VRAM heap for filtered index buffers
+    uint32_t heapBlockSize = maxIndices * sizeof(uint32_t);
+    heapBlockSize = (heapBlockSize + 0xffff) & ~0xffff;
+
+    ResourceHeapDesc heapDesc = {};
+    heapDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+    heapDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER | DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER_RAW;
+    heapDesc.mFlags = RESOURCE_HEAP_FLAG_ALLOW_ONLY_BUFFERS;
+    heapDesc.mAlignment = 64 * 1024; // align to 64 k
+    heapDesc.mSize = heapBlockSize * pDesc->mNumBuffers * pDesc->mNumViews;
+    heapDesc.pName = "FilteredIndexBuffer heap";
+    addResourceHeap(pRenderer, &heapDesc, &pVisibilityBuffer->pFilteredIndexBufferHeap);
+
     // Create filteredIndexBuffers
     pVisibilityBuffer->ppFilteredIndexBuffer = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers * pDesc->mNumViews);
     BufferLoadDesc filterIbDesc = {};
@@ -547,12 +562,16 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
     filterIbDesc.mDesc.pName = "FilteredIndexBuffer";
     filterIbDesc.pData = NULL;
 
+    ResourcePlacement* placements = NULL;
     for (uint32_t i = 0; i < pDesc->mNumBuffers * pDesc->mNumViews; ++i)
     {
+        ResourcePlacement placement = { pVisibilityBuffer->pFilteredIndexBufferHeap, i * heapBlockSize };
+        arrpush(placements, placement);
         filterIbDesc.ppBuffer = &pVisibilityBuffer->ppFilteredIndexBuffer[i];
+        filterIbDesc.mDesc.pPlacement = placements + i;
         addResource(&filterIbDesc, NULL);
     }
-
+    arrfree(placements);
     // Create ppIndirectDrawArgBuffer
     pVisibilityBuffer->ppIndirectDrawArgBuffer = (Buffer**)tf_malloc(sizeof(Buffer*) * pDesc->mNumBuffers);
 
@@ -641,6 +660,7 @@ void exitVisibilityBuffer(VisibilityBuffer* pVisibilityBuffer)
     pVisibilityBuffer->ppIndirectDataBuffer = NULL;
     tf_free(pVisibilityBuffer->ppIndirectDrawArgBuffer);
     pVisibilityBuffer->ppIndirectDrawArgBuffer = NULL;
+    removeResourceHeap(pVisibilityBuffer->pRenderer, pVisibilityBuffer->pFilteredIndexBufferHeap);
 
     tf_free(pVisibilityBuffer);
     pVisibilityBuffer = NULL;
