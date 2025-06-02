@@ -106,7 +106,7 @@ DescriptorSet* pDescriptorSetUniforms = { NULL };
 DescriptorSet* pDescriptorSetPlanetGroupData = NULL;
 
 Buffer*       pUniformBuffer[gDataBufferCount] = { NULL };
-GPURingBuffer gPlanetGroupBuffer[gDataBufferCount] = {};
+GPURingBuffer gPlanetGroupBuffer = {};
 
 uint32_t     gFrameIndex = 0;
 ProfileToken gGpuProfileToken = PROFILE_INVALID_TOKEN;
@@ -538,9 +538,11 @@ public:
             ubDesc.mDesc.mSize = sizeof(UniformData);
             ubDesc.ppBuffer = &pUniformBuffer[i];
             addResource(&ubDesc, NULL);
-
-            addUniformGPURingBuffer(pRenderer, sizeof(PlanetGroupData) * MAX_COMMANDS, &gPlanetGroupBuffer[i], true);
         }
+
+        addUniformGPURingBuffer(
+            pRenderer, round_up(sizeof(PlanetGroupData), pRenderer->pGpu->mUniformBufferAlignment) * MAX_COMMANDS * gDataBufferCount,
+            &gPlanetGroupBuffer, true);
 
         // Load fonts
         FontDesc font = {};
@@ -714,10 +716,9 @@ public:
         // Exit profile
         exitProfiler();
 
+        removeGPURingBuffer(&gPlanetGroupBuffer);
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            // removeResource(pPlanetGroupBuffer[i]);
-            removeGPURingBuffer(&gPlanetGroupBuffer[i]);
             removeResource(pUniformBuffer[i]);
             if (pRenderer->pGpu->mPipelineStatsQueries)
             {
@@ -1096,7 +1097,7 @@ public:
                 float           z = r * sinf(theta);
                 PlanetGroupData groupData = { { x, float(j) * 0.001f, z }, complicatedMath(j) };
 
-                GPURingBufferOffset uniformBlock = getGPURingBufferOffset(&gPlanetGroupBuffer[gFrameIndex], sizeof(PlanetGroupData));
+                GPURingBufferOffset uniformBlock = getGPURingBufferOffset(&gPlanetGroupBuffer, sizeof(PlanetGroupData));
                 BufferUpdateDesc    updateDesc = { uniformBlock.pBuffer, uniformBlock.mOffset };
                 beginUpdateResource(&updateDesc);
                 memcpy(updateDesc.pMappedData, &groupData, sizeof(PlanetGroupData));
