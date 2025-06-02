@@ -1,6 +1,8 @@
 
 loader.SetTotalSubmitCount(4)
+loader.TotalSubmitCountOnEdited(nil)
 loader.SetTotalCommands(2000)
+loader.TotalCommandsOnEdited(nil)
 
 local selectedAPIIndex = 0
 if loader.GetSelectAPI ~= nil then
