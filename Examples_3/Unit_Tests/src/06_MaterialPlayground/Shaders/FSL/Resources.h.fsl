@@ -28,72 +28,72 @@
 STRUCT(UniformBlock)
 {
 #if FT_MULTIVIEW
-	DATA(float4x4, projView[VR_MULTIVIEW_COUNT], None);
-	DATA(float4x4, invProjView[VR_MULTIVIEW_COUNT], None);
+ DATA(float4x4, projView[VR_MULTIVIEW_COUNT], None);
+ DATA(float4x4, invProjView[VR_MULTIVIEW_COUNT], None);
 #else
-	DATA(float4x4, projView, None);
-	DATA(float4x4, invProjView, None);
+ DATA(float4x4, projView, None);
+ DATA(float4x4, invProjView, None);
 #endif
-	DATA(float3, camPos, None);
+ DATA(float3, camPos, None);
 };
 
 
 STRUCT(Camera)
 {
 #if FT_MULTIVIEW
-	DATA(float4x4, projView[VR_MULTIVIEW_COUNT], None);
-	DATA(float4x4, invProjView[VR_MULTIVIEW_COUNT], None);
+ DATA(float4x4, projView[VR_MULTIVIEW_COUNT], None);
+ DATA(float4x4, invProjView[VR_MULTIVIEW_COUNT], None);
 #else
-	DATA(float4x4, projView, None);
-	DATA(float4x4, invProjView, None);
+ DATA(float4x4, projView, None);
+ DATA(float4x4, invProjView, None);
 #endif
-	DATA(float3, camPos, None);
+ DATA(float3, camPos, None);
  #ifndef METAL
     float __dumm;
 #endif
 
-	DATA(float, fAmbientLightIntensity, None);
-	DATA(int, bUseEnvironmentLight, None);
-	DATA(float, fEnvironmentLightIntensity, None);
-	DATA(float, fAOIntensity, None);
-	DATA(int, renderMode, None);
-	DATA(float, fNormalMapIntensity, None);
+ DATA(float, fAmbientLightIntensity, None);
+ DATA(int, bUseEnvironmentLight, None);
+ DATA(float, fEnvironmentLightIntensity, None);
+ DATA(float, fAOIntensity, None);
+ DATA(int, renderMode, None);
+ DATA(float, fNormalMapIntensity, None);
 };
 
 STRUCT(CapsuleData)
 {
-	DATA(float4, CenterRadius0, None);
-	DATA(float4, CenterRadius1, None);
+ DATA(float4, CenterRadius0, None);
+ DATA(float4, CenterRadius1, None);
 };
 
 STRUCT(Object)
 {
-	DATA(float4x4, worldMat, None);
-	DATA(float4, albedoAndRoughness, None);
-	DATA(float2, tiling, None);
-	DATA(float, baseMetalness, None);
+ DATA(float4x4, worldMat, None);
+ DATA(float4, albedoAndRoughness, None);
+ DATA(float2, tiling, None);
+ DATA(float, baseMetalness, None);
 
-	// specifies which texture maps are to be used 
-	// instead of the constant buffer values above.
-	DATA(int, textureConfig, None);
+ // specifies which texture maps are to be used 
+ // instead of the constant buffer values above.
+ DATA(int, textureConfig, None);
 };
 
 
 
 STRUCT(HairData)
 {
-	DATA(float4x4, Transform, None);
-	DATA(uint, RootColor, None);
-	DATA(uint, StrandColor, None);
-	DATA(float, ColorBias, None);
-	DATA(float, Kd, None);
-	DATA(float, Ks1, None);
-	DATA(float, Ex1, None);
-	DATA(float, Ks2, None);
-	DATA(float, Ex2, None);
-	DATA(float, FiberRadius, None);
-	DATA(float, FiberSpacing, None);
-	DATA(uint, NumVerticesPerStrand, None);
+ DATA(float4x4, Transform, None);
+ DATA(uint, RootColor, None);
+ DATA(uint, StrandColor, None);
+ DATA(float, ColorBias, None);
+ DATA(float, Kd, None);
+ DATA(float, Ks1, None);
+ DATA(float, Ex1, None);
+ DATA(float, Ks2, None);
+ DATA(float, Ex2, None);
+ DATA(float, FiberRadius, None);
+ DATA(float, FiberSpacing, None);
+ DATA(uint, NumVerticesPerStrand, None);
 };
 
 

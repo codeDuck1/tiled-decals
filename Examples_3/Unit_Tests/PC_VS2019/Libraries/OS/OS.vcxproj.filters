@@ -327,6 +327,9 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\FileSystem.c">
       <Filter>Utilities\FileSystem</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ISPCRuntime.c">
+      <Filter>Utilities</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Log\Log.c">
       <Filter>Utilities\Log</Filter>
     </ClCompile>
@@ -576,6 +579,9 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\ILog.h">
       <Filter>Utilities\Interfaces</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IMath.h">
+      <Filter>Utilities\Interfaces</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IMemory.h">
       <Filter>Utilities\Interfaces</Filter>
     </ClInclude>
@@ -594,13 +600,10 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\AlgorithmsImpl.h">
       <Filter>Utilities\Math</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Random.h">
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\MathDefs.h">
       <Filter>Utilities\Math</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\BStringHashMap.h">
-      <Filter>Utilities\Math</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\MathTypes.h">
       <Filter>Utilities\Math</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\RTree.h">
@@ -674,6 +677,12 @@
     </FSLShader>
     <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\Joint.vert.fsl">
       <Filter>Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Utilities\Math\MathLibrary.fsl">
+      <Filter>Utilities\Math</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Utilities\Math\MathShaders.list">
+      <Filter>Utilities\Math</Filter>
     </FSLShader>
   </ItemGroup>
 </Project>

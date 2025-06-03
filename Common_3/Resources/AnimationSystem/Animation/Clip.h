@@ -31,7 +31,7 @@
 
 #include "../../../Utilities/Interfaces/IFileSystem.h"
 
-#include "../../../Utilities/Math/MathTypes.h"
+#include "../../../Utilities/Interfaces/IMath.h"
 
 #include "Rig.h"
 

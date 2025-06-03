@@ -26,7 +26,7 @@
 
 #include "../ThirdParty/OpenSource/ozz-animation/include/ozz/animation/runtime/blending_job.h"
 
-#include "../../../Utilities/Math/MathTypes.h"
+#include "../../../Utilities/Interfaces/IMath.h"
 
 #include "Clip.h"
 #include "ClipController.h"

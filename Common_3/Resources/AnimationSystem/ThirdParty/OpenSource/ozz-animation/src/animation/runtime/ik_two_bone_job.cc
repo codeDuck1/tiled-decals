@@ -34,7 +34,7 @@ using namespace ozz::math;
 namespace ozz {
 namespace animation {
 IKTwoBoneJob::IKTwoBoneJob()
-    : target(Vector4::zero()),
+    : target(Vector3::zero()),
       mid_axis(Vector3::zAxis()),
       pole_vector(Vector3::yAxis()),
       twist_angle(0.f),
@@ -62,7 +62,7 @@ struct IKConstantSetup {
   IKConstantSetup(const IKTwoBoneJob& _job) {
     // Prepares constants
     one = Vector4::one();
-    mask_sign = vector4int::mask_sign();
+    mask_sign = v4_mask_sign();
     m_one = xorPerElem(one, mask_sign);
 
     // Computes inverse matrices required to change to start and mid spaces.
@@ -71,17 +71,17 @@ struct IKConstantSetup {
     inv_start_joint = inverse(*_job.start_joint);
     const Matrix4 inv_mid_joint = inverse(*_job.mid_joint);
 
-    Point3 start_joint(_job.start_joint->getCol3());
-    Point3 mid_joint(_job.mid_joint->getCol3());
-    Point3 end_joint(_job.end_joint->getCol3());
+    Point3 start_joint(_job.start_joint->v[3].getXYZ());
+    Point3 mid_joint(_job.mid_joint->v[3].getXYZ());
+    Point3 end_joint(_job.end_joint->v[3].getXYZ());
 
     // Transform some positions to mid joint space (_ms)
-    const Vector3 start_ms = (inv_mid_joint * start_joint).getXYZ();
-    const Vector3 end_ms = (inv_mid_joint * end_joint).getXYZ();
+    const Vector3 start_ms = (inv_mid_joint * Vector4(start_joint, 1.0f)).getXYZ();
+    const Vector3 end_ms = (inv_mid_joint * Vector4(end_joint, 1.0f)).getXYZ();
 
     // Transform some positions to start joint space (_ss)
-    const Vector3 mid_ss = (inv_start_joint * mid_joint).getXYZ();
-    const Vector3 end_ss = (inv_start_joint * end_joint).getXYZ();
+    const Vector3 mid_ss = (inv_start_joint * Vector4(mid_joint, 1.0f)).getXYZ();
+    const Vector3 end_ss = (inv_start_joint * Vector4(end_joint, 1.0f)).getXYZ();
 
     // Computes bones vectors and length in mid and start spaces.
     // Start joint position will be treated as 0 because all joints are
@@ -132,7 +132,7 @@ bool SoftenTarget(const IKTwoBoneJob& _job, const IKConstantSetup& _setup,
 #endif
   // Hanlde position in start joint space (_ss)
   const Vector3 start_target_original_ss =
-      (_setup.inv_start_joint * _job.target).getXYZ();
+      (_setup.inv_start_joint * Vector4(_job.target, 1.0f)).getXYZ();
 #if !VECTORMATH_MODE_SCALAR
   const FloatInVec start_target_original_ss_len2 =
       lengthSqr(start_target_original_ss);
@@ -145,16 +145,16 @@ bool SoftenTarget(const IKTwoBoneJob& _job, const IKConstantSetup& _setup,
                           start_target_original_ss_len2));
 
 #if !VECTORMATH_MODE_SCALAR
-  const FloatInVec start_mid_ss_len = lengths.getX();
-  const FloatInVec mid_end_ss_len = lengths.getY();
-  const FloatInVec start_target_original_ss_len = lengths.getZ();
+  const FloatInVec start_mid_ss_len = lengths.x;
+  const FloatInVec mid_end_ss_len = lengths.y;
+  const FloatInVec start_target_original_ss_len = lengths.z;
   const FloatInVec bone_len_diff_abs =
       andNotPerElem(start_mid_ss_len - mid_end_ss_len, _setup.mask_sign);
   const FloatInVec bones_chain_len = start_mid_ss_len + mid_end_ss_len;
 #else
-  const float start_mid_ss_len = lengths.getX();
-  const float mid_end_ss_len = lengths.getY();
-  const float start_target_original_ss_len = lengths.getZ();
+  const float start_mid_ss_len = lengths.x;
+  const float mid_end_ss_len = lengths.y;
+  const float start_target_original_ss_len = lengths.z;
   const float bones_chain_len = start_mid_ss_len + mid_end_ss_len;
   ScalarFI temp;
   temp.f = start_mid_ss_len - mid_end_ss_len;
@@ -166,9 +166,9 @@ bool SoftenTarget(const IKTwoBoneJob& _job, const IKConstantSetup& _setup,
                      clamp(Vector4::zero(),
                            Vector4(_job.soften, 0.0f, 0.0f, 0.0f), _setup.one);
 #if !VECTORMATH_MODE_SCALAR
-  const FloatInVec ds = bones_chain_len - da.getX();
+  const FloatInVec ds = bones_chain_len - da.x;
 #else
-  const float ds = bones_chain_len - da.getX();
+  const float ds = bones_chain_len - da.x;
 #endif
 
   // Sotftens target position if it is further than a ratio (_soften) of the
@@ -180,9 +180,9 @@ bool SoftenTarget(const IKTwoBoneJob& _job, const IKConstantSetup& _setup,
   // z = start_target_original_ss_len > bone_len_diff_abs
   // w = ds                           > 0
   Vector4 left(start_target_original_ss_len);
-  left.setW(ds);
+  left.w = (ds);
   Vector4 right(da);
-  right.setZ(bone_len_diff_abs);
+  right.z = (bone_len_diff_abs);
   const Vector4Int comp = cmpGt(left, right);
   const int32_t comp_mask = MoveMask(comp);
 
@@ -192,11 +192,11 @@ bool SoftenTarget(const IKTwoBoneJob& _job, const IKConstantSetup& _setup,
 
 #if !VECTORMATH_MODE_SCALAR
     const FloatInVec alpha =
-        (start_target_original_ss_len - da.getX()) * rcpEst(ds);
+        (start_target_original_ss_len - da.x) * rcpEst(ds);
     const FloatInVec three(3.f);
 #else
     const float alpha =
-        (start_target_original_ss_len - da.getX()) * (1.0f / ds);
+        (start_target_original_ss_len - da.x) * (1.0f / ds);
     const float three(3.f);
 #endif
 
@@ -204,21 +204,21 @@ bool SoftenTarget(const IKTwoBoneJob& _job, const IKConstantSetup& _setup,
     // The derivative must be 1 for x = 0, and y must never exceeds 1.
     // Negative x aren't used.
     Vector4 op(three);
-    op.setY(alpha + three);
+    op.y = (alpha + three);
     const Vector4 op2 = mulPerElem(op, op);
     const Vector4 op4 = mulPerElem(op2, op2);
 
 #if !VECTORMATH_MODE_SCALAR
-    const FloatInVec ratio = op4.getX() * rcpEst(op4.getY());
+    const FloatInVec ratio = op4.x * rcpEst(op4.y);
 #else
-    const float ratio = op4.getX() * (1.0f / op4.getY());
+    const float ratio = op4.x * (1.0f / op4.y);
 #endif
 
     // Recomputes start_target_ss vector and length.
 #if !VECTORMATH_MODE_SCALAR
-    const FloatInVec start_target_ss_len = da.getX() + ds - ds * ratio;
+    const FloatInVec start_target_ss_len = da.x + ds - ds * ratio;
 #else
-    const float start_target_ss_len = da.getX() + ds - ds * ratio;
+    const float start_target_ss_len = da.x + ds - ds * ratio;
 #endif
     * _start_target_ss_len2 = start_target_ss_len * start_target_ss_len;
     *_start_target_ss = start_target_original_ss *
@@ -266,7 +266,10 @@ Quat ComputeMidJoint(const IKTwoBoneJob& _job,
     // mid_end_ss).
     const Vector4 mid_cos_angles_unclamped =
         mulPerElem((start_mid_end_sum_ss_len2 -
-            Vector4(_start_target_ss_len2).setY(_setup.start_end_ss_len2)),
+                    Vector4(_start_target_ss_len2, _setup.start_end_ss_len2,
+                             _start_target_ss_len2,
+                             _start_target_ss_len2)
+                         ),
             start_mid_end_ss_half_rlen);
     const Vector4 mid_cos_angles =
         clamp(_setup.m_one, mid_cos_angles_unclamped, _setup.one);
@@ -274,12 +277,12 @@ Quat ComputeMidJoint(const IKTwoBoneJob& _job,
     // Computes corrected angle
 #if !VECTORMATH_MODE_SCALAR
     const Vector4 mid_angles = aCos(mid_cos_angles);
-    const FloatInVec mid_corrected_angle = mid_angles.getX();
+    const FloatInVec mid_corrected_angle = mid_angles.x;
 #else
     const Vector4 mid_angles =
-        Vector4(acosf(mid_cos_angles.getX()), acosf(mid_cos_angles.getY()),
-            acosf(mid_cos_angles.getZ()), acosf(mid_cos_angles.getW()));
-    const float mid_corrected_angle = mid_angles.getX();
+        Vector4(acosf(mid_cos_angles.x), acosf(mid_cos_angles.y),
+            acosf(mid_cos_angles.z), acosf(mid_cos_angles.w));
+    const float mid_corrected_angle = mid_angles.x;
 #endif
 
     // Computes initial angle.
@@ -291,20 +294,20 @@ Quat ComputeMidJoint(const IKTwoBoneJob& _job,
 
 #if !VECTORMATH_MODE_SCALAR
     const BoolInVec bent_side_flip = dot(bent_side_ref, _setup.mid_end_ms) < FloatInVec(0.0f);
-    const FloatInVec mid_initial_angle = xorPerElem(mid_angles.getY(), (bent_side_flip & _setup.mask_sign));
+    const FloatInVec mid_initial_angle = xorPerElem(mid_angles.y, (bent_side_flip & _setup.mask_sign.x));
     const FloatInVec mid_angles_diff = mid_corrected_angle - mid_initial_angle;
 #else
     const bool bent_side_flip = dot(bent_side_ref, _setup.mid_end_ms) < 0.0f;
     const float mid_initial_angle =
-        xorPerElem(Vector4(mid_angles.getY()),
+        xorPerElem(Vector4(mid_angles.y),
             And(bent_side_flip
-                ? vector4int::all_true()
-                : vector4int::all_false(),
-                _setup.mask_sign)).getX();
+                ? v4_all_true()
+                : v4_all_false(),
+                _setup.mask_sign)).x;
     const float mid_angles_diff = mid_corrected_angle - mid_initial_angle;
 #endif
     // Builds queternion.
-    return Quat::rotation(mid_angles_diff, _job.mid_axis);
+    return quatRotationRadians(mid_angles_diff, _job.mid_axis);
 }
 
 Quat ComputeStartJoint(const IKTwoBoneJob & _job, const IKConstantSetup & _setup,
@@ -315,17 +318,18 @@ Quat ComputeStartJoint(const IKTwoBoneJob & _job, const IKConstantSetup & _setup
     const float _start_target_ss_len2) {
 #endif
     // Pole vector in start joint space (_ss)
-    const Vector3 pole_ss = (_setup.inv_start_joint * _job.pole_vector).getXYZ();
+    const Vector3 pole_ss = (_setup.inv_start_joint * Vector4(_job.pole_vector, 1.0f)).getXYZ();
 
     // start_mid_ss with quaternion mid_rot_ms applied.
     const Vector3 mid_end_ss_final =
         (_setup.inv_start_joint *
-            (*_job.mid_joint * rotate(_mid_rot_ms, _setup.mid_end_ms))).getXYZ();
+         (*_job.mid_joint * quatRotateVector(_mid_rot_ms, _setup.mid_end_ms)))
+            .getXYZ();
     const Vector3 start_end_ss_final = _setup.start_mid_ss + mid_end_ss_final;
 
     // Quaternion for rotating the effector onto the target
     const Quat end_to_target_rot_ss =
-        Quat::fromVectors(start_end_ss_final, _start_target_ss);
+        quatFromVectors(start_end_ss_final, _start_target_ss);
 
     // Calculates rotate_plane_ss quaternion which aligns joint chain plane to
     // the reference plane (pole vector). This can only be computed if start
@@ -350,9 +354,9 @@ Quat ComputeStartJoint(const IKTwoBoneJob & _job, const IKConstantSetup & _setup
         // (same triangle).
         const Vector3 mid_axis_ss =
             (_setup.inv_start_joint *
-                (*_job.mid_joint * _job.mid_axis)).getXYZ();
+                (*_job.mid_joint * Vector4(_job.mid_axis, 1.0f))).getXYZ();
         const Vector3 joint_plane_normal_ss =
-            rotate(end_to_target_rot_ss, mid_axis_ss);
+            quatRotateVector(end_to_target_rot_ss, mid_axis_ss);
 
         // Computes all reciprocal square roots at once.
 #if !VECTORMATH_MODE_SCALAR
@@ -371,12 +375,12 @@ Quat ComputeStartJoint(const IKTwoBoneJob & _job, const IKConstantSetup & _setup
 
         // Computes angle cosine between the 2 normalized normals.
         const Vector4 rotate_plane_cos_angle(
-            dot(ref_plane_normal_ss * rsqrts.getY(),
-                joint_plane_normal_ss * rsqrts.getZ()));
+            dot(ref_plane_normal_ss * rsqrts.y,
+                joint_plane_normal_ss * rsqrts.z));
 
         // Computes rotation axis, which is either start_target_ss or
         // -start_target_ss depending on rotation direction.
-        const Vector3 rotate_plane_axis_ss = _start_target_ss * rsqrts.getX();
+        const Vector3 rotate_plane_axis_ss = _start_target_ss * rsqrts.x;
 #if !VECTORMATH_MODE_SCALAR
         const FloatInVec start_axis_flip =
             andPerElem(dot(joint_plane_normal_ss, pole_ss), _setup.mask_sign);
@@ -390,14 +394,15 @@ Quat ComputeStartJoint(const IKTwoBoneJob & _job, const IKConstantSetup & _setup
 #endif
 
         // Builds quaternion along rotation axis.
-        const Quat rotate_plane_ss = Quat::fromAxisCosAngle(
+        const Quat rotate_plane_ss = quatFromAxisCosAngle(
             rotate_plane_axis_flipped_ss,
-            clamp(_setup.m_one, rotate_plane_cos_angle, _setup.one).getX());
+            clamp(_setup.m_one, rotate_plane_cos_angle, _setup.one).x);
 
         if (_job.twist_angle != 0.f) {
             // If a twist angle is provided, rotation angle is rotated along
             // rotation plane axis.
-            const Quat twist_ss = Quat::rotation(_job.twist_angle, rotate_plane_axis_ss);
+          const Quat twist_ss =
+              quatRotationRadians(_job.twist_angle, rotate_plane_axis_ss);
             start_rot_ss = twist_ss * rotate_plane_ss * end_to_target_rot_ss;
         }
         else {
@@ -419,14 +424,14 @@ void WeightOutput(const IKTwoBoneJob& _job, const IKConstantSetup& _setup,
     // Fix up quaternions so w is always positive, which is required for NLerp
     // (with identity quaternion) to lerp the shortest path.
     const Vector4 start_rot_fu =
-        xorPerElem(Vector4(_start_rot), And(_setup.mask_sign, _start_rot.getW() < zero
-            ? vector4int::all_true()
-            : vector4int::all_false()));
+        xorPerElem(Vector4(_start_rot), And(_setup.mask_sign, _start_rot.w < zero
+            ? v4_all_true()
+            : v4_all_false()));
     const Vector4 mid_rot_fu = xorPerElem(
         Vector4(_mid_rot),
-        And(_setup.mask_sign, _mid_rot.getW() < zero
-            ? vector4int::all_true()
-            : vector4int::all_false()));
+        And(_setup.mask_sign, _mid_rot.w < zero
+            ? v4_all_true()
+            : v4_all_false()));
 
     if (_job.weight < 1.f) {
         // NLerp start and mid joint rotations.
@@ -439,16 +444,16 @@ void WeightOutput(const IKTwoBoneJob& _job, const IKConstantSetup& _setup,
 #endif
 
         // Lerp
-        const Vector4 start_lerp = lerp(simd_weight, identity, start_rot_fu);
-        const Vector4 mid_lerp = lerp(simd_weight, identity, mid_rot_fu);
+        const Vector4 start_lerp = lerp(identity, start_rot_fu, simd_weight );
+        const Vector4 mid_lerp = lerp(identity, mid_rot_fu, simd_weight);
 
         Vector4 lengths(lengthSqr(start_lerp));
-        lengths.setY(lengthSqr(mid_lerp));
+        lengths.y = (lengthSqr(mid_lerp));
 
         // Normalize
         const Vector4 rsqrts = rSqrtEstNR(lengths);
-        *_job.start_joint_correction = Quat(start_lerp * rsqrts.getX());
-        *_job.mid_joint_correction = Quat(mid_lerp * rsqrts.getY());
+        *_job.start_joint_correction = Quat(start_lerp * rsqrts.x);
+        *_job.mid_joint_correction = Quat(mid_lerp * rsqrts.y);
     }
     else {
         // Quatenions don't need interpolation

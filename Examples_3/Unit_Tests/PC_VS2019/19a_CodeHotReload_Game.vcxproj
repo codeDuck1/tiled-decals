@@ -74,6 +74,7 @@
       <EntryPointSymbol>
       </EntryPointSymbol>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
+      <AdditionalDependencies>"$(IntDir)ISPC\*.o";"$(OSIntDir)ISPC\*.o";OS.lib;winmm.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Manifest>
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>
@@ -116,6 +117,7 @@
       </EntryPointSymbol>
       <AdditionalOptions>/ENTRY:mainCRTStartup %(AdditionalOptions)</AdditionalOptions>
       <AdditionalOptions>/ignore:4099</AdditionalOptions>
+      <AdditionalDependencies>"$(IntDir)ISPC\*.o";"$(OSIntDir)ISPC\*.o";OS.lib;winmm.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <Manifest>
       <AdditionalManifestFiles>$(SolutionDir)dpi-aware.manifest %(AdditionalManifestFiles)</AdditionalManifestFiles>

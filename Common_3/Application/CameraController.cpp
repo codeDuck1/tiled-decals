@@ -173,19 +173,19 @@ void FpsCameraController::update(float deltaTime)
     mat4 vrRotation = mat4::identity();
 
 #if defined(QUEST_VR)
-    vrRotation.setUpper3x3(inverse(mat4::identity().getUpper3x3()));
-    viewRotation.setX(0.0f); // No rotation around the x axis when using vr
+    f4x4SetUpperf3x3(vrRotation, inverse(f3x3Identity()));
+    viewRotation.x = (0.0f); // No rotation around the x axis when using vr
 #endif
-    mat4 rot = mat4::rotationYX(viewRotation.getY(), viewRotation.getX()) * vrRotation;
+    mat4 rot = mat4::rotationYX(viewRotation.y, viewRotation.x) * vrRotation;
 
-    moveVec = (rot * ((currentVelocity + newVelocity) * .5f) * deltaTime).getXYZ();
+    moveVec = (rot * vec4(currentVelocity + newVelocity * .5f, 0.0f) * deltaTime).getXYZ();
     viewPosition += moveVec * movementSpeed;
     currentVelocity = newVelocity;
 
     if (zoom)
     {
-        mat4        m{ mat4::rotationYX(viewRotation.getY(), viewRotation.getX()) };
-        const vec3& v{ m.getCol2().getXYZ() };
+        mat4        m{ mat4::rotationYX(viewRotation.y, viewRotation.x) };
+        const vec3& v{ m.v[2].getXYZ() };
         viewPosition -= v * (zoom * k_scrollSpeed);
     }
 
@@ -199,7 +199,7 @@ void FpsCameraController::update(float deltaTime)
 CameraMatrix FpsCameraController::getViewMatrix() const
 {
     CameraMatrix result;
-    mat4         r = mat4::rotationXY(-viewRotation.getX(), -viewRotation.getY());
+    mat4         r = mat4::rotationXY(-viewRotation.x, -viewRotation.y);
 
 #if !defined(QUEST_VR)
     result.mCamera = r;
@@ -231,18 +231,18 @@ void FpsCameraController::lookAt(const vec3& lookAt)
 {
     vec3 lookDir = normalize(lookAt - viewPosition);
 
-    float y = lookDir.getY();
-    viewRotation.setX(-asinf(y));
+    float y = lookDir.y;
+    viewRotation.x = (-asinf(y));
 
-    float x = lookDir.getX();
-    float z = lookDir.getZ();
+    float x = lookDir.x;
+    float z = lookDir.z;
     float n = sqrtf((x * x) + (z * z));
     if (n > 0.01f)
     {
         // don't change the Y rotation if we're too close to vertical
         x /= n;
         z /= n;
-        viewRotation.setY(atan2f(x, z));
+        viewRotation.y = (atan2f(x, z));
     }
 }
 
@@ -261,7 +261,7 @@ public:
     CameraMatrix getViewMatrix() const override
     {
         CameraMatrix result;
-        result.mCamera = mat4::rotationXY(-viewRotation.getX(), -viewRotation.getY());
+        result.mCamera = mat4::rotationXY(-viewRotation.x, -viewRotation.y);
         vec4 t = result.mCamera * vec4(-viewPosition, 1.0f);
         result.mCamera.setTranslation(t.getXYZ());
         return result;
@@ -275,18 +275,18 @@ public:
     {
         vec3 lookDir = normalize(lookAt - viewPosition);
 
-        float y = lookDir.getY();
-        viewRotation.setX(-asinf(y));
+        float y = lookDir.y;
+        viewRotation.x = (-asinf(y));
 
-        float x = lookDir.getX();
-        float z = lookDir.getZ();
+        float x = lookDir.x;
+        float z = lookDir.z;
         float n = sqrtf((x * x) + (z * z));
         if (n > 0.01f)
         {
             // don't change the Y rotation if we're too close to vertical
             x /= n;
             z /= n;
-            viewRotation.setY(atan2f(x, z));
+            viewRotation.y = (atan2f(x, z));
         }
     }
 
@@ -342,11 +342,11 @@ CameraMatrix::CameraMatrix(const CameraMatrix& mat)
 
 void CameraMatrix::applyProjectionSampleOffset(float xOffset, float yOffset)
 {
-    mLeftEye[2][0] += xOffset;
-    mLeftEye[2][1] += yOffset;
+    mLeftEye.v[2][0] += xOffset;
+    mLeftEye.v[2][1] += yOffset;
 #if defined(QUEST_VR)
-    mRightEye[2][0] += xOffset;
-    mRightEye[2][1] += yOffset;
+    mRightEye.v[2][0] += xOffset;
+    mRightEye.v[2][1] += yOffset;
 #endif
 }
 

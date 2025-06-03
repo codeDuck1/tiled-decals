@@ -28,7 +28,7 @@
 
 #include "../../Graphics/Interfaces/IGraphics.h"
 
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 
 typedef struct FilterContainer
 {

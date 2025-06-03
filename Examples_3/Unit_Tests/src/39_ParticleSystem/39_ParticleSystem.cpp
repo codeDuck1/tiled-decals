@@ -49,7 +49,7 @@
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
 
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
 
@@ -1435,13 +1435,12 @@ public:
             uint32_t currentCameraFrame = (uint32_t)(gCameraWalkingTime / 0.00833f);
             float    remind = gCameraWalkingTime - (float)currentCameraFrame * 0.00833f;
 
-            float3 newPos = v3ToF3(
-                lerp(f3Tov3(gCameraPathData[2 * currentCameraFrame]), f3Tov3(gCameraPathData[2 * (currentCameraFrame + 1)]), remind));
-            pCameraController->moveTo(f3Tov3(newPos) * SCENE_SCALE);
+            float3 newPos = (lerp((gCameraPathData[2 * currentCameraFrame]), (gCameraPathData[2 * (currentCameraFrame + 1)]), remind));
+            pCameraController->moveTo((newPos)*SCENE_SCALE);
 
-            float3 newLookat = v3ToF3(lerp(f3Tov3(gCameraPathData[2 * currentCameraFrame + 1]),
-                                           f3Tov3(gCameraPathData[2 * (currentCameraFrame + 1) + 1]), remind));
-            pCameraController->lookAt(f3Tov3(newLookat) * SCENE_SCALE);
+            float3 newLookat =
+                (lerp((gCameraPathData[2 * currentCameraFrame + 1]), (gCameraPathData[2 * (currentCameraFrame + 1) + 1]), remind));
+            pCameraController->lookAt((newLookat)*SCENE_SCALE);
         }
 
         pCameraController->update(deltaTime);
@@ -2924,10 +2923,10 @@ public:
         // Lighting data
         /************************************************************************/
         RenderTarget* finalTarget = pSwapChain->ppRenderTargets[frameIdx];
-        currentFrame->gPerFrameUniformData.camPos = v4ToF4(vec4(pCameraController->getViewPosition()));
+        currentFrame->gPerFrameUniformData.camPos = (vec4(pCameraController->getViewPosition()));
         currentFrame->gPerFrameUniformData.viewMat = transpose(vbCameraView);
         currentFrame->gPerFrameUniformData.invProj = inverse(cameraProj.mCamera);
-        currentFrame->gPerFrameUniformData.lightDir = v4ToF4(vec4(lightDir));
+        currentFrame->gPerFrameUniformData.lightDir = (vec4(lightDir));
         currentFrame->gPerFrameUniformData.timeOfDay = timeOfTheDay;
 
 #if defined(ENABLE_REMOTE_STREAMING)
@@ -3058,14 +3057,14 @@ public:
         pParticleSystemConstantData[currentFrameIdx].ViewTransform = cameraView;
         pParticleSystemConstantData[currentFrameIdx].ProjTransform = cameraProj.mCamera;
         pParticleSystemConstantData[currentFrameIdx].ViewProjTransform = cameraProj.mCamera * cameraView;
-        pParticleSystemConstantData[currentFrameIdx].CameraPosition = float4(v3ToF3(pCameraController->getViewPosition()), 1.0f);
+        pParticleSystemConstantData[currentFrameIdx].CameraPosition = float4((pCameraController->getViewPosition()), 1.0f);
         pParticleSystemConstantData[currentFrameIdx].ScreenSize = uint2(gAppResolution.x, gAppResolution.y);
         pParticleSystemConstantData[currentFrameIdx].TimeOfDay = timeOfTheDay;
 
         for (uint32_t i = 0; i < 4; i++)
         {
-            float firefliesX = 3.0f + cos(gFirefliesWhirlAngles[i]) * gFirefliesFlockRadius;
-            float firefliesZ = 6.0f + sin(gFirefliesWhirlAngles[i]) * gFirefliesFlockRadius;
+            float firefliesX = 3.0f + cosf(gFirefliesWhirlAngles[i]) * gFirefliesFlockRadius;
+            float firefliesZ = 6.0f + sinf(gFirefliesWhirlAngles[i]) * gFirefliesFlockRadius;
 
             static int elevationDirection = 1;
             float      firefliesY = lerp(gFirefliesMinHeight, gFirefliesMaxHeight, ((float)sin(gFirefliesElevationTs[i]) + 1.0f) / 2.0f);
@@ -3334,22 +3333,22 @@ public:
 
     // Skybox preparation funcs
     /************************************************************************/
-    vec3 exp3(vec3 val) { return vec3(exp(val.getX()), exp(val.getY()), exp(val.getZ())); }
-    vec3 mulVec3(vec3 a, vec3 b) { return vec3(a.getX() * b.getX(), a.getY() * b.getY(), a.getZ() * b.getZ()); }
+    vec3 exp3(vec3 val) { return vec3(expf(val.x), expf(val.y), expf(val.z)); }
+    vec3 mulVec3(vec3 a, vec3 b) { return vec3(a.x * b.x, a.y * b.y, a.z * b.z); }
 
     void precomputeSkybox(PerFrameData* currentFrame, vec4 lightDir)
     {
-        float       skyTint = lerp(2.5f, 5.0f, pow((lightDir.getY() + 1.0f) / 2.0f, 8.0f));
+        float       skyTint = lerp(2.5f, 5.0f, powf((lightDir.y + 1.0f) / 2.0f, 8.0f));
         const float horizonBlend = 1.0;
         const float sunIntensity = 4.5;
         float       t = skyTint;
         float       sunDot = dot(-lightDir.getXYZ(), vec3(0, 1, 0));
-        float       thetaS = acos(saturate(sunDot));
+        float       thetaS = acosf(saturate(sunDot));
         // vec3 skyTintColor = RGBToXYZ(f3Tov3(gAppSettings.mLightColor.getXYZ()));
-        // float totalXYZ = skyTintColor.getX() + skyTintColor.getY() + skyTintColor.getZ();
-        // vec2 skyTintXY = totalXYZ > 0.0f ? vec2(skyTintColor.getX() / totalXYZ, skyTintColor.getY() / totalXYZ) : vec2(0.3127f, 0.3290f);
+        // float totalXYZ = skyTintColor.x + skyTintColor.y + skyTintColor.z;
+        // vec2 skyTintXY = totalXYZ > 0.0f ? vec2(skyTintColor.x / totalXYZ, skyTintColor.y / totalXYZ) : vec2(0.3127f, 0.3290f);
         float       chi = (4.0f / 9.0f - t / 120.0f) * (PI - 2.0f * thetaS);
-        float       Yz = ((4.0453f * t - 4.9710f) * tan(chi) - 0.2155f * t + 2.4192f); //* gAppSettings.mLightColor.w;
+        float       Yz = ((4.0453f * t - 4.9710f) * tanf(chi) - 0.2155f * t + 2.4192f); //* gAppSettings.mLightColor.w;
 
         float theta2 = thetaS * thetaS;
         float theta3 = theta2 * thetaS;
@@ -3372,22 +3371,22 @@ public:
         vec3 D = vec3(0.1206f * t - 2.5771f, -0.0641f * t - 0.8989f, -0.0441f * t - 1.6537f) * sunIntensity;
         vec3 E = vec3(-0.0670f * t + 0.3703f, -0.0033f * t + 0.0452f, -0.0109f * t + 0.0529f);
 
-        vec3 zeroThetaS = mulVec3((vec3(1.f) + mulVec3(A, exp3(B / cos(0.f)))),
-                                  (vec3(1.f) + mulVec3(C, exp3(D * thetaS)) + E * cos(thetaS) * cos(thetaS)));
-        Yz3 = vec3(Yz3.getX() / zeroThetaS.getX(), Yz3.getY() / zeroThetaS.getY(), Yz3.getZ() / zeroThetaS.getZ());
+        vec3 zeroThetaS = mulVec3((vec3(1.f) + mulVec3(A, exp3(B / cosf(0.f)))),
+                                  (vec3(1.f) + mulVec3(C, exp3(D * thetaS)) + E * cosf(thetaS) * cosf(thetaS)));
+        Yz3 = vec3(Yz3.x / zeroThetaS.x, Yz3.y / zeroThetaS.y, Yz3.z / zeroThetaS.z);
 
         // Shift towards red on sunset
-        float sunsetFactor = saturate(1.f - pow(abs(thetaS - PI / 2.f), 2.0f));
-        Yz3.setY(Yz3.getY() + 0.03f * sunsetFactor);
+        float sunsetFactor = saturate(1.f - powf(abs(thetaS - PI / 2.f), 2.0f));
+        Yz3.y = (Yz3.y + 0.03f * sunsetFactor);
         // Make night sky darker
         if (sunDot < 0.f)
-            Yz3.setX(Yz3.getX() * saturate(1.1f + sunDot));
+            Yz3.x = (Yz3.x * saturate(1.1f + sunDot));
 
-        currentFrame->gPerFrameUniformData.perezA = v4ToF4(vec4(A, Yz3.getX()));
-        currentFrame->gPerFrameUniformData.perezB = v4ToF4(vec4(B, Yz3.getY()));
-        currentFrame->gPerFrameUniformData.perezC = v4ToF4(vec4(C, Yz3.getZ()));
-        currentFrame->gPerFrameUniformData.perezD = v4ToF4(vec4(D, 1.f));
-        currentFrame->gPerFrameUniformData.perezE = v4ToF4(vec4(E, 1.f));
+        currentFrame->gPerFrameUniformData.perezA = (vec4(A, Yz3.x));
+        currentFrame->gPerFrameUniformData.perezB = (vec4(B, Yz3.y));
+        currentFrame->gPerFrameUniformData.perezC = (vec4(C, Yz3.z));
+        currentFrame->gPerFrameUniformData.perezD = (vec4(D, 1.f));
+        currentFrame->gPerFrameUniformData.perezE = (vec4(E, 1.f));
     }
 };
 DEFINE_APPLICATION_MAIN(Particle_System)

@@ -44,7 +44,7 @@
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 
 // Math
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
@@ -875,7 +875,7 @@ public:
         if (fenceStatus == FENCE_STATUS_INCOMPLETE)
             waitForFences(pRenderer, 1, &elem.pFence);
 
-        gConstantData.wndSize = { pRenderTarget->mWidth, pRenderTarget->mHeight };
+        gConstantData.wndSize = { (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight };
 
         BufferUpdateDesc inputData = { pInputDataUniformBuffer[gFrameIndex] };
         beginUpdateResource(&inputData);

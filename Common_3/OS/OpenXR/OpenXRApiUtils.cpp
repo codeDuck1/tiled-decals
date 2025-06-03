@@ -22,7 +22,7 @@
  * under the License.
  */
 
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 
 #include "openxr/openxr.h"
 
@@ -42,12 +42,12 @@ void GetOpenXRViewMatrix(uint32_t eyeIndex, mat4* outMatrix)
     *outMatrix = mat4::identity();
 #else
     XrView view = GetXRView(eyeIndex);
-    vec3   pos = f3Tov3(*(float3*)&view.pose.position);
+    vec3   pos = (*(float3*)&view.pose.position);
     Quat   orientation = *(Quat*)&view.pose.orientation;
 
     // Invert the roll to use left handed system
-    orientation.setZ(-orientation.getZ());
-    *outMatrix = mat4::translation(pos) * mat4::rotation(orientation);
+    orientation.z = (-orientation.z);
+    *outMatrix = mat4::translation(pos) * mat4::rotationQuat(orientation);
 #endif
 }
 

@@ -29,7 +29,6 @@
 #define MIN(a, b)        (((a) < (b)) ? (a) : (b))
 #define MAX(a, b)        (((a) > (b)) ? (a) : (b))
 #define CLAMP(v, mn, mx) MIN(MAX(v, mn), mx)
-uint32_t round_up(uint32_t a, uint32_t b) { return (a + b - 1) & ~(b - 1); }
 uint64_t round_up_64(uint64_t a, uint64_t b) { return (a + b - 1) & ~(b - 1); }
 
 static inline uint32_t count_bits(uint32_t v)
@@ -69,7 +68,7 @@ static inline size_t tf_mem_hash_uint8_t(const uint8_t* mem, size_t size, size_t
 
 #include "../Interfaces/IGraphics.h"
 
-//#include "../../Utilities/Math/MathTypes.h"
+//#include "../../Utilities/Interfaces/IMath.h"
 
 #if defined(__clang__)
 // This warning is not consistent across platforms

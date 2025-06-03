@@ -46,7 +46,7 @@
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
 // Math
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 
@@ -959,10 +959,10 @@ public:
 
             gPlanetInfoData[i].mSharedMat = parentMat * rotOrbitY * trans;
             gUniformData.toWorld[i] = parentMat * rotOrbitY * rotOrbitZ * trans * rotSelf * scale;
-            gUniformData.color[i] = v4ToF4(gPlanetInfoData[i].mColor);
+            gUniformData.color[i] = (gPlanetInfoData[i].mColor);
 
-            float step;
-            float phase = modf(currentTime * gPlanetInfoData[i].mMorphingSpeed / 2000.f, &step);
+            double step;
+            float  phase = (float)modf(currentTime * gPlanetInfoData[i].mMorphingSpeed / 2000.f, &step);
             if (phase > 0.5f)
                 phase = 2 - phase * 2;
             else

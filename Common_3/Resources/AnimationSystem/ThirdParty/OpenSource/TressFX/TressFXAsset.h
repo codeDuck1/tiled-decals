@@ -28,81 +28,82 @@
 #ifndef AMD_TRESSFX_ASSET_H
 #define AMD_TRESSFX_ASSET_H
 
-#include "../../../../../Utilities/Math/MathTypes.h"
+#include "../../../../../Utilities/Interfaces/IMath.h"
 #include "../../../../../Utilities/Interfaces/IFileSystem.h"
 
 #include "TressFXFileFormat.h"
 
-namespace AMD {
+namespace AMD
+{
 #define TRESSFX_MAX_INFLUENTIAL_BONE_COUNT 4
 
 struct TressFXBoneSkinningData
 {
-	float boneIndex[TRESSFX_MAX_INFLUENTIAL_BONE_COUNT];
-	float weight[TRESSFX_MAX_INFLUENTIAL_BONE_COUNT];
+    float boneIndex[TRESSFX_MAX_INFLUENTIAL_BONE_COUNT];
+    float weight[TRESSFX_MAX_INFLUENTIAL_BONE_COUNT];
 };
 
 class TressFXAsset
 {
-	public:
-	TressFXAsset();
-	~TressFXAsset();
+public:
+    TressFXAsset();
+    ~TressFXAsset();
 
-	// Hair data from *.tfx
-	float4* m_positions;
-	float2* m_strandUV;
-	float4* m_refVectors;
-	float4* m_globalRotations;
-	float4* m_localRotations;
-	float4* m_tangents;
-	float4* m_followRootOffsets;
-	int32_t*    m_strandTypes;
-	float*  m_thicknessCoeffs;
-	float*  m_restLengths;
-	int32_t*    m_triangleIndices;
+    // Hair data from *.tfx
+    float4*  m_positions;
+    float2*  m_strandUV;
+    float4*  m_refVectors;
+    float4*  m_globalRotations;
+    float4*  m_localRotations;
+    float4*  m_tangents;
+    float4*  m_followRootOffsets;
+    int32_t* m_strandTypes;
+    float*   m_thicknessCoeffs;
+    float*   m_restLengths;
+    int32_t* m_triangleIndices;
 
-	// Bone skinning data from *.tfxbone
-	TressFXBoneSkinningData* m_boneSkinningData;
+    // Bone skinning data from *.tfxbone
+    TressFXBoneSkinningData* m_boneSkinningData;
 
-	// counts on hair data
-	int32_t m_numTotalStrands;
-	int32_t m_numTotalVertices;
-	int32_t m_numVerticesPerStrand;
-	int32_t m_numGuideStrands;
-	int32_t m_numGuideVertices;
-	int32_t m_numFollowStrandsPerGuide;
+    // counts on hair data
+    int32_t m_numTotalStrands;
+    int32_t m_numTotalVertices;
+    int32_t m_numVerticesPerStrand;
+    int32_t m_numGuideStrands;
+    int32_t m_numGuideVertices;
+    int32_t m_numFollowStrandsPerGuide;
 
-	// Loads *.tfx hair data
-	bool LoadHairData(FileStream* fh);
+    // Loads *.tfx hair data
+    bool LoadHairData(FileStream* fh);
 
-	//Generates follow hairs procedually.  If numFollowHairsPerGuideHair is zero, then this function won't do anything.
-	bool GenerateFollowHairs(int32_t numFollowHairsPerGuideHair = 0, float tipSeparationFactor = 0, float maxRadiusAroundGuideHair = 0);
+    // Generates follow hairs procedually.  If numFollowHairsPerGuideHair is zero, then this function won't do anything.
+    bool GenerateFollowHairs(int32_t numFollowHairsPerGuideHair = 0, float tipSeparationFactor = 0, float maxRadiusAroundGuideHair = 0);
 
-	// Computes various parameters for simulation and rendering. After calling this function, data is ready to be passed to hair object.
-	bool ProcessAsset();
+    // Computes various parameters for simulation and rendering. After calling this function, data is ready to be passed to hair object.
+    bool ProcessAsset();
 
-	inline uint32_t GetNumHairSegments() { return m_numTotalStrands * (m_numVerticesPerStrand - 1); }
-	inline uint32_t GetNumHairTriangleIndices() { return 6 * GetNumHairSegments(); }
-	inline uint32_t GetNumHairLineIndices() { return 2 * GetNumHairSegments(); }
+    inline uint32_t GetNumHairSegments() { return m_numTotalStrands * (m_numVerticesPerStrand - 1); }
+    inline uint32_t GetNumHairTriangleIndices() { return 6 * GetNumHairSegments(); }
+    inline uint32_t GetNumHairLineIndices() { return 2 * GetNumHairSegments(); }
 
-	private:
-	// Loads tfx files from TressFX version 4
-	bool LoadV4(TressFXTFXFileHeader* header, FileStream* fh);
+private:
+    // Loads tfx files from TressFX version 4
+    bool LoadV4(TressFXTFXFileHeader* header, FileStream* fh);
 
-	// Loads tfx files from TressFX verion 3
-	bool LoadV3(TressFXFileObject* header, FileStream* fh);
+    // Loads tfx files from TressFX verion 3
+    bool LoadV3(TressFXFileObject* header, FileStream* fh);
 
-	// Resets variables and clears up allocate buffers.
-	void Clear();
+    // Resets variables and clears up allocate buffers.
+    void Clear();
 
-	// Helper functions for ProcessAsset.
-	void ComputeTransforms();
-	void ComputeThicknessCoeffs();
-	void ComputeStrandTangent();
-	void ComputeRestLengths();
-	void FillTriangleIndexArray();
+    // Helper functions for ProcessAsset.
+    void ComputeTransforms();
+    void ComputeThicknessCoeffs();
+    void ComputeStrandTangent();
+    void ComputeRestLengths();
+    void FillTriangleIndexArray();
 };
 
-}    // namespace AMD
+} // namespace AMD
 
 #endif

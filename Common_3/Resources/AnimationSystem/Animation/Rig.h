@@ -32,7 +32,7 @@
 
 #include "../../../Utilities/Interfaces/ILog.h"
 
-#include "../../../Utilities/Math/MathTypes.h"
+#include "../../../Utilities/Interfaces/IMath.h"
 
 // Stores skeleton properties and posable by animations
 class FORGE_API Rig

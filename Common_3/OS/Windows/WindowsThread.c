@@ -121,6 +121,66 @@ void wakeOneConditionVariable(ConditionVariable* cv) { WakeConditionVariable((PC
 
 void wakeAllConditionVariable(ConditionVariable* cv) { WakeAllConditionVariable((PCONDITION_VARIABLE)cv->pHandle); }
 
+bool initThreadSemaphore(ThreadSemaphore* sem, uint32_t initialCount, uint32_t maxCount)
+{
+    if (!sem)
+        return false;
+    memset(sem, 0, sizeof(ThreadSemaphore));
+    sem->pHandle = CreateSemaphore(NULL, initialCount, min(maxCount, LONG_MAX), NULL);
+    return sem->pHandle != NULL;
+}
+void exitThreadSemaphore(ThreadSemaphore* sem)
+{
+    if (!sem)
+        return;
+    if (sem->pHandle)
+    {
+        CloseHandle(sem->pHandle);
+        sem->pHandle = NULL;
+    }
+}
+void waitThreadSemaphore(ThreadSemaphore* sem, uint32_t count)
+{
+    if (!sem)
+        return;
+    if (sem->pHandle)
+    {
+        for (uint32_t i = 0; i < count; i += 1)
+            WaitForSingleObject(sem->pHandle, INFINITE);
+    }
+}
+
+int64_t getUSec(bool);
+bool    waitThreadSemaphoreTimeout(ThreadSemaphore* sem, uint32_t count, uint32_t msTimeout)
+{
+    if (!sem)
+        return false;
+    int64_t t0 = getUSec(false);
+    int64_t usecTimeout = msTimeout * 1000;
+    if (sem->pHandle)
+    {
+        for (uint32_t i = 0; i < count; i += 1)
+        {
+            int64_t elapsed = getUSec(false) - t0;
+            if (elapsed >= usecTimeout)
+                return false;
+            DWORD result = WaitForSingleObject(sem->pHandle, (DWORD)(msTimeout - elapsed / 1000));
+            if (result == WAIT_TIMEOUT)
+                return false;
+        }
+    }
+    return true;
+}
+void signalThreadSemaphore(ThreadSemaphore* sem, uint32_t count)
+{
+    if (!sem)
+        return;
+    if (sem->pHandle)
+    {
+        ReleaseSemaphore(sem->pHandle, count, NULL);
+    }
+}
+
 static ThreadID mainThreadID = 0;
 
 void setMainThread() { mainThreadID = getCurrentThreadID(); }

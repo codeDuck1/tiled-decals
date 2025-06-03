@@ -3175,7 +3175,7 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
 {
     if (token)
     {
-        *token = max<uint64_t>(0, *token);
+        *token = max(0, *token);
     }
 
     if (pBufferDesc->pData && !token)
@@ -3242,7 +3242,7 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
 
     if (token)
     {
-        *token = max<uint64_t>(0, *token);
+        *token = max(0, *token);
     }
 
     if (!pTextureDesc->pFileName && pTextureDesc->pDesc)

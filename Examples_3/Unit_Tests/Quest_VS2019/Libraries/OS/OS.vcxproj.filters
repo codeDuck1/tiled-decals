@@ -13,14 +13,14 @@
     <Filter Include="OS">
       <UniqueIdentifier>{46a9c856-9efb-471d-9007-488d84e1083f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Utilities">
+      <UniqueIdentifier>{d6fc0e13-4ed4-45be-8175-fbe47c1d2d66}</UniqueIdentifier>
+    </Filter>
     <Filter Include="OS\OpenXR">
       <UniqueIdentifier>{e19475bb-149b-47a0-8a96-d0f9cdd60dd5}</UniqueIdentifier>
     </Filter>
     <Filter Include="Utilities\Math">
       <UniqueIdentifier>{0f1b198f-b5a3-47fa-b8d0-b65a3b6b8605}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Utilities">
-      <UniqueIdentifier>{d6fc0e13-4ed4-45be-8175-fbe47c1d2d66}</UniqueIdentifier>
     </Filter>
     <Filter Include="Utilities\ThirdParty\OpenSource\lz4">
       <UniqueIdentifier>{00c95b0c-55c7-4166-81e1-72440d62ebc4}</UniqueIdentifier>
@@ -145,11 +145,11 @@
     <Filter Include="Resources\AnimationSystem\Animation\Shaders">
       <UniqueIdentifier>{393cedb1-f917-4d07-9ab7-fbab33c11e44}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Application\Interfaces">
-      <UniqueIdentifier>{cfe23b50-6259-4b50-b9a6-84a2e27bdef1}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Utilities\Interfaces">
       <UniqueIdentifier>{4cadbf7c-dcdf-41e4-bc85-31417a9be266}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Application\Interfaces">
+      <UniqueIdentifier>{cfe23b50-6259-4b50-b9a6-84a2e27bdef1}</UniqueIdentifier>
     </Filter>
     <Filter Include="Game\Interfaces">
       <UniqueIdentifier>{f2648d87-e991-495d-84c8-89efaec97dbc}</UniqueIdentifier>
@@ -185,6 +185,9 @@
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Application\CameraController.cpp">
       <Filter>Application</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ISPCRuntime.c">
+      <Filter>Utilities</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\OS\OpenXR\OpenXRApi.c">
       <Filter>OS\OpenXR</Filter>
@@ -471,13 +474,16 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\AnimationResources.h">
       <Filter>Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IMath.h">
+      <Filter>Utilities\Interfaces</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ISPCRuntime.h">
+      <Filter>Utilities</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Algorithms.h">
       <Filter>Utilities\Math</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\AlgorithmsImpl.h">
-      <Filter>Utilities\Math</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Random.h">
       <Filter>Utilities\Math</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\BStringHashMap.h">
@@ -533,9 +539,6 @@
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Log\Log.h">
       <Filter>Utilities\Log</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\MathTypes.h">
-      <Filter>Utilities\Math</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\ShaderUtilities.h">
       <Filter>Utilities\Math</Filter>
@@ -644,6 +647,12 @@
     </FSLShader>
     <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\Joint.vert.fsl">
       <Filter>Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Utilities\Math\MathLibrary.fsl">
+      <Filter>Utilities\Math</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Utilities\Math\MathShaders.list">
+      <Filter>Utilities\Math</Filter>
     </FSLShader>
   </ItemGroup>
 </Project>

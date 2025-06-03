@@ -29,7 +29,7 @@
 
 #include "../../Application/Interfaces/ICameraController.h"
 
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 
 typedef struct Renderer      Renderer;
 typedef struct Cmd           Cmd;

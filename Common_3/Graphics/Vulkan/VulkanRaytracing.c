@@ -36,7 +36,7 @@
 
 #include "../../Utilities/Interfaces/ILog.h"
 
-//#include "../../Utilities/Math/MathTypes.h"
+//#include "../../Utilities/Interfaces/IMath.h"
 
 // Renderer
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_apis.h"

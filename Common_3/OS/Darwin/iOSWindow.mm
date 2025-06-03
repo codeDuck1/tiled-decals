@@ -38,7 +38,7 @@
 #include "../Interfaces/IOperatingSystem.h"
 #include "../Interfaces/IInput.h"
 
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 
 IApp* pWindowAppRef = NULL;
 

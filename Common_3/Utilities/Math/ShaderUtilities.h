@@ -31,14 +31,14 @@
 #define inline
 #define CONST_REF(T) T
 #else
-#include "MathTypes.h"
+#include "MathDefs.h"
 
 // PVS-Studio reports 'error V813: Decreased performance.' when passing parameters bigger than 8 bytes by value
 #define CONST_REF(T) const T&
 
 #define float4x4     mat4
 #define float3x3     mat3
-#define to_f3x3(M)   mat3(M.getUpper3x3())
+#define to_f3x3(M)   f4x4GetUpperf3x3(M)
 
 inline float2 saturate(float2 f) { return float2(saturate(f.x), saturate(f.y)); }
 
@@ -111,7 +111,7 @@ inline float3 decodeDir(float2 encN)
         n.x = wrap.x;
         n.y = wrap.y;
     }
-    n /= sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+    n /= (float)sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
 #endif
     return n;
 }

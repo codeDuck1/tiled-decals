@@ -31,10 +31,10 @@ namespace ozz {
     namespace animation {
         IKAimJob::IKAimJob()
             : target(0.0f),
-            forward(Vector3::xAxis()),
+            forward(Vector3(1, 0, 0)),
             offset(0.0f),
-            up(Vector3::yAxis()),
-            pole_vector(Vector3::yAxis()),
+            up(Vector3(0, 1, 0)),
+          pole_vector(Vector3(0, 1, 0)),
             twist_angle(0.f),
             weight(1.f),
             joint(NULL),
@@ -81,9 +81,9 @@ namespace ozz {
 
                 // AIl -- the length of the vector from offset to sphere intersection.
 #if !VECTORMATH_MODE_SCALAR
-                const FloatInVec AIl = sqrt(r2 - ACl2);
+                const FloatInVec AIl = sqrtf(r2 - ACl2);
 #else
-                const float AIl = sqrt(r2 - ACl2);
+                const float AIl = (float)sqrt(r2 - ACl2);
 #endif
 
                 // The distance from offset position to the intersection with the sphere is
@@ -110,7 +110,7 @@ namespace ozz {
             const Matrix4 inv_joint = inverse(*joint);
 
             // Computes joint to target vector, in joint local-space (_js).
-            const Vector3 joint_to_target_js = (inv_joint * target).getXYZ();
+            const Vector3 joint_to_target_js = (inv_joint * Vector4(target, 1.0f)).getXYZ();
 #if !VECTORMATH_MODE_SCALAR
             const FloatInVec joint_to_target_js_len2 = lengthSqr(joint_to_target_js);
 #else
@@ -140,14 +140,14 @@ namespace ozz {
             // offsetted_forward vector rotating onto the target.
             // TODO -- add fromVectors either here or to scalar math
             const Quat joint_to_target_rot_js =
-                Quat::fromVectors(offsetted_forward, joint_to_target_js);
+                quatFromVectors(offsetted_forward, joint_to_target_js);
 
             // Calculates rotate_plane_js quaternion which aligns joint up to the pole
             // vector.
-            const Vector3 corrected_up_js = rotate(joint_to_target_rot_js, up);
+            const Vector3 corrected_up_js = quatRotateVector(joint_to_target_rot_js, up);
 
             // Compute (and normalize) reference and pole planes normals.
-            const Vector3 pole_vector_js = (inv_joint * pole_vector).getXYZ();
+            const Vector3 pole_vector_js = (inv_joint * Vector4(pole_vector, 0.0f)).getXYZ();
             const Vector3 ref_joint_normal_js = cross(pole_vector_js, joint_to_target_js);
             const Vector3 joint_normal_js = cross(corrected_up_js, joint_to_target_js);
 
@@ -165,23 +165,25 @@ namespace ozz {
             Vector3 rotate_plane_axis_js;
             Quat rotate_plane_js;
             // Computing rotation axis and plane requires valid normals.
-            if (AreAllTrue3(cmpNotEq(denoms, Vector4(zero)))) {
+            if (AreAllTrue3((Vector4Int)cmpNotEq(denoms, Vector4(zero)))) {
                 const Vector4 rsqrts = rSqrtEstNR(denoms);
 
                 // Computes rotation axis, which is either joint_to_target_js or
                 // -joint_to_target_js depending on rotation direction.
-                rotate_plane_axis_js = joint_to_target_js * rsqrts.getX();
+                rotate_plane_axis_js = joint_to_target_js * rsqrts.x;
 
                 // Computes angle cosine between the 2 normalized plane normals.
                 // TODO -- add scalar bitwise for floats either here or to scalar math
 #if !VECTORMATH_MODE_SCALAR
                 const FloatInVec rotate_plane_cos_angle = dot(
-                    joint_normal_js * rsqrts.getY(), ref_joint_normal_js * rsqrts.getZ());
+                    joint_normal_js * rsqrts.y, ref_joint_normal_js * rsqrts.z);
                 const FloatInVec axis_flip = andPerElem(
-                    dot(ref_joint_normal_js, corrected_up_js), vector4int::mask_sign());
+                        float4(dot(ref_joint_normal_js, corrected_up_js)),
+                        mask_sign())
+                        .x;
 #else
                 const float rotate_plane_cos_angle = dot(
-                    joint_normal_js * rsqrts.getY(), ref_joint_normal_js * rsqrts.getZ());
+                    joint_normal_js * rsqrts.y, ref_joint_normal_js * rsqrts.z);
                 ScalarFI temp;
                 temp.f = dot(ref_joint_normal_js, corrected_up_js);
                 temp.i = temp.i & (int32_t)0x80000000;
@@ -197,14 +199,14 @@ namespace ozz {
 #else
                 const float one = 1.0f;
 #endif
-                rotate_plane_js = Quat::fromAxisCosAngle(
+                rotate_plane_js = quatFromAxisCosAngle(
                     rotate_plane_axis_flipped_js, clamp(-one, rotate_plane_cos_angle, one));
             }
             else {
 #if !VECTORMATH_MODE_SCALAR
-                rotate_plane_axis_js = joint_to_target_js * rSqrtEstNR(denoms.getX());
+                rotate_plane_axis_js = joint_to_target_js * rSqrtEstNR(denoms.x);
 #else
-                rotate_plane_axis_js = joint_to_target_js * rsqrtf(denoms.getX());
+                rotate_plane_axis_js = joint_to_target_js * rsqrtf(denoms.x);
 #endif
                 rotate_plane_js = Quat::identity();
             }
@@ -214,7 +216,7 @@ namespace ozz {
             if (twist_angle != 0.f) {
                 // If a twist angle is provided, rotation angle is rotated around joint to
                 // target vector.
-                const Quat twist_ss = Quat::rotation(twist_angle, rotate_plane_axis_js);
+                const Quat twist_ss = quatRotationRadians(twist_angle, rotate_plane_axis_js);
                 twisted = twist_ss * rotate_plane_js * joint_to_target_rot_js;
             }
             else {
@@ -226,14 +228,12 @@ namespace ozz {
             // Fix up quaternions so w is always positive, which is required for NLerp
             // (with identity quaternion) to lerp the shortest path.
 #if !VECTORMATH_MODE_SCALAR
-            const Vector4 twisted_fu = xorPerElem(
-                Vector4(twisted), And(vector4int::mask_sign(), twisted.getW() < zero));
+            int4 twistedwTest ( twisted.w < zero ? 1 : 0);
+            const Vector4 twisted_fu = xorPerElem(Vector4(twisted), And(mask_sign(), twistedwTest));
 #else
             const Vector4 twisted_fu = xorPerElem(
-                Vector4(twisted), And(vector4int::mask_sign(),
-                    twisted.getW() < zero
-                    ? vector4int::all_true()
-                    : vector4int::all_false()));
+                Vector4(twisted), And(v4_mask_sign(),
+                    twisted.w < zero ? v4_all_true() : v4_all_false()));
 #endif
 
             if (weight < 1.f) {
@@ -245,7 +245,7 @@ namespace ozz {
                 const float simd_weight = max(zero, weight);
 #endif
                 * joint_correction =
-                    Quat(normalize(lerp(simd_weight, identity, twisted_fu)));
+                    Quat(normalize(lerp(identity, twisted_fu, simd_weight)));
             }
             else {
                 // Quaternion doesn't need interpolation

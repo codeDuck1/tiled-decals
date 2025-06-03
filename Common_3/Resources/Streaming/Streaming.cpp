@@ -97,127 +97,127 @@ void prepareStreamingDebugVertexBuffer()
         StreamingZone* zone = gStreamer->pZones + i;
 
         // the 8 extreme bounds..
-        vec3 LeftBottomBack(zone->mMin.getX(), zone->mMin.getY(), zone->mMin.getZ());
-        vec3 RightBottomBack(zone->mMax.getX(), zone->mMin.getY(), zone->mMin.getZ());
+        vec3 LeftBottomBack(zone->mMin.x, zone->mMin.y, zone->mMin.z);
+        vec3 RightBottomBack(zone->mMax.x, zone->mMin.y, zone->mMin.z);
 
-        vec3 LeftTopBack(zone->mMin.getX(), zone->mMax.getY(), zone->mMin.getZ());
-        vec3 RightTopBack(zone->mMax.getX(), zone->mMax.getY(), zone->mMin.getZ());
+        vec3 LeftTopBack(zone->mMin.x, zone->mMax.y, zone->mMin.z);
+        vec3 RightTopBack(zone->mMax.x, zone->mMax.y, zone->mMin.z);
 
-        vec3 LeftBottomFront(zone->mMin.getX(), zone->mMin.getY(), zone->mMax.getZ());
-        vec3 RightBottomFront(zone->mMax.getX(), zone->mMin.getY(), zone->mMax.getZ());
+        vec3 LeftBottomFront(zone->mMin.x, zone->mMin.y, zone->mMax.z);
+        vec3 RightBottomFront(zone->mMax.x, zone->mMin.y, zone->mMax.z);
 
-        vec3 LeftTopFront(zone->mMin.getX(), zone->mMax.getY(), zone->mMax.getZ());
-        vec3 RightTopFront(zone->mMax.getX(), zone->mMax.getY(), zone->mMax.getZ());
+        vec3 LeftTopFront(zone->mMin.x, zone->mMax.y, zone->mMax.z);
+        vec3 RightTopFront(zone->mMax.x, zone->mMax.y, zone->mMax.z);
 
         // top 4 lines
-        currVertex->x = LeftTopBack.getX();
-        currVertex->y = LeftTopBack.getY();
-        currVertex->z = LeftTopBack.getZ();
+        currVertex->x = LeftTopBack.x;
+        currVertex->y = LeftTopBack.y;
+        currVertex->z = LeftTopBack.z;
         currVertex++;
-        currVertex->x = RightTopBack.getX();
-        currVertex->y = RightTopBack.getY();
-        currVertex->z = RightTopBack.getZ();
-        currVertex++;
-
-        currVertex->x = RightTopBack.getX();
-        currVertex->y = RightTopBack.getY();
-        currVertex->z = RightTopBack.getZ();
-        currVertex++;
-        currVertex->x = RightTopFront.getX();
-        currVertex->y = RightTopFront.getY();
-        currVertex->z = RightTopFront.getZ();
+        currVertex->x = RightTopBack.x;
+        currVertex->y = RightTopBack.y;
+        currVertex->z = RightTopBack.z;
         currVertex++;
 
-        currVertex->x = RightTopFront.getX();
-        currVertex->y = RightTopFront.getY();
-        currVertex->z = RightTopFront.getZ();
+        currVertex->x = RightTopBack.x;
+        currVertex->y = RightTopBack.y;
+        currVertex->z = RightTopBack.z;
         currVertex++;
-        currVertex->x = LeftTopFront.getX();
-        currVertex->y = LeftTopFront.getY();
-        currVertex->z = LeftTopFront.getZ();
+        currVertex->x = RightTopFront.x;
+        currVertex->y = RightTopFront.y;
+        currVertex->z = RightTopFront.z;
         currVertex++;
 
-        currVertex->x = LeftTopFront.getX();
-        currVertex->y = LeftTopFront.getY();
-        currVertex->z = LeftTopFront.getZ();
+        currVertex->x = RightTopFront.x;
+        currVertex->y = RightTopFront.y;
+        currVertex->z = RightTopFront.z;
         currVertex++;
-        currVertex->x = LeftTopBack.getX();
-        currVertex->y = LeftTopBack.getY();
-        currVertex->z = LeftTopBack.getZ();
+        currVertex->x = LeftTopFront.x;
+        currVertex->y = LeftTopFront.y;
+        currVertex->z = LeftTopFront.z;
+        currVertex++;
+
+        currVertex->x = LeftTopFront.x;
+        currVertex->y = LeftTopFront.y;
+        currVertex->z = LeftTopFront.z;
+        currVertex++;
+        currVertex->x = LeftTopBack.x;
+        currVertex->y = LeftTopBack.y;
+        currVertex->z = LeftTopBack.z;
         currVertex++;
 
         // bottom 4 lines
-        currVertex->x = LeftBottomBack.getX();
-        currVertex->y = LeftBottomBack.getY();
-        currVertex->z = LeftBottomBack.getZ();
+        currVertex->x = LeftBottomBack.x;
+        currVertex->y = LeftBottomBack.y;
+        currVertex->z = LeftBottomBack.z;
         currVertex++;
-        currVertex->x = RightBottomBack.getX();
-        currVertex->y = RightBottomBack.getY();
-        currVertex->z = RightBottomBack.getZ();
-        currVertex++;
-
-        currVertex->x = RightBottomBack.getX();
-        currVertex->y = RightBottomBack.getY();
-        currVertex->z = RightBottomBack.getZ();
-        currVertex++;
-        currVertex->x = RightBottomFront.getX();
-        currVertex->y = RightBottomFront.getY();
-        currVertex->z = RightBottomFront.getZ();
+        currVertex->x = RightBottomBack.x;
+        currVertex->y = RightBottomBack.y;
+        currVertex->z = RightBottomBack.z;
         currVertex++;
 
-        currVertex->x = RightBottomFront.getX();
-        currVertex->y = RightBottomFront.getY();
-        currVertex->z = RightBottomFront.getZ();
+        currVertex->x = RightBottomBack.x;
+        currVertex->y = RightBottomBack.y;
+        currVertex->z = RightBottomBack.z;
         currVertex++;
-        currVertex->x = LeftBottomFront.getX();
-        currVertex->y = LeftBottomFront.getY();
-        currVertex->z = LeftBottomFront.getZ();
+        currVertex->x = RightBottomFront.x;
+        currVertex->y = RightBottomFront.y;
+        currVertex->z = RightBottomFront.z;
         currVertex++;
 
-        currVertex->x = LeftBottomFront.getX();
-        currVertex->y = LeftBottomFront.getY();
-        currVertex->z = LeftBottomFront.getZ();
+        currVertex->x = RightBottomFront.x;
+        currVertex->y = RightBottomFront.y;
+        currVertex->z = RightBottomFront.z;
         currVertex++;
-        currVertex->x = LeftBottomBack.getX();
-        currVertex->y = LeftBottomBack.getY();
-        currVertex->z = LeftBottomBack.getZ();
+        currVertex->x = LeftBottomFront.x;
+        currVertex->y = LeftBottomFront.y;
+        currVertex->z = LeftBottomFront.z;
+        currVertex++;
+
+        currVertex->x = LeftBottomFront.x;
+        currVertex->y = LeftBottomFront.y;
+        currVertex->z = LeftBottomFront.z;
+        currVertex++;
+        currVertex->x = LeftBottomBack.x;
+        currVertex->y = LeftBottomBack.y;
+        currVertex->z = LeftBottomBack.z;
         currVertex++;
 
         // 4 vertical lines going from top to bottom
-        currVertex->x = LeftBottomBack.getX();
-        currVertex->y = LeftBottomBack.getY();
-        currVertex->z = LeftBottomBack.getZ();
+        currVertex->x = LeftBottomBack.x;
+        currVertex->y = LeftBottomBack.y;
+        currVertex->z = LeftBottomBack.z;
         currVertex++;
-        currVertex->x = LeftTopBack.getX();
-        currVertex->y = LeftTopBack.getY();
-        currVertex->z = LeftTopBack.getZ();
-        currVertex++;
-
-        currVertex->x = RightBottomBack.getX();
-        currVertex->y = RightBottomBack.getY();
-        currVertex->z = RightBottomBack.getZ();
-        currVertex++;
-        currVertex->x = RightTopBack.getX();
-        currVertex->y = RightTopBack.getY();
-        currVertex->z = RightTopBack.getZ();
+        currVertex->x = LeftTopBack.x;
+        currVertex->y = LeftTopBack.y;
+        currVertex->z = LeftTopBack.z;
         currVertex++;
 
-        currVertex->x = RightBottomFront.getX();
-        currVertex->y = RightBottomFront.getY();
-        currVertex->z = RightBottomFront.getZ();
+        currVertex->x = RightBottomBack.x;
+        currVertex->y = RightBottomBack.y;
+        currVertex->z = RightBottomBack.z;
         currVertex++;
-        currVertex->x = RightTopFront.getX();
-        currVertex->y = RightTopFront.getY();
-        currVertex->z = RightTopFront.getZ();
+        currVertex->x = RightTopBack.x;
+        currVertex->y = RightTopBack.y;
+        currVertex->z = RightTopBack.z;
         currVertex++;
 
-        currVertex->x = LeftBottomFront.getX();
-        currVertex->y = LeftBottomFront.getY();
-        currVertex->z = LeftBottomFront.getZ();
+        currVertex->x = RightBottomFront.x;
+        currVertex->y = RightBottomFront.y;
+        currVertex->z = RightBottomFront.z;
         currVertex++;
-        currVertex->x = LeftTopFront.getX();
-        currVertex->y = LeftTopFront.getY();
-        currVertex->z = LeftTopFront.getZ();
+        currVertex->x = RightTopFront.x;
+        currVertex->y = RightTopFront.y;
+        currVertex->z = RightTopFront.z;
+        currVertex++;
+
+        currVertex->x = LeftBottomFront.x;
+        currVertex->y = LeftBottomFront.y;
+        currVertex->z = LeftBottomFront.z;
+        currVertex++;
+        currVertex->x = LeftTopFront.x;
+        currVertex->y = LeftTopFront.y;
+        currVertex->z = LeftTopFront.z;
         currVertex++;
     }
 
@@ -390,13 +390,13 @@ void addStreamer(const OnGeometryDataLoadedData* desc, Streamer** ppStreamer)
 
                 for (uint32_t k = 0; k < 3; k++)
                 {
-                    if ((&position->x)[k] > zoneMax.getElem(k))
+                    if ((&position->x)[k] > zoneMax[k])
                     {
-                        zoneMax.setElem(k, (&position->x)[k]);
+                        zoneMax[k] = (&position->x)[k];
                     }
-                    if ((&position->x)[k] < zoneMin.getElem(k))
+                    if ((&position->x)[k] < zoneMin[k])
                     {
-                        zoneMin.setElem(k, (&position->x)[k]);
+                        zoneMin[k] = (&position->x)[k];
                     }
                 }
             }

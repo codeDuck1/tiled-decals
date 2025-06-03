@@ -60,6 +60,8 @@ def get_args():
     parser.add_argument('-b', '--binaryDestination', help='output directory', required=True)
     parser.add_argument('-i', '--intermediateDestination', help='intermediate directory used for caching invocations of `fsl.py`')
     parser.add_argument('-l', '--language', help='language, defaults to all')
+    parser.add_argument('-t', '--targetOs', help='The target OS to compile to (for ISPC)')
+    parser.add_argument('-a', '--architecture', help='The target Architecture to compile to (for ISPC) x86_64/arm64')
     parser.add_argument('-I', '--includes', help='optional include dirs', nargs='+')
     parser.add_argument('fsl_input', help='fsl file to generate from')
     parser.add_argument('--verbose', default=False, action='store_true')
@@ -106,12 +108,15 @@ def process_binary_declaration(job):
         print(traceback.format_exc())
         return 1
     if status != 0: return 1
-
+    
     # compile
     if args.compile:
         bin_filepath = os.path.normpath(os.path.join(bin_dir, out_filename)).replace(os.sep, '/')
         if args.verbose:
-            print(f'Compiling {os.getpid()}: {platform.name} {binary.stage.name} \n\t{out_filepath}\n\t{bin_filepath}')
+            if platform.name.lower() == 'ispc':
+                print(f'Compiling {os.getpid()}: ISPC x86:{binary.ispc_target_x86} arm:{binary.ispc_target_arm} {binary.stage.name} \n\t{out_filepath}\n\t{bin_filepath}')
+            else:
+                print(f'Compiling {os.getpid()}: {platform.name} {binary.stage.name} \n\t{out_filepath}\n\t{bin_filepath}')
         try:
             compile_binary(platform, args.debug, binary, out_filepath, bin_filepath)
         except SystemExit:
@@ -132,8 +137,6 @@ def process_binary_declaration(job):
 
 def main():
     args = get_args()
-
-
     ''' collect shader Platforms '''
     platforms = []
     if args.language:
@@ -144,8 +147,8 @@ def main():
         for platform in Platforms:
             platforms += [platform]
 
-    if args.fsl_input.endswith('.h.fsl'):
-        return 0
+    #if args.fsl_input.endswith('.h.fsl'):
+    #    return 0
 
     if not os.path.exists(args.fsl_input):
         print(__file__+'('+str(currentframe().f_lineno)+'): error FSL: Cannot open source file \''+args.fsl_input+'\'')
@@ -163,16 +166,16 @@ def main():
             regen = None
 
     fsl_assert(args.destination, filename=fsl_input, message='Missing destionation directory')
-    binary_declarations, fsl_dependencies = collect_shader_decl(args, fsl_input, platforms, regen, dependencies, [])
+    
+    binary_declarations, fsl_dependencies = collect_shader_decl(args, fsl_input, args.targetOs, args.architecture, args.intermediateDestination, platforms, regen, dependencies, [])
 
     if not binary_declarations:
         return 0
-
+    
     if args.verbose:
         print('FSL: Generating {}, from {}'.format([p.name for p in platforms], args.fsl_input))
     
     os.makedirs(args.destination, exist_ok=True)
-
     if args.incremental:
         with open(dependency_filepath, 'w') as deps:
             deps.write(':{}\n\n'.format(os.path.normpath(os.path.abspath(args.fsl_input)).replace(os.sep, '/')))
@@ -180,7 +183,6 @@ def main():
 
     jobs = {stage: [] for stage in Stages}
     for platform in platforms:
-
         # Create per-platform subdirectories
         dst_dir = os.path.join(args.destination, platform.name)
         os.makedirs(dst_dir, exist_ok=True)

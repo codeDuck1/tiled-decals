@@ -49,8 +49,8 @@ Vector3 LerpTranslation(const Vector3& _a, const Vector3& _b,
 Quat LerpRotation(const Quat& _a, const Quat& _b, float _alpha) {
   // Finds the shortest path. This is done by the AnimationBuilder for runtime
   // animations.
-  const float dot = _a.getX() * _b.getX() + _a.getY() * _b.getY() + _a.getZ() * _b.getZ() + _a.getW() * _b.getW();
-  return normalize(lerp(_alpha, _a, dot < 0.f ? -_b : _b));  // _b an -_b are the
+  const float dot = _a.x * _b.x + _a.y * _b.y + _a.z * _b.z + _a.w * _b.w;
+  return normalize(lerp(_a, (dot < 0.f ? -_b : _b), _alpha));  // _b an -_b are the
 }
 
 // Scale interpolation method.
@@ -141,7 +141,7 @@ bool SampleAnimation(const RawAnimation& _animation, float _time,
 FixedRateSamplingTime::FixedRateSamplingTime(float _duration, float _frequency)
     : duration_(_duration),
       period_(1.f / _frequency),
-      num_keys_(static_cast<size_t>(std::ceil(1.f + _duration * _frequency))) {}
+      num_keys_(static_cast<size_t>(ceil(1.f + _duration * _frequency))) {}
 
 }  // namespace offline
 }  // namespace animation

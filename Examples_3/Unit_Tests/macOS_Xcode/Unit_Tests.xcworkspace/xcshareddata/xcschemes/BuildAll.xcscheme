@@ -62,7 +62,7 @@
                ReferencedContainer = "container:03_MultiThread/03_MultiThread.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
-        <BuildActionEntry
+         <BuildActionEntry
             buildForTesting = "YES"
             buildForRunning = "YES"
             buildForProfiling = "YES"
@@ -84,7 +84,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "28A5ABFF201F58BF000E571F"
+               BlueprintIdentifier = "C95132EC2010E68A002E584B"
                BuildableName = "04_QueueSubmitProfiling_iOS.app"
                BlueprintName = "04_QueueSubmitProfiling_iOS"
                ReferencedContainer = "container:04_QueueSubmitProfiling/04_QueueSubmitProfiling.xcodeproj">

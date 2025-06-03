@@ -24,6 +24,8 @@
 
 #include "../GraphicsConfig.h"
 
+#include "../../Utilities/Interfaces/IMath.h"
+
 #ifdef DIRECT3D12
 #define RENDERER_IMPLEMENTATION
 
@@ -61,9 +63,6 @@
 #include <math.h> // pow, etc...
 
 #include "../../Utilities/Interfaces/IMemory.h"
-
-uint32_t round_up(uint32_t a, uint32_t b) { return (a + b - 1) & ~(b - 1); }
-uint64_t round_up_64(uint64_t a, uint64_t b) { return (a + b - 1) & ~(b - 1); }
 
 static inline size_t tf_mem_hash_uint8_t(const uint8_t* mem, size_t size, size_t prev)
 {
@@ -4001,7 +4000,7 @@ void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderT
     ASSERT(!((isDepth) && ((pDesc->mDescriptors & DESCRIPTOR_TYPE_RW_TEXTURE) == DESCRIPTOR_TYPE_RW_TEXTURE)) &&
            "Cannot use depth stencil as UAV");
 
-    ((RenderTargetDesc*)pDesc)->mMipLevels = max(1U, pDesc->mMipLevels);
+    ((RenderTargetDesc*)pDesc)->mMipLevels = (uint32_t)maxu(1U, pDesc->mMipLevels);
 
     RenderTarget* pRenderTarget = (RenderTarget*)tf_calloc_memalign(1, ALIGN_RenderTarget, sizeof(RenderTarget));
     ASSERT(pRenderTarget);
@@ -4150,7 +4149,7 @@ void addSampler(Renderer* pRenderer, const SamplerDesc* pDesc, Sampler** ppSampl
         .AddressV = util_to_dx12_texture_address_mode(pDesc->mAddressV),
         .AddressW = util_to_dx12_texture_address_mode(pDesc->mAddressW),
         .MipLODBias = pDesc->mMipLodBias,
-        .MaxAnisotropy = max((UINT)pDesc->mMaxAnisotropy, 1U),
+        .MaxAnisotropy = (uint32_t)maxu((UINT)pDesc->mMaxAnisotropy, 1U),
         .ComparisonFunc = gDx12ComparisonFuncTranslator[pDesc->mCompareFunc],
         .BorderColor = { 0.0f, 0.0f, 0.0f, 0.0f },
         .MinLOD = minSamplerLod,
@@ -4446,7 +4445,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
         const Descriptor*     pDesc = (pDescriptorSet->mDx.pDescriptors + pParam->mIndex);
         const DescriptorType  type = (DescriptorType)pDesc->mType; //-V522
         const uint32_t        arrayStart = pParam->mArrayOffset;
-        const uint32_t        arrayCount = max(1U, pParam->mCount);
+        const uint32_t        arrayCount = (uint32_t)maxu(1U, pParam->mCount);
 
         IF_VALIDATE_DESCRIPTOR(const uint32_t rootParamIndex = DESCRIPTOR_TYPE_SAMPLER == type ? pDescriptorSet->mDx.mSamplerRootIndex
                                                                                                : pDescriptorSet->mDx.mCbvSrvUavRootIndex);
@@ -4846,7 +4845,7 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
 
             if (attrib->mSemanticNameLength > 0)
             {
-                uint32_t name_length = min((uint32_t)MAX_SEMANTIC_NAME_LENGTH, attrib->mSemanticNameLength);
+                uint32_t name_length = (uint32_t)minu((uint32_t)MAX_SEMANTIC_NAME_LENGTH, attrib->mSemanticNameLength);
                 strncpy_s(semantic_names[attrib_index], MAX_SEMANTIC_NAME_LENGTH, attrib->mSemanticName, name_length);
             }
             else
@@ -4971,8 +4970,8 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
         .NumElements = input_elementCount,
     };
 
-    uint32_t render_target_count = min(pDesc->mRenderTargetCount, (uint32_t)MAX_RENDER_TARGET_ATTACHMENTS);
-    render_target_count = min(render_target_count, (uint32_t)D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT);
+    uint32_t render_target_count = (uint32_t)minu(pDesc->mRenderTargetCount, (uint32_t)MAX_RENDER_TARGET_ATTACHMENTS);
+    render_target_count = (uint32_t)minu(render_target_count, (uint32_t)D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT);
 
     DXGI_SAMPLE_DESC sample_desc = {
         .Count = (UINT)(pDesc->mSampleCount),

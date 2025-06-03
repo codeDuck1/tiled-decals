@@ -24,10 +24,8 @@
 
 #include "AssetPipeline.h"
 
-// Math
-#include "../../../Utilities/ThirdParty/OpenSource/ModifiedSonyMath/vectormath.hpp"
-
 #include "../../../Utilities/Math/ShaderUtilities.h"
+#include "../../../Utilities/Interfaces/IMath.h"
 
 // OZZ
 #include "../../../Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/include/ozz/animation/offline/animation_builder.h"
@@ -695,8 +693,7 @@ static uint32_t FindJoint(ozz::animation::Skeleton* skeleton, const char* name)
 
 static bool isTrsDecomposable(const Matrix4& matrix)
 {
-    if (matrix.getCol0().getW() != 0.0 || matrix.getCol1().getW() != 0.0 || matrix.getCol2().getW() != 0.0 ||
-        matrix.getCol3().getW() != 1.0)
+    if (matrix[0].w != 0.0 || matrix[1].w != 0.0 || matrix[2].w != 0.0 || matrix[3].w != 1.0)
     {
         return false;
     }
@@ -839,19 +836,19 @@ bool CreateRuntimeSkeleton(ResourceDirectory resourceDirInput, const char* skele
         {
             // Matrix Decomposition
             Matrix4 mat;
-            mat.setCol0(vec4(node->matrix[0], node->matrix[1], node->matrix[2], node->matrix[3]));
-            mat.setCol1(vec4(node->matrix[4], node->matrix[5], node->matrix[6], node->matrix[7]));
-            mat.setCol2(vec4(node->matrix[8], node->matrix[9], node->matrix[10], node->matrix[11]));
-            mat.setCol3(vec4(node->matrix[12], node->matrix[13], node->matrix[14], node->matrix[15]));
+            mat[0] = (vec4(node->matrix[0], node->matrix[1], node->matrix[2], node->matrix[3]));
+            mat[1] = (vec4(node->matrix[4], node->matrix[5], node->matrix[6], node->matrix[7]));
+            mat[2] = (vec4(node->matrix[8], node->matrix[9], node->matrix[10], node->matrix[11]));
+            mat[3] = (vec4(node->matrix[12], node->matrix[13], node->matrix[14], node->matrix[15]));
 
             if (isTrsDecomposable(mat))
             {
                 // extract translation
-                joint.transform.translation = mat.getTranslation();
+                joint.transform.translation = mat[3].getXYZ();
 
                 // extract the scaling factors from columns of the matrix
-                Matrix3 upperMat = mat.getUpper3x3();
-                vec3    pScaling = vec3(length(upperMat.getCol0()), length(upperMat.getCol1()), length(upperMat.getCol2()));
+                Matrix3 upperMat = f4x4GetUpperf3x3(mat);
+                vec3    pScaling = vec3(length(upperMat[0]), length(upperMat[1]), length(upperMat[2]));
 
                 // and the sign of the scaling
                 if (determinant(mat) < 0)
@@ -859,15 +856,15 @@ bool CreateRuntimeSkeleton(ResourceDirectory resourceDirInput, const char* skele
                 joint.transform.scale = pScaling; //*(boneInfo.mParentNodeIndex == -1 ? 0.01f : 1.f);
 
                 // and remove all scaling from the matrix
-                if (pScaling.getX())
-                    upperMat.setCol0(upperMat.getCol0() / pScaling.getX());
-                if (pScaling.getY())
-                    upperMat.setCol1(upperMat.getCol1() / pScaling.getY());
-                if (pScaling.getZ())
-                    upperMat.setCol2(upperMat.getCol2() / pScaling.getZ());
+                if (pScaling.x)
+                    upperMat[0] = (upperMat[0] / pScaling.x);
+                if (pScaling.y)
+                    upperMat[1] = (upperMat[1] / pScaling.y);
+                if (pScaling.z)
+                    upperMat[2] = (upperMat[2] / pScaling.z);
 
                 // and generate the rotation quaternion from it
-                joint.transform.rotation = Quat(upperMat);
+                joint.transform.rotation = quatFromf3x3(upperMat);
             }
         }
 

@@ -181,6 +181,7 @@ function ProcessProjectFile(
                 
                 if ($GitLabCommentFile.Length -gt 0) {
                     if (-Not($script:ProjectReferencesMissingFile)) {
+                        Write-Warning "Project(s) reference files that do not exist on disk: $compiledFileNameOriginal"
                         Add-Content $GitLabCommentFile "Project(s) reference files that do not exist on disk:"
                     }
 

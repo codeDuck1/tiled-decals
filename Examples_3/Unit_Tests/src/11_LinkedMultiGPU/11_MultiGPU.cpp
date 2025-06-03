@@ -47,7 +47,7 @@
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 
 // Math
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
 

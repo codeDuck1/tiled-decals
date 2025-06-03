@@ -85,8 +85,9 @@
       <ResourceCompiler Options=""/>
     </GlobalSettings>
     <Configuration Name="Debug" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Executable" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-fno-rtti;-fno-exceptions;-g;-O0;-std=gnu++14;-Wall;-Wno-comment;-Wno-unknown-pragmas;-Werror;-msse4.1;" C_Options="-g;-O0;-Wall;-Werror;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+      <Compiler Options="-fno-rtti;-fno-exceptions;-g;-O0;-std=gnu++14;-Wno-strict-aliasing;-Wno-ignored-attributes;-Wall;-Wno-comment;-Wno-unknown-pragmas;-Werror;-msse4.1;" C_Options="-g;-O0;-Wall;-Werror;-Wno-ignored-attributes;-Wno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
         <IncludePath Value="."/>
+        <IncludePath Value="${WorkspacePath}/OSBase/${ConfigurationName}/Headers/C"/>
       </Compiler>
       <Linker Options="-ludev;-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
         <LibraryPath Value="$(ProjectPath)/../OSBase/Debug/"/>
@@ -153,11 +154,11 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
       <AdditionalRules>
         <CustomPostBuild/>
         <CustomPreBuild>shaders
-SRC = $(WorkspacePath)/../src/$(ProjectName)/Shaders/FSL/&#xD;
-DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
-fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose --debug -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile&#xD;
-&#xD;
-shaders:&#xD;
+SRC = $(WorkspacePath)/../src/$(ProjectName)/Shaders/FSL/
+DST = $(ProjectPath)/$(ConfigurationName)/
+fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -t linux -a x86_64 -i $(DST) -d $(DST)/Shaders --verbose --debug -b $(DST)/CompiledShaders --cache-args --incremental --compile
+
+shaders:
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)</CustomPreBuild>
       </AdditionalRules>
@@ -169,8 +170,9 @@ shaders:&#xD;
       </Completion>
     </Configuration>
     <Configuration Name="Release" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Executable" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-fno-rtti;-fno-exceptions;-g;-O2;-std=gnu++14;-Wall;-Wno-comment;-Wno-unknown-pragmas;-Werror;-msse4.1; " C_Options="-g;-O2;-Wall;-Werror;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+      <Compiler Options="-fno-rtti;-fno-exceptions;-g;-O2;-Wno-ignored-attributes;-std=gnu++14;-fno-strict-aliasing;-Wno-strict-aliasing;-Wall;-Wno-comment;-Wno-unknown-pragmas;-Werror;-msse4.1; " C_Options="-g;-O2;-Wall;-Werror;-Wno-ignored-attributes;-Wno-strict-aliasing;-fno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
         <IncludePath Value="."/>
+        <IncludePath Value="${WorkspacePath}/OSBase/${ConfigurationName}/Headers/C"/>
       </Compiler>
       <Linker Options="-ludev;-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
         <LibraryPath Value="$(ProjectPath)/../OSBase/Release/"/>
@@ -237,11 +239,11 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
       <AdditionalRules>
         <CustomPostBuild/>
         <CustomPreBuild>shaders
-SRC = $(WorkspacePath)/../src/$(ProjectName)/Shaders/FSL/&#xD;
-DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
-fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile&#xD;
-&#xD;
-shaders:&#xD;
+SRC = $(WorkspacePath)/../src/$(ProjectName)/Shaders/FSL/
+DST = $(ProjectPath)/$(ConfigurationName)/
+fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -t linux -a x86_64 -i $(DST) -d $(DST)/Shaders --verbose --debug -b $(DST)/CompiledShaders --cache-args --incremental --compile
+
+shaders:
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
 </CustomPreBuild>

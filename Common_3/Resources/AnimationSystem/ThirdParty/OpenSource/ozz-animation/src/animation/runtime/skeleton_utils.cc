@@ -71,9 +71,9 @@ AffineTransform GetJointLocalRestPose(const Skeleton& _skeleton,
   // Stores to the Transform object.
   AffineTransform rest_pose;
   const int32_t offset = _joint % 4;
-  store3PtrU(translations[offset], (float*)&rest_pose.translation);
-  storePtrU(rotations[offset], (float*)&rest_pose.rotation);
-  store3PtrU(scales[offset], (float*)&rest_pose.scale);
+  rest_pose.translation = translations[offset].getXYZ();
+  rest_pose.rotation = Quat(rotations[offset]);
+  rest_pose.scale = scales[offset].getXYZ();
 
   return rest_pose;
 }

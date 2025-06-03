@@ -60,7 +60,7 @@
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/SkeletonBatcher.h"
 
 // Math
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 
 // Memory
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
@@ -914,7 +914,7 @@ public:
         gUniformDataPlane.mToWorldMat = mat4::identity();
     }
 
-    Vector3 getBonePos(uint i) { return gStickFigureAnimObject.mJointWorldMats[i].getCol3().getXYZ(); }
+    Vector3 getBonePos(uint i) { return gStickFigureAnimObject.mJointWorldMats[i][3].getXYZ(); }
 
     Vector3 getBonePos(const char* jointName)
     {

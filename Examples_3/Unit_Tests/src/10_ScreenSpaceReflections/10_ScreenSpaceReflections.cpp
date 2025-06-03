@@ -45,7 +45,7 @@
 #include "../../../../Common_3/Utilities/Threading/Atomics.h"
 
 // Math
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 
 // Input
 #include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"

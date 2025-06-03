@@ -398,6 +398,9 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 #if !defined(NDEBUG)
 #define ENABLE_MEMORY_TRACKING
 #endif
+
+#define TF_MATH_MIN_ALIGN (16)
+
 // #define ENABLE_FORGE_STACKTRACE_DUMP
 
 #ifdef AUTOMATED_TESTING

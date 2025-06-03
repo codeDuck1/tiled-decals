@@ -28,8 +28,6 @@
 #include <memory.h>
 #include <stdlib.h>
 
-#include "../ThirdParty/OpenSource/ModifiedSonyMath/vectormath_settings.hpp"
-
 #define MEM_MAX(a, b)             ((a) > (b) ? (a) : (b))
 
 #define ALIGN_TO(size, alignment) (((size) + (alignment)-1) & ~((alignment)-1))
@@ -49,7 +47,7 @@
 #endif
 #endif
 
-#define MIN_ALLOC_ALIGNMENT MEM_MAX(VECTORMATH_MIN_ALIGN, PLATFORM_MIN_MALLOC_ALIGNMENT)
+#define MIN_ALLOC_ALIGNMENT MEM_MAX(TF_MATH_MIN_ALIGN, PLATFORM_MIN_MALLOC_ALIGNMENT)
 
 #if defined(ENABLE_MEMORY_TRACKING)
 

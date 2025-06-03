@@ -29,7 +29,7 @@
 
 #include "../Interfaces/IGraphics.h"
 
-#include "../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../Common_3/Utilities/Interfaces/IMath.h"
 
 #include "Direct3D12Hooks.h"
 

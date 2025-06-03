@@ -40,7 +40,7 @@
 #include "../Interfaces/IOperatingSystem.h"
 
 #include "../../Graphics/GraphicsConfig.h"
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 
 #define RECOMMENDED_WINDOW_SIZE_DESIRED_FRACTION     0.75
 #define RECOMMENDED_WINDOW_SIZE_MIN_DESIRED_FRACTION 0.75

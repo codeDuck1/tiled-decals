@@ -62,8 +62,8 @@
       <ResourceCompiler Options=""/>
     </GlobalSettings>
     <Configuration Name="Debug" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Executable" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-g;-O0;-Wall;-Werror;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
-        <IncludePath Value="."/>
+      <Compiler Options="-g;-O0;-Wall;-Werror;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;-Wno-ignored-attributes;-Wno-strict-aliasing;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;-Wno-ignored-attributes;-Wno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+        <IncludePath Value="${WorkspacePath}/../../Unit_Tests/SteamOS_CodeLite/OSBase/${ConfigurationName}/Headers/C"/>
       </Compiler>
       <Linker Options="-ludev;-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
         <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/SteamOS_CodeLite/OSBase/Debug/"/>
@@ -94,7 +94,6 @@
         <Command Enabled="no"># Src</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/Shaders/ $(ProjectPath)/$(ConfigurationName)/Shaders/</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
-
         <Command Enabled="yes">rsync -u $(WorkspacePath)/../src/GPUCfg/gpu.cfg $(ProjectPath)/$(ConfigurationName)/gpu.cfg</Command>
         <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Common_3/OS/Linux/steamdeck_gpu.data $(ProjectPath)/$(ConfigurationName)/gpu.data</Command>
         <Command Enabled="no"># Other</Command>
@@ -117,14 +116,13 @@
       <AdditionalRules>
         <CustomPostBuild/>
         <CustomPreBuild>shaders
-SRC = $(WorkspacePath)/../src/Shaders/FSL/&#xD;
-DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
-fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders/ --verbose -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile&#xD;
-&#xD;
-shaders:&#xD;
+SRC = $(WorkspacePath)/../src/Shaders/FSL/
+DST = $(ProjectPath)/$(ConfigurationName)/
+fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -t linux -a x86_64 -d $(DST)/Shaders/ --verbose -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile
+
+shaders:
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
-</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
@@ -134,8 +132,8 @@ shaders:&#xD;
       </Completion>
     </Configuration>
     <Configuration Name="Release" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Executable" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-g;-O2;-Wall;-Werror;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O2;-Wall;-Werror;-mavx2;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
-        <IncludePath Value="."/>
+      <Compiler Options="-g;-O2;-Wall;-Werror;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;-Wno-strict-aliasing;" C_Options="-g;-O2;-Wall;-Werror;-mavx2;-Wno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+        <IncludePath Value="${WorkspacePath}/../../Unit_Tests/SteamOS_CodeLite/OSBase/${ConfigurationName}/Headers/C"/>
       </Compiler>
       <Linker Options="-ludev;-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
         <LibraryPath Value="$(ProjectPath)/../../../Unit_Tests/SteamOS_CodeLite/OSBase/Release/"/>
@@ -166,7 +164,6 @@ shaders:&#xD;
         <Command Enabled="no"># Src</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/Shaders/ $(ProjectPath)/$(ConfigurationName)/Shaders/</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
-        
         <Command Enabled="yes">rsync -u $(WorkspacePath)/../src/GPUCfg/gpu.cfg $(ProjectPath)/$(ConfigurationName)/gpu.cfg</Command>
         <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Common_3/OS/Linux/steamdeck_gpu.data $(ProjectPath)/$(ConfigurationName)/gpu.data</Command>
         <Command Enabled="no"># Other</Command>
@@ -189,14 +186,14 @@ shaders:&#xD;
       <AdditionalRules>
         <CustomPostBuild/>
         <CustomPreBuild>shaders
-SRC = $(WorkspacePath)/../src/Shaders/FSL/&#xD;
-DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
-fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders/ --verbose -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile&#xD;
-&#xD;
-shaders:&#xD;
+SRC = $(WorkspacePath)/../src/Shaders/FSL/
+DST = $(ProjectPath)/$(ConfigurationName)/
+fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -t linux -a x86_64 -d $(DST)/Shaders/ --verbose -b $(DST)/CompiledShaders -i $(DST) --cache-args --incremental --compile
+
+shaders:
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
-	</CustomPreBuild>
+</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>

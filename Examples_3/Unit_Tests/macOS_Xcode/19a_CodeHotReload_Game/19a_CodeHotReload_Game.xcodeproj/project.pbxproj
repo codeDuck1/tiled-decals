@@ -11,7 +11,39 @@
 		B23AF94428098C2E00B70BDA /* 19_CodeHotReload_Game.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B23AF92628098AD800B70BDA /* 19_CodeHotReload_Game.cpp */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		641691122DCC198300D6AAEA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6416910D2DCC198300D6AAEA /* The-Forge.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 5C5582E021413D180019960B;
+			remoteInfo = "The-Forge";
+		};
+		641691142DCC198300D6AAEA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6416910D2DCC198300D6AAEA /* The-Forge.xcodeproj */;
+			proxyType = 2;
+			remoteGlobalIDString = 5C172FC821414C490074EE71;
+			remoteInfo = "The-Forge_iOS";
+		};
+		641691162DCC198A00D6AAEA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6416910D2DCC198300D6AAEA /* The-Forge.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 5C5582DF21413D180019960B;
+			remoteInfo = "The-Forge";
+		};
+		641691182DCC198F00D6AAEA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6416910D2DCC198300D6AAEA /* The-Forge.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = 5C172FC721414C490074EE71;
+			remoteInfo = "The-Forge_iOS";
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		6416910D2DCC198300D6AAEA /* The-Forge.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = "The-Forge.xcodeproj"; path = "../The-Forge/The-Forge.xcodeproj"; sourceTree = "<group>"; };
 		650CCC7E2223CE11003533D9 /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = SDKROOT; };
 		7F6E00642A93DA6300981E7B /* Release_MacOS.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release_MacOS.xcconfig; path = ../../../../Examples_3/Build_Props/XCode/Release_MacOS.xcconfig; sourceTree = "<group>"; };
 		7F6E00652A93DA6300981E7B /* Debug_iOS.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Debug_iOS.xcconfig; path = ../../../../Examples_3/Build_Props/XCode/Debug_iOS.xcconfig; sourceTree = "<group>"; };
@@ -57,6 +89,15 @@
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
+		6416910E2DCC198300D6AAEA /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				641691132DCC198300D6AAEA /* libThe-Forge.a */,
+				641691152DCC198300D6AAEA /* libThe-Forge_iOS.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 		7F6E000F2A93D9E800981E7B /* BuildConfigs */ = {
 			isa = PBXGroup;
 			children = (
@@ -74,6 +115,7 @@
 		EA463C821EF81E8F005AC8C7 = {
 			isa = PBXGroup;
 			children = (
+				6416910D2DCC198300D6AAEA /* The-Forge.xcodeproj */,
 				7F6E000F2A93D9E800981E7B /* BuildConfigs */,
 				B23AF92628098AD800B70BDA /* 19_CodeHotReload_Game.cpp */,
 				EA463C8C1EF81E8F005AC8C7 /* Products */,
@@ -121,6 +163,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				641691192DCC198F00D6AAEA /* PBXTargetDependency */,
 			);
 			name = 19a_CodeHotReload_Game_IOS;
 			productName = 19a_CodeHotReload_Game_IOS;
@@ -139,6 +182,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				641691172DCC198A00D6AAEA /* PBXTargetDependency */,
 			);
 			name = 19a_CodeHotReload_Game;
 			productName = 19a_codeHotReload_Game_Dynl;
@@ -173,6 +217,12 @@
 			mainGroup = EA463C821EF81E8F005AC8C7;
 			productRefGroup = EA463C8C1EF81E8F005AC8C7 /* Products */;
 			projectDirPath = "";
+			projectReferences = (
+				{
+					ProductGroup = 6416910E2DCC198300D6AAEA /* Products */;
+					ProjectRef = 6416910D2DCC198300D6AAEA /* The-Forge.xcodeproj */;
+				},
+			);
 			projectRoot = "";
 			targets = (
 				B24B6F1327F30FBF00085495 /* 19a_CodeHotReload_Game */,
@@ -180,6 +230,23 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXReferenceProxy section */
+		641691132DCC198300D6AAEA /* libThe-Forge.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = "libThe-Forge.a";
+			remoteRef = 641691122DCC198300D6AAEA /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		641691152DCC198300D6AAEA /* libThe-Forge_iOS.a */ = {
+			isa = PBXReferenceProxy;
+			fileType = archive.ar;
+			path = "libThe-Forge_iOS.a";
+			remoteRef = 641691142DCC198300D6AAEA /* PBXContainerItemProxy */;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+/* End PBXReferenceProxy section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		B24B6F1C27F312DE00085495 /* Run Script */ = {
@@ -222,6 +289,19 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		641691172DCC198A00D6AAEA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = "The-Forge";
+			targetProxy = 641691162DCC198A00D6AAEA /* PBXContainerItemProxy */;
+		};
+		641691192DCC198F00D6AAEA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = "The-Forge_iOS";
+			targetProxy = 641691182DCC198F00D6AAEA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
 		B23AF93628098B9500B70BDA /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -231,6 +311,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = BT67ZY58A8;
 				EXECUTABLE_PREFIX = lib;
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				MACH_O_TYPE = staticlib;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -246,6 +327,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = BT67ZY58A8;
 				EXECUTABLE_PREFIX = lib;
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				MACH_O_TYPE = staticlib;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -263,6 +345,7 @@
 				DYLIB_COMPATIBILITY_VERSION = 1;
 				DYLIB_CURRENT_VERSION = 1;
 				EXECUTABLE_PREFIX = lib;
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				LD_DYLIB_INSTALL_NAME = 19a_CodeHotReload_Game;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
@@ -278,6 +361,7 @@
 				DYLIB_COMPATIBILITY_VERSION = 1;
 				DYLIB_CURRENT_VERSION = 1;
 				EXECUTABLE_PREFIX = lib;
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				LD_DYLIB_INSTALL_NAME = 19a_CodeHotReload_Game;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};

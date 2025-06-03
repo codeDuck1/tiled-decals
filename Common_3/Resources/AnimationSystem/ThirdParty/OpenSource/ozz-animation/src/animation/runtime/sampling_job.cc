@@ -176,9 +176,11 @@ void UpdateInterpKeyframes(int32_t _num_soa_tracks,
 inline void DecompressFloat3(const Float3Key& _k0, const Float3Key& _k1,
                              const Float3Key& _k2, const Float3Key& _k3,
                              SoaFloat3* _soa_float3) {
-  _soa_float3->x = halfToFloat(vector4int::Load(_k0.value[0], _k1.value[0], _k2.value[0], _k3.value[0]));
-  _soa_float3->y = halfToFloat(vector4int::Load(_k0.value[1], _k1.value[1], _k2.value[1], _k3.value[1]));
-  _soa_float3->z = halfToFloat(vector4int::Load(_k0.value[2], _k1.value[2], _k2.value[2], _k3.value[2]));
+  _soa_float3->x = halfToFloat(v4_Load(_k0.value[0], _k1.value[0], _k2.value[0], _k3.value[0]));
+  _soa_float3->y = halfToFloat(
+      v4_Load(_k0.value[1], _k1.value[1], _k2.value[1], _k3.value[1]));
+  _soa_float3->z = halfToFloat(
+      v4_Load(_k0.value[2], _k1.value[2], _k2.value[2], _k3.value[2]));
 }
 
 // Defines a mapping table that defines components assignation in the output
@@ -214,14 +216,10 @@ void DecompressQuaternion(const QuaternionKey& _k0, const QuaternionKey& _k1,
   // Rebuilds quaternion from quantized values.
   const Vector4 kInt2Float = Vector4(1.f / (32767.f * math::kSqrt2));
   Vector4 cpnt[4] = {
-      mulPerElem(kInt2Float,
-          Vector4::fromVector4Int(vector4int::LoadPtr(cmp_keys[0]))),
-      mulPerElem(kInt2Float,
-          Vector4::fromVector4Int(vector4int::LoadPtr(cmp_keys[1]))),
-      mulPerElem(kInt2Float,
-          Vector4::fromVector4Int(vector4int::LoadPtr(cmp_keys[2]))),
-      mulPerElem(kInt2Float,
-          Vector4::fromVector4Int(vector4int::LoadPtr(cmp_keys[3]))),
+      mulPerElem(kInt2Float, Vector4(v4_LoadPtr(cmp_keys[0]))),
+      mulPerElem(kInt2Float, Vector4(v4_LoadPtr(cmp_keys[1]))),
+      mulPerElem(kInt2Float, Vector4(v4_LoadPtr(cmp_keys[2]))),
+      mulPerElem(kInt2Float, Vector4(v4_LoadPtr(cmp_keys[3]))),
   };
 
   // Get back length of 4th component. Favors performance over accuracy by using
@@ -232,19 +230,14 @@ void DecompressQuaternion(const QuaternionKey& _k0, const QuaternionKey& _k1,
   const Vector4 ww0 = max(Vector4(1e-16f), Vector4::one() - dot);
   const Vector4 w0 = mulPerElem(ww0, rSqrtEst(ww0));
   // Re-applies 4th component' s sign.
-  const Vector4Int sign = ShiftL(
-      vector4int::Load(_k0.sign, _k1.sign, _k2.sign, _k3.sign), 31);
+  const Vector4Int sign = ShiftL(v4_Load(_k0.sign, _k1.sign, _k2.sign, _k3.sign), 31);
   const Vector4 restored = orPerElem(w0, sign);
 
   // Re-injects the largest component inside the SoA structure.
-  cpnt[_k0.largest] = orPerElem(
-      cpnt[_k0.largest], andPerElem(restored, vector4int::mask_f000()));
-  cpnt[_k1.largest] = orPerElem(
-      cpnt[_k1.largest], andPerElem(restored, vector4int::mask_0f00()));
-  cpnt[_k2.largest] = orPerElem(
-      cpnt[_k2.largest], andPerElem(restored, vector4int::mask_00f0()));
-  cpnt[_k3.largest] = orPerElem(
-      cpnt[_k3.largest], andPerElem(restored, vector4int::mask_000f()));
+  cpnt[_k0.largest] = orPerElem(cpnt[_k0.largest], andPerElem(restored, v4_mask_f000()));
+  cpnt[_k1.largest] = orPerElem(cpnt[_k1.largest], andPerElem(restored, v4_mask_0f00()));
+  cpnt[_k2.largest] = orPerElem(cpnt[_k2.largest], andPerElem(restored, v4_mask_00f0()));
+  cpnt[_k3.largest] = orPerElem(cpnt[_k3.largest], andPerElem(restored, v4_mask_000f()));
 
   // Stores result.
   _quaternion->x = cpnt[0];

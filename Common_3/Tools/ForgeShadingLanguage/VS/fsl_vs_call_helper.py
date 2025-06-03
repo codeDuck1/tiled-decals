@@ -29,13 +29,12 @@ if __name__ == '__main__':
     sys.path.append(parent_dir)
     from fsl import main
 
-    assert len(sys.argv) == 13
-    script, windowsSDK, dst, binary_dst, src, lang, compile, verbose, config, platform, tmp_path, reload_server_port, cache_args = sys.argv
+    assert len(sys.argv) == 14
+    script, windowsSDK, dst, binary_dst, src, lang, compile, verbose, config, target_os, platform, tmp_path, reload_server_port, cache_args = sys.argv
     tmp_path = tmp_path.strip()
     src = os.path.abspath(src)
     dst = os.path.abspath(dst)
     binary_dst = os.path.abspath(binary_dst)
-
 
     windowsSDKPaths = windowsSDK.split(';')
     if windowsSDKPaths:
@@ -54,7 +53,26 @@ if __name__ == '__main__':
         lang = 'SCARLETT'
     elif not lang and 'XBOX' in platform.upper():
         lang = 'XBOX'
-
+        
+    # Choose architecture target (for ISPC)
+    if 'ANDROID' in platform.upper():
+        arch = 'arm64'
+    elif 'NX64' in platform.upper():
+        arch = 'arm64'
+    elif 'ORBIS' in platform.upper():
+        arch = 'x86_64'
+    elif 'PROSPERO' in platform.upper():
+        arch = 'x86_64'
+    elif 'SCARLETT' in platform.upper():
+        arch = 'x86_64'
+    elif 'XBOX' in platform.upper():
+        arch = 'x86_64'
+    elif 'X64' in platform.upper():
+        arch = 'x86_64'
+    else:
+        arch = 'arm64'
+    
+    
     reload_server_args = []
     if reload_server_port == '':
         reload_server_args = ['--reloadServerPort', '6543']
@@ -66,7 +84,7 @@ if __name__ == '__main__':
     
     if not (cache_args.lower() == 'no' or cache_args.lower() == 'false' or cache_args.lower() == '0'):
         reload_server_args.append('--cache-args')
-
+        
     sys.argv = [
         script,
         src,
@@ -74,6 +92,8 @@ if __name__ == '__main__':
         '-b', os.path.abspath(binary_dst),
         '-i', os.path.abspath(tmp_path),
         '-l', lang,
+        '-t', target_os,
+        '-a', arch,
         *reload_server_args,
         '--incremental',
     ]

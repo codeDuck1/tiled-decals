@@ -115,6 +115,95 @@ void wakeOneConditionVariable(ConditionVariable* pCv) { pthread_cond_signal(&pCv
 
 void wakeAllConditionVariable(ConditionVariable* pCv) { pthread_cond_broadcast(&pCv->pHandle); }
 
+bool initThreadSemaphore(ThreadSemaphore* sem, uint32_t initialCount, uint32_t maxCount)
+{
+    if (!sem)
+        return false;
+
+    sem->mHandle = dispatch_semaphore_create(initialCount);
+    if (sem->mHandle == NULL)
+    {
+        memset(&sem->mHandle, 0, sizeof(sem->mHandle));
+        return false;
+    }
+
+    sem->mMaxCount = maxCount;
+    tfrg_atomic32_store_relaxed(&sem->mCurrentCount, initialCount);
+    return true;
+}
+
+void exitThreadSemaphore(ThreadSemaphore* sem)
+{
+    if (!sem)
+        return;
+
+#if !__has_feature(objc_arc)
+    dispatch_release(sem->mHandle);
+#endif
+    sem->mHandle = NULL;
+    memset(&sem->mHandle, 0, sizeof(sem->mHandle));
+}
+
+void waitThreadSemaphore(ThreadSemaphore* sem, uint32_t count)
+{
+    if (!sem)
+        return;
+
+    for (uint32_t i = 0; i < count; i++)
+    {
+        dispatch_semaphore_wait(sem->mHandle, DISPATCH_TIME_FOREVER);
+        tfrg_atomic32_add_relaxed(&sem->mCurrentCount, -1);
+    }
+}
+
+int64_t getUSec(bool);
+bool    waitThreadSemaphoreTimeout(ThreadSemaphore* sem, uint32_t count, uint32_t msTimeout)
+{
+    if (!sem)
+        return false;
+
+    int64_t t0 = getUSec(false);
+    int64_t usecTimeout = (int64_t)msTimeout * 1000;
+
+    for (uint32_t i = 0; i < count; i++)
+    {
+        int64_t elapsed = getUSec(false) - t0;
+        if (elapsed >= usecTimeout)
+            return false;
+
+        uint32_t        remainingMs = msTimeout - (uint32_t)(elapsed / 1000);
+        // Convert remainingMs to nanoseconds for dispatch_time.
+        dispatch_time_t timeout = dispatch_time(DISPATCH_TIME_NOW, (int64_t)remainingMs * 1000000LL);
+
+        if (dispatch_semaphore_wait(sem->mHandle, timeout) != 0)
+            return false;
+
+        tfrg_atomic32_add_relaxed(&sem->mCurrentCount, -1);
+    }
+    return true;
+}
+
+void signalThreadSemaphore(ThreadSemaphore* sem, uint32_t count)
+{
+    if (!sem)
+        return;
+
+    uint32_t oldCount, newCount;
+    do
+    {
+        oldCount = tfrg_atomic32_load_relaxed(&sem->mCurrentCount);
+        newCount = oldCount + count;
+        if (newCount > sem->mMaxCount)
+        {
+            return;
+        }
+    } while (tfrg_atomic32_cas_relaxed(&sem->mCurrentCount, oldCount, newCount) != oldCount);
+
+    for (uint32_t i = 0; i < count; i++)
+    {
+        dispatch_semaphore_signal(sem->mHandle);
+    }
+}
 static ThreadID mainThreadID;
 
 /*  void Thread::SetPriority(int priority)

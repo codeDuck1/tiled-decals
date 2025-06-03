@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CodeLite_Project Name="AssetPipelineCmd" Version="11000" InternalType="Console">
+  <Plugins>
+    <Plugin Name="qmake">
+      <![CDATA[00020001N0005Debug0000000000000001N0007Release000000000000]]>
+    </Plugin>
+  </Plugins>
   <VirtualDirectory Name="MeshOptimizer">
     <File Name="../../ThirdParty/OpenSource/meshoptimizer/src/vfetchoptimizer.cpp"/>
     <File Name="../../ThirdParty/OpenSource/meshoptimizer/src/vcacheoptimizer.cpp"/>
@@ -9,11 +14,6 @@
     <File Name="../../ThirdParty/OpenSource/meshoptimizer/src/allocator.cpp"/>
     <File Name="../../ThirdParty/OpenSource/meshoptimizer/src/meshoptimizer.h"/>
   </VirtualDirectory>
-  <Plugins>
-    <Plugin Name="qmake">
-      <![CDATA[00020001N0005Debug0000000000000001N0007Release000000000000]]>
-    </Plugin>
-  </Plugins>
   <VirtualDirectory Name="src">
     <File Name="../../../OS/Linux/LinuxToolsFileSystem.c"/>
     <File Name="../../../Utilities/FileSystem/ToolFileSystem.c"/>
@@ -48,8 +48,8 @@
       <ResourceCompiler Options=""/>
     </GlobalSettings>
     <Configuration Name="Debug" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Executable" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-g;-O0;-Wall;-Werror;-Wno-error=unused-function;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
-        <IncludePath Value="."/>
+      <Compiler Options="-g;-O0;-Wall;-Werror;-Wno-error=unused-function;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;-Wno-strict-aliasing;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;-Wno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+        <IncludePath Value="$(WorkspacePath)/../../../../Examples_3/Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/Headers/C"/>
       </Compiler>
       <Linker Options="-pthread;-l:kernel_astc_ispc.o;-l:kernel_astc_ispc_sse2.o;-l:kernel_astc_ispc_avx.o;-l:kernel_ispc.o;-l:kernel_ispc_sse2.o;-l:kernel_ispc_avx.o;" Required="yes">
         <LibraryPath Value="$(IntermediateDirectory)"/>
@@ -101,8 +101,8 @@
       </Completion>
     </Configuration>
     <Configuration Name="Release" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Executable" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-g;-O2;-Wall;-Werror;-Wno-error=unused-function;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O2;-Wall;-Werror;-mavx2;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
-        <IncludePath Value="."/>
+      <Compiler Options="-g;-O2;-Wall;-Werror;-Wno-error=unused-function;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;-Wno-strict-aliasing;" C_Options="-g;-O2;-Wall;-Werror;-mavx2;-Wno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+        <IncludePath Value="$(WorkspacePath)/../../../../Examples_3/Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/Headers/C"/>
         <Preprocessor Value="NDEBUG"/>
       </Compiler>
       <Linker Options="-pthread;-l:kernel_astc_ispc.o;-l:kernel_astc_ispc_sse2.o;-l:kernel_astc_ispc_avx.o;-l:kernel_ispc.o;-l:kernel_ispc_sse2.o;-l:kernel_ispc_avx.o;" Required="yes">

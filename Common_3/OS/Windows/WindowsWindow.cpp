@@ -32,7 +32,7 @@
 #include "../../Utilities/Interfaces/ILog.h"
 
 #include "../../Utilities/Math/Algorithms.h"
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 
 #pragma comment(lib, "WinMM.lib")
 #include <windowsx.h>

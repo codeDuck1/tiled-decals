@@ -43,6 +43,7 @@ void MultiplySoATransformQuaternion(int32_t _index, const Quat& _quat, ozz::span
 
     transpose4x4(aos_quats, &soa_transform_ref.rotation.x);
 }
+
 } // namespace
 
 void AnimatedObject::Initialize(Rig* rig, Animation* animation)
@@ -79,7 +80,7 @@ void AnimatedObject::Initialize(Rig* rig, Animation* animation)
 
     for (uint32_t i = 0; i < rig->mNumSoaJoints; ++i)
     {
-        mLocalTrans[i] = SoaTransform::identity();
+        mLocalTrans[i] = soaTransformIdentity();
     }
 }
 
@@ -138,7 +139,7 @@ void AnimatedObject::ComputeJointScales(const Matrix4& rootTransform)
         const mat4 parentMat = mJointModelMats[parentIndex];
         const mat4 childMat = mJointModelMats[childIndex];
 
-        vec3  boneDir = childMat.getCol3().getXYZ() - parentMat.getCol3().getXYZ();
+        vec3  boneDir = childMat.v[3].getXYZ() - parentMat.v[3].getXYZ();
         float boneLen = length(boneDir);
 
         // Save smallest boneLen for the root joints scale size
@@ -209,12 +210,12 @@ bool AnimatedObject::AimIK(AimIKDesc* params, const Point3& target)
         }
         else
         {
-            const Vector3 corrected_forward_ms((models[previous_joint] * rotate(correction, ikJob.forward)).getXYZ());
-            const Point3  corrected_offset_ms((models[previous_joint] * Point3(rotate(correction, ikJob.offset))).getXYZ());
+            const Vector3 corrected_forward_ms((models[previous_joint] * quatRotateVector(correction, ikJob.forward)).getXYZ());
+            const Point3 corrected_offset_ms((models[previous_joint] * Vector4(quatRotateVector(correction, ikJob.offset), 1.0f)).getXYZ());
 
             Matrix4 inv_joint = inverse(models[joint]);
-            ikJob.forward = (inv_joint * corrected_forward_ms).getXYZ();
-            ikJob.offset = (inv_joint * corrected_offset_ms).getXYZ();
+            ikJob.forward = (inv_joint * Vector4(corrected_forward_ms, 0.0f)).getXYZ();
+            ikJob.offset = (inv_joint * Vector4(corrected_offset_ms, 1.0f)).getXYZ();
         }
 
         if (!ikJob.Run())

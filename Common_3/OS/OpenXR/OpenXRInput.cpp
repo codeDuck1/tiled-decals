@@ -320,7 +320,7 @@ ControllerPoseData GetActionPose(OpenXRInputAction& action)
 
             // In the XR_REFERENCE_SPACE_TYPE_LOCAL space (0,0,-1) is forward
             Vector3 direction = Vector3(0.0f, 0.0f, -1.0f);
-            result.mDirection = rotate(rotation, direction);
+            result.mDirection = quatRotateVector(rotation, direction);
         }
     }
 
@@ -378,21 +378,21 @@ void platformUpdateInput(android_app* app, JNIEnv* env, uint32_t width, uint32_t
 
     ControllerPoseData& leftCtrl = gXrInput.mControllerPose[CONTROLLER_LEFT_INDEX];
     gInputValues[VRCTRL_LTR] = leftCtrl.mIsValid ? 1.0f : 0.0f;
-    gInputValues[VRCTRL_LPX] = leftCtrl.mPosition.getX();
-    gInputValues[VRCTRL_LPY] = leftCtrl.mPosition.getY();
-    gInputValues[VRCTRL_LPZ] = leftCtrl.mPosition.getZ();
-    gInputValues[VRCTRL_LDX] = leftCtrl.mDirection.getX();
-    gInputValues[VRCTRL_LDY] = leftCtrl.mDirection.getY();
-    gInputValues[VRCTRL_LDZ] = leftCtrl.mDirection.getZ();
+    gInputValues[VRCTRL_LPX] = leftCtrl.mPosition.x;
+    gInputValues[VRCTRL_LPY] = leftCtrl.mPosition.y;
+    gInputValues[VRCTRL_LPZ] = leftCtrl.mPosition.z;
+    gInputValues[VRCTRL_LDX] = leftCtrl.mDirection.x;
+    gInputValues[VRCTRL_LDY] = leftCtrl.mDirection.y;
+    gInputValues[VRCTRL_LDZ] = leftCtrl.mDirection.z;
 
     ControllerPoseData& rightCtrl = gXrInput.mControllerPose[CONTROLLER_RIGHT_INDEX];
     gInputValues[VRCTRL_RTR] = rightCtrl.mIsValid ? 1.0f : 0.0f;
-    gInputValues[VRCTRL_RPX] = rightCtrl.mPosition.getX();
-    gInputValues[VRCTRL_RPY] = rightCtrl.mPosition.getY();
-    gInputValues[VRCTRL_RPZ] = rightCtrl.mPosition.getZ();
-    gInputValues[VRCTRL_RDX] = rightCtrl.mDirection.getX();
-    gInputValues[VRCTRL_RDY] = rightCtrl.mDirection.getY();
-    gInputValues[VRCTRL_RDZ] = rightCtrl.mDirection.getZ();
+    gInputValues[VRCTRL_RPX] = rightCtrl.mPosition.x;
+    gInputValues[VRCTRL_RPY] = rightCtrl.mPosition.y;
+    gInputValues[VRCTRL_RPZ] = rightCtrl.mPosition.z;
+    gInputValues[VRCTRL_RDX] = rightCtrl.mDirection.x;
+    gInputValues[VRCTRL_RDY] = rightCtrl.mDirection.y;
+    gInputValues[VRCTRL_RDZ] = rightCtrl.mDirection.z;
 
     gDeltaTime = dt;
 }

@@ -2,10 +2,10 @@
 #include "../../../../../Utilities/Interfaces/ILog.h"
 #include "meshoptimizer.h"
 
-#include "../../../../../Utilities/Math/MathTypes.h"
+#include "../../../../../Utilities/Interfaces/IMath.h"
 
 #define MEM_MAX(a, b) ((a) > (b) ? (a) : (b))
-#define MIN_ALLOC_ALIGNMENT (MEM_MAX(VECTORMATH_MIN_ALIGN, MIN_MALLOC_ALIGNMENT))
+#define MIN_ALLOC_ALIGNMENT (MEM_MAX(TF_MATH_MIN_ALIGN, MIN_MALLOC_ALIGNMENT))
 
 static size_t buffer_length = 0;
 static size_t current_offset = 0;
@@ -34,7 +34,7 @@ void* Allocate(size_t size)
 
 void DeAllocate(void* b)
 {
-	UNREF_PARAM(b); 
+	UNREF_PARAM(b);
 	// we have a larger buffer, use it as default for the next memory allocations
 	if (current_buffer > 0)
 	{

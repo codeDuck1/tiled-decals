@@ -87,7 +87,7 @@ bool LocalToModelJob::Run() const {
        process;) {
     // Builds soa matrices from soa transforms.
     const SoaTransform& transform = input[i / 4];
-    const SoaFloat4x4 local_soa_matrices = SoaFloat4x4::FromAffine(
+    const SoaFloat4x4 local_soa_matrices = soaFloat4x4FromAffine(
         transform.translation, transform.rotation, transform.scale);
 
     // Converts to aos matrices.
