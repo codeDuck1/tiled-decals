@@ -58,36 +58,36 @@ void loadBakedSDFData(SDFMesh* outMesh, uint32_t startIdx, bool generateSDFVolum
 
 void adjustAABB(AABB* ownerAABB, const vec3& point)
 {
-    ownerAABB->minBounds.setX(fmin(point.getX(), ownerAABB->minBounds.getX()));
-    ownerAABB->minBounds.setY(fmin(point.getY(), ownerAABB->minBounds.getY()));
-    ownerAABB->minBounds.setZ(fmin(point.getZ(), ownerAABB->minBounds.getZ()));
+    ownerAABB->min.x = (fminf(point.x, ownerAABB->min.x));
+    ownerAABB->min.y = (fminf(point.y, ownerAABB->min.y));
+    ownerAABB->min.z = (fminf(point.z, ownerAABB->min.z));
 
-    ownerAABB->maxBounds.setX(fmax(point.getX(), ownerAABB->maxBounds.getX()));
-    ownerAABB->maxBounds.setY(fmax(point.getY(), ownerAABB->maxBounds.getY()));
-    ownerAABB->maxBounds.setZ(fmax(point.getZ(), ownerAABB->maxBounds.getZ()));
+    ownerAABB->max.x = (fmaxf(point.x, ownerAABB->max.x));
+    ownerAABB->max.y = (fmaxf(point.y, ownerAABB->max.y));
+    ownerAABB->max.z = (fmaxf(point.z, ownerAABB->max.z));
 }
 void adjustAABB(AABB* ownerAABB, const AABB& otherAABB)
 {
-    ownerAABB->minBounds.setX(fmin(otherAABB.minBounds.getX(), ownerAABB->minBounds.getX()));
-    ownerAABB->minBounds.setY(fmin(otherAABB.minBounds.getY(), ownerAABB->minBounds.getY()));
-    ownerAABB->minBounds.setZ(fmin(otherAABB.minBounds.getZ(), ownerAABB->minBounds.getZ()));
+    ownerAABB->min.x = (fminf(otherAABB.min.x, ownerAABB->min.x));
+    ownerAABB->min.y = (fminf(otherAABB.min.y, ownerAABB->min.y));
+    ownerAABB->min.z = (fminf(otherAABB.min.z, ownerAABB->min.z));
 
-    ownerAABB->maxBounds.setX(fmax(otherAABB.maxBounds.getX(), ownerAABB->maxBounds.getX()));
-    ownerAABB->maxBounds.setY(fmax(otherAABB.maxBounds.getY(), ownerAABB->maxBounds.getY()));
-    ownerAABB->maxBounds.setZ(fmax(otherAABB.maxBounds.getZ(), ownerAABB->maxBounds.getZ()));
+    ownerAABB->max.x = (fmaxf(otherAABB.max.x, ownerAABB->max.x));
+    ownerAABB->max.y = (fmaxf(otherAABB.max.y, ownerAABB->max.y));
+    ownerAABB->max.z = (fmaxf(otherAABB.max.z, ownerAABB->max.z));
 }
 
 void alignAABB(AABB* ownerAABB, float alignment)
 {
-    vec3 boxMin = ownerAABB->minBounds / alignment;
-    boxMin = vec3(floorf(boxMin.getX()) * alignment, floorf(boxMin.getY()) * alignment, 0.0f);
-    vec3 boxMax = ownerAABB->maxBounds / alignment;
-    boxMax = vec3(ceilf(boxMax.getX()) * alignment, ceilf(boxMax.getY()) * alignment, 0.0f);
+    vec3 boxMin = ownerAABB->min / alignment;
+    boxMin = vec3(floorf(boxMin.x) * alignment, floorf(boxMin.y) * alignment, 0.0f);
+    vec3 boxMax = ownerAABB->max / alignment;
+    boxMax = vec3(ceilf(boxMax.x) * alignment, ceilf(boxMax.y) * alignment, 0.0f);
     *ownerAABB = AABB(boxMin, boxMax);
 }
 
-vec3 calculateAABBSize(const AABB* ownerAABB) { return ownerAABB->maxBounds - ownerAABB->minBounds; }
+vec3 calculateAABBSize(const AABB* ownerAABB) { return ownerAABB->max - ownerAABB->min; }
 
-vec3 calculateAABBExtent(const AABB* ownerAABB) { return 0.5f * (ownerAABB->maxBounds - ownerAABB->minBounds); }
+vec3 calculateAABBExtent(const AABB* ownerAABB) { return 0.5f * (ownerAABB->max - ownerAABB->min); }
 
-vec3 calculateAABBCenter(const AABB* ownerAABB) { return (ownerAABB->maxBounds + ownerAABB->minBounds) * 0.5f; }
+vec3 calculateAABBCenter(const AABB* ownerAABB) { return (ownerAABB->max + ownerAABB->min) * 0.5f; }

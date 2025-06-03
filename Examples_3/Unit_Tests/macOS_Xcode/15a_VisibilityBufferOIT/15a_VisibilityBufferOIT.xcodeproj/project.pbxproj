@@ -51,13 +51,6 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		64E1CE1C2BA46CAC00A98798 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */;
-			proxyType = 1;
-			remoteGlobalIDString = B578F05FA1304339B5CEB8AB;
-			remoteInfo = ozz_animation;
-		};
 		64E1CE222BA46CB200A98798 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */;
@@ -71,13 +64,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = D0796ACE211ED7430028AFFD;
 			remoteInfo = ozz_base_IOS;
-		};
-		64E1CE262BA46CBF00A98798 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = E9A43919233DD588005BF1C7 /* The-Forge.xcodeproj */;
-			proxyType = 1;
-			remoteGlobalIDString = 5C172FC721414C490074EE71;
-			remoteInfo = "The-Forge_iOS";
 		};
 		B2AE335D29AE101D0039BEC0 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -419,10 +405,8 @@
 			buildRules = (
 			);
 			dependencies = (
-				64E1CE272BA46CBF00A98798 /* PBXTargetDependency */,
 				64E1CE252BA46CB900A98798 /* PBXTargetDependency */,
 				64E1CE232BA46CB200A98798 /* PBXTargetDependency */,
-				64E1CE1D2BA46CAC00A98798 /* PBXTargetDependency */,
 			);
 			name = 15a_VisibilityBufferOIT_iOS;
 			productName = 02_Texture;
@@ -590,7 +574,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "[[ $CONFIGURATION = \"Debug\" ]] && debug=\"--debug\"\n\npython3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"$SRCROOT/../../src/$PROJECT_NAME/Shaders/FSL/shaders.list\" -d \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Resources/Shaders/\" -b \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Resources/CompiledShaders\" -i \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}\" --cache-args -l MACOS --incremental --compile $debug\n";
+			shellScript = "[[ $CONFIGURATION = \"Debug\" ]] && debug=\"--debug\"\n\npython3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"$SRCROOT/../../src/$PROJECT_NAME/Shaders/FSL/shaders.list\" -d \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Resources/Shaders/\" -b \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Resources/CompiledShaders\" -i \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}\" --cache-args -l MACOS -t macos -a x86_64 --incremental --compile $debug\n";
 			showEnvVarsInLog = 0;
 		};
 		5C13A50524D1F7490023D339 /* Run Script */ = {
@@ -645,7 +629,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "[[ $CONFIGURATION = \"Debug\" ]] && debug=\"--debug\"\n\npython3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"$SRCROOT/../../src/$PROJECT_NAME/Shaders/FSL/shaders.list\" -d \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Shaders/\" -b \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/CompiledShaders\" -i \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}\" --cache-args -l IOS --incremental --compile $debug\n";
+			shellScript = "[[ $CONFIGURATION = \"Debug\" ]] && debug=\"--debug\"\n\npython3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"$SRCROOT/../../src/$PROJECT_NAME/Shaders/FSL/shaders.list\" -d \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Shaders/\" -b \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/CompiledShaders\" -i \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}\" --cache-args -l IOS -t ios -a arm64 --incremental --compile $debug\n";
 			showEnvVarsInLog = 0;
 		};
 /* End PBXShellScriptBuildPhase section */
@@ -674,11 +658,6 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		64E1CE1D2BA46CAC00A98798 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = ozz_animation;
-			targetProxy = 64E1CE1C2BA46CAC00A98798 /* PBXContainerItemProxy */;
-		};
 		64E1CE232BA46CB200A98798 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = ozz_animation_IOS;
@@ -688,11 +667,6 @@
 			isa = PBXTargetDependency;
 			name = ozz_base_IOS;
 			targetProxy = 64E1CE242BA46CB900A98798 /* PBXContainerItemProxy */;
-		};
-		64E1CE272BA46CBF00A98798 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = "The-Forge_iOS";
-			targetProxy = 64E1CE262BA46CBF00A98798 /* PBXContainerItemProxy */;
 		};
 		B2AE336929AE102A0039BEC0 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -740,7 +714,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = BT67ZY58A8;
 				EXCLUDED_ARCHS = armv7;
-				HEADER_SEARCH_PATHS = "";
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/iOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -767,7 +741,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = BT67ZY58A8;
 				EXCLUDED_ARCHS = armv7;
-				HEADER_SEARCH_PATHS = "";
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/iOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -807,7 +781,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7F6E004B2A93DA4500981E7B /* Debug_MacOS.xcconfig */;
 			buildSettings = {
-				HEADER_SEARCH_PATHS = "";
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/MacOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -822,7 +796,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7F6E00492A93DA4500981E7B /* Release_MacOS.xcconfig */;
 			buildSettings = {
-				HEADER_SEARCH_PATHS = "";
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/MacOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

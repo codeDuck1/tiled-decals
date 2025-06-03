@@ -30,7 +30,7 @@
 #include "../Interfaces/IApp.h"
 
 #include "../../Graphics/GraphicsConfig.h"
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 
 typedef uint64_t ProfileToken;
 #define PROFILE_INVALID_TOKEN (uint64_t) - 1

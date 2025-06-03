@@ -50,7 +50,7 @@
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 
 // Math
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 
 // input
 //  Animations
@@ -719,11 +719,11 @@ void ReloadScriptButtonCallback(void* pUserData)
 // Finds the vertex in the direction of the normal
 vec3 AABBGetVertex(const AABB& b, const vec3& normal)
 {
-    vec3 p = b.minBounds;
+    vec3 p = b.min;
     for (int i = 0; i < 3; ++i)
     {
         if (normal[i] >= 0.0f)
-            p[i] = b.maxBounds[i];
+            p[i] = b.max[i];
     }
     return p;
 }
@@ -732,7 +732,7 @@ bool AABBInFrustum(const AABB& b, vec4 frustumPlanes[6])
 {
     for (int i = 0; i < 6; i++)
     {
-        float distance = dot(AABBGetVertex(b, frustumPlanes[i].getXYZ()), frustumPlanes[i].getXYZ()) + frustumPlanes[i].getW();
+        float distance = dot(AABBGetVertex(b, frustumPlanes[i].getXYZ()), frustumPlanes[i].getXYZ()) + frustumPlanes[i].w;
         if (distance < 0.0f)
             return false;
     }
@@ -871,7 +871,7 @@ public:
 
         gDirectionalLightDirection = normalize(gDirectionalLightDirection);
         pCameraController = initFpsCameraController(camPos, lookAt);
-        pLightView = initGuiCameraController(f3Tov3(gDirectionalLightDirection), vec3(0, 0, 0));
+        pLightView = initGuiCameraController(gDirectionalLightDirection, vec3(0, 0, 0));
         pCameraController->setMotionParameters(camParameters);
 
         // INITIALIZE SCRIPTING
@@ -884,9 +884,9 @@ public:
                                 [cameraLocalPtr](ILuaStateWrap* state) -> int
                                 {
                                     vec3 pos = cameraLocalPtr->getViewPosition();
-                                    state->PushResultNumber(pos.getX());
-                                    state->PushResultNumber(pos.getY());
-                                    state->PushResultNumber(pos.getZ());
+                                    state->PushResultNumber(pos.x);
+                                    state->PushResultNumber(pos.y);
+                                    state->PushResultNumber(pos.z);
                                     return 3; // return amount of arguments
                                 });
         gLuaManager.SetFunction("SetCameraPosition",
@@ -1280,12 +1280,12 @@ public:
         gUniformDataCameraSkybox.mProjectView = projMat * viewMat;
 
         // Ensure we have the correct light view in case the position changes (right now it can change through the UI)
-        pLightView->moveTo(f3Tov3(normalize(gDirectionalLightDirection) * 100.0f));
+        pLightView->moveTo((normalize(gDirectionalLightDirection) * 100.0f));
         pLightView->lookAt(vec3(0.f));
         viewMat = pLightView->getViewMatrix();
 
         // lights
-        gUniformDataDirectionalLights.mDirectionalLights[0].mDirection = v3ToF3(normalize(f3Tov3(gDirectionalLightDirection)));
+        gUniformDataDirectionalLights.mDirectionalLights[0].mDirection = (normalize((gDirectionalLightDirection)));
         gUniformDataDirectionalLights.mDirectionalLights[0].mShadowMap = 0;
         gUniformDataDirectionalLights.mDirectionalLights[0].mIntensity = gDirectionalLightIntensity;
         gUniformDataDirectionalLights.mDirectionalLights[0].mColor = gDirectionalLightColor.getXYZ();
@@ -1342,8 +1342,8 @@ public:
 
             if (gUniformDataDirectionalLights.mNumDirectionalLights > 0)
                 gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, viewMat.mCamera,
-                                                   f3Tov3(gUniformDataDirectionalLights.mDirectionalLights[0].mDirection),
-                                                   f3Tov3(gUniformDataDirectionalLights.mDirectionalLights[0].mColor));
+                                                   (gUniformDataDirectionalLights.mDirectionalLights[0].mDirection),
+                                                   (gUniformDataDirectionalLights.mDirectionalLights[0].mColor));
             else
                 gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, viewMat.mCamera, vec3(0.0f, 10.0f, 2.0f),
                                                    vec3(1.0f, 1.0f, 1.0f));
@@ -1353,8 +1353,8 @@ public:
             {
                 vec3 skeletonPosition = vec3(20.0f - hairType * 10.0f, -5.5f, 10.0f);
                 AABB boundingBox;
-                boundingBox.minBounds = skeletonPosition + vec3(-2.0f, 0.0f, -2.0f);
-                boundingBox.maxBounds = skeletonPosition + vec3(2.0f, 9.0f, 2.0f);
+                boundingBox.min = skeletonPosition + vec3(-2.0f, 0.0f, -2.0f);
+                boundingBox.max = skeletonPosition + vec3(2.0f, 9.0f, 2.0f);
 
                 if (AABBInFrustum(boundingBox, frustumPlanes))
                 {
@@ -1390,10 +1390,10 @@ public:
                     if (gCapsules[i].mAttachedBone != -1)
                     {
                         GetCorrectedBoneTranformation(hairType, gCapsules[i].mAttachedBone, &boneMatrix, &boneRotation);
-                        vec4 p0 = vec4(f3Tov3(capsule.mCenter0), 1.0f);
-                        vec4 p1 = vec4(f3Tov3(capsule.mCenter1), 1.0f);
-                        capsule.mCenter0 = v3ToF3((boneMatrix * p0).getXYZ());
-                        capsule.mCenter1 = v3ToF3((boneMatrix * p1).getXYZ());
+                        vec4 p0 = vec4((capsule.mCenter0), 1.0f);
+                        vec4 p1 = vec4((capsule.mCenter1), 1.0f);
+                        capsule.mCenter0 = ((boneMatrix * p0).getXYZ());
+                        capsule.mCenter1 = ((boneMatrix * p1).getXYZ());
                     }
                     gFinalCapsules[hairType][i] = capsule;
                 }
@@ -1419,7 +1419,8 @@ public:
                     hair.mUniformDataHairSimulation.mTransform = boneMatrix * mat4::rotationZYX(transform.mOrientation) *
                                                                  mat4::translation(transform.mPosition) *
                                                                  mat4::scale(vec3(transform.mScale));
-                    hair.mUniformDataHairSimulation.mQuatRotation = Quat(boneRotation) * Quat(mat3::rotationZYX(transform.mOrientation));
+                    hair.mUniformDataHairSimulation.mQuatRotation =
+                        quatFromf3x3(boneRotation) * quatFromf3x3(mat3::rotationZYX(transform.mOrientation));
                     hair.mUniformDataHairSimulation.mScale = transform.mScale;
                     for (uint j = 0; j < hair.mUniformDataHairSimulation.mCapsuleCount; ++j)
                         hair.mUniformDataHairSimulation.mCapsules[j] = gFinalCapsules[hairType][hair.mCapsules[j]];
@@ -1445,11 +1446,11 @@ public:
                     gUniformDataDirectionalLights.mDirectionalLights[i].mShadowMap = i;
                     mat4 lookAt = mat4::lookAtRH(
                         Point3(headPos.getXYZ()),
-                        Point3(headPos.getXYZ() + normalize(f3Tov3(gUniformDataDirectionalLights.mDirectionalLights[i].mDirection))),
+                        Point3(headPos.getXYZ() + normalize((gUniformDataDirectionalLights.mDirectionalLights[i].mDirection))),
                         vec3(0.0f, 1.0f, 0.0f));
                     gUniformDataCameraHairShadows[hairType][i].mProjectView = orto * lookAt;
                     gUniformDataCameraHairShadows[hairType][i].mCamPos =
-                        headPos.getXYZ() - normalize(f3Tov3(gUniformDataDirectionalLights.mDirectionalLights[i].mDirection)) * 1000.0f;
+                        headPos.getXYZ() - normalize((gUniformDataDirectionalLights.mDirectionalLights[i].mDirection)) * 1000.0f;
                     gUniformDataDirectionalLights.mDirectionalLights[i].mShadowRange = shadowRange * 2.0f;
                 }
             }
@@ -3623,7 +3624,7 @@ public:
         groundUniform.mRoughness = 0.74f;
         groundUniform.mAlbedo = float3(0.3f, 0.3f, 0.3f);
         groundUniform.textureConfig = ETextureConfigFlags::TEXTURE_CONFIG_FLAGS_ALL & ~ETextureConfigFlags::VMF;
-        groundUniform.tiling = float2(groundScale.getX() / groundScale.getZ(), 1.0f);
+        groundUniform.tiling = float2(groundScale.x / groundScale.z, 1.0f);
         // gUniformDataObject.textureConfig = ETextureConfigFlags::NORMAL | ETextureConfigFlags::METALLIC | ETextureConfigFlags::AO |
         // ETextureConfigFlags::ROUGHNESS;
         BufferUpdateDesc objBuffUpdateDesc = { pUniformBufferGroundPlane };
@@ -3632,7 +3633,7 @@ public:
         endUpdateResource(&objBuffUpdateDesc);
 
         // Directional light
-        gUniformDataDirectionalLights.mDirectionalLights[0].mDirection = v3ToF3(normalize(f3Tov3(gDirectionalLightDirection)));
+        gUniformDataDirectionalLights.mDirectionalLights[0].mDirection = (normalize((gDirectionalLightDirection)));
         gUniformDataDirectionalLights.mDirectionalLights[0].mShadowMap = 0;
 
         gUniformDataDirectionalLights.mDirectionalLights[0].mColor = float3(255.0f, 180.0f, 117.0f) / 255.0f;
@@ -3869,14 +3870,14 @@ public:
         rootColor[1] = clamp(rootColor[1], 0.0f, 1.0f);
         rootColor[2] = clamp(rootColor[2], 0.0f, 1.0f);
         rootColor[3] = clamp(rootColor[3], 0.0f, 1.0f);
-        hairBuffer->mUniformDataHairShading.mRootColor = uint(rootColor.getX() * 255) << 24 | uint(rootColor.getY() * 255) << 16 |
-                                                         uint(rootColor.getZ() * 255) << 8 | uint(rootColor.getW() * 255);
+        hairBuffer->mUniformDataHairShading.mRootColor =
+            uint(rootColor.x * 255) << 24 | uint(rootColor.y * 255) << 16 | uint(rootColor.z * 255) << 8 | uint(rootColor.w * 255);
         strandColor[0] = clamp(strandColor[0], 0.0f, 1.0f);
         strandColor[1] = clamp(strandColor[1], 0.0f, 1.0f);
         strandColor[2] = clamp(strandColor[2], 0.0f, 1.0f);
         strandColor[3] = clamp(strandColor[3], 0.0f, 1.0f);
-        hairBuffer->mUniformDataHairShading.mStrandColor = uint(strandColor.getX() * 255) << 24 | uint(strandColor.getY() * 255) << 16 |
-                                                           uint(strandColor.getZ() * 255) << 8 | uint(strandColor.getW() * 255);
+        hairBuffer->mUniformDataHairShading.mStrandColor =
+            uint(strandColor.x * 255) << 24 | uint(strandColor.y * 255) << 16 | uint(strandColor.z * 255) << 8 | uint(strandColor.w * 255);
         hairBuffer->mUniformDataHairShading.mKDiffuse = kDiffuse;
         hairBuffer->mUniformDataHairShading.mKSpecular1 = kSpecular1;
         hairBuffer->mUniformDataHairShading.mKExponent1 = kExponent1;

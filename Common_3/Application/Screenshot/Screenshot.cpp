@@ -404,8 +404,9 @@ void captureScreenshot(ScreenshotDesc* pDesc)
     rtBarrier.mNewState = RESOURCE_STATE_SHADER_RESOURCE;
     cmdResourceBarrier(cmd, 1, &bufBarrier, 0, NULL, 1, &rtBarrier);
 
-    uint3 threadGroupSize = pScreenshotCapturer->pCopyShader->mNumThreadsPerGroup;
+    uint3 threadGroupSize = *(uint3*)pScreenshotCapturer->pCopyShader->mNumThreadsPerGroup;
     cmdBindPipeline(cmd, pCopyPipeline);
+
     cmdBindDescriptorSet(cmd, 0, pScreenshotCapturer->pCopyDescriptorSet);
     cmdDispatch(cmd, (rtWidth + threadGroupSize.x - 1) / threadGroupSize.x, (rtHeight + threadGroupSize.y - 1) / threadGroupSize.y, 1);
 

@@ -59,7 +59,7 @@
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/SkeletonBatcher.h"
 
 // Math
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 #include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
 
 // Memory
@@ -2145,14 +2145,14 @@ public:
 
         // Generate attached object vertex buffer
         gNumberOfCuboidPoints = 0;
-        generateCuboidPoints(NULL, &gNumberOfCuboidPoints);
+        generateCuboidPoints(NULL, &gNumberOfCuboidPoints, 1.0f, 1.0f, 1.0f, Vector3(0.0f));
         pCuboidPoints = (float*)tf_malloc(sizeof(float) * gNumberOfCuboidPoints);
-        generateCuboidPoints(pCuboidPoints, &gNumberOfCuboidPoints);
+        generateCuboidPoints(pCuboidPoints, &gNumberOfCuboidPoints, 1.0f, 1.0f, 1.0f, Vector3(0.0f));
 
         // Generate cubes vertex buffer
-        generateCuboidPoints(NULL, &gNumberOfCubes, 0.065f, 0.065f, 0.065f); // Use cuboids of size 1x1x1
+        generateCuboidPoints(NULL, &gNumberOfCubes, 0.065f, 0.065f, 0.065f, Vector3(0.0f)); // Use cuboids of size 1x1x1
         pCubesPoints = (float*)tf_malloc(sizeof(float) * gNumberOfCubes);
-        generateCuboidPoints(pCubesPoints, &gNumberOfCubes, 0.065f, 0.065f, 0.065f); // Use cuboids of size 1x1x1
+        generateCuboidPoints(pCubesPoints, &gNumberOfCubes, 0.065f, 0.065f, 0.065f, Vector3(0.0f)); // Use cuboids of size 1x1x1
 
         gOzzLogoRig.Initialize(RD_ANIMATIONS, gOzzLogoName);
 
@@ -2767,14 +2767,14 @@ public:
         static float time = 0.0f;
         time += 2.0f * deltaTime;
 
-        Vector3 stickPos = gStickFigureAnimObject[0].mJointWorldMats[0].getTranslation();
-        gAimTarget = Point3(sin(time * .5f), cos(time * .25f), cos(time) * .5f + .5f);
+        Vector3 stickPos = (gStickFigureAnimObject[0].mJointWorldMats[0])[3].getXYZ();
+        gAimTarget = Point3(sinf(time * .5f), cosf(time * .25f), cosf(time) * .5f + .5f);
 
         gUniformDataTarget.mViewMatrix = viewMat.mCamera;
         gUniformDataTarget.mProjectView = projViewMat;
         gUniformDataTarget.mLightPosition = Vector4(lightPos);
         gUniformDataTarget.mLightColor = Vector4(lightColor);
-        gUniformDataTarget.mToWorldMat[0] = Matrix4(Matrix3::identity() * 0.25f, Vector3(stickPos + gAimTarget));
+        gUniformDataTarget.mToWorldMat[0] = Matrix4(Matrix3::identity() * 0.25f, Vector3(stickPos + (Vector3)gAimTarget));
         gUniformDataTarget.mColor[0] = Vector4(1.0f, 0.0f, 0.0f, 1.0f);
         gUniformDataTarget.mJointColor = Vector4(1.0f, 0.0f, 0.0f, 1.0f);
 
@@ -2827,7 +2827,7 @@ public:
                 if (gUIData.mIKParams.mTwoBoneIK)
                 {
                     Matrix4 mat = gStickFigureAnimObject[i].mJointModelMats[gTwoBonesIKDesc.mJointChain[2]];
-                    Point3  twoBoneTarget = Point3(mat.getCol3()) + Vector3(0.0f, gUIData.mIKParams.mFoot, 0.0f);
+                    Point3  twoBoneTarget = (Vector3)mat[3].getXYZ() + Vector3(0.0f, gUIData.mIKParams.mFoot, 0.0f);
 
                     if (!gStickFigureAnimObject[i].TwoBonesIK(&gTwoBonesIKDesc, twoBoneTarget))
                         LOGF(eINFO, "Two bone IK failed!");
@@ -2863,10 +2863,10 @@ public:
             {
                 // Alter to view front of ozz logo
                 mat4 cameraMat = gOzzLogoAnimObject.mJointWorldMats[gCameraIndex];
-                vec4 cameraMatCol3 = cameraMat.getCol3();
-                vec3 viewPos = vec3(cameraMatCol3.getX(), cameraMatCol3.getY(), -cameraMatCol3.getZ());
-                vec4 cameraMatCol2 = cameraMat.getCol2();
-                vec3 lookAt = vec3(-cameraMatCol2.getX(), -cameraMatCol2.getY(), cameraMatCol2.getZ()) + viewPos;
+                vec4 cameraMatCol3 = cameraMat[3];
+                vec3 viewPos = vec3(cameraMatCol3.x, cameraMatCol3.y, -cameraMatCol3.z);
+                vec4 cameraMatCol2 = cameraMat[2];
+                vec3 lookAt = vec3(-cameraMatCol2.x, -cameraMatCol2.y, cameraMatCol2.z) + viewPos;
                 pCameraController->moveTo(viewPos);
                 pCameraController->lookAt(lookAt);
             }
@@ -3346,7 +3346,7 @@ public:
             if (gUIData.mIKParams.mTwoBoneIK)
             {
                 Matrix4 mat = animSystem[i].mJointModelMats[gTwoBonesIKDesc.mJointChain[2]];
-                Point3  twoBoneTarget = Point3(mat.getCol3()) + Vector3(0.0f, gUIData.mIKParams.mFoot, 0.0f);
+                Point3  twoBoneTarget = (Vector3)mat[3].getXYZ() + Vector3(0.0f, gUIData.mIKParams.mFoot, 0.0f);
 
                 if (!animSystem[i].TwoBonesIK(&gTwoBonesIKDesc, twoBoneTarget))
                     LOGF(eINFO, "Two bone IK failed!");

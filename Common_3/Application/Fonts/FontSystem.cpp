@@ -491,8 +491,8 @@ void cmdDrawTextWithFont(Cmd* pCmd, float2 screenCoordsInPx, const FontDrawDesc*
     ASSERT(pDesc->pText);
 
     const char* message = pDesc->pText;
-    float       x = screenCoordsInPx.getX();
-    float       y = screenCoordsInPx.getY();
+    float       x = screenCoordsInPx.x;
+    float       y = screenCoordsInPx.y;
     int         fontID = pDesc->mFontID;
     unsigned    color = pDesc->mFontColor;
     float       size = pDesc->mFontSize;

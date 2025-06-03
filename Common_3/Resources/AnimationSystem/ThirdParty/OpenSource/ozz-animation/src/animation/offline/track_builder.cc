@@ -187,13 +187,13 @@ void Fixup<RawQuaternionTrack::Keyframes>(
 
     // Ensures quaternions are all on the same hemisphere.
     if (i == 0) {
-      if (src_key.getW() < 0.f) {
+      if (src_key.w < 0.f) {
         src_key = -src_key;  // Q an -Q are the same rotation.
       }
     } else {
       RawQuaternionTrack::ValueType& prev_key = (*_keyframes)[i - 1].value;
-      const float dot = src_key.getX() * prev_key.getX() + src_key.getY() * prev_key.getY() +
-                        src_key.getZ() * prev_key.getZ() + src_key.getW() * prev_key.getW();
+      const float dot = src_key.x * prev_key.x + src_key.y * prev_key.y +
+                        src_key.z * prev_key.z + src_key.w * prev_key.w;
       if (dot < 0.f) {
         src_key = -src_key;  // Q an -Q are the same rotation.
       }

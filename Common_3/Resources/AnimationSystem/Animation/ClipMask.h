@@ -26,7 +26,7 @@
 
 #include "../ThirdParty/OpenSource/ozz-animation/include/ozz/base/memory/allocator.h"
 
-#include "../../../Utilities/Math/MathTypes.h"
+#include "../../../Utilities/Interfaces/IMath.h"
 
 #include "Rig.h"
 

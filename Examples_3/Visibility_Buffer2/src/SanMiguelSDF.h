@@ -27,7 +27,7 @@
 
 #define MAX_MESH_NAME_LEN 128
 
-#include "../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../Common_3/Utilities/Interfaces/IMath.h"
 
 #include "SanMiguel.h"
 /************************************************************************/

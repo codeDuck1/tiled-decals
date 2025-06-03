@@ -19,76 +19,59 @@
   <Project Name="ozz_animation" Path="../../../Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/Ubuntu/ozz_animation.project" Active="No"/>
   <Project Name="ozz_animation_offline" Path="../../../Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/Ubuntu/ozz_animation_offline.project" Active="No"/>
   <Project Name="15a_VisibilityBufferOIT" Path="15a_VisibilityBufferOIT/15a_VisibilityBufferOIT.project" Active="No"/>
-  <Project Name="34_Input" Path="34_Input/34_Input.project" Active="No"/>
+  <Project Name="34_Input" Path="34_Input/34_Input.project" Active="Yes"/>
   <Project Name="36_AlgorithmsAndContainers" Path="36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.project" Active="No"/>
-  <Project Name="39_ParticleSystem" Path="39_ParticleSystem/39_ParticleSystem.project" Active="Yes"/>
+  <Project Name="39_ParticleSystem" Path="39_ParticleSystem/39_ParticleSystem.project" Active="No"/>
   <BuildMatrix>
     <WorkspaceConfiguration Name="Debug">
       <Environment/>
-      <Project Name="Renderer" ConfigName="Debug"/>
-      <Project Name="OS" ConfigName="Debug"/>
       <Project Name="01_Transformations" ConfigName="Debug"/>
       <Project Name="03_MultiThread" ConfigName="Debug"/>
       <Project Name="04_QueueSubmitProfiling" ConfigName="Debug"/>
-      <Project Name="06_MaterialPlayground" ConfigName="Debug"/>
       <Project Name="06_MaterialPlayground" ConfigName="Debug"/>
       <Project Name="09_LightShadowPlayground" ConfigName="Debug"/>
       <Project Name="10_ScreenSpaceReflections" ConfigName="Debug"/>
       <Project Name="12_ZipFileSystem" ConfigName="Debug"/>
       <Project Name="14_WaveIntrinsics" ConfigName="Debug"/>
-      <Project Name="16_Raytracing" ConfigName="Debug"/>
-      <Project Name="21_Playback" ConfigName="Debug"/>
-      <Project Name="22_Blending" ConfigName="Debug"/>
-      <Project Name="23_JointAttachment" ConfigName="Debug"/>
-      <Project Name="24_PartialBlending" ConfigName="Debug"/>
-      <Project Name="25_AdditiveBlending" ConfigName="Debug"/>
-      <Project Name="26_BakedPhysics" ConfigName="Debug"/>
-      <Project Name="27_MultiThread" ConfigName="Debug"/>
-      <Project Name="28_Skinning" ConfigName="Debug"/>
-      <Project Name="ozz_base" ConfigName="Debug"/>
-      <Project Name="ozz_animation" ConfigName="Debug"/>
-      <Project Name="ozz_animation_offline" ConfigName="Debug"/>
-      <Project Name="29_InverseKinematic" ConfigName="Debug"/>
       <Project Name="15a_VisibilityBufferOIT" ConfigName="Debug"/>
-      <Project Name="34_Input" ConfigName="Debug"/>
+      <Project Name="16_Raytracing" ConfigName="Debug"/>
       <Project Name="19_CodeHotReload_Main" ConfigName="Debug"/>
       <Project Name="19a_CodeHotReload_Game" ConfigName="Debug"/>
-      <Project Name="36_AlgorithmsAndContainers" ConfigName="Debug"/>
       <Project Name="21_Animations" ConfigName="Debug"/>
+      <Project Name="28_Skinning" ConfigName="Debug"/>
+      <Project Name="34_Input" ConfigName="Debug"/>
+      <Project Name="36_AlgorithmsAndContainers" ConfigName="Debug"/>
       <Project Name="39_ParticleSystem" ConfigName="Debug"/>
+      <Project Name="OS" ConfigName="Debug"/>
+      <Project Name="ozz_animation" ConfigName="Debug"/>
+      <Project Name="ozz_animation_offline" ConfigName="Debug"/>
+      <Project Name="ozz_base" ConfigName="Debug"/>
+      <Project Name="Renderer" ConfigName="Debug"/>
     </WorkspaceConfiguration>
     <WorkspaceConfiguration Name="Release">
       <Environment/>
-      <Project Name="Renderer" ConfigName="Release"/>
-      <Project Name="ozz_base" ConfigName="Release"/>
-      <Project Name="ozz_animation_offline" ConfigName="Release"/>
-      <Project Name="ozz_animation" ConfigName="Release"/>
-      <Project Name="OS" ConfigName="Release"/>
-      <Project Name="28_Skinning" ConfigName="Release"/>
-      <Project Name="27_MultiThread" ConfigName="Release"/>
-      <Project Name="26_BakedPhysics" ConfigName="Release"/>
-      <Project Name="25_AdditiveBlending" ConfigName="Release"/>
-      <Project Name="24_PartialBlending" ConfigName="Release"/>
-      <Project Name="23_JointAttachment" ConfigName="Release"/>
-      <Project Name="22_Blending" ConfigName="Release"/>
-      <Project Name="21_Playback" ConfigName="Release"/>
-      <Project Name="16_Raytracing" ConfigName="Release"/>
-      <Project Name="14_WaveIntrinsics" ConfigName="Release"/>
-      <Project Name="12_ZipFileSystem" ConfigName="Release"/>
-      <Project Name="10_ScreenSpaceReflections" ConfigName="Release"/>
-      <Project Name="09_LightShadowPlayground" ConfigName="Release"/>
-      <Project Name="06_MaterialPlayground" ConfigName="Release"/>
+      <Project Name="01_Transformations" ConfigName="Release"/>
       <Project Name="03_MultiThread" ConfigName="Release"/>
       <Project Name="04_QueueSubmitProfiling" ConfigName="Release"/>
-      <Project Name="01_Transformations" ConfigName="Release"/>
-      <Project Name="29_InverseKinematic" ConfigName="Release"/>
+      <Project Name="06_MaterialPlayground" ConfigName="Release"/>
+      <Project Name="09_LightShadowPlayground" ConfigName="Release"/>
+      <Project Name="10_ScreenSpaceReflections" ConfigName="Release"/>
+      <Project Name="12_ZipFileSystem" ConfigName="Release"/>
+      <Project Name="14_WaveIntrinsics" ConfigName="Release"/>
       <Project Name="15a_VisibilityBufferOIT" ConfigName="Release"/>
-      <Project Name="34_Input" ConfigName="Release"/>
+      <Project Name="16_Raytracing" ConfigName="Release"/>
       <Project Name="19_CodeHotReload_Main" ConfigName="Release"/>
       <Project Name="19a_CodeHotReload_Game" ConfigName="Release"/>
-      <Project Name="36_AlgorithmsAndContainers" ConfigName="Release"/>
       <Project Name="21_Animations" ConfigName="Release"/>
+      <Project Name="28_Skinning" ConfigName="Release"/>
+      <Project Name="34_Input" ConfigName="Release"/>
+      <Project Name="36_AlgorithmsAndContainers" ConfigName="Release"/>
       <Project Name="39_ParticleSystem" ConfigName="Release"/>
+      <Project Name="OS" ConfigName="Release"/>
+      <Project Name="ozz_animation" ConfigName="Release"/>
+      <Project Name="ozz_animation_offline" ConfigName="Release"/>
+      <Project Name="ozz_base" ConfigName="Release"/>
+      <Project Name="Renderer" ConfigName="Release"/>
     </WorkspaceConfiguration>
   </BuildMatrix>
 </CodeLite_Workspace>

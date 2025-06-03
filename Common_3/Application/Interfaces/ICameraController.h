@@ -28,7 +28,7 @@
 
 #include "../../OS/Interfaces/IOperatingSystem.h"
 
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 
 struct CameraMotionParameters
 {
@@ -187,25 +187,25 @@ inline void CameraMatrix::superFrustumReverseZ(const CameraMatrix& views, float 
     GetOpenXRViewFovs(leftEyeFovs, rightEyeFovs);
 
     // Vector pointing from left eye to right eye
-    const Vector3 leftEyeToRightEyeDir = views.mRightEye.getTranslation() - views.mLeftEye.getTranslation();
+    const Vector3 leftEyeToRightEyeDir = (views.mRightEye[3] - views.mLeftEye[3]).getXYZ();
     const Vector3 normalizedLeftToRight = normalize(leftEyeToRightEyeDir);
 
     // IPD is the distance between each view's origin, which is the real world distance between each eye
     float ipd = length(leftEyeToRightEyeDir);
 
-    float leftFov = leftEyeFovs.x;
-    float rightFov = rightEyeFovs.y;
+    // expand fov a bit to fix triangles on edges
+    float leftFov = leftEyeFovs.x * 1.025f;
+    float rightFov = rightEyeFovs.y * 1.025f;
     float topFov = leftEyeFovs.z;
     float bottomFov = leftEyeFovs.w;
 
     // How we need the new view origin to go back
-    float recession = ipd / (tan(-leftFov) + tan(rightFov));
+    float   recession = ipd / (tanf(-leftFov) + tanf(rightFov));
     // The new view origin offset along the leftEyeToRightEyeDir axis
-    float viewCenterOffset = ipd * tan(-leftFov);
+    float   viewCenterOffset = ipd * tanf(-leftFov);
+    Vector3 viewDirection = normalize(-f4x4GetRow(views.mLeftEye, 2).getXYZ());
 
-    Vector3 viewDirection = normalize(-views.mLeftEye.getRow(2).getXYZ());
-
-    Vector3 superFrustumOrigin = views.mLeftEye.getTranslation();
+    Vector3 superFrustumOrigin = views.mLeftEye[3].getXYZ();
     superFrustumOrigin += viewCenterOffset * normalizedLeftToRight;
     superFrustumOrigin -= recession * viewDirection;
     outView = views.mLeftEye;
@@ -253,22 +253,22 @@ inline void CameraMatrix::extractFrustumClipPlanes(const CameraMatrix& vp, Vecto
 {
 #if defined(QUEST_VR)
     // Left plane
-    lcp = vp.mLeftEye.getRow(3) + vp.mLeftEye.getRow(0);
+    lcp = f4x4GetRow(vp.mLeftEye, 3) + f4x4GetRow(vp.mLeftEye, 0);
 
     // Right plane
-    rcp = vp.mRightEye.getRow(3) - vp.mRightEye.getRow(0);
+    rcp = f4x4GetRow(vp.mRightEye, 3) - f4x4GetRow(vp.mRightEye, 0);
 
     // Bottom plane
-    bcp = vp.mLeftEye.getRow(3) + vp.mLeftEye.getRow(1);
+    bcp = f4x4GetRow(vp.mLeftEye, 3) + f4x4GetRow(vp.mLeftEye, 1);
 
     // Top plane
-    tcp = vp.mLeftEye.getRow(3) - vp.mLeftEye.getRow(1);
+    tcp = f4x4GetRow(vp.mLeftEye, 3) - f4x4GetRow(vp.mLeftEye, 1);
 
     // Near plane
-    ncp = vp.mLeftEye.getRow(3) + vp.mLeftEye.getRow(2);
+    ncp = f4x4GetRow(vp.mLeftEye, 3) + f4x4GetRow(vp.mLeftEye, 2);
 
     // Far plane
-    fcp = vp.mLeftEye.getRow(3) - vp.mLeftEye.getRow(2);
+    fcp = f4x4GetRow(vp.mLeftEye, 3) - f4x4GetRow(vp.mLeftEye, 2);
 
     // Normalize if needed
     if (normalizePlanes)

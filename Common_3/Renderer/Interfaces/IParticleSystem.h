@@ -25,7 +25,7 @@
 #pragma once
 
 #include "../../Application/Config.h"
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 
 typedef struct Texture                    Texture;
 typedef struct Cmd                        Cmd;

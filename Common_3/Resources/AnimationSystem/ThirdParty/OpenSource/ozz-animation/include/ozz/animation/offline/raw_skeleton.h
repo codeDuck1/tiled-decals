@@ -67,7 +67,7 @@ struct OZZ_ANIMOFFLINE_DLL RawSkeleton {
     bstring name = bempty();
 
     // Joint rest pose transformation in local space.
-    AffineTransform transform = AffineTransform::identity();
+    AffineTransform transform = affineTransformIdentity();
   };
 
   // Tests for *this validity.

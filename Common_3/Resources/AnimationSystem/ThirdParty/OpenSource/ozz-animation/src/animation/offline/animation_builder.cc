@@ -188,9 +188,9 @@ void CopyToAnimation(_SortingKey* _src,
     key.ratio = src[i].key.time * _inv_duration;
     key.track = src[i].track;
 
-    key.value[0] = FloatToHalfTemp(src[i].key.value.getX());
-    key.value[1] = FloatToHalfTemp(src[i].key.value.getY());
-    key.value[2] = FloatToHalfTemp(src[i].key.value.getZ());
+    key.value[0] = FloatToHalfTemp(src[i].key.value.x);
+    key.value[1] = FloatToHalfTemp(src[i].key.value.y);
+    key.value[2] = FloatToHalfTemp(src[i].key.value.z);
   }
 }
 
@@ -207,7 +207,7 @@ bool LessAbs(float _left, float _right) {
 // improved by pre-multiplying each componenent by sqrt(2).
 void CompressQuat(const Quat& _src, ozz::animation::QuaternionKey* _dest) {
   // Finds the largest quaternion component.
-  const float quat[4] = {_src.getX(), _src.getY(), _src.getZ(), _src.getW()};
+  const float quat[4] = {_src.x, _src.y, _src.z, _src.w};
   const ptrdiff_t largest = std::max_element(quat, quat + 4, LessAbs) - quat;
   ASSERT(largest <= 3);
   _dest->largest = largest & 0x3;
@@ -247,20 +247,20 @@ void CopyToAnimation(SortingRotationKey* _src,
   SortingRotationKey* src = _src;
   for (size_t i = 0; i < src_count; ++i) {
     Quat src_key = identity;
-    if (norm(src[i].key.value) != 0.f) {
+    if (quatNorm(src[i].key.value) != 0.f) {
       src_key = normalize(src[i].key.value);
     }
 
     if (track != src[i].track) {   // First key of the track.
-      if (src_key.getW() < 0.f) {  // .w eq to a dot with identity quaternion.
+      if (src_key.w < 0.f) {  // .w eq to a dot with identity quaternion.
         src_key = -src_key;        // Q an -Q are the same rotation.
       }
     } else {  // Still on the same track: so fixes-up quaternion.
       const Quat prev_key = src[i - 1].key.value;
 
       const float dot =
-          src_key.getX() * prev_key.getX() + src_key.getY() * prev_key.getY() +
-          src_key.getZ() * prev_key.getZ() + src_key.getW() * prev_key.getW();
+          src_key.x * prev_key.x + src_key.y * prev_key.y +
+          src_key.z * prev_key.z + src_key.w * prev_key.w;
       if (dot < 0.f) {
         src_key = -src_key;  // Q an -Q are the same rotation.
       }

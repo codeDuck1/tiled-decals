@@ -136,7 +136,7 @@ static float gaussian(float x, float sigma)
 {
     x = abs(x) / sigma;
     x *= x;
-    return exp(-0.5f * x);
+    return expf(-0.5f * x);
 }
 
 enum DisplayColorRange
@@ -540,8 +540,8 @@ void SetupDebugTexturesWindow()
     if (!pDebugTexturesWindow)
     {
         UIComponentDesc UIComponentDesc = {};
-        UIComponentDesc.mStartSize = vec2(UIComponentDesc.mStartSize.getX(), UIComponentDesc.mStartSize.getY());
-        UIComponentDesc.mStartPosition.setY(screenSize.getY() - texSize.getY() - 50.f);
+        UIComponentDesc.mStartSize = vec2(UIComponentDesc.mStartSize.x, UIComponentDesc.mStartSize.y);
+        UIComponentDesc.mStartPosition.y = (screenSize.y - texSize.y - 50.f);
         uiAddComponent("DEBUG RTs", &UIComponentDesc, &pDebugTexturesWindow);
 
         DebugTexturesWidget widget;
@@ -1393,13 +1393,12 @@ public:
             uint  currentCameraFrame = (uint)(gCameraWalkingTime / 0.00833f);
             float remind = gCameraWalkingTime - (float)currentCameraFrame * 0.00833f;
 
-            float3 newPos = v3ToF3(
-                lerp(f3Tov3(gCameraPathData[2 * currentCameraFrame]), f3Tov3(gCameraPathData[2 * (currentCameraFrame + 1)]), remind));
-            pCameraController->moveTo(f3Tov3(newPos) * SCENE_SCALE);
+            float3 newPos = (lerp((gCameraPathData[2 * currentCameraFrame]), (gCameraPathData[2 * (currentCameraFrame + 1)]), remind));
+            pCameraController->moveTo((newPos)*SCENE_SCALE);
 
-            float3 newLookat = v3ToF3(lerp(f3Tov3(gCameraPathData[2 * currentCameraFrame + 1]),
-                                           f3Tov3(gCameraPathData[2 * (currentCameraFrame + 1) + 1]), remind));
-            pCameraController->lookAt(f3Tov3(newLookat) * SCENE_SCALE);
+            float3 newLookat =
+                (lerp((gCameraPathData[2 * currentCameraFrame + 1]), (gCameraPathData[2 * (currentCameraFrame + 1) + 1]), remind));
+            pCameraController->lookAt((newLookat)*SCENE_SCALE);
         }
 
         updateDynamicUIElements();
@@ -2574,12 +2573,12 @@ public:
         // It should cover the courtyard area with tree...
         for (uint32_t i = 0; i < LIGHT_COUNT; i++)
         {
-            gLightData[i].position.setX(randomFloat(-90.0f, 55.0f));
-            gLightData[i].position.setY(40.0f);
-            gLightData[i].position.setZ(randomFloat(-15.0f, 120.0f));
-            gLightData[i].color.setX(randomFloat01());
-            gLightData[i].color.setY(randomFloat01());
-            gLightData[i].color.setZ(randomFloat01());
+            gLightData[i].position.x = (randomFloat(-90.0f, 55.0f));
+            gLightData[i].position.y = (40.0f);
+            gLightData[i].position.z = (randomFloat(-15.0f, 120.0f));
+            gLightData[i].color.x = (randomFloat01());
+            gLightData[i].color.y = (randomFloat01());
+            gLightData[i].color.z = (randomFloat01());
         }
         BufferLoadDesc batchUb = {};
         batchUb.mDesc.mSize = sizeof(gLightData);
@@ -2719,8 +2718,8 @@ public:
         /************************************************************************/
         // Lighting data
         /************************************************************************/
-        currentFrame->gPerFrameUniformData.camPos = v4ToF4(vec4(pCameraController->getViewPosition()));
-        currentFrame->gPerFrameUniformData.lightDir = v4ToF4(vec4(lightDir));
+        currentFrame->gPerFrameUniformData.camPos = (vec4(pCameraController->getViewPosition()));
+        currentFrame->gPerFrameUniformData.lightDir = (vec4(lightDir));
         currentFrame->gPerFrameUniformData.twoOverRes = twoOverRes;
         currentFrame->gPerFrameUniformData.esmControl = gAppSettings.mEsmControl;
         currentFrame->gPerFrameUniformData.mGodRayScatterFactor = gGodRayConstant.mScatterFactor;

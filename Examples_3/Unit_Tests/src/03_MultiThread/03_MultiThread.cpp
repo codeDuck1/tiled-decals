@@ -38,7 +38,7 @@
 #include "../../../../Common_3/Utilities/Interfaces/IThread.h"
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
 
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
 
@@ -448,7 +448,8 @@ public:
                 addResource(&vbDesc, NULL);
             }
         }
-        graphDataSize = sizeof(GraphVertex) * gSampleCount;
+        uint32_t s = sizeof(GraphVertex);
+        graphDataSize = s * gSampleCount;
         for (uint i = 0; i < gDataBufferCount; ++i)
         {
             BufferLoadDesc vbDesc = {};

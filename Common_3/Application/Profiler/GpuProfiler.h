@@ -23,7 +23,7 @@
  */
 
 #pragma once
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 
 struct Cmd;
 struct Renderer;

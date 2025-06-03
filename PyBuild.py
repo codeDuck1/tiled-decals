@@ -1532,9 +1532,9 @@ def CreateXcodeBuildCommand(skipMacos, skipIos, skipIosCodeSigning,path,scheme,c
 		logLevel = "-hideShellScriptEnvironment"
 
 	if isWorkspace:
-		command = ["xcodebuild",logLevel,"-workspace",path,"-configuration",configuration,"build","-parallelizeTargets","-scheme",scheme]
+		command = ["xcodebuild",logLevel,"-workspace",path,"-configuration",configuration,"build", "-scheme",scheme]
 	else:
-		command = ["xcodebuild",logLevel,"-project",path,"-configuration",configuration,"build","-parallelizeTargets","-scheme",scheme]
+		command = ["xcodebuild",logLevel,"-project",path,"-configuration",configuration,"build", "-scheme",scheme]
 
 	if scheme == "BuildAll_iOS":
 		iosDeviceId = "7093e4bec07693af33c2894d8c29980585e735b8"
@@ -3815,12 +3815,12 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 		for platform in androidPlatform:
 			if ".sln" in proj:
 				for conf in androidConfigurations:
-					command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + platform,"/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
+					command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + platform,"/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build","/m:1"]
 					#print(command)
 					if ShouldRunStep(f'{proj}|{platform}|{conf}'):
 						retCode = ExecuteBuild(command, filename, conf, platform)
 			elif ".buildproj" in proj:
-				command = [msBuildPath, filename, "/p:Platform=" + platform, "/m","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
+				command = [msBuildPath, filename, "/p:Platform=" + platform, "/m","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build","/m:1"]
 				if ShouldRunStep(f'{proj}|{platform}'):
 					retCode = ExecuteBuild(command, filename, "All Configurations", platform)
 
@@ -3862,42 +3862,106 @@ def FilterSolutionProjects(UT_solution):
 		"RendererProspero", # prospero
 		"SpirvTools"
 	}
+	build_order = [
+		"OS",
+		"ozz_base",
+		"ozz_animation_offline",
+		"ozz_animation",
+		"RendererVulkan",   # switch
+		"RendererGnm",      # orbis
+		"RendererProspero", # prospero
+		"Renderer"
+	]
 	hash_pattern = r"\{\w{8}-\w{4}-\w{4}-\w{4}-\w{12}\}"
 
-	proj_pattern = re.compile(r'Project\("' + hash_pattern + r'"\) = "(\w+)", ".+\.vcxproj", "(' + hash_pattern + r')"')
-	# after the | each platform has a different alphanumerical pattern
-	proj_filter_hash_patten = re.compile(r'(' + hash_pattern + r')\.(Debug|Release)\|\w+\.B')
+	proj_pattern = re.compile(
+		r'Project\("' + hash_pattern + r'"\) = "(\w+)", ".+\.vcxproj", "(' + hash_pattern + r')"'
+	)
+	proj_filter_hash_pattern = re.compile(r'(' + hash_pattern + r')\.(Debug|Release)\|\w+\.B')
+	dep_guid_pattern = re.compile(hash_pattern)
 
-	f = open(UT_solution)
-	sln = f.readlines()
-	f.close()
-
-	proj_hashes = set()
-	# get project hashes
+	with open(UT_solution) as f:
+		sln = f.readlines()
+    
+    # Map project names to project guids
+	proj_guids = {}
 	for line in sln:
-		match = proj_pattern.search(line)
-		if match: # line that might contain a project hash
-			proj = match.group(1)
-			# if true, it is a project we are interested in for the sanitizer pass
-			# so save its hash
-			if proj in sanitizer_UTs or proj in dependencies_filter:
-				proj_hashes.add(match.group(2))
+		m = proj_pattern.search(line)
+		if m:
+			name, guid = m.group(1), m.group(2)
+			if name in sanitizer_UTs or name in dependencies_filter or name in build_order:
+				proj_guids[name] = guid
 
-	filtered_sln = ""
-	# filter out projects that are not in the proj_hashes set
+	out_lines = []
+	current_project = None
+	project_block = []
+	deps = []
+	in_dep = False
+
+    # Filter out projects not in proj_guids and construct dependency blocks for each project
 	for line in sln:
-		match = proj_filter_hash_patten.search(line)
-		if match: # we are in a location of interest in the sln file
-			hash = match.group(1)
-			# if it's a hash we have, copy it to the new sln file
-			if hash in proj_hashes:
-				filtered_sln += line
-		else: # not an important location in sln, just copy
-			filtered_sln += line
+		m = proj_pattern.search(line)
+		if m:
+			current_project = (m.group(1), m.group(2))
+			project_block = [line]
+			deps = []
+			in_dep = False
+			continue
 
-	f = open(UT_solution[:-4] + "_Sanitizer_Pass.sln", "w")
-	f.write(filtered_sln)
-	f.close()
+		if current_project:
+            # Some projects already have a dependency section
+			if "ProjectSection(ProjectDependencies)" in line:
+				in_dep = True
+				continue
+			if in_dep:
+				if "EndProjectSection" in line:
+					in_dep = False
+				else:
+					dm = dep_guid_pattern.search(line)
+					if dm and dm.group(0) not in deps:
+						deps.append(dm.group(0))
+				continue
+            # When we reach end of project block, construct/reconstruct the dependency block
+			if line.strip().startswith("EndProject"):
+				name, _ = current_project
+				new_dep = None
+				if name in build_order:
+					idx = build_order.index(name)
+					if idx > 0:
+						new_dep = proj_guids.get(build_order[idx - 1])
+				else:
+					new_dep = proj_guids.get(build_order[-1]) if build_order else None
+				if new_dep and new_dep not in deps:
+					deps.append(new_dep)
+
+				for pl in project_block:
+					out_lines.append(pl)
+				# If any project dependencies are to be built, then output the dependency block
+				if deps and len([g for g in deps if g in proj_guids.values()]) > 0:
+					out_lines.append("\tProjectSection(ProjectDependencies) = postProject\n")
+					for g in deps:
+						# Filter out project dependencies not in proj_guids
+						if g in proj_guids.values():
+							out_lines.append(f"\t\t{g} = {g}\n")
+					out_lines.append("\tEndProjectSection\n")
+				out_lines.append(line)
+				current_project = None
+				continue
+
+			project_block.append(line)
+		else:
+            # Filter out anything not in proj_guids
+			m2 = proj_filter_hash_pattern.search(line)
+			if m2 and m2.group(1) not in proj_guids.values():
+				continue
+			out_lines.append(line)
+
+	with open(UT_solution[:-4] + "_Sanitizer_Pass.sln", "w") as f:
+		f.write("".join(out_lines))
+
+
+
+
 
 def RemoveSanitizerSolution(arguments):
 	if not ShouldRunStep("RemoveSanitizersFromSolution"):
@@ -4055,9 +4119,9 @@ def BuildWindowsProjects(args):
 		if ".sln" in filename:
 			for conf in configurations:
 				if args.switchNX:
-					command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + currPlatform,"/p:BuildInParallel=true","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
+					command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + currPlatform,"/p:BuildInParallel=true","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build", "/m:1"]
 				else:
-					command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + currPlatform,"/m","/p:BuildInParallel=true","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
+					command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + currPlatform,"/m","/p:BuildInParallel=true","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build", "/m:1"]
 
 				if isWindows7:
 					command.append("/p:WindowsTargetPlatformVersion=8.1")
@@ -4065,7 +4129,7 @@ def BuildWindowsProjects(args):
 				if ShouldRunStep(f'{filename}|{currPlatform}|{conf}'):
 					retCode = ExecuteBuild(command, filename,conf, currPlatform)
 		else:
-			command = [msBuildPath ,filename,"/p:Platform=" + currPlatform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
+			command = [msBuildPath ,filename,"/p:Platform=" + currPlatform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build", "/m:1"]
 
 			if isWindows7:
 				command.append("/p:WindowsTargetPlatformVersion=8.1")
@@ -4161,11 +4225,11 @@ def BuildOrbisProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 		retCode = 0
 		if ".sln" in filename:
 			for conf in configurations:
-				command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + platform,"/m","/p:BuildInParallel=true","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
+				command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + platform,"/m","/p:BuildInParallel=true","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build","/m:1"]
 				if ShouldRunStep(f'{filename}|{platform}|{conf}'):
 					retCode = ExecuteBuild(command, filename,conf, platform)
 		else:
-			command = [msBuildPath ,filename,"/p:Platform=" + platform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
+			command = [msBuildPath ,filename,"/p:Platform=" + platform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build","/m:1"]
 			if ShouldRunStep(f'{filename}|{platform}'):
 				retCode = ExecuteBuild(command, filename,"All Configurations", platform)
 
@@ -4331,11 +4395,11 @@ def BuildProsperoProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 		retCode = 0
 		if ".sln" in filename:
 			for conf in configurations:
-				command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + platform,"/m","/p:BuildInParallel=false","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
+				command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + platform,"/m","/p:BuildInParallel=false","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build","/m:1"]
 				if ShouldRunStep(f'{filename}|{platform}|{conf}'):
 					retCode = ExecuteBuild(command, filename,conf, platform)
 		else:
-			command = [msBuildPath ,filename,"/p:Platform=" + platform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build"]
+			command = [msBuildPath ,filename,"/p:Platform=" + platform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build","/m:1"]
 			if ShouldRunStep(f'{filename}|{platform}'):
 				retCode = ExecuteBuild(command, filename,"All Configurations", platform)
 

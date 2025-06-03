@@ -110,7 +110,7 @@ template <typename _ValueType>
 struct TrackPolicy {
   inline static _ValueType Lerp(const _ValueType& _a, const _ValueType& _b,
                                 float _alpha) {
-      return lerp(_alpha, _a, _b);
+    return lerp(_a, _b, _alpha);
   }
   inline static float Distance(const _ValueType& _a, const _ValueType& _b) {
     return length(_a - _b);
@@ -131,7 +131,7 @@ inline Quat TrackPolicy<Quat>::Lerp(
   // Uses NLerp to favor speed. This same function is used when optimizing the
   // curve (key frame reduction), so "constant speed" interpolation can still be
   // approximated with a lower tolerance value if it matters.
-  return normalize(lerp(_alpha, _a, _b));
+  return normalize(lerp(_a, _b, _alpha));
 }
 template <>
 inline float TrackPolicy<Quat>::Distance(

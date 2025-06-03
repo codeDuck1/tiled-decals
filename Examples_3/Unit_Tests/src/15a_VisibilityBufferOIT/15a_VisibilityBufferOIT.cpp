@@ -144,7 +144,7 @@ static float gaussian(float x, float sigma)
 {
     x = abs(x) / sigma;
     x *= x;
-    return exp(-0.5f * x);
+    return expf(-0.5f * x);
 }
 
 enum DisplayColorRange
@@ -258,10 +258,9 @@ StaticMeshInstance gStaticMeshInstances[] = {
     { GEOMSET_OPAQUE, 60.f, vec3(4.f, 2.4f, 0.f), vec3(0.5f), Quat::identity() },
 };
 
-AnimatedMeshInstance gAnimatedMeshInstances[]{ { GEOMSET_OPAQUE, 2.f, vec3(5.f, 2.3f, 1.f), vec3(0.5f), Quat::rotationY(degToRad(80.f)) },
-                                               { GEOMSET_OPAQUE, 1.f, vec3(9.f, 2.3f, 2.f), vec3(0.5f), Quat::rotationY(degToRad(270.f)) },
-                                               { GEOMSET_OPAQUE, 0.5f, vec3(9.f, 2.3f, 4.f), vec3(0.5f),
-                                                 Quat::rotationY(degToRad(240.f)) } };
+AnimatedMeshInstance gAnimatedMeshInstances[]{ { GEOMSET_OPAQUE, 2.f, vec3(5.f, 2.3f, 1.f), vec3(0.5f), quatRotationY(degToRad(80.f)) },
+                                               { GEOMSET_OPAQUE, 1.f, vec3(9.f, 2.3f, 2.f), vec3(0.5f), quatRotationY(degToRad(270.f)) },
+                                               { GEOMSET_OPAQUE, 0.5f, vec3(9.f, 2.3f, 4.f), vec3(0.5f), quatRotationY(degToRad(240.f)) } };
 
 const uint32_t gStaticMeshInstanceCount = TF_ARRAY_COUNT(gStaticMeshInstances);
 const uint32_t gAnimatedMeshInstanceCount = TF_ARRAY_COUNT(gAnimatedMeshInstances);
@@ -754,7 +753,7 @@ int firstWorldSector(int si, int sj)
     int result = -1;
     for (uint32_t i = 0; i < gWorldSectorsCount; i++)
     {
-        if ((gWorldSectors[i].mCoords.getX() == si) && (gWorldSectors[i].mCoords.getY() == sj))
+        if ((gWorldSectors[i].mCoords.x == si) && (gWorldSectors[i].mCoords.y == sj))
         {
             result = i;
             break;
@@ -765,16 +764,16 @@ int firstWorldSector(int si, int sj)
 
 void calculateWorldLocation(const vec3* cameraLocation, WorldLocation* worldLocation)
 {
-    float fCameraX = cameraLocation->getX() / SCENE_SCALE;
-    float fCameraZ = cameraLocation->getZ() / SCENE_SCALE;
-    float fCameraSectorX = fCameraX / (gWorldSectorSize.getX()) + (0.5f);
-    float fCameraSectorZ = fCameraZ / (gWorldSectorSize.getZ()) + (0.5f);
+    float fCameraX = cameraLocation->x / SCENE_SCALE;
+    float fCameraZ = cameraLocation->z / SCENE_SCALE;
+    float fCameraSectorX = fCameraX / (gWorldSectorSize.x) + (0.5f);
+    float fCameraSectorZ = fCameraZ / (gWorldSectorSize.z) + (0.5f);
     int   cellIndexX = int(floor(fCameraSectorX));
     int   cellIndexZ = int(floor(fCameraSectorZ));
-    worldLocation->mSectorCoord.setX(cellIndexX);
-    worldLocation->mSectorCoord.setY(cellIndexZ);
-    worldLocation->mQuadrants.setX(((fCameraSectorX - float(cellIndexX)) > 0.5f) ? 1 : -1);
-    worldLocation->mQuadrants.setY(((fCameraSectorZ - float(cellIndexZ)) > 0.5f) ? 1 : -1);
+    worldLocation->mSectorCoord.x = (cellIndexX);
+    worldLocation->mSectorCoord.y = (cellIndexZ);
+    worldLocation->mQuadrants.x = (((fCameraSectorX - float(cellIndexX)) > 0.5f) ? 1 : -1);
+    worldLocation->mQuadrants.y = (((fCameraSectorZ - float(cellIndexZ)) > 0.5f) ? 1 : -1);
 }
 void updateWorldSectorMeshConstants(WorldSector* pSector)
 {
@@ -784,8 +783,8 @@ void updateWorldSectorMeshConstants(WorldSector* pSector)
         return;
     }
     uint32_t materialID = 0;
-    int      si = pSector->mCoords.getX();
-    int      sj = pSector->mCoords.getY();
+    int      si = pSector->mCoords.x;
+    int      sj = pSector->mCoords.y;
 
     Scene* pSharedScene = NULL;
 
@@ -800,7 +799,7 @@ void updateWorldSectorMeshConstants(WorldSector* pSector)
     }
 
     mat4 sectorMtx = mat4::identity();
-    sectorMtx.setTranslation(Vector3(gWorldSectorSize.getX() * si, 0.0f, gWorldSectorSize.getZ() * sj));
+    sectorMtx.setTranslation(Vector3(gWorldSectorSize.x * si, 0.0f, gWorldSectorSize.z * sj));
     mat4 sectorInvMtx = inverse(sectorMtx);
 
     // should fall between 0 and max sectors - 1
@@ -854,7 +853,7 @@ void onWorldSectorLoaded(const OnGeometryDataLoadedData* geometryData)
     {
         /// alter y of vertex position to visually show these are not the same
         float3* pvPositions = (float3*)geometryData->pVertexPositions;
-        float   raisedUp = (pSector->mCoords.getX() * 5.0f) + (pSector->mCoords.getY() * 5.0f);
+        float   raisedUp = (pSector->mCoords.x * 5.0f) + (pSector->mCoords.y * 5.0f);
         for (uint32_t ii = 0; ii < geometryData->geom->mVertexCount; ii++)
         {
             pvPositions[ii].y += raisedUp;
@@ -906,21 +905,21 @@ void unloadWorldSector(int si, int sj)
 
 static void worldStreamingUpdateThreadFunc(void*)
 {
-    int32_t baseIndexI = gWorldLocation.mSectorCoord.getX();
-    int32_t baseIndexJ = gWorldLocation.mSectorCoord.getY();
+    int32_t baseIndexI = gWorldLocation.mSectorCoord.x;
+    int32_t baseIndexJ = gWorldLocation.mSectorCoord.y;
 
-    int32_t nearestIndexI = gWorldLocation.mSectorCoord.getX() + gWorldLocation.mQuadrants.getX();
-    int32_t nearestIndexJ = gWorldLocation.mSectorCoord.getY() + gWorldLocation.mQuadrants.getY();
+    int32_t nearestIndexI = gWorldLocation.mSectorCoord.x + gWorldLocation.mQuadrants.x;
+    int32_t nearestIndexJ = gWorldLocation.mSectorCoord.y + gWorldLocation.mQuadrants.y;
 
     // loop on the live ones, any sector not using these indices should be unloaded
     for (uint32_t i = 0; i < gWorldSectorsCount; i++)
     {
         WorldSector* currSector = gWorldSectors + i;
         int2         currCoords = currSector->mCoords;
-        if (((currCoords.getX() != baseIndexI) && (currCoords.getX() != nearestIndexI)) ||
-            ((currCoords.getY() != baseIndexJ) && (currCoords.getY() != nearestIndexJ)))
+        if (((currCoords.x != baseIndexI) && (currCoords.x != nearestIndexI)) ||
+            ((currCoords.y != baseIndexJ) && (currCoords.y != nearestIndexJ)))
         {
-            unloadWorldSector(currCoords.getX(), currCoords.getY());
+            unloadWorldSector(currCoords.x, currCoords.y);
         }
     }
 
@@ -988,8 +987,8 @@ void SetupDebugTexturesWindow()
     if (!pDebugTexturesWindow)
     {
         UIComponentDesc UIComponentDesc = {};
-        UIComponentDesc.mStartSize = vec2(UIComponentDesc.mStartSize.getX(), UIComponentDesc.mStartSize.getY());
-        UIComponentDesc.mStartPosition.setY(screenSize.getY() - texSize.getY() - 50.f);
+        UIComponentDesc.mStartSize = vec2(UIComponentDesc.mStartSize.x, UIComponentDesc.mStartSize.y);
+        UIComponentDesc.mStartPosition.y = (screenSize.y - texSize.y - 50.f);
         uiAddComponent("DEBUG RTs", &UIComponentDesc, &pDebugTexturesWindow);
 
         DebugTexturesWidget widget;
@@ -2320,13 +2319,12 @@ public:
             uint  currentCameraFrame = (uint)(gCameraWalkingTime / 0.00833f);
             float remind = gCameraWalkingTime - (float)currentCameraFrame * 0.00833f;
 
-            float3 newPos = v3ToF3(
-                lerp(f3Tov3(gCameraPathData[2 * currentCameraFrame]), f3Tov3(gCameraPathData[2 * (currentCameraFrame + 1)]), remind));
-            pCameraController->moveTo(f3Tov3(newPos) * SCENE_SCALE);
+            float3 newPos = (lerp((gCameraPathData[2 * currentCameraFrame]), (gCameraPathData[2 * (currentCameraFrame + 1)]), remind));
+            pCameraController->moveTo((newPos)*SCENE_SCALE);
 
-            float3 newLookat = v3ToF3(lerp(f3Tov3(gCameraPathData[2 * currentCameraFrame + 1]),
-                                           f3Tov3(gCameraPathData[2 * (currentCameraFrame + 1) + 1]), remind));
-            pCameraController->lookAt(f3Tov3(newLookat) * SCENE_SCALE);
+            float3 newLookat =
+                (lerp((gCameraPathData[2 * currentCameraFrame + 1]), (gCameraPathData[2 * (currentCameraFrame + 1) + 1]), remind));
+            pCameraController->lookAt((newLookat)*SCENE_SCALE);
         }
 
         updateDynamicUIElements();
@@ -2339,7 +2337,7 @@ public:
             for (uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
             {
                 StaticMeshInstance* instance = &gStaticMeshInstances[i];
-                instance->mRotation *= Quat::rotationY(degToRad(instance->mRotationSpeedYDeg) * deltaTime);
+                instance->mRotation *= quatRotationY(degToRad(instance->mRotationSpeedYDeg) * deltaTime);
             }
 
             // Animation update
@@ -2405,10 +2403,10 @@ public:
         if (tryAcquireMutex(&gWorldStreamingUpdateMutex))
         {
             // any change happening means we need to unload/load
-            if ((currWorldLocation.mSectorCoord.getX() != gWorldLocation.mSectorCoord.getX()) ||
-                (currWorldLocation.mSectorCoord.getY() != gWorldLocation.mSectorCoord.getY()) ||
-                (currWorldLocation.mQuadrants.getX() != gWorldLocation.mQuadrants.getX()) ||
-                (currWorldLocation.mQuadrants.getY() != gWorldLocation.mQuadrants.getY()))
+            if ((currWorldLocation.mSectorCoord.x != gWorldLocation.mSectorCoord.x) ||
+                (currWorldLocation.mSectorCoord.y != gWorldLocation.mSectorCoord.y) ||
+                (currWorldLocation.mQuadrants.x != gWorldLocation.mQuadrants.x) ||
+                (currWorldLocation.mQuadrants.y != gWorldLocation.mQuadrants.y))
             {
                 // unload and load
                 gWorldLocation = currWorldLocation;
@@ -4460,12 +4458,12 @@ public:
         // It should cover the courtyard area with tree...
         for (uint32_t i = 0; i < LIGHT_COUNT; i++)
         {
-            gLightData[i].position.setX(randomFloat(-90.0f, 55.0f));
-            gLightData[i].position.setY(40.0f);
-            gLightData[i].position.setZ(randomFloat(-15.0f, 120.0f));
-            gLightData[i].color.setX(randomFloat01());
-            gLightData[i].color.setY(randomFloat01());
-            gLightData[i].color.setZ(randomFloat01());
+            gLightData[i].position.x = (randomFloat(-90.0f, 55.0f));
+            gLightData[i].position.y = (40.0f);
+            gLightData[i].position.z = (randomFloat(-15.0f, 120.0f));
+            gLightData[i].color.x = (randomFloat01());
+            gLightData[i].color.y = (randomFloat01());
+            gLightData[i].color.z = (randomFloat01());
         }
         BufferLoadDesc batchUb = {};
         batchUb.mDesc.mSize = sizeof(gLightData);
@@ -4631,7 +4629,7 @@ public:
         // directional light rotation & translation
         mat4 rotation = mat4::rotationXY(gAppSettings.mSunControl.x, gAppSettings.mSunControl.y);
         vec4 lightDir = (inverse(rotation) * vec4(0, 0, 1, 0));
-        lightSourcePos += -160.0f * normalize(lightDir.getXYZ());
+        lightSourcePos += -160.0f * (vec3)normalize(lightDir.getXYZ());
         mat4 translation = mat4::translation(-lightSourcePos);
 
         mat4         lightModel = mat4::scale(vec3(SCENE_SCALE));
@@ -4654,10 +4652,10 @@ public:
         /************************************************************************/
         // Lighting data
         /************************************************************************/
-        currentFrame->gPerFrameUniformData.camPos = v4ToF4(vec4(pCameraController->getViewPosition()));
+        currentFrame->gPerFrameUniformData.camPos = (vec4(pCameraController->getViewPosition()));
         currentFrame->gPerFrameUniformData.nearPlane = gAppSettings.nearPlane;
         currentFrame->gPerFrameUniformData.farPlane = gAppSettings.farPlane;
-        currentFrame->gPerFrameUniformData.lightDir = v4ToF4(vec4(lightDir));
+        currentFrame->gPerFrameUniformData.lightDir = (vec4(lightDir));
         currentFrame->gPerFrameUniformData.twoOverRes = twoOverRes;
         currentFrame->gPerFrameUniformData.esmControl = gAppSettings.mEsmControl;
         if (pScene)
@@ -4728,7 +4726,7 @@ public:
 
             MeshData* meshData = &currentFrame->pMeshData[i + gSceneMeshCount];
             meshData->prevModelMtx = meshData->modelMtx;
-            meshData->modelMtx = mat4::translation(sm->mTranslation) * mat4::rotation(sm->mRotation) * mat4::scale(sm->mScale);
+            meshData->modelMtx = mat4::translation(sm->mTranslation) * f4x4RotationQuat(sm->mRotation) * mat4::scale(sm->mScale);
             meshData->invModelMtx = inverse(meshData->modelMtx);
         }
 
@@ -4760,7 +4758,7 @@ public:
 
                 MeshData* meshData = &currentFrame->pMeshData[meshDataIdx];
                 meshData->prevModelMtx = meshData->modelMtx;
-                meshData->modelMtx = mat4::translation(am->mTranslation) * mat4::rotation(am->mRotation) * mat4::scale(am->mScale);
+                meshData->modelMtx = mat4::translation(am->mTranslation) * mat4::rotationQuat(am->mRotation) * mat4::scale(am->mScale);
                 meshData->invModelMtx = inverse(meshData->modelMtx);
                 meshData->preSkinnedVertexOffset = preSkinnedVertexStartOffsetInUnifiedBuffer + am->mPreSkinnedVertexOffset;
             }
@@ -5416,16 +5414,16 @@ public:
         textPosition += float2(0.0f, 40.0f);
         cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);
 
-        snprintf(gDebugText, 256, "current sector index is %d %d %d %d", gWorldLocation.mSectorCoord.getX(),
-                 gWorldLocation.mSectorCoord.getY(), gWorldLocation.mQuadrants.getX(), gWorldLocation.mQuadrants.getY());
+        snprintf(gDebugText, 256, "current sector index is %d %d %d %d", gWorldLocation.mSectorCoord.x, gWorldLocation.mSectorCoord.y,
+                 gWorldLocation.mQuadrants.x, gWorldLocation.mQuadrants.y);
         gFrameTimeDraw.pText = gDebugText;
         textPosition += float2(0.0f, 40.0f);
         cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);
 
         vec3 cameraPosition = pCameraController->getViewPosition();
 
-        snprintf(gDebugText, 256, "camera position is %f %f %f", (double)cameraPosition.getX(), (double)cameraPosition.getY(),
-                 (double)cameraPosition.getZ());
+        snprintf(gDebugText, 256, "camera position is %f %f %f", (double)cameraPosition.x, (double)cameraPosition.y,
+                 (double)cameraPosition.z);
         gFrameTimeDraw.pText = gDebugText;
         textPosition += float2(0.0f, 40.0f);
         cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);

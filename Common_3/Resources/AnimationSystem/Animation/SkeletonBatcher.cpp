@@ -296,7 +296,7 @@ void SkeletonBatcher::SetSharedUniforms(const CameraMatrix& projViewMat, const m
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
     // we only need the rotation of view matrix in shaders to calculate billboards and fake lighting
     mat4 viewMatNoTranslation = viewMat;
-    viewMatNoTranslation.setCol(3, Vector4(0.0f, 0.0f, 0.0f, 1.0f));
+    viewMatNoTranslation.v[3] = Vector4(0.0f, 0.0f, 0.0f, 1.0f);
     for (uint32_t i = 0; i < mMaxSkeletonBatches; ++i)
     {
         mUniformDataJoints[i].mViewMatrix = viewMatNoTranslation;

@@ -27,7 +27,7 @@
 #include "../ThirdParty/OpenSource/ozz-animation/include/ozz/animation/runtime/blending_job.h"
 #include "../ThirdParty/OpenSource/ozz-animation/include/ozz/animation/runtime/local_to_model_job.h"
 
-#include "../../../Utilities/Math/MathTypes.h"
+#include "../../../Utilities/Interfaces/IMath.h"
 
 #include "Animation.h"
 #include "Rig.h"
@@ -116,11 +116,11 @@ public:
         mat4 withScale = mJointWorldMats[index];
 
         // Normalize the first three collumns
-        vec4 col0 = vec4(normalize(withScale.getCol0().getXYZ()), withScale.getCol0().getW());
-        vec4 col1 = vec4(normalize(withScale.getCol1().getXYZ()), withScale.getCol1().getW());
-        vec4 col2 = vec4(normalize(withScale.getCol2().getXYZ()), withScale.getCol2().getW());
+        vec4 col0 = vec4(normalize(withScale.v[0].getXYZ()), withScale.v[0].w);
+        vec4 col1 = vec4(normalize(withScale.v[1].getXYZ()), withScale.v[1].w);
+        vec4 col2 = vec4(normalize(withScale.v[2].getXYZ()), withScale.v[2].w);
 
-        mat4 withoutScale = mat4(col0, col1, col2, withScale.getCol3());
+        mat4 withoutScale = mat4(col0, col1, col2, withScale[3]);
         return withoutScale;
     }
 

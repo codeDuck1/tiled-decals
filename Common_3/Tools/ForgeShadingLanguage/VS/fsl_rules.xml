@@ -19,6 +19,7 @@
         <EnumValue Name="SWITCH" DisplayName="SWITCH"/>
         <EnumValue Name="ANDROID_VULKAN" DisplayName="ANDROID_VULKAN"/>
         <EnumValue Name="QUEST" DisplayName="QUEST"/>
+        <EnumValue Name="ISPC" DisplayName="ISPC"/> 
     </EnumProperty>
     <!-- <StringProperty Subtype="file" Name="RootSignature" DisplayName="RootSignature"/> -->
     <StringProperty Subtype="folder" Name="OutDir" DisplayName="OutDir" Default="$(OutDir)/Shaders/"/>

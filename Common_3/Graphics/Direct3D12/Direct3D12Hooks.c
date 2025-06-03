@@ -29,7 +29,9 @@
 
 #include "../Interfaces/IGraphics.h"
 
-// #include "../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
+
+// #include "../../../Common_3/Utilities/Interfaces/IMath.h"
 
 #include "Direct3D12Hooks.h"
 
@@ -44,7 +46,6 @@
     }
 #endif
 
-extern uint64_t              round_up_64(uint64_t a, uint64_t b);
 extern DXGI_FORMAT           util_to_dx12_swapchain_format(TinyImageFormat format);
 extern DXGI_COLOR_SPACE_TYPE util_to_dx12_colorspace(ColorSpace colorspace);
 
@@ -183,8 +184,8 @@ HRESULT hook_add_placed_resource(Renderer* pRenderer, const ResourcePlacement* p
 
 static inline LONG util_compute_intersection(const RECT rect1, const RECT rect2)
 {
-    LONG x_intersection = max(0L, min(rect1.right, rect2.right) - max(rect1.left, rect2.left));
-    LONG y_intersection = max(0L, min(rect1.bottom, rect2.bottom) - max(rect1.top, rect2.top));
+    LONG x_intersection = (LONG)maxi(0L, mini(rect1.right, rect2.right) - maxi(rect1.left, rect2.left));
+    LONG y_intersection = (LONG)maxi(0L, mini(rect1.bottom, rect2.bottom) - maxi(rect1.top, rect2.top));
     LONG intersection = x_intersection * y_intersection;
     return intersection;
 }

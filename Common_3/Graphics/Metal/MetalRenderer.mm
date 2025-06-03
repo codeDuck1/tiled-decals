@@ -59,7 +59,7 @@
 
 #include "../../Utilities/Interfaces/ILog.h"
 
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 #include "../../Utilities/Threading/Atomics.h"
 
 #include "MetalCapBuilder.h"
@@ -2063,8 +2063,8 @@ static void QueryGpuDesc(GpuDesc* pGpuDesc)
     pGpuDesc->mGpuMarkers = true;
 
     uvec2 threadWidthAndTotalCount = queryThreadExecutionWidthAndTotalThreads(gpu);
-    pGpuDesc->mWaveLaneCount = threadWidthAndTotalCount.getX();
-    pGpuDesc->mMaxTotalComputeThreads = threadWidthAndTotalCount.getY();
+    pGpuDesc->mWaveLaneCount = threadWidthAndTotalCount.x;
+    pGpuDesc->mMaxTotalComputeThreads = threadWidthAndTotalCount.y;
 
     const MTLSize maxThreadsPerThreadgroup = [gpu maxThreadsPerThreadgroup];
     pGpuDesc->mMaxComputeThreads[0] = (uint32_t)maxThreadsPerThreadgroup.width;

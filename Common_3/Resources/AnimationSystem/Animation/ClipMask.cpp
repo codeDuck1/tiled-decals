@@ -70,7 +70,7 @@ void ClipMask::SetAllChildrenOf(int32_t jointIndex, float setValue)
         // Sets the weight_setting of all the joints children to setValue. Note
         // that weights are stored in SoA format.
         const int32_t jointId = joint;
-        mJointWeights[jointId / 4].setElem(jointId % 4, setValue);
+        mJointWeights[jointId / 4][jointId % 4] = setValue;
     };
 
     // Iterate children of the joint at jointIndex.

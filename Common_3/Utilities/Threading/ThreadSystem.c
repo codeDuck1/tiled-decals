@@ -32,7 +32,8 @@
 
 #include "Atomics.h"
 
-#define OPTIMAL_TASK_SLOTS_COUNT 128
+#define MAX_BUFFERED_TASKS                  1024
+#define THREAD_SYSTEM_WAIT_IDLE_SPIN_CYCLES 1000
 
 struct ThreadSystemTask
 {
@@ -42,49 +43,42 @@ struct ThreadSystemTask
 
 struct ThreadSystemData
 {
-    Mutex mutex;
+    const char* pName;
+    uint64_t    mThreadCount;
 
-    // const
-    const char* name;
-    uint64_t    threadCount;
+    ThreadHandle* pThreads;
 
-    // [threadCount]
-    ThreadHandle* threads;
+    ThreadSemaphore mTasksSemaphore;
+    ThreadSemaphore mIdleSemaphore;
+    tfrg_atomic32_t mActivatedThreadCount;
+    tfrg_atomic32_t mThreadReferenceCount;
+    tfrg_atomic32_t mPendingTaskCount;
 
-    // Protected by mutex
-    // TODO optimize queued task IO
-    struct ThreadSystemTask* tasks;
-    uint64_t                 tasksTaken;
-    uint64_t                 tasksQueued;
-    ConditionVariable        conditionTasks;
-    ConditionVariable        conditionIsIdle;
-    tfrg_atomic32_t          activatedThreadCount_Atomic;
-    uint32_t                 idleThreadCount;
-    //
+    bool mStopAbandon; // stop even if tasks are scheduled
+    bool mStop;
 
-    tfrg_atomic32_t references_Atomic;
-
-    bool stopAbandon; // stop even if tasks are scheduled
-    bool stop;
+    uint64_t                mTaskRingWorkIndex;
+    uint64_t                mTaskRingAllocateIndex;
+    ThreadSemaphore         mFreeTaskMemorySemaphore;
+    struct ThreadSystemTask mTaskRing[MAX_BUFFERED_TASKS];
 };
 
 static void threadSystemCleanup(struct ThreadSystemData* t)
 {
-    ASSERT(tfrg_atomic32_load_relaxed(&t->references_Atomic) == 0);
+    ASSERT(tfrg_atomic32_load_relaxed(&t->mThreadReferenceCount) == 0);
 
-    exitMutex(&t->mutex);
-    exitConditionVariable(&t->conditionTasks);
-    exitConditionVariable(&t->conditionIsIdle);
+    exitThreadSemaphore(&t->mTasksSemaphore);
+    exitThreadSemaphore(&t->mIdleSemaphore);
+    exitThreadSemaphore(&t->mFreeTaskMemorySemaphore);
 
-    arrfree(t->tasks);
     tf_free(t);
 }
 
-static inline void acquireThreadSystemHandle(struct ThreadSystemData* t) { tfrg_atomic32_add_relaxed(&t->references_Atomic, 1); }
+static inline void acquireThreadSystemHandle(struct ThreadSystemData* t) { tfrg_atomic32_add_relaxed(&t->mThreadReferenceCount, 1); }
 
 static inline void releaseThreadSystemHandle(struct ThreadSystemData* t)
 {
-    uint64_t threadCount = tfrg_atomic32_add_relaxed(&t->references_Atomic, -1);
+    uint64_t threadCount = tfrg_atomic32_add_relaxed(&t->mThreadReferenceCount, -1);
     if (threadCount == 1)
         threadSystemCleanup(t);
 }
@@ -92,54 +86,16 @@ static inline void releaseThreadSystemHandle(struct ThreadSystemData* t)
 static struct ThreadSystemTask getTask(struct ThreadSystemData* t, uint64_t tid)
 {
     struct ThreadSystemTask task = { 0 };
+    (void)tid;
 
-    if (t->stopAbandon)
+    waitThreadSemaphore(&t->mTasksSemaphore, 1);
+
+    if (t->mStopAbandon)
         return task;
 
-    acquireMutex(&t->mutex);
-
-    bool idleSet = false;
-
-    for (;;)
-    {
-        if (t->tasksTaken < t->tasksQueued)
-        {
-            task = t->tasks[t->tasksTaken++];
-            break;
-        }
-
-        if (t->stop)
-            break;
-
-        if (!idleSet && tid != UINT64_MAX)
-        {
-            idleSet = true;
-            ++t->idleThreadCount;
-        }
-        wakeAllConditionVariable(&t->conditionIsIdle);
-        waitConditionVariable(&t->conditionTasks, &t->mutex, TIMEOUT_INFINITE);
-    }
-
-    if (idleSet)
-        --t->idleThreadCount;
-
-    uint64_t scheduledCount = t->tasksQueued - t->tasksTaken;
-    if (t->tasksTaken > scheduledCount * 3)
-    {
-        if (scheduledCount)
-        {
-            memcpy(t->tasks, t->tasks + t->tasksTaken, scheduledCount * sizeof task); //-V595
-        }
-
-        t->tasksQueued -= t->tasksTaken;
-        t->tasksTaken = 0;
-    }
-
-    size_t arrayLimit = arrlenu(t->tasks); //-V595
-    if (arrayLimit > OPTIMAL_TASK_SLOTS_COUNT * 2)
-        arrsetlen(t->tasks, OPTIMAL_TASK_SLOTS_COUNT);
-
-    releaseMutex(&t->mutex);
+    uint64_t taskIndex = tfrg_atomic64_add_relaxed(&t->mTaskRingWorkIndex, 1) % (MAX_BUFFERED_TASKS);
+    task = t->mTaskRing[taskIndex];
+    signalThreadSemaphore(&t->mFreeTaskMemorySemaphore, 1);
 
     return task;
 }
@@ -148,25 +104,28 @@ static void taskThreadFunc(void* threadUserData)
 {
     struct ThreadSystemData* t = threadUserData;
 
-    uint64_t tid = tfrg_atomic32_add_relaxed(&t->activatedThreadCount_Atomic, 1);
+    uint64_t tid = tfrg_atomic32_add_relaxed(&t->mActivatedThreadCount, 1);
 
     {
         char buffer[MAX_THREAD_NAME_LENGTH];
-        snprintf(buffer, MAX_THREAD_NAME_LENGTH, "%s %llu", t->name, (unsigned long long)tid);
+        snprintf(buffer, MAX_THREAD_NAME_LENGTH, "%s %llu", t->pName, (unsigned long long)tid);
         setCurrentThreadName(buffer);
     }
 
     struct ThreadSystemTask task = { 0 };
-    while (!t->stopAbandon)
+    while (!t->mStopAbandon)
     {
         if (task.func)
         {
             task.func(task.user, tid);
-            memset(&task, 0, sizeof task);
+
+            int32_t last = tfrg_atomic32_add_relaxed(&t->mPendingTaskCount, -1);
+            if (last == 1)
+                signalThreadSemaphore(&t->mIdleSemaphore, 1);
         }
 
         task = getTask(t, tid);
-        if (t->stop && !task.func)
+        if (t->mStop && !task.func)
             break;
     }
 
@@ -188,41 +147,27 @@ bool threadSystemInit(ThreadSystem* out, const struct ThreadSystemInitDesc* desc
     if (count == 0) // something went wrong (maybe getNumCPUCores returned 0)
         return false;
 
-    struct ThreadSystemData* t = tf_calloc(1, sizeof(*t) + sizeof(ThreadHandle) * count);
+    struct ThreadSystemData* t = tf_calloc(1, sizeof(struct ThreadSystemData) + sizeof(ThreadHandle) * count);
     if (!t)
         return false;
+    memset(t, 0, sizeof(struct ThreadSystemData));
 
-    t->threads = (ThreadHandle*)(t + 1);
-    t->name = desc->threadName ? desc->threadName : "ThreadSystem";
+    t->pThreads = (ThreadHandle*)(t + 1);
+    t->pName = desc->threadName ? desc->threadName : "ThreadSystem";
 
-    bool success = false;
+    bool success = true;
 
-    do
-    {
-        if (!initMutex(&t->mutex))
-        {
-            memset(&t->mutex, 0, sizeof t->mutex);
-            break;
-        }
-
-        if (!initConditionVariable(&t->conditionTasks))
-        {
-            memset(&t->conditionTasks, 0, sizeof t->conditionTasks);
-            break;
-        }
-
-        if (!initConditionVariable(&t->conditionIsIdle))
-        {
-            memset(&t->conditionIsIdle, 0, sizeof t->conditionIsIdle);
-            break;
-        }
-
-        success = true;
-    } while (false);
+    if (!initThreadSemaphore(&t->mTasksSemaphore, 0, UINT32_MAX))
+        success = false;
+    if (!initThreadSemaphore(&t->mIdleSemaphore, 0, 1))
+        success = false;
+    if (!initThreadSemaphore(&t->mFreeTaskMemorySemaphore, MAX_BUFFERED_TASKS, UINT32_MAX))
+        success = false;
 
     if (!success)
     {
         threadSystemCleanup(t);
+        return false;
     }
 
     ThreadDesc threadDesc = { 0 };
@@ -231,7 +176,7 @@ bool threadSystemInit(ThreadSystem* out, const struct ThreadSystemInitDesc* desc
     threadDesc.pData = t;
 
 #if defined(_WINDOWS) // for some reason on Windows thread name won't change after creation
-    strncpy(threadDesc.mThreadName, t->name, sizeof threadDesc.mThreadName);
+    strncpy(threadDesc.mThreadName, t->pName, sizeof threadDesc.mThreadName);
     threadDesc.mThreadName[sizeof(threadDesc.mThreadName) - 1] = 0;
 #endif
 
@@ -241,19 +186,17 @@ bool threadSystemInit(ThreadSystem* out, const struct ThreadSystemInitDesc* desc
         memcpy(threadDesc.affinityMask, desc->affinityMask, sizeof threadDesc.affinityMask);
     }
 
-    arrsetlen(t->tasks, OPTIMAL_TASK_SLOTS_COUNT);
-
-    t->threadCount = count;
+    t->mThreadCount = count;
 
     for (uint64_t ti = 0; ti < count; ++ti)
     {
         acquireThreadSystemHandle(t);
 
-        if (initThread(&threadDesc, t->threads + ti))
+        if (initThread(&threadDesc, t->pThreads + ti))
             continue;
 
-        t->stop = true;
-        t->stopAbandon = true;
+        t->mStop = true;
+        t->mStopAbandon = true;
 
         releaseThreadSystemHandle(t);
         return false;
@@ -271,22 +214,24 @@ void threadSystemExit(ThreadSystem* thandle, const struct ThreadSystemExitDesc* 
         return;
     *thandle = NULL;
 
-    acquireMutex(&t->mutex);
-    t->stop = true;
+    threadSystemWaitIdle(*thandle);
+
+    t->mStop = true;
     if (desc->abandonTasks)
-        t->stopAbandon = true;
-    wakeAllConditionVariable(&t->conditionTasks);
-    releaseMutex(&t->mutex);
+        t->mStopAbandon = true;
+
+    memset(t->mTaskRing, 0, sizeof(t->mTaskRing));
+    signalThreadSemaphore(&t->mTasksSemaphore, (uint32_t)t->mThreadCount);
 
     if (!desc->detachThreads)
     {
-        for (uint64_t ti = 0; ti < t->threadCount; ++ti)
-            joinThread(t->threads[ti]);
+        for (uint64_t ti = 0; ti < t->mThreadCount; ++ti)
+            joinThread(t->pThreads[ti]);
     }
     else
     {
-        for (uint64_t ti = 0; ti < t->threadCount; ++ti)
-            detachThread(t->threads[ti]);
+        for (uint64_t ti = 0; ti < t->mThreadCount; ++ti)
+            detachThread(t->pThreads[ti]);
     }
 
     releaseThreadSystemHandle(t);
@@ -308,37 +253,29 @@ void threadSystemAddTasks(ThreadSystem thandle, TaskFunc func, uint64_t count, u
         return;
     }
 
-    acquireMutex(&t->mutex);
+    uint64_t batches = (count + MAX_BUFFERED_TASKS - 1) / MAX_BUFFERED_TASKS;
 
-    uint64_t offset = t->tasksQueued;
-
-    t->tasksQueued += count;
-
-    uint64_t len = arrlenu(t->tasks);
-
-    if (t->tasksQueued > len)
+    uint64_t remaining_count = count;
+    uint64_t userIndex = 0;
+    for (uint64_t b = 0; b < batches; b += 1)
     {
-        // Resize the task array to a multiple of OPTIMAL_TASK_SLOTS_COUNT that is large enough to contain all of the requested tasks.
-        uint64_t newTasksLength = t->tasksQueued / OPTIMAL_TASK_SLOTS_COUNT;
-        newTasksLength += (t->tasksQueued % OPTIMAL_TASK_SLOTS_COUNT) == 0 ? 0 : 1;
-        newTasksLength *= OPTIMAL_TASK_SLOTS_COUNT;
-        arrsetlen(t->tasks, newTasksLength);
+        uint64_t thisCount = remaining_count > MAX_BUFFERED_TASKS ? MAX_BUFFERED_TASKS : remaining_count;
+        waitThreadSemaphore(&t->mFreeTaskMemorySemaphore, (uint32_t)thisCount);
+
+        for (uint64_t i = 0; i < thisCount; i += 1)
+        {
+            struct ThreadSystemTask* task = &t->mTaskRing[t->mTaskRingAllocateIndex];
+            t->mTaskRingAllocateIndex = (t->mTaskRingAllocateIndex + 1) & (MAX_BUFFERED_TASKS - 1);
+
+            task->func = func;
+            task->user = users ? ((uint8_t*)users + userIndex * userSize) : NULL;
+            userIndex += 1;
+        }
+        tfrg_atomic32_add_relaxed(&t->mPendingTaskCount, (uint32_t)thisCount);
+        signalThreadSemaphore(&t->mTasksSemaphore, (uint32_t)thisCount);
+        remaining_count -= MAX_BUFFERED_TASKS;
     }
 
-    for (uint64_t ti = 0; ti < count; ++ti)
-    {
-        t->tasks[offset + ti] = (struct ThreadSystemTask){
-            func,
-            users ? ((uint8_t*)users + ti * userSize) : NULL,
-        };
-    }
-
-    if (count == 1)
-        wakeOneConditionVariable(&t->conditionTasks);
-    else
-        wakeAllConditionVariable(&t->conditionTasks);
-
-    releaseMutex(&t->mutex);
     return;
 }
 
@@ -350,41 +287,51 @@ bool threadSystemAssist(ThreadSystem thandle)
 
     struct ThreadSystemTask task = getTask(t, UINT64_MAX);
     if (task.func)
+    {
         task.func(task.user, UINT64_MAX);
+
+        tfrg_atomic32_add_relaxed(&t->mPendingTaskCount, -1);
+        if (tfrg_atomic32_load_relaxed(&t->mPendingTaskCount) == 0)
+            signalThreadSemaphore(&t->mIdleSemaphore, 1);
+    }
     return task.func;
 }
 
-bool threadSystemWaitIdleTimeout(ThreadSystem thandle, uint32_t timeout_ms)
+bool threadSystemWaitIdleTimeout(ThreadSystem thandle, uint32_t msTimeout)
 {
     struct ThreadSystemData* t = thandle;
     if (!t)
         return true;
 
-    Timer timer;
-    initTimer(&timer);
+    int64_t startTime = getUSec(false) / 1000;
 
-    bool idle = false;
-    acquireMutex(&t->mutex);
-    for (;;)
+    uint32_t spinCounter = 0;
+    while (spinCounter++ < THREAD_SYSTEM_WAIT_IDLE_SPIN_CYCLES)
     {
-        idle = (t->tasksTaken >= t->tasksQueued) && (t->idleThreadCount >= tfrg_atomic32_load_relaxed(&t->references_Atomic) - 1);
-        if (idle || timeout_ms == 0)
-            break;
+        if (getUSec(false) / 1000 - startTime >= msTimeout)
+            return false;
 
-        if (timeout_ms != UINT32_MAX)
-        {
-            uint32_t ms = getTimerMSec(&timer, false);
-            if (ms > timeout_ms)
-                break;
-            waitConditionVariable(&t->conditionIsIdle, &t->mutex, timeout_ms - ms);
-        }
-        else
-        {
-            waitConditionVariable(&t->conditionIsIdle, &t->mutex, TIMEOUT_INFINITE);
-        }
+        if (tfrg_atomic32_load_relaxed(&t->mPendingTaskCount) == 0)
+            return true;
     }
-    releaseMutex(&t->mutex);
-    return idle;
+
+    while (tfrg_atomic32_load_relaxed(&t->mPendingTaskCount) != 0)
+    {
+        int64_t elapsed = getUSec(false) / 1000 - startTime;
+
+        if (elapsed >= msTimeout)
+            return false;
+
+        int64_t remaining = msTimeout - elapsed;
+
+        if (!waitThreadSemaphoreTimeout(&t->mIdleSemaphore, 1, (uint32_t)remaining))
+            return false;
+
+        // If we received a signal but pendingTasks_Atomic isn’t 0,
+        // it might have been a stale signal. The loop will recheck.
+    }
+
+    return true;
 }
 
 void threadSystemGetInfo(ThreadSystem thandle, struct ThreadSystemInfo* outInfo)
@@ -395,8 +342,8 @@ void threadSystemGetInfo(ThreadSystem thandle, struct ThreadSystemInfo* outInfo)
     if (!t)
         return;
 
-    outInfo->threadCount = t->threadCount;
-    outInfo->executedThreadCount = tfrg_atomic32_load_relaxed(&t->activatedThreadCount_Atomic);
-    outInfo->activeThreadCount = tfrg_atomic32_load_relaxed(&t->references_Atomic) - 1;
-    outInfo->threadName = t->name;
+    outInfo->threadCount = t->mThreadCount;
+    outInfo->executedThreadCount = tfrg_atomic32_load_relaxed(&t->mActivatedThreadCount);
+    outInfo->activeThreadCount = tfrg_atomic32_load_relaxed(&t->mThreadReferenceCount) - 1;
+    outInfo->threadName = t->pName;
 }

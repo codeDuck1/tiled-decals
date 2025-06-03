@@ -45,7 +45,7 @@
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 
 // Math
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 
 // fsl
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
@@ -240,25 +240,25 @@ static void MoveSystem(ecs_iter_t* it)
         pos.pos += move.vel * it->delta_time;
 
         // check against world bounds; put back onto bounds and mirror the velocity component to "bounce" back
-        if (pos.pos.getX() < bounds->xMin)
+        if (pos.pos.x < bounds->xMin)
         {
-            move.vel.setX(-move.vel.getX());
-            pos.pos.setX(bounds->xMin);
+            move.vel.x = (-move.vel.x);
+            pos.pos.x = (bounds->xMin);
         }
-        if (pos.pos.getX() > bounds->xMax)
+        if (pos.pos.x > bounds->xMax)
         {
-            move.vel.setX(-move.vel.getX());
-            pos.pos.setX(bounds->xMax);
+            move.vel.x = (-move.vel.x);
+            pos.pos.x = (bounds->xMax);
         }
-        if (pos.pos.getY() < bounds->yMin)
+        if (pos.pos.y < bounds->yMin)
         {
-            move.vel.setY(-move.vel.getY());
-            pos.pos.setY(bounds->yMin);
+            move.vel.y = (-move.vel.y);
+            pos.pos.y = (bounds->yMin);
         }
-        if (pos.pos.getY() > bounds->yMax)
+        if (pos.pos.y > bounds->yMax)
         {
-            move.vel.setY(-move.vel.getY());
-            pos.pos.setY(bounds->yMax);
+            move.vel.y = (-move.vel.y);
+            pos.pos.y = (bounds->yMax);
         }
     }
 }
@@ -330,7 +330,7 @@ static void FillRenderData(ecs_iter_t* it, uint32_t baseIndex)
     SpriteComponent*   sprites = ecs_field(it, SpriteComponent, 1);
 
     const AppDataComponent* appData = ecs_singleton_get(it->world, AppDataComponent);
-    const Vector3           camPos(appData->cameraPos.getX(), appData->cameraPos.getY(), 0.f);
+    const Vector3           camPos(appData->cameraPos.x, appData->cameraPos.y, 0.f);
     const float             globalScale = 1.f / appData->cameraScale;
     const float             aspect = appData->aspectRatio;
 
@@ -342,7 +342,7 @@ static void FillRenderData(ecs_iter_t* it, uint32_t baseIndex)
         const uint32_t spriteIdx = baseIndex + it->offset + i;
         ASSERT(spriteIdx < MaxSpriteCount);
         SpriteData& spriteData = gSpriteData[spriteIdx];
-        spriteData.modelMtx = mat4::translation((Vector3(position.pos.getX(), position.pos.getY(), 0.f) - camPos) * globalScale) *
+        spriteData.modelMtx = mat4::translation((Vector3(position.pos.x, position.pos.y, 0.f) - camPos) * globalScale) *
                               mat4::scale(Vector3(sprite.scale, sprite.scale * aspect, 0.f) * globalScale) * mat4::rotationZ(sprite.angle);
         spriteData.colR = sprite.colorR;
         spriteData.colG = sprite.colorG;

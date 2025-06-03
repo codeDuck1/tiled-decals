@@ -1690,7 +1690,7 @@ static void processColorSliderWidget(UIWidget* pWidget)
     {
         if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z || col[3] != combo_color->w)
         {
-            *combo_color = col;
+            *combo_color = *(float4*)col;
         }
     }
     processWidgetCallbacks(pWidget);
@@ -1744,7 +1744,7 @@ void processColorPickerWidget(UIWidget* pWidget)
     {
         if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z || col[3] != combo_color->w)
         {
-            *combo_color = col;
+            *combo_color = *(float4*)col;
         }
     }
     processWidgetCallbacks(pWidget);
@@ -1765,7 +1765,7 @@ void processColor3PickerWidget(UIWidget* pWidget)
     {
         if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z)
         {
-            *combo_color = col;
+            *combo_color = *(float3*)col;
         }
     }
     processWidgetCallbacks(pWidget);
@@ -2357,8 +2357,7 @@ void uiAddComponent(const char* pTitle, const UIComponentDesc* pDesc, UIComponen
         pComponent->mFontTextureIndex = 0;
     }
 
-    pComponent->mInitialWindowRect = { pDesc->mStartPosition.getX(), pDesc->mStartPosition.getY(), pDesc->mStartSize.getX(),
-                                       pDesc->mStartSize.getY() };
+    pComponent->mInitialWindowRect = { pDesc->mStartPosition.x, pDesc->mStartPosition.y, pDesc->mStartSize.x, pDesc->mStartSize.y };
 
     pComponent->mActive = true;
     strcpy(pComponent->mTitle, pTitle);
@@ -3561,7 +3560,7 @@ bool CheckController2DLayerIntersection(Vector2& result)
                                 inputGetValue(0, pUserInterface->mVRInput.mRightControllerDirY),
                                 inputGetValue(0, pUserInterface->mVRInput.mRightControllerDirZ));
 
-    controllerDirection = rotate(gControllerRotationCorrection, controllerDirection);
+    controllerDirection = quatRotateVector(gControllerRotationCorrection, controllerDirection);
 
     // Raycast controller pos + dir against 2D layer quad
     {
@@ -3570,8 +3569,8 @@ bool CheckController2DLayerIntersection(Vector2& result)
         float2  _quadSize = pUserInterface->mVRLayer.mSize;
         Vector2 quadSize(_quadSize.x, _quadSize.y);
 
-        float halfWidth = quadSize.getX() / 2.0f;
-        float halfHeight = quadSize.getY() / 2.0f;
+        float halfWidth = quadSize.x / 2.0f;
+        float halfHeight = quadSize.y / 2.0f;
 
         // Compute quad normal using world-space corners
         Vector3 topLeftCorner = layerCenter + Vector3(-halfWidth, halfHeight, 0.0f);
@@ -3603,8 +3602,8 @@ bool CheckController2DLayerIntersection(Vector2& result)
 
         // Convert hit-point to 2D layer local space, to figure out the collision coordinates
         Vector3 localHitPoint = intersectionWS - layerCenter;
-        result.setX(dot(localHitPoint, normalize(tlToTr)));
-        result.setY(dot(localHitPoint, normalize(tlToBl)));
+        result.x = (dot(localHitPoint, normalize(tlToTr)));
+        result.y = (dot(localHitPoint, normalize(tlToBl)));
 
         return true;
     }
@@ -3619,8 +3618,8 @@ void updateVRUserMarker()
         Vector2 cursorLocation;
         if (CheckController2DLayerIntersection(cursorLocation))
         {
-            pUserInterface->mVRLayer.mCursorLocation = float2(cursorLocation.getX() * pUserInterface->mVRLayer.mResolution.x,
-                                                              cursorLocation.getY() * pUserInterface->mVRLayer.mResolution.y);
+            pUserInterface->mVRLayer.mCursorLocation = float2(cursorLocation.x * pUserInterface->mVRLayer.mResolution.x,
+                                                              cursorLocation.y * pUserInterface->mVRLayer.mResolution.y);
             pUserInterface->mVRLayer.mCursorValid = true;
         }
     }
@@ -3634,8 +3633,8 @@ void drawVRUserMarker(Cmd* pCmd)
         float2 cursorLocation = pUserInterface->mVRLayer.mCursorLocation;
         float2 viewportLeft = cursorLocation - float2(VR_MARKER_SIZE);
 
-        cmdSetViewport(pCmd, viewportLeft.getX(), viewportLeft.getY(), VR_MARKER_SIZE, VR_MARKER_SIZE, 0.0f, 1.0f);
-        cmdSetScissor(pCmd, viewportLeft.getX(), viewportLeft.getY(), VR_MARKER_SIZE, VR_MARKER_SIZE);
+        cmdSetViewport(pCmd, viewportLeft.x, viewportLeft.y, VR_MARKER_SIZE, VR_MARKER_SIZE, 0.0f, 1.0f);
+        cmdSetScissor(pCmd, viewportLeft.x, viewportLeft.y, VR_MARKER_SIZE, VR_MARKER_SIZE);
         cmdBindPipeline(pCmd, pUserInterface->mVRLayer.pVRMarkerPipeline);
         cmdBindDescriptorSet(pCmd, 0, pUserInterface->mVRLayer.pVRMarkerDescriptorSet);
         cmdDraw(pCmd, 3, 0);
@@ -3836,8 +3835,8 @@ void cmdDrawUserInterface(Cmd* pCmd)
     uint64_t vSize = pImDrawData->TotalVtxCount * sizeof(ImDrawVert);
     uint64_t iSize = pImDrawData->TotalIdxCount * sizeof(ImDrawIdx);
 
-    vSize = min<uint64_t>(vSize, VERTEX_BUFFER_SIZE);
-    iSize = min<uint64_t>(iSize, INDEX_BUFFER_SIZE);
+    vSize = min(vSize, VERTEX_BUFFER_SIZE);
+    iSize = min(iSize, INDEX_BUFFER_SIZE);
 
     uint64_t vOffset = pUserInterface->frameIdx * VERTEX_BUFFER_SIZE;
     uint64_t iOffset = pUserInterface->frameIdx * INDEX_BUFFER_SIZE;

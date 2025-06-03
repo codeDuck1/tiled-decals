@@ -1696,7 +1696,7 @@ void profileUpdateWidgetUI(Profile& S)
     uint32_t nAggregateFrames = S.nAggregateFrames ? S.nAggregateFrames : 1;
 
     // Check windowSize change.
-    float2 windowSize = float2(pWidgetUIComponent->mCurrentWindowRect.getZ(), pWidgetUIComponent->mCurrentWindowRect.getW());
+    float2 windowSize = float2(pWidgetUIComponent->mCurrentWindowRect.z, pWidgetUIComponent->mCurrentWindowRect.w);
     if (windowSize.x != gCurrWindowSize.x || windowSize.y != gCurrWindowSize.y)
     {
         gCurrWindowSize = windowSize;

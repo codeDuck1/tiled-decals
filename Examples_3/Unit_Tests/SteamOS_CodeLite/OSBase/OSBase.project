@@ -274,15 +274,16 @@
   <Dependencies Name="Release"/>
   <Settings Type="Static Library">
     <GlobalSettings>
-      <Compiler Options="$(shell pkg-config --cflags gtk+-3.0)" C_Options="" Assembler="">
+      <Compiler Options="$(shell pkg-config --cflags gtk+-3.0);-Wno-ignored-attributes;" C_Options="-Wno-ignored-attributes;" Assembler="">
         <IncludePath Value="."/>
       </Compiler>
       <Linker Options="$(shell pkg-config --libs gtk+-3.0)"/>
       <ResourceCompiler Options=""/>
     </GlobalSettings>
     <Configuration Name="Debug" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Static Library" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-g;-O0;-Wall;-Werror;-Wno-array-bounds;-Wno-stringop-overflow;-mavx2;-std=gnu++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+      <Compiler Options="-g;-O0;-Wall;-Werror;-Wno-strict-aliasing;-Wno-ignored-attributes;-Wno-array-bounds;-Wno-stringop-overflow;-mavx2;-std=gnu++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;-Wno-strict-aliasing;-Wno-ignored-attributes;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
         <IncludePath Value="."/>
+        <IncludePath Value="${ProjectPath}/${ConfigurationName}/Headers/C"/>
       </Compiler>
       <Linker Options="" Required="yes"/>
       <ResourceCompiler Options="" Required="no"/>
@@ -315,10 +316,16 @@ SRC_UI         = $(ProjectPath)/../../../../Common_3/Application/UI/Shaders/FSL/
 SRC_TEXT       = $(ProjectPath)/../../../../Common_3/Application/Fonts/Shaders/FSL/
 SRC_SCREENSHOT = $(ProjectPath)/../../../../Common_3/Application/Screenshot/Shaders/FSL/
 SRC_ANIMATION  = $(ProjectPath)/../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/
-DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
-fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose --debug -b $(DST)/CompiledShaders  --incremental --compile&#xD;
+SRC_MATH       = $(ProjectPath)/../../../../Common_3/Utilities/Math/
+DST = $(ProjectPath)/$(ConfigurationName)/
 &#xD;
-shaders:&#xD;
+fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -t linux -a x86_64 -d $(DST)/Shaders --verbose --debug -b $(DST)/CompiledShaders -i $(DST) --incremental --compile&#xD;
+fsl_ispc = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l ISPC -t linux -a x86_64 -d $(DST)/Shaders --verbose --debug -b $(DST)/CompiledShaders -i $(DST) --incremental --compile&#xD;
+
+shaders:
+	mkdir -p "$(DST)/Headers"
+	mkdir -p "$(DST)/Headers/C"
+	mkdir -p "$(DST)/Headers/FSL"&#xD;
 	$(foreach file, $(wildcard $(SRC_UI)/*.fsl), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_UI)/*.list), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_TEXT)/*.fsl), $(fsl) $(file);)&#xD;
@@ -326,7 +333,8 @@ shaders:&#xD;
 	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.list), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.fsl), $(fsl) $(file);)&#xD;
-	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.list), $(fsl) $(file);)&#xD;
+	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.list), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC_MATH)/*.list), $(fsl_ispc) $(file);)&#xD;
 
 AS=$(CC) -O3 -c
 </CustomPreBuild>
@@ -339,8 +347,9 @@ AS=$(CC) -O3 -c
       </Completion>
     </Configuration>
     <Configuration Name="Release" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Static Library" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-g;-O2;-Wall;-Werror;-Wno-array-bounds;-Wno-stringop-overflow;-mavx2;-std=gnu++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O2;-Wall;-Werror;-mavx2;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+      <Compiler Options="-g;-O2;-Wall;-Werror;-Wno-strict-aliasing;-Wno-array-bounds;-Wno-stringop-overflow;-mavx2;-std=gnu++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O2;-Wall;-Werror;-mavx2;-Wno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
         <IncludePath Value="."/>
+        <IncludePath Value="${ProjectPath}/${ConfigurationName}/Headers/C"/>
       </Compiler>
       <Linker Options="" Required="yes"/>
       <ResourceCompiler Options="" Required="no"/>
@@ -369,22 +378,29 @@ AS=$(CC) -O3 -c
       <AdditionalRules>
         <CustomPostBuild/>
         <CustomPreBuild>shaders
-SRC_UI        = $(ProjectPath)/../../../../Common_3/Application/UI/Shaders/FSL/
-SRC_TEXT      = $(ProjectPath)/../../../../Common_3/Application/Fonts/Shaders/FSL/
-SRC_ANIMATION = $(ProjectPath)/../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/
+SRC_UI         = $(ProjectPath)/../../../../Common_3/Application/UI/Shaders/FSL/
+SRC_TEXT       = $(ProjectPath)/../../../../Common_3/Application/Fonts/Shaders/FSL/
 SRC_SCREENSHOT = $(ProjectPath)/../../../../Common_3/Application/Screenshot/Shaders/FSL/
-DST = $(ProjectPath)/$(ConfigurationName)/&#xD;
-fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -d $(DST)/Shaders --verbose -b $(DST)/CompiledShaders  --incremental --compile&#xD;
-&#xD;
-shaders:&#xD;
-	$(foreach file, $(wildcard $(SRC_UI)/*.fsl), $(fsl) $(file);)&#xD;
-	$(foreach file, $(wildcard $(SRC_UI)/*.list), $(fsl) $(file);)&#xD;
-	$(foreach file, $(wildcard $(SRC_TEXT)/*.fsl), $(fsl) $(file);)&#xD;
-	$(foreach file, $(wildcard $(SRC_TEXT)/*.list), $(fsl) $(file);)&#xD;
+SRC_ANIMATION  = $(ProjectPath)/../../../../Common_3/Resources/AnimationSystem/Animation/Shaders/FSL/
+SRC_MATH       = $(ProjectPath)/../../../../Common_3/Utilities/Math/
+DST = $(ProjectPath)/$(ConfigurationName)/
+
+fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -t linux -a x86_64 -d $(DST)/Shaders --verbose --debug -b $(DST)/CompiledShaders -i $(DST) --incremental --compile
+fsl_ispc = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l ISPC -t linux -a x86_64 -d $(DST)/Shaders --verbose --debug -b $(DST)/CompiledShaders -i $(DST) --incremental --compile
+
+shaders:
+	mkdir -p "$(DST)/Headers"
+	mkdir -p "$(DST)/Headers/C"
+	mkdir -p "$(DST)/Headers/FSL"
+	$(foreach file, $(wildcard $(SRC_UI)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC_UI)/*.list), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC_TEXT)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC_TEXT)/*.list), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.list), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.fsl), $(fsl) $(file);)&#xD;
-	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.list), $(fsl) $(file);)&#xD;
+	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.list), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC_MATH)/*.list), $(fsl_ispc) $(file);)
 
 AS=$(CC) -O3 -c</CustomPreBuild>
       </AdditionalRules>

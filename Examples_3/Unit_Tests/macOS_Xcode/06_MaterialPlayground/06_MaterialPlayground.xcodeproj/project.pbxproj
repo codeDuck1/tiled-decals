@@ -10,9 +10,9 @@
 		28A5AD55201F7276000E571F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 28A5AD54201F7276000E571F /* Assets.xcassets */; };
 		28A5AD58201F7276000E571F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 28A5AD56201F7276000E571F /* LaunchScreen.storyboard */; };
 		5C172F7E214149FD0074EE71 /* macOSAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F7C214149FD0074EE71 /* macOSAppDelegate.m */; };
-		5C172F8721414A2C0074EE71 /* libThe-Forge.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C172F8421414A0B0074EE71 /* libThe-Forge.a */; };
-		5C17303721414E3D0074EE71 /* libThe-Forge_iOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C17303621414E3D0074EE71 /* libThe-Forge_iOS.a */; };
 		5C17303C21414E500074EE71 /* iOSAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 5C17303B21414E500074EE71 /* iOSAppDelegate.m */; };
+		641692012DDA597400D6AAEA /* libThe-Forge_iOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = E62C0EC92DD8D7DB008795A9 /* libThe-Forge_iOS.a */; };
+		641692032DDA597F00D6AAEA /* libThe-Forge.a in Frameworks */ = {isa = PBXBuildFile; fileRef = E62C0EC72DD8D7DB008795A9 /* libThe-Forge.a */; };
 		64A4D5392C98AA4000B6B629 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7F6E00AC2A93F79100981E7B /* QuartzCore.framework */; };
 		64A4D53B2C98AA4500B6B629 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE5072A37F4D800FB75C1 /* CoreHaptics.framework */; };
 		64A4D53C2C98AA4800B6B629 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE4E02A37F41F00FB75C1 /* GameController.framework */; };
@@ -55,33 +55,33 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		5C172F8321414A0B0074EE71 /* PBXContainerItemProxy */ = {
+		641691322DCC24F200D6AAEA /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = 5C172F7F21414A0B0074EE71 /* The-Forge.xcodeproj */;
+			containerPortal = 654D976A21E9218B00113964 /* ozz.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = ECEC0611C3BB4CAF82DAF102;
+			remoteInfo = ozz_base;
+		};
+		641691342DCC24FC00D6AAEA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 654D976A21E9218B00113964 /* ozz.xcodeproj */;
+			proxyType = 1;
+			remoteGlobalIDString = D0796ACE211ED7430028AFFD;
+			remoteInfo = ozz_base_IOS;
+		};
+		E62C0EC62DD8D7DB008795A9 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 641691252DCC23B300D6AAEA /* The-Forge.xcodeproj */;
 			proxyType = 2;
 			remoteGlobalIDString = 5C5582E021413D180019960B;
 			remoteInfo = "The-Forge";
 		};
-		5C17303521414E3D0074EE71 /* PBXContainerItemProxy */ = {
+		E62C0EC82DD8D7DB008795A9 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
-			containerPortal = 5C172F7F21414A0B0074EE71 /* The-Forge.xcodeproj */;
+			containerPortal = 641691252DCC23B300D6AAEA /* The-Forge.xcodeproj */;
 			proxyType = 2;
 			remoteGlobalIDString = 5C172FC821414C490074EE71;
 			remoteInfo = "The-Forge_iOS";
-		};
-		E95891F623415A2B00B68D6A /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 5C172F7F21414A0B0074EE71 /* The-Forge.xcodeproj */;
-			proxyType = 1;
-			remoteGlobalIDString = 5C172FC721414C490074EE71;
-			remoteInfo = "The-Forge_iOS";
-		};
-		E95891F823415A3200B68D6A /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 5C172F7F21414A0B0074EE71 /* The-Forge.xcodeproj */;
-			proxyType = 1;
-			remoteGlobalIDString = 5C5582DF21413D180019960B;
-			remoteInfo = "The-Forge";
 		};
 		ED60962F286F3ECC00331537 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -125,26 +125,12 @@
 			remoteGlobalIDString = B578F05FA1304339B5CEB8AB;
 			remoteInfo = ozz_animation;
 		};
-		ED60963B286F3F5800331537 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 654D976A21E9218B00113964 /* ozz.xcodeproj */;
-			proxyType = 1;
-			remoteGlobalIDString = ECEC0611C3BB4CAF82DAF102;
-			remoteInfo = ozz_base;
-		};
 		ED60963F286F3F6600331537 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 654D976A21E9218B00113964 /* ozz.xcodeproj */;
 			proxyType = 1;
 			remoteGlobalIDString = D0796ABD211ED7370028AFFD;
 			remoteInfo = ozz_animation_IOS;
-		};
-		ED609641286F3F6600331537 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 654D976A21E9218B00113964 /* ozz.xcodeproj */;
-			proxyType = 1;
-			remoteGlobalIDString = D0796ACE211ED7430028AFFD;
-			remoteInfo = ozz_base_IOS;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -155,9 +141,12 @@
 		28A5AD59201F7276000E571F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = ../../../Build_Props/XCode/iOS/Info.plist; sourceTree = "<group>"; };
 		5C172F7C214149FD0074EE71 /* macOSAppDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = macOSAppDelegate.m; path = ../../../../Common_3/OS/Darwin/macOSAppDelegate.m; sourceTree = "<group>"; };
 		5C172F7D214149FD0074EE71 /* macOSAppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = macOSAppDelegate.h; path = ../../../../Common_3/OS/Darwin/macOSAppDelegate.h; sourceTree = "<group>"; };
-		5C172F7F21414A0B0074EE71 /* The-Forge.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = "The-Forge.xcodeproj"; path = "../The-Forge/The-Forge.xcodeproj"; sourceTree = "<group>"; };
 		5C17303A21414E500074EE71 /* iOSAppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = iOSAppDelegate.h; path = ../../../../Common_3/OS/Darwin/iOSAppDelegate.h; sourceTree = "<group>"; };
 		5C17303B21414E500074EE71 /* iOSAppDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = iOSAppDelegate.m; path = ../../../../Common_3/OS/Darwin/iOSAppDelegate.m; sourceTree = "<group>"; };
+		6416911F2DCC235400D6AAEA /* libThe-Forge_iOS.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = "libThe-Forge_iOS.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		641691212DCC235A00D6AAEA /* libThe-Forge.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = "libThe-Forge.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		641691232DCC23A700D6AAEA /* libThe-Forge.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; path = "libThe-Forge.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		641691252DCC23B300D6AAEA /* The-Forge.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = "The-Forge.xcodeproj"; path = "../The-Forge/The-Forge.xcodeproj"; sourceTree = "<group>"; };
 		64A4D5402C98AA6400B6B629 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS17.4.sdk/System/Library/Frameworks/UIKit.framework; sourceTree = DEVELOPER_DIR; };
 		64A4D5422C98AA6D00B6B629 /* CoreVideo.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreVideo.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS17.4.sdk/System/Library/Frameworks/CoreVideo.framework; sourceTree = DEVELOPER_DIR; };
 		650CCC522223C54C003533D9 /* MetalPerformanceShaders.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalPerformanceShaders.framework; path = System/Library/Frameworks/MetalPerformanceShaders.framework; sourceTree = SDKROOT; };
@@ -197,17 +186,17 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				ED609643286F3F6A00331537 /* ozz_animation_IOS.a in Frameworks */,
+				64A4D53C2C98AA4800B6B629 /* GameController.framework in Frameworks */,
+				ED609644286F3F6A00331537 /* ozz_base_IOS.a in Frameworks */,
+				641692012DDA597400D6AAEA /* libThe-Forge_iOS.a in Frameworks */,
+				64A4D53D2C98AA4D00B6B629 /* MetalPerformanceShaders.framework in Frameworks */,
 				64A4D5432C98AA6D00B6B629 /* CoreVideo.framework in Frameworks */,
 				64A4D5412C98AA6400B6B629 /* UIKit.framework in Frameworks */,
 				64A4D53F2C98AA5400B6B629 /* MetalKit.framework in Frameworks */,
 				64A4D5392C98AA4000B6B629 /* QuartzCore.framework in Frameworks */,
-				ED609643286F3F6A00331537 /* ozz_animation_IOS.a in Frameworks */,
-				64A4D53C2C98AA4800B6B629 /* GameController.framework in Frameworks */,
-				64A4D53D2C98AA4D00B6B629 /* MetalPerformanceShaders.framework in Frameworks */,
 				64A4D53B2C98AA4500B6B629 /* CoreHaptics.framework in Frameworks */,
-				ED609644286F3F6A00331537 /* ozz_base_IOS.a in Frameworks */,
 				64A4D53E2C98AA5100B6B629 /* Metal.framework in Frameworks */,
-				5C17303721414E3D0074EE71 /* libThe-Forge_iOS.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -220,9 +209,9 @@
 				ED60963E286F3F6000331537 /* ozz_base.a in Frameworks */,
 				650CCC552223C54C003533D9 /* MetalPerformanceShaders.framework in Frameworks */,
 				7F6E00EF2A93FEBA00981E7B /* IOKit.framework in Frameworks */,
-				5C172F8721414A2C0074EE71 /* libThe-Forge.a in Frameworks */,
 				B2087DE821421A4A006F372D /* Metal.framework in Frameworks */,
 				997EE5082A37F4D800FB75C1 /* CoreHaptics.framework in Frameworks */,
+				641692032DDA597F00D6AAEA /* libThe-Forge.a in Frameworks */,
 				7F6E00AF2A93F79500981E7B /* AppKit.framework in Frameworks */,
 				B2087DE721421A4A006F372D /* MetalKit.framework in Frameworks */,
 				7F6E00AD2A93F79100981E7B /* QuartzCore.framework in Frameworks */,
@@ -247,6 +236,9 @@
 		28A5AD99201F7411000E571F /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
+				641691232DCC23A700D6AAEA /* libThe-Forge.a */,
+				641691212DCC235A00D6AAEA /* libThe-Forge.a */,
+				6416911F2DCC235400D6AAEA /* libThe-Forge_iOS.a */,
 				64A4D5422C98AA6D00B6B629 /* CoreVideo.framework */,
 				64A4D5402C98AA6400B6B629 /* UIKit.framework */,
 				7F6E00EE2A93FEB900981E7B /* IOKit.framework */,
@@ -260,15 +252,6 @@
 				B2087DE521421A4A006F372D /* MetalKit.framework */,
 			);
 			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		5C172F8021414A0B0074EE71 /* Products */ = {
-			isa = PBXGroup;
-			children = (
-				5C172F8421414A0B0074EE71 /* libThe-Forge.a */,
-				5C17303621414E3D0074EE71 /* libThe-Forge_iOS.a */,
-			);
-			name = Products;
 			sourceTree = "<group>";
 		};
 		7F6EFFED2A93D95000981E7B /* BuildConfigs */ = {
@@ -285,13 +268,22 @@
 			name = BuildConfigs;
 			sourceTree = "<group>";
 		};
+		E62C0EC12DD8D7DB008795A9 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E62C0EC72DD8D7DB008795A9 /* libThe-Forge.a */,
+				E62C0EC92DD8D7DB008795A9 /* libThe-Forge_iOS.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 		EA463C821EF81E8F005AC8C7 = {
 			isa = PBXGroup;
 			children = (
+				641691252DCC23B300D6AAEA /* The-Forge.xcodeproj */,
 				EC66B8682C926E380004DC3B /* Examples_3 */,
 				7F6EFFED2A93D95000981E7B /* BuildConfigs */,
 				654D976A21E9218B00113964 /* ozz.xcodeproj */,
-				5C172F7F21414A0B0074EE71 /* The-Forge.xcodeproj */,
 				EA463C941EF81E8F005AC8C7 /* 06_MaterialPlayground */,
 				28A5AD44201F7276000E571F /* 06_MaterialPlayground_iOS */,
 				EA463C8C1EF81E8F005AC8C7 /* Products */,
@@ -399,8 +391,7 @@
 			);
 			dependencies = (
 				ED609640286F3F6600331537 /* PBXTargetDependency */,
-				ED609642286F3F6600331537 /* PBXTargetDependency */,
-				E95891F723415A2B00B68D6A /* PBXTargetDependency */,
+				641691352DCC24FC00D6AAEA /* PBXTargetDependency */,
 			);
 			name = 06_MaterialPlayground_iOS;
 			productName = 06_BRDF_iOS;
@@ -421,8 +412,7 @@
 			);
 			dependencies = (
 				ED60963A286F3F5800331537 /* PBXTargetDependency */,
-				ED60963C286F3F5800331537 /* PBXTargetDependency */,
-				E95891F923415A3200B68D6A /* PBXTargetDependency */,
+				641691332DCC24F200D6AAEA /* PBXTargetDependency */,
 			);
 			name = 06_MaterialPlayground;
 			productName = 02_Texture;
@@ -465,8 +455,8 @@
 					ProjectRef = 654D976A21E9218B00113964 /* ozz.xcodeproj */;
 				},
 				{
-					ProductGroup = 5C172F8021414A0B0074EE71 /* Products */;
-					ProjectRef = 5C172F7F21414A0B0074EE71 /* The-Forge.xcodeproj */;
+					ProductGroup = E62C0EC12DD8D7DB008795A9 /* Products */;
+					ProjectRef = 641691252DCC23B300D6AAEA /* The-Forge.xcodeproj */;
 				},
 			);
 			projectRoot = "";
@@ -478,18 +468,18 @@
 /* End PBXProject section */
 
 /* Begin PBXReferenceProxy section */
-		5C172F8421414A0B0074EE71 /* libThe-Forge.a */ = {
+		E62C0EC72DD8D7DB008795A9 /* libThe-Forge.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
 			path = "libThe-Forge.a";
-			remoteRef = 5C172F8321414A0B0074EE71 /* PBXContainerItemProxy */;
+			remoteRef = E62C0EC62DD8D7DB008795A9 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
-		5C17303621414E3D0074EE71 /* libThe-Forge_iOS.a */ = {
+		E62C0EC92DD8D7DB008795A9 /* libThe-Forge_iOS.a */ = {
 			isa = PBXReferenceProxy;
 			fileType = archive.ar;
 			path = "libThe-Forge_iOS.a";
-			remoteRef = 5C17303521414E3D0074EE71 /* PBXContainerItemProxy */;
+			remoteRef = E62C0EC82DD8D7DB008795A9 /* PBXContainerItemProxy */;
 			sourceTree = BUILT_PRODUCTS_DIR;
 		};
 		ED609630286F3ECC00331537 /* ozz_animation.a */ = {
@@ -582,7 +572,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "[[ $CONFIGURATION = \"Debug\" ]] && debug=\"--debug\"\n\npython3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"$SRCROOT/../../src/$PROJECT_NAME/Shaders/FSL/shaders.list\" -d \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Resources/Shaders/\" -b \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Resources/CompiledShaders\" -i \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}\" --cache-args -l MACOS --incremental --compile $debug\n";
+			shellScript = "[[ $CONFIGURATION = \"Debug\" ]] && debug=\"--debug\"\n\npython3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"$SRCROOT/../../src/$PROJECT_NAME/Shaders/FSL/shaders.list\" -d \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Resources/Shaders/\" -b \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Resources/CompiledShaders\" -i \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}\" --cache-args -l MACOS -t macos -a x86_64 --incremental --compile $debug\n";
 			showEnvVarsInLog = 0;
 		};
 		09934195284E96AD00215997 /* ShellScript */ = {
@@ -601,7 +591,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "[[ $CONFIGURATION = \"Debug\" ]] && debug=\"--debug\"\n\npython3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"$SRCROOT/../../src/$PROJECT_NAME/Shaders/FSL/shaders.list\" -d \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Shaders/\" -b \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/CompiledShaders\" -i \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}\" --cache-args -l IOS  --incremental --compile $debug\n";
+			shellScript = "[[ $CONFIGURATION = \"Debug\" ]] && debug=\"--debug\"\n\npython3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"$SRCROOT/../../src/$PROJECT_NAME/Shaders/FSL/shaders.list\" -d \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Shaders/\" -b \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/CompiledShaders\" -i \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}\" --cache-args -l IOS -t ios -a arm64 --incremental --compile $debug\n";
 			showEnvVarsInLog = 0;
 		};
 		5C13A4D924D1A6480023D339 /* Run Script */ = {
@@ -663,35 +653,25 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		E95891F723415A2B00B68D6A /* PBXTargetDependency */ = {
+		641691332DCC24F200D6AAEA /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			name = "The-Forge_iOS";
-			targetProxy = E95891F623415A2B00B68D6A /* PBXContainerItemProxy */;
+			name = ozz_base;
+			targetProxy = 641691322DCC24F200D6AAEA /* PBXContainerItemProxy */;
 		};
-		E95891F923415A3200B68D6A /* PBXTargetDependency */ = {
+		641691352DCC24FC00D6AAEA /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			name = "The-Forge";
-			targetProxy = E95891F823415A3200B68D6A /* PBXContainerItemProxy */;
+			name = ozz_base_IOS;
+			targetProxy = 641691342DCC24FC00D6AAEA /* PBXContainerItemProxy */;
 		};
 		ED60963A286F3F5800331537 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = ozz_animation;
 			targetProxy = ED609639286F3F5800331537 /* PBXContainerItemProxy */;
 		};
-		ED60963C286F3F5800331537 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = ozz_base;
-			targetProxy = ED60963B286F3F5800331537 /* PBXContainerItemProxy */;
-		};
 		ED609640286F3F6600331537 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = ozz_animation_IOS;
 			targetProxy = ED60963F286F3F6600331537 /* PBXContainerItemProxy */;
-		};
-		ED609642286F3F6600331537 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = ozz_base_IOS;
-			targetProxy = ED609641286F3F6600331537 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -724,7 +704,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = BT67ZY58A8;
-				HEADER_SEARCH_PATHS = "";
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/iOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -743,7 +723,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = BT67ZY58A8;
-				HEADER_SEARCH_PATHS = "";
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/iOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -773,7 +753,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7F6EFFF22A93D95A00981E7B /* Debug_MacOS.xcconfig */;
 			buildSettings = {
-				HEADER_SEARCH_PATHS = "";
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/MacOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -788,7 +768,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7F6EFFF42A93D95A00981E7B /* Release_MacOS.xcconfig */;
 			buildSettings = {
-				HEADER_SEARCH_PATHS = "";
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/MacOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

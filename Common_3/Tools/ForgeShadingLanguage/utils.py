@@ -31,33 +31,67 @@ import tempfile
 import re
 
 class Platforms(Enum):
-    DIRECT3D11 =      0
-    DIRECT3D12 =      1
-    VULKAN =          2
-    MACOS =           3
-    IOS   =           4
-    ORBIS =           5
-    PROSPERO =        6
-    XBOX =            7
-    SCARLETT =        8
-    SWITCH =          9
-    ANDROID_VULKAN = 10
-    QUEST =          11
+    DIRECT3D11 =         0
+    DIRECT3D12 =         1
+    VULKAN =             2
+    MACOS =              3
+    IOS   =              4
+    ORBIS =              5
+    PROSPERO =           6
+    XBOX =               7
+    SCARLETT =           8
+    SWITCH =             9
+    ANDROID_VULKAN =    10
+    QUEST =             11
+    ISPC =              12
 
 platform_langs = {
-    Platforms.DIRECT3D11:      'DIRECT3D11',
-    Platforms.DIRECT3D12:      'DIRECT3D12',
-    Platforms.VULKAN:          'VULKAN',
-    Platforms.MACOS:           'METAL',
-    Platforms.IOS:             'METAL',
-    Platforms.ORBIS:           'ORBIS',
-    Platforms.PROSPERO:        'PROSPERO',
-    Platforms.XBOX :           'DIRECT3D12',
-    Platforms.SCARLETT :       'DIRECT3D12',
-    Platforms.SWITCH :         'VULKAN',
-    Platforms.ANDROID_VULKAN : 'VULKAN',
-    Platforms.QUEST :          'VULKAN',
+    Platforms.DIRECT3D11:         'DIRECT3D11',
+    Platforms.DIRECT3D12:         'DIRECT3D12',
+    Platforms.VULKAN:             'VULKAN',
+    Platforms.MACOS:              'METAL',
+    Platforms.IOS:                'METAL',
+    Platforms.ORBIS:              'ORBIS',
+    Platforms.PROSPERO:           'PROSPERO',
+    Platforms.XBOX :              'DIRECT3D12',
+    Platforms.SCARLETT :          'DIRECT3D12',
+    Platforms.SWITCH :            'VULKAN',
+    Platforms.ANDROID_VULKAN :    'VULKAN',
+    Platforms.QUEST :             'VULKAN',
+    Platforms.ISPC :              'ISPC'
 }
+
+class OSTargets(Enum):
+    NONE = 0
+    WINDOWS = 1
+    MACOS = 2
+    LINUX = 3# Steam
+    IOS = 4
+    ANDROID = 5 # Quest
+    XBOX = 6
+    PS4 = 7
+    PS5 = 8
+    SWITCH = 9
+class ArchTargets(Enum):
+    NONE = 0
+    ARM64 = 1
+    X86_64 = 2
+
+class ISPCX86Targets(Enum):
+    NONE    = 0
+    SSE2   = 1
+    SSE4 = 2
+    AVX1    = 3
+    AVX2   = 4
+    AVX512KNL = 5 # Xeon Phi chips codename Knights Landing
+    AVX512SKX = 6 # Skylake Xeon CPUs
+    AVX512SPR = 7 # Sapphire Rapids Xeon CPUs, 4th generation Xeon Scalable
+    ARM_NEON   = 8
+# TODO: Intel GPU instruction sets?
+class ISPCArmTargets(Enum):
+    NONE = 0
+    NEON = 1 # ISPC currently only outputs NEON for ARM targets
+    
 
 def get_target(platform: Platforms):
     if platform is Platforms.ANDROID_VULKAN:
@@ -71,7 +105,8 @@ class Stages(Enum):
     GEOM =    3
     GRAPH =   4
     ROOTSIG = 6
-    NONE =    7
+    ISPC =    7
+    NONE =    8
 
 class Features(Enum):
     PRIM_ID = 0,
@@ -120,6 +155,11 @@ class ShaderBinary:
         self.num_threads = (0,0,0)
         self.waveops_flags = WaveopsFlags.WAVE_OPS_NONE
         self.output_types_mask = 0
+        self.ispc_target_x86 = ISPCX86Targets.NONE 
+        self.ispc_target_arm = ISPCArmTargets.NEON # Neon is the only on available at the moment so implicitly default to that
+        self.ispc_os_target = OSTargets.NONE
+        self.ispc_arch_target = ArchTargets.NONE
+        self.int_dir = ""
 
 # assert variant to handle external error messages
 def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
@@ -177,9 +217,11 @@ def internal_dependencies():
         os.path.join(os.path.dirname(__file__), 'includes', 'metal.h'),
         os.path.join(os.path.dirname(__file__), 'includes', 'vulkan.h'),
         os.path.join(os.path.dirname(__file__), 'includes', 'd3d.h'),
+        os.path.join(os.path.dirname(__file__), 'includes', 'ispc.h'),
         os.path.join(os.path.dirname(__file__), 'generators', 'metal.py'),
         os.path.join(os.path.dirname(__file__), 'generators', 'vulkan.py'),
         os.path.join(os.path.dirname(__file__), 'generators', 'd3d.py'),
+        os.path.join(os.path.dirname(__file__), 'generators', 'ispc.py'),
     ]
 
 def internal_timestamp():
@@ -404,6 +446,11 @@ def getShader(platform: Platforms, binary: ShaderBinary, fsl: list, dst=None, li
         entry_ret = 'void'
         entry_args = []
         waveops_flags = []
+    elif binary.stage is Stages.ISPC:
+        stage = Stages.ISPC
+        entry_ret = 'void'
+        entry_args = []
+        waveops_flags = []
     else:
         stage, entry_ret, entry_args, waveops_flags = get_entry_signature(fsl_path, lines)
 
@@ -540,7 +587,7 @@ def needs_regen(args, dependency_filepath, platforms, regen, dependencies):
                 continue
     return len(regen)
 
-def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, binary_declarations):
+def collect_shader_decl(args, filepath: str, os_target: str, arch_target: str, int_dir: str, platforms, regen, dependencies, binary_declarations):
     pp = []
     if os.name == 'nt':
         pp += [join(dirname(dirname(dirname(dirname(__file__)))), 'Common_3', 'Utilities', 'ThirdParty', 'OpenSource', 'mcpp', 'bin', 'mcpp.exe')]
@@ -592,6 +639,8 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
             stage = Stages.VERT
         if line.startswith('#comp'):
             stage = Stages.COMP
+        if line.startswith('#ispc'):
+            stage = Stages.ISPC
         if line.startswith('#geom'):
             stage = Stages.GEOM
         if line.startswith('#graph'):
@@ -603,6 +652,38 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
             binary = ShaderBinary()
             binary.stage = stage
             binary.fsl_filepath = filepath
+            
+            if os_target.lower() == 'windows': 
+                binary.ispc_os_target = OSTargets.WINDOWS
+            elif os_target.lower() == 'macos': 
+                binary.ispc_os_target = OSTargets.MACOS
+            elif os_target.lower() == 'linux': 
+                binary.ispc_os_target = OSTargets.LINUX
+            elif os_target.lower() == 'ios': 
+                binary.ispc_os_target = OSTargets.IOS
+            elif os_target.lower() == 'android': 
+                binary.ispc_os_target = OSTargets.ANDROID
+            elif os_target.lower() == 'xbox': 
+                binary.ispc_os_target = OSTargets.XBOX
+            elif os_target.lower() == 'ps4': 
+                binary.ispc_os_target = OSTargets.PS4
+            elif os_target.lower() == 'ps5': 
+                binary.ispc_os_target = OSTargets.PS5
+            elif os_target.lower() == 'switch': 
+                binary.ispc_os_target = OSTargets.SWITCH
+            else:
+                print(f'ERROR: invalid os_target argument passed "{os_target}"');
+                sys.exit(1)
+                
+            if arch_target.lower() == 'arm64': 
+                binary.ispc_arch_target = ArchTargets.ARM64
+            elif arch_target.lower() == 'x86_64': 
+                binary.ispc_arch_target = ArchTargets.X86_64
+            else:
+                print(f'ERROR: invalid architecture argument passed "{arch_target}"');
+                sys.exit(1)
+                
+            binary.int_dir = int_dir
 
             fsl_assert(current_stage == Stages.NONE, filepath, message=' error: missing #end for the previous stage')
             current_stage = stage
@@ -623,6 +704,49 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
                         embed_ext = True
             if embed_ext:
                 meta_source += [ b'#include "fsl_ext.h"\n' ]
+                
+            if stage == Stages.ISPC:
+                x86_flags = [ f.strip() for f in decl if f.startswith('x86:')]
+                if len(x86_flags) > 1:
+                    print("WARNING: More than one x86 instruction set specified. Only the last one will be used.\n\t", line);
+                if len(x86_flags) == 0:
+                    print("WARNING: No explicit x86 instruction set was specified. Defaulting to SSE2 for compatibility. If you want to, for example, target AVX, then specify it with: 'x86:avx'.\n\t", line);
+                    binary.ispc_target_x86 = ISPCX86Targets.SSE2
+                for flag in x86_flags:
+                    if len(flag) <= len('x86:'):
+                        print('x86 instruction set argument without specified value: ', line)
+                        sys.exit(1)
+                    instr_set = flag.split(":")[1];
+                    if instr_set.lower() == "sse2":
+                        binary.ispc_target_x86 = ISPCX86Targets.SSE2
+                    elif instr_set.lower() == "sse4" or instr_set.lower() == "sse4.2":
+                        binary.ispc_target_x86 = ISPCX86Targets.SSE4
+                    elif instr_set.lower() == "avx" or instr_set.lower() == "avx1":
+                        binary.ispc_target_x86 = ISPCX86Targets.AVX1
+                    elif instr_set.lower() == "avx2":
+                        binary.ispc_target_x86 = ISPCX86Targets.AVX2
+                    elif instr_set.lower() == "avx512knl":
+                        binary.ispc_target_x86 = ISPCX86Targets.AVX512KNL
+                    elif instr_set.lower() == "avx512skx":
+                        binary.ispc_target_x86 = ISPCX86Targets.AVX512SKX
+                    elif instr_set.lower() == "avx512spr":
+                        binary.ispc_target_x86 = ISPCX86Targets.AVX512SPR
+                    elif instr_set.lower() == "avx512":
+                        print('ERROR: ISPC does not support outputting general AVX512 code, but restricts us to 3 specific targets: avx512knl, avx512skx, avx512spr. See ISPC User Guide for more information: https://ispc.github.io/ispc.html\n\t', line)
+                        sys.exit(1)
+                    else:
+                        print(f'ERROR: Invalid/Unsupported simd x86 instruction set "{instr_set}". Please use one of the following: sse2, sse4, avx, avx2, avx512knl, avx512skx, avx512spr \n\t', line)
+                        sys.exit(1)
+                for flag in [ f.strip() for f in decl if f.startswith('arm:')]:
+                    if len(flag) <= len('arm:'):
+                        print('ERROR: arm instruction set argument without specified value: ', line)
+                        sys.exit(1)
+                    instr_set = flag.split(":")[1];
+                    if instr_set.lower() == "neon":
+                        binary.ispc_target_arm = ISPCArmTargets.NEON
+                    else:
+                        print(f'ERROR: Invalid/Unsupported simd ARM instruction set "{instr_set}". Please use one of the following: neon \n\t', line)
+                        sys.exit(1)
                     
             binary_macro = abs(hash(binary))
             if binary_macro not in binary_identifiers:
@@ -726,6 +850,9 @@ def collect_shader_decl(args, filepath: str, platforms, regen, dependencies, bin
             if binary.stage is Stages.ROOTSIG:
                 if platform_langs[platform] is 'DIRECT3D12':
                     doProcess = True
+            if binary.stage is Stages.ISPC:
+                doProcess = True
+                
             if doProcess:
                 binary.preprocessed_srcs[platform] = shaderSource.decode().splitlines(keepends=True)
 

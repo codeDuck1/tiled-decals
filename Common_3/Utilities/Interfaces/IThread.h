@@ -35,6 +35,11 @@ typedef unsigned long ThreadID;
 #define THREAD_ID_MIN ((unsigned long)0)
 #else
 #include <pthread.h>
+#if defined(__APPLE__)
+#include <dispatch/dispatch.h>
+#else
+#include <semaphore.h>
+#endif
 #if !defined(NX64)
 #if !defined(__APPLE__) || defined(TARGET_IOS)
 typedef uint32_t       ThreadID;
@@ -121,6 +126,28 @@ extern "C"
     FORGE_API void waitConditionVariable(ConditionVariable* cv, Mutex* pMutex, uint32_t msTimeout);
     FORGE_API void wakeOneConditionVariable(ConditionVariable* cv);
     FORGE_API void wakeAllConditionVariable(ConditionVariable* cv);
+
+    typedef struct ThreadSemaphore
+    {
+#if defined(__APPLE__)
+        dispatch_semaphore_t mHandle;
+        uint32_t             mMaxCount;
+        ALIGNAS(4) uint32_t mCurrentCount; // Atomic
+#elif (defined(__unix__) || defined(__unix)) && !defined(ORBIS) && !defined(PROSPERO)
+    sem_t                   mHandle;
+    uint32_t                mMaxCount;
+    ALIGNAS(4) uint32_t mCurrentCount; // Atomic
+#else
+    void*           pHandle;
+#endif
+    } ThreadSemaphore;
+
+    FORGE_API bool initThreadSemaphore(ThreadSemaphore* sem, uint32_t initialValue, uint32_t maxValue);
+    FORGE_API void exitThreadSemaphore(ThreadSemaphore* sem);
+    FORGE_API void waitThreadSemaphore(ThreadSemaphore* sem, uint32_t count);
+    // true: successful wait and decrement, false: timeout reached
+    FORGE_API bool waitThreadSemaphoreTimeout(ThreadSemaphore* sem, uint32_t count, uint32_t msTimeout);
+    FORGE_API void signalThreadSemaphore(ThreadSemaphore* sem, uint32_t count);
 
     typedef void (*ThreadFunction)(void*);
 

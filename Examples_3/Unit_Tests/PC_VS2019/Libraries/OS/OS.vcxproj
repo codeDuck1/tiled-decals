@@ -75,6 +75,7 @@
     <ClCompile Include="..\..\..\..\..\Common_3\OS\WindowSystem\WindowSystem.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Windows\WindowsInput.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\FileSystem\FileSystem.c" />
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ISPCRuntime.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Log\Log.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Math\Algorithms.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Math\StbDs.c" />
@@ -148,15 +149,15 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\CustomUIWidgets.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IFileSystem.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\ILog.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IMath.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IMemory.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IThread.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\ITime.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Log\Log.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Algorithms.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\AlgorithmsImpl.h" />
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\Random.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\MathDefs.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\BStringHashMap.h" />
-    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\MathTypes.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\RTree.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Math\ShaderUtilities.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Graphics\ShaderUtilities.h.fsl" />
@@ -183,6 +184,11 @@
     <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\Bone.vert.fsl" />
     <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\Joint.frag.fsl" />
     <FSLShader Include="..\..\..\..\..\Common_3\Resources\AnimationSystem\Animation\Shaders\FSL\Joint.vert.fsl" />
+    <FSLShader Include="..\..\..\..\..\Common_3\Utilities\Math\MathLibrary.fsl" />
+    <FSLShader Include="..\..\..\..\..\Common_3\Utilities\Math\MathShaders.list">
+      <Language Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ISPC</Language>
+      <Language Condition="'$(Configuration)|$(Platform)'=='Release|x64'">ISPC</Language>
+    </FSLShader>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{30DD3D57-0026-48C8-BFD1-6392F319E23A}</ProjectGuid>

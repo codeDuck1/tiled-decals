@@ -53,12 +53,12 @@
 #include "../../../../Common_3/Utilities/Interfaces/IThread.h"
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
 
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
 
 // Math
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 #include "../../../../Common_3/Utilities/Math/ShaderUtilities.h"
 
 // clang-format off
@@ -1236,7 +1236,7 @@ void RayIntersectTriangle(const Ray& ray, const Triangle& triangle, Intersection
     {
         outIntersection.mIsIntersected = true;
         outIntersection.mIntersection_TVal = t_val;
-        outIntersection.mHittedPos = ray.Eval(t_val);
+        outIntersection.mHittedPos = rayEval(ray, t_val);
         outIntersection.mHittedNormal = normalize((1.f - u_val - v_val) * triangle.mN0 + u_val * triangle.mN1 + v_val * triangle.mN2);
         outIntersection.mIntersectedTriangle = &triangle;
     }
@@ -1254,8 +1254,8 @@ struct BVHAABBox
 
     BVHAABBox()
     {
-        mAABB.minBounds = vec3(FLT_MAX);
-        mAABB.maxBounds = vec3(-FLT_MAX);
+        mAABB.min = vec3(FLT_MAX);
+        mAABB.max = vec3(-FLT_MAX);
         InstanceID = 0;
         SurfaceAreaLeft = 0.0f;
         SurfaceAreaRight = 0.0f;
@@ -1263,19 +1263,17 @@ struct BVHAABBox
 
     void Expand(vec3& point)
     {
-        mAABB.minBounds = vec3(fmin(mAABB.minBounds.getX(), point.getX()), fmin(mAABB.minBounds.getY(), point.getY()),
-                               fmin(mAABB.minBounds.getZ(), point.getZ()));
+        mAABB.min = vec3(fminf(mAABB.min.x, point.x), fminf(mAABB.min.y, point.y), fminf(mAABB.min.z, point.z));
 
-        mAABB.maxBounds = vec3(fmax(mAABB.maxBounds.getX(), point.getX()), fmax(mAABB.maxBounds.getY(), point.getY()),
-                               fmax(mAABB.maxBounds.getZ(), point.getZ()));
+        mAABB.max = vec3(fmaxf(mAABB.max.x, point.x), fmaxf(mAABB.max.y, point.y), fmaxf(mAABB.max.z, point.z));
 
-        Center = 0.5f * (mAABB.maxBounds + mAABB.minBounds);
+        Center = 0.5f * (mAABB.max + mAABB.min);
     }
 
     void Expand(BVHAABBox& aabox)
     {
-        Expand(aabox.mAABB.minBounds);
-        Expand(aabox.mAABB.maxBounds);
+        Expand(aabox.mAABB.min);
+        Expand(aabox.mAABB.max);
     }
 };
 
@@ -1299,14 +1297,14 @@ bool RayIntersectsBox(const vec3& origin, const vec3& rayDirInv, const vec3& Bbo
 {
     const vec3 nonInvT0 = (BboxMin - origin);
     const vec3 nonInvT1 = (BboxMax - origin);
-    const vec3 t0 = vec3(nonInvT0.getX() * rayDirInv.getX(), nonInvT0.getY() * rayDirInv.getY(), nonInvT0.getZ() * rayDirInv.getZ());
-    const vec3 t1 = vec3(nonInvT1.getX() * rayDirInv.getX(), nonInvT1.getY() * rayDirInv.getY(), nonInvT1.getZ() * rayDirInv.getZ());
+    const vec3 t0 = vec3(nonInvT0.x * rayDirInv.x, nonInvT0.y * rayDirInv.y, nonInvT0.z * rayDirInv.z);
+    const vec3 t1 = vec3(nonInvT1.x * rayDirInv.x, nonInvT1.y * rayDirInv.y, nonInvT1.z * rayDirInv.z);
 
-    const vec3 tmax = vec3(fmax(t0.getX(), t1.getX()), fmax(t0.getY(), t1.getY()), fmax(t0.getZ(), t1.getZ()));
-    const vec3 tmin = vec3(fmin(t0.getX(), t1.getX()), fmin(t0.getY(), t1.getY()), fmin(t0.getZ(), t1.getZ()));
+    const vec3 tmax = vec3(fmaxf(t0.x, t1.x), fmaxf(t0.y, t1.y), fmaxf(t0.z, t1.z));
+    const vec3 tmin = vec3(fminf(t0.x, t1.x), fminf(t0.y, t1.y), fminf(t0.z, t1.z));
 
-    const float a1 = fmin(tmax.getX(), fmin(tmax.getY(), tmax.getZ()));
-    const float a0 = fmax(fmax(tmin.getX(), tmin.getY()), fmax(tmin.getZ(), 0.0f));
+    const float a1 = fminf(tmax.x, fminf(tmax.y, tmax.z));
+    const float a0 = fmaxf(fmaxf(tmin.x, tmin.y), fmaxf(tmin.z, 0.0f));
 
     return a1 >= a0;
 }
@@ -1320,9 +1318,8 @@ void BVHTreeIntersectRayAux(BVHNode* rootNode, BVHNode* node, const Ray& ray, In
 
     if (node->BoundingBox.InstanceID < 0.f)
     {
-        bool intersects =
-            RayIntersectsBox(ray.origin, Vector3(1.f / ray.direction.getX(), 1.f / ray.direction.getY(), 1.f / ray.direction.getZ()),
-                             node->BoundingBox.mAABB.minBounds, node->BoundingBox.mAABB.maxBounds);
+        bool intersects = RayIntersectsBox(ray.origin, Vector3(1.f / ray.direction.x, 1.f / ray.direction.y, 1.f / ray.direction.z),
+                                           node->BoundingBox.mAABB.min, node->BoundingBox.mAABB.max);
 
         if (intersects)
         {
@@ -1358,14 +1355,14 @@ void AddMeshInstanceToBBOX16(BVHTree* pBvhTree, SDFMesh* pMesh, uint16_t* pMeshI
             uint16_t idx1 = pMeshIndices[startIndex + i + 1];
             uint16_t idx2 = pMeshIndices[startIndex + i + 2];
 
-            vec3 pos0 = (meshWorldMat * vec4(f3Tov3(positions[idx0]) * MESH_SCALE + vec3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
-            vec3 pos1 = (meshWorldMat * vec4(f3Tov3(positions[idx1]) * MESH_SCALE + vec3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
-            vec3 pos2 = (meshWorldMat * vec4(f3Tov3(positions[idx2]) * MESH_SCALE + vec3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
+            vec3 pos0 = (meshWorldMat * vec4((positions[idx0]) * MESH_SCALE + float3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
+            vec3 pos1 = (meshWorldMat * vec4((positions[idx1]) * MESH_SCALE + float3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
+            vec3 pos2 = (meshWorldMat * vec4((positions[idx2]) * MESH_SCALE + float3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
 
             // TODO: multiply normal by world mat
-            vec3 n0 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx0])));
-            vec3 n1 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx1])));
-            vec3 n2 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx2])));
+            vec3 n0 = (decodeDir(unpackUnorm2x16(normals[idx0])));
+            vec3 n1 = (decodeDir(unpackUnorm2x16(normals[idx1])));
+            vec3 n2 = (decodeDir(unpackUnorm2x16(normals[idx2])));
 
             adjustAABB(pAABBFirstMeshInGroup, pos0);
             adjustAABB(pAABBFirstMeshInGroup, pos1);
@@ -1404,14 +1401,14 @@ void AddMeshInstanceToBBOX32(BVHTree* pBvhTree, SDFMesh* pMesh, uint32_t* pMeshI
             uint32_t idx1 = pMeshIndices[startIndex + i + 1];
             uint32_t idx2 = pMeshIndices[startIndex + i + 2];
 
-            vec3 pos0 = (meshWorldMat * vec4(f3Tov3(positions[idx0]) * MESH_SCALE + vec3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
-            vec3 pos1 = (meshWorldMat * vec4(f3Tov3(positions[idx1]) * MESH_SCALE + vec3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
-            vec3 pos2 = (meshWorldMat * vec4(f3Tov3(positions[idx2]) * MESH_SCALE + vec3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
+            vec3 pos0 = (meshWorldMat * vec4((positions[idx0]) * MESH_SCALE + float3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
+            vec3 pos1 = (meshWorldMat * vec4((positions[idx1]) * MESH_SCALE + float3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
+            vec3 pos2 = (meshWorldMat * vec4((positions[idx2]) * MESH_SCALE + float3(SAN_MIGUEL_OFFSETX, 0.f, 0.f), 1.0f)).getXYZ();
 
             // TODO: multiply normal by world mat
-            vec3 n0 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx0])));
-            vec3 n1 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx1])));
-            vec3 n2 = f3Tov3(decodeDir(unpackUnorm2x16(normals[idx2])));
+            vec3 n0 = (decodeDir(unpackUnorm2x16(normals[idx0])));
+            vec3 n1 = (decodeDir(unpackUnorm2x16(normals[idx1])));
+            vec3 n2 = (decodeDir(unpackUnorm2x16(normals[idx2])));
 
             adjustAABB(pAABBFirstMeshInGroup, pos0);
             adjustAABB(pAABBFirstMeshInGroup, pos1);
@@ -1488,7 +1485,7 @@ void SortAlongAxis(BVHTree* bvhTree, int32_t begin, int32_t end, int32_t axis)
 
 float CalculateSurfaceArea(const BVHAABBox& bbox)
 {
-    vec3 extents = bbox.mAABB.maxBounds - bbox.mAABB.minBounds;
+    vec3 extents = bbox.mAABB.max - bbox.mAABB.min;
     return (extents[0] * extents[1] + extents[1] * extents[2] + extents[2] * extents[0]) * 2.f;
 }
 
@@ -1559,13 +1556,13 @@ void CalculateBounds(BVHTree* bvhTree, int32_t begin, int32_t end, vec3& outMinB
 
     for (int32_t i = begin; i <= end; ++i)
     {
-        const vec3& memberMinBounds = bvhTree->mBBOXDataList[i].mAABB.minBounds;
-        const vec3& memberMaxBounds = bvhTree->mBBOXDataList[i].mAABB.maxBounds;
-        outMinBounds = vec3(fmin(memberMinBounds.getX(), outMinBounds.getX()), fmin(memberMinBounds.getY(), outMinBounds.getY()),
-                            fmin(memberMinBounds.getZ(), outMinBounds.getZ()));
+        const vec3& memberMinBounds = bvhTree->mBBOXDataList[i].mAABB.min;
+        const vec3& memberMaxBounds = bvhTree->mBBOXDataList[i].mAABB.max;
+        outMinBounds = vec3(fminf(memberMinBounds.x, outMinBounds.x), fminf(memberMinBounds.y, outMinBounds.y),
+                            fminf(memberMinBounds.z, outMinBounds.z));
 
-        outMaxBounds = vec3(fmax(memberMaxBounds.getX(), outMaxBounds.getX()), fmax(memberMaxBounds.getY(), outMaxBounds.getY()),
-                            fmax(memberMaxBounds.getZ(), outMaxBounds.getZ()));
+        outMaxBounds = vec3(fmaxf(memberMaxBounds.x, outMaxBounds.x), fmaxf(memberMaxBounds.y, outMaxBounds.y),
+                            fmaxf(memberMaxBounds.z, outMaxBounds.z));
     }
 }
 
@@ -1574,17 +1571,17 @@ BVHNode* CreateBVHNodeSHA(BVHTree* bvhTree, int32_t begin, int32_t end, float pa
     UNREF_PARAM(parentSplitCost);
     int32_t count = end - begin + 1;
 
-    vec3 minBounds;
-    vec3 maxBounds;
+    vec3 min;
+    vec3 max;
 
-    CalculateBounds(bvhTree, begin, end, minBounds, maxBounds);
+    CalculateBounds(bvhTree, begin, end, min, max);
 
     BVHNode* node = (BVHNode*)tf_placement_new<BVHNode>(tf_calloc(1, sizeof(BVHNode)));
 
     ++bvhTree->mBVHNodeCount;
 
-    node->BoundingBox.Expand(minBounds);
-    node->BoundingBox.Expand(maxBounds);
+    node->BoundingBox.Expand(min);
+    node->BoundingBox.Expand(max);
 
     if (count == 1)
     {
@@ -1670,8 +1667,8 @@ struct SDFVolumeTextureAtlasLayout
 
     bool AddNewNode(const ivec3& volumeDimension, ivec3& outCoord)
     {
-        if (volumeDimension.getX() <= SDF_MAX_VOXEL_ONE_DIMENSION_X && volumeDimension.getY() <= SDF_MAX_VOXEL_ONE_DIMENSION_Y &&
-            volumeDimension.getZ() <= SDF_MAX_VOXEL_ONE_DIMENSION_Z)
+        if (volumeDimension.x <= SDF_MAX_VOXEL_ONE_DIMENSION_X && volumeDimension.y <= SDF_MAX_VOXEL_ONE_DIMENSION_Y &&
+            volumeDimension.z <= SDF_MAX_VOXEL_ONE_DIMENSION_Z)
         {
             return AddNormalNode(volumeDimension, outCoord);
         }
@@ -1680,22 +1677,22 @@ struct SDFVolumeTextureAtlasLayout
 
     bool AddNormalNode(const ivec3& volumeDimension, ivec3& outCoord)
     {
-        if ((mAllocationCoord.getX() + (SDF_MAX_VOXEL_ONE_DIMENSION_X * 2)) <= mAtlasLayoutSize.getX())
+        if ((mAllocationCoord.x + (SDF_MAX_VOXEL_ONE_DIMENSION_X * 2)) <= mAtlasLayoutSize.x)
         {
-            mAllocationCoord.setX(mAllocationCoord.getX() + SDF_MAX_VOXEL_ONE_DIMENSION_X);
+            mAllocationCoord.x = (mAllocationCoord.x + SDF_MAX_VOXEL_ONE_DIMENSION_X);
             arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode{ mAllocationCoord, volumeDimension, false }));
         }
-        else if ((mAllocationCoord.getY() + (SDF_MAX_VOXEL_ONE_DIMENSION_Y * 2)) <= mAtlasLayoutSize.getY())
+        else if ((mAllocationCoord.y + (SDF_MAX_VOXEL_ONE_DIMENSION_Y * 2)) <= mAtlasLayoutSize.y)
         {
-            mAllocationCoord.setX(0);
-            mAllocationCoord.setY(mAllocationCoord.getY() + SDF_MAX_VOXEL_ONE_DIMENSION_Y);
+            mAllocationCoord.x = (0);
+            mAllocationCoord.y = (mAllocationCoord.y + SDF_MAX_VOXEL_ONE_DIMENSION_Y);
             arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode{ mAllocationCoord, volumeDimension, false }));
         }
-        else if ((mAllocationCoord.getZ() + (SDF_MAX_VOXEL_ONE_DIMENSION_Z * 2)) <= mAtlasLayoutSize.getZ())
+        else if ((mAllocationCoord.z + (SDF_MAX_VOXEL_ONE_DIMENSION_Z * 2)) <= mAtlasLayoutSize.z)
         {
-            mAllocationCoord.setX(0);
-            mAllocationCoord.setY(0);
-            mAllocationCoord.setZ(mAllocationCoord.getZ() + SDF_MAX_VOXEL_ONE_DIMENSION_Z);
+            mAllocationCoord.x = (0);
+            mAllocationCoord.y = (0);
+            mAllocationCoord.z = (mAllocationCoord.z + SDF_MAX_VOXEL_ONE_DIMENSION_Z);
             arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode{ mAllocationCoord, volumeDimension, false }));
         }
         else
@@ -1707,22 +1704,22 @@ struct SDFVolumeTextureAtlasLayout
     }
     bool AddDoubleNode(const ivec3& volumeDimension, ivec3& outCoord)
     {
-        if ((mDoubleAllocationCoord.getX() + (SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_X * 2)) <= mAtlasLayoutSize.getX())
+        if ((mDoubleAllocationCoord.x + (SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_X * 2)) <= mAtlasLayoutSize.x)
         {
-            mDoubleAllocationCoord.setX(mDoubleAllocationCoord.getX() + SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_X);
+            mDoubleAllocationCoord.x = (mDoubleAllocationCoord.x + SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_X);
             arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode{ mDoubleAllocationCoord, volumeDimension }));
         }
-        else if ((mDoubleAllocationCoord.getY() + (SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Y * 2)) <= mAtlasLayoutSize.getY())
+        else if ((mDoubleAllocationCoord.y + (SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Y * 2)) <= mAtlasLayoutSize.y)
         {
-            mDoubleAllocationCoord.setX(0);
-            mDoubleAllocationCoord.setY(mDoubleAllocationCoord.getY() + SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Y);
+            mDoubleAllocationCoord.x = (0);
+            mDoubleAllocationCoord.y = (mDoubleAllocationCoord.y + SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Y);
             arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode{ mDoubleAllocationCoord, volumeDimension }));
         }
-        else if ((mDoubleAllocationCoord.getZ() + (SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Z * 2)) <= mAtlasLayoutSize.getZ())
+        else if ((mDoubleAllocationCoord.z + (SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Z * 2)) <= mAtlasLayoutSize.z)
         {
-            mDoubleAllocationCoord.setX(0);
-            mDoubleAllocationCoord.setY(0);
-            mDoubleAllocationCoord.setZ(mDoubleAllocationCoord.getZ() + SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Z);
+            mDoubleAllocationCoord.x = (0);
+            mDoubleAllocationCoord.y = (0);
+            mDoubleAllocationCoord.z = (mDoubleAllocationCoord.z + SDF_DOUBLE_MAX_VOXEL_ONE_DIMENSION_Z);
             arrpush(mNodes, SDFTextureLayoutNode(SDFTextureLayoutNode{ mDoubleAllocationCoord, volumeDimension }));
         }
         else
@@ -1863,11 +1860,11 @@ void GenerateSampleDirections(int32_t thetaSteps, int32_t phiSteps, STB_DS_ARRAY
             float thetaFrac = (theta + random1) / (float)thetaSteps;
             float phiFrac = (phi + random2) / (float)phiSteps;
 
-            float rVal = sqrt(1.0f - thetaFrac * thetaFrac);
+            float rVal = sqrtf(1.0f - thetaFrac * thetaFrac);
 
             const float finalPhi = 2.0f * (float)PI * phiFrac;
 
-            arrpush(outDirectionsList, vec3(cos(finalPhi) * rVal, sin(finalPhi) * rVal, thetaFrac * finalThetaModifier));
+            arrpush(outDirectionsList, vec3(cosf(finalPhi) * rVal, sinf(finalPhi) * rVal, thetaFrac * finalThetaModifier));
         }
     }
 }
@@ -1902,28 +1899,26 @@ void DoCalculateMeshSDFTask(void* dataPtr, uintptr_t index)
 
     BVHTree* bvhTree = task->mBVHTree;
 
-    // vec3 floatSDFVolumeDimension = vec3((float)sdfVolumeDimension.getX(), (float)sdfVolumeDimension.getY(),
-    // (float)sdfVolumeDimension.getZ());
+    // vec3 floatSDFVolumeDimension = vec3((float)sdfVolumeDimension.x, (float)sdfVolumeDimension.y,
+    // (float)sdfVolumeDimension.z);
 
     vec3 sdfVolumeBoundsSize = calculateAABBSize(&sdfVolumeBounds);
 
-    vec3 sdfVoxelSize(sdfVolumeBoundsSize.getX() / sdfVolumeDimension.getX(), sdfVolumeBoundsSize.getY() / sdfVolumeDimension.getY(),
-                      sdfVolumeBoundsSize.getZ() / sdfVolumeDimension.getZ());
+    vec3 sdfVoxelSize(sdfVolumeBoundsSize.x / sdfVolumeDimension.x, sdfVolumeBoundsSize.y / sdfVolumeDimension.y,
+                      sdfVolumeBoundsSize.z / sdfVolumeDimension.z);
 
     float voxelDiameterSquared = dot(sdfVoxelSize, sdfVoxelSize);
 
-    for (int32_t yIndex = 0; yIndex < sdfVolumeDimension.getY(); ++yIndex)
+    for (int32_t yIndex = 0; yIndex < sdfVolumeDimension.y; ++yIndex)
     {
-        for (int32_t xIndex = 0; xIndex < sdfVolumeDimension.getX(); ++xIndex)
+        for (int32_t xIndex = 0; xIndex < sdfVolumeDimension.x; ++xIndex)
         {
             vec3 offsettedIndex = vec3((float)(xIndex) + 0.5f, float(yIndex) + 0.5f, float(zIndex) + 0.5f);
 
-            vec3 voxelPos = vec3(offsettedIndex.getX() * sdfVoxelSize.getX(), offsettedIndex.getY() * sdfVoxelSize.getY(),
-                                 offsettedIndex.getZ() * sdfVoxelSize.getZ()) +
-                            sdfVolumeBounds.minBounds;
+            vec3 voxelPos = vec3(offsettedIndex.x * sdfVoxelSize.x, offsettedIndex.y * sdfVoxelSize.y, offsettedIndex.z * sdfVoxelSize.z) +
+                            sdfVolumeBounds.min;
 
-            int32_t outIndex =
-                (zIndex * sdfVolumeDimension.getY() * sdfVolumeDimension.getX() + yIndex * sdfVolumeDimension.getX() + xIndex);
+            int32_t outIndex = (zIndex * sdfVolumeDimension.y * sdfVolumeDimension.x + yIndex * sdfVolumeDimension.x + xIndex);
 
             float   minDistance = sdfVolumeMaxDist;
             int32_t hit = 0;
@@ -1934,11 +1929,11 @@ void DoCalculateMeshSDFTask(void* dataPtr, uintptr_t index)
                 vec3 rayDir = directionsList[sampleIndex];
                 // vec3 endPos = voxelPos + rayDir * sdfVolumeMaxDist;
 
-                Ray newRay(voxelPos, rayDir);
+                Ray newRay = rayMake(voxelPos, rayDir);
 
-                bool intersectWithBbox = RayIntersectsBox(
-                    newRay.origin, Vector3(1.f / newRay.direction.getX(), 1.f / newRay.direction.getY(), 1.f / newRay.direction.getZ()),
-                    sdfVolumeBounds.minBounds, sdfVolumeBounds.maxBounds);
+                bool intersectWithBbox =
+                    RayIntersectsBox(newRay.origin, Vector3(1.f / newRay.direction.x, 1.f / newRay.direction.y, 1.f / newRay.direction.z),
+                                     sdfVolumeBounds.min, sdfVolumeBounds.max);
 
                 // if we pass the cheap bbox testing
                 if (intersectWithBbox)
@@ -1955,7 +1950,7 @@ void DoCalculateMeshSDFTask(void* dataPtr, uintptr_t index)
                             ++hitBack;
                         }
 
-                        const vec3 finalEndPos = newRay.Eval(meshTriangleIntersect.mIntersection_TVal);
+                        const vec3 finalEndPos = rayEval(newRay, meshTriangleIntersect.mIntersection_TVal);
 
                         float newDist = length(newRay.origin - finalEndPos);
 
@@ -1981,9 +1976,9 @@ void DoCalculateMeshSDFTask(void* dataPtr, uintptr_t index)
                 minDistance = -unsignedDist;
             }
 
-            minDistance = fmin(minDistance, sdfVolumeMaxDist);
-            // float maxExtent = fmax(fmax(sdfVolumeBounds.GetExtent().getX(),
-            // sdfVolumeBounds.GetExtent().getY()), sdfVolumeBounds.GetExtent().getZ());
+            minDistance = fminf(minDistance, sdfVolumeMaxDist);
+            // float maxExtent = fmax(fmax(sdfVolumeBounds.GetExtent().x,
+            // sdfVolumeBounds.GetExtent().y), sdfVolumeBounds.GetExtent().z);
             vec3  sdfVolumeBoundsExtent = calculateAABBExtent(&sdfVolumeBounds);
             float maxExtent = maxElem(sdfVolumeBoundsExtent);
 
@@ -2009,22 +2004,21 @@ bool GenerateVolumeDataFromFile(SDFVolumeData** ppOutVolumeData, MeshInfo* pMesh
     fsReadFromStream(&newBakedFile, &x, sizeof(int32_t));
     fsReadFromStream(&newBakedFile, &y, sizeof(int32_t));
     fsReadFromStream(&newBakedFile, &z, sizeof(int32_t));
-    outVolumeData.mSDFVolumeSize.setX(x);
-    outVolumeData.mSDFVolumeSize.setY(y);
-    outVolumeData.mSDFVolumeSize.setZ(z);
+    outVolumeData.mSDFVolumeSize.x = (x);
+    outVolumeData.mSDFVolumeSize.y = (y);
+    outVolumeData.mSDFVolumeSize.z = (z);
 
-    uint32_t finalSDFVolumeDataCount =
-        outVolumeData.mSDFVolumeSize.getX() * outVolumeData.mSDFVolumeSize.getY() * outVolumeData.mSDFVolumeSize.getZ();
+    uint32_t finalSDFVolumeDataCount = outVolumeData.mSDFVolumeSize.x * outVolumeData.mSDFVolumeSize.y * outVolumeData.mSDFVolumeSize.z;
 
     arrsetlen(outVolumeData.mSDFVolumeList, finalSDFVolumeDataCount);
 
     fsReadFromStream(&newBakedFile, outVolumeData.mSDFVolumeList, finalSDFVolumeDataCount * sizeof(float));
-    float3 minBounds;
-    float3 maxBounds;
-    fsReadFromStream(&newBakedFile, &minBounds, sizeof(float3));
-    fsReadFromStream(&newBakedFile, &maxBounds, sizeof(float3));
-    outVolumeData.mLocalBoundingBox.minBounds = f3Tov3(minBounds);
-    outVolumeData.mLocalBoundingBox.maxBounds = f3Tov3(maxBounds);
+    float3 min;
+    float3 max;
+    fsReadFromStream(&newBakedFile, &min, sizeof(float3));
+    fsReadFromStream(&newBakedFile, &max, sizeof(float3));
+    outVolumeData.mLocalBoundingBox.min = (min);
+    outVolumeData.mLocalBoundingBox.max = (max);
     fsReadFromStream(&newBakedFile, &outVolumeData.mIsTwoSided, sizeof(bool));
     // outVolumeData.mTwoSidedWorldSpaceBias = newBakedFile.ReadFloat();
     outVolumeData.mTwoSidedWorldSpaceBias = pMeshInfo->twoSidedWorldSpaceBias;
@@ -2033,8 +2027,8 @@ bool GenerateVolumeDataFromFile(SDFVolumeData** ppOutVolumeData, MeshInfo* pMesh
     for (int32_t index = 0; index < outVolumeData.mSDFVolumeList.size(); ++index)
     {
         const float volumeSpaceDist = outVolumeData.mSDFVolumeList[index];
-        outVolumeData.mDistMinMax.setX(fmin(volumeSpaceDist, outVolumeData.mDistMinMax.getX()));
-        outVolumeData.mDistMinMax.setY(fmax(volumeSpaceDist, outVolumeData.mDistMinMax.getY()));
+        outVolumeData.mDistMinMax.x = (fmin(volumeSpaceDist, outVolumeData.mDistMinMax.x));
+        outVolumeData.mDistMinMax.y = (fmax(volumeSpaceDist, outVolumeData.mDistMinMax.y));
     }*/
     fsCloseStream(&newBakedFile);
 
@@ -2086,50 +2080,46 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
     if (pMainMesh->pGeometry->mIndexType == INDEX_TYPE_UINT16)
     {
         AddMeshInstanceToBBOX16(&bvhTree, pMainMesh, (uint16_t*)pMainMesh->pGeometryData->pShadow->pIndices, groupNum, meshGroupSize,
-                                idxFirstMeshInGroup, &subMeshBBox, mat4::identity());
+                                idxFirstMeshInGroup, &subMeshBBox, (mat4)mat4::identity());
     }
     else
     {
         AddMeshInstanceToBBOX32(&bvhTree, pMainMesh, (uint32_t*)pMainMesh->pGeometryData->pShadow->pIndices, groupNum, meshGroupSize,
-                                idxFirstMeshInGroup, &subMeshBBox, mat4::identity());
+                                idxFirstMeshInGroup, &subMeshBBox, (mat4)mat4::identity());
     }
 
     bvhTree.mRootNode = CreateBVHNodeSHA(&bvhTree, 0, (int32_t)arrlen(bvhTree.mBBOXDataList) - 1, FLT_MAX);
 
-    vec3 subMeshExtent = 0.5f * (subMeshBBox.maxBounds - subMeshBBox.minBounds);
+    vec3 subMeshExtent = 0.5f * (subMeshBBox.max - subMeshBBox.min);
 
     float maxExtentSize = maxElem(subMeshExtent);
 
     vec3 minNewExtent(0.2f * maxExtentSize);
     vec3 standardExtentSize = 4.f * subMeshExtent;
-    vec3 dynamicNewExtent(standardExtentSize.getX() / minNumVoxelsOneDimension.getX(),
-                          standardExtentSize.getY() / minNumVoxelsOneDimension.getY(),
-                          standardExtentSize.getZ() / minNumVoxelsOneDimension.getZ());
+    vec3 dynamicNewExtent(standardExtentSize.x / minNumVoxelsOneDimension.x, standardExtentSize.y / minNumVoxelsOneDimension.y,
+                          standardExtentSize.z / minNumVoxelsOneDimension.z);
 
-    vec3 finalNewExtent =
-        subMeshExtent + vec3(fmax(minNewExtent.getX(), dynamicNewExtent.getX()), fmax(minNewExtent.getY(), dynamicNewExtent.getY()),
-                             fmax(minNewExtent.getZ(), dynamicNewExtent.getZ()));
+    vec3 finalNewExtent = subMeshExtent + vec3(fmaxf(minNewExtent.x, dynamicNewExtent.x), fmaxf(minNewExtent.y, dynamicNewExtent.y),
+                                               fmaxf(minNewExtent.z, dynamicNewExtent.z));
 
-    vec3 subMeshBBoxCenter = (subMeshBBox.maxBounds + subMeshBBox.minBounds) * 0.5f;
+    vec3 subMeshBBoxCenter = (subMeshBBox.max + subMeshBBox.min) * 0.5f;
 
     AABB newSDFVolumeBound;
-    newSDFVolumeBound.minBounds = subMeshBBoxCenter - finalNewExtent;
-    newSDFVolumeBound.maxBounds = subMeshBBoxCenter + finalNewExtent;
+    newSDFVolumeBound.min = subMeshBBoxCenter - finalNewExtent;
+    newSDFVolumeBound.max = subMeshBBoxCenter + finalNewExtent;
 
-    vec3 newSDFVolumeBoundSize = newSDFVolumeBound.maxBounds - newSDFVolumeBound.minBounds;
-    vec3 newSDFVolumeBoundExtent = 0.5f * (newSDFVolumeBound.maxBounds - newSDFVolumeBound.minBounds);
+    vec3 newSDFVolumeBoundSize = newSDFVolumeBound.max - newSDFVolumeBound.min;
+    vec3 newSDFVolumeBoundExtent = 0.5f * (newSDFVolumeBound.max - newSDFVolumeBound.min);
 
     float newSDFVolumeMaxDistance = length(newSDFVolumeBoundExtent);
-    vec3  dynamicDimension =
-        vec3(newSDFVolumeBoundSize.getX() * numVoxelPerLocalSpaceUnit, newSDFVolumeBoundSize.getY() * numVoxelPerLocalSpaceUnit,
-             newSDFVolumeBoundSize.getZ() * numVoxelPerLocalSpaceUnit);
+    vec3  dynamicDimension = vec3(newSDFVolumeBoundSize.x * numVoxelPerLocalSpaceUnit, newSDFVolumeBoundSize.y * numVoxelPerLocalSpaceUnit,
+                                 newSDFVolumeBoundSize.z * numVoxelPerLocalSpaceUnit);
 
-    ivec3 finalSDFVolumeDimension(
-        clamp((int32_t)(dynamicDimension.getX()), minNumVoxelsOneDimension.getX(), maxNumVoxelsOneDimension.getX()),
-        clamp((int32_t)(dynamicDimension.getY()), minNumVoxelsOneDimension.getY(), maxNumVoxelsOneDimension.getY()),
-        clamp((int32_t)(dynamicDimension.getZ()), minNumVoxelsOneDimension.getZ(), maxNumVoxelsOneDimension.getZ()));
+    ivec3 finalSDFVolumeDimension(clamp((int32_t)(dynamicDimension.x), minNumVoxelsOneDimension.x, maxNumVoxelsOneDimension.x),
+                                  clamp((int32_t)(dynamicDimension.y), minNumVoxelsOneDimension.y, maxNumVoxelsOneDimension.y),
+                                  clamp((int32_t)(dynamicDimension.z), minNumVoxelsOneDimension.z, maxNumVoxelsOneDimension.z));
 
-    uint32_t finalSDFVolumeDataCount = finalSDFVolumeDimension.getX() * finalSDFVolumeDimension.getY() * finalSDFVolumeDimension.getZ();
+    uint32_t finalSDFVolumeDataCount = finalSDFVolumeDimension.x * finalSDFVolumeDimension.y * finalSDFVolumeDimension.z;
 
     arrsetlen(outVolumeData.mSDFVolumeList, finalSDFVolumeDataCount);
 
@@ -2157,7 +2147,7 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
     calculateMeshSDFTask.mBVHTree = &bvhTree;
     calculateMeshSDFTask.mIsTwoSided = twoSided;
 
-    for (int32_t zIndex = 0; zIndex < finalSDFVolumeDimension.getZ(); ++zIndex)
+    for (int32_t zIndex = 0; zIndex < finalSDFVolumeDimension.z; ++zIndex)
     {
         if (sShouldExitSDFGeneration)
             break;
@@ -2175,17 +2165,17 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
 
     FileStream portDataFile = {};
     fsOpenStreamFromPath(RD_OTHER_FILES, pMeshGroupInfo->name, FM_WRITE, &portDataFile);
-    int32_t x = finalSDFVolumeDimension.getX();
-    int32_t y = finalSDFVolumeDimension.getY();
-    int32_t z = finalSDFVolumeDimension.getZ();
+    int32_t x = finalSDFVolumeDimension.x;
+    int32_t y = finalSDFVolumeDimension.y;
+    int32_t z = finalSDFVolumeDimension.z;
     fsWriteToStream(&portDataFile, &x, sizeof(int32_t));
     fsWriteToStream(&portDataFile, &y, sizeof(int32_t));
     fsWriteToStream(&portDataFile, &z, sizeof(int32_t));
     fsWriteToStream(&portDataFile, outVolumeData.mSDFVolumeList, finalSDFVolumeDataCount * sizeof(float));
-    float3 minBounds = v3ToF3(newSDFVolumeBound.minBounds);
-    float3 maxBounds = v3ToF3(newSDFVolumeBound.maxBounds);
-    fsWriteToStream(&portDataFile, &minBounds, sizeof(float3));
-    fsWriteToStream(&portDataFile, &maxBounds, sizeof(float3));
+    float3 min = (newSDFVolumeBound.min);
+    float3 max = (newSDFVolumeBound.max);
+    fsWriteToStream(&portDataFile, &min, sizeof(float3));
+    fsWriteToStream(&portDataFile, &max, sizeof(float3));
     fsWriteToStream(&portDataFile, &twoSided, sizeof(bool));
     // portDataFile.WriteFloat(twoSidedWorldSpaceBias);
     fsCloseStream(&portDataFile);
@@ -2198,8 +2188,8 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
     for (size_t index = 0; index < arrlenu(outVolumeData.mSDFVolumeList); ++index)
     {
         const float volumeSpaceDist = outVolumeData.mSDFVolumeList[index];
-        minVolumeDist = fmin(volumeSpaceDist, minVolumeDist);
-        maxVolumeDist = fmax(volumeSpaceDist, maxVolumeDist);
+        minVolumeDist = fminf(volumeSpaceDist, minVolumeDist);
+        maxVolumeDist = fmaxf(volumeSpaceDist, maxVolumeDist);
     }
 
     // TODO, not every mesh is going to be closed
@@ -2267,19 +2257,19 @@ class ASMTileCache;
 vec3 Project(const vec3& v, float w, const mat4& projMat)
 {
     vec4 newV = projMat * vec4(v, w);
-    return vec3(newV.getX() / newV.getW(), newV.getY() / newV.getW(), newV.getZ() / newV.getW());
+    return vec3(newV.x / newV.w, newV.y / newV.w, newV.z / newV.w);
 }
 
 float GetRefinementDistanceSq(const AABB& BBox, const vec2& refinementPos)
 {
     vec3 bboxCenter = calculateAABBCenter(&BBox);
-    return lengthSqr(vec2(bboxCenter.getX(), bboxCenter.getY()) - refinementPos);
+    return lengthSqr(vec2(bboxCenter.x, bboxCenter.y) - refinementPos);
 }
 
 float Get3DRefinementDistanceSq(const AABB& BBox, const vec2& refinementPos)
 {
     vec3 bboxCenter = calculateAABBCenter(&BBox);
-    return lengthSqr((bboxCenter)-vec3(refinementPos.getX(), refinementPos.getY(), 0.f));
+    return lengthSqr((bboxCenter)-vec3(refinementPos.x, refinementPos.y, 0.f));
 }
 
 struct ASMProjectionData
@@ -2308,15 +2298,15 @@ public:
     const vec2 FindFrustumConvexHull(const ASMProjectionData& projection, float frustumZMaxOverride, const mat4& viewProj)
     {
         static const uint32_t numVertices = 5;
-        vec3                  frustumPos = projection.mInvViewMat.getCol3().getXYZ();
+        vec3                  frustumPos = projection.mInvViewMat[3].getXYZ();
 
         vec3 projectedFrustumPos = Project(frustumPos, 1.f, viewProj);
         vec2 vertices[numVertices];
-        vertices[0] = vec2(projectedFrustumPos.getX(), projectedFrustumPos.getY());
+        vertices[0] = vec2(projectedFrustumPos.x, projectedFrustumPos.y);
 
         mat4 projMat = projection.mProjMat.mCamera;
 
-        float hz = Project(vec3(0, 0, frustumZMaxOverride), 1.f, projMat).getZ();
+        float hz = Project(vec3(0, 0, frustumZMaxOverride), 1.f, projMat).z;
 
         const vec3 frustumCorners[] = {
             vec3(-1.0f, -1.0f, hz),
@@ -2329,7 +2319,7 @@ public:
         for (uint32_t i = 1; i < numVertices; ++i)
         {
             vec3 indxProjectedFrustumPos = Project(frustumCorners[i - 1], 1.f, tm);
-            vertices[i] = vec2(indxProjectedFrustumPos.getX(), indxProjectedFrustumPos.getY());
+            vertices[i] = vec2(indxProjectedFrustumPos.x, indxProjectedFrustumPos.y);
         }
 
         m_size = FindConvexHull(numVertices, vertices, m_vertices);
@@ -2361,7 +2351,7 @@ public:
         float   d[2];
         for (int32_t i = 0; i < 4; ++i)
         {
-            float pw = -dot(vec3(normals[i].getX(), normals[i].getY(), 0.f), i < 2 ? BBox.minBounds : BBox.maxBounds);
+            float pw = -dot(vec3(normals[i].x, normals[i].y, 0.f), i < 2 ? BBox.min : BBox.max);
             index[1] = n - 1;
             d[1] = dot(normals[i], v[index[1]]) + pw;
             for (j = 0; j < n; j++)
@@ -2378,9 +2368,9 @@ public:
                 int32_t k = 0;
                 vec2*   tmp = v == vb1 ? vb2 : vb1;
 
-                vec3 lerpedVal = lerp(vec3(v[index[1]].getX(), v[index[1]].getY(), 0.f), vec3(v[index[0]].getX(), v[index[0]].getY(), 0.f),
-                                      d[1] / (d[1] - d[0]));
-                tmp[k++] = vec2(lerpedVal.getX(), lerpedVal.getY());
+                vec3 lerpedVal =
+                    lerp(vec3(v[index[1]].x, v[index[1]].y, 0.f), vec3(v[index[0]].x, v[index[0]].y, 0.f), d[1] / (d[1] - d[0]));
+                tmp[k++] = vec2(lerpedVal.x, lerpedVal.y);
                 do
                 {
                     index[0] = index[1];
@@ -2390,10 +2380,10 @@ public:
                     tmp[k++] = v[index[0]];
                 } while (d[1] > 0);
 
-                vec3 lerpedVal2 = lerp(vec3(v[index[1]].getX(), v[index[1]].getY(), 0.f), vec3(v[index[0]].getX(), v[index[0]].getY(), 0.f),
-                                       d[1] / (d[1] - d[0]));
+                vec3 lerpedVal2 =
+                    lerp(vec3(v[index[1]].x, v[index[1]].y, 0.f), vec3(v[index[0]].x, v[index[0]].y, 0.f), d[1] / (d[1] - d[0]));
 
-                tmp[k++] = vec2(lerpedVal2.getX(), lerpedVal2.getY());
+                tmp[k++] = vec2(lerpedVal2.x, lerpedVal2.y);
                 n = k;
                 v = tmp;
             }
@@ -2414,10 +2404,10 @@ public:
         int32_t     leftmostIndex = 0;
         for (int32_t i = 1; i < numVertices; ++i)
         {
-            float f = pVertices[leftmostIndex].getX() - pVertices[i].getX();
+            float f = pVertices[leftmostIndex].x - pVertices[i].x;
             if (fabsf(f) < epsSq)
             {
-                if (pVertices[leftmostIndex].getY() > pVertices[i].getY())
+                if (pVertices[leftmostIndex].y > pVertices[i].y)
                     leftmostIndex = i;
             }
             else if (f > 0)
@@ -2579,10 +2569,10 @@ struct SQuad
     {
         SQuad q;
 
-        q.m_pos.setX(float(dstRectW) / float(dstW));
-        q.m_pos.setY(float(dstRectH) / float(dstH));
-        q.m_pos.setZ(q.m_pos.getX() + 2.0f * float(dstX) / float(dstW) - 1.0f);
-        q.m_pos.setW(1.0f - q.m_pos.getY() - 2.0f * float(dstY) / float(dstH));
+        q.m_pos.x = (float(dstRectW) / float(dstW));
+        q.m_pos.y = (float(dstRectH) / float(dstH));
+        q.m_pos.z = (q.m_pos.x + 2.0f * float(dstX) / float(dstW) - 1.0f);
+        q.m_pos.w = (1.0f - q.m_pos.y - 2.0f * float(dstY) / float(dstH));
 
         return q;
     }
@@ -2617,13 +2607,13 @@ struct SCopyQuad: public SFillQuad
         static_cast<SFillQuad&>(q) = SFillQuad::Get(miscParams, dstRectW, dstRectH, dstX, dstY, dstW, dstH);
 
         // Align with pixel center @ (0.5, 0.5).
-        q.m_pos.setZ(q.m_pos.getZ() + 1.0f / float(dstW));
-        q.m_pos.setW(q.m_pos.getW() - 1.0f / float(dstH));
+        q.m_pos.z = (q.m_pos.z + 1.0f / float(dstW));
+        q.m_pos.w = (q.m_pos.w - 1.0f / float(dstH));
 
-        q.m_texCoord.setX(float(srcRectW) / float(srcW));
-        q.m_texCoord.setY(float(srcRectH) / float(srcH));
-        q.m_texCoord.setZ((float(srcX) + 0.5f) / float(srcW));
-        q.m_texCoord.setW((float(srcY) + 0.5f) / float(srcH));
+        q.m_texCoord.x = (float(srcRectW) / float(srcW));
+        q.m_texCoord.y = (float(srcRectH) / float(srcH));
+        q.m_texCoord.z = ((float(srcX) + 0.5f) / float(srcW));
+        q.m_texCoord.w = ((float(srcY) + 0.5f) / float(srcH));
 
         return q;
     }
@@ -2745,13 +2735,12 @@ public:
     static float CalcDepthBias(const mat4& orthoProjMat, const vec3& kernelSize, int32_t viewportWidth, int32_t viewportHeight,
                                int32_t depthBitsPerPixel)
     {
-        vec3 texelSizeWS(fabsf(2.0f / (orthoProjMat.getCol0().getX() * float(viewportWidth))),
-                         fabsf(2.0f / (orthoProjMat.getCol1().getY() * float(viewportHeight))),
-                         fabsf(1.0f / (orthoProjMat.getCol2().getZ() * float(1 << depthBitsPerPixel))));
-        vec3 kernelSizeWS =
-            vec3(texelSizeWS.getX() * kernelSize.getX(), texelSizeWS.getY() * kernelSize.getY(), texelSizeWS.getZ() * kernelSize.getZ());
-        float kernelSizeMax = fmax(fmax(kernelSizeWS.getX(), kernelSizeWS.getY()), kernelSizeWS.getZ());
-        return kernelSizeMax * fabsf(orthoProjMat.getCol2().getZ());
+        vec3  texelSizeWS(fabsf(2.0f / (orthoProjMat[0].x * float(viewportWidth))),
+                         fabsf(2.0f / (orthoProjMat[1].y * float(viewportHeight))),
+                         fabsf(1.0f / (orthoProjMat[2].z * float(1 << depthBitsPerPixel))));
+        vec3  kernelSizeWS = vec3(texelSizeWS.x * kernelSize.x, texelSizeWS.y * kernelSize.y, texelSizeWS.z * kernelSize.z);
+        float kernelSizeMax = fmaxf(fmaxf(kernelSizeWS.x, kernelSizeWS.y), kernelSizeWS.z);
+        return kernelSizeMax * fabsf(orthoProjMat[2].z);
     }
 
     template<ASMTileCacheEntry*& (QuadTreeNode::*TileAccessor)(), bool isLayer>
@@ -2820,7 +2809,7 @@ public:
         SCopyQuad* atlasToBulkQuads = (SCopyQuad*)tf_malloc((sizeof(SCopyQuad) * 2 + sizeof(ASMTileCacheEntry*)) * maxTilesPerPass);
 
         SCopyQuad*          bulkToAtlasQuads = atlasToBulkQuads + maxTilesPerPass;
-        ASMTileCacheEntry** tilesToUpdate = reinterpret_cast<ASMTileCacheEntry**>(bulkToAtlasQuads + maxTilesPerPass);
+        ASMTileCacheEntry** tilesToUpdate = reinterpret_cast<ASMTileCacheEntry**>(bulkToAtlasQuads + maxTilesPerPass); //-V1032
 
         while (true)
         {
@@ -2850,7 +2839,7 @@ public:
                                            rectSize, workX + 1, workY + 1, workBufferWidth, workBufferHeight, rectSize, rectSize, atlasX,
                                            atlasY, m_demAtlasWidth, m_demAtlasHeight);
 
-                        // float zTest = atlasToBulkQuads[numTiles].m_misc.getZ();
+                        // float zTest = atlasToBulkQuads[numTiles].m_misc.z;
                     }
 
                     bulkToAtlasQuads[numTiles] = SCopyQuad::Get(
@@ -2989,11 +2978,10 @@ public:
         UNREF_PARAM(isLayer);
         Cmd* pCurCmd = renderContext.m_pRendererContext->m_pCmd;
 
-        cmdSetViewport(pCurCmd, static_cast<float>(viewPortLoc.getX()), static_cast<float>(viewPortLoc.getY()),
-                       static_cast<float>(viewPortSize.getX()), static_cast<float>(viewPortSize.getY()), 0.f, 1.f);
+        cmdSetViewport(pCurCmd, static_cast<float>(viewPortLoc.x), static_cast<float>(viewPortLoc.y), static_cast<float>(viewPortSize.x),
+                       static_cast<float>(viewPortSize.y), 0.f, 1.f);
 
-        cmdSetScissor(pCurCmd, (uint32_t)viewPortLoc.getX(), (uint32_t)viewPortLoc.getY(), (uint32_t)viewPortSize.getX(),
-                      (uint32_t)viewPortSize.getY());
+        cmdSetScissor(pCurCmd, (uint32_t)viewPortLoc.x, (uint32_t)viewPortLoc.y, (uint32_t)viewPortSize.x, (uint32_t)viewPortSize.y);
 
         for (int32_t i = 0; i < MESH_COUNT; ++i)
         {
@@ -3208,10 +3196,10 @@ public:
             vec3(1.0f, 1.0f, 0.0f),
             vec3(0.0f, 1.0f, 0.0f),
         };
-        vec3        halfSize = 0.5f * (mBBox.maxBounds - mBBox.minBounds);
+        vec3        halfSize = 0.5f * (mBBox.max - mBBox.min);
         const vec3& curQuadIndxOffset = quadrantOffsets[childIndex];
-        vec3        bboxMin = mBBox.minBounds + vec3(curQuadIndxOffset.getX() * halfSize.getX(), curQuadIndxOffset.getY() * halfSize.getY(),
-                                              curQuadIndxOffset.getZ() * halfSize.getZ());
+        vec3        bboxMin =
+            mBBox.min + vec3(curQuadIndxOffset.x * halfSize.x, curQuadIndxOffset.y * halfSize.y, curQuadIndxOffset.z * halfSize.z);
 
         vec3 bboxMax = bboxMin + halfSize;
         return AABB(bboxMin, bboxMax);
@@ -3236,7 +3224,7 @@ QuadTreeNode* ASMQuadTree::FindRoot(const AABB& bbox)
 {
     for (size_t i = 0; i < arrlenu(mRoots); ++i)
     {
-        if (!(mRoots[i]->mBBox.minBounds != bbox.minBounds || mRoots[i]->mBBox.maxBounds != bbox.maxBounds))
+        if (!(mRoots[i]->mBBox.min != bbox.min || mRoots[i]->mBBox.max != bbox.max))
         {
             return mRoots[i];
         }
@@ -3412,24 +3400,22 @@ public:
 
         for (int32_t i = 0; i < m_frustumHull.m_size; ++i)
         {
-            adjustAABB(&hullBBox, vec3(m_frustumHull.m_vertices[i].getX(), m_frustumHull.m_vertices[i].getY(), 0.f));
+            adjustAABB(&hullBBox, vec3(m_frustumHull.m_vertices[i].x, m_frustumHull.m_vertices[i].y, 0.f));
         }
 
-        adjustAABB(&hullBBox,
-                   vec3(m_refinementPoint.getX(), m_refinementPoint.getY(), 0.f) + vec3(m_cfg.m_minExtentLS, m_cfg.m_minExtentLS, 0.f));
-        adjustAABB(&hullBBox,
-                   vec3(m_refinementPoint.getX(), m_refinementPoint.getY(), 0.f) - vec3(m_cfg.m_minExtentLS, m_cfg.m_minExtentLS, 0.f));
+        adjustAABB(&hullBBox, vec3(m_refinementPoint.x, m_refinementPoint.y, 0.f) + vec3(m_cfg.m_minExtentLS, m_cfg.m_minExtentLS, 0.f));
+        adjustAABB(&hullBBox, vec3(m_refinementPoint.x, m_refinementPoint.y, 0.f) - vec3(m_cfg.m_minExtentLS, m_cfg.m_minExtentLS, 0.f));
 
         alignAABB(&hullBBox, m_cfg.m_largestTileWorldSize);
 
         AABB nodeBBox(vec3(0.f), vec3(0.f));
-        for (float minY = hullBBox.minBounds.getY(); minY < hullBBox.maxBounds.getY(); minY += m_cfg.m_largestTileWorldSize) //-V1034
+        for (float minY = hullBBox.min.y; minY < hullBBox.max.y; minY += m_cfg.m_largestTileWorldSize) //-V1034
         {
-            for (float minX = hullBBox.minBounds.getX(); minX < hullBBox.maxBounds.getX(); minX += m_cfg.m_largestTileWorldSize) //-V1034
+            for (float minX = hullBBox.min.x; minX < hullBBox.max.x; minX += m_cfg.m_largestTileWorldSize) //-V1034
             {
-                nodeBBox.minBounds.setY(minY);
-                nodeBBox.minBounds.setX(minX);
-                nodeBBox.maxBounds = nodeBBox.minBounds + vec3(m_cfg.m_largestTileWorldSize, m_cfg.m_largestTileWorldSize, 0.0f);
+                nodeBBox.min.y = (minY);
+                nodeBBox.min.x = (minX);
+                nodeBBox.max = nodeBBox.min + vec3(m_cfg.m_largestTileWorldSize, m_cfg.m_largestTileWorldSize, 0.0f);
                 if (ShouldNodeExist(nodeBBox, 0))
                 {
                     QuadTreeNode* pNode = m_quadTree.FindRoot(nodeBBox);
@@ -3489,8 +3475,8 @@ public:
 
         vec3 bboxSize = calculateAABBSize(&BBoxLS);
 
-        float hw = 0.5f * bboxSize.getX() * viewportScaleFactor.getX();
-        float hh = 0.5f * bboxSize.getY() * viewportScaleFactor.getY();
+        float hw = 0.5f * bboxSize.x * viewportScaleFactor.x;
+        float hh = 0.5f * bboxSize.y * viewportScaleFactor.y;
 
         float farPlane = gs_ASMTileFarPlane;
 
@@ -3521,12 +3507,11 @@ public:
         float minZ = FLT_MAX;
         for (int32_t i = 0; i < 8; ++i)
         {
-            vec3 aabbCorner(i & 1 ? aabbMin.getX() : aabbMax.getX(), i & 2 ? aabbMin.getY() : aabbMax.getY(),
-                            i & 4 ? aabbMin.getZ() : aabbMax.getZ());
-            minZ = fmin(minZ, -dot(aabbCorner, m_lightDir));
+            vec3 aabbCorner(i & 1 ? aabbMin.x : aabbMax.x, i & 2 ? aabbMin.y : aabbMax.y, i & 4 ? aabbMin.z : aabbMax.z);
+            minZ = fminf(minZ, -dot(aabbCorner, m_lightDir));
         }
 
-        vec3 cameraPos = (m_invLightRotMat * vec4(calculateAABBCenter(&BBoxLS), 1.f)).getXYZ() - minZ * m_lightDir;
+        vec3 cameraPos = (m_invLightRotMat * vec4(calculateAABBCenter(&BBoxLS), 1.f)).getXYZ() - minZ * (float3)m_lightDir;
 
         static const vec3 boundsN[] = {
             vec3(-1.0f, 0.0f, 0.0f), vec3(0.0f, -1.0f, 0.0f), vec3(0.0f, 0.0f, -1.0f),
@@ -3534,7 +3519,7 @@ public:
         };
 
         float boundsD[] = {
-            aabbMax.getX(), aabbMax.getY(), aabbMax.getZ(), -aabbMin.getX(), -aabbMin.getY(), -aabbMin.getZ(),
+            aabbMax.x, aabbMax.y, aabbMax.z, -aabbMin.x, -aabbMin.y, -aabbMin.z,
         };
 
         float minF = 0;
@@ -3578,8 +3563,8 @@ public:
 
         float stepDistance = asmCpuSettings.mParallaxStepDistance;
         float stepBias = asmCpuSettings.mParallaxStepBias;
-        m_blockerSearchVector = vec3(stepDistance * warpDirVS.getX() / gs_ASMDEMAtlasTextureWidth,
-                                     stepDistance * warpDirVS.getY() / gs_ASMDEMAtlasTextureHeight, -stepBias / gs_ASMTileFarPlane);
+        m_blockerSearchVector = vec3(stepDistance * warpDirVS.x / gs_ASMDEMAtlasTextureWidth,
+                                     stepDistance * warpDirVS.y / gs_ASMDEMAtlasTextureHeight, -stepBias / gs_ASMTileFarPlane);
     }
 
     void GetIndirectionTextureData(ASMTileCacheEntry* pTile, vec4& packedData, ivec4& dstCoord)
@@ -3590,41 +3575,40 @@ public:
         vec3 tileMin(0.f, 1.f, 0.f);
         vec3 tileMax(1.f, 0.f, 0.f);
 
-        vec3 renderProjPos = pTile->mRenderProjectionData.mInvViewMat.getCol3().getXYZ();
+        vec3 renderProjPos = pTile->mRenderProjectionData.mInvViewMat[3].getXYZ();
 
-        vec3 indexMin = ProjectToTS(pTile->m_BBox.minBounds, m_indexBBox, renderProjPos - m_indexCameraPos);
-        vec3 indexMax = ProjectToTS(pTile->m_BBox.maxBounds, m_indexBBox, renderProjPos - m_indexCameraPos);
+        vec3 indexMin = ProjectToTS(pTile->m_BBox.min, m_indexBBox, renderProjPos - m_indexCameraPos);
+        vec3 indexMax = ProjectToTS(pTile->m_BBox.max, m_indexBBox, renderProjPos - m_indexCameraPos);
 
-        int32_t x0 = static_cast<int32_t>(indexMin.getX() * static_cast<float>(m_indirectionTextureSize) + 0.25f);
-        int32_t y0 = static_cast<int32_t>(indexMax.getY() * static_cast<float>(m_indirectionTextureSize) + 0.25f);
+        int32_t x0 = static_cast<int32_t>(indexMin.x * static_cast<float>(m_indirectionTextureSize) + 0.25f);
+        int32_t y0 = static_cast<int32_t>(indexMax.y * static_cast<float>(m_indirectionTextureSize) + 0.25f);
 
-        int32_t x1 = static_cast<int32_t>(indexMax.getX() * static_cast<float>(m_indirectionTextureSize) - 0.25f);
-        int32_t y1 = static_cast<int32_t>(indexMin.getY() * static_cast<float>(m_indirectionTextureSize) - 0.25f);
+        int32_t x1 = static_cast<int32_t>(indexMax.x * static_cast<float>(m_indirectionTextureSize) - 0.25f);
+        int32_t y1 = static_cast<int32_t>(indexMin.y * static_cast<float>(m_indirectionTextureSize) - 0.25f);
 
         // const int32_t mipMask = (1 << (m_cfg.m_maxRefinement - pTile->m_refinement)) - 1;
 
         // Compute affine transform (scale and offset) from index normalized cube to tile normalized cube.
-        vec3 scale1((tileMax.getX() - tileMin.getX()) / (indexMax.getX() - indexMin.getX()),
-                    (tileMax.getY() - tileMin.getY()) / (indexMax.getY() - indexMin.getY()), 1.0f);
-        vec3 offset1 = tileMin - vec3(indexMin.getX() * scale1.getX(), indexMin.getY() * scale1.getY(), indexMin.getZ() * scale1.getZ());
+        vec3 scale1((tileMax.x - tileMin.x) / (indexMax.x - indexMin.x), (tileMax.y - tileMin.y) / (indexMax.y - indexMin.y), 1.0f);
+        vec3 offset1 = tileMin - vec3(indexMin.x * scale1.x, indexMin.y * scale1.y, indexMin.z * scale1.z);
 
         // Compute affine transform (scale and offset) from tile normalized cube to shadowmap atlas.
         vec3 scale2(float(pTile->m_viewport.w) * invAtlasWidth, float(pTile->m_viewport.h) * invAtlasHeight, 1.0f);
         vec3 offset2((float(pTile->m_viewport.x) + 0.5f) * invAtlasWidth, (float(pTile->m_viewport.y) + 0.5f) * invAtlasHeight, 0.0f);
 
         // Compute combined affine transform from index normalized cube to shadowmap atlas.
-        // vec3 scale = vec3(scale1.getX() * scale2.getX(), scale1.getY() * scale2.getY(), scale1.getZ() * scale2.getZ());
-        vec3 offset = vec3(offset1.getX() * scale2.getX(), offset1.getY() * scale2.getY(), offset1.getZ() * scale2.getZ()) + offset2;
+        // vec3 scale = vec3(scale1.x * scale2.x, scale1.y * scale2.y, scale1.z * scale2.z);
+        vec3 offset = vec3(offset1.x * scale2.x, offset1.y * scale2.y, offset1.z * scale2.z) + offset2;
 
         // Assemble data for indirection texture:
         //   packedData.xyz contains transform from view frustum of index texture to view frustum of individual tile
         //   packedData.w contains packed data: integer part is refinement-dependent factor for texcoords computation,
         //      fractional part is bias for smooth tile transition unpacked via getFadeInConstant() in shader,
         //      sign indicates if the tile is a layer tile or just a regular tile.
-        packedData.setX(offset.getX());
-        packedData.setY(offset.getY());
-        packedData.setZ(offset.getZ());
-        packedData.setW(float((1 << pTile->m_refinement) * gs_ASMBorderlessTileSize * m_cfg.m_indexSize));
+        packedData.x = (offset.x);
+        packedData.y = (offset.y);
+        packedData.z = (offset.z);
+        packedData.w = (float((1 << pTile->m_refinement) * gs_ASMBorderlessTileSize * m_cfg.m_indexSize));
 
         dstCoord = ivec4(x0, y0, x1, y1);
     }
@@ -3738,17 +3722,17 @@ private:
                 const AABB& bbox = pNode->mBBox;
                 vec3        bboxCenter = calculateAABBCenter(&bbox);
                 vec3        bboxSize = calculateAABBSize(&bbox);
-                float       dx = fmax(fabsf(refinementPoint.getX() - bboxCenter.getX()) - bboxSize.getX() * 0.5f, 0.0f);
-                float       dy = fmax(fabsf(refinementPoint.getY() - bboxCenter.getY()) - bboxSize.getY() * 0.5f, 0.0f);
+                float       dx = fmaxf(fabsf(refinementPoint.x - bboxCenter.x) - bboxSize.x * 0.5f, 0.0f);
+                float       dy = fmaxf(fabsf(refinementPoint.y - bboxCenter.y) - bboxSize.y * 0.5f, 0.0f);
 
                 float distSq = dx * dx + dy * dy;
                 if (distSq < distMaxSq)
                 {
                     SortStruct& ss = nodesToSort[numNodesToSort++];
-                    ss.mKey = fabsf(bbox.minBounds.getX() - refinementPoint.getX());
-                    ss.mKey = fmax(fabsf(bbox.minBounds.getY() - refinementPoint.getY()), ss.mKey);
-                    ss.mKey = fmax(fabsf(bbox.maxBounds.getX() - refinementPoint.getX()), ss.mKey);
-                    ss.mKey = fmax(fabsf(bbox.maxBounds.getY() - refinementPoint.getY()), ss.mKey);
+                    ss.mKey = fabsf(bbox.min.x - refinementPoint.x);
+                    ss.mKey = fmaxf(fabsf(bbox.min.y - refinementPoint.y), ss.mKey);
+                    ss.mKey = fmaxf(fabsf(bbox.max.x - refinementPoint.x), ss.mKey);
+                    ss.mKey = fmaxf(fabsf(bbox.max.y - refinementPoint.y), ss.mKey);
                     ss.m_pNode = pNode;
                 }
             }
@@ -3772,8 +3756,7 @@ private:
                        return 0;
                    });
 
-        sortedBBox =
-            AABB(vec3(refinementPoint.getX(), refinementPoint.getY(), 0.f), vec3(refinementPoint.getX(), refinementPoint.getY(), 0.f));
+        sortedBBox = AABB(vec3(refinementPoint.x, refinementPoint.y, 0.f), vec3(refinementPoint.x, refinementPoint.y, 0.f));
         alignAABB(&sortedBBox, tileSize);
 
         STB_DS_ARRAY(QuadTreeNode*) sortedNodes = NULL;
@@ -3782,15 +3765,12 @@ private:
         {
             SortStruct& ss = nodesToSort[i];
             const AABB& nodeBBox = ss.m_pNode->mBBox;
-            vec3        testMin(min(sortedBBox.minBounds.getX(), nodeBBox.minBounds.getX()),
-                         min(sortedBBox.minBounds.getY(), nodeBBox.minBounds.getY()), 0.f);
-            vec3        testMax(max(sortedBBox.maxBounds.getX(), nodeBBox.maxBounds.getX()),
-                         max(sortedBBox.maxBounds.getY(), nodeBBox.maxBounds.getY()), 0.f);
+            vec3        testMin(min(sortedBBox.min.x, nodeBBox.min.x), min(sortedBBox.min.y, nodeBBox.min.y), 0.f);
+            vec3        testMax(max(sortedBBox.max.x, nodeBBox.max.x), max(sortedBBox.max.y, nodeBBox.max.y), 0.f);
 
-            if ((testMax.getX() - testMin.getX()) > sortRegionMaxSize.getX() ||
-                (testMax.getY() - testMin.getY()) > sortRegionMaxSize.getY())
+            if ((testMax.x - testMin.x) > sortRegionMaxSize.x || (testMax.y - testMin.y) > sortRegionMaxSize.y)
             {
-                if (ss.mKey > distMax.getX())
+                if (ss.mKey > distMax.x)
                 {
                     break;
                 }
@@ -3821,7 +3801,7 @@ private:
         m_indexedNodes = SortNodes(m_refinementPoint, vec2(sortRegionSizeMax), m_cfg.m_largestTileWorldSize,
                                    (uint32_t)arrlen(m_quadTree.mRoots), m_quadTree.mRoots, m_indexBBox);
 
-        m_indexBBox = AABB(m_indexBBox.minBounds, m_indexBBox.minBounds + vec3(sortRegionSizeMax, sortRegionSizeMax, 0.f));
+        m_indexBBox = AABB(m_indexBBox.min, m_indexBBox.min + vec3(sortRegionSizeMax, sortRegionSizeMax, 0.f));
 
         size_t nodeCount = arrlenu(m_indexedNodes);
         if (nodeCount)
@@ -3831,9 +3811,9 @@ private:
             for (uint32_t i = 0; i < nodeCount; ++i)
             {
                 QuadTreeNode* indexedNode = m_indexedNodes[i];
-                offset = fmax(offset, dot(m_lightDir, indexedNode->m_pTile->mRenderProjectionData.mInvViewMat.getCol3().getXYZ()));
+                offset = fmaxf(offset, dot(m_lightDir, indexedNode->m_pTile->mRenderProjectionData.mInvViewMat[3].getXYZ()));
             }
-            m_indexCameraPos = (m_invLightRotMat * vec4(calculateAABBCenter(&m_indexBBox), 1.f)).getXYZ() + offset * m_lightDir;
+            m_indexCameraPos = (m_invLightRotMat * vec4(calculateAABBCenter(&m_indexBBox), 1.f)).getXYZ() + offset * (float3)m_lightDir;
 
             ASMProjectionData renderProjection = CalcCamera(m_indexCameraPos, m_indexBBox, vec2(1.0f), true);
             m_indexViewMat = renderProjection.mViewMat;
@@ -3880,11 +3860,10 @@ private:
                 ivec4 destCoord;
                 GetIndirectionTextureData(pTile, packedData, destCoord);
 
-                packedData.setW(packedData.getW() + pTile->m_fadeInFactor);
+                packedData.w = (packedData.w + pTile->m_fadeInFactor);
 
-                arrpush(m_quads,
-                        SFillQuad::Get(packedData, destCoord.getZ() - destCoord.getX() + 1, destCoord.getW() - destCoord.getY() + 1,
-                                       destCoord.getX(), destCoord.getY(), m_indirectionTextureSize, m_indirectionTextureSize));
+                arrpush(m_quads, SFillQuad::Get(packedData, destCoord.z - destCoord.x + 1, destCoord.w - destCoord.y + 1, destCoord.x,
+                                                destCoord.y, m_indirectionTextureSize, m_indirectionTextureSize));
 
                 ++m_quadsCnt[z];
 
@@ -3914,9 +3893,8 @@ private:
     const vec3 ProjectToTS(const vec3& pointLS, const AABB& bboxLS, const vec3& cameraOffset)
     {
         vec3 bboxLSSize = calculateAABBSize(&bboxLS);
-        return vec3((pointLS.getX() - bboxLS.minBounds.getX()) / bboxLSSize.getX(),
-                    1.0f - (pointLS.getY() - bboxLS.minBounds.getY()) / bboxLSSize.getY(),
-                    -dot(m_lightDir, (m_invLightRotMat * vec4(pointLS, 1.0)).getXYZ() + cameraOffset) / gs_ASMTileFarPlane);
+        return vec3((pointLS.x - bboxLS.min.x) / bboxLSSize.x, 1.0f - (pointLS.y - bboxLS.min.y) / bboxLSSize.y,
+                    -dot(m_lightDir, (m_invLightRotMat * vec4(pointLS, 1.0)).getXYZ() + (float3)cameraOffset) / gs_ASMTileFarPlane);
     }
 
     bool ShouldNodeExist(const AABB& bbox, uint8_t refinement) const
@@ -3954,9 +3932,8 @@ private:
                     ivec4 destCoord;
                     GetIndirectionTextureData(pTile, packedData, destCoord);
 
-                    arrpush(m_lodClampQuads, SFillQuad::Get(vec4(clampValue), destCoord.getZ() - destCoord.getX() + 1,
-                                                            destCoord.getW() - destCoord.getY() + 1, destCoord.getX(), destCoord.getY(),
-                                                            m_indirectionTextureSize, m_indirectionTextureSize));
+                    arrpush(m_lodClampQuads, SFillQuad::Get(vec4(clampValue), destCoord.z - destCoord.x + 1, destCoord.w - destCoord.y + 1,
+                                                            destCoord.x, destCoord.y, m_indirectionTextureSize, m_indirectionTextureSize));
                 }
 
                 for (int32_t j = 0; j < 4; ++j)
@@ -4157,7 +4134,7 @@ void ASMTileCache::RenderTiles(uint32_t numTiles, ASMTileCacheEntry** tiles, Ren
             copyDepthQuads[j] = SCopyQuad::Get(
                 vec4(0, 0, 0, 0), gs_ASMTileSize, gs_ASMTileSize, pTile->m_viewport.x - gs_ASMTileBorderTexels,
                 pTile->m_viewport.y - gs_ASMTileBorderTexels, m_depthAtlasWidth, m_depthAtlasHeight, gs_ASMTileSize, gs_ASMTileSize,
-                static_cast<uint32_t>(viewPortLoc.getX()), static_cast<uint32_t>(viewPortLoc.getY()), workBufferWidth, workBufferHeight);
+                static_cast<uint32_t>(viewPortLoc.x), static_cast<uint32_t>(viewPortLoc.y), workBufferWidth, workBufferHeight);
 
             bool generateDEM = pTile->m_refinement <= pTile->m_pFrustum->GetDEMMinRefinement(pTile->m_isLayer);
             if (generateDEM && (allowDEM || pTile->IsReady()))
@@ -4332,7 +4309,7 @@ public:
             }
         }
 
-        vec3                              mainViewCameraPosition = mainViewProjection.mInvViewMat.getCol3().getXYZ();
+        vec3                              mainViewCameraPosition = mainViewProjection.mInvViewMat[3].getXYZ();
         ASMSShadowMapPrepareRenderContext context = { &mainViewCameraPosition };
         return m_cache->PrepareRenderTilesBatch(context);
     }
@@ -4521,8 +4498,7 @@ void ASMTileCacheEntry::Allocate(QuadTreeNode* pOwner, ASMFrustum* pFrustum)
 
     (pOwner->*TileAccessor)() = this;
 
-    if (m_frustumID == pFrustum->m_ID && !(m_BBox.minBounds != pOwner->mBBox.minBounds || m_BBox.maxBounds != pOwner->mBBox.maxBounds) &&
-        m_isLayer == isLayer)
+    if (m_frustumID == pFrustum->m_ID && !(m_BBox.min != pOwner->mBBox.min || m_BBox.max != pOwner->mBBox.max) && m_isLayer == isLayer)
     {
         MarkReady();
     }
@@ -4580,8 +4556,7 @@ ASMTileCacheEntry* ASMTileCache::Allocate(QuadTreeNode* pNode, ASMFrustum* pFrus
     {
         ASMTileCacheEntry* pTile = m_freeTiles[i];
 
-        if (pTile->m_frustumID == pFrustum->m_ID &&
-            !(pTile->m_BBox.minBounds != pNode->mBBox.minBounds || pTile->m_BBox.maxBounds != pNode->mBBox.maxBounds) &&
+        if (pTile->m_frustumID == pFrustum->m_ID && !(pTile->m_BBox.min != pNode->mBBox.min || pTile->m_BBox.max != pNode->mBBox.max) &&
             pTile->m_isLayer == isLayer)
         {
             pTileToAlloc = pTile;
@@ -4647,7 +4622,7 @@ void SetupASMDebugTextures(void* pUserData)
             float2 texSize = screenSize * scale;
 
             UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition.setY(screenSize.getY() - texSize.getY() - 50.f);
+            guiDesc.mStartPosition.y = (screenSize.y - texSize.y - 50.f);
             uiAddComponent("ASM Debug Textures Info", &guiDesc, &pUIASMDebugTexturesWindow);
 
             static const Texture* textures[3];
@@ -4673,11 +4648,11 @@ static void createScene()
     /************************************************************************/
     gMeshInfoData[0].mColor = vec4(1.f);
     gMeshInfoData[0].mScale = float3(MESH_SCALE);
-    gMeshInfoData[0].mScaleMat = mat4::scale(f3Tov3(gMeshInfoData[0].mScale));
+    gMeshInfoData[0].mScaleMat = mat4::scale((gMeshInfoData[0].mScale));
     float finalXTranslation = SAN_MIGUEL_OFFSETX;
     gMeshInfoData[0].mTranslation = float3(finalXTranslation, 0.f, 0.f);
     gMeshInfoData[0].mOffsetTranslation = float3(0.0f, 0.f, 0.f);
-    gMeshInfoData[0].mTranslationMat = mat4::translation(f3Tov3(gMeshInfoData[0].mTranslation));
+    gMeshInfoData[0].mTranslationMat = mat4::translation((gMeshInfoData[0].mTranslation));
 }
 //////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////
@@ -4863,7 +4838,7 @@ public:
     {
         x = abs(x - m) / sigma;
         x *= x;
-        return exp(-0.5f * x);
+        return expf(-0.5f * x);
     }
 
     bool Init() override
@@ -5973,53 +5948,52 @@ public:
             mat4 uniformScaleVolumeToWorld =
                 meshModelMat * mat4::translation(calculateAABBCenter(&sdfVolumeBBox)) * mat4::scale(vec3(maxExtentValue));
 
-            vec3 invSDFVolumeDimSize(1.f / sdfVolumeDimensionSize.getX(), 1.f / sdfVolumeDimensionSize.getY(),
-                                     1.f / sdfVolumeDimensionSize.getZ());
+            vec3 invSDFVolumeDimSize(1.f / sdfVolumeDimensionSize.x, 1.f / sdfVolumeDimensionSize.y, 1.f / sdfVolumeDimensionSize.z);
             gMeshSDFConstants.mWorldToVolumeMat[i] = inverse(uniformScaleVolumeToWorld);
 
             // get the extent position in the 0.... 1 scale
             vec3 localPositionExtent = sdfVolumeBBoxExtent / maxExtentValue;
 
-            vec3 uvScale = vec3(sdfVolumeDimensionSize.getX() * inverseSDFTextureAtlasSize.getX(),
-                                sdfVolumeDimensionSize.getY() * inverseSDFTextureAtlasSize.getY(),
-                                sdfVolumeDimensionSize.getZ() * inverseSDFTextureAtlasSize.getZ());
+            vec3 uvScale =
+                vec3(sdfVolumeDimensionSize.x * inverseSDFTextureAtlasSize.x, sdfVolumeDimensionSize.y * inverseSDFTextureAtlasSize.y,
+                     sdfVolumeDimensionSize.z * inverseSDFTextureAtlasSize.z);
 
-            vec3 col0Scale = uniformScaleVolumeToWorld.getCol0().getXYZ();
-            vec3 col1Scale = uniformScaleVolumeToWorld.getCol1().getXYZ();
-            vec3 col2Scale = uniformScaleVolumeToWorld.getCol2().getXYZ();
+            vec3 col0Scale = uniformScaleVolumeToWorld[0].getXYZ();
+            vec3 col1Scale = uniformScaleVolumeToWorld[1].getXYZ();
+            vec3 col2Scale = uniformScaleVolumeToWorld[2].getXYZ();
 
             float col0SquaredLength = dot(col0Scale, col0Scale);
             float col1SquaredLength = dot(col1Scale, col1Scale);
             float col2SquaredLength = dot(col2Scale, col2Scale);
 
-            float finalColSquaredLength = fmax(fmax(col0SquaredLength, col1SquaredLength), col2SquaredLength);
+            float finalColSquaredLength = fmaxf(fmaxf(col0SquaredLength, col1SquaredLength), col2SquaredLength);
 
-            float maximumVolumeScale = sqrt(finalColSquaredLength);
+            float maximumVolumeScale = sqrtf(finalColSquaredLength);
 
             gMeshSDFConstants.mLocalPositionExtent[i] = vec4(localPositionExtent - invSDFVolumeDimSize, 1.f);
 
-            vec3 initialUV = vec3(sdfVolumeDimensionSize.getX() * inverseSDFTextureAtlasSize.getX(),
-                                  sdfVolumeDimensionSize.getY() * inverseSDFTextureAtlasSize.getY(),
-                                  sdfVolumeDimensionSize.getZ() * inverseSDFTextureAtlasSize.getZ()) *
-                             0.5f;
+            vec3 initialUV =
+                vec3(sdfVolumeDimensionSize.x * inverseSDFTextureAtlasSize.x, sdfVolumeDimensionSize.y * inverseSDFTextureAtlasSize.y,
+                     sdfVolumeDimensionSize.z * inverseSDFTextureAtlasSize.z) *
+                0.5f;
 
-            vec3 newUV = vec3(initialUV.getX() / localPositionExtent.getX(), initialUV.getY() / localPositionExtent.getY(),
-                              initialUV.getZ() / localPositionExtent.getZ());
+            vec3 newUV =
+                vec3(initialUV.x / localPositionExtent.x, initialUV.y / localPositionExtent.y, initialUV.z / localPositionExtent.z);
 
             maximumVolumeScale *= (sdfVolumeData.mIsTwoSided ? -1.f : 1.0f);
             gMeshSDFConstants.mUVScaleAndVolumeScale[i] = vec4(newUV, maximumVolumeScale);
 
             const ivec3& atlasAllocationCoord = sdfVolumeData.mSDFVolumeTextureNode.mAtlasAllocationCoord;
 
-            vec3 offsetUV = vec3(atlasAllocationCoord.getX() * inverseSDFTextureAtlasSize.getX(),
-                                 atlasAllocationCoord.getY() * inverseSDFTextureAtlasSize.getY(),
-                                 atlasAllocationCoord.getZ() * inverseSDFTextureAtlasSize.getZ());
+            vec3 offsetUV =
+                vec3(atlasAllocationCoord.x * inverseSDFTextureAtlasSize.x, atlasAllocationCoord.y * inverseSDFTextureAtlasSize.y,
+                     atlasAllocationCoord.z * inverseSDFTextureAtlasSize.z);
 
             offsetUV += (0.5f * uvScale);
             gMeshSDFConstants.mUVAddAndSelfShadowBias[i] = vec4(offsetUV, 0.f);
 
-            gMeshSDFConstants.mSDFMAD[i] = vec4(sdfVolumeData.mDistMinMax.getY() - sdfVolumeData.mDistMinMax.getX(),
-                                                sdfVolumeData.mDistMinMax.getX(), sdfVolumeData.mTwoSidedWorldSpaceBias, 0.f);
+            gMeshSDFConstants.mSDFMAD[i] = vec4(sdfVolumeData.mDistMinMax.y - sdfVolumeData.mDistMinMax.x, sdfVolumeData.mDistMinMax.x,
+                                                sdfVolumeData.mTwoSidedWorldSpaceBias, 0.f);
 
             gMeshSDFConstants.mNumObjects[0] = gSDFNumObjects;
         }
@@ -6306,7 +6280,7 @@ public:
         vec4      lightProjection = viewProject * vec4(lightDir, 0.0f);
         const int waveSize = 64;
 
-        float xy_light_w = lightProjection.getW();
+        float xy_light_w = lightProjection.w;
         float FP_limit = 0.000002f * (float)waveSize;
         if (xy_light_w >= 0 && xy_light_w < FP_limit)
             xy_light_w = FP_limit;
@@ -6541,10 +6515,10 @@ public:
         memcpy(updateDesc.pMappedData, node->mSDFVolumeData->mSDFVolumeList, arrlen(node->mSDFVolumeData->mSDFVolumeList) * sizeof(float));
         endUpdateResource(&updateDesc);
 
-        gUpdateSDFVolumeTextureAtlasConstants.mSourceAtlasVolumeMinCoord = ivec4(node->mAtlasAllocationCoord.get128());
-        gUpdateSDFVolumeTextureAtlasConstants.mSourceDimensionSize = ivec4(node->mSDFVolumeData->mSDFVolumeSize.get128());
+        gUpdateSDFVolumeTextureAtlasConstants.mSourceAtlasVolumeMinCoord = ivec4(node->mAtlasAllocationCoord);
+        gUpdateSDFVolumeTextureAtlasConstants.mSourceDimensionSize = ivec4(node->mSDFVolumeData->mSDFVolumeSize);
         gUpdateSDFVolumeTextureAtlasConstants.mSourceAtlasVolumeMaxCoord =
-            ivec4((node->mAtlasAllocationCoord + (node->mSDFVolumeData->mSDFVolumeSize - ivec3(1))).get128());
+            ivec4(node->mAtlasAllocationCoord + (node->mSDFVolumeData->mSDFVolumeSize - ivec3(1)));
 
         BufferUpdateDesc meshSDFConstantUpdate = { pBufferUpdateSDFVolumeTextureAtlasConstants[gFrameIndex] };
 
@@ -6797,7 +6771,7 @@ public:
                 gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW + i].sampleCount = 1;
 
                 vec2 windowSize = vec2(gs_ASMDepthAtlasTextureWidth, gs_ASMDepthAtlasTextureHeight);
-                gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW + i].windowSize = v2ToF2(windowSize);
+                gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW + i].windowSize = (windowSize);
                 gVBConstants[gFrameIndex].numViewports = (uint32_t)size + 1;
 #ifdef QUEST_VR
                 gVBConstants[gFrameIndex].cullingMVP[VIEW_SHADOW + i] = gVBConstants[gFrameIndex].transform[VIEW_SHADOW + i].mvp.mCamera;
@@ -6834,10 +6808,10 @@ public:
         gAsmModelUniformBlockData.mSearchVector = vec4(pASM->m_longRangeShadows->m_blockerSearchVector, 0.0);
         gAsmModelUniformBlockData.mPrerenderSearchVector = vec4(pASM->m_longRangePreRender->m_blockerSearchVector, 0.0);
 
-        gAsmModelUniformBlockData.mMiscBool.setX((float)pASM->PreRenderDone());
-        gAsmModelUniformBlockData.mMiscBool.setY((float)gASMCpuSettings.mEnableParallax);
-        gAsmModelUniformBlockData.mMiscBool.setZ((float)preRenderSwap);
-        gAsmModelUniformBlockData.mMiscBool.setW(gASMCpuSettings.mPenumbraSize);
+        gAsmModelUniformBlockData.mMiscBool.x = ((float)pASM->PreRenderDone());
+        gAsmModelUniformBlockData.mMiscBool.y = ((float)gASMCpuSettings.mEnableParallax);
+        gAsmModelUniformBlockData.mMiscBool.z = ((float)preRenderSwap);
+        gAsmModelUniformBlockData.mMiscBool.w = (gASMCpuSettings.mPenumbraSize);
         BufferUpdateDesc asmUpdateUbDesc = { pBufferASMDataUniform[gFrameIndex] };
         beginUpdateResource(&asmUpdateUbDesc);
         memcpy(asmUpdateUbDesc.pMappedData, &gAsmModelUniformBlockData, sizeof(gAsmModelUniformBlockData));
@@ -6922,13 +6896,13 @@ public:
 
         const float lightSourceAngle = clamp(gLightCpuSettings.mSourceAngle, 0.001f, 4.0f) * PI / 180.0f;
         gCameraUniformData.mLight.mTanLightAngleAndThresholdValue =
-            vec4(tan(lightSourceAngle), cos(PI / 2 + lightSourceAngle), SDF_LIGHT_THERESHOLD_VAL, 0.f);
+            vec4(tanf(lightSourceAngle), cosf(PI / 2 + lightSourceAngle), SDF_LIGHT_THERESHOLD_VAL, 0.f);
 
         for (int32_t i = 0; i < MESH_COUNT; ++i)
         {
-            gMeshInfoData[i].mTranslationMat = mat4::translation(f3Tov3(gMeshInfoData[i].mTranslation));
-            gMeshInfoData[i].mScaleMat = mat4::scale(f3Tov3(gMeshInfoData[i].mScale));
-            mat4 offsetTranslationMat = mat4::translation(f3Tov3(gMeshInfoData[i].mOffsetTranslation));
+            gMeshInfoData[i].mTranslationMat = mat4::translation((gMeshInfoData[i].mTranslation));
+            gMeshInfoData[i].mScaleMat = mat4::scale((gMeshInfoData[i].mScale));
+            mat4 offsetTranslationMat = mat4::translation((gMeshInfoData[i].mOffsetTranslation));
             gMeshInfoData[i].mWorldMat = gMeshInfoData[i].mTranslationMat * gMeshInfoData[i].mScaleMat * offsetTranslationMat;
 
             gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject * gMeshInfoData[i].mWorldMat;
@@ -7014,7 +6988,7 @@ public:
             gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].sampleCount = 1;
 
             vec2 windowSize = vec2(SHADOWMAP_RES, SHADOWMAP_RES);
-            gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].windowSize = v2ToF2(windowSize);
+            gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].windowSize = (windowSize);
             gVBConstants[gFrameIndex].numViewports = 2;
         }
         else if (gCurrentShadowType == SHADOW_TYPE_MESH_BAKED_SDF)

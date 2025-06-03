@@ -23,10 +23,20 @@
 import shutil
 import subprocess
 import os, sys
-from utils import Platforms, Features, Stages, ShaderBinary, fsl_platform_assert, WaveopsFlags
+from utils import Platforms, OSTargets, ArchTargets, Features, Stages, ShaderBinary, fsl_platform_assert, WaveopsFlags
 import tempfile, struct
+import platform
 
 fsl_basepath = os.path.dirname(__file__)
+
+os_ispc_compiler = ""
+
+if platform.system() == "Windows":
+    os_ispc_compiler = "win/ispc.exe"
+elif platform.system() == "Darwin":
+    os_ispc_compiler = "osx/ispc"
+elif platform.system() == "Linux":
+    os_ispc_compiler = "linux/ispc"
 
 _config = {
     Platforms.DIRECT3D12:     ('FSL_COMPILER_DXC', 'dxc.exe'),
@@ -40,6 +50,7 @@ _config = {
     Platforms.PROSPERO:       ('SCE_PROSPERO_SDK_DIR', 'host_tools/bin/prospero-wave-psslc.exe'),
     Platforms.XBOX:           ('GXDKLATEST', 'bin/XboxOne/dxc.exe'),
     Platforms.SCARLETT:       ('GXDKLATEST', 'bin/Scarlett/dxc.exe'),
+    Platforms.ISPC:           ('FSL_COMPILER_ISPC', 'ispc'),
 }
 
 def get_available_compilers():
@@ -47,6 +58,7 @@ def get_available_compilers():
     for lang, compiler_path in _config.items():
         if get_compiler_from_env(*compiler_path, _assert=False):
             available += [lang.name]
+    available += f'{fsl_basepath}/../ThirdParty/OpenSource/ISPCTextureCompressor/ISPC/{os_ispc_compiler}'
     return available
 
 def get_status(bin, params):
@@ -58,7 +70,7 @@ def get_status(bin, params):
         return subprocess.getstatusoutput([bin] + params)
 
 def get_compiler_from_env(varname, subpath = None, _assert=True):
-
+    
     if os.name == 'posix' and 'metal.exe' in subpath:
         return 'xcrun'
 
@@ -133,8 +145,12 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
 
         if dst.startswith("//"):
             dst = dst.replace("//", "\\\\", 1)
-
-    bin = get_compiler_from_env(*_config[platform])
+    
+    if platform == Platforms.ISPC and not ("FSL_COMPILER_ISPC" in os.environ):
+        bin = f'{fsl_basepath}/../ThirdParty/OpenSource/ISPCTextureCompressor/ISPC/{os_ispc_compiler}'
+    else:
+        bin = get_compiler_from_env(*_config[platform])
+        
 
     class CompiledDerivative:
         def __init__(self):
@@ -260,7 +276,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             params += ['/T', util_shadertarget_dx(binary.stage, binary.features)]
             params += ['/I', fsl_basepath]
             params += ['/Fo', compiled_filepath, src]
-			
+            
             if binary.stage is Stages.ROOTSIG:
                 params += ['/E', 'DefaultRootSignature']
             else:
@@ -314,13 +330,44 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
                 params += ['-gline-tables-only']
                 if int(vv) >= 16:
                     params += ['-frecord-sources']
+        elif platform == Platforms.ISPC:
+            
+            if binary.ispc_os_target == OSTargets.SWITCH:
+                target_os = "--target-os=custom_linux"
+            elif binary.ispc_os_target == OSTargets.XBOX:
+                target_os = None
+            else:
+                target_os = f"--target-os={binary.ispc_os_target.name.lower()}"
+            
+            target_simd = ""
+            if binary.ispc_arch_target == ArchTargets.ARM64:
+                target_simd = f"--target={binary.ispc_target_arm.name.lower()}-i32x4"
+            else:
+                if "avx512" in binary.ispc_target_x86.name.lower():
+                    target_simd = f"--target={binary.ispc_target_x86.name.lower()}-x32"
+                elif "avx" in binary.ispc_target_x86.name.lower():
+                    target_simd = f"--target={binary.ispc_target_x86.name.lower()}-i32x8"
+                else:
+                    target_simd = f"--target={binary.ispc_target_x86.name.lower()}-i32x4"
+
+            print("Preprocessing", src)
+            # Preprocess result, as we can get some very confusing errors in ISPC from the macros
+            subprocess.run([bin, src, "-E", "-o", f"{src}.i", target_simd] + ([target_os] if target_os else []))
+        
+            compiled_filepath = dst + f'_{len(compiled_derivatives)}.o'
+            
+            params += [f"{src}.i"];
+            params += ["-o", compiled_filepath];
+            params += [target_simd];
+            params += ["--wno-perf"];
+            if target_os:
+                params += [target_os];
 
         stages = [(bin, params)] + stages
 
         for bin, params in stages:
-            print(params)
+            print("Running:\n\t", " ".join([bin] + params))
             cp = subprocess.run([bin] + params, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            
             # We provide the src file in case the error doesn't have any file/line information, this way the user
             # can go to the FSL generated file and check the errors that the compiler might be reporting.
             #
@@ -331,41 +378,51 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             if (fsl_platform_assert(platform, cp.returncode == 0, error_filename, message=cp.stdout.decode())):
                 return
         
-        with open(compiled_filepath, 'rb') as compiled_binary:
-            cd = CompiledDerivative()
-            cd.hash = derivative_index # hash(''.join(derivative)) #TODO If we use a hash it needs to be the same as in C++
-            cd.code = compiled_binary.read()
-            compiled_derivatives += [ cd ]
-            
-        if dst not in compiled_filepath:
+        # We copy the result obj and header file to the intermediate directory
+        if platform == Platforms.ISPC:
+            if not os.path.exists(f'{binary.int_dir}/ISPC'):
+                os.makedirs(f'{binary.int_dir}/ISPC')
+            int_path_obj = f'{binary.int_dir}/ISPC/{os.path.basename(dst)}.o'
+            with open(compiled_filepath, "rb") as src, open(int_path_obj, "wb") as dest:
+                dest.write(src.read())
             os.remove(compiled_filepath)
+        else:
+        
+            with open(compiled_filepath, 'rb') as compiled_binary:
+                cd = CompiledDerivative()
+                cd.hash = derivative_index # hash(''.join(derivative)) #TODO If we use a hash it needs to be the same as in C++
+                cd.code = compiled_binary.read()
+                compiled_derivatives += [ cd ]
+                
+            if dst not in compiled_filepath:
+                os.remove(compiled_filepath)
+    if platform != Platforms.ISPC:
+        with open(dst, 'wb') as combined_binary:
 
-    with open(dst, 'wb') as combined_binary:
+            # Needs to match:
+            #
+            # struct FSLMetadata
+            # {
+            #     uint32_t mUseMultiView;
+            # };
+            #
+            # struct FSLHeader
+            # {
+            #     char mMagic[4];
+            #     uint32_t mDerivativeCount;
+            #     FSLMetadata mMetadata;
+            # };
 
-        # Needs to match:
-        #
-        # struct FSLMetadata
-        # {
-        #     uint32_t mUseMultiView;
-        # };
-        #
-        # struct FSLHeader
-        # {
-        #     char mMagic[4];
-        #     uint32_t mDerivativeCount;
-        #     FSLMetadata mMetadata;
-        # };
-
-        num_derivatives = len(compiled_derivatives)
-        combined_binary.write(struct.pack('=4sI', b'@FSL', num_derivatives) )
-        combined_binary.write(struct.pack('=I', Features.MULTIVIEW in binary.features))
-        combined_binary.write(struct.pack('=I', Features.ICB in binary.features))
-        combined_binary.write(struct.pack('=4I', binary.num_threads[0], binary.num_threads[1], binary.num_threads[2], 0))
-        combined_binary.write(struct.pack('=I', binary.output_types_mask))
-        data_start = combined_binary.tell() + 24 * num_derivatives
-        for cd in compiled_derivatives:
-            combined_binary.write(struct.pack('=QQQ', cd.hash, data_start, len(cd.code)))
-            data_start += len(cd.code)
-        for cd in compiled_derivatives:
-            combined_binary.write(cd.code)
+            num_derivatives = len(compiled_derivatives)
+            combined_binary.write(struct.pack('=4sI', b'@FSL', num_derivatives) )
+            combined_binary.write(struct.pack('=I', Features.MULTIVIEW in binary.features))
+            combined_binary.write(struct.pack('=I', Features.ICB in binary.features))
+            combined_binary.write(struct.pack('=4I', binary.num_threads[0], binary.num_threads[1], binary.num_threads[2], 0))
+            combined_binary.write(struct.pack('=I', binary.output_types_mask))
+            data_start = combined_binary.tell() + 24 * num_derivatives
+            for cd in compiled_derivatives:
+                combined_binary.write(struct.pack('=QQQ', cd.hash, data_start, len(cd.code)))
+                data_start += len(cd.code)
+            for cd in compiled_derivatives:
+                combined_binary.write(cd.code)
     return 0

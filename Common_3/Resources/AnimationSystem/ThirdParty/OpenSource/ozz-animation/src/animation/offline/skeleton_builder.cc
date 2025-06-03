@@ -115,7 +115,7 @@ bool SkeletonBuilder::Build(const RawSkeleton& _raw_skeleton, Skeleton* skeleton
   }
 
   // Transfers t-poses.
-  const Vector4 w_axis = Vector4::wAxis();
+  const Vector4 w_axis = Vector4(0, 0, 0, 1);
   const Vector4 zero = Vector4::zero();
   const Vector4 one = Vector4::one();
 
@@ -129,7 +129,7 @@ bool SkeletonBuilder::Build(const RawSkeleton& _raw_skeleton, Skeleton* skeleton
             *lister.linear_joints[i * 4 + j].joint;
         translations[j] = Vector4(src_joint.transform.translation, 0.f);
 
-        if (norm(src_joint.transform.rotation) != 0.f) {
+        if (quatNorm(src_joint.transform.rotation) != 0.f) {
           rotations[j] = Vector4(normalize(src_joint.transform.rotation));
         } else {
           rotations[j] = w_axis;

@@ -107,7 +107,7 @@ struct HierarchyBuilder {
       for (size_t j = 0; j < (uint32_t)arrlen(track.scales); ++j) {
         const Vector3& scale = track.scales[j].value;
         const float max_element = math::Max(
-            max(abs(scale.getX()), abs(scale.getY())), abs(scale.getZ()));
+            max(abs(scale.x), abs(scale.y)), abs(scale.z));
         max_scale = math::Max(max_scale, max_element);
       }
     } else {

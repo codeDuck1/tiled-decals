@@ -37,10 +37,10 @@
 #endif  // __cplusplus
 
 #include "../../../../../../../../Application/Config.h"
-#include "../../../../../../../../Utilities/Math/MathTypes.h"
 #include "../../../../../../../../Utilities/Interfaces/ILog.h"
-
+#include "../../../../../../../../Utilities/Interfaces/IMath.h"
 #include "../../../include/ozz/base/export.h"
+#include "soa.h"
 
 namespace ozz {
 

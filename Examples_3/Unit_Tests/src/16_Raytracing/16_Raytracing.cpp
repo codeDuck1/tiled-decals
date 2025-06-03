@@ -45,7 +45,7 @@
 #include "../../../../Common_3/Graphics/Interfaces/IRay.h"
 
 // Math
-#include "../../../../Common_3/Utilities/Math/MathTypes.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 
 // Geometry
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
@@ -716,7 +716,7 @@ public:
         mPathTracingData.mCameraToWorld = inverse(viewMat);
         mPathTracingData.mProjNear = nearPlane;
         mPathTracingData.mProjFarMinusNear = farPlane - nearPlane;
-        mPathTracingData.mZ1PlaneSize = float2(1.0f / projMat.getElem(0, 0), 1.0f / projMat.getElem(1, 1));
+        mPathTracingData.mZ1PlaneSize = float2(1.0f / projMat[0][0], 1.0f / projMat[1][1]);
 
         mPathTracingData.mRandomSeed = randomFloat01();
     }
@@ -777,7 +777,7 @@ public:
             cb.mProjNear = mPathTracingData.mProjNear;
             cb.mProjFarMinusNear = mPathTracingData.mProjFarMinusNear;
             cb.mZ1PlaneSize = mPathTracingData.mZ1PlaneSize;
-            cb.mLightDirection = v3ToF3(normalize(f3Tov3(mLightDirection)));
+            cb.mLightDirection = (normalize((mLightDirection)));
 
             cb.mRandomSeed = mPathTracingData.mRandomSeed;
 

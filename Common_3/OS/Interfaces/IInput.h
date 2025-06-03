@@ -24,7 +24,7 @@
 
 #pragma once
 
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 
 // Low-level input interface to be implemented by each platform
 // This interface can be used to implement higher-level platform independent input handling on the app level

@@ -62,7 +62,7 @@ Vector3 MakeDeltaTranslation(const Vector3& _reference,
 
 Quat MakeDeltaRotation(const Quat& _reference,
                                    const Quat& _value) {
-  return _value * conj(_reference);
+  return _value * quatConj(_reference);
 }
 
 Vector3 MakeDeltaScale(const Vector3& _reference,

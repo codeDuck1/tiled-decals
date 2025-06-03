@@ -24,7 +24,7 @@
 
 #include "../Interfaces/IOperatingSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
-#include "../../Utilities/Math/MathTypes.h"
+#include "../../Utilities/Interfaces/IMath.h"
 #include "../Interfaces/IInput.h"
 
 #include <android_native_app_glue.h>

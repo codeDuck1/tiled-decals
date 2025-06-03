@@ -4,17 +4,17 @@
   <Project Name="Renderer" Path="../../Unit_Tests/SteamOS_CodeLite/Renderer/Renderer.project" Active="No"/>
   <Project Name="OSBase" Path="../../Unit_Tests/SteamOS_CodeLite/OSBase/OSBase.project" Active="No"/>
   <BuildMatrix>
-    <WorkspaceConfiguration Name="Debug" Selected="no">
+    <WorkspaceConfiguration Name="Debug">
       <Environment/>
       <Project Name="Visibility_Buffer" ConfigName="Debug"/>
       <Project Name="Renderer" ConfigName="Debug"/>
       <Project Name="OS" ConfigName="Debug"/>
     </WorkspaceConfiguration>
-    <WorkspaceConfiguration Name="Release" Selected="yes">
+    <WorkspaceConfiguration Name="Release">
       <Environment/>
-      <Project Name="Visibility_Buffer" ConfigName="Release"/>
-      <Project Name="Renderer" ConfigName="Release"/>
       <Project Name="OS" ConfigName="Release"/>
+      <Project Name="Renderer" ConfigName="Release"/>
+      <Project Name="Visibility_Buffer" ConfigName="Release"/>
     </WorkspaceConfiguration>
   </BuildMatrix>
 </CodeLite_Workspace>

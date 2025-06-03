@@ -252,9 +252,13 @@ Common_3/Application/ThirdParty/noesisgui/SDK/_build/**/build
 #ISPC Texture compressor generated files
 /Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/ispc_texcomp/kernel_*.h
 
+#ISPC UT41 generated file
+Examples_3/Unit_Tests/src/41_CPUCompute/compare_images_handrolled.h
+
 #Benchmarks
 /**/**Benchmarks/**
 
 #clang-format
 **/clang-tools/clang-format-files.txt
 **/clang-tools/out-files.txt
+Common_3/Utilities/Math/MathLibrary.h

@@ -26,6 +26,10 @@
 	path = Xbox
 	url = ../../Private/Xbox.git
 	branch = master
+[submodule "Common_3/OS/ThirdParty/PrivateOculus/ovr_sdk_mobile"]
+	path = Common_3/OS/ThirdParty/PrivateOculus/ovr_sdk_mobile
+	url = ../../Private/OculusMobileSDK.git
+	branch = master
 [submodule "Common_3/OS/ThirdParty/PrivateOculus/ovr_openxr"]
 	path = Common_3/OS/ThirdParty/PrivateOculus/ovr_openxr
 	url = ../../Private/OculusOpenXRSDK.git

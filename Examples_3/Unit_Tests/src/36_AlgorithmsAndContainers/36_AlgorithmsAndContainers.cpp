@@ -177,8 +177,8 @@ int testMatrices()
 
     // double
     {
-        Matrix4d viewLHMatrix = Matrix4d::lookAtLH(Point3(0.0f, 0.0f, 0.0f), Point3(0.0f, 0.0f, 100.0f), Vector3d(0.0f, 1.0f, 0.0f));
-        Matrix4d viewRHMatrix = Matrix4d::lookAtRH(Point3(0.0f, 0.0f, 0.0f), Point3(0.0f, 0.0f, -100.0f), Vector3d(0.0f, 1.0f, 0.0f));
+        Matrix4d viewLHMatrix = Matrix4d::lookAtLH(Vector3d(0.0f, 0.0f, 0.0f), Vector3d(0.0f, 0.0f, 100.0f), Vector3d(0.0f, 1.0f, 0.0f));
+        Matrix4d viewRHMatrix = Matrix4d::lookAtRH(Vector3d(0.0f, 0.0f, 0.0f), Vector3d(0.0f, 0.0f, -100.0f), Vector3d(0.0f, 1.0f, 0.0f));
 
         Matrix4d orthoLHMatrix = Matrix4d::orthographicLH(-10.0f, 10.0f, -10.0f, 10.0f, 10.0f, 1000.0f);
         Matrix4d orthoRHMatrix = Matrix4d::orthographicRH(-10.0f, 10.0f, -10.0f, 10.0f, 10.0f, 1000.0f);
@@ -202,17 +202,17 @@ int testMatrices()
 
             vec4d pLH = viewOrthoLHMatrix * vec4d(x, y, z, 1.0f);
             vec4d pRH = viewOrthoRHMatrix * vec4d(x, y, -z, 1.0f);
-            if (pLH.getX() != pRH.getX() || pLH.getY() != pRH.getY() || pLH.getZ() != pRH.getZ() || pLH.getW() != pRH.getW())
+            if (pLH.x != pRH.x || pLH.y != pRH.y || pLH.z != pRH.z || pLH.w != pRH.w)
                 return 1;
 
             pLH = viewPerspectiveLHMatrix * vec4d(x, y, z, 1.0f);
             pRH = viewPerspectiveRHMatrix * vec4d(x, y, -z, 1.0f);
-            if (pLH.getX() != pRH.getX() || pLH.getY() != pRH.getY() || pLH.getZ() != pRH.getZ() || pLH.getW() != pRH.getW())
+            if (pLH.x != pRH.x || pLH.y != pRH.y || pLH.z != pRH.z || pLH.w != pRH.w)
                 return 1;
 
             pLH = viewCubeProjectedLHMatrix * vec4d(x, y, z, 1.0f);
             pRH = viewCubeProjectedRHMatrix * vec4d(x, y, -z, 1.0f);
-            if (pLH.getX() != pRH.getX() || pLH.getY() != pRH.getY() || pLH.getZ() != pRH.getZ() || pLH.getW() != pRH.getW())
+            if (pLH.x != pRH.x || pLH.y != pRH.y || pLH.z != pRH.z || pLH.w != pRH.w)
                 return 1;
         }
     }

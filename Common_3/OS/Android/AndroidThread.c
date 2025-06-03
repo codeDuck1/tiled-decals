@@ -28,6 +28,7 @@
 #define __USE_GNU
 
 #include <sched.h>
+#include <semaphore.h>
 #include <sys/prctl.h>
 #include <sys/time.h>
 
@@ -115,6 +116,103 @@ void waitConditionVariable(ConditionVariable* pCv, Mutex* mutex, uint32_t ms)
 void wakeOneConditionVariable(ConditionVariable* pCv) { pthread_cond_signal(&pCv->pHandle); }
 
 void wakeAllConditionVariable(ConditionVariable* pCv) { pthread_cond_broadcast(&pCv->pHandle); }
+
+bool initThreadSemaphore(ThreadSemaphore* sem, uint32_t initialCount, uint32_t maxCount)
+{
+    if (!sem)
+        return false;
+
+    if (sem_init((sem_t*)&sem->mHandle, 0, initialCount) != 0)
+    {
+        memset(&sem->mHandle, 0, sizeof(sem_t));
+        return false;
+    }
+
+    sem->mMaxCount = maxCount;
+    tfrg_atomic32_store_relaxed(&sem->mCurrentCount, initialCount);
+    return true;
+}
+
+void exitThreadSemaphore(ThreadSemaphore* sem)
+{
+    if (!sem)
+        return;
+    sem_destroy((sem_t*)&sem->mHandle);
+    memset(&sem->mHandle, 0, sizeof(sem_t));
+}
+
+void waitThreadSemaphore(ThreadSemaphore* sem, uint32_t count)
+{
+    if (!sem)
+        return;
+
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (sem_wait(&sem->mHandle) == -1)
+            return;
+        tfrg_atomic32_add_relaxed(&sem->mCurrentCount, -1);
+    }
+}
+
+int64_t getUSec(bool);
+bool    waitThreadSemaphoreTimeout(ThreadSemaphore* sem, uint32_t count, uint32_t msTimeout)
+{
+    if (!sem)
+        return false;
+
+    int64_t t0 = getUSec(false);
+    int64_t usecTimeout = (int64_t)msTimeout * 1000;
+
+    for (uint32_t i = 0; i < count; i++)
+    {
+        int64_t elapsed = getUSec(false) - t0;
+        if (elapsed >= usecTimeout)
+            return false;
+
+        uint32_t remainingMs = msTimeout - (uint32_t)(elapsed / 1000);
+
+        struct timespec ts;
+        if (clock_gettime(CLOCK_REALTIME, &ts) == -1)
+            return false;
+        ts.tv_sec += remainingMs / 1000;
+        ts.tv_nsec += (remainingMs % 1000) * 1000000;
+        if (ts.tv_nsec >= 1000000000L)
+        {
+            ts.tv_sec += ts.tv_nsec / 1000000000L;
+            ts.tv_nsec %= 1000000000L;
+        }
+
+        if (sem_timedwait(&sem->mHandle, &ts) == -1)
+        {
+            return false;
+        }
+        tfrg_atomic32_add_relaxed(&sem->mCurrentCount, -1);
+    }
+    return true;
+}
+
+void signalThreadSemaphore(ThreadSemaphore* sem, uint32_t count)
+{
+    if (!sem)
+        return;
+
+    // Atomically update mCurrentCount to ensure we do not exceed mMaxCount.
+    uint32_t oldCount, newCount;
+    do
+    {
+        oldCount = tfrg_atomic32_load_relaxed(&sem->mCurrentCount);
+        newCount = oldCount + count;
+        if (newCount > sem->mMaxCount)
+        {
+            return;
+        }
+    } while (tfrg_atomic32_cas_relaxed(&sem->mCurrentCount, oldCount, newCount) != oldCount);
+
+    for (uint32_t i = 0; i < count; i++)
+    {
+        sem_post(&sem->mHandle);
+    }
+}
 
 static ThreadID mainThreadID = 0;
 

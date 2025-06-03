@@ -26,11 +26,12 @@
 #include "../../../Utilities/Interfaces/IFileSystem.h"
 #include "../../../Utilities/Interfaces/ILog.h"
 #include "../../../Utilities/Interfaces/IToolFileSystem.h"
+#include "../../../Utilities/Interfaces/IMath.h"
 
 #include "AssetPipeline.h"
 
 // Math
-#include "../../../Utilities/ThirdParty/OpenSource/ModifiedSonyMath/vectormath.hpp"
+#include "../../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_base.h"
 
 #include "../../../Resources/ResourceLoader/TextureContainers.h"
 
@@ -1140,7 +1141,7 @@ bool GenerateVMFLayer(InputTextureData* pNormalTextureData, InputTextureData* pR
 
                 // Convert to r form
                 const float invLambda = 0.5f * roughnessValue * roughnessValue;
-                const float exp2l = exp(-2.0f / invLambda);
+                const float exp2l = (float)exp(-2.0f / invLambda);
                 const float cothLambda = invLambda > 0.1f ? (1.0f + exp2l) / (1.0f - exp2l) : 1.0f;
                 vec3        r = normal * (cothLambda - invLambda);
                 rData[pixelIndex] = r;

@@ -5,17 +5,59 @@
     <TheForgeRoot>$([System.IO.Path]::GetFullPath("$(MSBuildThisFileDirectory)..\..\..\"))</TheForgeRoot>
     <TheForgeArtDir>$([System.IO.Path]::GetFullPath("$(TheForgeRoot)Art\"))</TheForgeArtDir>
     <CustomMiddlewareRoot>$([System.IO.Path]::GetFullPath("$(TheForgeRoot)..\Custom-Middleware\"))</CustomMiddlewareRoot>
+    <ISPCDir>$([System.IO.Path]::GetFullPath("$(TheForgeRoot)Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/ISPC/"))</ISPCDir>
     <UsingMSVC>false</UsingMSVC>
     <UsingMSVC Condition="'$(Platform)'=='x64'">true</UsingMSVC>
     <UsingMSVC Condition="'$(Platform)'=='Gaming.Xbox.XboxOne.x64'">true</UsingMSVC>
     <UsingMSVC Condition="'$(Platform)'=='Gaming.Xbox.Scarlett.x64'">true</UsingMSVC>
   </PropertyGroup>
   <ItemDefinitionGroup>
+    <PreBuildEvent>
+      <Command>
+if exist "$(IntDir)ISPC" rmdir /s /q "$(IntDir)ISPC";
+if exist "$(IntDir)Headers" rmdir /s /q "$(IntDir)Headers";
+mkdir "$(IntDir)ISPC";
+mkdir "$(IntDir)Headers";
+mkdir "$(IntDir)Headers/C";
+mkdir "$(IntDir)Headers/FSL";
+type NUL > "$(IntDir)ISPC\objlist.rsp"
+
+%(Command)
+      </Command>
+    </PreBuildEvent>
+	  <PreLinkEvent>
+      <Command>
+setlocal EnableDelayedExpansion  
+
+:: Put all obj's in the directory in a link response file with forward slashes
+:: BEWARE: If file contains backslashes, visual studio will internally break and just print a C# exception with no clue whatsoever to what the problem is. This took me days to debug.
+for %%f in ("$(IntDir)ISPC\*.o") do (
+    set "file=%%~f"
+    set "file=!file:\=/!"
+    echo "!file!" >> "$(IntDir)ISPC\objlist.rsp"
+)
+
+%(Command)
+	    </Command>
+	  </PreLinkEvent>
+	  <PreLinkEvent Condition="$(ProjectDir.Contains('Switch'))">
+      <Command>
+:: On Switch, we need to work around a internal SDK bug by manually linking the obj's into a static library first
+if exist "$(IntDir)ISPC\*.o" (
+    for /R "$(IntDir)ISPC" %%f in (*.o) do (
+        "$(NINTENDO_SDK_ROOT)\Compilers\NintendoClang\bin\llvm-ar.exe" rc "$(IntDir)ISPC\objlist.a" "%%f"
+    )
+    "$(NINTENDO_SDK_ROOT)\Compilers\NintendoClang\bin\llvm-ar.exe" s "$(IntDir)ISPC\objlist.a"
+)
+	  %(Command)
+	  </Command>
+	  </PreLinkEvent>
     <ClCompile>
       <ConformanceMode>true</ConformanceMode>
       <RuntimeTypeInfo>false</RuntimeTypeInfo>
       <ExceptionHandling>false</ExceptionHandling>
       <PreprocessorDefinitions>_HAS_EXCEPTIONS=0;$(AdditionalForgeDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(IntDir)Headers/C;$(OSIntDir)Headers/C;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <DebugInformationFormat>OldStyle</DebugInformationFormat>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <ForcedIncludeFiles>%(ForcedIncludeFiles)</ForcedIncludeFiles>
@@ -25,9 +67,21 @@
       <WarningLevel Condition="$(UsingMSVC)">Level4</WarningLevel>
       <DisableSpecificWarnings Condition="$(UsingMSVC)">4201;4324;4127%(DisableSpecificWarnings)</DisableSpecificWarnings>
     </ClCompile>
-    <Link>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
+    <Link Condition="$(UsingMSVC)">
+      <AdditionalDependencies>"$(IntDir)ISPC\*.o";"$(OSIntDir)ISPC\*.o";%(AdditionalDependencies)</AdditionalDependencies>
+      </Link>
+    <Link Condition="!$(UsingMSVC) and !$(ProjectDir.Contains('NX'))">
+    <!-- ISPCRuntime.o won't be included in .so files causing error when linking to ISPC .o files, since they use symbols like ISPCLaunch, ISPCSync, ISPCAlloc -->
+    <AdditionalOptions>-Wl,--undefined=ISPCAlloc</AdditionalOptions>
+		<AdditionalDependencies>@$(IntDir)ISPC/objlist.rsp;@$(OSIntDir)ISPC/objlist.rsp;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
+	<!-- Link to the manualy generated static library on NX to work around bug -->
+	<Link Condition="$(ProjectDir.Contains('NX'))">
+		<AdditionalDependencies>$(OSIntDir)ISPC/objlist.a;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+	<Link Condition="$(ProjectDir.Contains('NX')) and Exists('$(IntDir)ISPC/objlist.a')">
+	  <AdditionalDependencies>$(IntDir)ISPC/objlist.a;%(AdditionalDependencies)</AdditionalDependencies>
+	</Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Platform)' == 'x64'">
     <ClCompile>
@@ -48,4 +102,32 @@
     <Import Condition="$(ProjectDir.Contains('Prospero_VS2019'))" Project="$(TheForgeRoot)Prospero\VSProps\Prospero.props" />
     <Import Condition="$(ProjectDir.Contains('NX'))" Project="$(TheForgeRoot)Switch\Examples_3\Unit_Tests\NX_VS2019\ImportNintendoSdk.props" />
   </ImportGroup>
+  <PropertyGroup Condition="$(ProjectDir.Contains('Quest_VS2019'))">
+    <TargetOS>Android</TargetOS>
+    <OSIntDir>$(SolutionDir)$(Platform)\$(Configuration)\OS\$(PlatformTarget)\Intermediate\</OSIntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(ProjectDir.Contains('Android_VS2019')) or $(ProjectDir.Contains('AndroidVisualStudio2019'))">
+    <TargetOS>Android</TargetOS>
+    <OSIntDir>$(SolutionDir)$(Platform)\$(Configuration)\OS\$(PlatformTarget)\Intermediate\</OSIntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(ProjectDir.Contains('PC_VS2019')) or $(ProjectDir.Contains('Win64'))">
+    <TargetOS>Windows</TargetOS>
+    <OSIntDir>$(SolutionDir)$(Platform)\$(Configuration)\Intermediate\OS\</OSIntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(ProjectDir.Contains('PS4_VS2019')) or $(ProjectDir.Contains('Orbis')) or $(ProjectDir.Contains('PS4'))">
+    <TargetOS>PS4</TargetOS>
+    <OSIntDir>$(SolutionDir)$(Platform)\$(Configuration)\Intermediate\OS\</OSIntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(ProjectDir.Contains('Prospero'))">
+    <TargetOS>PS5</TargetOS>
+    <OSIntDir>$(SolutionDir)$(Platform)\$(Configuration)\Intermediate\OS\</OSIntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(ProjectDir.Contains('NX_VS2019')) or $(ProjectDir.Contains('Switch'))">
+    <TargetOS>Switch</TargetOS>
+    <OSIntDir>$(SolutionDir)$(Platform)\OS\$(Configuration)\Intermediate\</OSIntDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(ProjectDir.Contains('XBOX_VS2019')) or $(ProjectDir.Contains('Xbox'))">
+    <TargetOS>Xbox</TargetOS>
+    <OSIntDir>$(TheForgeRoot)Xbox\Examples_3\Unit_Tests\XBOX_VS2019\Libraries\OSBase\$(Platform)\$(Configuration)\</OSIntDir>
+  </PropertyGroup>
 </Project>

@@ -290,6 +290,16 @@
 		FA7B2FA0249C15B4007B9D2F /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FA7B2F9F249C15B4007B9D2F /* IOKit.framework */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		641691382DCC26D000D6AAEA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EA463C831EF81E8F005AC8C7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5C5582DF21413D180019960B;
+			remoteInfo = "The-Forge";
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXCopyFilesBuildPhase section */
 		5C172FC621414C490074EE71 /* Copy Files */ = {
 			isa = PBXCopyFilesBuildPhase;
@@ -1304,14 +1314,16 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 5C172FCE21414C4A0074EE71 /* Build configuration list for PBXNativeTarget "The-Forge_iOS" */;
 			buildPhases = (
+				9732805E25C1AFCF0076E8FF /* ShellScript */,
 				5C172FC421414C490074EE71 /* Sources */,
+				6416911A2DCC1AD600D6AAEA /* ShellScript */,
 				5C172FC521414C490074EE71 /* Frameworks */,
 				5C172FC621414C490074EE71 /* Copy Files */,
-				9732805E25C1AFCF0076E8FF /* ShellScript */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				641691392DCC26D000D6AAEA /* PBXTargetDependency */,
 			);
 			name = "The-Forge_iOS";
 			productName = "The-Forge_iOS";
@@ -1322,10 +1334,11 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 5C5582E621413D180019960B /* Build configuration list for PBXNativeTarget "The-Forge" */;
 			buildPhases = (
+				97C908C225BF3B47003C978D /* Run Script */,
 				5C5582DC21413D180019960B /* Sources */,
+				64C801892DCA3AF400040743 /* ShellScript */,
 				5C5582DD21413D180019960B /* Frameworks */,
 				5C5582DE21413D180019960B /* Headers */,
-				97C908C225BF3B47003C978D /* Run Script */,
 			);
 			buildRules = (
 			);
@@ -1373,6 +1386,40 @@
 /* End PBXProject section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		6416911A2DCC1AD600D6AAEA /* ShellScript */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# ==== Pre-Link: collect all .o into objlist.rsp ====\n\nINT_DIR=\"${TARGET_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nRSP_FILE=\"$ISPC_DIR/objlist.rsp\"\n\nmkdir -p \"${ISPC_DIR}\"\n\n# make sure file is empty\n: > \"$RSP_FILE\"\n\n# append to the rsp\nfor f in \"$ISPC_DIR\"/*.o; do\n  # strip INT_DIR prefix\n  rel=\"${f#$INT_DIR}\"\n  echo \"$rel\" >> \"$RSP_FILE\"\ndone\n";
+		};
+		64C801892DCA3AF400040743 /* ShellScript */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# ==== Pre-Link: collect all .o into objlist.rsp ====\n\nINT_DIR=\"${TARGET_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nRSP_FILE=\"$ISPC_DIR/objlist.rsp\"\n\nmkdir -p \"${ISPC_DIR}\"\n\n# make sure file is empty\n: > \"$RSP_FILE\"\n\n# append to the rsp\nfor f in \"$ISPC_DIR\"/*.o; do\n  # strip INT_DIR prefix\n  rel=\"${f#$INT_DIR}\"\n  echo \"$rel\" >> \"$RSP_FILE\"\ndone\n";
+		};
 		9732805E25C1AFCF0076E8FF /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -1388,7 +1435,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.list; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.list; do\n    echo \"${fsl} -> ${PROJECT_DIR}/CompiledShaders\"\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.list; do\n\techo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS --incremental --compile\ndone\n";
+			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nINT_DIR=\"${TARGET_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nHDR_DIR=\"$INT_DIR/Headers\"\n\n# remake\nmkdir -p \"$ISPC_DIR\"\nmkdir -p \"$HDR_DIR/C\"\nmkdir -p \"$HDR_DIR/FSL\"\n\n# create empty response file\n: > \"$ISPC_DIR/objlist.rsp\"\n\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/../Utilities/Math/\"*.list; do\n    echo ${fsl}\n    echo python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l ISPC -t ios -a arm64 --incremental -i $INT_DIR --compile\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l ISPC -t ios -a arm64 --incremental -i $INT_DIR --compile\n    \ndone\n";
 		};
 		97C908C225BF3B47003C978D /* Run Script */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -1403,10 +1450,11 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
+				"${TARGET_BUILD_DIR}/Headers/C/MathLibrary.h",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.list; do\n\techo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS --incremental --compile\ndone\n";
+			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nINT_DIR=\"${TARGET_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nHDR_DIR=\"$INT_DIR/Headers\"\n\nmkdir -p \"$ISPC_DIR\"\nmkdir -p \"$HDR_DIR/C\"\nmkdir -p \"$HDR_DIR/FSL\"\n\n# create empty response file\n: > \"$ISPC_DIR/objlist.rsp\"\n\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.list; do\n\techo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/../Utilities/Math/\"*.list; do\n    echo ${fsl}\n    echo python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l ISPC -t macos -a x86_64 --incremental -i $INT_DIR --compile\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l ISPC -t macos -a x86_64 --incremental -i $INT_DIR --compile\n    \ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -1628,6 +1676,14 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		641691392DCC26D000D6AAEA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5C5582DF21413D180019960B /* The-Forge */;
+			targetProxy = 641691382DCC26D000D6AAEA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
 		5C172FCF21414C4A0074EE71 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1640,6 +1696,7 @@
 					"$(SDKROOT)/System/iOSSupport/System/Library/Frameworks",
 				);
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/Headers/C/";
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				OTHER_LDFLAGS = (
 					"-ObjC",
@@ -1661,6 +1718,7 @@
 					"$(SDKROOT)/System/iOSSupport/System/Library/Frameworks",
 				);
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/Headers/C/";
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				OTHER_LDFLAGS = (
 					"-ObjC",
@@ -1675,14 +1733,17 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7F6EFFD12A93D78100981E7B /* Debug_MacOS.xcconfig */;
 			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
 				CODE_SIGN_STYLE = Automatic;
 				EXECUTABLE_PREFIX = lib;
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/Headers/C/";
 				OTHER_LDFLAGS = (
 					"-lbz2",
 					"$(inherited)",
 				);
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				USER_HEADER_SEARCH_PATHS = "";
 			};
 			name = Debug;
 		};
@@ -1690,14 +1751,17 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7F6EFFD52A93D78100981E7B /* Release_MacOS.xcconfig */;
 			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
 				CODE_SIGN_STYLE = Automatic;
 				EXECUTABLE_PREFIX = lib;
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
+				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/Headers/C/";
 				OTHER_LDFLAGS = (
 					"-lbz2",
 					"$(inherited)",
 				);
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				USER_HEADER_SEARCH_PATHS = "";
 			};
 			name = Release;
 		};
@@ -1706,6 +1770,7 @@
 			baseConfigurationReference = 7F6EFFD72A93D78100981E7B /* TF_Lib_Shared.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
+				HEADER_SEARCH_PATHS = "";
 				SDKROOT = macosx;
 			};
 			name = Debug;
@@ -1715,6 +1780,7 @@
 			baseConfigurationReference = 7F6EFFD72A93D78100981E7B /* TF_Lib_Shared.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_IDENTITY = "-";
+				HEADER_SEARCH_PATHS = "";
 				SDKROOT = macosx;
 			};
 			name = Release;

@@ -27,7 +27,7 @@
 #include "../../../Graphics/Interfaces/IGraphics.h"
 
 #include "../../../Graphics/GraphicsConfig.h"
-#include "../../../Utilities/Math/MathTypes.h"
+#include "../../../Utilities/Interfaces/IMath.h"
 #include "../../../Utilities/Threading/Atomics.h"
 
 static FORGE_CONSTEXPR const ResourceState gVertexBufferState = RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER | RESOURCE_STATE_SHADER_RESOURCE;
