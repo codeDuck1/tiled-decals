@@ -297,9 +297,13 @@ float3 calcPointLightShade(
 	float3 toLight = lightPos - fragWorldPos;
 	
 	// Calculate attenuation
+#if defined(USE_POINT_LIGHT_RECIPROCAL_ATTENUATION)
+	float dist = length(toLight) / lightRadius;
+	float attenuation = 2.0 / pow(1.0 + dist * dist, 8);
+#else
 	float3 lVec = toLight * (1.0f / lightRadius);
 	float attenuation = saturate(1.0f - dot(lVec, lVec));
-
+#endif
 	// Direction to light. 
 	toLight = normalize(toLight);
 

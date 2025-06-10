@@ -96,6 +96,9 @@ typedef struct UserInterface
     // Following var is useful for seeing UI capabilities and tweaking style settings.
     // Will only take effect if at least one GUI Component is active.
     bool mShowDemoUiWindow = false;
+    // Enable to place labels and widgets on the same line, allow for all components of float2, float3,
+    // float4 to be on the same line and use more compact color pickers.
+    bool mCompactLayout = false;
 
     Renderer*     pRenderer = NULL;
     // stb_ds array of UIComponent*
@@ -219,7 +222,7 @@ static UserInterface* pUserInterface = NULL;
 
 namespace ImGui
 {
-bool SliderFloatWithSteps(const char* label, float* v, float v_min, float v_max, float v_step, const char* display_format)
+bool SliderFloatWithSteps(const char* label, float* v, float v_min, float v_max, float v_step, const char* display_format, bool use_cursor)
 {
     char text_buf[MAX_FORMAT_STR_LENGTH];
     bool value_changed = false;
@@ -230,20 +233,43 @@ bool SliderFloatWithSteps(const char* label, float* v, float v_min, float v_max,
 
     if (ImGui::GetIO().WantTextInput)
     {
-        value_changed = ImGui::SliderFloat(label, v, v_min, v_max, text_buf);
+        if (use_cursor)
+        {
+            if (pUserInterface->mCompactLayout)
+                ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, COMPACT_UI_SLIDER_CURSOR_SIZE);
+            value_changed = ImGui::SliderFloat(label, v, v_min, v_max, text_buf);
+            if (pUserInterface->mCompactLayout)
+                ImGui::PopStyleVar();
 
-        int v_i = int(((*v - v_min) / v_step) + 0.5f);
-        *v = v_min + float(v_i) * v_step;
+            int v_i = int(((*v - v_min) / v_step) + 0.5f);
+            *v = v_min + float(v_i) * v_step;
+        }
+        else
+        {
+            value_changed = ImGui::DragFloat(label, v, v_step, v_min, v_max, text_buf);
+        }
     }
     else
     {
         // Map from [v_min,v_max] to [0,N]
         const int countValues = int((v_max - v_min) / v_step);
         int       v_i = int(((*v - v_min) / v_step) + 0.5f);
-        value_changed = ImGui::SliderInt(label, &v_i, 0, countValues, text_buf);
+        if (pUserInterface->mCompactLayout)
+            ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, COMPACT_UI_SLIDER_CURSOR_SIZE);
 
-        // Remap from [0,N] to [v_min,v_max]
-        *v = v_min + float(v_i) * v_step;
+        if (use_cursor)
+        {
+            value_changed = ImGui::SliderInt(label, &v_i, 0, countValues, text_buf);
+            // Remap from [0,N] to [v_min,v_max]
+            *v = v_min + float(v_i) * v_step;
+        }
+        else
+        {
+            value_changed = ImGui::DragFloat(label, v, v_step, v_min, v_max, text_buf);
+        }
+
+        if (pUserInterface->mCompactLayout)
+            ImGui::PopStyleVar();
     }
 
     if (*v < v_min)
@@ -275,7 +301,9 @@ bool SliderIntWithSteps(const char* label, int32_t* v, int32_t v_min, int32_t v_
         // Map from [v_min,v_max] to [0,N]
         const int countValues = int((v_max - v_min) / v_step);
         int32_t   v_i = int((*v - v_min) / v_step);
+        ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, 5.0f);
         value_changed = ImGui::SliderInt(label, &v_i, 0, countValues, text_buf);
+        ImGui::PopStyleVar();
 
         // Remap from [0,N] to [v_min,v_max]
         *v = v_min + int32_t(v_i) * v_step;
@@ -609,6 +637,45 @@ static const uint64_t VERTEX_BUFFER_SIZE = FORGE_UI_MAX_VERTEXES * sizeof(ImDraw
 static const uint64_t INDEX_BUFFER_SIZE = FORGE_UI_MAX_INDEXES * sizeof(ImDrawIdx);
 
 /****************************************************************************/
+// MARK: - Column management
+/****************************************************************************/
+static void beginColumns(uint32_t nColumns)
+{
+    ASSERT(nColumns > 1);
+    if (pUserInterface->mCompactLayout)
+    {
+        float contentRegionWidth = ImGui::GetContentRegionAvail().x;
+        float colWidth = (contentRegionWidth / 100) * COMPACT_UI_LABEL_WIDTH_PERCENTAGE;
+
+        ImGui::Columns(nColumns);
+        ImGui::SetColumnWidth(0, colWidth);
+
+        for (uint32_t i = 1; i < nColumns - 1; i++)
+        {
+            ImGui::SetColumnWidth(i, (contentRegionWidth - colWidth) / (nColumns - 1));
+        }
+    }
+}
+
+static void nextColumn()
+{
+    if (pUserInterface->mCompactLayout)
+    {
+        ImGui::NextColumn();
+        ImGui::SetNextItemWidth(-FLT_MIN);
+    }
+}
+
+static void endColumns()
+{
+    if (pUserInterface->mCompactLayout)
+    {
+        ImGui::NextColumn();
+        ImGui::Columns(1);
+    }
+}
+
+/****************************************************************************/
 // MARK: - Base UIWidget Helper Functions
 /****************************************************************************/
 
@@ -717,6 +784,7 @@ static SliderFloatWidget* cloneSliderFloatWidget(const void* pWidget)
     pClonedWidget->mMin = pOriginalWidget->mMin;
     pClonedWidget->mMax = pOriginalWidget->mMax;
     pClonedWidget->mStep = pOriginalWidget->mStep;
+    pClonedWidget->mUseCursor = pOriginalWidget->mUseCursor;
 
     return pClonedWidget;
 }
@@ -734,6 +802,7 @@ static SliderFloat2Widget* cloneSliderFloat2Widget(const void* pWidget)
     pClonedWidget->mMin = pOriginalWidget->mMin;
     pClonedWidget->mMax = pOriginalWidget->mMax;
     pClonedWidget->mStep = pOriginalWidget->mStep;
+    pClonedWidget->mUseCursor = pOriginalWidget->mUseCursor;
 
     return pClonedWidget;
 }
@@ -751,6 +820,7 @@ static SliderFloat3Widget* cloneSliderFloat3Widget(const void* pWidget)
     pClonedWidget->mMin = pOriginalWidget->mMin;
     pClonedWidget->mMax = pOriginalWidget->mMax;
     pClonedWidget->mStep = pOriginalWidget->mStep;
+    pClonedWidget->mUseCursor = pOriginalWidget->mUseCursor;
 
     return pClonedWidget;
 }
@@ -768,6 +838,7 @@ static SliderFloat4Widget* cloneSliderFloat4Widget(const void* pWidget)
     pClonedWidget->mMin = pOriginalWidget->mMin;
     pClonedWidget->mMax = pOriginalWidget->mMax;
     pClonedWidget->mStep = pOriginalWidget->mStep;
+    pClonedWidget->mUseCursor = pOriginalWidget->mUseCursor;
 
     return pClonedWidget;
 }
@@ -1421,7 +1492,9 @@ static void processHorizontalSpaceWidget(UIWidget* pWidget)
 // SeparatorWidget private functions
 static void processSeparatorWidget(UIWidget* pWidget)
 {
+    ImGui::Spacing();
     ImGui::Separator();
+    ImGui::Spacing();
     processWidgetCallbacks(pWidget);
 }
 
@@ -1464,10 +1537,15 @@ static void processSliderFloatWidget(UIWidget* pWidget)
     char label[MAX_LABEL_LENGTH];
     LABELID1(pOriginalWidget->pData, label);
 
-    ImGui::Text("%s", pWidget->mLabel);
-    ImGui::SliderFloatWithSteps(label, pOriginalWidget->pData, pOriginalWidget->mMin, pOriginalWidget->mMax, pOriginalWidget->mStep,
-                                pOriginalWidget->mFormat);
-    processWidgetCallbacks(pWidget);
+    beginColumns(2);
+    {
+        ImGui::TextWrapped("%s", pWidget->mLabel);
+        nextColumn();
+        ImGui::SliderFloatWithSteps(label, pOriginalWidget->pData, pOriginalWidget->mMin, pOriginalWidget->mMax, pOriginalWidget->mStep,
+                                    pOriginalWidget->mFormat, pOriginalWidget->mUseCursor);
+        processWidgetCallbacks(pWidget);
+    }
+    endColumns();
 }
 
 // SliderFloat2Widget private functions
@@ -1475,16 +1553,20 @@ static void processSliderFloat2Widget(UIWidget* pWidget)
 {
     SliderFloat2Widget* pOriginalWidget = (SliderFloat2Widget*)(pWidget->pWidget);
 
-    ImGui::Text("%s", pWidget->mLabel);
-    for (uint32_t i = 0; i < 2; ++i)
+    beginColumns(3);
     {
-        char label[MAX_LABEL_LENGTH];
-        LABELID1(&pOriginalWidget->pData->operator[](i), label);
-
-        ImGui::SliderFloatWithSteps(label, &pOriginalWidget->pData->operator[](i), pOriginalWidget->mMin[i], pOriginalWidget->mMax[i],
-                                    pOriginalWidget->mStep[i], pOriginalWidget->mFormat);
-        processWidgetCallbacks(pWidget);
+        ImGui::TextWrapped("%s", pWidget->mLabel);
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            nextColumn();
+            char label[MAX_LABEL_LENGTH];
+            LABELID1(&pOriginalWidget->pData->operator[](i), label);
+            ImGui::SliderFloatWithSteps(label, &pOriginalWidget->pData->operator[](i), pOriginalWidget->mMin[i], pOriginalWidget->mMax[i],
+                                        pOriginalWidget->mStep[i], pOriginalWidget->mFormat, pOriginalWidget->mUseCursor);
+            processWidgetCallbacks(pWidget);
+        }
     }
+    endColumns();
 }
 
 // SliderFloat3Widget private functions
@@ -1492,15 +1574,21 @@ static void processSliderFloat3Widget(UIWidget* pWidget)
 {
     SliderFloat3Widget* pOriginalWidget = (SliderFloat3Widget*)(pWidget->pWidget);
 
-    ImGui::Text("%s", pWidget->mLabel);
-    for (uint32_t i = 0; i < 3; ++i)
+    beginColumns(4);
     {
-        char label[MAX_LABEL_LENGTH];
-        LABELID1(&pOriginalWidget->pData->operator[](i), label);
-        ImGui::SliderFloatWithSteps(label, &pOriginalWidget->pData->operator[](i), pOriginalWidget->mMin[i], pOriginalWidget->mMax[i],
-                                    pOriginalWidget->mStep[i], pOriginalWidget->mFormat);
-        processWidgetCallbacks(pWidget);
+        ImGui::TextWrapped("%s", pWidget->mLabel);
+
+        for (uint32_t i = 0; i < 3; ++i)
+        {
+            nextColumn();
+            char label[MAX_LABEL_LENGTH];
+            LABELID1(&pOriginalWidget->pData->operator[](i), label);
+            ImGui::SliderFloatWithSteps(label, &pOriginalWidget->pData->operator[](i), pOriginalWidget->mMin[i], pOriginalWidget->mMax[i],
+                                        pOriginalWidget->mStep[i], pOriginalWidget->mFormat, pOriginalWidget->mUseCursor);
+            processWidgetCallbacks(pWidget);
+        }
     }
+    endColumns();
 }
 
 // SliderFloat4Widget private functions
@@ -1508,15 +1596,21 @@ static void processSliderFloat4Widget(UIWidget* pWidget)
 {
     SliderFloat4Widget* pOriginalWidget = (SliderFloat4Widget*)(pWidget->pWidget);
 
-    ImGui::Text("%s", pWidget->mLabel);
-    for (uint32_t i = 0; i < 4; ++i)
+    beginColumns(5);
     {
-        char label[MAX_LABEL_LENGTH];
-        LABELID1(&pOriginalWidget->pData->operator[](i), label);
-        ImGui::SliderFloatWithSteps(label, &pOriginalWidget->pData->operator[](i), pOriginalWidget->mMin[i], pOriginalWidget->mMax[i],
-                                    pOriginalWidget->mStep[i], pOriginalWidget->mFormat);
-        processWidgetCallbacks(pWidget);
+        ImGui::TextWrapped("%s", pWidget->mLabel);
+        for (uint32_t i = 0; i < 4; ++i)
+        {
+            nextColumn();
+            char label[MAX_LABEL_LENGTH];
+            LABELID1(&pOriginalWidget->pData->operator[](i), label);
+            ImGui::SliderFloatWithSteps(label, &pOriginalWidget->pData->operator[](i), pOriginalWidget->mMin[i], pOriginalWidget->mMax[i],
+                                        pOriginalWidget->mStep[i], pOriginalWidget->mFormat, pOriginalWidget->mUseCursor);
+
+            processWidgetCallbacks(pWidget);
+        }
     }
+    endColumns();
 }
 
 // SliderIntWidget private functions
@@ -1527,10 +1621,15 @@ static void processSliderIntWidget(UIWidget* pWidget)
     char label[MAX_LABEL_LENGTH];
     LABELID1(pOriginalWidget->pData, label);
 
-    ImGui::Text("%s", pWidget->mLabel);
-    ImGui::SliderIntWithSteps(label, pOriginalWidget->pData, pOriginalWidget->mMin, pOriginalWidget->mMax, pOriginalWidget->mStep,
-                              pOriginalWidget->mFormat);
-    processWidgetCallbacks(pWidget);
+    beginColumns(2);
+    {
+        ImGui::TextWrapped("%s", pWidget->mLabel);
+        nextColumn();
+        ImGui::SliderIntWithSteps(label, pOriginalWidget->pData, pOriginalWidget->mMin, pOriginalWidget->mMax, pOriginalWidget->mStep,
+                                  pOriginalWidget->mFormat);
+        processWidgetCallbacks(pWidget);
+    }
+    endColumns();
 }
 
 // SliderUintWidget private functions
@@ -1541,10 +1640,15 @@ static void processSliderUintWidget(UIWidget* pWidget)
     char label[MAX_LABEL_LENGTH];
     LABELID1(pOriginalWidget->pData, label);
 
-    ImGui::Text("%s", pWidget->mLabel);
-    ImGui::SliderIntWithSteps(label, (int32_t*)pOriginalWidget->pData, (int32_t)pOriginalWidget->mMin, (int32_t)pOriginalWidget->mMax,
-                              (int32_t)pOriginalWidget->mStep, pOriginalWidget->mFormat);
-    processWidgetCallbacks(pWidget);
+    beginColumns(2);
+    {
+        ImGui::TextWrapped("%s", pWidget->mLabel);
+        nextColumn();
+        ImGui::SliderIntWithSteps(label, (int32_t*)pOriginalWidget->pData, (int32_t)pOriginalWidget->mMin, (int32_t)pOriginalWidget->mMax,
+                                  (int32_t)pOriginalWidget->mStep, pOriginalWidget->mFormat);
+        processWidgetCallbacks(pWidget);
+    }
+    endColumns();
 }
 
 // RadioButtonWidget private functions
@@ -1568,8 +1672,17 @@ static void processCheckboxWidget(UIWidget* pWidget)
     char label[MAX_LABEL_LENGTH];
     LABELID1(pOriginalWidget->pData, label);
 
-    ImGui::Text("%s", pWidget->mLabel);
-    ImGui::Checkbox(label, pOriginalWidget->pData);
+    if (pUserInterface->mCompactLayout)
+    {
+        ImGui::Checkbox(label, pOriginalWidget->pData);
+        ImGui::SameLine();
+        ImGui::Text("%s", pWidget->mLabel);
+    }
+    else
+    {
+        ImGui::Text("%s", pWidget->mLabel);
+        ImGui::Checkbox(label, pOriginalWidget->pData);
+    }
     processWidgetCallbacks(pWidget);
 }
 
@@ -1607,40 +1720,46 @@ static void processDropdownWidget(UIWidget* pWidget)
     char label[MAX_LABEL_LENGTH];
     LABELID1(pOriginalWidget->pData, label);
 
-    uint32_t* pCurrent = pOriginalWidget->pData;
-    ImGui::Text("%s", pWidget->mLabel);
-    ASSERT(pOriginalWidget->pNames);
-
-    if (ImGui::BeginCombo(label, pOriginalWidget->pNames[*pCurrent]))
+    beginColumns(2);
     {
-        for (uint32_t i = 0; i < pOriginalWidget->mCount; ++i)
+        uint32_t* pCurrent = pOriginalWidget->pData;
+        ImGui::Text("%s", pWidget->mLabel);
+        ASSERT(pOriginalWidget->pNames);
+
+        nextColumn();
+
+        if (ImGui::BeginCombo(label, pOriginalWidget->pNames[*pCurrent]))
         {
-            bool isSelected = (*pCurrent == i);
-
-            if (ImGui::Selectable(pOriginalWidget->pNames[i], isSelected))
+            for (uint32_t i = 0; i < pOriginalWidget->mCount; ++i)
             {
-                uint32_t prevValue = *pCurrent;
-                *pCurrent = i;
+                bool isSelected = (*pCurrent == i);
 
-                // Note that callbacks are sketchy with BeginCombo/EndCombo, so we manually process them here
-                if (pWidget->pOnEdited)
-                    pWidget->pOnEdited(pWidget->pOnEditedUserData);
-
-                if (*pCurrent != prevValue)
+                if (ImGui::Selectable(pOriginalWidget->pNames[i], isSelected))
                 {
-                    if (pWidget->pOnDeactivatedAfterEdit)
-                        pWidget->pOnDeactivatedAfterEdit(pWidget->pOnDeactivatedAfterEditUserData);
+                    uint32_t prevValue = *pCurrent;
+                    *pCurrent = i;
+
+                    // Note that callbacks are sketchy with BeginCombo/EndCombo, so we manually process them here
+                    if (pWidget->pOnEdited)
+                        pWidget->pOnEdited(pWidget->pOnEditedUserData);
+
+                    if (*pCurrent != prevValue)
+                    {
+                        if (pWidget->pOnDeactivatedAfterEdit)
+                            pWidget->pOnDeactivatedAfterEdit(pWidget->pOnDeactivatedAfterEditUserData);
+                    }
+                }
+
+                // Set the default focus to the currently selected item
+                if (isSelected)
+                {
+                    ImGui::SetItemDefaultFocus();
                 }
             }
-
-            // Set the default focus to the currently selected item
-            if (isSelected)
-            {
-                ImGui::SetItemDefaultFocus();
-            }
+            ImGui::EndCombo();
         }
-        ImGui::EndCombo();
     }
+    endColumns();
 }
 
 // ColumnWidget private functions
@@ -1732,22 +1851,56 @@ void processPlotLinesWidget(UIWidget* pWidget)
 void processColorPickerWidget(UIWidget* pWidget)
 {
     ColorPickerWidget* pOriginalWidget = (ColorPickerWidget*)(pWidget->pWidget);
-
-    char label[MAX_LABEL_LENGTH];
+    char               label[MAX_LABEL_LENGTH];
+    char               popupLabel[MAX_LABEL_LENGTH + 4];
+    char               buttonLabel[MAX_LABEL_LENGTH + 4];
     LABELID1(pOriginalWidget->pData, label);
+    snprintf(popupLabel, MAX_LABEL_LENGTH + 4, "pick%s", label);
+    snprintf(buttonLabel, MAX_LABEL_LENGTH + 4, "btn%s", label);
 
     float4* combo_color = pOriginalWidget->pData;
 
     float col[4] = { combo_color->x, combo_color->y, combo_color->z, combo_color->w };
-    ImGui::Text("%s", pWidget->mLabel);
-    if (ImGui::ColorPicker4(label, col, ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_Float))
+
+    if (pUserInterface->mCompactLayout)
     {
-        if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z || col[3] != combo_color->w)
+        beginColumns(2);
         {
-            *combo_color = *(float4*)col;
+            ImGui::TextWrapped("%s", pWidget->mLabel);
+            nextColumn();
+
+            if (ImGui::ColorButton(buttonLabel, *(float4*)col, 0, float2(ImGui::GetContentRegionAvail().x, 0.0f)))
+            {
+                ImGui::OpenPopup(popupLabel);
+            }
+
+            if (ImGui::BeginPopup(popupLabel))
+            {
+                if (ImGui::ColorPicker4(label, col, ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_PickerHueBar))
+                {
+                    if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z || col[3] != combo_color->w)
+                    {
+                        *combo_color = *(float4*)col;
+                    }
+                }
+                processWidgetCallbacks(pWidget);
+
+                ImGui::EndPopup();
+            }
         }
+        endColumns();
     }
-    processWidgetCallbacks(pWidget);
+    else
+    {
+        if (ImGui::ColorPicker4(label, col, ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_PickerHueBar))
+        {
+            if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z || col[3] != combo_color->w)
+            {
+                *combo_color = *(float4*)col;
+            }
+        }
+        processWidgetCallbacks(pWidget);
+    }
 }
 
 void processColor3PickerWidget(UIWidget* pWidget)
@@ -1755,20 +1908,55 @@ void processColor3PickerWidget(UIWidget* pWidget)
     Color3PickerWidget* pOriginalWidget = (Color3PickerWidget*)(pWidget->pWidget);
 
     char label[MAX_LABEL_LENGTH];
+    char popupLabel[MAX_LABEL_LENGTH + 4];
+    char buttonLabel[MAX_LABEL_LENGTH + 4];
+
     LABELID1(pOriginalWidget->pData, label);
+    snprintf(popupLabel, MAX_LABEL_LENGTH + 4, "pick%s", label);
+    snprintf(buttonLabel, MAX_LABEL_LENGTH + 4, "btn%s", label);
 
     float3* combo_color = pOriginalWidget->pData;
+    float   col[3] = { combo_color->x, combo_color->y, combo_color->z };
 
-    float col[3] = { combo_color->x, combo_color->y, combo_color->z };
-    ImGui::Text("%s", pWidget->mLabel);
-    if (ImGui::ColorPicker3(label, col, ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_Float))
+    if (pUserInterface->mCompactLayout)
     {
-        if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z)
+        beginColumns(2);
         {
-            *combo_color = *(float3*)col;
+            ImGui::TextWrapped("%s", pWidget->mLabel);
+            nextColumn();
+
+            if (ImGui::ColorButton(buttonLabel, float4(*(float3*)col, 1.0), 0, float2(ImGui::GetContentRegionAvail().x, 0.0f)))
+            {
+                ImGui::OpenPopup(popupLabel);
+            }
+
+            if (ImGui::BeginPopup(popupLabel))
+            {
+                if (ImGui::ColorPicker3(label, col, ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_PickerHueBar))
+                {
+                    if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z)
+                    {
+                        *combo_color = *(float3*)col;
+                    }
+                }
+                processWidgetCallbacks(pWidget);
+
+                ImGui::EndPopup();
+            }
         }
+        endColumns();
     }
-    processWidgetCallbacks(pWidget);
+    else
+    {
+        if (ImGui::ColorPicker3(label, col, ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_PickerHueBar))
+        {
+            if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z)
+            {
+                *combo_color = *(float3*)col;
+            }
+        }
+        processWidgetCallbacks(pWidget);
+    }
 }
 
 static int TextboxCallbackFunc(ImGuiInputTextCallbackData* data)
@@ -3084,6 +3272,7 @@ void initUserInterface(UserInterfaceDesc* pDesc)
     pUserInterface->mMaxDynamicUIUpdatesPerBatch = pDesc->mMaxDynamicUIUpdatesPerBatch;
     pUserInterface->mMaxUIFonts = pDesc->mMaxUIFonts + 1; // +1 to account for a default fallback font
     pUserInterface->mFrameCount = pDesc->mFrameCount;
+    pUserInterface->mCompactLayout = pDesc->mCompactLayout;
     ASSERT(pUserInterface->mFrameCount <= MAX_FRAMES);
     /************************************************************************/
     // Rendering resources

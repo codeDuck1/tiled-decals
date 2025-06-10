@@ -40,5 +40,5 @@ float4 PS_MAIN( PsIn In )
 	INIT_MAIN;
 
 	float2 uv = float2(In.position.xy) / float2(gPerFrameConstants.finalPresentSize.x, gPerFrameConstants.finalPresentSize.y);
-    RETURN(SampleTex2D(gInputTexture, gSamplerBilinearClamp, uv));
+    RETURN(SampleTex2D(gBlitInput, gSamplerBilinearClamp, uv));
 }

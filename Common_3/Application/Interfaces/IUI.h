@@ -47,10 +47,11 @@ typedef struct RenderTarget  RenderTarget;
 typedef struct SwapChain     SwapChain;
 typedef struct PipelineCache PipelineCache;
 
-#define MAX_LABEL_STR_LENGTH  128
-#define MAX_FORMAT_STR_LENGTH 30
-#define MAX_TITLE_STR_LENGTH  128
-
+#define MAX_LABEL_STR_LENGTH              128
+#define MAX_FORMAT_STR_LENGTH             30
+#define MAX_TITLE_STR_LENGTH              128
+#define COMPACT_UI_LABEL_WIDTH_PERCENTAGE 40
+#define COMPACT_UI_SLIDER_CURSOR_SIZE     5.0f
 /****************************************************************************/
 // MARK: - UI Widget Data Structures
 /****************************************************************************/
@@ -193,33 +194,37 @@ typedef struct SliderFloatWidget
     float  mMin = 0.f;
     float  mMax = 0.f;
     float  mStep = 0.01f;
+    bool   mUseCursor = true;
 } SliderFloatWidget;
 
 typedef struct SliderFloat2Widget
 {
-    char    mFormat[MAX_FORMAT_STR_LENGTH] = { "%.3f" };
     float2* pData = NULL;
     float2  mMin = float2(0.f, 0.f);
     float2  mMax = float2(0.f, 0.f);
     float2  mStep = float2(0.01f, 0.01f);
+    char    mFormat[MAX_FORMAT_STR_LENGTH] = { "%.3f" };
+    bool    mUseCursor = true;
 } SliderFloat2Widget;
 
 typedef struct SliderFloat3Widget
 {
-    char    mFormat[MAX_FORMAT_STR_LENGTH] = { "%.3f" };
     float3* pData = NULL;
     float3  mMin = float3(0.f, 0.f, 0.f);
     float3  mMax = float3(0.f, 0.f, 0.f);
     float3  mStep = float3(0.01f, 0.01f, 0.01f);
+    char    mFormat[MAX_FORMAT_STR_LENGTH] = { "%.3f" };
+    bool    mUseCursor = true;
 } SliderFloat3Widget;
 
 typedef struct SliderFloat4Widget
 {
-    char    mFormat[MAX_FORMAT_STR_LENGTH] = { "%.3f" };
     float4* pData = NULL;
     float4  mMin = float4(0.f, 0.f, 0.f, 0.f);
     float4  mMax = float4(0.f, 0.f, 0.f, 0.f);
     float4  mStep = float4(0.01f, 0.01f, 0.01f, 0.01f);
+    char    mFormat[MAX_FORMAT_STR_LENGTH] = { "%.3f" };
+    bool    mUseCursor = true;
 } SliderFloat4Widget;
 
 typedef struct SliderIntWidget
@@ -472,7 +477,7 @@ typedef struct UserInterfaceDesc
 
     uint32_t mFrameCount = 2u;
     bool     mEnableDocking = false;
-    bool     mEnableRemoteUI = true;
+    bool     mCompactLayout = false;
 } UserInterfaceDesc;
 
 typedef struct UserInterfaceLoadDesc

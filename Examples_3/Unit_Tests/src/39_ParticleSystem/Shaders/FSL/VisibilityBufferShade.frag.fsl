@@ -27,6 +27,7 @@
 // Uncomment this definition to use ray differentials method for calculating
 // gradients instead of screen-space projected triangles method.
 // #define USE_RAY_DIFFERENTIALS
+#define USE_POINT_LIGHT_RECIPROCAL_ATTENUATION
 
 #include "ShaderDefs.h.fsl"
 #include "VisibilityBufferResources.h.fsl"
@@ -240,12 +241,10 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 								gPerFrameConstants.ambientColors[nextTimeOfTheDay].xyz,
 								timeOfDayT) * ambientIntensity;
 		// Lightning strikes
-		if((timeOfDayT >= 0.3f && timeOfDayT <= 0.32f || timeOfDayT >= 0.8f && timeOfDayT <= 0.82f) && currentTimeOfTheDay == 4){
+		if((timeOfDayT >= 0.3f && timeOfDayT <= 0.32f || timeOfDayT >= 0.7f && timeOfDayT <= 0.72f) && currentTimeOfTheDay == 4){
 			ambientDiffuse = float3(0.85f, 0.6f, 1.0f) * (0.05f + pow(-NoL, 2.0));
 		}
 	}
-	
-	float3 ambientSpecular = ambientDiffuse;
 
 	float3 F0 = f3(0.08); // 0.08 is the index of refraction
 	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
@@ -320,7 +319,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float3 kS = F;
 	float3 kD = f3(1.0f) - kS;
 	kD *= 1.0f - Metallic;
-	shadedColor += (diffuseColor.xyz * ambientDiffuse * kD + ambientSpecular * kS);
+	shadedColor += (diffuseColor.xyz * ambientDiffuse * kD);
 
 	// Save shadow data
 	if (currShadow < 1.0)

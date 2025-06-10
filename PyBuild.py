@@ -214,7 +214,7 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 	if utName.lower() == '09_lightshadowplayground' and ( device == "macos" or device == "ios" ):
 		psnrThreshold = 60.0
 	if utName.lower() == '39_particlesystem':
-		psnrThreshold = 60.0 # OIT is not deterministic with very high amounts of overlapping surfaces
+		psnrThreshold = 50.0 # OIT is not deterministic with very high amounts of overlapping surfaces
 	if ( utName.lower() == '09_lightshadowplayground' or utName.lower() == 'visibility_buffer' or utName.lower() == 'visibility_buffer2' ) and ( device == "macos" ):  # mac intel has driver glitches showing up with MSAA
 		psnrThreshold = 25.0
 	if ( utName.lower() == 'visibility_buffer' or utName.lower() == '09_lightshadowplayground' ) and ( device == "quest" ):

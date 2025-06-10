@@ -68,7 +68,6 @@
 #define SPLASHES_AMBIENT_LIGHT_INTENSITY	0.6
 #define REFRACTIONS_BACKGROUND_SCALE		0.01
 #define	REFRACTIONS_FRESNEL_INTENSITY		0.9
-#define	REFLECTIONS_FRESNEL_INTENSITY		0.0
 #define QUAD_VERTEX_COUNT					4
 
 // Used to access previous/current values
@@ -209,6 +208,8 @@ STRUCT(ParticleConstantBufferData)
 	DATA(float4x4, ViewTransform, None);
 	DATA(float4x4, ProjTransform, None);
 	DATA(float4x4, ViewProjTransform, None);
+	DATA(float4x4, InvViewProjTransform, None);
+	DATA(float4x4, PrevViewProjTransform, None);
 	DATA(float4, CameraPosition, None);
 
 	// Points to follow when flocking

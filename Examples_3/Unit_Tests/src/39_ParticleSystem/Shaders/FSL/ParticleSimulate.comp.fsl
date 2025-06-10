@@ -263,6 +263,12 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		RETURN();
 	}
 
+	if (!TimeOfDayInParticleAlivePeriod(gParticleConstantBuffer.TimeOfDay, alivePeriod) && (Bitfield & PARTICLE_BITFIELD_REQUIRES_INIT) == 0 && Age > 2.0)
+	{
+		SaveParticle(particleSet, particleIdx, Bitfield, Position, 2.0, velocityAge.xyz, 0);
+		RETURN();
+	}
+
 	// Simulate particle
 	// Add noise
 	float2 LightRadiusNoiseIntensity = unpack2Floats(particleSet.LightRadiusAndVelocityNoise);
@@ -294,7 +300,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 				| PARTICLE_BITFIELD_BILLBOARD_MODE_BITS_MASK
 			) | PARTICLE_BITFIELD_HAS_COLLIDED);
 
-			Position -= deltaTime * velocityAge.xyz * 3.f;
+			Position -= deltaTime * velocityAge.xyz * 1.5f;
 			velocityAge.xyz = float3(0,0,0);
 		}
 	}
@@ -582,7 +588,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		
 		texColor.xyz = (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0 ? lerp(texColor.xyz, GetAmbientLight(float3(0, 1, 0), 0.0f), SPLASHES_AMBIENT_LIGHT_INTENSITY) : texColor.xyz;
 		texColor.w *= 0.2f * UnpackAlpha(particleSet, particleIdx);
-		texColor = (Bitfield & PARTICLE_BITFIELD_TYPE_RAIN) > 0 ? RefractLight(texColor, uv, float2((minMaxU.x + minMaxU.y) / 2.f, (minMaxV.x + minMaxV.y) / 2.f)) : texColor;
+		texColor = (Bitfield & PARTICLE_BITFIELD_TYPE_RAIN) > 0 ? RefractLight(texColor, float2(0.5, 0.5), float2((minMaxU.x + minMaxU.y) / 2.f, (minMaxV.x + minMaxV.y) / 2.f), vertexPos.z) : texColor;
 
 		SaveTransparencyEntry(gParticleConstantBuffer.ScreenSize, uint2(minMaxX.y, minMaxY.y), texColor, vertexPos.z);
 
@@ -632,7 +638,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 			texColor.xyz = (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0 ? lerp(texColor.xyz, GetAmbientLight(float3(0, 1, 0), 0.0f), SPLASHES_AMBIENT_LIGHT_INTENSITY) : texColor.xyz;
             texColor.w *= UnpackAlpha(particleSet, particleIdx);
 
-			texColor = (Bitfield & PARTICLE_BITFIELD_TYPE_RAIN) > 0 && (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) == 0 ? RefractLight(texColor, uv, float2((minMaxU.x + minMaxU.y) / 2, (minMaxV.x + minMaxV.y) / 2)) : texColor;
+			texColor = (Bitfield & PARTICLE_BITFIELD_TYPE_RAIN) > 0 && (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) == 0 ? RefractLight(texColor, uv, float2((minMaxU.x + minMaxU.y) / 2, (minMaxV.x + minMaxV.y) / 2), vertexPos.z) : texColor;
 			if (texColor.w <= 0.0)
 				continue;
 
