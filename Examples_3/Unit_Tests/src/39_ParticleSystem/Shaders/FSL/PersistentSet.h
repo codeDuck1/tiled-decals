@@ -49,6 +49,7 @@
         DECL_TEXTURE(Persistent, Tex2D(float2), gDownsampledDepthBuffer)
         DECL_TEXTURE(Persistent, Tex2D(float), gShadowMap)
         DECL_TEXTURE(Persistent, Tex2D(float4), gInputTexture)
+        DECL_TEXTURE(Persistent, Tex2D(float4), gBlitInput)
         DECL_TEXTURE(Persistent, Tex2D(float), gShadowCollector)
         /*
             The following 2 resources are needed in the OIT resolve compute path when running the UT as a Remote Server.

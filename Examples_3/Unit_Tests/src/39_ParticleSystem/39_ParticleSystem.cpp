@@ -79,7 +79,7 @@
 
 #define CUBE_FACE_SIZE              6
 
-#define DEFAULT_PARTICLE_SETS_COUNT 6
+#define DEFAULT_PARTICLE_SETS_COUNT 19
 #define PARTICLE_TEXTURES_COUNT     8
 #define STATS_COLLECTION_FREQUENCY  30
 
@@ -324,18 +324,20 @@ Pipeline* pParticleSimulatePipeline = NULL;
 // Present pipeline
 /************************************************************************/
 Shader*   pShaderPresent = NULL;
-Shader*   pShaderOITCompose = NULL;
-Pipeline* pPipelinePresent = NULL;
-Pipeline* pPipelineOITCompose = NULL;
+Shader*   pShaderBlit = NULL;
+Pipeline* pPipelineResolveOIT = NULL;
+Pipeline* pPipelineBlit = NULL;
 
 /************************************************************************/
 // Render targets
 /************************************************************************/
-RenderTarget*    pDepthBuffer = NULL;
-RenderTarget*    pRenderTargetVBPass = NULL;
-RenderTarget*    pRenderTargetShadow = NULL;
-//  Finally, render the screen target to the swapchain target using the FSQ pipeline
-RenderTarget*    pScreenRenderTarget = NULL;
+RenderTarget* pDepthBuffer = NULL;
+RenderTarget* pRenderTargetVBPass = NULL;
+RenderTarget* pRenderTargetShadow = NULL;
+RenderTarget* pScreenRenderTarget = NULL;
+#if defined(REMOTE_SERVER)
+RenderTarget* pResolvedOITTarget = NULL;
+#endif
 /************************************************************************/
 // Samplers
 /************************************************************************/
@@ -698,11 +700,11 @@ public:
         /************************************************************************/
         // Particle textures
         const char* particleTextureNames[] = { "Particles/FireflyParticle.tex", "Particles/WaterSplash.tex", "Particles/SwarmParticle.tex",
-                                               "Particles/RainParticle.tex" };
+                                               "Particles/RainParticle.tex", "Particles/TestWater.tex" };
         TextureLoadDesc particleTexLoad = {};
         particleTexLoad.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
 
-        for (uint32_t i = 0; i < 4; i++)
+        for (uint32_t i = 0; i < 5; i++)
         {
             particleTexLoad.pFileName = particleTextureNames[i];
             particleTexLoad.ppTexture = &ppParticleTextures[gParticleTextureCount++];
@@ -760,17 +762,23 @@ public:
         const uint32_t maxEdgeRainParticles = 200000;
         const uint32_t maxShadowParticles = 8;
         const uint32_t maxLightParticles = 30000;
+        const uint32_t maxFakeLightParticles = 50;
+        const uint32_t maxLampParticles = 5;
+        const uint32_t maxFlyParticlesPerLight = 200;
+        const uint32_t maxFountainParticles = 60000;
+        const uint32_t maxFountainLowerCupParticles = 100000;
+        const uint32_t maxFountainBottomCupRainParticles = 25000;
 
         const float gSteeringStrength = 2.02f;
 
         ParticleSet lightSet = {};
         lightSet.AllocatedAndAttractorIndex = 1 << 16;
         lightSet.ParticleSetBitfield = PARTICLE_BITFIELD_LIGHTING_MODE_LIGHT | PARTICLE_BITFIELD_MODULATION_TYPE_LIFETIME;
-        lightSet.StartColor = packUnorm4x8(float4(0.63f, 1.0f, 0.13f, 0.1f));
-        lightSet.EndColor = packUnorm4x8(float4(0.44f, 1.0f, 0.1f, 0.9f));
+        lightSet.StartColor = packUnorm4x8(float4(0.43f, 1.0f, 0.13f, 0.1f));
+        lightSet.EndColor = packUnorm4x8(float4(0.6f, 1.0f, 0.1f, 0.9f));
         lightSet.SteeringStrengthMinSpeed = pack2Floats(gSteeringStrength, 0.05f);
         lightSet.LightRadiusAndVelocityNoise = pack2Floats(0.5f, 0.05f);
-        lightSet.LightPulseSpeedAndOffset = pack2Floats(1.0f, -0.2f);
+        lightSet.LightPulseSpeedAndOffset = pack2Floats(1.5f, 0.0f);
         lightSet.SpawnVolume = uint2(pack2Floats(10, 6), pack2Floats(8.0f, 0.01f));
         lightSet.VisibilityVolume = lightSet.SpawnVolume;
         lightSet.PositionAndInitialAge = float4(2.0f, 8.0f, 5.0f, 6.5f);
@@ -778,7 +786,7 @@ public:
         lightSet.ParticlesPerSecond = maxLightParticles / lightSet.PositionAndInitialAge.w;
         lightSet.StartSizeAndTime = pack2Floats(0.0f, 0.3f);
         lightSet.EndSizeAndTime = pack2Floats(0.0f, 0.9f);
-        lightSet.TextureIndices = 0;
+        lightSet.TextureIndices = 3 << 16;
         lightSet.MinAndMaxAlpha = pack2Floats(1.0f, 1.0f);
         lightSet.StartVelocity = uint2(pack2Floats(0.0f, 3.0f), pack2Floats(0.0f, 1.0f));
         lightSet.BoidsCohesionAlignmentStrength = pack2Floats(0.45f, 0.65f);
@@ -806,8 +814,68 @@ public:
         // Fireflies
         pParticleSets[particleSetIdx] = lightSet;
         pParticleSets[particleSetIdx].VelocityStretch = 0.0f;
-        pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.65f, 0.25f);
+        pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.7f, 0.25f);
         pParticleSets[particleSetIdx++].StartIdx = MAX_SHADOW_COUNT;
+
+        // Fireflies Light
+        pParticleSets[particleSetIdx] = lightSet;
+        pParticleSets[particleSetIdx].VelocityStretch = 0.0f;
+        pParticleSets[particleSetIdx].PositionAndInitialAge = float4(2.0f, 3.f, 5.0f, 8.5f);
+        pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(10.f, 3.0f), pack2Floats(8.0f, 0.01f));
+        pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.65f, 0.15f);
+        pParticleSets[particleSetIdx].ParticlesPerSecond = maxFakeLightParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
+        pParticleSets[particleSetIdx].MaxSizeAndSpeed = pack2Floats(0.0f, 0.15f);
+        pParticleSets[particleSetIdx].LightPulseSpeedAndOffset = pack2Floats(0.0f, 1.0f);
+        pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.43f, 0.5f, 0.13f, 0.25f));
+        pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.24f, 0.5f, 0.1f, 0.5f));
+        pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxLightParticles;
+        pParticleSets[particleSetIdx++].LightRadiusAndVelocityNoise = pack2Floats(4.0f, 0.05f);
+
+        const float3 lampPositions[] = { float3(8.09f, 5.52f, -1.53f), float3(4.60f, 5.52f, -1.53f), float3(-2.81f, 5.52f, -1.53f),
+                                         float3(-2.09f, 11.74f, -1.53f), float3(4.22f, 11.74f, -1.53f) };
+        for (uint32_t i = 0; i < maxLampParticles; i++)
+        {
+            pParticleSets[particleSetIdx] = lightSet;
+            pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(0.0f, 0.0f), pack2Floats(0.0f, 0.0f));
+            pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.45f, 0.25f);
+            pParticleSets[particleSetIdx].MaxSizeAndSpeed = pack2Floats(0.01f, 0.0f);
+            pParticleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(0.0f, 0.0f);
+            pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.0f, 0.95f, 0.6f, 0.05f));
+            pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(1.0f, 0.95f, 0.6f, 0.95f));
+            pParticleSets[particleSetIdx].PositionAndInitialAge = float4(lampPositions[i], 40.0f);
+            pParticleSets[particleSetIdx].ParticlesPerSecond = 0.025f;
+            pParticleSets[particleSetIdx].LightPulseSpeedAndOffset = pack2Floats(0.0f, 1.0f);
+            if (i == 0)
+                pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxFakeLightParticles;
+            else
+                pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + 1;
+            pParticleSets[particleSetIdx++].LightRadiusAndVelocityNoise = pack2Floats(7.0f, 0.0);
+        }
+        for (uint32_t i = 0; i < maxLampParticles; i++)
+        {
+            pParticleSets[particleSetIdx] = {};
+            pParticleSets[particleSetIdx].AllocatedAndAttractorIndex = 1 << 16;
+            pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.f, 1.f, 1.f, 0.3f));
+            pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(1.f, 1.f, 1.f, 0.9f));
+            pParticleSets[particleSetIdx].PositionAndInitialAge = float4(lampPositions[i], 0.96f);
+            pParticleSets[particleSetIdx].ParticlesPerSecond =
+                maxFlyParticlesPerLight / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
+            pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(0.36f, 0.32f), pack2Floats(0.39f, 0.001f));
+            pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(2.f, 2.f), pack2Floats(2.f, 0.001f));
+            pParticleSets[particleSetIdx].StartSizeAndTime = pack2Floats(0.0f, 0.0f);
+            pParticleSets[particleSetIdx].EndSizeAndTime = pack2Floats(0.0f, 1.0f);
+            pParticleSets[particleSetIdx].MaxSizeAndSpeed = pack2Floats(0.007f, 1.0f);
+            pParticleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(0.0f, 0.01f);
+            pParticleSets[particleSetIdx].MinAndMaxAlpha = pack2Floats(0.7f, 1.0f);
+            pParticleSets[particleSetIdx].VelocityStretch = 0.f;
+            pParticleSets[particleSetIdx].LightRadiusAndVelocityNoise = pack2Floats(0.0f, 1.0f);
+            pParticleSets[particleSetIdx].TextureIndices = (0 << 16);
+            if (i == 0)
+                pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + 1;
+            else
+                pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxFlyParticlesPerLight;
+            pParticleSets[particleSetIdx++].AlivePeriod = pack2Floats(0.45f, 0.25f);
+        }
 
         // Light Rain
         pParticleSets[particleSetIdx] = {};
@@ -828,7 +896,7 @@ public:
         pParticleSets[particleSetIdx].LightRadiusAndVelocityNoise = pack2Floats(0.0f, 0.1f);
         pParticleSets[particleSetIdx].TextureIndices = (3 << 16) | 1;
         pParticleSets[particleSetIdx].AnimationTiling = (8 << 16) | 4;
-        pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxLightParticles;
+        pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxFlyParticlesPerLight;
         pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.0f, 0.4f);
         pParticleSets[particleSetIdx].StartVelocity = uint2(pack2Floats(0.0f, -2.0f), pack2Floats(0.0f, 0.0f));
         pParticleSets[particleSetIdx++].Acceleration = uint2(pack2Floats(0.0f, -9.8f), pack2Floats(0.0f, 5.0f));
@@ -853,7 +921,7 @@ public:
         pParticleSets[particleSetIdx].TextureIndices = (3 << 16) | 1;
         pParticleSets[particleSetIdx].AnimationTiling = (8 << 16) | 4;
         pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxLightRainParticles;
-        pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.35f, 0.6f);
+        pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.35f, 0.7f);
         pParticleSets[particleSetIdx].StartVelocity = uint2(pack2Floats(0.0f, -2.0f), pack2Floats(0.0f, 0.0f));
         pParticleSets[particleSetIdx++].Acceleration = uint2(pack2Floats(0.0f, -9.8f), pack2Floats(0.0f, 5.0f));
 
@@ -881,6 +949,81 @@ public:
         pParticleSets[particleSetIdx].StartVelocity = uint2(pack2Floats(0.0f, -2.0f), pack2Floats(0.0f, 0.0f));
         pParticleSets[particleSetIdx++].Acceleration = uint2(pack2Floats(0.0f, -9.8f), pack2Floats(0.0f, 5.0f));
 
+        // Fountain
+        pParticleSets[particleSetIdx] = {};
+        pParticleSets[particleSetIdx].AllocatedAndAttractorIndex = 1 << 16;
+        pParticleSets[particleSetIdx].ParticleSetBitfield = PARTICLE_BITFIELD_TYPE_RAIN;
+        pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.815f, 0.815f, 1.0f, 0.0f));
+        pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.918f, 0.918f, 1.0f, 0.95f));
+        pParticleSets[particleSetIdx].PositionAndInitialAge = float4(1.48821437f, 4.09926796f, 3.91087198f, 1.29f);
+        pParticleSets[particleSetIdx].ParticlesPerSecond = maxFountainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
+        pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(0.025f, 0.025f), pack2Floats(0.025f, 0.0f));
+        pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(2.0f, 2.0f), pack2Floats(2.0f, 0.004f));
+        pParticleSets[particleSetIdx].StartSizeAndTime = pack2Floats(0.0f, 0.0f);
+        pParticleSets[particleSetIdx].EndSizeAndTime = pack2Floats(0.0f, 0.0f);
+        pParticleSets[particleSetIdx].MaxSizeAndSpeed = pack2Floats(0.008f, 2.84f);
+        pParticleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(0.64f, 2.0f);
+        pParticleSets[particleSetIdx].MinAndMaxAlpha = pack2Floats(0.76f, 0.95f);
+        pParticleSets[particleSetIdx].VelocityStretch = 1.0f;
+        pParticleSets[particleSetIdx].LightRadiusAndVelocityNoise = pack2Floats(0.0f, 0.2f);
+        pParticleSets[particleSetIdx].TextureIndices = 4 << 16;
+        pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxEdgeRainParticles;
+        pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.0f, 0.5f);
+        pParticleSets[particleSetIdx].StartVelocity = uint2(pack2Floats(0.0f, 3.5f), pack2Floats(0.0f, 0.92f));
+        pParticleSets[particleSetIdx].BoidsCohesionAlignmentStrength = pack2Floats(0.5f, 0.3f);
+        pParticleSets[particleSetIdx].BoidsSeparationSeekStrength = pack2Floats(0.0f, 0.5f);
+        pParticleSets[particleSetIdx++].Acceleration = uint2(pack2Floats(0.0f, -9.8f), pack2Floats(0.0f, 0.0f));
+
+        // Fountain Lower Cup
+        pParticleSets[particleSetIdx] = {};
+        pParticleSets[particleSetIdx].AllocatedAndAttractorIndex = 1 << 16;
+        pParticleSets[particleSetIdx].ParticleSetBitfield = PARTICLE_BITFIELD_TYPE_RAIN;
+        pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.815f, 0.815f, 1.0f, 0.0f));
+        pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.918f, 0.918f, 1.0f, 0.95f));
+        pParticleSets[particleSetIdx].PositionAndInitialAge = float4(1.48821437f, 3.3f, 3.90999f, 1.5f);
+        pParticleSets[particleSetIdx].ParticlesPerSecond =
+            maxFountainLowerCupParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
+        pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(0.54f, 0.015f), pack2Floats(0.54f, 0.0f));
+        pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(2.0f, 2.0f), pack2Floats(2.0f, 0.006f));
+        pParticleSets[particleSetIdx].StartSizeAndTime = pack2Floats(0.0f, 0.0f);
+        pParticleSets[particleSetIdx].EndSizeAndTime = pack2Floats(0.0f, 0.0f);
+        pParticleSets[particleSetIdx].MaxSizeAndSpeed = pack2Floats(0.008f, 2.5f);
+        pParticleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(0.77f, 2.0f);
+        pParticleSets[particleSetIdx].MinAndMaxAlpha = pack2Floats(0.76f, 0.95f);
+        pParticleSets[particleSetIdx].VelocityStretch = 3.5f;
+        pParticleSets[particleSetIdx].LightRadiusAndVelocityNoise = pack2Floats(0.0f, 0.2f);
+        pParticleSets[particleSetIdx].TextureIndices = 4 << 16;
+        pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxFountainParticles;
+        pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.013f, 0.51f);
+        pParticleSets[particleSetIdx].StartVelocity = uint2(pack2Floats(0.0f, 2.25f), pack2Floats(0.0f, 0.75f));
+        pParticleSets[particleSetIdx++].Acceleration = uint2(pack2Floats(0.0f, -9.8f), pack2Floats(0.0f, 0.0f));
+
+        // Fountain Bottom Cup
+        pParticleSets[particleSetIdx] = {};
+        pParticleSets[particleSetIdx].AllocatedAndAttractorIndex = 1 << 16;
+        pParticleSets[particleSetIdx].ParticleSetBitfield = PARTICLE_BITFIELD_TYPE_RAIN;
+        pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.4f, 0.4f, 0.5f, 0.0f));
+        pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.2f, 0.2f, 0.5f, 0.95f));
+        pParticleSets[particleSetIdx].PositionAndInitialAge = float4(1.48821437f, 2.58f, 3.90999f, 2.5f);
+        pParticleSets[particleSetIdx].ParticlesPerSecond =
+            maxFountainBottomCupRainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
+        pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(1.0f, 0.1f), pack2Floats(1.0f, 0.0f));
+        pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(2.0f, 2.71f), pack2Floats(2.0f, 0.013f));
+        pParticleSets[particleSetIdx].StartSizeAndTime = pack2Floats(0.0f, 0.0f);
+        pParticleSets[particleSetIdx].EndSizeAndTime = pack2Floats(0.0f, 0.0f);
+        pParticleSets[particleSetIdx].MaxSizeAndSpeed = pack2Floats(0.044f, 0.0f);
+        pParticleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(0.9f, 0.0f);
+        pParticleSets[particleSetIdx].MinAndMaxAlpha = pack2Floats(0.69f, 0.77f);
+        pParticleSets[particleSetIdx].VelocityStretch = 0.5f;
+        pParticleSets[particleSetIdx].LightRadiusAndVelocityNoise = pack2Floats(0.0f, 1.0f);
+        pParticleSets[particleSetIdx].TextureIndices = 3 << 16;
+        pParticleSets[particleSetIdx].StartIdx = pParticleSets[particleSetIdx - 1].StartIdx + maxFountainLowerCupParticles;
+        pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.03f, 0.5f);
+        pParticleSets[particleSetIdx].StartVelocity = uint2(pack2Floats(0.0f, 2.5f), pack2Floats(0.0f, 1.0f));
+        pParticleSets[particleSetIdx].BoidsCohesionAlignmentStrength = pack2Floats(0.5f, 0.3f);
+        pParticleSets[particleSetIdx].BoidsSeparationSeekStrength = pack2Floats(0.0f, 0.5f);
+        pParticleSets[particleSetIdx++].Acceleration = uint2(pack2Floats(0.0f, 0.0f), pack2Floats(0.0f, 0.0f));
+
         memset((void*)pBitfields, 0, sizeof(uint32_t) * gMaxParticlesCount);
 
         for (uint32_t i = 0; i < DEFAULT_PARTICLE_SETS_COUNT; i++)
@@ -902,6 +1045,7 @@ public:
         }
     }
 #endif
+
     Scene* LoadGeometry()
     {
         HiresTimer sceneLoadTimer;
@@ -1247,7 +1391,7 @@ public:
         // Init Stream Server
 #ifdef REMOTE_SERVER
         StreamServerLoadDesc serverLoadDesc = {};
-        serverLoadDesc.pRenderTarget = pScreenRenderTarget;
+        serverLoadDesc.pRenderTarget = pResolvedOITTarget;
         serverLoadDesc.pRenderer = pRenderer;
         serverLoadDesc.pGraphicsQueue = pGraphicsQueue;
         serverLoadDesc.mPort = REMOTE_CONNECTION_PORT;
@@ -1336,7 +1480,7 @@ public:
         }
         if (gCurrTime >= 21.0f)
         {
-            gSunControl.x = 1.0f;
+            gSunControl.x = 2.0f;
         }
         if (gCurrTime >= 30.0f)
         {
@@ -1579,13 +1723,9 @@ public:
                 triangleFilteringPass(graphicsCmd, frameIdx, gGraphicsProfileToken);
             }
 
-#if !defined(REMOTE_SERVER)
-            uint32_t numTexBarriers = 1;
-            TextureBarrier shadowCollectorBarrier[] = { { pShadowCollector, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS } };
-#else
-            uint32_t        numTexBarriers = 0;
-            TextureBarrier* shadowCollectorBarrier = NULL;
-#endif
+            uint32_t       numTexBarriers = 1;
+            TextureBarrier shadowCollectorBarrier[] = { { pShadowCollector, RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+                                                          RESOURCE_STATE_UNORDERED_ACCESS } };
 
             BufferBarrier bufBarriers[] = {
                 { pTransparencyListBuffer, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
@@ -1648,24 +1788,20 @@ public:
                     rtBarriers[3] = { pDepthCube, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
                     rtBarriers[4] = { pScreenRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_SHADER_RESOURCE };
 
-                    BufferBarrier bBarriers[3] = {
+                    BufferBarrier bBarriers[5] = {
                         { pLightClustersCount, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
                         { pLightClusters, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-                        { pDepthBoundsBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS }
+                        { pDepthBoundsBuffer, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS },
+                        { pParticleBitfields, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
+                        { pParticlesBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS }
                     };
-                    cmdResourceBarrier(graphicsCmd, 3, bBarriers, 0, NULL, 5, rtBarriers);
+                    cmdResourceBarrier(graphicsCmd, 5, bBarriers, 0, NULL, 5, rtBarriers);
                 }
                 cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
                 /***********************************/
                 // Particle system simulation
                 /***********************************/
-                BufferBarrier particlesBarriers[] = {
-                    { pParticleBitfields, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS },
-                    { pParticlesBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS }
-                };
-                cmdResourceBarrier(graphicsCmd, 2, particlesBarriers, 0, NULL, 0, NULL);
-
                 cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "ParticleSystemSimulate");
                 {
                     cmdParticleSystemSimulate(graphicsCmd, frameIdx);
@@ -1815,45 +1951,57 @@ public:
                 // Resolve transparency
                 /***********************************/
                 acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &presentIndex);
-                RenderTarget*  finalTarget = pSwapChain->ppRenderTargets[presentIndex];
                 uint32_t       rtBarrierIdx = 0;
                 uint32_t       texBarrierIdx = 0;
                 TextureBarrier texBarriers[1];
-                rtBarriers[rtBarrierIdx++] = { finalTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
-#if defined(REMOTE_SERVER)
-                rtBarriers[rtBarrierIdx++] = { pScreenRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_UNORDERED_ACCESS };
-#else
                 rtBarriers[rtBarrierIdx++] = { pScreenRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+#if defined(REMOTE_SERVER)
+                RenderTarget* finalTarget = pResolvedOITTarget;
+                rtBarriers[rtBarrierIdx++] = { pResolvedOITTarget, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+#else
+                RenderTarget* finalTarget = pSwapChain->ppRenderTargets[presentIndex];
+                rtBarriers[rtBarrierIdx++] = { finalTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
+
+#endif
                 texBarriers[0] = { pShadowCollector, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
                 texBarrierIdx++;
-#endif
                 rtBarriers[rtBarrierIdx++] = { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_READ };
 
                 cmdResourceBarrier(graphicsCmd, 0, NULL, texBarrierIdx, texBarriers, rtBarrierIdx, rtBarriers);
                 cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "OIT Compose");
                 {
-#if defined(REMOTE_SERVER)
-                    cmdBindPipeline(graphicsCmd, pPipelineOITCompose);
-                    cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPersistent);
-                    cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
-                    cmdDispatch(graphicsCmd, (uint32_t)ceil((float)mSettings.mWidth / 8), (uint32_t)ceil((float)mSettings.mHeight / 8), 1);
-
-                    rtBarriers[0] = { pScreenRenderTarget, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
-                    cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 1, rtBarriers);
-#endif
                     BindRenderTargetsDesc bindDesc = {};
 
                     bindDesc.mRenderTargetCount = 1;
                     bindDesc.mRenderTargets[0].pRenderTarget = finalTarget;
                     bindDesc.mRenderTargets[0].mClearValue = finalTarget->mClearValue;
-                    bindDesc.mRenderTargets[0].mLoadAction = LOAD_ACTION_CLEAR;
+                    bindDesc.mRenderTargets[0].mLoadAction = LOAD_ACTION_DONTCARE;
 
                     cmdBindRenderTargets(graphicsCmd, &bindDesc);
                     cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)finalTarget->mWidth, (float)finalTarget->mHeight, 0.0f, 1.0f);
                     cmdSetScissor(graphicsCmd, 0, 0, finalTarget->mWidth, finalTarget->mHeight);
-                    cmdBindPipeline(graphicsCmd, pPipelinePresent);
+                    cmdBindPipeline(graphicsCmd, pPipelineResolveOIT);
                     cmdDraw(graphicsCmd, 3, 0);
                     cmdBindRenderTargets(graphicsCmd, NULL);
+
+                    bindDesc = {};
+#if defined(REMOTE_SERVER)
+                    finalTarget = pSwapChain->ppRenderTargets[presentIndex];
+                    rtBarriers[0] = { finalTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
+                    rtBarriers[1] = { pResolvedOITTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+                    cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 2, rtBarriers);
+
+                    bindDesc.mRenderTargetCount = 1;
+                    bindDesc.mRenderTargets[0].pRenderTarget = finalTarget;
+                    bindDesc.mRenderTargets[0].mLoadAction = LOAD_ACTION_DONTCARE;
+
+                    cmdBindRenderTargets(graphicsCmd, &bindDesc);
+                    cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)finalTarget->mWidth, (float)finalTarget->mHeight, 0.0f, 1.0f);
+                    cmdSetScissor(graphicsCmd, 0, 0, finalTarget->mWidth, finalTarget->mHeight);
+                    cmdBindPipeline(graphicsCmd, pPipelineBlit);
+                    cmdDraw(graphicsCmd, 3, 0);
+                    cmdBindRenderTargets(graphicsCmd, NULL);
+#endif
                 }
                 cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
@@ -1979,7 +2127,7 @@ public:
 
         // Persistent descriptor set
         {
-            DescriptorData persistentParams[33] = {};
+            DescriptorData persistentParams[34] = {};
             persistentParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gDownsampledDepthBuffer);
             persistentParams[0].ppTextures = &pRenderTargetDownsampleDepth->pTexture;
             persistentParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gBitfieldBuffer);
@@ -2052,7 +2200,13 @@ public:
             persistentParams[31].ppTextures = &pShadowCollector;
             persistentParams[32].mIndex = SRT_RES_IDX(SrtData, Persistent, gPerlinNoise);
             persistentParams[32].ppTextures = &pPerlinNoise;
+#if defined(REMOTE_SERVER)
+            persistentParams[33].mIndex = SRT_RES_IDX(SrtData, Persistent, gBlitInput);
+            persistentParams[33].ppTextures = &pResolvedOITTarget->pTexture;
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 34, persistentParams);
+#else
             updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 33, persistentParams);
+#endif
         }
 
         // cluster lights bet batch set
@@ -2198,7 +2352,6 @@ public:
         /************************************************************************/
         // Intermediate render target
         /************************************************************************/
-        ESRAM_BEGIN_ALLOC(pRenderer, "Intermediate", currentOffsetESRAM);
         RenderTargetDesc postProcRTDesc = {};
         postProcRTDesc.mArraySize = 1;
         postProcRTDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
@@ -2211,15 +2364,15 @@ public:
         postProcRTDesc.mWidth = width;
         postProcRTDesc.mSampleCount = SAMPLE_COUNT_1;
         postProcRTDesc.mSampleQuality = 0;
-        postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
+        postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
         postProcRTDesc.pName = "Intermediate target";
         addRenderTarget(pRenderer, &postProcRTDesc, &pScreenRenderTarget);
 
-        ESRAM_CURRENT_OFFSET(pRenderer, intermediateOffsetESRAM);
-        ESRAM_END_ALLOC(pRenderer);
-
+#if defined(REMOTE_SERVER)
+        postProcRTDesc.pName = "Resolved OIT target";
+        addRenderTarget(pRenderer, &postProcRTDesc, &pResolvedOITTarget);
+#endif
         currentOffsetESRAM = max(depthOffsetESRAM, currentOffsetESRAM);
-        currentOffsetESRAM = max(intermediateOffsetESRAM, currentOffsetESRAM);
 
         /************************************************************************/
         // Shadow pass render target
@@ -2278,11 +2431,7 @@ public:
 
         ESRAM_BEGIN_ALLOC(pRenderer, "Shadow Collector", currentOffsetESRAM);
 
-#if defined(REMOTE_SERVER)
-        shadowCollectorLoad.pDesc->mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
-#else
         shadowCollectorLoad.pDesc->mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-#endif
         shadowCollectorLoad.pDesc->pName = "ShadowCollector";
         shadowCollectorLoad.ppTexture = &pShadowCollector;
         addResource(&shadowCollectorLoad, NULL);
@@ -2370,6 +2519,9 @@ public:
         removeRenderTarget(pRenderer, pScreenRenderTarget);
         removeRenderTarget(pRenderer, pDepthCube);
         removeRenderTarget(pRenderer, pRenderTargetDownsampleDepth);
+#if defined(REMOTE_SERVER)
+        removeRenderTarget(pRenderer, pResolvedOITTarget);
+#endif
     }
     /************************************************************************/
     // Load all the shaders needed for the demo
@@ -2395,7 +2547,7 @@ public:
         ShaderLoadDesc depthClusters = {};
         ShaderLoadDesc downsampleDepth = {};
         ShaderLoadDesc present = {};
-        ShaderLoadDesc oitCompose = {};
+        ShaderLoadDesc blit = {};
 
         shadowPass.mVert.pFileName = "shadow_pass.vert";
         shadowPass.mFrag.pFileName = "shadow_pass.frag";
@@ -2441,13 +2593,10 @@ public:
 
         // Present shader
         present.mVert.pFileName = "fsq.vert";
-#if defined(REMOTE_SERVER)
-        present.mFrag.pFileName = "Blit.frag";
-#else
         present.mFrag.pFileName = "OitCompose.frag";
-#endif
-        // OIT compose
-        oitCompose.mComp.pFileName = "OitCompose.comp";
+
+        blit.mVert.pFileName = "fsq.vert";
+        blit.mFrag.pFileName = "Blit.frag";
 
         addShader(pRenderer, &shadowPass, &pShaderShadowPass[GEOMSET_OPAQUE]);
         addShader(pRenderer, &shadowPassAlpha, &pShaderShadowPass[GEOMSET_ALPHA_CUTOUT]);
@@ -2464,7 +2613,7 @@ public:
         addShader(pRenderer, &depthBounds, &pShaderComputeDepthBounds);
         addShader(pRenderer, &depthClusters, &pShaderComputeDepthCluster);
         addShader(pRenderer, &downsampleDepth, &pShaderDownsampleDepth);
-        addShader(pRenderer, &oitCompose, &pShaderOITCompose);
+        addShader(pRenderer, &blit, &pShaderBlit);
 
         // particles shaders
         {
@@ -2505,7 +2654,7 @@ public:
         removeShader(pRenderer, pShaderComputeDepthBounds);
         removeShader(pRenderer, pShaderComputeDepthCluster);
         removeShader(pRenderer, pShaderDownsampleDepth);
-        removeShader(pRenderer, pShaderOITCompose);
+        removeShader(pRenderer, pShaderBlit);
     }
 
     void addPipelines()
@@ -2567,10 +2716,6 @@ public:
         pipelineDesc.pName = "Compute depth clusters";
         compPipelineSettings.pShaderProgram = pShaderComputeDepthCluster;
         addPipeline(pRenderer, &pipelineDesc, &pPipelineComputeDepthCluster);
-
-        pipelineDesc.pName = "Compose OIT";
-        compPipelineSettings.pShaderProgram = pShaderOITCompose;
-        addPipeline(pRenderer, &pipelineDesc, &pPipelineOITCompose);
 
         /************************************************************************/
         /************************************************************************/
@@ -2687,13 +2832,23 @@ public:
         pipelineDesc.mGraphicsDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
         pipelineDesc.mGraphicsDesc.mRenderTargetCount = 1;
         pipelineDesc.mGraphicsDesc.pDepthState = &depthStateDisableDesc;
+#if defined(REMOTE_SERVER)
+        pipelineDesc.mGraphicsDesc.pColorFormats = &pResolvedOITTarget->mFormat;
+#else
         pipelineDesc.mGraphicsDesc.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
+#endif
         pipelineDesc.mGraphicsDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
         pipelineDesc.mGraphicsDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
         pipelineDesc.mGraphicsDesc.pShaderProgram = pShaderPresent;
         pipelineDesc.mGraphicsDesc.pVertexLayout = NULL;
         pipelineDesc.mGraphicsDesc.pRasterizerState = &rasterizerStateCullNoneDesc;
-        addPipeline(pRenderer, &pipelineDesc, &pPipelinePresent);
+        addPipeline(pRenderer, &pipelineDesc, &pPipelineResolveOIT);
+
+#if defined(REMOTE_SERVER)
+        pipelineDesc.mGraphicsDesc.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
+#endif
+        pipelineDesc.mGraphicsDesc.pShaderProgram = pShaderBlit;
+        addPipeline(pRenderer, &pipelineDesc, &pPipelineBlit);
 
         TinyImageFormat downsampleDepthFormat = TinyImageFormat_R16G16_SFLOAT;
         pipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
@@ -2752,13 +2907,13 @@ public:
         removePipeline(pRenderer, pPipelineClearLightClusters);
         removePipeline(pRenderer, pPipelineTriangleFiltering);
         removePipeline(pRenderer, pPipelineClearBuffers);
-        removePipeline(pRenderer, pPipelinePresent);
+        removePipeline(pRenderer, pPipelineResolveOIT);
         removePipeline(pRenderer, pPipelineFilterShadows);
         removePipeline(pRenderer, pPipelineCleanTexture);
         removePipeline(pRenderer, pPipelineComputeDepthCluster);
         removePipeline(pRenderer, pPipelineComputeDepthBounds);
         removePipeline(pRenderer, pPipelineDownsampleDepth);
-        removePipeline(pRenderer, pPipelineOITCompose);
+        removePipeline(pRenderer, pPipelineBlit);
     }
 
     void addTriangleFilteringBuffers(Scene* pScene)
@@ -2898,6 +3053,11 @@ public:
         mat4 vbCameraModel = mat4::identity();
         mat4 vbCameraView = pCameraController->getViewMatrix().mCamera;
 
+        float4      lightColor = float4(1.0f, 1.0f, 0.9f, 1.0f);
+        float       timeOfTheDay = (gSunControl.x + PI) / (2 * PI);
+        float       dayNightTransitionMultiplier = 1.f;
+        const float dayNightBlendTime = 0.05f;
+        float       dayNightSunControl = gSunControl.x;
         // Move light for day / night cycle
         if (gEnableDayNightCycle)
         {
@@ -2909,10 +3069,29 @@ public:
             }
         }
 
-        float timeOfTheDay = (gSunControl.x + PI) / (2 * PI);
+        // Nighttime
+        if (timeOfTheDay > 0.5)
+        {
+            dayNightSunControl -= PI;
+            // Moon light
+            lightColor = float4(0.41f, 0.785f, 1.0f, 0.5f);
+        }
+        // Animate the blending between day and night with easing curves
+        if (timeOfTheDay > 0.5f - dayNightBlendTime && timeOfTheDay < 0.5f + dayNightBlendTime)
+        {
+            if (timeOfTheDay < 0.5)
+                dayNightTransitionMultiplier = (float)pow((abs(timeOfTheDay - 0.5f) / dayNightBlendTime), 0.6f);
+            else
+                dayNightTransitionMultiplier = (float)pow((abs(timeOfTheDay - 0.5f) / dayNightBlendTime), 4.f);
+        }
+        if (timeOfTheDay > 1.f - dayNightBlendTime)
+            dayNightTransitionMultiplier = (float)pow((1.f - ((timeOfTheDay - (1.f - dayNightBlendTime)) / dayNightBlendTime)), 0.6f);
+        if (timeOfTheDay < dayNightBlendTime)
+            dayNightTransitionMultiplier = (float)pow(timeOfTheDay / dayNightBlendTime, 4.f);
+        lightColor *= dayNightTransitionMultiplier;
 
         // directional light rotation & translation
-        mat4 rotation = mat4::rotationXY(gSunControl.x, gSunControl.y);
+        mat4 rotation = mat4::rotationXY(dayNightSunControl, gSunControl.y);
         vec3 lightDir = normalize((inverse(rotation) * vec4(0, 0, 1, 0)).getXYZ());
         mat4 translation = mat4::translation(vec3(0.0f, -9.0f, 0.0f));
         mat4 lightProj = mat4::orthographicLH_ReverseZ(-17.0f, 17.f, -17.0f, 17.0f, -20.f, 20.0f);
@@ -2934,19 +3113,19 @@ public:
         {
             gEnableDayNightCycle = false;
 #endif
-            currentFrame->gPerFrameUniformData.ambientLightIntensity = 0.5f;
-            currentFrame->gPerFrameUniformData.ambientColors[0] = float4(0.2f, 0.2f, 0.1f, 1.0f);
-            currentFrame->gPerFrameUniformData.ambientColors[1] = float4(0.1f, 0.3f, 0.75f, 1.0f);
-            currentFrame->gPerFrameUniformData.ambientColors[2] = float4(0.6f, 0.6f, 0.95f, 1.0f);
-            currentFrame->gPerFrameUniformData.ambientColors[3] = float4(0.8f, 0.7f, 0.65f, 1.0f);
-            currentFrame->gPerFrameUniformData.ambientColors[4] = float4(0.85f, 0.4f, 0.3f, 1.0f);
-            currentFrame->gPerFrameUniformData.ambientColors[5] = float4(0.1f, 0.1f, 0.3f, 1.0f);
+            currentFrame->gPerFrameUniformData.ambientLightIntensity = 0.5f * dayNightTransitionMultiplier;
+            currentFrame->gPerFrameUniformData.ambientColors[0] = float4(0.41f, 0.41f, 0.32f, 1.0f);
+            currentFrame->gPerFrameUniformData.ambientColors[1] = float4(0.47f, 0.64f, 1.0f, 1.0f);
+            currentFrame->gPerFrameUniformData.ambientColors[2] = float4(0.7f, 0.81f, 0.95f, 1.0f);
+            currentFrame->gPerFrameUniformData.ambientColors[3] = float4(1.0f, 0.95f, 0.92f, 1.0f);
+            currentFrame->gPerFrameUniformData.ambientColors[4] = float4(0.8f, 0.78f, 0.66f, 1.0f);
+            currentFrame->gPerFrameUniformData.ambientColors[5] = float4(0.24f, 0.24f, 0.5f, 1.0f);
 
             currentFrame->gPerFrameUniformData.dayCycleKeyFrames[0][0] = 0.0f;
             currentFrame->gPerFrameUniformData.dayCycleKeyFrames[0][1] = 0.2f;
-            currentFrame->gPerFrameUniformData.dayCycleKeyFrames[0][2] = 0.3f;
-            currentFrame->gPerFrameUniformData.dayCycleKeyFrames[0][3] = 0.4f;
-            currentFrame->gPerFrameUniformData.dayCycleKeyFrames[1][0] = 0.5f;
+            currentFrame->gPerFrameUniformData.dayCycleKeyFrames[0][2] = 0.39f;
+            currentFrame->gPerFrameUniformData.dayCycleKeyFrames[0][3] = 0.45f;
+            currentFrame->gPerFrameUniformData.dayCycleKeyFrames[1][0] = 0.55f;
             currentFrame->gPerFrameUniformData.dayCycleKeyFrames[1][1] = 0.7f;
 #if defined(ENABLE_REMOTE_STREAMING)
         }
@@ -3045,18 +3224,21 @@ public:
         /************************************************************************/
         // Shading data
         /************************************************************************/
-        currentFrame->gPerFrameUniformData.lightColor = float4(1.0f, 1.0f, 0.9f, 1.0f);
+        currentFrame->gPerFrameUniformData.lightColor = lightColor;
         currentFrame->gPerFrameUniformData.outputMode = 0;
         currentFrame->gPerFrameUniformData.CameraPlane = { CAMERA_NEAR, CAMERA_FAR };
 
         /*********************************************************/
         // Update particle system uniforms
         /*********************************************************/
-        mat4 cameraView = pCameraController->getViewMatrix().mCamera;
-
+        mat4     cameraView = pCameraController->getViewMatrix().mCamera;
+        uint32_t prevFrameIdx = currentFrameIdx == 0 ? (gDataBufferCount - 1) : currentFrameIdx - 1;
+        pParticleSystemConstantData[currentFrameIdx].PrevViewProjTransform = pParticleSystemConstantData[prevFrameIdx].ViewProjTransform;
         pParticleSystemConstantData[currentFrameIdx].ViewTransform = cameraView;
         pParticleSystemConstantData[currentFrameIdx].ProjTransform = cameraProj.mCamera;
         pParticleSystemConstantData[currentFrameIdx].ViewProjTransform = cameraProj.mCamera * cameraView;
+        pParticleSystemConstantData[currentFrameIdx].InvViewProjTransform =
+            inverse(pParticleSystemConstantData[currentFrameIdx].ViewProjTransform);
         pParticleSystemConstantData[currentFrameIdx].CameraPosition = float4((pCameraController->getViewPosition()), 1.0f);
         pParticleSystemConstantData[currentFrameIdx].ScreenSize = uint2(gAppResolution.x, gAppResolution.y);
         pParticleSystemConstantData[currentFrameIdx].TimeOfDay = timeOfTheDay;
@@ -3087,7 +3269,10 @@ public:
         pParticleSystemConstantData[currentFrameIdx].TimeDelta = deltaTime;
         pParticleSystemConstantData[currentFrameIdx].Seed = randomInt(0, INT_MAX);
 #endif
-        precomputeSkybox(currentFrame, vec4(lightDir, 0.0f));
+        float dayNightMultiplier = 1.f;
+        if (timeOfTheDay > 0.5f)
+            dayNightMultiplier = -1.f;
+        precomputeSkybox(currentFrame, vec4(lightDir * dayNightMultiplier, 0.0f));
         gCurrTime += deltaTime;
     }
 

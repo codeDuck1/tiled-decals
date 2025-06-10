@@ -63,7 +63,7 @@ void PS_MAIN( VSOutput In )
 	EndNonUniformResourceIndex();
 	texColor = texColor * unpackUnorm4x8(In.Color); 
 	texColor = (((In.TexIndex_ParticleType_Collided & 0xFF) & (PARTICLE_BITFIELD_TYPE_RAIN >> 18)) > 0 && (In.TexIndex_ParticleType_Collided & 1) == 0) ? 
-		RefractLight(texColor, In.TexCoord, float2(In.Position.xy) / float2(gParticleConstantBuffer.ScreenSize)) : texColor;
+		RefractLight(texColor, In.TexCoord, float2(In.Position.xy) / float2(gParticleConstantBuffer.ScreenSize), In.Position.z) : texColor;
 	texColor.xyz = (In.TexIndex_ParticleType_Collided & 1) == 1 ? lerp(texColor.xyz, GetAmbientLight(float3(0,1,0), 0.0), SPLASHES_AMBIENT_LIGHT_INTENSITY) : texColor.xyz;
 
 	if (texColor.w <= TRANSPARENCY_CONTRIBUTION_THRESHOLD)

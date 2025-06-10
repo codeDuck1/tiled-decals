@@ -70,7 +70,10 @@ float3 calculateSkyLuminanceRGB(float3 s, float3 r, float3 A, float3 B, float3 C
 
 float3 getSkyColor(float3 rayDir){
     float3 yZOverThetaS = float3(gPerFrameConstants.perezA.w, gPerFrameConstants.perezB.w, gPerFrameConstants.perezC.w);
-    float3 skyColor = calculateSkyLuminanceRGB(normalize(-gPerFrameConstants.lightDir.xyz), rayDir, gPerFrameConstants.perezA.xyz,
+	float dayNightMultiplier = 1.f;
+	if(gPerFrameConstants.timeOfDay > 0.5f)
+		dayNightMultiplier = -1.f;
+    float3 skyColor = calculateSkyLuminanceRGB(normalize(-gPerFrameConstants.lightDir.xyz * dayNightMultiplier), rayDir, gPerFrameConstants.perezA.xyz,
 		   										                                    	gPerFrameConstants.perezB.xyz, gPerFrameConstants.perezC.xyz,
 		   										                                    	gPerFrameConstants.perezD.xyz, gPerFrameConstants.perezE.xyz, yZOverThetaS);
     return skyColor;
