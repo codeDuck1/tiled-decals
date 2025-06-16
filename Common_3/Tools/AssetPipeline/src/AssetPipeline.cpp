@@ -2232,19 +2232,34 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
             fsWriteToStream(&fStream, GEOMETRY_FILE_MAGIC_STR, sizeof(GEOMETRY_FILE_MAGIC_STR));
 
             fsWriteToStream(&fStream, &totalGeomSize, sizeof(uint32_t));
+            geom->pGeometryBuffer = NULL;
+            geom->pDrawArgs = NULL;
             fsWriteToStream(&fStream, geom, totalGeomSize);
 
             // Write null values to file since the pointers are set afterwars
             GeometryData::ShadowData* pTempShadow = geomData->pShadow;
             void*                     pTempUserData = geomData->pUserData;
+            mat4*                     pTempInverseBindPoses = geomData->pInverseBindPoses;
+            uint32_t*                 pTempJointRemaps = geomData->pJointRemaps;
+
             geomData->pShadow = NULL;
             geomData->pUserData = NULL;
+            geomData->pInverseBindPoses = NULL;
+            geomData->pJointRemaps = NULL;
             fsWriteToStream(&fStream, &totalGeomDataSize, sizeof(uint32_t));
             fsWriteToStream(&fStream, geomData, totalGeomDataSize);
             geomData->pShadow = pTempShadow;
             geomData->pUserData = pTempUserData;
-
+            geomData->pInverseBindPoses = pTempInverseBindPoses;
+            geomData->pJointRemaps = pTempJointRemaps;
             fsWriteToStream(&fStream, &shadowSize, sizeof(uint32_t));
+            geomData->pShadow->pIndices = NULL;
+
+            for (uint32_t s = 0; s < MAX_SEMANTICS; s++)
+            {
+                geomData->pShadow->pAttributes[s] = NULL;
+            }
+
             fsWriteToStream(&fStream, geomData->pShadow, shadowSize);
 
             if (geom->meshlets.mMeshletCount)
@@ -2902,6 +2917,10 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
             {
                 texturesParams.mProcessAsNormalMap = true;
                 texturesParams.mInputLinearColorSpace = true;
+            }
+            else if (STRCMP(flag, "--cubemap"))
+            {
+                texturesParams.mProcessAsCubeMap = true;
             }
             else if (STRCMP(flag, "--swizzle"))
             {

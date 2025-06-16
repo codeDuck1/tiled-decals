@@ -2055,7 +2055,7 @@ bool TinyKtx_WriteImageGL(TinyKtx_WriteCallbacks const *callbacks,
 	header.glType = type;
 	header.glTypeSize = typeSize;
 	header.pixelWidth = width;
-	header.pixelHeight = (height == 1) ? 0 : height;
+	header.pixelHeight = height;
 	header.pixelDepth = (depth == 1) ? 0 : depth;
 	header.numberOfArrayElements = (slices == 1) ? 0 : slices;
 	header.numberOfFaces = cubemap ? 6 : 1;

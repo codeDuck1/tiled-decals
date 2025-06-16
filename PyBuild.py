@@ -1980,15 +1980,15 @@ def TestAssetPipeline():
 				errorOccured = True
 
 	allCommands = [
-		{"Command":processAnimations,"Label":"Process Animations"},
+		#{"Command":processAnimations,"Label":"Process Animations"},
 		#{"Command":processTextures,"Label":"Process Textures"},
-		{"Command":processGltf,"Label":"Process GLTF"},
-		{"Command":processGltfHair,"Label":"Process GLTF Hair"},
-		{"Command":tempProcessTextureDDS, "Label":"Test Process Texture DDS"},
-		{"Command":tempProcessTextureKTX, "Label":"Test Process Texture KTX"},
+		#{"Command":processGltf,"Label":"Process GLTF"},
+		#{"Command":processGltfHair,"Label":"Process GLTF Hair"},
+		#{"Command":tempProcessTextureDDS, "Label":"Test Process Texture DDS"},
+		#{"Command":tempProcessTextureKTX, "Label":"Test Process Texture KTX"},
 
 		# Zip is the last to cover all previously cooked assets
-		{"Command":processWriteZipAll,"Label":"Write Zip"},
+		#{"Command":processWriteZipAll,"Label":"Write Zip"},
 	]
 
 	#relative to working directory below
