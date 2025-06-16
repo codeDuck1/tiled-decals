@@ -226,6 +226,7 @@ typedef struct ProcessTexturesParams
     TextureSwizzle          mSwizzle;
     int32_t                 mSwizzleChannelCount;
     bool                    mProcessAsNormalMap;
+    bool                    mProcessAsCubeMap;
     bool                    mInputLinearColorSpace;
 
     // Used for vMF with a normal texture (only single file mode for now)

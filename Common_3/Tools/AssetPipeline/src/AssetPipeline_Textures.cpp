@@ -473,6 +473,11 @@ bool LoadTextureData(ResourceDirectory resourceDir, const char* pFilepath, const
 
         if (pTextureParams->mProcessAsNormalMap)
         {
+            // swizzling for normal maps means we can be having more than 2 channels.
+            if (pTextureParams->mSwizzleChannelCount > 0)
+            {
+                componentCount = 2;
+            }
             if (componentCount != 2)
             {
                 LOGF(LogLevel::eERROR, "Unsupport component count for Normal maps. Expecting a 2 Component normal map");
@@ -1561,7 +1566,21 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
         }
 
         // Write .ktx file
-        const bool     isCubemap = (inputTextureData.mDesc.mDescriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE) == DESCRIPTOR_TYPE_TEXTURE_CUBE;
+        bool isCubemap = (inputTextureData.mDesc.mDescriptors & DESCRIPTOR_TYPE_TEXTURE_CUBE) == DESCRIPTOR_TYPE_TEXTURE_CUBE;
+        if (texturesParams->mProcessAsCubeMap)
+        {
+            if (TinyImageFormat_IsSRGB(outFormat) && texturesParams->mInputLinearColorSpace)
+            {
+                outFormat = TinyImageFormat_ToUNORM(outFormat);
+            }
+            isCubemap = true;
+            if (inputTextureData.mDesc.mWidth * 6 != inputTextureData.mDesc.mHeight)
+            {
+                LOGF(eERROR, "Cubemap must have 6 images vertically, width should be 1/6 the height ");
+                error = true;
+            }
+            inputTextureData.mDesc.mHeight = inputTextureData.mDesc.mWidth;
+        }
         // Array size in the disk image needs to be 1 since we'll already multiply it by 6 when loading the texture in runtime
         const uint32_t arraySize = isCubemap ? inputTextureData.mDesc.mArraySize / 6 : inputTextureData.mDesc.mArraySize;
         if (copyTextureParams.mContainer == CONTAINER_KTX)

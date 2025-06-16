@@ -2126,7 +2126,7 @@ void GenerateVolumeDataFromMesh(SDFVolumeData** ppOutVolumeData, SDFMesh* pMainM
     // here we begin our stratified sampling calculation
     const uint32_t numVoxelDistanceSample = SDF_STRATIFIED_DIRECTIONS_NUM;
 
-    STB_DS_ARRAY(vec3) sampleDirectionsList;
+    STB_DS_ARRAY(vec3) sampleDirectionsList = NULL;
 
     int32_t thetaStep = (int32_t)floor((sqrt((float)numVoxelDistanceSample / (PI * 2.f))));
     int32_t phiStep = (int32_t)floor((float)thetaStep * PI);
@@ -2236,6 +2236,7 @@ static void generateMissingSDFTask(void* user, uint64_t)
 
         idxFirstMeshInGroup += meshGroupSize;
     }
+    gAppSettings.mIsGeneratingSDF = false;
 }
 
 static size_t sSDFProgressValue = 0;
@@ -4773,6 +4774,8 @@ public:
             geomLoadDesc.ppGeometry = &SDFMeshes[i].pGeometry;
             geomLoadDesc.ppGeometryData = &SDFMeshes[i].pGeometryData;
             geomLoadDesc.pFileName = sdfModels[i];
+            // required in case SDF Generation is required
+            geomLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
             addResource(&geomLoadDesc, NULL);
         }
     }
@@ -4798,7 +4801,7 @@ public:
             LOGF(LogLevel::eINFO, "Generating missing SDF has been executed...");
             return;
         }
-
+        gAppSettings.mIsGeneratingSDF = true;
         threadSystemAddTaskGroup(gThreadSystem, generateMissingSDFTask, NUM_SDF_MESHES, SDFMeshes);
     }
 
@@ -6056,7 +6059,6 @@ public:
 
         if (gCurrentShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
         {
-            gAppSettings.mIsGeneratingSDF = !threadSystemIsIdle(gThreadSystem);
             initSDFVolumeTextureAtlasData();
         }
 

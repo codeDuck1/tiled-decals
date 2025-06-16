@@ -62,7 +62,9 @@ void PrintHelp()
     printf("\n\t\t--genmips\t Generate mip maps if not existing \n");
     printf("\n\t\t--in-linear\t\t Specify input Color space as Linear \n");
     printf("\n\t\t--vmf [RoughnessFileName]\t\t Create vMF filtered normal mipmaps using given roughness texture \n");
-    printf("\n\t\t--normal\t\t Process texture as normal map\n");
+    printf("\n\t\t--normalmap\t\t Process texture as normal map\n");
+    printf("\n\t\t--cubemap\t\t Process texture as cube map, input is an image with height = 6 x width with cube images in order "
+           "X+,X-,Y+,Y-,Z+,Z-\n");
     printf("\n\t\t--swizzle [Channels]\t\t Swizzle channels before compression. Requires input texture to be uncompressed. [Channels] is "
            "an arbitrary combination of up to 4 characters from {r,g,b,a,x,y,z,w,i,j,k,l,0,1} \n\t\t\trgba/xyzw preserve original "
            "channels, ijkl flip channels, 0 and 1 set channels to 0 or 1\n");
@@ -196,13 +198,20 @@ int AssetPipelineCmd(int argc, char** argv)
 
     char   inputPath[FS_MAX_PATH] = { 0 };
     size_t size = fsNormalizePath(input, '/', inputPath);
+    // make sure it is terminated by / and zero
     if (inputPath[size - 1] != '/')
+    {
         inputPath[size] = '/';
+        inputPath[size + 1] = 0;
+    }
 
     char outputPath[FS_MAX_PATH] = { 0 };
     size = fsNormalizePath(output, '/', outputPath);
     if (outputPath[size - 1] != '/')
+    {
         outputPath[size] = '/';
+        outputPath[size + 1] = 0;
+    }
 
     fsSetPathForResourceDir(pSystemFileIO, params.mRDInput, inputPath);
     fsSetPathForResourceDir(pSystemFileIO, params.mRDOutput, outputPath);
