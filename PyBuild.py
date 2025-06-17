@@ -335,7 +335,10 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 		shutil.copy(outputImagePath, os.path.join(shotImagesDir, outputImage.replace(".png", resultNameSuffix + ".png")))
 		# Check if an image is not part of the reference set.
 		if outputImage not in referenceImageSet and outputImage.lower().endswith(".png"):
-			print("FAILED:", outputImage, "not in reference set. Add it to JenkinsReferenceImages.")
+			referenceImageRepo = "JenkinsReferenceImages"
+			if browserstack:
+				referenceImageRepo = "BrowserstackReferenceImages"
+			print("FAILED:", outputImage, "not in reference set. Add it to ", referenceImageRepo)
 			result = False
 
 	print("-------------------------------------")
@@ -1128,6 +1131,7 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 	error = False
 	errLeak = False
 	numUnsupported = 0
+	numFailed = 0
 
 	print("")
 	print("Showing results for tests in: " + os.getcwd())
@@ -1163,6 +1167,17 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 		if leaksDetected:
 			errLeak = True
 
+		statusFiles = GetFilesPathByExtension("./", "status", False)
+		testFailed = False
+		for statusFile in statusFiles:
+			if (projName in statusFile):
+				with open(statusFile) as sFile:
+					bsStatus = sFile.read().lower()
+					print("Browserstack test execution status: ", bsStatus)
+					if "false" in bsStatus:
+						testFailed = True
+						numFailed += 1
+
 		if (leaksDetected == True or isUnsupported):
 			reason = ""
 			if isUnsupported:
@@ -1170,6 +1185,8 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 				numUnsupported += 1
 			if leaksDetected == True:
 				reason += ", Memory Leaks"
+			if testFailed:
+				reason += ", Browserstack Test failed"
 
 			failedTests.append({'name': "[browserstack] " + phoneName, 'gpu': gpuName, 'reason': reason, 'time': elapsedTime / len(dirs)})
 
@@ -1181,7 +1198,7 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 
 	print('**********************************************')
 	print()
-	return ((-1 if error else 0), errLeak, numUnsupported)
+	return ((-1 if error else 0), errLeak, numUnsupported, numFailed)
 
 def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId, benchmarkFrames, sanitizer_pass):
 	errorOccured = False
@@ -1302,11 +1319,13 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 			bundleID = GetBundleIDFromIOSApp(filename + ".app")
 
 			if browserstackTesting:
-				retCode, leaksDetected, numUnsupported = TestIOSBrowserstack(bStackIosPythonPath, currDir, rootPath, filename, config, memleakFile, logFile, phoneListFile, iosArgs)
+				retCode, leaksDetected, numUnsupported, numFailed = TestIOSBrowserstack(bStackIosPythonPath, currDir, rootPath, filename, config, memleakFile, logFile, phoneListFile, iosArgs)
 				if retCode == 0:
 					if leaksDetected:
 						errorOccured = True
 					if numUnsupported:
+						errorOccured = True
+					if numFailed:
 						errorOccured = True
 
 				if retCode != RET_CODE_NORMAL:
@@ -1784,7 +1803,7 @@ def BuildXcodeProjects(args):
 
 				if sucess != 0:
 					errorOccured = True
-				elif arguments.browserstack and (arguments.bsparams or ios_bs_test_cnt > 0) and not sanitizer_pass and conf != "Debug":
+				elif arguments.browserstack and (arguments.bsparams or ios_bs_test_cnt > 0):
 					print(f"Getting .app(s) for BrowserStack for {filename}")
 					projects = GetFilesPathByExtension(rootPath,"app", True)
 					for app in projects:
@@ -3454,6 +3473,7 @@ class AndroidTester:
 		errLeak = False
 		numCrashed = 0
 		numUnsupported = 0
+		numFailed = 0
 
 		print("")
 		print("Showing results for tests in: " + os.getcwd())
@@ -3485,6 +3505,17 @@ class AndroidTester:
 				crashed = True
 				numCrashed += 1
 
+			statusFiles = GetFilesPathByExtension("./", "status", False)
+			testFailed = False
+			for statusFile in statusFiles:
+				if (self.UNIT_TEST_NAME in statusFile):
+					with open(statusFile) as sFile:
+						bsStatus = sFile.read().lower()
+						print("Browserstack test execution status: ", bsStatus)
+						if "false" in bsStatus:
+							testFailed = True
+							numFailed += 1
+
 			#get log file to extract actuall app name unrelated to apk name.
 			logFiles = GetFilesPathByExtension("./files", "log", False, 1)
 			appName = self.UNIT_TEST_NAME
@@ -3511,7 +3542,7 @@ class AndroidTester:
 				if leaksDetected:
 					errLeak = True
 
-			if (leaksDetected == True or isUnsupported or crashed):
+			if (leaksDetected == True or isUnsupported or crashed or testFailed):
 				reason = ""
 				if leaksDetected == True:
 					reason += "Memory Leaks"
@@ -3519,6 +3550,8 @@ class AndroidTester:
 					reason += ", Application unsupported"
 				if crashed:
 					reason += ", Application crashed"
+				if testFailed:
+					reason += ", Browserstack Test failed"
 
 				failedTests.append({'name': "[browserstack] " + phoneName, 'gpu': gpuName, 'reason': reason, 'time': elapsedTime / len(dirs)})
 
@@ -3530,7 +3563,7 @@ class AndroidTester:
 
 		print('**********************************************')
 		print()
-		return ((-1 if error else 0), errLeak, numUnsupported, numCrashed)
+		return ((-1 if error else 0), errLeak, numUnsupported, numCrashed, numFailed)
 
 def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 	errorOccured = False
@@ -3600,7 +3633,7 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 			phoneListFile = browserStackFolder + 'test_list.txt'
 			# Output will be stored in <apk folder>\browserstack_results\
 			try:
-				retCode, leaksDetected, numUnsupported, numCrashed = AndroidTester(filenameNoExt).RunBrowserStackTest(bStackAndroidPythonPath, phoneListFile, testArgs)
+				retCode, leaksDetected, numUnsupported, numCrashed, numFailed = AndroidTester(filenameNoExt).RunBrowserStackTest(bStackAndroidPythonPath, phoneListFile, testArgs)
 
 				if retCode == 0:
 					if leaksDetected:
@@ -3608,6 +3641,8 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 					if numUnsupported:
 						errorOccured = True
 					if numCrashed:
+						errorOccured = True
+					if numFailed:
 						errorOccured = True
 
 				if retCode != RET_CODE_NORMAL:
