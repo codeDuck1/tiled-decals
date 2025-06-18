@@ -1216,7 +1216,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 	config = "Debug" if (sanitizer_pass or arguments.rundebug)  else "Release"
 
 	#macOS versions that are currently being tested in Jenkins Pipelines
-	macOS_test_versions = ["11.7.10", "14.2.1"]
+	macOS_test_versions = ["11.7.10", "15.5"]
 
 	disable_shader_validation_for_projects = dict()
 	# Need to disable shader validation for tests that use ICBs
@@ -1225,6 +1225,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 		disable_shader_validation_for_projects[test_version] = [
 			'Aura',
 			'Visibility_Buffer',
+			'Visibility_Buffer2',
 			'09_LightShadowPlayground',
 			'09a_HybridRaytracing',
 			'10_ScreenSpaceReflections',
