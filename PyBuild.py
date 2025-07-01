@@ -994,6 +994,7 @@ def MakeBrowserStackYaml(deviceTypeName, ext, testName, phoneListFile):
 		f'userName: {user}\n'
 		f'accessKey: {key}\n'
 		'framework: python\n'
+		'idleTimeout: 120\n'
 		'platforms:\n'
 	)
 
@@ -3524,6 +3525,8 @@ class AndroidTester:
 				logFilePath = logFiles[0]
 				#remove extension and get base name of path (everything to left of last // gets remoed)
 				appName = os.path.basename(os.path.normpath(logFilePath.split('.log')[0]))
+			
+			logcatStr = tryReadLog(f'{self.UNIT_TEST_NAME}.logcat')
 			logStr = tryReadLog(f'files/{appName}.log')
 
 			isUnsupported = False
@@ -3534,7 +3537,18 @@ class AndroidTester:
 				if GetAppUnsupportedFromLog(logStr):
 					isUnsupported = True
 					numUnsupported += 1
-				print(logStr)
+			
+			if logcatStr:
+				print('Logcat logs:')
+				# Long strings can get truncated sometimes depending on the shell
+				for line in logcatStr.splitlines():
+					print(line)
+			elif logStr:
+				print(f"Couldn't open {self.UNIT_TEST_NAME}.logcat.")
+				print(f'App logs:')
+				# Long strings can get truncated sometimes depending on the shell
+				for line in logStr:
+					print(line)
 
 			memleakFiles = GetFilesPathByExtension("./files", "memleaks", False, 1)
 			leaksDetected = False
