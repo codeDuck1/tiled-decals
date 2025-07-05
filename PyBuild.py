@@ -3547,7 +3547,7 @@ class AndroidTester:
 				print(f"Couldn't open {self.UNIT_TEST_NAME}.logcat.")
 				print(f'App logs:')
 				# Long strings can get truncated sometimes depending on the shell
-				for line in logStr:
+				for line in logStr.splitlines():
 					print(line)
 
 			memleakFiles = GetFilesPathByExtension("./files", "memleaks", False, 1)
