@@ -962,27 +962,28 @@ RET_CODE_SCREENSHOT_TEST_FAILED = RET_CODE_CRITICAL_ERROR
 def GetBrowserStackFilePhoneCount(deviceTypeName, phoneListFile):
 	# get the number of phones to test
 	phoneCount = 0
-	with open(phoneListFile, 'rt') as f:
-		doAdd = False
-		for line in f.readlines():
-			cnt = len(line)
-			if cnt == 0:
-				continue
-			if cnt >= 3 and line[0] == '#' and line[1] == '#' and line[2] == '#':
-				break
-			cnt = len(line)
-			if line[0] == '#':
-				continue
+	if os.path.exists(phoneListFile):
+		with open(phoneListFile, 'rt') as f:
+			doAdd = False
+			for line in f.readlines():
+				cnt = len(line)
+				if cnt == 0:
+					continue
+				if cnt >= 3 and line[0] == '#' and line[1] == '#' and line[2] == '#':
+					break
+				cnt = len(line)
+				if line[0] == '#':
+					continue
 
-			line_lower = line.lower()
+				line_lower = line.lower()
 
-			if cnt >= 3 and line[2] == '-':
-				ind = line_lower.find(deviceTypeName)
-				doAdd = ind != -1
+				if cnt >= 3 and line[2] == '-':
+					ind = line_lower.find(deviceTypeName)
+					doAdd = ind != -1
 
-			if doAdd:
-				phoneCount = phoneCount + 1
-		f.close()
+				if doAdd:
+					phoneCount = phoneCount + 1
+			f.close()
 	return phoneCount
 
 def MakeBrowserStackYaml(deviceTypeName, ext, testName, phoneListFile):
@@ -1079,15 +1080,25 @@ def GetAppUnsupportedFromLog(logStr):
 			return True
 	return False
 
+def CreateIpaFromApp(testName, path):
+	appPath = os.path.join(path, f'{testName}.app')
+	ipaPath = os.path.join(path, f'{testName}.ipa')
+	with zipfile.ZipFile(ipaPath, 'w', compression=zipfile.ZIP_DEFLATED) as outZip:
+		for root, dirs, files in os.walk(appPath):
+			for file in files:
+				filePath = os.path.join(root, file)
+				outZip.write(filePath, os.path.join('Payload', f'{testName}.app', os.path.relpath(filePath, appPath)))
+
 def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, config, memleakFile, logFile, phoneListFile, testArgs=[]):
+	CreateIpaFromApp(projName, binBuildPath)
+
 	bstackYaml, phoneCount = MakeBrowserStackYaml("ios", "ipa", projName, phoneListFile)
 
 	if phoneCount <= 0:
 		print("No iOS phones provided to perform testing on Browserstack, skipping test step.")
 		return
 
-	ipaDir = os.sep.join([ binBuildPath, 'BS_Exported' ])
-	os.chdir(ipaDir)
+	os.chdir(binBuildPath)
 
 	# output the file browserstack uses to moderate tests
 	with open('browserstack.yml','wt') as f:
@@ -1122,7 +1133,7 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 		ExecuteCommand(browserStackCommand, sys.stdout)
 
 	elapsedTime = time.time() - startTime
-	CheckTest(retVal, projName, "BrowserStack iOS", False, False, elapsedTime)
+	checkTestResult = CheckTest(retVal, projName, "BrowserStack iOS", False, False, elapsedTime)
 
 	if retVal[0] == -1:
 		# Browserstack failed to run across the board, no need to try screenshot testing
@@ -1178,6 +1189,9 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 					if "false" in bsStatus:
 						testFailed = True
 						numFailed += 1
+		
+		if testFailed and checkTestResult == 0:
+			failedTests.append({ "reason" : "Browserstack test failed.", **successfulTests.pop()})
 
 		if (leaksDetected == True or isUnsupported):
 			reason = ""
@@ -1602,72 +1616,6 @@ def CreateXcodeBuildCommand(skipMacos, skipIos, skipIosCodeSigning,path,scheme,c
 def ListDirs(path):
 	return [dir for dir in os.listdir(path) if os.path.isdir(os.path.join(path,dir))]
 
-
-def BuildIOSForBrowserstack(forgePath, binBuildPath, projName):
-	#Remove any relative paths
-	binBuildPath = os.path.abspath(binBuildPath)
-	partwisePath = binBuildPath.split(os.sep)
-	projPath = os.sep.join(partwisePath[0:-2])
-	configuration = partwisePath[-1]
-	scheme = projName
-	archiveFileName = scheme + ".xcarchive"
-	archivePath = os.sep.join([ binBuildPath, "BS_Archive" ])
-	archiveFilePath = os.sep.join([ archivePath, archiveFileName ])
-	pListPath = os.sep.join([ forgePath, "Examples_3", "Build_Props", "XCode", "iOS", "Info.plist" ])
-	exportPath = os.sep.join([ binBuildPath, "BS_Exported" ])
-	# for reseting the *.app file
-	appName = projName + '.app'
-	appPathFile = os.sep.join([ binBuildPath, appName ])
-	cwd = os.getcwd()
-	stolenAppPath = os.sep.join([ archiveFilePath, 'Products' ]) + appPathFile
-
-	print(partwisePath)
-	print(projPath)
-	print(configuration)
-
-	print(appPathFile)
-	print(cwd)
-	print(stolenAppPath)
-	print(archivePath)
-
-	projFiles = GetFilesPathByExtension(projPath,"xcodeproj", True)
-	if len(projFiles) <= 0:
-		return
-
-	proj = projFiles[0]
-	error = False
-
-	if not os.path.exists(archiveFilePath):
-		print(f"Archiving {scheme}:")
-		if arguments.printbuildoutput:
-			archiveCmd = [ 'xcodebuild', 'archive', '-project', f'{proj}', '-scheme', f'{scheme}', '-configuration', f'{configuration}', '-archivePath', f'{archiveFilePath}' ]
-		else:
-			archiveCmd = [ 'xcodebuild', '-quiet', 'archive', '-project', f'{proj}', '-scheme', f'{scheme}', '-configuration', f'{configuration}', '-archivePath', f'{archiveFilePath}' ]
-		sucess = ExecuteBuild(archiveCmd, archiveFileName, configuration, "iOS (BrowserStack)")
-		if sucess != 0:
-			error = True
-
-	print(f"Exporting {scheme}:")
-	if arguments.printbuildoutput:
-		exportCmd = [ 'xcodebuild', '-exportArchive', '-archivePath', f'{archiveFilePath}', '-exportPath', f'{exportPath}', '-exportOptionsPlist', f'{pListPath}' ]
-	else:
-		exportCmd = [ 'xcodebuild', '-quiet', '-exportArchive', '-archivePath', f'{archiveFilePath}', '-exportPath', f'{exportPath}', '-exportOptionsPlist', f'{pListPath}' ]
-	sucess = ExecuteBuild(exportCmd, projName + ".ipa", configuration, "iOS (BrowserStack)")
-	if sucess != 0:
-		error = True
-
-	# delete the symlink the export process makes
-	delSymLink = ['rm', '-r', appPathFile]
-	ExecuteCommand(delSymLink, sys.stdout)
-	# move the app back out of the archive to where it was
-	stealBackApp = ['mv', stolenAppPath, appPathFile]
-	ExecuteCommand(stealBackApp, sys.stdout)
-	# delete the archive (not needed, so just cleanup)
-	cleanUpArchiveRemnants = ['rm', '-r', archivePath]
-	ExecuteCommand(cleanUpArchiveRemnants, sys.stdout)
-
-	return -1 if error else 0
-
 def BuildXcodeProjects(args):
 	browserStackFolder = os.getcwd() + os.sep + 'Jenkins' + os.sep + "BrowserStack" + os.sep
 	phoneListFile = browserStackFolder + 'test_list.txt'
@@ -1677,8 +1625,6 @@ def BuildXcodeProjects(args):
 			if not arguments.printsteps:
 				print("No iOS phones provided while performing solely BrowserStack tests, will skip building for Apple devices.")
 			return
-		if not arguments.printsteps:
-			print("No iOS phones provided to perform testing on BrowserStack, will skip building ipas.")
 
 	sanitizer_pass = (args.ubsan or args.asan or args.tsan) and not args.assetpipeline
 	errorOccured = False
@@ -1805,25 +1751,6 @@ def BuildXcodeProjects(args):
 
 				if sucess != 0:
 					errorOccured = True
-				elif arguments.browserstack and (arguments.bsparams or ios_bs_test_cnt > 0):
-					print(f"Getting .app(s) for BrowserStack for {filename}")
-					projects = GetFilesPathByExtension(rootPath,"app", True)
-					for app in projects:
-						if "AssetPipeline" in app or 'BinSanitizers' in app:
-							continue
-						if "_iOS" in app and conf in app:
-							print(app)
-					print(f"Building .ipa(s) for BrowserStack for {filename}")
-					for app in projects:
-						if "AssetPipeline" in app or 'BinSanitizers' in app:
-							continue
-						if "_iOS" in app and conf in app:
-							app = str(Path(app).absolute())
-							rootPath = os.sep.join(app.split(os.sep)[0:-1])
-							filename = app.split(os.sep)[-1].split(os.extsep)[0]
-							sucess = BuildIOSForBrowserstack(currDir, rootPath, filename)
-							if sucess != 0:
-								errorOccured = True
 
 		os.chdir(currDir)
 
@@ -2349,6 +2276,8 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 			ExecuteTest(command, filename,False)
 			returnCode = PrintAndCheckWindowsLog(origFilename)
 
+		originalReturnCode = returnCode
+
 		# Check for memory leaks
 		if returnCode != RET_CODE_CRITICAL_ERROR and FindMemoryLeaks(memleakFile):
 			returnCode = RET_CODE_CRITICAL_ERROR
@@ -2371,8 +2300,9 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 			elif returnCode == RET_CODE_CRITICAL_ERROR:
 				reason = "error"
 
-			lastSuccess = successfulTests.pop()
-			failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
+			if originalReturnCode == RET_CODE_NORMAL:
+				lastSuccess = successfulTests.pop()
+				failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
 
 		if returnCode != RET_CODE_CRITICAL_ERROR and benchmarkFrames > 0:
 			benchmarkData = RecordBenchmarkFilePath("Windows", origFilename.split(".")[0], ".")
@@ -3464,7 +3394,7 @@ class AndroidTester:
 		retVal = ExecuteCommand(browserStackCommand, sys.stdout)
 
 		elapsedTime = time.time() - startTime
-		CheckTest(retVal, self.UNIT_TEST_NAME, "BrowserStack Android", False, False, elapsedTime)
+		checkTestResult = CheckTest(retVal, self.UNIT_TEST_NAME, "BrowserStack Android", False, False, elapsedTime)
 
 		if retVal[0] == -1:
 			# Browserstack failed to run across the board, no need to try screenshot testing
@@ -3517,6 +3447,9 @@ class AndroidTester:
 						if "false" in bsStatus:
 							testFailed = True
 							numFailed += 1
+
+			if testFailed and checkTestResult == 0:
+				failedTests.append({ "reason" : "Browserstack test failed.", **successfulTests.pop()})
 
 			#get log file to extract actuall app name unrelated to apk name.
 			logFiles = GetFilesPathByExtension("./files", "log", False, 1)
