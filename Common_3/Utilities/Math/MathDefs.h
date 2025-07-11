@@ -753,6 +753,10 @@ struct half
     uint16_t sh;
 #ifdef __cplusplus
     half() = default;
+#if defined(__clang__)
+// Some versions of clang break this function when optimizing for release
+#pragma clang optimize off
+#endif
     inline explicit half(float x)
     {
         union
@@ -803,6 +807,9 @@ struct half
             }
         }
     }
+#if defined(__clang__)
+#pragma clang optimize on
+#endif
 
     inline operator float() const
     {
