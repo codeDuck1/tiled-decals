@@ -46,7 +46,8 @@ BEGIN_SRT_SET(PerFrame)
     DECL_TEXTURE(PerFrame, Tex2D(uint), gHistoryTexVBShade)
     DECL_TEXTURE(PerFrame, Tex2D(float4), gMsaaSource)
 #endif
+    DECL_ARRAY_TEXTURES(PerFrame, Tex2D(float4), gDiffuseMaps, MAX_TEXTURE_UNITS)
+    DECL_ARRAY_TEXTURES(PerFrame, Tex2D(float4), gNormalMaps, MAX_TEXTURE_UNITS)
+    DECL_ARRAY_TEXTURES(PerFrame, Tex2D(float4), gSpecularMaps, MAX_TEXTURE_UNITS)
     DECL_TEXTURE(PerFrame, Tex2D(float4), gPrevFrameTex)
 END_SRT_SET(PerFrame)
-
-

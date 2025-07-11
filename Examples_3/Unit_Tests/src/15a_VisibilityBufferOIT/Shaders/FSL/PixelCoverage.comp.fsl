@@ -36,12 +36,13 @@ NUM_THREADS(1, 1, 1)
 void CS_MAIN( SV_DispatchThreadID(uint3) threadID )
 {
 	INIT_MAIN;
-    for ( uint i = 0; i < gPerFrameConstants.materialCount; i++)
-    {
+  for ( uint i = 0; i < gPerFrameConstants.materialCount; i++)
+  {
 		StoreByte(gPixelCoverageBufferRW, i << 2, 0);
-    }
+  }
+
 	// we dont need to scan all pixels, just PIXEL_SCANNING_STEP and each frame we shift using frame counter
-	uint iStart = gPerFrameConstants.mFrameCounter / PIXEL_SCANNING_STEP;
+	uint iStart = (gPerFrameConstants.mFrameCounter % (PIXEL_SCANNING_STEP * PIXEL_SCANNING_STEP)) / PIXEL_SCANNING_STEP;
 	uint jStart = gPerFrameConstants.mFrameCounter % PIXEL_SCANNING_STEP;
 	for ( uint j = jStart; j < gPerFrameConstants.screenHeight; j += PIXEL_SCANNING_STEP )
 	{
@@ -54,14 +55,21 @@ void CS_MAIN( SV_DispatchThreadID(uint3) threadID )
 #endif
 			// Unpack float4 render target data into uint to extract data
 			uint geomSetPrimID = packUnorm4x8(visRaw);
-			uint geomSet = (geomSetPrimID >> GEOM_LOW_BIT) & GEOM_MASK;
-			// Extract packed data
-			uint primitiveID = (geomSetPrimID >> PRIM_ID_LOW_BIT) & PRIM_ID_MASK;
-			uint triIdx0 = INDEXBUFFER_OFFSET(geomSet) + primitiveID * 3 + 0;
-			uint indirectIndex0 = LoadByte(gFilteredIndexBuffer, (triIdx0 << 2));
-			int meshIndex = int(gIndirectDataBuffer[indirectIndex0]);
-			uint value = LoadByte(gPixelCoverageBufferRW, meshIndex << 2);
-			StoreByte(gPixelCoverageBufferRW, meshIndex << 2, value + 1);
+			if (geomSetPrimID != ~0u)
+			{
+				// Extract packed data
+				uint primitiveID = (geomSetPrimID >> PRIM_ID_LOW_BIT) & PRIM_ID_MASK;
+				uint geomSet = (geomSetPrimID >> GEOM_LOW_BIT) & GEOM_MASK;
+
+				uint triIdx0 = INDEXBUFFER_OFFSET(geomSet) + primitiveID * 3 + 0;
+				uint indirectIndex0 = LoadByte(gFilteredIndexBuffer, (triIdx0 << 2));
+				int meshIndex = int(gIndirectDataBuffer[indirectIndex0]);
+
+				meshIndex = int(meshIndex % gPerFrameConstants.materialCount);
+
+				uint value = LoadByte(gPixelCoverageBufferRW, meshIndex << 2);
+				StoreByte(gPixelCoverageBufferRW, meshIndex << 2, value + 1);
+			}
 		}
 	}
     RETURN();
