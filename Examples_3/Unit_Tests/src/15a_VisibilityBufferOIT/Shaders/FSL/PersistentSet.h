@@ -52,9 +52,6 @@ BEGIN_SRT_SET(Persistent)
 #else
     DECL_TEXTURE(Persistent, Tex2D(uint2), gMSAAStencil)
 #endif
-    DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gDiffuseMaps, MAX_TEXTURE_UNITS)
-    DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gNormalMaps, MAX_TEXTURE_UNITS)
-    DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gSpecularMaps, MAX_TEXTURE_UNITS)
 END_SRT_SET(Persistent)
 
     

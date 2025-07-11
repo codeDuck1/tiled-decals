@@ -3763,9 +3763,17 @@ void heapAllocatorFree(HeapAllocator* allocator, uint64_t offset, uint64_t size)
         HeapChunk* prev = &allocator->pFreeChunks[mergedCount - 1];
         HeapChunk* curr = &allocator->pFreeChunks[i];
 
-        if (prev->mOffset + prev->mSize == curr->mOffset)
+        uint64_t nextOffset = prev->mOffset + prev->mSize;
+        uint64_t alignment = allocator->mAlignement;
+        uint64_t alignedNextOffset = (nextOffset + (alignment - 1)) & ~(alignment - 1);
+        if (curr->mOffset == nextOffset)
         {
             prev->mSize += curr->mSize;
+        }
+        else if (curr->mOffset == alignedNextOffset)
+        {
+            uint64_t padding = alignedNextOffset - nextOffset;
+            prev->mSize += padding + curr->mSize;
         }
         else
         {

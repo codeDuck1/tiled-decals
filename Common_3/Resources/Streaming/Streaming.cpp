@@ -24,6 +24,7 @@
 
 #include "../ResourceLoader/Interfaces/IResourceLoader.h"
 #include "Interfaces/IStreaming.h"
+#include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
 enum StreamingZoneState
 {
@@ -38,7 +39,18 @@ typedef struct StreamingZone
     vec3               mCenter;
     StreamingZoneState mState;
     HeapChunk          mAllocations[3];
+    uint32_t           mLastLoaded;
 } StreamingZone;
+
+typedef struct RemovalRequest
+{
+    uint32_t delay;
+    int      boxIdx;
+
+    Texture* pTexture;
+    Texture* pNormal;
+    Texture* pSpecular;
+} RemovalRequest;
 
 typedef struct Streamer
 {
@@ -47,10 +59,12 @@ typedef struct Streamer
     uint32_t       mLiveCount;
     uint32_t       mLiveCountMax;
     int            mLastLoadedIndex;
-    vec3           mLastStreamingPosition;
     Mutex          mMutex;
 
     StreamingSystemState mState;
+
+    uint32_t        mRemovalDelay;
+    RemovalRequest* pRemovalQueue;
 
     Texture** ppTextures;
     Texture** ppNormalMaps;
@@ -69,10 +83,12 @@ typedef struct Streamer
 
     GetTextureFilenameFn getTextureFilename;
 
+    uint32_t mUpdateCount;
 } Streamer;
 
 FORGE_RENDERER_API void addStreamer(const OnGeometryDataLoadedData* desc, Streamer** ppStreamer);
 FORGE_RENDERER_API void removeStreamer(Streamer* pStreamer);
+void                    processRemovals();
 
 struct StreamingRequest
 {
@@ -286,6 +302,8 @@ void initStreamingInterface(StreamingDesc* pDesc)
     gStreamer->ppSpecularMaps = pDesc->ppSpecularMaps;
     gStreamer->mLiveCountMax = pDesc->mLiveCountMax;
     gStreamer->pRenderer = pDesc->pRenderer;
+    gStreamer->pRemovalQueue = NULL;
+    gStreamer->mRemovalDelay = pDesc->mRemovalDelay;
 
     prepareStreamingDefaultTextures();
     prepareStreamingDebugVertexBuffer();
@@ -325,6 +343,10 @@ void initStreamingInterface(StreamingDesc* pDesc)
 
 void exitStreamingInterface()
 {
+    while (arrlenu(gStreamer->pRemovalQueue) > 0)
+    {
+        processRemovals();
+    }
     removeHeapAllocator(gStreamer->pTexturesHeapAllocator);
     removeResourceHeap(gStreamer->pRenderer, gStreamer->pTexturesHeap);
     for (uint32_t i = 0; i < gStreamer->mZonesCount; i++)
@@ -409,6 +431,7 @@ void addStreamer(const OnGeometryDataLoadedData* desc, Streamer** ppStreamer)
 
     pStreamer->mZonesCount = desc->geom->mDrawArgCount;
     pStreamer->pZones = streamingZones;
+    pStreamer->mUpdateCount = 0;
     initMutex(&pStreamer->mMutex);
     *ppStreamer = pStreamer;
 }
@@ -419,6 +442,7 @@ void removeStreamer(Streamer* pStreamer)
 {
     ASSERT(pStreamer);
     exitMutex(&pStreamer->mMutex);
+    arrfree(gStreamer->pRemovalQueue);
     tf_free(pStreamer->pZones);
     tf_free(pStreamer);
 }
@@ -504,18 +528,20 @@ int highestPixelCoverageIndex(const StreamingUpdateDesc* pStreamingLocation)
 int lowestPixelCoverageIndex(const StreamingUpdateDesc* pStreamingLocation)
 {
     uint32_t pixelCoverage = 0xffffffff;
+    uint32_t lastLoaded = (uint32_t)-1;
     int      lowestPixelCoverageIndex = -1;
     for (uint32_t i = 0; i < gStreamer->mZonesCount; i++)
     {
-        uint32_t       currCoverage = pStreamingLocation->pPixelCoverageData[i];
         StreamingZone* currZone = gStreamer->pZones + i;
 
-        if (pixelCoverage > currCoverage && currCoverage > 0)
+        if (currZone->mState == StreamStateLoaded)
         {
-            if (currZone->mState == StreamStateNotLoaded)
+            uint32_t currCoverage = pStreamingLocation->pPixelCoverageData[i];
+            if (pixelCoverage > currCoverage || (pixelCoverage == currCoverage && currZone->mLastLoaded < lastLoaded))
             {
                 pixelCoverage = currCoverage;
                 lowestPixelCoverageIndex = i;
+                lastLoaded = currZone->mLastLoaded;
             }
         }
     }
@@ -526,21 +552,19 @@ void OnStreamingTextureLoaded(const OnTextureLoadedData* loadedTexture, Resource
 {
     acquireMutex(&gStreamer->mMutex);
     StreamingRequest* pRequest = (StreamingRequest*)loadedTexture->pUserData;
-    HeapChunk         heapChunk = {};
-
-    heapAllocatorAlloc(gStreamer->pTexturesHeapAllocator, loadedTexture->mSize, &heapChunk);
-    uint64_t offset = heapChunk.mOffset;
 
     if (pRequest)
     {
         StreamingZone* requestedZone = gStreamer->pZones + pRequest->mID;
         uint32_t       typeIndex = pRequest->mType;
 
-        requestedZone->mAllocations[typeIndex].mOffset = offset;
+        HeapChunk heapChunk = {};
+        heapAllocatorAlloc(gStreamer->pTexturesHeapAllocator, loadedTexture->mSize, &heapChunk);
+        requestedZone->mAllocations[typeIndex].mOffset = heapChunk.mOffset;
         requestedZone->mAllocations[typeIndex].mSize = loadedTexture->mSize;
 
         pPlacement->pHeap = gStreamer->pTexturesHeap;
-        pPlacement->mOffset = offset;
+        pPlacement->mOffset = heapChunk.mOffset;
     }
     else
     {
@@ -551,42 +575,64 @@ void OnStreamingTextureLoaded(const OnTextureLoadedData* loadedTexture, Resource
 
 void requestStreamLoad(int closestBoxIndex)
 {
+    // Check removal queue for box
+    bool haveTextures = false;
+    acquireMutex(&gStreamer->mMutex);
+    for (uint32_t i = 0; i < arrlenu(gStreamer->pRemovalQueue); i++)
+    {
+        RemovalRequest* pRequest = gStreamer->pRemovalQueue + i;
+        if (pRequest->boxIdx == closestBoxIndex)
+        {
+            gStreamer->ppTextures[closestBoxIndex] = pRequest->pTexture;
+            gStreamer->ppNormalMaps[closestBoxIndex] = pRequest->pNormal;
+            gStreamer->ppSpecularMaps[closestBoxIndex] = pRequest->pSpecular;
+            arrdelswap(gStreamer->pRemovalQueue, i);
+            haveTextures = true;
+            break;
+        }
+    }
+    releaseMutex(&gStreamer->mMutex);
+
+    if (!haveTextures)
+    {
+        SyncToken token = {};
+
+        // request loading a material ( 3 textures )
+        StreamingRequest textureRequest = {};
+        textureRequest.mID = closestBoxIndex;
+        textureRequest.mType = DiffuseTexture;
+        TextureLoadDesc desc = {};
+        desc.pFileName = gStreamer->getTextureFilename(closestBoxIndex, DiffuseTexture);
+        desc.ppTexture = &gStreamer->ppTextures[closestBoxIndex];
+        // Textures representing color should be stored in SRGB or HDR format
+        desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
+        desc.mOnTextureLoaded = OnStreamingTextureLoaded;
+        desc.pUserData = &textureRequest;
+        addResource(&desc, &token);
+
+        StreamingRequest normalMapRequest = {};
+        normalMapRequest.mID = closestBoxIndex;
+        normalMapRequest.mType = NormalTexture;
+        desc.pFileName = gStreamer->getTextureFilename(closestBoxIndex, NormalTexture);
+        desc.ppTexture = &gStreamer->ppNormalMaps[closestBoxIndex];
+        desc.pUserData = &normalMapRequest;
+        addResource(&desc, &token);
+
+        StreamingRequest specularMapRequest = {};
+        specularMapRequest.mID = closestBoxIndex;
+        specularMapRequest.mType = SpecularTexture;
+        desc.pFileName = gStreamer->getTextureFilename(closestBoxIndex, SpecularTexture);
+        desc.ppTexture = &gStreamer->ppSpecularMaps[closestBoxIndex];
+        desc.pUserData = &specularMapRequest;
+        addResource(&desc, &token);
+        waitForToken(&token);
+    }
+
+    acquireMutex(&gStreamer->mMutex);
     StreamingZone* requestedZone = gStreamer->pZones + closestBoxIndex;
-
-    SyncToken token = {};
-
-    // request loading a material ( 3 textures )
-    StreamingRequest textureRequest = {};
-    textureRequest.mID = closestBoxIndex;
-    textureRequest.mType = DiffuseTexture;
-    TextureLoadDesc desc = {};
-    desc.pFileName = gStreamer->getTextureFilename(closestBoxIndex, DiffuseTexture);
-    desc.ppTexture = &gStreamer->ppTextures[closestBoxIndex];
-    // Textures representing color should be stored in SRGB or HDR format
-    desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-    desc.mOnTextureLoaded = OnStreamingTextureLoaded;
-    desc.pUserData = &textureRequest;
-    addResource(&desc, &token);
-
-    StreamingRequest normalMapRequest = {};
-    normalMapRequest.mID = closestBoxIndex;
-    normalMapRequest.mType = NormalTexture;
-
-    desc.pFileName = gStreamer->getTextureFilename(closestBoxIndex, NormalTexture);
-    desc.ppTexture = &gStreamer->ppNormalMaps[closestBoxIndex];
-    desc.pUserData = &normalMapRequest;
-    addResource(&desc, &token);
-    StreamingRequest specularMapRequest = {};
-    specularMapRequest.mID = closestBoxIndex;
-    specularMapRequest.mType = SpecularTexture;
-
-    desc.pFileName = gStreamer->getTextureFilename(closestBoxIndex, SpecularTexture);
-    desc.ppTexture = &gStreamer->ppSpecularMaps[closestBoxIndex];
-    desc.pUserData = &specularMapRequest;
-    addResource(&desc, &token);
-    waitForToken(&token);
     requestedZone->mState = StreamStateLoaded;
     gStreamer->mLiveCount++;
+    releaseMutex(&gStreamer->mMutex);
 }
 
 void requestStreamUnload(int furthestBoxIndex)
@@ -594,136 +640,93 @@ void requestStreamUnload(int furthestBoxIndex)
     acquireMutex(&gStreamer->mMutex);
     StreamingZone* requestedZone = gStreamer->pZones + furthestBoxIndex;
 
-    removeResource(gStreamer->ppTextures[furthestBoxIndex]);
+    RemovalRequest request;
+    request.delay = gStreamer->mRemovalDelay;
+    request.boxIdx = furthestBoxIndex;
+    request.pTexture = gStreamer->ppTextures[furthestBoxIndex];
+    request.pNormal = gStreamer->ppNormalMaps[furthestBoxIndex];
+    request.pSpecular = gStreamer->ppSpecularMaps[furthestBoxIndex];
+    arrput(gStreamer->pRemovalQueue, request);
+
     gStreamer->ppTextures[furthestBoxIndex] = gStreamer->pDefaultDiffuseTexture;
-
-    heapAllocatorFree(gStreamer->pTexturesHeapAllocator, requestedZone->mAllocations[0].mOffset, requestedZone->mAllocations[0].mSize);
-
-    removeResource(gStreamer->ppNormalMaps[furthestBoxIndex]);
     gStreamer->ppNormalMaps[furthestBoxIndex] = gStreamer->pDefaultNormalTexture;
-    heapAllocatorFree(gStreamer->pTexturesHeapAllocator, requestedZone->mAllocations[1].mOffset, requestedZone->mAllocations[1].mSize);
-
-    removeResource(gStreamer->ppSpecularMaps[furthestBoxIndex]);
     gStreamer->ppSpecularMaps[furthestBoxIndex] = gStreamer->pDefaultSpecularTexture;
-    heapAllocatorFree(gStreamer->pTexturesHeapAllocator, requestedZone->mAllocations[2].mOffset, requestedZone->mAllocations[2].mSize);
 
     requestedZone->mState = StreamStateNotLoaded;
+    requestedZone->mLastLoaded = gStreamer->mUpdateCount;
     gStreamer->mLiveCount--;
     releaseMutex(&gStreamer->mMutex);
 }
 
-void updateStreamingBoundingBoxes(const StreamingUpdateDesc* pDesc)
+void processRemovals()
 {
+    acquireMutex(&gStreamer->mMutex);
+    for (uint32_t i = 0; i < arrlenu(gStreamer->pRemovalQueue); i++)
+    {
+        RemovalRequest* pRequest = gStreamer->pRemovalQueue + i;
+        pRequest->delay--;
+        if (pRequest->delay == 0)
+        {
+            StreamingZone* zone = gStreamer->pZones + pRequest->boxIdx;
+            removeResource(pRequest->pTexture);
+            heapAllocatorFree(gStreamer->pTexturesHeapAllocator, zone->mAllocations[0].mOffset, zone->mAllocations[0].mSize);
+            removeResource(pRequest->pNormal);
+            heapAllocatorFree(gStreamer->pTexturesHeapAllocator, zone->mAllocations[1].mOffset, zone->mAllocations[1].mSize);
+            removeResource(pRequest->pSpecular);
+            heapAllocatorFree(gStreamer->pTexturesHeapAllocator, zone->mAllocations[2].mOffset, zone->mAllocations[2].mSize);
+            arrdelswap(gStreamer->pRemovalQueue, i);
+        }
+    }
+    releaseMutex(&gStreamer->mMutex);
+}
+
+void updateStreaming(const StreamingUpdateDesc* pDesc)
+{
+    processRemovals();
+
     const uint32_t maxRequests = 2;
     bool           isIdle = true;
 
     for (uint32_t i = 0; i < maxRequests; i++)
     {
-        int closestBoxIndex = closestStreamingBoxIndex(pDesc);
+        int bestBoxIndex = -1;
+        bestBoxIndex = pDesc->mMode == StreamingPixelCoverage ? highestPixelCoverageIndex(pDesc) : closestStreamingBoxIndex(pDesc);
 
         if (pDesc->mMaxLiveMaterials == gStreamer->mLiveCountMax)
         {
             // simple way to allow converging to happen
-            // if camera did not move and we are requesting same streaming box, we don't need to proceed
-            if (closestBoxIndex == gStreamer->mLastLoadedIndex)
+            // if we are requesting same streaming box and don't need to unload, we don't need to proceed
+            if (bestBoxIndex == gStreamer->mLastLoadedIndex && gStreamer->mLiveCount <= gStreamer->mLiveCountMax)
             {
-                if (gStreamer->mLastStreamingPosition == pDesc->mCameraPosition)
-                {
-                    gStreamer->mState = StreamingIdle;
-                    return;
-                }
+                break;
             }
         }
 
         gStreamer->mLiveCountMax = pDesc->mMaxLiveMaterials;
 
-        gStreamer->mLastStreamingPosition = pDesc->mCameraPosition;
-        if (closestBoxIndex > -1)
+        if (bestBoxIndex > -1)
         {
             if (gStreamer->mLiveCount <= gStreamer->mLiveCountMax)
             {
-                requestStreamLoad(closestBoxIndex);
+                requestStreamLoad(bestBoxIndex);
                 isIdle = false;
-                gStreamer->mLastLoadedIndex = closestBoxIndex;
+                gStreamer->mLastLoadedIndex = bestBoxIndex;
             }
         }
-
-        int furthestBoxIndex = furthestStreamingBoxIndex(pDesc);
 
         // unload if we have more than max
         if (gStreamer->mLiveCount > gStreamer->mLiveCountMax)
         {
-            if (furthestBoxIndex > -1)
+            int worstBoxIndex = pDesc->mMode == StreamingPixelCoverage ? lowestPixelCoverageIndex(pDesc) : furthestStreamingBoxIndex(pDesc);
+
+            if (worstBoxIndex > -1)
             {
-                requestStreamUnload(furthestBoxIndex);
+                requestStreamUnload(worstBoxIndex);
                 isIdle = false;
             }
         }
     }
 
     gStreamer->mState = isIdle ? StreamingIdle : StreamingActive;
-}
-
-void updateStreamingPixelCoverage(const StreamingUpdateDesc* pDesc)
-{
-    const uint32_t maxRequests = 64;
-    bool           isIdle = true;
-
-    for (uint32_t i = 0; i < maxRequests; i++)
-    {
-        int closestBoxIndex = highestPixelCoverageIndex(pDesc);
-
-        if (pDesc->mMaxLiveMaterials == gStreamer->mLiveCountMax && (gStreamer->mLiveCount != 0))
-        {
-            // simple way to allow converging to happen
-            // if camera did not move and we are requesting same streaming box, we don't need to proceed
-            if (closestBoxIndex == gStreamer->mLastLoadedIndex)
-            {
-                if (gStreamer->mLastStreamingPosition == pDesc->mCameraPosition)
-                {
-                    gStreamer->mState = StreamingIdle;
-                    return;
-                }
-            }
-        }
-
-        gStreamer->mLiveCountMax = pDesc->mMaxLiveMaterials;
-
-        gStreamer->mLastStreamingPosition = pDesc->mCameraPosition;
-        if (closestBoxIndex > -1)
-        {
-            if (gStreamer->mLiveCount <= gStreamer->mLiveCountMax)
-            {
-                requestStreamLoad(closestBoxIndex);
-                isIdle = false;
-                gStreamer->mLastLoadedIndex = closestBoxIndex;
-            }
-        }
-
-        int furthestBoxIndex = lowestPixelCoverageIndex(pDesc);
-
-        // unload if we have more than max
-        if (gStreamer->mLiveCount > gStreamer->mLiveCountMax)
-        {
-            if (furthestBoxIndex > -1)
-            {
-                requestStreamUnload(furthestBoxIndex);
-                isIdle = false;
-            }
-        }
-    }
-
-    gStreamer->mState = isIdle ? StreamingIdle : StreamingActive;
-}
-
-void updateStreaming(const StreamingUpdateDesc* pDesc)
-{
-    if (pDesc->mMode == StreamingPixelCoverage)
-    {
-        updateStreamingPixelCoverage(pDesc);
-    }
-    else
-    {
-        updateStreamingBoundingBoxes(pDesc);
-    }
+    gStreamer->mUpdateCount++;
 }

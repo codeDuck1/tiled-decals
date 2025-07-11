@@ -349,9 +349,7 @@ typedef struct AppSettings
 
     // Streaming
     bool mDrawDebugBoxes = false;
-
-    // TO BE FIXED : pixel coverage
-    bool mUsePixelCoverage = false;
+    bool mUsePixelCoverage = true;
 
     uint32_t mLiveTexturesMaxCount = 0;
 
@@ -733,6 +731,7 @@ Vector3       gWorldSectorSize = Vector3(60.0f, 20.0f, 25.0f);
 ThreadHandle gWorldStreamingUpdateThread;
 Mutex        gWorldStreamingUpdateMutex;
 bool         gWorldStreamingUpdateFinished = false;
+bool         gStreamingTexturesChanged[gDataBufferCount];
 
 int firstWorldSectorAvailableIndex()
 {
@@ -905,6 +904,7 @@ void unloadWorldSector(int si, int sj)
 
 static void worldStreamingUpdateThreadFunc(void*)
 {
+    acquireMutex(&gWorldStreamingUpdateMutex);
     int32_t baseIndexI = gWorldLocation.mSectorCoord.x;
     int32_t baseIndexJ = gWorldLocation.mSectorCoord.y;
 
@@ -948,6 +948,7 @@ static void worldStreamingUpdateThreadFunc(void*)
         updateWorldSectorMeshConstants(&gWorldSectors[i]);
     }
     gWorldStreamingUpdateFinished = true;
+    releaseMutex(&gWorldStreamingUpdateMutex);
 }
 
 const char* GetSanMiguelTextureFilename(uint32_t id, StreamingResourceType type)
@@ -1442,6 +1443,7 @@ public:
         streamingDesc.ppNormalMaps = gNormalMapsStorage;
         streamingDesc.ppSpecularMaps = gSpecularMapsStorage;
         streamingDesc.mLiveCountMax = gAppSettings.mLiveTexturesMaxCount;
+        streamingDesc.mRemovalDelay = gDataBufferCount + 1;
         streamingDesc.pRenderer = pRenderer;
         // TODO : each platform should be separately investigated what is the optimal heap size
 #ifdef METAL
@@ -1451,6 +1453,10 @@ public:
 #endif
 
         initStreamingInterface(&streamingDesc);
+        for (uint32_t i = 0; i < gDataBufferCount; i++)
+        {
+            gStreamingTexturesChanged[i] = false;
+        }
 
         // get the default 1x1 textures to immediately start rendering without loading any textures
         StreamingState streamingState = {};
@@ -1958,6 +1964,10 @@ public:
             checkbox.pData = &gAppSettings.mDrawDebugBoxes;
             luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Draw Debug Boxes", &checkbox, WIDGET_TYPE_CHECKBOX));
 
+            CheckboxWidget pxCoverage;
+            pxCoverage.pData = &gAppSettings.mUsePixelCoverage;
+            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Use Pixel Coverage", &pxCoverage, WIDGET_TYPE_CHECKBOX));
+
             Scene*           pScene = gWorldSectors[0].pScene;
             SliderUintWidget liveTexturesProp;
             liveTexturesProp.pData = &gAppSettings.mLiveTexturesMaxCount;
@@ -2367,9 +2377,24 @@ public:
         }
 
 #ifdef ENABLE_STREAMING
+        Vector3 cameraPos = pCameraController->getViewPosition();
+
+        if (gFrameCount == 0)
+        {
+            calculateWorldLocation(&cameraPos, &gWorldLocation);
+        }
+
+        WorldLocation currWorldLocation;
+        calculateWorldLocation(&cameraPos, &currWorldLocation);
+
+        // Calculate camera position within the current sector
+        Vector3 scaledSector = gWorldSectorSize * SCENE_SCALE;
+        Vector3 camInSector = cameraPos;
+        camInSector.x -= currWorldLocation.mSectorCoord.x * scaledSector.x;
+        camInSector.z -= currWorldLocation.mSectorCoord.y * scaledSector.z;
 
         StreamingUpdateDesc streamingUpdate = {};
-        streamingUpdate.mCameraPosition = pCameraController->getViewPosition();
+        streamingUpdate.mCameraPosition = camInSector;
         streamingUpdate.mMaxLiveMaterials = gAppSettings.mLiveTexturesMaxCount / 3;
         streamingUpdate.mMode = (gAppSettings.mUsePixelCoverage) ? StreamingPixelCoverage : StreamingBoundingBoxes;
         uint32_t frameIdx = 1 - (gFrameCount % gDataBufferCount);
@@ -2380,28 +2405,31 @@ public:
         }
         updateStreaming(&streamingUpdate);
 
-        if (gFrameCount == 0)
+        StreamingState streamingState = {};
+        getStreamingState(&streamingState);
+        if (streamingState.mState == StreamingActive)
         {
-            calculateWorldLocation(&streamingUpdate.mCameraPosition, &gWorldLocation);
-        }
-
-        WorldLocation currWorldLocation;
-        calculateWorldLocation(&streamingUpdate.mCameraPosition, &currWorldLocation);
-
-        if (gWorldStreamingUpdateFinished == true)
-        {
-            UpdateVBMeshFilterGroupsDesc updateVBMeshFilterGroupsDesc = {};
-            updateVBMeshFilterGroupsDesc.mNumMeshInstance = gMaxMeshCount;
-            updateVBMeshFilterGroupsDesc.pVBMeshInstances = pVBMeshInstances;
-            for (uint32_t i = 0; i < gDataBufferCount; ++i)
+            for (uint32_t i = 0; i < gDataBufferCount; i++)
             {
-                updateVBMeshFilterGroupsDesc.mFrameIndex = i;
-                gVBPreFilterStats[i] = updateVBMeshFilterGroups(pVisibilityBuffer, &updateVBMeshFilterGroupsDesc);
+                gStreamingTexturesChanged[i] = true;
             }
-            gWorldStreamingUpdateFinished = false;
         }
+
         if (tryAcquireMutex(&gWorldStreamingUpdateMutex))
         {
+            if (gWorldStreamingUpdateFinished == true)
+            {
+                UpdateVBMeshFilterGroupsDesc updateVBMeshFilterGroupsDesc = {};
+                updateVBMeshFilterGroupsDesc.mNumMeshInstance = gMaxMeshCount;
+                updateVBMeshFilterGroupsDesc.pVBMeshInstances = pVBMeshInstances;
+                for (uint32_t i = 0; i < gDataBufferCount; ++i)
+                {
+                    updateVBMeshFilterGroupsDesc.mFrameIndex = i;
+                    gVBPreFilterStats[i] = updateVBMeshFilterGroups(pVisibilityBuffer, &updateVBMeshFilterGroupsDesc);
+                }
+                gWorldStreamingUpdateFinished = false;
+            }
+
             // any change happening means we need to unload/load
             if ((currWorldLocation.mSectorCoord.x != gWorldLocation.mSectorCoord.x) ||
                 (currWorldLocation.mSectorCoord.y != gWorldLocation.mSectorCoord.y) ||
@@ -2415,26 +2443,10 @@ public:
                 threadDesc.pData = NULL;
                 strncpy(threadDesc.mThreadName, "World Streaming", sizeof(threadDesc.mThreadName));
                 initThread(&threadDesc, &gWorldStreamingUpdateThread);
+                detachThread(gWorldStreamingUpdateThread);
             }
+
             releaseMutex(&gWorldStreamingUpdateMutex);
-        }
-
-        StreamingState streamingState = {};
-        getStreamingState(&streamingState);
-
-        if (streamingState.mState == StreamingActive)
-        {
-            DescriptorData persistentSetParams[3] = {};
-            persistentSetParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gDiffuseMaps);
-            persistentSetParams[0].mCount = gMaterialCount;
-            persistentSetParams[0].ppTextures = gDiffuseMapsStorage;
-            persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gNormalMaps);
-            persistentSetParams[1].mCount = gMaterialCount;
-            persistentSetParams[1].ppTextures = gNormalMapsStorage;
-            persistentSetParams[2].mIndex = SRT_RES_IDX(SrtData, Persistent, gSpecularMaps);
-            persistentSetParams[2].mCount = gMaterialCount;
-            persistentSetParams[2].ppTextures = gSpecularMapsStorage;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 3, persistentSetParams);
         }
 
 #endif
@@ -2602,6 +2614,37 @@ public:
                 beginUpdateResource(&update);
                 memcpy(update.pMappedData, &gPerFrame[frameIdx].gPerFrameUniformData, sizeof(gPerFrame[frameIdx].gPerFrameUniformData));
                 endUpdateResource(&update);
+            }
+
+            // Update textures after streaming
+            if (gStreamingTexturesChanged[frameIdx])
+            {
+#ifdef VULKAN
+                if (gAppSettings.mAsyncCompute)
+                {
+                    // With async compute enabled, a compute submission may still be
+                    // in-flight for frameIdx. To update the descriptor set without
+                    // validation errors a fence is used for synchronization.
+                    Fence**     ppFence = &gComputeCmdRing.pFences[frameIdx][0];
+                    FenceStatus status;
+                    getFenceStatus(pRenderer, *ppFence, &status);
+                    if (status == FENCE_STATUS_INCOMPLETE)
+                        waitForFences(pRenderer, 1, ppFence);
+                }
+#endif
+
+                DescriptorData perFrameParams[3] = {};
+                perFrameParams[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gDiffuseMaps);
+                perFrameParams[0].mCount = gMaterialCount;
+                perFrameParams[0].ppTextures = gDiffuseMapsStorage;
+                perFrameParams[1].mIndex = SRT_RES_IDX(SrtData, PerFrame, gNormalMaps);
+                perFrameParams[1].mCount = gMaterialCount;
+                perFrameParams[1].ppTextures = gNormalMapsStorage;
+                perFrameParams[2].mIndex = SRT_RES_IDX(SrtData, PerFrame, gSpecularMaps);
+                perFrameParams[2].mCount = gMaterialCount;
+                perFrameParams[2].ppTextures = gSpecularMapsStorage;
+                updateDescriptorSet(pRenderer, frameIdx, pDescriptorSetPerFrame, 3, perFrameParams);
+                gStreamingTexturesChanged[frameIdx] = false;
             }
 
             BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][frameIdx] };
@@ -2932,58 +2975,49 @@ public:
     {
         // Persistent set
         Texture*       godrayTextures[] = { pRenderTargetGodRay[0]->pTexture, pRenderTargetGodRay[1]->pTexture };
-        DescriptorData persistentSetParams[22] = {};
+        DescriptorData persistentSetParams[19] = {};
         persistentSetParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBTex);
         persistentSetParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
-        persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gDiffuseMaps);
-        persistentSetParams[1].mCount = gMaterialCount;
-        persistentSetParams[1].ppTextures = gDiffuseMapsStorage;
-        persistentSetParams[2].mIndex = SRT_RES_IDX(SrtData, Persistent, gNormalMaps);
-        persistentSetParams[2].mCount = gMaterialCount;
-        persistentSetParams[2].ppTextures = gNormalMapsStorage;
-        persistentSetParams[3].mIndex = SRT_RES_IDX(SrtData, Persistent, gSpecularMaps);
-        persistentSetParams[3].mCount = gMaterialCount;
-        persistentSetParams[3].ppTextures = gSpecularMapsStorage;
-        persistentSetParams[4].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexPositionBuffer);
-        persistentSetParams[4].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION);
-        persistentSetParams[5].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexTexCoordBuffer);
-        persistentSetParams[5].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TEXCOORD0);
-        persistentSetParams[6].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexNormalBuffer);
-        persistentSetParams[6].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_NORMAL);
-        persistentSetParams[7].mIndex = SRT_RES_IDX(SrtData, Persistent, gLights);
-        persistentSetParams[7].ppBuffers = &pLightsBuffer;
-        persistentSetParams[8].mIndex = SRT_RES_IDX(SrtData, Persistent, gShadowMap);
-        persistentSetParams[8].ppTextures = &pRenderTargetShadow->pTexture;
-        persistentSetParams[9].mIndex = SRT_RES_IDX(SrtData, Persistent, gHeadIndexBufferSRV);
-        persistentSetParams[9].ppBuffers = &pHeadIndexBufferOIT;
-        persistentSetParams[10].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBDepthLinkedListSRV);
-        persistentSetParams[10].ppBuffers = &pVisBufLinkedListBufferOIT;
-        persistentSetParams[11].mIndex = SRT_RES_IDX(SrtData, Persistent, gGodrayTexture);
-        persistentSetParams[11].ppTextures = &pRenderTargetGodRay[0]->pTexture;
-        persistentSetParams[11].mCount = 1;
-        persistentSetParams[12].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBTextureSampler);
-        persistentSetParams[12].ppSamplers = &pSamplerTrilinearAniso;
-        persistentSetParams[13].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBTextureFilter);
-        persistentSetParams[13].ppSamplers = &pSamplerPointClamp;
-        persistentSetParams[14].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexWeightsBuffer);
-        persistentSetParams[14].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_WEIGHTS);
-        persistentSetParams[15].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexJointsBuffer);
-        persistentSetParams[15].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_JOINTS);
-        persistentSetParams[16].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexDataBuffer);
-        persistentSetParams[16].ppBuffers = &pGeometryBuffer->mIndex.pBuffer;
-        persistentSetParams[17].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthTexture);
-        persistentSetParams[17].ppTextures = &pDepthBuffer->pTexture;
-        persistentSetParams[18].mIndex = SRT_RES_IDX(SrtData, Persistent, gGodrayBlurWeights);
-        persistentSetParams[18].ppBuffers = &pBufferBlurWeights;
-        persistentSetParams[19].mCount = 1;
-        persistentSetParams[19].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxTexture);
-        persistentSetParams[19].ppTextures = &pSkyboxTri;
-        persistentSetParams[20].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
-        persistentSetParams[20].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
-        persistentSetParams[21].mIndex = SRT_RES_IDX(SrtData, Persistent, gMSAAStencil);
-        persistentSetParams[21].ppTextures = &pRenderTargetMSAAEdges->pTexture;
-        persistentSetParams[21].mBindStencilResource = true;
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 22, persistentSetParams);
+        persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexPositionBuffer);
+        persistentSetParams[1].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_POSITION);
+        persistentSetParams[2].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexTexCoordBuffer);
+        persistentSetParams[2].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_TEXCOORD0);
+        persistentSetParams[3].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexNormalBuffer);
+        persistentSetParams[3].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_NORMAL);
+        persistentSetParams[4].mIndex = SRT_RES_IDX(SrtData, Persistent, gLights);
+        persistentSetParams[4].ppBuffers = &pLightsBuffer;
+        persistentSetParams[5].mIndex = SRT_RES_IDX(SrtData, Persistent, gShadowMap);
+        persistentSetParams[5].ppTextures = &pRenderTargetShadow->pTexture;
+        persistentSetParams[6].mIndex = SRT_RES_IDX(SrtData, Persistent, gHeadIndexBufferSRV);
+        persistentSetParams[6].ppBuffers = &pHeadIndexBufferOIT;
+        persistentSetParams[7].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBDepthLinkedListSRV);
+        persistentSetParams[7].ppBuffers = &pVisBufLinkedListBufferOIT;
+        persistentSetParams[8].mIndex = SRT_RES_IDX(SrtData, Persistent, gGodrayTexture);
+        persistentSetParams[8].ppTextures = &pRenderTargetGodRay[0]->pTexture;
+        persistentSetParams[8].mCount = 1;
+        persistentSetParams[9].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBTextureSampler);
+        persistentSetParams[9].ppSamplers = &pSamplerTrilinearAniso;
+        persistentSetParams[10].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBTextureFilter);
+        persistentSetParams[10].ppSamplers = &pSamplerPointClamp;
+        persistentSetParams[11].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexWeightsBuffer);
+        persistentSetParams[11].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_WEIGHTS);
+        persistentSetParams[12].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexJointsBuffer);
+        persistentSetParams[12].ppBuffers = &GET_GEOMETRY_VERTEX_BUFFER(SEMANTIC_JOINTS);
+        persistentSetParams[13].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexDataBuffer);
+        persistentSetParams[13].ppBuffers = &pGeometryBuffer->mIndex.pBuffer;
+        persistentSetParams[14].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthTexture);
+        persistentSetParams[14].ppTextures = &pDepthBuffer->pTexture;
+        persistentSetParams[15].mIndex = SRT_RES_IDX(SrtData, Persistent, gGodrayBlurWeights);
+        persistentSetParams[15].ppBuffers = &pBufferBlurWeights;
+        persistentSetParams[16].mCount = 1;
+        persistentSetParams[16].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxTexture);
+        persistentSetParams[16].ppTextures = &pSkyboxTri;
+        persistentSetParams[17].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
+        persistentSetParams[17].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
+        persistentSetParams[18].mIndex = SRT_RES_IDX(SrtData, Persistent, gMSAAStencil);
+        persistentSetParams[18].ppTextures = &pRenderTargetMSAAEdges->pTexture;
+        persistentSetParams[18].mBindStencilResource = true;
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 19, persistentSetParams);
 
         DescriptorData vbPassTransparentParams[3] = {};
         vbPassTransparentParams[0].mIndex = SRT_RES_IDX(SrtVisibilityPassData, PerBatch, gHeadIndexBufferUAV);
@@ -2994,7 +3028,7 @@ public:
         vbPassTransparentParams[2].ppBuffers = &pGeometryCountBufferOIT;
         updateDescriptorSet(pRenderer, 0, pDescriptorSetVisibilityPassTransparentPerBatch, 3, vbPassTransparentParams);
         // PerFrame set
-        DescriptorData perFrameParams[18] = {};
+        DescriptorData perFrameParams[19] = {};
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
@@ -3030,7 +3064,16 @@ public:
             perFrameParams[14].ppTextures = &pRenderTargetMSAA->pTexture;
             perFrameParams[15].mIndex = SRT_RES_IDX(SrtData, PerFrame, gHistoryTexVBShade);
             perFrameParams[15].ppTextures = &pHistoryRenderTarget[i]->pTexture;
-            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 16, perFrameParams);
+            perFrameParams[16].mIndex = SRT_RES_IDX(SrtData, PerFrame, gDiffuseMaps);
+            perFrameParams[16].mCount = gMaterialCount;
+            perFrameParams[16].ppTextures = gDiffuseMapsStorage;
+            perFrameParams[17].mIndex = SRT_RES_IDX(SrtData, PerFrame, gNormalMaps);
+            perFrameParams[17].mCount = gMaterialCount;
+            perFrameParams[17].ppTextures = gNormalMapsStorage;
+            perFrameParams[18].mIndex = SRT_RES_IDX(SrtData, PerFrame, gSpecularMaps);
+            perFrameParams[18].mCount = gMaterialCount;
+            perFrameParams[18].ppTextures = gSpecularMapsStorage;
+            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 19, perFrameParams);
         }
 
         // resolve VRS set
@@ -3068,16 +3111,9 @@ public:
             triangleFilteringParams[1].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[i * gNumViews];
             triangleFilteringParams[2].mIndex = SRT_RES_IDX(TriangleFilteringSrtData, PerBatch, gIndirectDataBufferRW);
             triangleFilteringParams[2].ppBuffers = &pVisibilityBuffer->ppIndirectDataBuffer[i];
-            if (gAppSettings.mUsePixelCoverage)
-            {
-                triangleFilteringParams[3].mIndex = SRT_RES_IDX(TriangleFilteringSrtData, PerBatch, gPixelCoverageBufferRW);
-                triangleFilteringParams[3].ppBuffers = &gPixelCoverageBuffers[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorTriangleFilteringPerBatch, 4, triangleFilteringParams);
-            }
-            else
-            {
-                updateDescriptorSet(pRenderer, i, pDescriptorTriangleFilteringPerBatch, 3, triangleFilteringParams);
-            }
+            triangleFilteringParams[3].mIndex = SRT_RES_IDX(TriangleFilteringSrtData, PerBatch, gPixelCoverageBufferRW);
+            triangleFilteringParams[3].ppBuffers = &gPixelCoverageBuffers[i];
+            updateDescriptorSet(pRenderer, i, pDescriptorTriangleFilteringPerBatch, 4, triangleFilteringParams);
         }
 
         // Pre Skin Triangles

@@ -65,6 +65,7 @@ typedef struct StreamingDesc
     uint32_t mZonesCount;
     uint32_t mLiveCount;
     uint32_t mLiveCountMax;
+    uint32_t mRemovalDelay;
     uint64_t mTexturesHeapSize;
 
     Texture** ppTextures;
