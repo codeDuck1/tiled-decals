@@ -1,6 +1,6 @@
-[submodule "Art"]
-	path = Art
-	url = ../Art.git
+[submodule "Art_Source_3"]
+	path = Art_Source_3
+	url = ../../Public/Art_Source_3
 	branch = master
 [submodule "Documents"]
 	path = Documents
@@ -49,3 +49,4 @@
 
 #Art_Source : master
 ## Art_Source Repo next to Forge. Used by Jenkins.
+

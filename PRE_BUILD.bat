@@ -45,19 +45,25 @@ if %ERRORLEVEL% NEQ 0 (
     exit /b 2
 )
 
-echo.
-echo Syncing submodules...
-echo You might only have access to Art. This is okay if you're only building for Windows.
-echo.
+set Art_Source_Path="./Art_Source_3"
 
-git submodule update --init --recursive --remote "Art"
-if %ERRORLEVEL% NEQ 0 (
-    echo.
+if exist "%Art_Source_Path%" (
+	echo Syncing art source
+	cd %Art_Source_Path%
+	git fetch
+	git checkout master
+	git pull
+	cd AssetPipeline
+	call asset_pipeline.bat	
+	cd ../../
+) else (
+    echo Folder does not exist.
+	echo.
     echo #####################################################################
     echo #                                                                   #
-    echo #                         PRE_BUILD FAILED!                         #
+    echo #                       PRE_BUILD FAILED!                           #
     echo #                                                                   #
-    echo #   Failed to sync the Art submodule. This is a public submodule,   #
+    echo #                    Art Source not found                           #
     echo #           and you should have been given access to it.            #
     echo #                                                                   #
     echo #####################################################################
@@ -65,6 +71,7 @@ if %ERRORLEVEL% NEQ 0 (
     PAUSE
     exit /b 3
 )
+
 
 git submodule update --init --recursive --remote "Documents"
 git submodule update --init --recursive --remote "Jenkins"
