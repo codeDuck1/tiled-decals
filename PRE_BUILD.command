@@ -50,7 +50,7 @@ then
     echo "#                                                                   #"
     echo "#                         PRE_BUILD FAILED!                         #"
     echo "#                                                                   #"
-    echo "#             \"git submodule sync --recursive\" failed.              #"
+    echo "#             \"git submodule sync --recursive\" failed.            #"
     echo "#     Unable to update submodule remote URLs from .gitmodules.      #"
     echo "#                                                                   #"
     echo "#####################################################################"
@@ -64,25 +64,23 @@ echo "Syncing submodules..."
 echo "You might only have access to Art."
 echo ""
 
-set +e
-    git submodule update --init --recursive --remote "Art"
-    gitSubmoduleUpdateArtResult=$?
-set -e
-if [ $gitSubmoduleUpdateArtResult -ne 0 ]
-then
-    echo ""
-    echo "#####################################################################"
-    echo "#                                                                   #"
-    echo "#                         PRE_BUILD FAILED!                         #"
-    echo "#                                                                   #"
-    echo "#   Failed to sync the Art submodule. This is a public submodule,   #"
-    echo "#           and you should have been given access to it.            #"
-    echo "#                                                                   #"
-    echo "#####################################################################"
-    echo ""
-    pause
-    exit 3
-fi
+set -e  # optional: stop on error
+
+echo "Syncing Art_Source"
+
+cd Art_Source_3 || { echo "Art_Source_3 not found, and you should have been given access to it."; exit 1; }
+
+git fetch
+git checkout master
+git pull
+
+cd AssetPipeline
+
+# Call the assets pipeline, build the tools and cooks everything
+./asset_pipeline.command
+
+cd ../../ || { echo "The-Forge not found"; exit 1; }
+
 
 # If any of these submodules are inaccessible, its not necessarily fatal
 set +e 

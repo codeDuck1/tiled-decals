@@ -262,3 +262,4 @@ Examples_3/Unit_Tests/src/41_CPUCompute/compare_images_handrolled.h
 **/clang-tools/clang-format-files.txt
 **/clang-tools/out-files.txt
 Common_3/Utilities/Math/MathLibrary.h
+Art/*
