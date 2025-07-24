@@ -533,7 +533,7 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
         if resource_decl and is_buffer(resource_decl):
             shader_src += declare_buffer(resource_decl)
             if 'ROOT_CONSTANT' in resource_decl[0]:
-                subs += [ (rf'[^}} ]\s*\b{resource_decl[1]}\b', '\g<0>.data') ]
+                subs += [ (rf'[^}} ]\s*\b{resource_decl[1]}\b', r'\g<0>.data') ]
             continue
 
         # handle references to arrays of structured buffers

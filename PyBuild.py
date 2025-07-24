@@ -43,6 +43,7 @@ import zipfile
 import traceback  # Used to capture callstacks and detect nested calls to ShouldRunStep()
 import glob
 import re
+import multiprocessing
 
 #create global variable for interrupt handler
 setDefines = False
@@ -344,6 +345,221 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 	print("-------------------------------------")
 	print("-------------------------------------")
 	print()
+
+	return result
+
+def invokeAnalysis(basePath: str, jsonPath: str, utName: str):
+	subprocess.run([sys.executable, os.path.join(basePath, 'Common_3/Tools/ForgeShadingLanguage/analysis.py'), jsonPath, utName])
+
+def TestFSLAnalysis(basePath, utPath, conf, device):
+	result = True
+	print("-------------------------------------")
+	print("FSL Analysis")
+	print()
+
+	utName = GetUTNameFromPath(utPath)
+	if utName is None:
+		print("No UT found at this path")
+		print("Path", utPath)
+		return True
+
+	_, referencePath, platformName, utName = GetScreenshotPaths(basePath, utPath, conf, device)
+
+	# Disable analysis test on unsupported platforms
+	supportedPlatforms = ['Orbis', 'Prospero', 'Xbox', 'Android', 'Windows', 'Switch', 'Quest']
+	if platformName not in supportedPlatforms:
+		print("WARNING: No support for FSL analysis on this platform!")
+		return True
+
+	referencePath = referencePath.replace("BrowserstackReferenceImages", "JenkinsReferenceImages")
+	referenceJson = os.path.join(os.path.dirname(referencePath), 'FSLAnalysis', f'{utName}.json')
+	print(f"Baseline: {referenceJson}")
+
+	analysisPath = os.path.join(basePath, utPath)
+
+	platformPathMap = {
+		'Windows': 'PC',
+		'iOS': 'macOS',
+		'MacOS': 'macOS',
+		'Linux': 'SteamOS',
+		'Orbis': 'PS4',
+	}
+	platformComponent = platformPathMap[platformName] if platformName in platformPathMap else platformName
+
+	# Look for FSLAnalysis folder
+	def findAnalysisPath(root: str, requiredComponents):
+		normBase = os.path.normpath(basePath)
+		candidates = []
+		for cur, subdirs, _ in os.walk(root):
+			shortCur = os.path.normpath(cur).replace(normBase, '')
+			shortCur = shortCur.replace('\\', '/')
+			if all([comp in shortCur for comp in requiredComponents]):
+				for subdir in subdirs:
+					if subdir == 'FSLAnalysis':
+						candidates.append(os.path.join(cur, subdir))
+		
+		if len(candidates) > 0:
+			# Handle cases such as a parent directory containing the project name
+			# by choosing the path with the most occurences of the required components
+			occurenceCount = [sum([candidate.replace('\\', '/').count(comp) for comp in requiredComponents]) for candidate in candidates]
+			# For multiple candidates with the same occurences, choose the closest to root
+			maxOccurenceCount = max(occurenceCount)
+			if occurenceCount.count(maxOccurenceCount) > 1:
+				distances = [os.path.normpath(candidate).replace(normBase, '').replace('\\', '/').count('/') for candidate in candidates]
+				minDistance = min([9999 if occurenceCount[i] != maxOccurenceCount else distance for i, distance in enumerate(distances)])
+				return True, candidates[distances.index(minDistance)]
+			else:
+				return True, candidates[occurenceCount.index(maxOccurenceCount)]
+		return False, root
+	
+	analysisPathComponents = [f'/{utName}', f'/{conf}', platformComponent]
+	analysisPathFound, analysisPath = findAnalysisPath(analysisPath, analysisPathComponents)
+	while not analysisPathFound and len(analysisPath) >= len(basePath):
+		analysisPathFound, analysisPath = findAnalysisPath(os.path.dirname(analysisPath), analysisPathComponents)
+	print(f"Analysis path: {analysisPath}")
+	if not analysisPathFound:
+		# Applications without shaders contain no analysis output
+		print("WARNING: No FSL analysis output found!")
+	
+	# Add analysis for projects that serve as dependencies and contain shaders
+	sharedProjects = ['/OS'] # The-Forge on Darwin
+	analysisPathsAll = []
+	if analysisPathFound:
+		analysisPathsAll.append(analysisPath)
+	for shared in sharedProjects:
+		addPath = analysisPath
+		addPathComponents = [shared, f'/{conf}', platformComponent]
+		found, addPath = findAnalysisPath(addPath, addPathComponents)
+		while not found and len(addPath) >= len(basePath):
+			found, addPath = findAnalysisPath(os.path.dirname(addPath), addPathComponents)
+		if found:
+			print(f"Additional shared analysis path: {addPath}")
+			analysisPathsAll.append(addPath)
+
+	# Find all output files
+	jsonList = []
+	sharedJson = []
+	for path in analysisPathsAll:
+		for cur, _, files in os.walk(path):
+			for file in files:
+				if file.endswith('.json'):
+					jsonList.append(os.path.join(cur, file))
+					if path != analysisPath:
+						sharedJson.append(os.path.join(cur, file))
+
+	# Call analysis.py to perform FSL analysis after lowering to an ISA using 
+	# offline compilers. On platforms where offline compilers are not used,
+	# the analysis is done during shader compilation, the files already contain 
+	# the results and analysis.py will exit without doing any additional work.
+	print("Performing remaining analysis")
+	with multiprocessing.Pool(processes=multiprocessing.cpu_count()) as pool:
+		for jsonPath in jsonList:
+			pool.apply_async(invokeAnalysis, (basePath, jsonPath, utName))
+		pool.close()
+		pool.join()
+	print("Analysis complete, comparing to baseline")
+
+	baseline = {}
+	if os.path.exists(referenceJson):
+		with open(referenceJson, 'r') as file:
+			baseline = json.load(file)
+
+	def printResultDiffs(r0, r1):
+		for target in r0.keys():
+			if target not in r1:
+				print(f"\tTarget {target} missing")
+		for target in r1.keys():
+			if target not in r0:
+				print(f"\tNo baseline for target {target}")
+
+		for target, a in r0.items():
+			if target in r1:
+				b = r1[target]
+				if a != b:
+					for item_a in a.items():
+						key = item_a[0]
+						valueBaseline = item_a[1]
+						valueAnalysis = b[key]
+						if valueBaseline != valueAnalysis:	
+							print(f"\t({target}) {key} changed ({valueBaseline} -> {valueAnalysis})")
+
+	# Compare results from analysis and baseline
+	print(f"Comparing {len(jsonList)} results to {len(baseline.keys())} in baseline")
+	analysisNames = [os.path.basename(path) for path in jsonList]
+	baselineChecked = []
+	for newName, newPath in zip(analysisNames, jsonList):
+		with open(newPath, 'r') as new_file:
+			analysis = json.load(new_file)
+			
+			if newName in baseline:
+				baselineChecked.append(newName)
+				matchingBaseline = baseline[newName]
+
+				if matchingBaseline != analysis['results']:
+					print(f"FAILED {analysis['fsl_filename']}:")
+					printResultDiffs(matchingBaseline, analysis['results'])
+					result = False
+			else:
+				if len(analysis['results'].items()) > 0:
+					print(f"FAILED {analysis['fsl_filename']}: Missing baseline")
+					result = False
+	
+	if len(baseline.keys()) != len(baselineChecked):
+		for base in baseline.keys():
+			if base not in baselineChecked:
+				print(f'FAILED: No analysis result {base}')
+		result = False
+
+	if result:
+		print('SUCCESS')
+
+	def writeZip(zipPath, fileList, mode):
+		os.makedirs(os.path.dirname(zipPath), exist_ok=True)
+		with zipfile.ZipFile(zipPath, mode, compression=zipfile.ZIP_DEFLATED) as outZip:
+			for path in fileList:
+				if os.path.basename(path) not in outZip.namelist():
+					outZip.write(path, os.path.basename(path))
+
+	# Output artifacts
+	analysisResult = {}
+	# Read and combine all individual analysis JSON files
+	for individualJson in jsonList:
+		with open(individualJson, 'r') as inFile:
+			data = json.load(inFile)
+			analysisResult[os.path.basename(individualJson)] = data['results']
+	resultPath = os.path.join(basePath, 'Results', 'Analysis', platformName, f'{utName}.json')
+	os.makedirs(os.path.dirname(resultPath), exist_ok=True)
+	with open(resultPath, 'w') as outFile:
+		json.dump(analysisResult, outFile)
+
+	# Raw tool output .txt files to archive in ZIP packages
+	zipTxt = os.path.join(basePath, 'Results', 'AnalysisRaw', platformName, f'{utName}.zip')
+	zipTxtShared = os.path.join(basePath, 'Results', 'AnalysisRaw', platformName, f'SHARED.zip')
+
+	txtUt = []
+	txtShared = []
+	for path in analysisPathsAll:
+		for cur, _, files in os.walk(path):
+			for file in files:
+				if file.endswith('.txt'):
+					filePath = os.path.join(cur, file)
+					if path == analysisPath:
+						txtUt.append(filePath)
+					else:
+						txtShared.append(filePath)
+	
+	if len(txtUt) > 0:
+		writeZip(zipTxt, txtUt, 'w')
+	if len(txtShared) > 0:
+		writeZip(zipTxtShared, txtShared, 'a')
+
+	buildUrl = os.environ.get('BUILD_URL', 'NotJenkins')
+	print(f'\tAfter this platform finishes, these links will be valid:')
+	print(f'\tResult: {buildUrl}artifact/Results/Analysis/{platformName}/{utName}.json')
+	print(f'\tRaw Analysis Output: {buildUrl}artifact/Results/AnalysisRaw/{platformName}/{utName}.zip')
+	print(f'\tRaw Analysis Output (shared shaders): {buildUrl}artifact/Results/AnalysisRaw/{platformName}/SHARED.zip')
+
+	print("-------------------------------------")
 
 	return result
 
@@ -1306,6 +1522,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 		logCheckPassed = True
 		leaksDetected = False
 		screenshotTestingPassed = True
+		fslAnalysisTestingPassed = True
 		#get working directory (excluding the xcodeproj in path)
 		rootPath = os.sep.join(app.split(os.sep)[0:-1])
 		filename = app.split(os.sep)[-1].split(os.extsep)[0]
@@ -1528,18 +1745,21 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 		#Test screenshots
 		if not sanitizer_pass and not browserstackTesting:
 			screenshotTestingPassed = TestScreenshots(currDir, utPath, config, xcode_device, True, "ReloadShader")
+			fslAnalysisTestingPassed = TestFSLAnalysis(currDir, utPath, config, xcode_device)
 
-		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
+		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False or fslAnalysisTestingPassed == False):
 			reason = ""
 			if leaksDetected == True:
 				reason += "Memory Leaks"
 			if screenshotTestingPassed == False:
 				reason += ", Screenshot testing failed"
+			if fslAnalysisTestingPassed == False:
+				reason += ", FSL analysis testing failed"
 			if logCheckPassed == False:
 				reason += ", Log file is outdated"
 			
 			# Warn (but not fail build step) if screenshot testing fails
-			if not screenshotTestingPassed:
+			if not screenshotTestingPassed or not fslAnalysisTestingPassed:
 				shouldWarn = True
 
 			lastSuccess = successfulTests.pop()
@@ -2080,17 +2300,20 @@ def TestLinuxProjects(benchmarkFrames):
 
 				#Test screenshots
 				screenshotTestingPassed = TestScreenshots(currDir, utPath, conf, "linux", True, "ReloadShader")
+				fslAnalysisTestingPassed = TestFSLAnalysis(currDir, utPath, conf, "linux")
 
-				if not errorOccured and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
+				if not errorOccured and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False or fslAnalysisTestingPassed == False):
 					reason = ""
 					if leaksDetected == True:
 						reason += "Memory Leaks"
 					if screenshotTestingPassed == False:
 						reason += ", Screenshot testing failed"
+					if fslAnalysisTestingPassed == False:
+						reason += ", FSL analysis testing failed"
 					if logCheckPassed == False:
 						reason += ", Log file is outdated"
 					
-					if not screenshotTestingPassed:
+					if not screenshotTestingPassed or not fslAnalysisTestingPassed:
 						shouldWarn = True
 
 					lastSuccess = successfulTests.pop()
@@ -2289,8 +2512,14 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 
 		config = "Release" if "Release" in proj else "Debug"
 
+		startAdditionalTests = returnCode != RET_CODE_CRITICAL_ERROR
+		
 		# Test screenshots
-		if returnCode != RET_CODE_CRITICAL_ERROR and not TestScreenshots(basePath, utPath, config, "windows", True, "ReloadShader"):
+		if startAdditionalTests and not TestScreenshots(basePath, utPath, config, "windows", True, "ReloadShader"):
+			returnCode = RET_CODE_CRITICAL_ERROR
+
+		# Test FSL analysis
+		if startAdditionalTests and not TestFSLAnalysis(basePath, utPath, config, "windows"):
 			returnCode = RET_CODE_CRITICAL_ERROR
 
 		if returnCode != RET_CODE_NORMAL:
@@ -2722,15 +2951,18 @@ def TestXboxProjects(benchmarkFrames):
 
 		#Test screenshots
 		screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "xbox", True, "ReloadShader")
+		fslAnalysisTestingPassed = TestFSLAnalysis(basePath, utPath, config, "xbox")
 
-		if testingComplete and (leaksDetected == True or screenshotTestingPassed == False):
+		if testingComplete and (leaksDetected == True or screenshotTestingPassed == False or fslAnalysisTestingPassed == False):
 			reason = ""
 			if leaksDetected == True:
 				reason += "Memory Leaks"
 			if screenshotTestingPassed == False:
 				reason += ", Screenshot testing failed"
+			if fslAnalysisTestingPassed == False:
+				reason += ", FSL analysis testing failed"
 
-			if not screenshotTestingPassed:
+			if not screenshotTestingPassed or not fslAnalysisTestingPassed:
 				shouldWarn = True
 
 			errorOccured = leaksDetected
@@ -2860,6 +3092,7 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 		readLogProc = subprocess.Popen([controlTargetExe, "read-log"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
 
 		screenshotTestingPassed = True
+		fslAnalysisTestingPassed = True
 
 		#Get Contents Dir as this where we output stuff
 		outputDir = os.path.dirname(os.path.dirname(proj))+f"{os.path.sep}Contents"
@@ -2901,11 +3134,14 @@ def TestNintendoSwitchProjects(benchmarkFrames, sanitizer_pass):
 			utPath = utPath.strip('./')
 			utPath = utPath.replace("/", os.sep)
 			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "switch", True, "ReloadShader")
+			fslAnalysisTestingPassed = TestFSLAnalysis(basePath, utPath, config, "switch")
 
-		if retCode == 0 and screenshotTestingPassed == False:
+		if retCode == 0 and (screenshotTestingPassed == False or fslAnalysisTestingPassed == False):
 			reason = ""
 			if screenshotTestingPassed == False:
 				reason += ", Screenshot testing failed"
+			if fslAnalysisTestingPassed == False:
+				reason += ", FSL analysis testing failed"
 
 			shouldWarn = True
 			lastSuccess = successfulTests.pop()
@@ -2972,6 +3208,7 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 
 	for filename in fileList:
 		screenshotTestingPassed = True
+		fslAnalysisTestingPassed = True
 		logCheckPassed = True
         
 		workingDir = os.path.dirname(filename)
@@ -3059,18 +3296,21 @@ def TestOrbisProjects(benchmarkFrames, sanitizer_pass):
 		# Test screenshots
 		if not sanitizer_pass:
 			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "orbis", True, "ReloadShader")
+			fslAnalysisTestingPassed = TestFSLAnalysis(basePath, utPath, config, "orbis")
 
 		leaksDetected = FindMemoryLeaks(memleakFile)
-		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
+		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False or fslAnalysisTestingPassed == False):
 			reason = ""
 			if leaksDetected == True:
 				reason += "Memory Leaks"
 			if screenshotTestingPassed == False:
 				reason += ", Screenshot testing failed"
+			if fslAnalysisTestingPassed == False:
+				reason += ", FSL analysis testing failed"
 			if logCheckPassed == False:
 				reason += ", Log file is outdated"
             
-			if not screenshotTestingPassed:
+			if not screenshotTestingPassed or not fslAnalysisTestingPassed:
 				shouldWarn = True
 
 			lastSuccess = successfulTests.pop()
@@ -3108,6 +3348,7 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 
 	for filename in fileList:
 		screenshotTestingPassed = True
+		fslAnalysisTestingPassed = True
 		logCheckPassed = True
 
 		workingDir = os.path.dirname(filename)
@@ -3140,17 +3381,20 @@ def TestProsperoProjects(benchmarkFrames, sanitizer_pass):
 				logCheckPassed = checkLogStr(logStr, startTime, True)
 		if not sanitizer_pass:
 			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, "prospero", True, "ReloadShader")
+			fslAnalysisTestingPassed = TestFSLAnalysis(basePath, utPath, config, "prospero")
 
 		leaksDetected = FindMemoryLeaks(memleakFile)
-		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
+		if retCode == 0 and (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False or fslAnalysisTestingPassed == False):
 			reason = ""
 			if leaksDetected == True:
 				reason += "Memory Leaks"
 			if screenshotTestingPassed == False:
 				reason += ", Screenshot testing failed"
+			if fslAnalysisTestingPassed == False:
+				reason += ", FSL analysis testing failed"
 			if logCheckPassed == False:
 				reason += ", Log file is outdated"
-			if not screenshotTestingPassed:
+			if not screenshotTestingPassed or not fslAnalysisTestingPassed:
 				shouldWarn = True
 
 			lastSuccess = successfulTests.pop()
@@ -3646,6 +3890,7 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 				device = 'quest'
 
 			screenshotTestingPassed = TestScreenshots(basePath, utPath, config, device, True, "ReloadShader")
+			fslAnalysisTestingPassed = TestFSLAnalysis(basePath, utPath, config, device)
 
 			if retCode == 0:
 				#get log file to extract actuall app name unrelated to apk name.
@@ -3663,16 +3908,18 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 				else:
 					print("Couldn't find mem leak file")
 				
-				if (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False):
+				if (leaksDetected == True or screenshotTestingPassed == False or logCheckPassed == False or fslAnalysisTestingPassed == False):
 					reason = ""
 					if leaksDetected == True:
 						reason += "Memory Leaks"
 					if screenshotTestingPassed == False:
 						reason += ", Screenshot testing failed"
+					if fslAnalysisTestingPassed == False:
+						reason += ", FSL analysis testing failed"
 					if logCheckPassed == False:
 						reason += ", Log file is outdated"
 					
-					if not screenshotTestingPassed:
+					if not screenshotTestingPassed or not fslAnalysisTestingPassed:
 						shouldWarn = True
 
 					lastSuccess = successfulTests.pop()

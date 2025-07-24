@@ -118,6 +118,7 @@ class Features(Enum):
     INVARIANT = 8,
     ATOMICS_64 = 9,
     DYNAMIC_RESOURCES = 10,
+    ANALYZE = 11,
 
 feature_mask = { f: [] for f in Features }
 feature_mask[Features.MULTIVIEW] = [Platforms.QUEST]
@@ -799,7 +800,7 @@ def collect_shader_decl(args, filepath: str, os_target: str, arch_target: str, i
                     cmd += ['-MMD', '-MF', deps_filepath]
 
             if binary.stage is Stages.ROOTSIG:
-                if platform_langs[platform] is 'DIRECT3D12':
+                if platform_langs[platform] == 'DIRECT3D12':
                     cmd += ['-z']
 
             cp = subprocess.run(cmd, input=source, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -848,7 +849,7 @@ def collect_shader_decl(args, filepath: str, os_target: str, arch_target: str, i
             if binary.stage is Stages.GRAPH:
                 doProcess = b'[Shader("node")]' in shaderSource
             if binary.stage is Stages.ROOTSIG:
-                if platform_langs[platform] is 'DIRECT3D12':
+                if platform_langs[platform] == 'DIRECT3D12':
                     doProcess = True
             if binary.stage is Stages.ISPC:
                 doProcess = True

@@ -35,6 +35,9 @@
                     if exist "$(IntermediateOutputPath)/fsl_cmds"\ (
                         del /q "$(IntermediateOutputPath)/fsl_cmds"
                     )
+                    if exist "$(IntermediateOutputPath)/FSLAnalysis"\ (
+                        del /q "$(IntermediateOutputPath)/FSLAnalysis"
+                    )
                 </Command>
                 <VerifyInputsAndOutputsExist>false</VerifyInputsAndOutputsExist>
                 <Outputs>None</Outputs>

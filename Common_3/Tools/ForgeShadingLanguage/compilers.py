@@ -23,9 +23,10 @@
 import shutil
 import subprocess
 import os, sys
-from utils import Platforms, OSTargets, ArchTargets, Features, Stages, ShaderBinary, fsl_platform_assert, WaveopsFlags
+from utils import Platforms, OSTargets, ArchTargets, Features, Stages, ShaderBinary, fsl_assert, fsl_platform_assert, WaveopsFlags
 import tempfile, struct
 import platform
+import analysis
 
 fsl_basepath = os.path.dirname(__file__)
 
@@ -134,7 +135,7 @@ def util_shadertarget_metal(platform : Platforms, binary: ShaderBinary):
             return '2.3'
     return '2.3' # default
 
-def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, dst):
+def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, dst, intermediate_dir: str, analyze_offline: bool):
     
     # remove any existing binaries
     if os.path.exists(dst): os.remove(dst)
@@ -212,6 +213,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             compiled_filepath = dst + f'_{len(compiled_derivatives)}.bsh'
 
             params += ['-DGNM']
+            params += ['-print-register-pressure', 'all']
             if debug: 
                 params += ['-Od']
                 params += ['-cache', '-cachedir', os.path.dirname(dst)]
@@ -241,6 +243,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             compiled_filepath = dst + f'_{len(compiled_derivatives)}.bsh'
 
             params += ['-DGNM']
+            params += ['-print-register-pressure', 'all']
             if debug:
                 params += ['-Od']
                 # This enables shader debugging at source level.
@@ -271,6 +274,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             import xbox as xbox_utils
             params += xbox_utils.compiler_args(binary.features)
             params += xbox_utils.include_dirs()
+            params += xbox_utils.compiler_args_fsl_analysis(compiled_filepath.replace(".dxil", ".json"))
             if debug: params += ['/Zi', '-Qembed_debug']
             else: params += ['-Qstrip_reflect']
             params += ['/T', util_shadertarget_dx(binary.stage, binary.features)]
@@ -375,7 +379,19 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             # just the ShaderList file and doesn't give any context to the user about what's the issue.
             error_filename = src
 
-            if (fsl_platform_assert(platform, cp.returncode == 0, error_filename, message=cp.stdout.decode())):
+            cp_output = cp.stdout.decode()
+            if (fsl_platform_assert(platform, cp.returncode == 0, error_filename, message=cp_output)):
+                return
+
+            if Features.ANALYZE in binary.features:
+                analyze_offline = True
+
+            # FSL analysis on supported platforms
+            fsl_analysis = analysis.perform_fsl_analysis(binary.filename, bin, intermediate_dir, compiled_filepath, cp_output,
+                                                         platform, binary.stage, 
+                                                         util_shadertarget_dx(binary.stage, binary.features) if platform == Platforms.DIRECT3D12 else '',
+                                                         analyze_offline)
+            if fsl_assert(not fsl_analysis.uses_scratch(), error_filename, None, 'Scratch memory used! Indicates spilling.'):
                 return
         
         # We copy the result obj and header file to the intermediate directory

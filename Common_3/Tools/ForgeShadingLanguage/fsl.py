@@ -35,7 +35,8 @@ forge_root = os.path.dirname(os.path.dirname(os.path.dirname(fsl_root)))
 fsl_orbis_root    = os.path.join(forge_root, 'PS4', 'Common_3', 'Tools', 'ForgeShadingLanguage')
 fsl_prospero_root = os.path.join(forge_root, 'Prospero', 'Common_3', 'Tools', 'ForgeShadingLanguage')
 fsl_xbox_root     = os.path.join(forge_root, 'Xbox', 'Common_3', 'Tools', 'ForgeShadingLanguage')
-sys.path.extend( [fsl_root, fsl_orbis_root, fsl_prospero_root, fsl_xbox_root])
+fsl_switch_root     = os.path.join(forge_root, 'Switch', 'Common_3', 'Tools', 'ForgeShadingLanguage')
+sys.path.extend( [fsl_root, fsl_orbis_root, fsl_prospero_root, fsl_xbox_root, fsl_switch_root])
 
 # set default compiler paths
 if not 'FSL_COMPILER_FXC' in os.environ:
@@ -73,6 +74,8 @@ def get_args():
     parser.add_argument('--reloadServerPort', type=int, default=6543,
                         help='Port written to `reload-server.txt` which is used by the device to recompile shaders on a ReloadServer running on this port')
     parser.add_argument('--cache-args', action='store_true', help='Cache arguments used to invoke `fsl.py` and also generate `reload-server.txt` used by ReloadServer client application') 
+    parser.add_argument('--analyzeOffline', default=False, action='store_true', 
+                        help='Perform additional lowering for supported target architectures in order to perform static analysis')
     args = parser.parse_args()
     if args.language:
         args.language = args.language.split()
@@ -118,7 +121,7 @@ def process_binary_declaration(job):
             else:
                 print(f'Compiling {os.getpid()}: {platform.name} {binary.stage.name} \n\t{out_filepath}\n\t{bin_filepath}')
         try:
-            compile_binary(platform, args.debug, binary, out_filepath, bin_filepath)
+            compile_binary(platform, args.debug, binary, out_filepath, bin_filepath, args.intermediateDestination, args.analyzeOffline)
         except SystemExit:
             return 1
 
@@ -129,7 +132,7 @@ def process_binary_declaration(job):
             temp_stage = binary.stage
             binary.stage = stage
             try:
-                compile_binary(platform, args.debug, binary, out_filepath, bin_filepath)
+                compile_binary(platform, args.debug, binary, out_filepath, bin_filepath, args.intermediateDestination, args.analyzeOffline)
             except SystemExit:
                 return 1
             binary.stage = temp_stage
