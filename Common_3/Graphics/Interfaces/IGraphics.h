@@ -2619,6 +2619,7 @@ typedef struct GpuDesc
     uint32_t mAMDBufferMarkerExtension : 1;
     uint32_t mAMDDeviceCoherentMemoryExtension : 1;
     uint32_t mAMDDeviceCoherentMemorySupported : 1;
+    uint32_t mPipelineExecutablePropertiesExtension : 1;
 #if defined(VK_USE_PLATFORM_WIN32_KHR)
     uint32_t mExternalMemoryExtension : 1;
     uint32_t mExternalMemoryWin32Extension : 1;

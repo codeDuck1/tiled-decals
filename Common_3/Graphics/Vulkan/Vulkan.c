@@ -364,7 +364,9 @@ const char* gVkWantedDeviceExtensions[] =
     VK_EXT_DEVICE_MEMORY_REPORT_EXTENSION_NAME,
 #endif
 	/************************************************************************/
+  // Debugging
 	/************************************************************************/
+  VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME,
 	// Debug marker extension in case debug utils is not supported. Should be last element in the array
 	VK_EXT_DEBUG_MARKER_EXTENSION_NAME,
 };
@@ -817,6 +819,13 @@ void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, bool 
 void OpenXRRemoveVKSwapchain(Renderer* pRenderer, SwapChain* pSwapChain);
 void OpenXRVKQueuePresent(const QueuePresentDesc* pQueuePresentDesc);
 
+#if defined(AUTOMATED_TESTING)
+struct ShaderDescNode
+{
+    uint64_t         key;
+    BinaryShaderDesc value;
+}* gShaderDescCache = NULL;
+#endif
 #endif
 
 /************************************************************************/
@@ -2969,6 +2978,8 @@ static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pCon
                         if (strcmp(wantedDeviceExtensions[k], VK_KHR_MULTIVIEW_EXTENSION_NAME) == 0)
                             pGpuDesc->mMultiviewExtension = true;
 #endif
+                        if (strcmp(wantedDeviceExtensions[k], VK_KHR_PIPELINE_EXECUTABLE_PROPERTIES_EXTENSION_NAME) == 0)
+                            pGpuDesc->mPipelineExecutablePropertiesExtension = true;
                         break;
                     }
                 }
@@ -3040,6 +3051,11 @@ static bool QueryGpuInfo(const RendererContextDesc* pDesc, RendererContext* pCon
 
     VkPhysicalDeviceCoherentMemoryFeaturesAMD deviceCoherentFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COHERENT_MEMORY_FEATURES_AMD };
     ADD_TO_NEXT_CHAIN(pGpuDesc->mAMDDeviceCoherentMemoryExtension, deviceCoherentFeatures);
+
+    VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR pipelineExecutablePropertiesFeatures = {
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR
+    };
+    ADD_TO_NEXT_CHAIN(pGpuDesc->mPipelineExecutablePropertiesExtension, pipelineExecutablePropertiesFeatures);
 
     vkGetPhysicalDeviceFeatures2KHR(pGpuDesc->mVk.pGpu, &gpuFeatures2);
 
@@ -3961,6 +3977,13 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 #if defined(QUEST_VR)
     VkPhysicalDeviceMultiviewFeatures multiviewFeatures = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MULTIVIEW_FEATURES };
     ADD_TO_NEXT_CHAIN(pGpu->mMultiviewExtension, multiviewFeatures);
+
+#if defined(AUTOMATED_TESTING)
+    VkPhysicalDevicePipelineExecutablePropertiesFeaturesKHR pipelineExecutablePropertiesFeatures = {
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PIPELINE_EXECUTABLE_PROPERTIES_FEATURES_KHR
+    };
+    ADD_TO_NEXT_CHAIN(pGpu->mPipelineExecutablePropertiesExtension, pipelineExecutablePropertiesFeatures);
+#endif
 #endif
     VkPhysicalDeviceDynamicRenderingFeaturesKHR dynamicRenderingFeatures = {
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES_KHR
@@ -4689,6 +4712,10 @@ void exitRenderer(Renderer* pRenderer)
     SAFE_FREE(gDescriptorLayoutMap[pRenderer->mUnlinkedRendererIndex]);
     SAFE_FREE(gPipelineLayoutMap[pRenderer->mUnlinkedRendererIndex]);
     SAFE_FREE(gStaticSamplerMap[pRenderer->mUnlinkedRendererIndex]);
+
+#if defined(AUTOMATED_TESTING) && defined(QUEST_VR)
+    hmfree(gShaderDescCache);
+#endif
 
     // Destroy the Vulkan bits
     vmaDestroyAllocator(pRenderer->mVk.pVmaAllocator);
@@ -7180,6 +7207,11 @@ void addShaderBinary(Renderer* pRenderer, const BinaryShaderDesc* pDesc, Shader*
 
 #if defined(QUEST_VR)
     pShaderProgram->mIsMultiviewVR = pDesc->mIsMultiviewVR;
+
+#if defined(AUTOMATED_TESTING)
+    // Cache to match pipeline statistics to shader files later
+    hmput(gShaderDescCache, (uint64_t)&pShaderProgram->mVk, *pDesc);
+#endif
 #endif
 
     *ppShaderProgram = pShaderProgram;
@@ -7190,6 +7222,10 @@ void removeShader(Renderer* pRenderer, Shader* pShaderProgram)
     ASSERT(pRenderer);
 
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
+
+#if defined(AUTOMATED_TESTING) && defined(QUEST_VR)
+    hmdel(gShaderDescCache, (uint64_t)&pShaderProgram->mVk);
+#endif
 
     if (pShaderProgram->mStages & SHADER_STAGE_VERT)
     {
@@ -7226,6 +7262,138 @@ void removeShader(Renderer* pRenderer, Shader* pShaderProgram)
 /************************************************************************/
 // Pipeline State Functions
 /************************************************************************/
+void dumpPipelineStatistics(Renderer* pRenderer, const Shader* pShader, const Pipeline* pPipeline)
+{
+    if (pRenderer->pGpu->mPipelineExecutablePropertiesExtension)
+    {
+        // Executables count
+        uint32_t          executableCount = 0;
+        VkPipelineInfoKHR pipelineInfo = { VK_STRUCTURE_TYPE_PIPELINE_INFO_KHR };
+        pipelineInfo.pipeline = pPipeline->mVk.pPipeline;
+        CHECK_VKRESULT(vkGetPipelineExecutablePropertiesKHR(pRenderer->mVk.pDevice, &pipelineInfo, &executableCount, NULL));
+
+        // Executable properties
+        VkPipelineExecutablePropertiesKHR* pExecutableProperties =
+            (VkPipelineExecutablePropertiesKHR*)tf_calloc(executableCount, sizeof(VkPipelineExecutablePropertiesKHR));
+        for (uint32_t i = 0; i < executableCount; ++i)
+        {
+            pExecutableProperties[i].sType = VK_STRUCTURE_TYPE_PIPELINE_EXECUTABLE_PROPERTIES_KHR;
+            pExecutableProperties[i].pNext = NULL;
+        }
+        CHECK_VKRESULT(
+            vkGetPipelineExecutablePropertiesKHR(pRenderer->mVk.pDevice, &pipelineInfo, &executableCount, pExecutableProperties));
+
+        for (uint32_t i = 0; i < executableCount; ++i)
+        {
+            // Statistics count
+            uint32_t                    statisticsCount = 0;
+            VkPipelineExecutableInfoKHR executableInfo = { VK_STRUCTURE_TYPE_PIPELINE_EXECUTABLE_INFO_KHR };
+            executableInfo.pipeline = pPipeline->mVk.pPipeline;
+            executableInfo.executableIndex = i;
+            CHECK_VKRESULT(vkGetPipelineExecutableStatisticsKHR(pRenderer->mVk.pDevice, &executableInfo, &statisticsCount, NULL));
+            // Executable statistics
+            VkPipelineExecutableStatisticKHR* pExecutableStatistics =
+                (VkPipelineExecutableStatisticKHR*)tf_calloc(statisticsCount, sizeof(VkPipelineExecutableStatisticKHR));
+            for (uint32_t j = 0; j < statisticsCount; ++j)
+            {
+                pExecutableStatistics[j].sType = VK_STRUCTURE_TYPE_PIPELINE_EXECUTABLE_STATISTIC_KHR;
+                pExecutableStatistics[j].pNext = NULL;
+            }
+            CHECK_VKRESULT(
+                vkGetPipelineExecutableStatisticsKHR(pRenderer->mVk.pDevice, &executableInfo, &statisticsCount, pExecutableStatistics));
+
+            const int strLimit = 512;
+            char      buffer[strLimit];
+
+            // Filename
+#if defined(AUTOMATED_TESTING) && defined(QUEST_VR)
+            BinaryShaderDesc*      cached = &hmgetp_null(gShaderDescCache, (uint64_t)&pShader->mVk)->value;
+            BinaryShaderStageDesc* cachedStageDesc = NULL;
+            if (pExecutableProperties[i].stages & VK_SHADER_STAGE_VERTEX_BIT)
+            {
+                cachedStageDesc = &cached->mVert;
+            }
+            if (pExecutableProperties[i].stages & VK_SHADER_STAGE_FRAGMENT_BIT)
+            {
+                cachedStageDesc = &cached->mFrag;
+            }
+            if (pExecutableProperties[i].stages & VK_SHADER_STAGE_GEOMETRY_BIT)
+            {
+                cachedStageDesc = &cached->mGeom;
+            }
+            if (pExecutableProperties[i].stages & VK_SHADER_STAGE_TESSELLATION_CONTROL_BIT)
+            {
+                cachedStageDesc = &cached->mHull;
+            }
+            if (pExecutableProperties[i].stages & VK_SHADER_STAGE_TESSELLATION_EVALUATION_BIT)
+            {
+                cachedStageDesc = &cached->mDomain;
+            }
+            if (pExecutableProperties[i].stages & VK_SHADER_STAGE_COMPUTE_BIT)
+            {
+                cachedStageDesc = &cached->mComp;
+            }
+            snprintf(buffer, strLimit, "%s.stats", cachedStageDesc->pName);
+#else
+            snprintf(buffer, strLimit, "%s_%i.stats", pExecutableProperties[i].name, pExecutableProperties[i].stages);
+#endif
+
+            FileStream fs = {};
+            if (fsOpenStreamFromPath(RD_SCREENSHOTS, buffer, FM_WRITE, &fs))
+            {
+                LOGF(eINFO, "Writing pipeline statistics to %s", buffer);
+                int length = 0;
+                for (uint32_t stat = 0; stat < statisticsCount; ++stat)
+                {
+                    switch (pExecutableStatistics[stat].format)
+                    {
+                    case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_BOOL32_KHR:
+                    {
+                        length = snprintf(buffer, strLimit, "%s;%i;%s\n", pExecutableStatistics[stat].name,
+                                          pExecutableStatistics[stat].value.b32, pExecutableStatistics[stat].description);
+                        break;
+                    }
+                    case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_INT64_KHR:
+                    {
+                        length = snprintf(buffer, strLimit, "%s;%li;%s\n", pExecutableStatistics[stat].name,
+                                          pExecutableStatistics[stat].value.i64, pExecutableStatistics[stat].description);
+                        break;
+                    }
+                    case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_UINT64_KHR:
+                    {
+                        length = snprintf(buffer, strLimit, "%s;%lu;%s\n", pExecutableStatistics[stat].name,
+                                          pExecutableStatistics[stat].value.u64, pExecutableStatistics[stat].description);
+                        break;
+                    }
+                    case VK_PIPELINE_EXECUTABLE_STATISTIC_FORMAT_FLOAT64_KHR:
+                    {
+                        length = snprintf(buffer, strLimit, "%s;%lf;%s\n", pExecutableStatistics[stat].name,
+                                          pExecutableStatistics[stat].value.f64, pExecutableStatistics[stat].description);
+                        break;
+                    }
+                    default:
+                    {
+                        length = 0;
+                        break;
+                    }
+                    }
+                    length = MIN(strLimit, MAX(0, length));
+                    VERIFY(fsWriteToStream(&fs, buffer, length) == length);
+                }
+                VERIFY(fsCloseStream(&fs));
+            }
+            else
+            {
+                LOGF(eERROR, "Failed to open file for pipeline statistics: %s.Function %s failed with error: %s", buffer, FS_ERR_CTX.func,
+                     getFSErrCodeString(FS_ERR_CTX.code));
+            }
+
+            tf_free(pExecutableStatistics);
+        }
+        tf_free(pExecutableProperties);
+    }
+}
+
 static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDesc, Pipeline** ppPipeline)
 {
     ASSERT(pRenderer);
@@ -7530,6 +7698,10 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
             .basePipelineIndex = -1,
         };
 
+#if defined(AUTOMATED_TESTING) && defined(QUEST_VR)
+        add_info.flags |= VK_PIPELINE_CREATE_CAPTURE_STATISTICS_BIT_KHR;
+#endif
+
         if ((pShaderProgram->mStages & SHADER_STAGE_TESC) && (pShaderProgram->mStages & SHADER_STAGE_TESE))
             add_info.pTessellationState = &ts;
         else
@@ -7546,6 +7718,10 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
         }
         CHECK_VKRESULT(vkCreateGraphicsPipelines(pRenderer->mVk.pDevice, psoCache, 1, &add_info,
                                                  GetAllocationCallbacks(VK_OBJECT_TYPE_PIPELINE), &(pPipeline->mVk.pPipeline)));
+
+#if defined(AUTOMATED_TESTING) && defined(QUEST_VR)
+        dumpPipelineStatistics(pRenderer, pShaderProgram, pPipeline);
+#endif
 
         if (renderPass.pRenderPass)
         {
@@ -7593,8 +7769,17 @@ static void addComputePipeline(Renderer* pRenderer, const PipelineDesc* pMainDes
             .stage = stage,
             .layout = pipelineLayout->pLayout,
         };
+
+#if defined(AUTOMATED_TESTING) && defined(QUEST_VR)
+        create_info.flags |= VK_PIPELINE_CREATE_CAPTURE_STATISTICS_BIT_KHR;
+#endif
+
         CHECK_VKRESULT(vkCreateComputePipelines(pRenderer->mVk.pDevice, psoCache, 1, &create_info,
                                                 GetAllocationCallbacks(VK_OBJECT_TYPE_PIPELINE), &(pPipeline->mVk.pPipeline)));
+
+#if defined(AUTOMATED_TESTING) && defined(QUEST_VR)
+        dumpPipelineStatistics(pRenderer, pDesc->pShaderProgram, pPipeline);
+#endif
 
         pPipeline->mVk.pPipelineLayout = pipelineLayout;
     }
