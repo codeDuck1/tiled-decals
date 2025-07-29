@@ -677,7 +677,7 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
                 argDescriptor.index = argumentMemberIndex;
                 break;
             case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
-                if (IOS17_RUNTIME)
+                if (IOS18_RUNTIME)
                 {
                     argDescriptor.dataType = MTLDataTypeInstanceAccelerationStructure;
                     argDescriptor.arrayLength = desc->mCount;
@@ -820,7 +820,7 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
             bufferResIndex += arrayCount;
             break;
         case DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE:
-            if (IOS17_RUNTIME)
+            if (IOS18_RUNTIME)
             {
                 pDescriptorSet->pBindings[i] = abMemberIndex++;
                 break;
@@ -980,8 +980,18 @@ void removeDescriptorSet(Renderer* pRenderer, DescriptorSet* pDescriptorSet)
 
 // UAVs, RTs inside arg buffers need to be tracked manually through useResource
 // useHeap ignores all resources with UAV, RT flags
-static void TrackUntrackedResource(DescriptorSet* pDescriptorSet, uint32_t index, const MTLResourceUsage usage, id<MTLResource> resource)
+static void TrackUntrackedResource(Renderer* pRenderer, DescriptorSet* pDescriptorSet, uint32_t index, const MTLResourceUsage usage,
+                                   id<MTLResource> resource)
 {
+#if defined(ENABLE_MTL_RESIDENCY_SETS)
+    if (IOS18_RUNTIME)
+    {
+        if (pRenderer->pGpu->mResidencySetsSupported)
+        {
+            return;
+        }
+    }
+#endif
     if (!pDescriptorSet->ppUntrackedData[index])
     {
         pDescriptorSet->ppUntrackedData[index] = (UntrackedResourceData*)tf_calloc(1, sizeof(UntrackedResourceData));
@@ -999,15 +1009,15 @@ static void TrackUntrackedResource(DescriptorSet* pDescriptorSet, uint32_t index
     dataArray->pResources[dataArray->mCount++] = resource;
 }
 
-static void BindICBDescriptor(DescriptorSet* pDescriptorSet, uint32_t index, const Descriptor* pDesc, uint32_t arrayStart,
-                              uint32_t arrayCount, const DescriptorData* pParam)
+static void BindICBDescriptor(Renderer* pRenderer, DescriptorSet* pDescriptorSet, uint32_t index, const Descriptor* pDesc,
+                              uint32_t arrayStart, uint32_t arrayCount, const DescriptorData* pParam)
 {
     for (uint32_t j = 0; j < arrayCount; ++j)
     {
         [pDescriptorSet->mArgumentEncoder setIndirectCommandBuffer:pParam->ppBuffers[j]->pIndirectCommandBuffer
                                                            atIndex:pDesc->mOffset + arrayStart + j];
 
-        TrackUntrackedResource(pDescriptorSet, index, MTLResourceUsageWrite, pParam->ppBuffers[j]->pIndirectCommandBuffer);
+        TrackUntrackedResource(pRenderer, pDescriptorSet, index, MTLResourceUsageWrite, pParam->ppBuffers[j]->pIndirectCommandBuffer);
     }
 }
 
@@ -1087,8 +1097,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                     {
                         // TODO: pDesc->mUsage?
                         MTLResourceUsage usage = MTLResourceUsageRead;
-
-                        TrackUntrackedResource(pDescriptorSet, index, usage, untracked);
+                        TrackUntrackedResource(pRenderer, pDescriptorSet, index, usage, untracked);
                     }
                 }
                 break;
@@ -1104,7 +1113,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                             const Texture* texture = pParam->ppTextures[0];
                             [pDescriptorSet->mArgumentEncoder setTexture:texture->pUAVDescriptors[j] atIndex:bindIndex + arrayStart + j];
                             MTLResourceUsage usage = MTLResourceUsageRead | MTLResourceUsageWrite;
-                            TrackUntrackedResource(pDescriptorSet, index, usage, texture->pUAVDescriptors[j]);
+                            TrackUntrackedResource(pRenderer, pDescriptorSet, index, usage, texture->pUAVDescriptors[j]);
                         }
                     }
                     else
@@ -1115,7 +1124,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                             [pDescriptorSet->mArgumentEncoder setTexture:texture->pUAVDescriptors[pParam->mUAVMipSlice]
                                                                  atIndex:bindIndex + arrayStart + j];
                             MTLResourceUsage usage = MTLResourceUsageRead | MTLResourceUsageWrite;
-                            TrackUntrackedResource(pDescriptorSet, index, usage, texture->pUAVDescriptors[pParam->mUAVMipSlice]);
+                            TrackUntrackedResource(pRenderer, pDescriptorSet, index, usage, texture->pUAVDescriptors[pParam->mUAVMipSlice]);
                         }
                     }
                 }
@@ -1145,7 +1154,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                     {
                         if (pRenderer->pGpu->mIndirectCommandBuffer)
                         {
-                            BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
+                            BindICBDescriptor(pRenderer, pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
                         }
                     }
                     else
@@ -1168,7 +1177,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                             if ((usage & MTLResourceUsageWrite) || !buffer->pAllocation)
                             {
                                 const Buffer* buffer = pParam->ppBuffers[j];
-                                TrackUntrackedResource(pDescriptorSet, index, usage, buffer->pBuffer);
+                                TrackUntrackedResource(pRenderer, pDescriptorSet, index, usage, buffer->pBuffer);
                             }
                         }
 
@@ -1176,7 +1185,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                         {
                             if (pDesc)
                             {
-                                BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
+                                BindICBDescriptor(pRenderer, pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
                             }
                         }
                     }
@@ -1198,7 +1207,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                     {
                         if (type == DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER)
                         {
-                            BindICBDescriptor(pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
+                            BindICBDescriptor(pRenderer, pDescriptorSet, index, pDesc, arrayStart, arrayCount, pParam);
                         }
                     }
                 }
@@ -1219,7 +1228,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                         [pDescriptorSet->mArgumentEncoder setAccelerationStructure:as atIndex:bindIndex + arrayStart + j];
 
                         MTLResourceUsage usage = MTLResourceUsageRead;
-                        TrackUntrackedResource(pDescriptorSet, index, usage, as);
+                        TrackUntrackedResource(pRenderer, pDescriptorSet, index, usage, as);
                         extern void getMTLAccelerationStructureBottomReferences(AccelerationStructure * pAccelerationStructure,
                                                                                 uint32_t * pOutReferenceCount, NOREFS id * *pOutReferences);
                         uint32_t    bottomRefCount = 0;
@@ -1229,7 +1238,7 @@ void updateDescriptorSet(Renderer* pRenderer, uint32_t index, DescriptorSet* pDe
                         getMTLAccelerationStructureBottomReferences(pParam->ppAccelerationStructures[j], &bottomRefCount, &bottomRefs);
                         for (uint32_t ref = 0; ref < bottomRefCount; ++ref)
                         {
-                            TrackUntrackedResource(pDescriptorSet, index, usage, bottomRefs[ref]);
+                            TrackUntrackedResource(pRenderer, pDescriptorSet, index, usage, bottomRefs[ref]);
                         }
                     }
                 }
@@ -1816,6 +1825,18 @@ VkResult vkAllocateMemory(VkDevice device, const VkMemoryAllocateInfo* pAllocate
 
             device->pHeaps[device->mHeapCount++] = memory->pHeap;
         }
+
+#ifdef ENABLE_MTL_RESIDENCY_SETS
+        if (IOS18_RUNTIME)
+        {
+            if (device->pGpu->mResidencySetsSupported)
+            {
+                MutexLock lock(device->mResidencySetMutex);
+                [device->pMainResidencySet addAllocation:memory->pHeap];
+                device->mResidencySetDirty = true;
+            }
+        }
+#endif
     }
 
 #if !defined(TARGET_APPLE_ARM64)
@@ -1861,6 +1882,18 @@ void vkFreeMemory(VkDevice device, VkDeviceMemory memory, const VkAllocationCall
         }
         --device->mHeapCount;
     }
+
+#ifdef ENABLE_MTL_RESIDENCY_SETS
+    if (IOS18_RUNTIME)
+    {
+        if (device->pGpu->mResidencySetsSupported)
+        {
+            MutexLock lock(device->mResidencySetMutex);
+            [device->pMainResidencySet removeAllocation:memory->pHeap];
+            device->mResidencySetDirty = true;
+        }
+    }
+#endif
 
     [memory->pHeap setPurgeableState:MTLPurgeableStateEmpty];
     memory->pHeap = nil;
@@ -2194,6 +2227,34 @@ static void QueryGpuDesc(GpuDesc* pGpuDesc)
             pGpuDesc->pCounterSetTimestamp && [gpu supportsCounterSampling:MTLCounterSamplingPointAtDrawBoundary];
     }
 
+#ifdef ENABLE_MTL_RESIDENCY_SETS
+    if (IOS18_RUNTIME)
+    {
+        @autoreleasepool
+        {
+            // Attempt creating a residency set to see if they're actually supported
+            MTLResidencySetDescriptor* residencySetDesc;
+            NSError*                   err = nil;
+
+            residencySetDesc = [[MTLResidencySetDescriptor alloc] init];
+            residencySetDesc.label = @"Main Residency Set";
+            residencySetDesc.initialCapacity = 256;
+
+            id<MTLResidencySet> residencySet = [gpu newResidencySetWithDescriptor:residencySetDesc error:&err];
+            if (!residencySet)
+            {
+                LOGF(LogLevel::eWARNING, "Residency sets not supported: %s", [err.description UTF8String]);
+                pGpuDesc->mResidencySetsSupported = 0;
+            }
+            else
+            {
+                LOGF(LogLevel::eINFO, "Residency sets supported");
+                pGpuDesc->mResidencySetsSupported = 1;
+            }
+        }
+    }
+#endif
+
 #ifdef TARGET_IOS
     pGpuDesc->mUnifiedMemorySupport = [gpu hasUnifiedMemory] ? UMA_SUPPORT_READ_WRITE : UMA_SUPPORT_NONE;
 #else
@@ -2418,8 +2479,28 @@ void initRenderer(const char* appName, const RendererDesc* settings, Renderer** 
             UNREF_PARAM(result);
             ASSERT(VK_SUCCESS == result);
         }
-
         LOGF(LogLevel::eINFO, "Renderer: VMA Allocator: %s", pRenderer->pVmaAllocator ? "true" : "false");
+
+#ifdef ENABLE_MTL_RESIDENCY_SETS
+        if (IOS18_RUNTIME)
+        {
+            if (pRenderer->pGpu->mResidencySetsSupported)
+            {
+                MTLResidencySetDescriptor* residencySetDesc;
+                NSError*                   err = nil;
+
+                residencySetDesc = [[MTLResidencySetDescriptor alloc] init];
+                residencySetDesc.label = @"Main Residency Set";
+                residencySetDesc.initialCapacity = 256;
+
+                initMutex(&pRenderer->mResidencySetMutex);
+                MutexLock lock(pRenderer->mResidencySetMutex);
+
+                pRenderer->pMainResidencySet = [pRenderer->pDevice newResidencySetWithDescriptor:residencySetDesc error:&err];
+                pRenderer->mResidencySetDirty = true;
+            }
+        }
+#endif
 
         // Create default resources.
         add_default_resources(pRenderer);
@@ -2453,6 +2534,16 @@ void exitRenderer(Renderer* pRenderer)
         vmaDestroyAllocator(pRenderer->pVmaAllocator);
     }
 
+#ifdef ENABLE_MTL_RESIDENCY_SETS
+    if (IOS18_RUNTIME)
+    {
+        if (pRenderer->pGpu->mResidencySetsSupported)
+        {
+            exitMutex(&pRenderer->mResidencySetMutex);
+            pRenderer->pMainResidencySet = nil;
+        }
+    }
+#endif
     pRenderer->pDevice = nil;
 
     if (pRenderer->pHeapMutex)
@@ -2541,6 +2632,17 @@ void initQueue(Renderer* pRenderer, QueueDesc* pDesc, Queue** ppQueue)
     pQueue->mBarrierFlags = 0;
     pQueue->pQueueFence = [pRenderer->pDevice newFence];
     ASSERT(pQueue->pCommandQueue != nil);
+
+#if defined(ENABLE_MTL_RESIDENCY_SETS)
+    if (IOS18_RUNTIME)
+    {
+        if (pRenderer->pGpu->mResidencySetsSupported)
+        {
+            MutexLock lock(pRenderer->mResidencySetMutex);
+            [pQueue->pCommandQueue addResidencySet:pRenderer->pMainResidencySet];
+        }
+    }
+#endif
 
     *ppQueue = pQueue;
 }
@@ -3032,6 +3134,18 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
         mapBuffer(pRenderer, pBuffer, NULL);
     }
 
+#ifdef ENABLE_MTL_RESIDENCY_SETS
+    if (IOS18_RUNTIME)
+    {
+        if (pRenderer->pGpu->mResidencySetsSupported && pBuffer->pBuffer)
+        {
+            MutexLock lock(pRenderer->mResidencySetMutex);
+            [pRenderer->pMainResidencySet addAllocation:pBuffer->pBuffer];
+            pRenderer->mResidencySetDirty = true;
+        }
+    }
+#endif
+
     pBuffer->mSize = (uint32_t)pDesc->mSize;
     pBuffer->mMemoryUsage = pDesc->mMemoryUsage;
     pBuffer->mNodeIndex = pDesc->mNodeIndex;
@@ -3048,6 +3162,18 @@ void addBuffer(Renderer* pRenderer, const BufferDesc* pDesc, Buffer** ppBuffer)
 void removeBuffer(Renderer* pRenderer, Buffer* pBuffer)
 {
     ASSERT(pBuffer);
+
+#ifdef ENABLE_MTL_RESIDENCY_SETS
+    if (IOS18_RUNTIME)
+    {
+        if (pRenderer->pGpu->mResidencySetsSupported && pBuffer->pBuffer)
+        {
+            MutexLock lock(pRenderer->mResidencySetMutex);
+            [pRenderer->pMainResidencySet removeAllocation:pBuffer->pBuffer];
+            pRenderer->mResidencySetDirty = true;
+        }
+    }
+#endif
 
     if (!(pBuffer->mDescriptors & DESCRIPTOR_TYPE_INDIRECT_COMMAND_BUFFER))
     {
@@ -3081,6 +3207,18 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
 void removeTexture(Renderer* pRenderer, Texture* pTexture)
 {
     ASSERT(pTexture);
+
+#ifdef ENABLE_MTL_RESIDENCY_SETS
+    if (IOS18_RUNTIME)
+    {
+        if (pRenderer->pGpu->mResidencySetsSupported && pTexture->pTexture)
+        {
+            MutexLock lock(pRenderer->mResidencySetMutex);
+            [pRenderer->pMainResidencySet removeAllocation:pTexture->pTexture];
+            pRenderer->mResidencySetDirty = true;
+        }
+    }
+#endif
 
 #if defined(MTL_RAYTRACING_AVAILABLE)
     if (pTexture->mpsTextureAllocator)
@@ -3645,6 +3783,17 @@ void resetCmdPool(Renderer* pRenderer, CmdPool* pCmdPool)
 {
     UNREF_PARAM(pRenderer);
     UNREF_PARAM(pCmdPool);
+
+#if defined(ENABLE_MTL_RESIDENCY_SETS)
+    if (IOS18_RUNTIME)
+    {
+        if (pRenderer->pGpu->mResidencySetsSupported)
+        {
+            MutexLock lock(pRenderer->mResidencySetMutex);
+            [pRenderer->pMainResidencySet requestResidency];
+        }
+    }
+#endif
 }
 
 void beginCmd(Cmd* pCmd)
@@ -4694,6 +4843,21 @@ void queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
 
     @autoreleasepool
     {
+#if defined(ENABLE_MTL_RESIDENCY_SETS)
+        if (IOS18_RUNTIME)
+        {
+            if (ppCmds[0]->pRenderer->pGpu->mResidencySetsSupported)
+            {
+                if (ppCmds[0]->pRenderer->mResidencySetDirty)
+                {
+                    MutexLock lock(ppCmds[0]->pRenderer->mResidencySetMutex);
+                    [ppCmds[0]->pRenderer->pMainResidencySet commit];
+                    ppCmds[0]->pRenderer->mResidencySetDirty = false;
+                }
+            }
+        }
+#endif
+
         // set the queue built-in semaphore to signal when all command lists finished their execution
         __block tfrg_atomic32_t commandsFinished = 0;
         __block Fence* completedFence = NULL;
@@ -5253,9 +5417,37 @@ void util_bind_root_buffer(Cmd* pCmd, const RootDescriptorHandle* pHandle, uint3
     }
 }
 
-void util_set_heaps_graphics(Cmd* pCmd) { [pCmd->pRenderEncoder useHeaps:pCmd->pRenderer->pHeaps count:pCmd->pRenderer->mHeapCount]; }
+void util_set_heaps_graphics(Cmd* pCmd)
+{
+    UNREF_PARAM(pCmd);
+#if defined(ENABLE_MTL_RESIDENCY_SETS)
+    if (IOS18_RUNTIME)
+    {
+        if (pCmd->pRenderer->pGpu->mResidencySetsSupported)
+        {
+            return;
+        }
+    }
+#endif
 
-void util_set_heaps_compute(Cmd* pCmd) { [pCmd->pComputeEncoder useHeaps:pCmd->pRenderer->pHeaps count:pCmd->pRenderer->mHeapCount]; }
+    [pCmd->pRenderEncoder useHeaps:pCmd->pRenderer->pHeaps count:pCmd->pRenderer->mHeapCount];
+}
+
+void util_set_heaps_compute(Cmd* pCmd)
+{
+    UNREF_PARAM(pCmd);
+#if defined(ENABLE_MTL_RESIDENCY_SETS)
+    if (IOS18_RUNTIME)
+    {
+        if (pCmd->pRenderer->pGpu->mResidencySetsSupported)
+        {
+            return;
+        }
+    }
+#endif
+
+    [pCmd->pComputeEncoder useHeaps:pCmd->pRenderer->pHeaps count:pCmd->pRenderer->mHeapCount];
+}
 
 MTLVertexFormat util_to_mtl_vertex_format(const TinyImageFormat format)
 {
@@ -5975,6 +6167,19 @@ void add_texture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppText
         setTextureName(pRenderer, pTexture, pDesc->pName);
     }
 #endif
+
+#ifdef ENABLE_MTL_RESIDENCY_SETS
+    if (IOS18_RUNTIME)
+    {
+        if (pRenderer->pGpu->mResidencySetsSupported && pTexture->pTexture && !(pDesc->mFlags & TEXTURE_CREATION_FLAG_ON_TILE))
+        {
+            MutexLock lock(pRenderer->mResidencySetMutex);
+            [pRenderer->pMainResidencySet addAllocation:pTexture->pTexture];
+            pRenderer->mResidencySetDirty = true;
+        }
+    }
+#endif
+
     *ppTexture = pTexture;
 }
 

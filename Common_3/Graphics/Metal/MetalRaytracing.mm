@@ -58,7 +58,7 @@ struct Raytracing
     Renderer* pRenderer;
 };
 
-struct IOS17_API AccelerationStructure
+struct IOS18_API AccelerationStructure
 {
     id<MTLAccelerationStructure> mAS;
     Buffer*                      pInstanceDescBuffer;
@@ -77,7 +77,7 @@ struct IOS17_API AccelerationStructure
     AccelerationStructureType mType;
 };
 
-IOS17_API
+IOS18_API
 bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
     ASSERT(pRenderer);
@@ -92,7 +92,7 @@ bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
     return true;
 }
 
-IOS17_API
+IOS18_API
 void exitRaytracing(Renderer* pRenderer, Raytracing* pRaytracing)
 {
     ASSERT(pRenderer);
@@ -235,7 +235,7 @@ static inline FORGE_CONSTEXPR MTLAttributeFormat ToMTLAttributeFormat(TinyImageF
 }
 #endif
 
-IOS17_API
+IOS18_API
 static inline FORGE_CONSTEXPR MTLAccelerationStructureInstanceOptions ToMTLASOptions(AccelerationStructureInstanceFlags flags)
 {
     MTLAccelerationStructureInstanceOptions ret = MTLAccelerationStructureInstanceOptionNone;
@@ -249,7 +249,7 @@ static inline FORGE_CONSTEXPR MTLAccelerationStructureInstanceOptions ToMTLASOpt
     return ret;
 }
 
-IOS17_API
+IOS18_API
 void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructureDesc* pDesc,
                               AccelerationStructure** ppAccelerationStructure)
 {
@@ -392,6 +392,15 @@ void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructu
     pAS->mAS = [device newAccelerationStructureWithSize:accelSizes.accelerationStructureSize];
     ASSERT(pAS->mAS);
 
+#ifdef ENABLE_MTL_RESIDENCY_SETS
+    if (IOS18_RUNTIME)
+    {
+        if (pRaytracing->pRenderer->pGpu->mResidencySetsSupported)
+        {
+            [pRaytracing->pRenderer->pMainResidencySet addAllocation:pAS->mAS];
+        }
+    }
+#endif
     // Allocate scratch space Metal uses to build the acceleration structure.
     // Use MTLResourceStorageModePrivate for the best performance because the sample
     // doesn't need access to buffer's contents.
@@ -406,11 +415,21 @@ void addAccelerationStructure(Raytracing* pRaytracing, const AccelerationStructu
     *ppAccelerationStructure = pAS;
 }
 
-IOS17_API
+IOS18_API
 void removeAccelerationStructure(Raytracing* pRaytracing, AccelerationStructure* pAccelerationStructure)
 {
     ASSERT(pRaytracing);
     ASSERT(pAccelerationStructure);
+
+#ifdef ENABLE_MTL_RESIDENCY_SETS
+    if (IOS18_RUNTIME)
+    {
+        if (pRaytracing->pRenderer->pGpu->mResidencySetsSupported)
+        {
+            [pRaytracing->pRenderer->pMainResidencySet removeAllocation:pAccelerationStructure->mAS];
+        }
+    }
+#endif
 
     if (ACCELERATION_STRUCTURE_TYPE_TOP == pAccelerationStructure->mType)
     {
@@ -432,7 +451,7 @@ void removeAccelerationStructure(Raytracing* pRaytracing, AccelerationStructure*
     tf_free(pAccelerationStructure);
 }
 
-IOS17_API
+IOS18_API
 void removeAccelerationStructureScratch(Raytracing* pRaytracing, AccelerationStructure* pAccelerationStructure)
 {
     if (!pAccelerationStructure->pScratchBuffer)
@@ -443,7 +462,7 @@ void removeAccelerationStructureScratch(Raytracing* pRaytracing, AccelerationStr
     pAccelerationStructure->pScratchBuffer = NULL;
 }
 
-IOS17_API
+IOS18_API
 void cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, RaytracingBuildASDesc* pDesc)
 {
     if (!pCmd->pASEncoder)
@@ -474,13 +493,13 @@ void cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Raytracin
     }
 }
 
-IOS17_API
+IOS18_API
 id<MTLAccelerationStructure> getMTLAccelerationStructure(AccelerationStructure* pAccelerationStructure)
 {
     return pAccelerationStructure->mAS;
 }
 
-IOS17_API
+IOS18_API
 void getMTLAccelerationStructureBottomReferences(AccelerationStructure* pAccelerationStructure, uint32_t* pOutReferenceCount,
                                                  NOREFS id** pOutReferences)
 {
