@@ -717,6 +717,9 @@ const uint32_t gDataBufferCount = 2;
 /************************************************************************/
 // Render targets
 /************************************************************************/
+// RT used to have valid bindings when a shadow technique is disabled
+RenderTarget* pDummyRenderTarget3D = NULL;
+RenderTarget* pDummyRenderTarget = NULL;
 RenderTarget* pRenderTargetDepth = NULL;
 RenderTarget* pRenderTargetShadowMap = NULL;
 RenderTarget* pRenderTargetVSM[2] = { NULL };
@@ -4844,6 +4847,37 @@ public:
         return expf(-0.5f * x);
     }
 
+    void addSdfVolumeTextureAtlas()
+    {
+        TextureDesc sdfVolumeTextureAtlasDesc = {};
+        sdfVolumeTextureAtlasDesc.mArraySize = 1;
+        sdfVolumeTextureAtlasDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+        sdfVolumeTextureAtlasDesc.mClearValue = { { 0.f, 0.f, 0.f, 1.f } };
+        sdfVolumeTextureAtlasDesc.mDepth = SDF_VOLUME_TEXTURE_ATLAS_DEPTH;
+        sdfVolumeTextureAtlasDesc.mFormat = TinyImageFormat_R16_SFLOAT;
+        sdfVolumeTextureAtlasDesc.mWidth = SDF_VOLUME_TEXTURE_ATLAS_WIDTH;
+        sdfVolumeTextureAtlasDesc.mHeight = SDF_VOLUME_TEXTURE_ATLAS_HEIGHT;
+        sdfVolumeTextureAtlasDesc.mMipLevels = 1;
+        sdfVolumeTextureAtlasDesc.mSampleCount = SAMPLE_COUNT_1;
+        sdfVolumeTextureAtlasDesc.mSampleQuality = 0;
+        sdfVolumeTextureAtlasDesc.pName = "SDF Volume Texture Atlas";
+        sdfVolumeTextureAtlasDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+
+        TextureLoadDesc sdfVolumeTextureAtlasLoadDesc = {};
+        sdfVolumeTextureAtlasLoadDesc.pDesc = &sdfVolumeTextureAtlasDesc;
+        sdfVolumeTextureAtlasLoadDesc.ppTexture = &pTextureSDFVolumeAtlas;
+        addResource(&sdfVolumeTextureAtlasLoadDesc, NULL);
+    }
+
+    void removeSdfVolumeTextureAtlas()
+    {
+        if (pTextureSDFVolumeAtlas)
+        {
+            removeResource(pTextureSDFVolumeAtlas);
+            pTextureSDFVolumeAtlas = NULL;
+        }
+    }
+
     bool Init() override
     {
         bool threadSystemInitialized = threadSystemInit(&gThreadSystem, &gThreadSystemInitDescDefault);
@@ -5393,24 +5427,8 @@ public:
         /************************************************************************/
         // SDF volume atlas Texture
         /************************************************************************/
-        TextureDesc sdfVolumeTextureAtlasDesc = {};
-        sdfVolumeTextureAtlasDesc.mArraySize = 1;
-        sdfVolumeTextureAtlasDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
-        sdfVolumeTextureAtlasDesc.mClearValue = { { 0.f, 0.f, 0.f, 1.f } };
-        sdfVolumeTextureAtlasDesc.mDepth = SDF_VOLUME_TEXTURE_ATLAS_DEPTH;
-        sdfVolumeTextureAtlasDesc.mFormat = TinyImageFormat_R16_SFLOAT;
-        sdfVolumeTextureAtlasDesc.mWidth = SDF_VOLUME_TEXTURE_ATLAS_WIDTH;
-        sdfVolumeTextureAtlasDesc.mHeight = SDF_VOLUME_TEXTURE_ATLAS_HEIGHT;
-        sdfVolumeTextureAtlasDesc.mMipLevels = 1;
-        sdfVolumeTextureAtlasDesc.mSampleCount = SAMPLE_COUNT_1;
-        sdfVolumeTextureAtlasDesc.mSampleQuality = 0;
-        sdfVolumeTextureAtlasDesc.pName = "SDF Volume Texture Atlas";
-        sdfVolumeTextureAtlasDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-
-        TextureLoadDesc sdfVolumeTextureAtlasLoadDesc = {};
-        sdfVolumeTextureAtlasLoadDesc.pDesc = &sdfVolumeTextureAtlasDesc;
-        sdfVolumeTextureAtlasLoadDesc.ppTexture = &pTextureSDFVolumeAtlas;
-        addResource(&sdfVolumeTextureAtlasLoadDesc, NULL);
+        if (gCurrentShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
+            addSdfVolumeTextureAtlas();
 
         CameraMotionParameters cmp{ 146.0f, 300.0f, 140.0f };
         vec3                   camPos = vec3(120.f + SAN_MIGUEL_OFFSETX, 98.f, 14.f);
@@ -5496,48 +5514,6 @@ public:
         waitForToken(&token);
     }
 
-    void removeRenderTargets()
-    {
-        removeRenderTarget(pRenderer, pRenderTargetIntermediate);
-        removeRenderTarget(pRenderer, pRenderTargetMSAAEdges);
-        removeRenderTarget(pRenderer, pRenderTargetMSAA);
-        removeRenderTarget(pRenderer, pRenderTargetASMColorPass);
-        removeRenderTarget(pRenderer, pRenderTargetASMDEMAtlas);
-        removeRenderTarget(pRenderer, pRenderTargetASMDepthAtlas);
-        removeRenderTarget(pRenderer, pRenderTargetASMDepthPass);
-        for (int32_t i = 0; i < gs_ASMMaxRefinement + 1; ++i)
-        {
-            removeRenderTarget(pRenderer, pRenderTargetASMIndirection[i]);
-            removeRenderTarget(pRenderer, pRenderTargetASMPrerenderIndirection[i]);
-        }
-
-        removeRenderTarget(pRenderer, pRenderTargetASMLodClamp);
-        removeRenderTarget(pRenderer, pRenderTargetASMPrerenderLodClamp);
-
-        removeRenderTarget(pRenderer, pRenderTargetVBPass);
-
-        removeRenderTarget(pRenderer, pRenderTargetDepth);
-        removeRenderTarget(pRenderer, pRenderTargetShadowMap);
-
-        removeRenderTarget(pRenderer, pRenderTargetVSM[0]);
-        removeRenderTarget(pRenderer, pRenderTargetVSM[1]);
-
-        removeRenderTarget(pRenderer, pRenderTargetMSM[0]);
-        removeRenderTarget(pRenderer, pRenderTargetMSM[1]);
-
-        removeResource(pTextureSDFMeshShadow);
-        if (gSupportTextureAtomics)
-        {
-            removeResource(pTextureSSS);
-        }
-        else
-        {
-            removeResource(pBufferSSS);
-        }
-        removeRenderTarget(pRenderer, pRenderTargetSDFMeshVisualization);
-        removeRenderTarget(pRenderer, pRenderTargetUpSampleSDFShadow);
-    }
-
     void Exit() override
     {
         exitScreenshotCapturer();
@@ -5572,11 +5548,8 @@ public:
         tf_delete(pASM);
         tf_delete(pSDFVolumeTextureAtlas);
 
-        if (pTextureSDFVolumeAtlas)
-        {
-            removeResource(pTextureSDFVolumeAtlas);
-            pTextureSDFVolumeAtlas = NULL;
-        }
+        removeSdfVolumeTextureAtlas();
+
         for (uint32_t i = 0; i < gMaterialCount; ++i)
         {
             removeResource(gDiffuseMapsStorage[i]);
@@ -6052,6 +6025,40 @@ public:
         pCameraController->update(deltaTime);
 
         GuiController::updateDynamicUI();
+
+        if (gCurrentShadowType != gCameraUniformData.mShadowType)
+        {
+            waitQueueIdle(pGraphicsQueue);
+
+            switch (gCurrentShadowType)
+            {
+            case SHADOW_TYPE_MSM:
+                removeMsmRenderTargets();
+                break;
+            case SHADOW_TYPE_VSM:
+                removeVsmRenderTargets();
+                break;
+            case SHADOW_TYPE_MESH_BAKED_SDF:
+                removeSdfVolumeTextureAtlas();
+                break;
+            }
+
+            switch (gCameraUniformData.mShadowType)
+            {
+            case SHADOW_TYPE_MSM:
+                addMsmRenderTargets();
+                break;
+            case SHADOW_TYPE_VSM:
+                addVsmRenderTargets();
+                break;
+            case SHADOW_TYPE_MESH_BAKED_SDF:
+                addSdfVolumeTextureAtlas();
+                break;
+            default:
+                break;
+            }
+            prepareDescriptorSets();
+        }
 
         gCurrentShadowType = gCameraUniformData.mShadowType;
 
@@ -7499,19 +7506,174 @@ public:
         return pSwapChain != NULL;
     }
 
+    TinyImageFormat getVsmFloat2Format() const
+    {
+        return pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16_UNORM] & FORMAT_CAP_LINEAR_FILTER ? TinyImageFormat_R16G16_UNORM
+                                                                                                     : TinyImageFormat_R16G16_SFLOAT;
+    }
+
+    TinyImageFormat getVsmFloat4Format() const
+    {
+        return ((FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER) ==
+                (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16B16A16_UNORM] & (FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER)))
+                   ? TinyImageFormat_R16G16B16A16_UNORM
+               : ((FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER) ==
+                  (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R32G32B32A32_SFLOAT] & (FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER)))
+                   ? TinyImageFormat_R32G32B32A32_SFLOAT
+                   : TinyImageFormat_R16G16B16A16_SFLOAT;
+    }
+
+    TinyImageFormat getVsmFormat() const
+    {
+        TinyImageFormat vsmFloat2RTFormat = getVsmFloat2Format();
+        TinyImageFormat vsmFloat4RTFormat = getVsmFloat4Format();
+
+        return gFloat2RWTextureSupported ? vsmFloat2RTFormat : vsmFloat4RTFormat;
+    }
+
+    void addMsmRenderTargets() const
+    {
+        const ClearValue clearColor = { { 1.f, 0 } };
+
+        RenderTargetDesc MSMRTDesc = {};
+        MSMRTDesc.mArraySize = 1;
+        MSMRTDesc.mClearValue.depth = clearColor.depth;
+        MSMRTDesc.mDepth = 1;
+        MSMRTDesc.mFormat = getVsmFloat4Format();
+        MSMRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+        MSMRTDesc.mWidth = SHADOWMAP_RES;
+        MSMRTDesc.mHeight = SHADOWMAP_RES;
+        MSMRTDesc.mSampleCount = SAMPLE_COUNT_1;
+        MSMRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
+        MSMRTDesc.mSampleQuality = 0;
+        MSMRTDesc.pName = "MSM RT 0";
+        addRenderTarget(pRenderer, &MSMRTDesc, &pRenderTargetMSM[0]);
+        MSMRTDesc.pName = "MSM RT 1";
+        addRenderTarget(pRenderer, &MSMRTDesc, &pRenderTargetMSM[1]);
+    }
+
+    void addVsmRenderTargets() const
+    {
+        const ClearValue clearColor = { { 1.f, 0 } };
+
+        RenderTargetDesc VSMRTDesc = {};
+        VSMRTDesc.mArraySize = 1;
+        VSMRTDesc.mClearValue.depth = clearColor.depth;
+        VSMRTDesc.mDepth = 1;
+        VSMRTDesc.mFormat = getVsmFormat();
+        VSMRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+        VSMRTDesc.mWidth = VSM_SHADOWMAP_RES;
+        VSMRTDesc.mHeight = VSM_SHADOWMAP_RES;
+        VSMRTDesc.mSampleCount = SAMPLE_COUNT_1;
+        VSMRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
+        VSMRTDesc.mSampleQuality = 0;
+        VSMRTDesc.pName = "VSM RT 0";
+        addRenderTarget(pRenderer, &VSMRTDesc, &pRenderTargetVSM[0]);
+        VSMRTDesc.pName = "VSM RT 1";
+        addRenderTarget(pRenderer, &VSMRTDesc, &pRenderTargetVSM[1]);
+    }
+
+    void removeMsmRenderTargets()
+    {
+        removeRenderTarget(pRenderer, pRenderTargetMSM[0]);
+        removeRenderTarget(pRenderer, pRenderTargetMSM[1]);
+
+        pRenderTargetMSM[0] = NULL;
+        pRenderTargetMSM[1] = NULL;
+    }
+
+    void removeVsmRenderTargets()
+    {
+        removeRenderTarget(pRenderer, pRenderTargetVSM[0]);
+        removeRenderTarget(pRenderer, pRenderTargetVSM[1]);
+
+        pRenderTargetVSM[0] = NULL;
+        pRenderTargetVSM[1] = NULL;
+    }
+
+    void removeRenderTargets()
+    {
+        removeRenderTarget(pRenderer, pDummyRenderTarget3D);
+        removeRenderTarget(pRenderer, pDummyRenderTarget);
+
+        if (gCameraUniformData.mShadowType == SHADOW_TYPE_MSM)
+            removeMsmRenderTargets();
+        if (gCameraUniformData.mShadowType == SHADOW_TYPE_VSM)
+            removeVsmRenderTargets();
+
+        removeRenderTarget(pRenderer, pRenderTargetASMColorPass);
+        removeRenderTarget(pRenderer, pRenderTargetASMDEMAtlas);
+        removeRenderTarget(pRenderer, pRenderTargetASMDepthAtlas);
+        removeRenderTarget(pRenderer, pRenderTargetASMDepthPass);
+        for (int32_t i = 0; i < gs_ASMMaxRefinement + 1; ++i)
+        {
+            removeRenderTarget(pRenderer, pRenderTargetASMIndirection[i]);
+            removeRenderTarget(pRenderer, pRenderTargetASMPrerenderIndirection[i]);
+
+            pRenderTargetASMIndirection[i] = NULL;
+            pRenderTargetASMPrerenderIndirection[i] = NULL;
+        }
+
+        removeRenderTarget(pRenderer, pRenderTargetASMLodClamp);
+        removeRenderTarget(pRenderer, pRenderTargetASMPrerenderLodClamp);
+
+        pRenderTargetASMColorPass = NULL;
+        pRenderTargetASMDEMAtlas = NULL;
+        pRenderTargetASMDepthAtlas = NULL;
+        pRenderTargetASMDepthPass = NULL;
+
+        pRenderTargetASMLodClamp = NULL;
+        pRenderTargetASMPrerenderLodClamp = NULL;
+
+        removeRenderTarget(pRenderer, pRenderTargetIntermediate);
+        removeRenderTarget(pRenderer, pRenderTargetMSAAEdges);
+        removeRenderTarget(pRenderer, pRenderTargetMSAA);
+
+        removeRenderTarget(pRenderer, pRenderTargetVBPass);
+
+        removeRenderTarget(pRenderer, pRenderTargetDepth);
+        removeRenderTarget(pRenderer, pRenderTargetShadowMap);
+
+        removeResource(pTextureSDFMeshShadow);
+        if (gSupportTextureAtomics)
+        {
+            removeResource(pTextureSSS);
+        }
+        else
+        {
+            removeResource(pBufferSSS);
+        }
+        removeRenderTarget(pRenderer, pRenderTargetSDFMeshVisualization);
+        removeRenderTarget(pRenderer, pRenderTargetUpSampleSDFShadow);
+    }
+
     void addRenderTargets() const
     {
         const uint32_t sceneWidth = gSceneRes.mWidth;
         const uint32_t sceneHeight = gSceneRes.mHeight;
 
         const ClearValue depthStencilClear = { { 0.0f, 0 } };
-        // Used for ESM render target shadow
-        const ClearValue lessEqualDepthStencilClear = { { 1.f, 0 } };
 
         // const ClearValue reverseDepthStencilClear = { {{1.0f, 0}} };
         const ClearValue colorClearBlack = { { 0.0f, 0.0f, 0.0f, 0.0f } };
         const ClearValue colorClearWhite = { { 1.0f, 1.0f, 1.0f, 1.0f } };
         const ClearValue optimizedColorClearBlack = { { 0.0f, 0.0f, 0.0f, 0.0f } };
+
+        RenderTargetDesc dummyRT = {};
+        dummyRT.mArraySize = 1;
+        dummyRT.mClearValue = depthStencilClear;
+        dummyRT.mDepth = 1;
+        dummyRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+        dummyRT.mFormat = getVsmFormat();
+        dummyRT.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+        dummyRT.mWidth = 2;
+        dummyRT.mHeight = 2;
+        dummyRT.mSampleCount = SAMPLE_COUNT_1;
+        dummyRT.mSampleQuality = 0;
+        dummyRT.pName = "Dummy RT";
+        addRenderTarget(pRenderer, &dummyRT, &pDummyRenderTarget);
+        dummyRT.mDepth = 2;
+        addRenderTarget(pRenderer, &dummyRT, &pDummyRenderTarget3D);
 
         /************************************************************************/
         // Main depth buffer
@@ -7641,118 +7803,10 @@ public:
         ESRAM_END_ALLOC(pRenderer);
         currentOffsetESRAM = max(screenShadowOffsetESRAM, currentOffsetESRAM);
 
-        /************************************************************************/
-        // VSM Render Target
-        /************************************************************************/
-        TinyImageFormat vsmFloat2RTFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16_UNORM] & FORMAT_CAP_LINEAR_FILTER
-                                                ? TinyImageFormat_R16G16_UNORM
-                                                : TinyImageFormat_R16G16_SFLOAT;
-        TinyImageFormat vsmFloat4RTFormat =
-            ((FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER) ==
-             (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R16G16B16A16_UNORM] & (FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER)))
-                ? TinyImageFormat_R16G16B16A16_UNORM
-            : ((FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER) ==
-               (pRenderer->pGpu->mFormatCaps[TinyImageFormat_R32G32B32A32_SFLOAT] & (FORMAT_CAP_READ_WRITE | FORMAT_CAP_LINEAR_FILTER)))
-                ? TinyImageFormat_R32G32B32A32_SFLOAT
-                : TinyImageFormat_R16G16B16A16_SFLOAT;
-
-        RenderTargetDesc VSMRTDesc = {};
-        VSMRTDesc.mArraySize = 1;
-        VSMRTDesc.mClearValue.depth = lessEqualDepthStencilClear.depth;
-        VSMRTDesc.mDepth = 1;
-        VSMRTDesc.mFormat = gFloat2RWTextureSupported ? vsmFloat2RTFormat : vsmFloat4RTFormat;
-        VSMRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        VSMRTDesc.mWidth = VSM_SHADOWMAP_RES;
-        VSMRTDesc.mHeight = VSM_SHADOWMAP_RES;
-        VSMRTDesc.mSampleCount = SAMPLE_COUNT_1;
-        VSMRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
-        VSMRTDesc.mSampleQuality = 0;
-        VSMRTDesc.pName = "VSM RT 0";
-        addRenderTarget(pRenderer, &VSMRTDesc, &pRenderTargetVSM[0]);
-        VSMRTDesc.pName = "VSM RT 1";
-        addRenderTarget(pRenderer, &VSMRTDesc, &pRenderTargetVSM[1]);
-
-        /************************************************************************/
-        // MSM Render Target
-        /************************************************************************/
-        RenderTargetDesc MSMRTDesc = {};
-        MSMRTDesc.mArraySize = 1;
-        MSMRTDesc.mClearValue.depth = lessEqualDepthStencilClear.depth;
-        MSMRTDesc.mDepth = 1;
-        MSMRTDesc.mFormat = vsmFloat4RTFormat;
-        MSMRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        MSMRTDesc.mWidth = SHADOWMAP_RES;
-        MSMRTDesc.mHeight = SHADOWMAP_RES;
-        MSMRTDesc.mSampleCount = SAMPLE_COUNT_1;
-        MSMRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
-        MSMRTDesc.mSampleQuality = 0;
-        MSMRTDesc.pName = "MSM RT 0";
-        addRenderTarget(pRenderer, &MSMRTDesc, &pRenderTargetMSM[0]);
-        MSMRTDesc.pName = "MSM RT 1";
-        addRenderTarget(pRenderer, &MSMRTDesc, &pRenderTargetMSM[1]);
-
-        /*************************************/
-        // SDF mesh visualization render target
-        /*************************************/
-        RenderTargetDesc sdfMeshVisualizationRTDesc = {};
-        sdfMeshVisualizationRTDesc.mArraySize = 1;
-        sdfMeshVisualizationRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
-        sdfMeshVisualizationRTDesc.mClearValue = colorClearBlack;
-        sdfMeshVisualizationRTDesc.mDepth = 1;
-        sdfMeshVisualizationRTDesc.mFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_R32G32B32A32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
-                                                 ? TinyImageFormat_R32G32B32A32_SFLOAT
-                                                 : TinyImageFormat_R16G16B16A16_SFLOAT;
-        sdfMeshVisualizationRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        sdfMeshVisualizationRTDesc.mWidth = sceneWidth / SDF_SHADOW_DOWNSAMPLE_VALUE;
-        sdfMeshVisualizationRTDesc.mHeight = sceneHeight / SDF_SHADOW_DOWNSAMPLE_VALUE;
-        sdfMeshVisualizationRTDesc.mMipLevels = 1;
-        sdfMeshVisualizationRTDesc.mSampleCount = SAMPLE_COUNT_1;
-        sdfMeshVisualizationRTDesc.mSampleQuality = 0;
-        sdfMeshVisualizationRTDesc.pName = "SDF Mesh Visualization RT";
-        sdfMeshVisualizationRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
-        addRenderTarget(pRenderer, &sdfMeshVisualizationRTDesc, &pRenderTargetSDFMeshVisualization);
-
-        TextureDesc sdfMeshShadowRTDesc = {};
-        sdfMeshShadowRTDesc.mArraySize = 1;
-        sdfMeshShadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
-        sdfMeshShadowRTDesc.mClearValue = colorClearBlack;
-        sdfMeshShadowRTDesc.mDepth = 1;
-        sdfMeshShadowRTDesc.mFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_R32G32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
-                                          ? TinyImageFormat_R32G32_SFLOAT
-                                          : TinyImageFormat_R16G16_SFLOAT;
-        sdfMeshShadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-#if ENABLE_SDF_SHADOW_DOWNSAMPLE
-        sdfMeshShadowRTDesc.mWidth = sceneWidth / SDF_SHADOW_DOWNSAMPLE_VALUE;
-        sdfMeshShadowRTDesc.mHeight = sceneHeight / SDF_SHADOW_DOWNSAMPLE_VALUE;
-#else
-        sdfMeshShadowRTDesc.mWidth = sceneWidth;
-        sdfMeshShadowRTDesc.mHeight = sceneHeight;
-#endif
-        sdfMeshShadowRTDesc.mMipLevels = 1;
-        sdfMeshShadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
-        sdfMeshShadowRTDesc.mSampleQuality = 0;
-        sdfMeshShadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
-        sdfMeshShadowRTDesc.pName = "SDF Mesh Shadow Pass RT";
-        TextureLoadDesc sdfMeshShadowLoadDesc = {};
-        sdfMeshShadowLoadDesc.pDesc = &sdfMeshShadowRTDesc;
-        sdfMeshShadowLoadDesc.ppTexture = &pTextureSDFMeshShadow;
-        addResource(&sdfMeshShadowLoadDesc, NULL);
-
-        RenderTargetDesc upSampleSDFShadowRTDesc = {};
-        upSampleSDFShadowRTDesc.mArraySize = 1;
-        upSampleSDFShadowRTDesc.mClearValue = colorClearBlack;
-        upSampleSDFShadowRTDesc.mDepth = 1;
-        upSampleSDFShadowRTDesc.mFormat = TinyImageFormat_R16_SFLOAT;
-        upSampleSDFShadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        upSampleSDFShadowRTDesc.mWidth = sceneWidth;
-        upSampleSDFShadowRTDesc.mHeight = sceneHeight;
-        upSampleSDFShadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        upSampleSDFShadowRTDesc.mMipLevels = 1;
-        upSampleSDFShadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
-        upSampleSDFShadowRTDesc.mSampleQuality = 0;
-        upSampleSDFShadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
-        upSampleSDFShadowRTDesc.pName = "Upsample SDF Mesh Shadow";
-        addRenderTarget(pRenderer, &upSampleSDFShadowRTDesc, &pRenderTargetUpSampleSDFShadow);
+        if (gCurrentShadowType == SHADOW_TYPE_VSM)
+            addVsmRenderTargets();
+        if (gCurrentShadowType == SHADOW_TYPE_MSM)
+            addMsmRenderTargets();
 
         /************************************************************************/
         // ASM Depth Pass Render Target
@@ -7790,77 +7844,6 @@ public:
         ASMColorPassRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         ASMColorPassRT.pName = "ASM Depth Pass RT";
         addRenderTarget(pRenderer, &ASMColorPassRT, &pRenderTargetASMColorPass);
-        /************************************************************************/
-        // Visibility buffer Pass Render Target
-        /************************************************************************/
-        RenderTargetDesc vbRTDesc = {};
-        vbRTDesc.mArraySize = 1;
-        vbRTDesc.mClearValue = colorClearWhite;
-        vbRTDesc.mDepth = 1;
-        vbRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        vbRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
-        vbRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
-        vbRTDesc.mWidth = sceneWidth;
-        vbRTDesc.mHeight = sceneHeight;
-        vbRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
-        vbRTDesc.mSampleQuality = 0;
-        vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
-        vbRTDesc.pName = "VB RT";
-        addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
-        /************************************************************************/
-        // MSAA render target
-        /************************************************************************/
-        RenderTargetDesc msaaRTDesc = {};
-        msaaRTDesc.mArraySize = 1;
-        msaaRTDesc.mClearValue = optimizedColorClearBlack;
-        msaaRTDesc.mDepth = 1;
-        msaaRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        msaaRTDesc.mFormat = pSwapChain->mFormat;
-        msaaRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        msaaRTDesc.mHeight = sceneHeight;
-        msaaRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
-        msaaRTDesc.mSampleQuality = 0;
-        msaaRTDesc.mWidth = sceneWidth;
-        msaaRTDesc.pName = "MSAA RT";
-        // Disabling compression data will avoid decompression phase before resolve pass.
-        // However, the shading pass will require more memory bandwidth.
-        // We measured with and without compression and without compression is faster in our case.
-#ifndef PROSPERO
-        msaaRTDesc.mFlags = TEXTURE_CREATION_FLAG_NO_COMPRESSION;
-#endif
-        msaaRTDesc.mFlags |= TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
-        addRenderTarget(pRenderer, &msaaRTDesc, &pRenderTargetMSAA);
-
-        /************************************************************************/
-        // MSAA edges render target
-        /************************************************************************/
-        TinyImageFormat       stencilImageFormat = TinyImageFormat_S8_UINT;
-        const TinyImageFormat candidateStencilFormats[] = { TinyImageFormat_S8_UINT, TinyImageFormat_D24_UNORM_S8_UINT,
-                                                            TinyImageFormat_D16_UNORM_S8_UINT, TinyImageFormat_D32_SFLOAT_S8_UINT };
-        for (uint32_t i = 0; i < TF_ARRAY_COUNT(candidateStencilFormats); ++i)
-        {
-            TinyImageFormat  candidateFormat = candidateStencilFormats[i];
-            FormatCapability capMask = FORMAT_CAP_DEPTH_STENCIL | FORMAT_CAP_READ;
-            if ((pRenderer->pGpu->mFormatCaps[candidateFormat] & capMask) == capMask)
-            {
-                stencilImageFormat = candidateFormat;
-                break;
-            }
-        }
-        RenderTargetDesc msaaStencilRT = {};
-        msaaStencilRT.mArraySize = 1;
-        msaaStencilRT.mClearValue = depthStencilClear;
-        msaaStencilRT.mDepth = 1;
-        msaaStencilRT.mFormat = stencilImageFormat;
-        msaaStencilRT.mStartState = RESOURCE_STATE_DEPTH_READ;
-        msaaStencilRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        msaaStencilRT.mHeight = sceneHeight;
-        msaaStencilRT.mWidth = sceneWidth;
-        msaaStencilRT.mSampleCount = gAppSettings.mMsaaLevel;
-        msaaStencilRT.mSampleQuality = 0;
-        msaaStencilRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
-        msaaStencilRT.pName = "Stencil Buffer MSAA";
-        addRenderTarget(pRenderer, &msaaStencilRT, &pRenderTargetMSAAEdges);
 
         /************************************************************************/
         // ASM Depth Atlas Render Target
@@ -7937,6 +7920,141 @@ public:
         lodClampRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         addRenderTarget(pRenderer, &lodClampRTDesc, &pRenderTargetASMLodClamp);
         addRenderTarget(pRenderer, &lodClampRTDesc, &pRenderTargetASMPrerenderLodClamp);
+
+        /*************************************/
+        // SDF mesh visualization render target
+        /*************************************/
+        RenderTargetDesc sdfMeshVisualizationRTDesc = {};
+        sdfMeshVisualizationRTDesc.mArraySize = 1;
+        sdfMeshVisualizationRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+        sdfMeshVisualizationRTDesc.mClearValue = colorClearBlack;
+        sdfMeshVisualizationRTDesc.mDepth = 1;
+        sdfMeshVisualizationRTDesc.mFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_R32G32B32A32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
+                                                 ? TinyImageFormat_R32G32B32A32_SFLOAT
+                                                 : TinyImageFormat_R16G16B16A16_SFLOAT;
+        sdfMeshVisualizationRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+        sdfMeshVisualizationRTDesc.mWidth = sceneWidth / SDF_SHADOW_DOWNSAMPLE_VALUE;
+        sdfMeshVisualizationRTDesc.mHeight = sceneHeight / SDF_SHADOW_DOWNSAMPLE_VALUE;
+        sdfMeshVisualizationRTDesc.mMipLevels = 1;
+        sdfMeshVisualizationRTDesc.mSampleCount = SAMPLE_COUNT_1;
+        sdfMeshVisualizationRTDesc.mSampleQuality = 0;
+        sdfMeshVisualizationRTDesc.pName = "SDF Mesh Visualization RT";
+        sdfMeshVisualizationRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        addRenderTarget(pRenderer, &sdfMeshVisualizationRTDesc, &pRenderTargetSDFMeshVisualization);
+
+        TextureDesc sdfMeshShadowRTDesc = {};
+        sdfMeshShadowRTDesc.mArraySize = 1;
+        sdfMeshShadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+        sdfMeshShadowRTDesc.mClearValue = colorClearBlack;
+        sdfMeshShadowRTDesc.mDepth = 1;
+        sdfMeshShadowRTDesc.mFormat = pRenderer->pGpu->mFormatCaps[TinyImageFormat_R32G32_SFLOAT] & FORMAT_CAP_LINEAR_FILTER
+                                          ? TinyImageFormat_R32G32_SFLOAT
+                                          : TinyImageFormat_R16G16_SFLOAT;
+        sdfMeshShadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+#if ENABLE_SDF_SHADOW_DOWNSAMPLE
+        sdfMeshShadowRTDesc.mWidth = sceneWidth / SDF_SHADOW_DOWNSAMPLE_VALUE;
+        sdfMeshShadowRTDesc.mHeight = sceneHeight / SDF_SHADOW_DOWNSAMPLE_VALUE;
+#else
+        sdfMeshShadowRTDesc.mWidth = sceneWidth;
+        sdfMeshShadowRTDesc.mHeight = sceneHeight;
+#endif
+        sdfMeshShadowRTDesc.mMipLevels = 1;
+        sdfMeshShadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
+        sdfMeshShadowRTDesc.mSampleQuality = 0;
+        sdfMeshShadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        sdfMeshShadowRTDesc.pName = "SDF Mesh Shadow Pass RT";
+        TextureLoadDesc sdfMeshShadowLoadDesc = {};
+        sdfMeshShadowLoadDesc.pDesc = &sdfMeshShadowRTDesc;
+        sdfMeshShadowLoadDesc.ppTexture = &pTextureSDFMeshShadow;
+        addResource(&sdfMeshShadowLoadDesc, NULL);
+
+        RenderTargetDesc upSampleSDFShadowRTDesc = {};
+        upSampleSDFShadowRTDesc.mArraySize = 1;
+        upSampleSDFShadowRTDesc.mClearValue = colorClearBlack;
+        upSampleSDFShadowRTDesc.mDepth = 1;
+        upSampleSDFShadowRTDesc.mFormat = TinyImageFormat_R16_SFLOAT;
+        upSampleSDFShadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+        upSampleSDFShadowRTDesc.mWidth = sceneWidth;
+        upSampleSDFShadowRTDesc.mHeight = sceneHeight;
+        upSampleSDFShadowRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        upSampleSDFShadowRTDesc.mMipLevels = 1;
+        upSampleSDFShadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
+        upSampleSDFShadowRTDesc.mSampleQuality = 0;
+        upSampleSDFShadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        upSampleSDFShadowRTDesc.pName = "Upsample SDF Mesh Shadow";
+        addRenderTarget(pRenderer, &upSampleSDFShadowRTDesc, &pRenderTargetUpSampleSDFShadow);
+
+        /************************************************************************/
+        // Visibility buffer Pass Render Target
+        /************************************************************************/
+        RenderTargetDesc vbRTDesc = {};
+        vbRTDesc.mArraySize = 1;
+        vbRTDesc.mClearValue = colorClearWhite;
+        vbRTDesc.mDepth = 1;
+        vbRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        vbRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
+        vbRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+        vbRTDesc.mWidth = sceneWidth;
+        vbRTDesc.mHeight = sceneHeight;
+        vbRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
+        vbRTDesc.mSampleQuality = 0;
+        vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        vbRTDesc.pName = "VB RT";
+        addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
+        /************************************************************************/
+        // MSAA render target
+        /************************************************************************/
+        RenderTargetDesc msaaRTDesc = {};
+        msaaRTDesc.mArraySize = 1;
+        msaaRTDesc.mClearValue = optimizedColorClearBlack;
+        msaaRTDesc.mDepth = 1;
+        msaaRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        msaaRTDesc.mFormat = pSwapChain->mFormat;
+        msaaRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        msaaRTDesc.mHeight = sceneHeight;
+        msaaRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
+        msaaRTDesc.mSampleQuality = 0;
+        msaaRTDesc.mWidth = sceneWidth;
+        msaaRTDesc.pName = "MSAA RT";
+        // Disabling compression data will avoid decompression phase before resolve pass.
+        // However, the shading pass will require more memory bandwidth.
+        // We measured with and without compression and without compression is faster in our case.
+#ifndef PROSPERO
+        msaaRTDesc.mFlags = TEXTURE_CREATION_FLAG_NO_COMPRESSION;
+#endif
+        msaaRTDesc.mFlags |= TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        addRenderTarget(pRenderer, &msaaRTDesc, &pRenderTargetMSAA);
+
+        /************************************************************************/
+        // MSAA edges render target
+        /************************************************************************/
+        TinyImageFormat       stencilImageFormat = TinyImageFormat_S8_UINT;
+        const TinyImageFormat candidateStencilFormats[] = { TinyImageFormat_S8_UINT, TinyImageFormat_D24_UNORM_S8_UINT,
+                                                            TinyImageFormat_D16_UNORM_S8_UINT, TinyImageFormat_D32_SFLOAT_S8_UINT };
+        for (uint32_t i = 0; i < TF_ARRAY_COUNT(candidateStencilFormats); ++i)
+        {
+            TinyImageFormat  candidateFormat = candidateStencilFormats[i];
+            FormatCapability capMask = FORMAT_CAP_DEPTH_STENCIL | FORMAT_CAP_READ;
+            if ((pRenderer->pGpu->mFormatCaps[candidateFormat] & capMask) == capMask)
+            {
+                stencilImageFormat = candidateFormat;
+                break;
+            }
+        }
+        RenderTargetDesc msaaStencilRT = {};
+        msaaStencilRT.mArraySize = 1;
+        msaaStencilRT.mClearValue = depthStencilClear;
+        msaaStencilRT.mDepth = 1;
+        msaaStencilRT.mFormat = stencilImageFormat;
+        msaaStencilRT.mStartState = RESOURCE_STATE_DEPTH_READ;
+        msaaStencilRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        msaaStencilRT.mHeight = sceneHeight;
+        msaaStencilRT.mWidth = sceneWidth;
+        msaaStencilRT.mSampleCount = gAppSettings.mMsaaLevel;
+        msaaStencilRT.mSampleQuality = 0;
+        msaaStencilRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        msaaStencilRT.pName = "Stencil Buffer MSAA";
+        addRenderTarget(pRenderer, &msaaStencilRT, &pRenderTargetMSAAEdges);
     }
 
     bool addDescriptorSets()
@@ -8077,127 +8195,139 @@ public:
         Texture* sdfShadowTexture = pTextureSDFMeshShadow;
 #endif
         Texture* esmShadowMap = pRenderTargetShadowMap->pTexture;
-        Texture* vsmShadowMap = pRenderTargetVSM[0]->pTexture;
-        Texture* msmShadowMap = pRenderTargetMSM[0]->pTexture;
 
         RenderTarget* const* indirectionTexMips = pASM->m_longRangeShadows->m_indirectionTexturesMips;
-
         RenderTarget* const* prerenderIndirectionTexMips = pASM->m_longRangePreRender->m_indirectionTexturesMips;
+        Texture*             entireTextureList[10] = {};
+        {
+            uint32_t idx = 0;
+            entireTextureList[idx++] = indirectionTexMips[0]->pTexture;
+            entireTextureList[idx++] = indirectionTexMips[1]->pTexture, entireTextureList[idx++] = indirectionTexMips[2]->pTexture;
+            entireTextureList[idx++] = indirectionTexMips[3]->pTexture, entireTextureList[idx++] = indirectionTexMips[4]->pTexture;
+            entireTextureList[idx++] = prerenderIndirectionTexMips[0]->pTexture;
+            entireTextureList[idx++] = prerenderIndirectionTexMips[1]->pTexture;
+            entireTextureList[idx++] = prerenderIndirectionTexMips[2]->pTexture;
+            entireTextureList[idx++] = prerenderIndirectionTexMips[3]->pTexture;
+            entireTextureList[idx++] = prerenderIndirectionTexMips[4]->pTexture;
+        }
 
-        Texture* entireTextureList[] = { indirectionTexMips[0]->pTexture,          indirectionTexMips[1]->pTexture,
-                                         indirectionTexMips[2]->pTexture,          indirectionTexMips[3]->pTexture,
-                                         indirectionTexMips[4]->pTexture,          prerenderIndirectionTexMips[0]->pTexture,
-                                         prerenderIndirectionTexMips[1]->pTexture, prerenderIndirectionTexMips[2]->pTexture,
-                                         prerenderIndirectionTexMips[3]->pTexture, prerenderIndirectionTexMips[4]->pTexture };
         // Persistent set
         {
+            uint32_t       descriptorCount = 0;
             DescriptorData persistentSetParams[40] = {};
-            persistentSetParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
-            persistentSetParams[0].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
-            persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexPositionBuffer);
-            persistentSetParams[1].ppBuffers = &pGeom->pVertexBuffers[0];
-            persistentSetParams[2].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexDataBuffer);
-            persistentSetParams[2].ppBuffers = &pGeom->pIndexBuffer;
-            persistentSetParams[3].mIndex = SRT_RES_IDX(SrtData, Persistent, gMeshConstantsBuffer);
-            persistentSetParams[3].ppBuffers = &pBufferMeshConstants;
-            persistentSetParams[4].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
-            persistentSetParams[4].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
-            persistentSetParams[5].mIndex = SRT_RES_IDX(SrtData, Persistent, gBlurWeights);
-            persistentSetParams[5].ppBuffers = &pBufferBlurWeights;
-            persistentSetParams[6].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthTexture);
-            persistentSetParams[6].ppTextures = &pRenderTargetDepth->pTexture;
-            persistentSetParams[6].mCount = 1;
-            persistentSetParams[7].mIndex = SRT_RES_IDX(SrtData, Persistent, gSDFShadowTexture);
-            persistentSetParams[7].ppTextures = &pTextureSDFMeshShadow;
-            persistentSetParams[8].mIndex = SRT_RES_IDX(SrtData, Persistent, gSDFVolumeTextureAtlas);
-            persistentSetParams[8].ppTextures = &pTextureSDFVolumeAtlas;
-            persistentSetParams[9].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthTextureUpSample);
-            persistentSetParams[9].ppTextures = &pRenderTargetDepth->pTexture;
-            persistentSetParams[10].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxTex);
-            persistentSetParams[10].ppTextures = &pTextureSkybox;
-            persistentSetParams[11].mIndex = SRT_RES_IDX(SrtData, Persistent, gDiffuseMaps);
-            persistentSetParams[11].mCount = gMaterialCount;
-            persistentSetParams[11].ppTextures = gDiffuseMapsStorage;
-            persistentSetParams[12].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexTexCoordBuffer);
-            persistentSetParams[12].ppBuffers = &pGeom->pVertexBuffers[1];
-            persistentSetParams[13].mIndex = SRT_RES_IDX(SrtData, Persistent, gMsaaSource);
-            persistentSetParams[13].ppTextures = &pRenderTargetMSAA->pTexture;
-            persistentSetParams[14].mIndex = SRT_RES_IDX(SrtData, Persistent, gShadowCmpSampler);
-            persistentSetParams[14].ppSamplers = &pSamplerComparisonShadow;
-            persistentSetParams[15].mIndex = SRT_RES_IDX(SrtData, Persistent, gClampMiplessLinearSampler);
-            persistentSetParams[15].ppSamplers = &pSamplerMiplessLinear;
-            persistentSetParams[16].mIndex = SRT_RES_IDX(SrtData, Persistent, gClampBorderNearSampler);
-            persistentSetParams[16].ppSamplers = &pSamplerMiplessClampToBorderNear;
-            persistentSetParams[17].mIndex = SRT_RES_IDX(SrtData, Persistent, gTextureSampler);
-            persistentSetParams[17].ppSamplers = &pSamplerTrilinearAniso;
-            persistentSetParams[18].mIndex = SRT_RES_IDX(SrtData, Persistent, gClampToEdgeNearSampler);
-            persistentSetParams[18].ppSamplers = &pSamplerMiplessNear;
-            persistentSetParams[19].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBPassTexture);
-            persistentSetParams[19].ppTextures = &pRenderTargetVBPass->pTexture;
-            persistentSetParams[20].mIndex = SRT_RES_IDX(SrtData, Persistent, gNormalMaps);
-            persistentSetParams[20].mCount = gMaterialCount;
-            persistentSetParams[20].ppTextures = gNormalMapsStorage;
-            persistentSetParams[21].mIndex = SRT_RES_IDX(SrtData, Persistent, gSpecularMaps);
-            persistentSetParams[21].mCount = gMaterialCount;
-            persistentSetParams[21].ppTextures = gSpecularMapsStorage;
-            persistentSetParams[22].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexNormalBuffer);
-            persistentSetParams[22].ppBuffers = &pGeom->pVertexBuffers[2];
-            persistentSetParams[23].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthAtlasTexture);
-            persistentSetParams[23].ppTextures = &pRenderTargetASMDepthAtlas->pTexture;
-            persistentSetParams[24].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexTextureArray);
-            persistentSetParams[24].mCount = (gs_ASMMaxRefinement + 1) * 2;
-            persistentSetParams[24].ppTextures = entireTextureList;
-            persistentSetParams[25].mIndex = SRT_RES_IDX(SrtData, Persistent, gDEMTexture);
-            persistentSetParams[25].ppTextures = &pRenderTargetASMDEMAtlas->pTexture;
-            persistentSetParams[26].mIndex = SRT_RES_IDX(SrtData, Persistent, gPrerenderLodClampTexture);
-            persistentSetParams[26].ppTextures = &pASM->m_longRangePreRender->m_lodClampTexture->pTexture;
-            persistentSetParams[27].mIndex = SRT_RES_IDX(SrtData, Persistent, gESMShadowTexture);
-            persistentSetParams[27].ppTextures = &esmShadowMap;
-            persistentSetParams[28].mIndex = SRT_RES_IDX(SrtData, Persistent, gVSMShadowTexture);
-            persistentSetParams[28].ppTextures = &vsmShadowMap;
-            persistentSetParams[29].mIndex = SRT_RES_IDX(SrtData, Persistent, gMSMShadowTexture);
-            persistentSetParams[29].ppTextures = &msmShadowMap;
-            persistentSetParams[30].mIndex = SRT_RES_IDX(SrtData, Persistent, gSDFShadowTexture);
-            persistentSetParams[30].ppTextures = &sdfShadowTexture;
-            persistentSetParams[31].mIndex = SRT_RES_IDX(SrtData, Persistent, gScreenSpaceShadowTexture);
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
+            persistentSetParams[descriptorCount++].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexPositionBuffer);
+            persistentSetParams[descriptorCount++].ppBuffers = &pGeom->pVertexBuffers[0];
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexDataBuffer);
+            persistentSetParams[descriptorCount++].ppBuffers = &pGeom->pIndexBuffer;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gMeshConstantsBuffer);
+            persistentSetParams[descriptorCount++].ppBuffers = &pBufferMeshConstants;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
+            persistentSetParams[descriptorCount++].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gBlurWeights);
+            persistentSetParams[descriptorCount++].ppBuffers = &pBufferBlurWeights;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthTexture);
+            persistentSetParams[descriptorCount].ppTextures = &pRenderTargetDepth->pTexture;
+            persistentSetParams[descriptorCount++].mCount = 1;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gSDFShadowTexture);
+            persistentSetParams[descriptorCount++].ppTextures = &pTextureSDFMeshShadow;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gSDFVolumeTextureAtlas);
+            persistentSetParams[descriptorCount++].ppTextures =
+                gCameraUniformData.mShadowType == SHADOW_TYPE_MESH_BAKED_SDF ? &pTextureSDFVolumeAtlas : &pDummyRenderTarget3D->pTexture;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthTextureUpSample);
+            persistentSetParams[descriptorCount++].ppTextures = &pRenderTargetDepth->pTexture;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxTex);
+            persistentSetParams[descriptorCount++].ppTextures = &pTextureSkybox;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gDiffuseMaps);
+            persistentSetParams[descriptorCount].mCount = gMaterialCount;
+            persistentSetParams[descriptorCount++].ppTextures = gDiffuseMapsStorage;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexTexCoordBuffer);
+            persistentSetParams[descriptorCount++].ppBuffers = &pGeom->pVertexBuffers[1];
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gMsaaSource);
+            persistentSetParams[descriptorCount++].ppTextures = &pRenderTargetMSAA->pTexture;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gShadowCmpSampler);
+            persistentSetParams[descriptorCount++].ppSamplers = &pSamplerComparisonShadow;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gClampMiplessLinearSampler);
+            persistentSetParams[descriptorCount++].ppSamplers = &pSamplerMiplessLinear;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gClampBorderNearSampler);
+            persistentSetParams[descriptorCount++].ppSamplers = &pSamplerMiplessClampToBorderNear;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gTextureSampler);
+            persistentSetParams[descriptorCount++].ppSamplers = &pSamplerTrilinearAniso;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gClampToEdgeNearSampler);
+            persistentSetParams[descriptorCount++].ppSamplers = &pSamplerMiplessNear;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBPassTexture);
+            persistentSetParams[descriptorCount++].ppTextures = &pRenderTargetVBPass->pTexture;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gNormalMaps);
+            persistentSetParams[descriptorCount].mCount = gMaterialCount;
+            persistentSetParams[descriptorCount++].ppTextures = gNormalMapsStorage;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gSpecularMaps);
+            persistentSetParams[descriptorCount].mCount = gMaterialCount;
+            persistentSetParams[descriptorCount++].ppTextures = gSpecularMapsStorage;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexNormalBuffer);
+            persistentSetParams[descriptorCount++].ppBuffers = &pGeom->pVertexBuffers[2];
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexTextureArray);
+            persistentSetParams[descriptorCount].mCount = (gs_ASMMaxRefinement + 1) * 2;
+            persistentSetParams[descriptorCount++].ppTextures = entireTextureList;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthAtlasTexture);
+            persistentSetParams[descriptorCount++].ppTextures = &pRenderTargetASMDepthAtlas->pTexture;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gDEMTexture);
+            persistentSetParams[descriptorCount++].ppTextures = &pRenderTargetASMDEMAtlas->pTexture;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gPrerenderLodClampTexture);
+            persistentSetParams[descriptorCount++].ppTextures = &pASM->m_longRangePreRender->m_lodClampTexture->pTexture;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gESMShadowTexture);
+            persistentSetParams[descriptorCount++].ppTextures = &esmShadowMap;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVSMShadowTexture);
+            persistentSetParams[descriptorCount++].ppTextures =
+                gCameraUniformData.mShadowType == SHADOW_TYPE_VSM ? &pRenderTargetVSM[0]->pTexture : &pDummyRenderTarget->pTexture;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gMSMShadowTexture);
+            persistentSetParams[descriptorCount++].ppTextures =
+                gCameraUniformData.mShadowType == SHADOW_TYPE_MSM ? &pRenderTargetMSM[0]->pTexture : &pDummyRenderTarget->pTexture;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gSDFShadowTexture);
+            persistentSetParams[descriptorCount++].ppTextures = &sdfShadowTexture;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gScreenSpaceShadowTexture);
             if (gSupportTextureAtomics)
             {
-                persistentSetParams[31].ppTextures = &pTextureSSS;
+                persistentSetParams[descriptorCount++].ppTextures = &pTextureSSS;
             }
             else
             {
-                persistentSetParams[31].ppBuffers = &pBufferSSS;
+                persistentSetParams[descriptorCount++].ppBuffers = &pBufferSSS;
             }
-            persistentSetParams[32].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
-            persistentSetParams[32].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 33, persistentSetParams);
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
+            persistentSetParams[descriptorCount++].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, descriptorCount, persistentSetParams);
 
             // baked sdf mesh shadow
-            DescriptorData bakedSdfShadowSetParams[2] = {};
-            bakedSdfShadowSetParams[0].mIndex = SRT_RES_IDX(BakedSDFMeshShadowSrtData, PerBatch, gOutTextureF2);
-            bakedSdfShadowSetParams[0].ppTextures = &pTextureSDFMeshShadow;
-            bakedSdfShadowSetParams[1].mIndex = SRT_RES_IDX(BakedSDFMeshShadowSrtData, PerBatch, gOutTexture);
-            bakedSdfShadowSetParams[1].ppTextures = &pRenderTargetSDFMeshVisualization->pTexture;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetBakedSDFMeshShadow, 2, bakedSdfShadowSetParams);
+            {
+                DescriptorData bakedSdfShadowSetParams[2] = {};
+                bakedSdfShadowSetParams[0].mIndex = SRT_RES_IDX(BakedSDFMeshShadowSrtData, PerBatch, gOutTextureF2);
+                bakedSdfShadowSetParams[0].ppTextures = &pTextureSDFMeshShadow;
+                bakedSdfShadowSetParams[1].mIndex = SRT_RES_IDX(BakedSDFMeshShadowSrtData, PerBatch, gOutTexture);
+                bakedSdfShadowSetParams[1].ppTextures = &pRenderTargetSDFMeshVisualization->pTexture;
+                updateDescriptorSet(pRenderer, 0, pDescriptorSetBakedSDFMeshShadow, 2, bakedSdfShadowSetParams);
 
 #ifdef QUEST_VR
-            for (uint32_t i = 0; i < gDataBufferCount; ++i)
-            {
-                for (uint32_t viewIndex = 0; viewIndex < VR_MULTIVIEW_COUNT; ++viewIndex)
+                for (uint32_t i = 0; i < gDataBufferCount; ++i)
                 {
-                    DescriptorData perDrawSDFShadowParams[1] = {};
-                    const uint32_t descriptorIndex = i * VR_MULTIVIEW_COUNT + viewIndex;
-                    perDrawSDFShadowParams[0].mIndex = SRT_RES_IDX(BakedSDFMeshShadowSrtData, PerDraw, gPerDrawSDFData);
-                    perDrawSDFShadowParams[0].ppBuffers = &pBufferSDFPerDraw[descriptorIndex];
-                    updateDescriptorSet(pRenderer, descriptorIndex, pDescriptorSetSDFShadowPerDraw, 1, perDrawSDFShadowParams);
+                    for (uint32_t viewIndex = 0; viewIndex < VR_MULTIVIEW_COUNT; ++viewIndex)
+                    {
+                        DescriptorData perDrawSDFShadowParams[1] = {};
+                        const uint32_t descriptorIndex = i * VR_MULTIVIEW_COUNT + viewIndex;
+                        perDrawSDFShadowParams[0].mIndex = SRT_RES_IDX(BakedSDFMeshShadowSrtData, PerDraw, gPerDrawSDFData);
+                        perDrawSDFShadowParams[0].ppBuffers = &pBufferSDFPerDraw[descriptorIndex];
+                        updateDescriptorSet(pRenderer, descriptorIndex, pDescriptorSetSDFShadowPerDraw, 1, perDrawSDFShadowParams);
+                    }
                 }
-            }
 #endif
-            // update region 3d texture
-            DescriptorData updateRegion3DTextureSetParams[1] = {};
-            updateRegion3DTextureSetParams[0].mIndex = SRT_RES_IDX(UpdateRegion3DTextureSrtData, PerBatch, gSDFVolumeTextureAtlasRW);
-            updateRegion3DTextureSetParams[0].ppTextures = &pTextureSDFVolumeAtlas;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetUpdateRegion3DTexture, 1, updateRegion3DTextureSetParams);
+                // update region 3d texture
+                DescriptorData updateRegion3DTextureSetParams[1] = {};
+                updateRegion3DTextureSetParams[0].mIndex = SRT_RES_IDX(UpdateRegion3DTextureSrtData, PerBatch, gSDFVolumeTextureAtlasRW);
+                updateRegion3DTextureSetParams[0].ppTextures = gCameraUniformData.mShadowType == SHADOW_TYPE_MESH_BAKED_SDF
+                                                                   ? &pTextureSDFVolumeAtlas
+                                                                   : &pDummyRenderTarget3D->pTexture;
+                updateDescriptorSet(pRenderer, 0, pDescriptorSetUpdateRegion3DTexture, 1, updateRegion3DTextureSetParams);
+            }
 
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
             {
@@ -8246,28 +8376,38 @@ public:
             }
         }
         // Gaussian Blur
+        DescriptorData BlurDescParams[1] = {};
+        Texture*       textures[2] = {};
         {
-            DescriptorData BlurDescParams[1] = {};
-            Texture*       textures[] = { pRenderTargetVSM[0]->pTexture, pRenderTargetVSM[1]->pTexture };
+            textures[0] = gCameraUniformData.mShadowType == SHADOW_TYPE_VSM ? pRenderTargetVSM[0]->pTexture : pDummyRenderTarget->pTexture;
+            textures[1] = gCameraUniformData.mShadowType == SHADOW_TYPE_VSM ? pRenderTargetVSM[1]->pTexture : pDummyRenderTarget->pTexture;
+
             BlurDescParams[0].mIndex = SRT_RES_IDX(GaussianBlurSrtData, PerDraw, gShadowMapTextures);
             BlurDescParams[0].ppTextures = textures;
             BlurDescParams[0].mCount = 2;
             updateDescriptorSet(pRenderer, 0, pDescriptorSetGaussianBlurVSMPerDraw, 1, BlurDescParams);
-            textures[0] = pRenderTargetMSM[0]->pTexture;
-            textures[1] = pRenderTargetMSM[1]->pTexture;
+        }
+
+        {
+            textures[0] = gCameraUniformData.mShadowType == SHADOW_TYPE_MSM ? pRenderTargetMSM[0]->pTexture : pDummyRenderTarget->pTexture;
+            textures[1] = gCameraUniformData.mShadowType == SHADOW_TYPE_MSM ? pRenderTargetMSM[1]->pTexture : pDummyRenderTarget->pTexture;
+
+            BlurDescParams[0].mIndex = SRT_RES_IDX(GaussianBlurSrtData, PerDraw, gShadowMapTextures);
+            BlurDescParams[0].ppTextures = textures;
+            BlurDescParams[0].mCount = 2;
             updateDescriptorSet(pRenderer, 0, pDescriptorSetGaussianBlurMSMPerDraw, 1, BlurDescParams);
+        }
 
-            for (uint32_t i = 0; i < gDataBufferCount; ++i)
-            {
-                BlurDescParams[0].mIndex = SRT_RES_IDX(GaussianBlurSrtData, PerBatch, gGaussianBlurConstants);
-                BlurDescParams[0].ppBuffers = &pBufferGaussianBlurConstants[i][0];
-                BlurDescParams[0].mCount = 1;
-                updateDescriptorSet(pRenderer, i * 2, pDescriptorSetGaussianBlurPerBatch, 1, BlurDescParams);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            BlurDescParams[0].mIndex = SRT_RES_IDX(GaussianBlurSrtData, PerBatch, gGaussianBlurConstants);
+            BlurDescParams[0].ppBuffers = &pBufferGaussianBlurConstants[i][0];
+            BlurDescParams[0].mCount = 1;
+            updateDescriptorSet(pRenderer, i * 2, pDescriptorSetGaussianBlurPerBatch, 1, BlurDescParams);
 
-                BlurDescParams[0].ppBuffers = &pBufferGaussianBlurConstants[i][1];
-                BlurDescParams[0].mCount = 1;
-                updateDescriptorSet(pRenderer, i * 2 + 1, pDescriptorSetGaussianBlurPerBatch, 1, BlurDescParams);
-            }
+            BlurDescParams[0].ppBuffers = &pBufferGaussianBlurConstants[i][1];
+            BlurDescParams[0].mCount = 1;
+            updateDescriptorSet(pRenderer, i * 2 + 1, pDescriptorSetGaussianBlurPerBatch, 1, BlurDescParams);
         }
 
         // Present Pass
@@ -8280,977 +8420,979 @@ public:
             updateDescriptorSet(pRenderer, 1, pDescriptorSetDisplayPerDraw, 1, params);
         }
         // ASM Atlas to Color
-        {
-            DescriptorData params[1] = {};
-            params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerBatch, gDepthPassTexture);
-            params[0].ppTextures = &pRenderTargetASMDEMAtlas->pTexture;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetAtlasToColor[0], 1, params);
-            for (uint32_t i = 0; i < gDataBufferCount; ++i)
-            {
-                params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerDraw, gPackedAtlasQuads_CB);
-                params[0].ppBuffers = &pBufferASMAtlasToColorPackedQuadsUniform[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetAtlasToColor[1], 1, params);
-            }
-        }
-        // ASM Color to Atlas
-        {
-            DescriptorData colorToAtlasParams[2] = {};
-            colorToAtlasParams[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerBatch, gDepthPassTexture);
-            colorToAtlasParams[0].ppTextures = &pRenderTargetASMColorPass->pTexture;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetColorToAtlas[0], 1, colorToAtlasParams);
-            for (uint32_t i = 0; i < gDataBufferCount; ++i)
-            {
-                colorToAtlasParams[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerDraw, gPackedAtlasQuads_CB);
-                colorToAtlasParams[0].ppBuffers = &pBufferASMColorToAtlasPackedQuadsUniform[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetColorToAtlas[1], 1, colorToAtlasParams);
-            }
-        }
-        // ASM Depth, VB Pass
-        {
-            for (uint32_t i = 0; i < gDataBufferCount; ++i)
-            {
-                DescriptorData objectParams[1] = {};
-                objectParams[0].mIndex = SRT_RES_IDX(VisibilityBufferPassSrtData, PerDraw, gObjectUniformBlockPerDraw);
-                objectParams[0].ppBuffers = &pBufferMeshTransforms[0][i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass, 1, objectParams);
-
-                objectParams[0].mIndex = SRT_RES_IDX(VisibilityBufferShadowPassSrtData, PerDraw, gObjectUniformBlockPerDraw);
-                objectParams[0].ppBuffers = &pBufferMeshShadowProjectionTransforms[0][0][i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetDepthVBPass, 1, objectParams);
-
-                for (int j = 0; j < ASM_MAX_TILES_PER_PASS; j++)
-                {
-                    objectParams[0].mIndex = SRT_RES_IDX(VisibilityBufferShadowPassSrtData, PerDraw, gObjectUniformBlockPerDraw);
-                    objectParams[0].ppBuffers = &pBufferMeshShadowProjectionTransforms[0][j][i];
-                    updateDescriptorSet(pRenderer, i + j * gDataBufferCount, pDescriptorSetASMDepthPass, 1, objectParams);
-                }
-            }
-        }
-        // ASM Fill LOD Clamp
-        {
-            for (uint32_t i = 0; i < gDataBufferCount; ++i)
-            {
-                DescriptorData params[1] = {};
-                params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerDraw, gPackedAtlasQuads_CB);
-                params[0].ppBuffers = &pBufferASMLodClampPackedQuadsUniform[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetAsmLodClamp, 1, params);
-            }
-        }
-        // ASM Copy Depth
-        {
-            DescriptorData params[1] = {};
-            params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerBatch, gDepthPassTexture);
-            params[0].ppTextures = &pRenderTargetASMDepthPass->pTexture;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetAsmAtlasQuads[0], 1, params);
-            for (uint32_t i = 0; i < gDataBufferCount; ++i)
-            {
-                params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerDraw, gPackedAtlasQuads_CB);
-                params[0].ppBuffers = &pBufferASMAtlasQuadsUniform[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetAsmAtlasQuads[1], 1, params);
-            }
-        }
-        // Copy DEM
-        {
-            DescriptorData params[1] = {};
-            params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerBatch, gDepthPassTexture);
-            params[0].ppTextures = &pRenderTargetASMDepthAtlas->pTexture;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetAsmCopyDEM[0], 1, params);
-            for (uint32_t i = 0; i < gDataBufferCount; ++i)
-            {
-                params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerDraw, gPackedAtlasQuads_CB);
-                params[0].ppBuffers = &pBufferASMCopyDEMPackedQuadsUniform[i];
-                updateDescriptorSet(pRenderer, i, pDescriptorSetAsmCopyDEM[1], 1, params);
-            }
-        }
-        // ASM Fill Indirection
+        { { DescriptorData params[1] = {};
+        params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerBatch, gDepthPassTexture);
+        params[0].ppTextures = &pRenderTargetASMDEMAtlas->pTexture;
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetAtlasToColor[0], 1, params);
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            DescriptorData params[1] = {};
             params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerDraw, gPackedAtlasQuads_CB);
-            params[0].ppBuffers = &pBufferASMClearIndirectionQuadsUniform[i];
-            updateDescriptorSet(pRenderer, i, pDescriptorSetAsmClearIndirection, 1, params);
-
-            for (uint32_t j = 0; j < gs_ASMMaxRefinement + 1; ++j)
-            {
-                params[0].ppBuffers = &pBufferASMPackedIndirectionQuadsUniform[j][i];
-                updateDescriptorSet(pRenderer, i * (gs_ASMMaxRefinement + 1) + j, pDescriptorSetASMFillIndirection[0], 1, params);
-
-                params[0].ppBuffers = &pBufferASMPackedPrerenderIndirectionQuadsUniform[j][i];
-                updateDescriptorSet(pRenderer, i * (gs_ASMMaxRefinement + 1) + j, pDescriptorSetASMFillIndirection[1], 1, params);
-            }
-        }
-        // Screen Space Shadow Mapping
-        {
-            DescriptorData params[2] = {};
-            for (uint32_t viewIndex = 0; viewIndex < VR_MULTIVIEW_COUNT; viewIndex++)
-            {
-                for (uint32_t i = 0; i < gDataBufferCount; i++)
-                {
-                    params[0].mIndex = SRT_RES_IDX(ScreenSpaceShadowsSrtData, PerBatch, gSSSUniform);
-                    params[0].ppBuffers = &pBufferSSSUniform[viewIndex][i];
-                    params[0].mCount = 1;
-                    params[1].mIndex = SRT_RES_IDX(ScreenSpaceShadowsSrtData, PerBatch, gOutputTexture);
-                    params[1].mCount = 1;
-                    if (gSupportTextureAtomics)
-                    {
-                        params[1].ppTextures = &pTextureSSS;
-                    }
-                    else
-                    {
-                        params[1].ppBuffers = &pBufferSSS;
-                    }
-                    updateDescriptorSet(pRenderer, viewIndex * gDataBufferCount + i, pDescriptorSetSSSPerBatch, 2, params);
-
-                    for (uint32_t k = 0; k < MAX_SSS_WAVE_OFFSETS; k++)
-                    {
-                        params[0].mIndex = SRT_RES_IDX(ScreenSpaceShadowsSrtData, PerDraw, gSSSWaveOffsets);
-                        params[0].ppBuffers = &pBufferSSSWaveOffsets[k][i];
-                        params[0].mCount = 1;
-                        updateDescriptorSet(pRenderer, i * MAX_SSS_WAVE_OFFSETS + k, pDescriptorSetSSSPerDraw, 1, params);
-                    }
-                }
-            }
+            params[0].ppBuffers = &pBufferASMAtlasToColorPackedQuadsUniform[i];
+            updateDescriptorSet(pRenderer, i, pDescriptorSetAtlasToColor[1], 1, params);
         }
     }
-
-    void addShaders()
+    // ASM Color to Atlas
     {
-        ShaderLoadDesc indirectDepthPassShaderDesc = {};
-        indirectDepthPassShaderDesc.mVert.pFileName = "meshDepthPass.vert";
-
-        ShaderLoadDesc indirectAlphaDepthPassShaderDesc = {};
-        indirectAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
-        indirectAlphaDepthPassShaderDesc.mFrag.pFileName = "meshDepthPassAlpha.frag";
-
-        ShaderLoadDesc indirectVSMDepthPassShaderDesc = {};
-        indirectVSMDepthPassShaderDesc.mVert.pFileName = "meshDepthPass.vert";
-        indirectVSMDepthPassShaderDesc.mFrag.pFileName =
-            gFloat2RWTextureSupported ? "meshVSMDepthPass.frag" : "meshVSMDepthPass_F4_VSM.frag";
-
-        ShaderLoadDesc indirectMSMDepthPassShaderDesc = {};
-        indirectMSMDepthPassShaderDesc.mVert.pFileName = "meshDepthPass.vert";
-        indirectMSMDepthPassShaderDesc.mFrag.pFileName = "meshMSMDepthPass.frag";
-
-        ShaderLoadDesc indirectVSMAlphaDepthPassShaderDesc = {};
-        indirectVSMAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
-        indirectVSMAlphaDepthPassShaderDesc.mFrag.pFileName =
-            gFloat2RWTextureSupported ? "meshVSMDepthPassAlpha.frag" : "meshVSMDepthPassAlpha_F4_VSM.frag";
-
-        ShaderLoadDesc indirectMSMAlphaDepthPassShaderDesc = {};
-        indirectMSMAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
-        indirectMSMAlphaDepthPassShaderDesc.mFrag.pFileName = "meshMSMDepthPassAlpha.frag";
-
-        ShaderLoadDesc ASMCopyDepthQuadsShaderDesc = {};
-        ASMCopyDepthQuadsShaderDesc.mVert.pFileName = "copyDepthQuads.vert";
-        ASMCopyDepthQuadsShaderDesc.mFrag.pFileName = "copyDepthQuads.frag";
-
-        ShaderLoadDesc ASMFillIndirectionShaderDesc = {};
-        ASMFillIndirectionShaderDesc.mVert.pFileName = "fill_Indirection.vert";
-        ASMFillIndirectionShaderDesc.mFrag.pFileName = "fill_Indirection.frag";
-
-        ShaderLoadDesc ASMCopyDEMQuadsShaderDesc = {};
-        ASMCopyDEMQuadsShaderDesc.mVert.pFileName = "copyDEMQuads.vert";
-        ASMCopyDEMQuadsShaderDesc.mFrag.pFileName = "copyDEMQuads.frag";
-
-        addShader(pRenderer, &ASMCopyDEMQuadsShaderDesc, &pShaderASMCopyDEM);
-
-        ShaderLoadDesc ASMGenerateDEMShaderDesc = {};
-        ASMGenerateDEMShaderDesc.mVert.pFileName = "generateAsmDEM.vert";
-        ASMGenerateDEMShaderDesc.mFrag.pFileName = "generateAsmDEM.frag";
-        addShader(pRenderer, &ASMGenerateDEMShaderDesc, &pShaderASMGenerateDEM);
-
-        ShaderLoadDesc visibilityBufferPassShaderDesc = {};
-        visibilityBufferPassShaderDesc.mVert.pFileName = "visibilityBufferPass.vert";
-        visibilityBufferPassShaderDesc.mFrag.pFileName = "visibilityBufferPass.frag";
-
-        // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
-        bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
-        if (addGeometryPassThrough)
+        DescriptorData colorToAtlasParams[2] = {};
+        colorToAtlasParams[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerBatch, gDepthPassTexture);
+        colorToAtlasParams[0].ppTextures = &pRenderTargetASMColorPass->pTexture;
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetColorToAtlas[0], 1, colorToAtlasParams);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            // a passthrough gs
-            visibilityBufferPassShaderDesc.mGeom.pFileName = "visibilityBufferPass.geom";
+            colorToAtlasParams[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerDraw, gPackedAtlasQuads_CB);
+            colorToAtlasParams[0].ppBuffers = &pBufferASMColorToAtlasPackedQuadsUniform[i];
+            updateDescriptorSet(pRenderer, i, pDescriptorSetColorToAtlas[1], 1, colorToAtlasParams);
         }
-
-        addShader(pRenderer, &visibilityBufferPassShaderDesc, &pShaderVBBufferPass[GEOMSET_OPAQUE]);
-
-#if TEST_GPU_BREADCRUMBS
-        // vb crash shader
-        ShaderLoadDesc vbCrashDesc = visibilityBufferPassShaderDesc;
-        vbCrashDesc.mVert.pFileName = "visibilityBufferPassCrash.vert";
-        addShader(pRenderer, &vbCrashDesc, &pShaderVBBufferCrashPass);
-#endif
-
-        ShaderLoadDesc visibilityBufferPassAlphaShaderDesc = {};
-        visibilityBufferPassAlphaShaderDesc.mVert.pFileName = "visibilityBufferPassAlpha.vert";
-        visibilityBufferPassAlphaShaderDesc.mFrag.pFileName = "visibilityBufferPassAlpha.frag";
-
-        if (addGeometryPassThrough)
+    }
+    // ASM Copy Depth
+    {
+        DescriptorData params[1] = {};
+        params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerBatch, gDepthPassTexture);
+        params[0].ppTextures = &pRenderTargetASMDepthPass->pTexture;
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetAsmAtlasQuads[0], 1, params);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            // a passthrough gs
-            visibilityBufferPassAlphaShaderDesc.mGeom.pFileName = "visibilityBufferPassAlpha.geom";
+            params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerDraw, gPackedAtlasQuads_CB);
+            params[0].ppBuffers = &pBufferASMAtlasQuadsUniform[i];
+            updateDescriptorSet(pRenderer, i, pDescriptorSetAsmAtlasQuads[1], 1, params);
         }
-
-        addShader(pRenderer, &visibilityBufferPassAlphaShaderDesc, &pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
-
-        ShaderLoadDesc clearBuffersShaderDesc = {};
-        clearBuffersShaderDesc.mComp.pFileName = "clearVisibilityBuffers.comp";
-        addShader(pRenderer, &clearBuffersShaderDesc, &pShaderClearBuffers);
-
-        ShaderLoadDesc triangleFilteringShaderDesc = {};
-        triangleFilteringShaderDesc.mComp.pFileName = "triangleFiltering.comp";
-        addShader(pRenderer, &triangleFilteringShaderDesc, &pShaderTriangleFiltering);
-
-        ShaderLoadDesc BlurCompShaderDesc = {};
-
-        BlurCompShaderDesc.mComp.pFileName = "gaussianBlur.comp";
-        addShader(pRenderer, &BlurCompShaderDesc, &pShaderBlurComp);
-
-        ShaderLoadDesc updateSDFVolumeTextureAtlasShaderDesc = {};
-        updateSDFVolumeTextureAtlasShaderDesc.mComp.pFileName = "updateRegion3DTexture.comp";
-
-        addShader(pRenderer, &updateSDFVolumeTextureAtlasShaderDesc, &pShaderUpdateSDFVolumeTextureAtlas);
-
-        const char* visualizeSDFMesh[] = {
-            "visualizeSDFMesh_SAMPLE_COUNT_1.comp",
-            "visualizeSDFMesh_SAMPLE_COUNT_2.comp",
-            "visualizeSDFMesh_SAMPLE_COUNT_4.comp",
-        };
-
-        const char* bakedSDFMeshShadow[] = {
-            "bakedSDFMeshShadow_SAMPLE_COUNT_1.comp",
-            "bakedSDFMeshShadow_SAMPLE_COUNT_2.comp",
-            "bakedSDFMeshShadow_SAMPLE_COUNT_4.comp",
-        };
-
-        const char* upsampleSDFShadow[] = {
-            "upsampleSDFShadow_SAMPLE_COUNT_1.frag",
-            "upsampleSDFShadow_SAMPLE_COUNT_2.frag",
-            "upsampleSDFShadow_SAMPLE_COUNT_4.frag",
-        };
-
-        const char* visibilityBufferShade[] = {
-            "visibilityBufferShade_SAMPLE_COUNT_1.frag",
-            "visibilityBufferShade_SAMPLE_COUNT_2.frag",
-            "visibilityBufferShade_SAMPLE_COUNT_4.frag",
-        };
-
-        const char* visibilityBufferShadeUseFloat4Vsm[] = {
-            "visibilityBufferShade_F4_VSM_SAMPLE_COUNT_1.frag",
-            "visibilityBufferShade_F4_VSM_SAMPLE_COUNT_2.frag",
-            "visibilityBufferShade_F4_VSM_SAMPLE_COUNT_4.frag",
-        };
-
-        const char* resolve[] = {
-            "progMSAAResolve_SAMPLE_COUNT_1.frag",
-            "progMSAAResolve_SAMPLE_COUNT_2.frag",
-            "progMSAAResolve_SAMPLE_COUNT_4.frag",
-        };
-
-        WaveOpsSupportFlags waveFlags = pRenderer->pGpu->mWaveOpsSupportFlags;
-
-        const char* ScreenSpaceShadowsShaders[] = { "screenSpaceShadows_SAMPLE_COUNT_1.comp", "screenSpaceShadows_SAMPLE_COUNT_2.comp",
-                                                    "screenSpaceShadows_SAMPLE_COUNT_4.comp" };
-
-        const char* ScreenSpaceShadowsShadersWaveSupport[] = { "screenSpaceShadows_wave_SAMPLE_COUNT_1.comp",
-                                                               "screenSpaceShadows_wave_SAMPLE_COUNT_2.comp",
-                                                               "screenSpaceShadows_wave_SAMPLE_COUNT_4.comp" };
-
-        for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
+    }
+    // Copy DEM
+    {
+        DescriptorData params[1] = {};
+        params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerBatch, gDepthPassTexture);
+        params[0].ppTextures = &pRenderTargetASMDepthAtlas->pTexture;
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetAsmCopyDEM[0], 1, params);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            ShaderLoadDesc meshSDFVisualizationShaderDesc = {};
-            meshSDFVisualizationShaderDesc.mComp.pFileName = visualizeSDFMesh[i];
-            addShader(pRenderer, &meshSDFVisualizationShaderDesc, &pShaderSDFMeshVisualization[i]);
+            params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerDraw, gPackedAtlasQuads_CB);
+            params[0].ppBuffers = &pBufferASMCopyDEMPackedQuadsUniform[i];
+            updateDescriptorSet(pRenderer, i, pDescriptorSetAsmCopyDEM[1], 1, params);
+        }
+    }
+}
 
-            ShaderLoadDesc sdfShadowMeshShaderDesc = {};
-            sdfShadowMeshShaderDesc.mComp.pFileName = bakedSDFMeshShadow[i];
-            addShader(pRenderer, &sdfShadowMeshShaderDesc, &pShaderSDFMeshShadow[i]);
+// ASM Depth, VB Pass
+{
+    for (uint32_t i = 0; i < gDataBufferCount; ++i)
+    {
+        DescriptorData objectParams[1] = {};
+        objectParams[0].mIndex = SRT_RES_IDX(VisibilityBufferPassSrtData, PerDraw, gObjectUniformBlockPerDraw);
+        objectParams[0].ppBuffers = &pBufferMeshTransforms[0][i];
+        updateDescriptorSet(pRenderer, i, pDescriptorSetVBPass, 1, objectParams);
 
-            ShaderLoadDesc upSampleSDFShadowShaderDesc = {};
-            upSampleSDFShadowShaderDesc.mVert.pFileName = "upsampleSDFShadow.vert";
-            upSampleSDFShadowShaderDesc.mFrag.pFileName = upsampleSDFShadow[i];
-            addShader(pRenderer, &upSampleSDFShadowShaderDesc, &pShaderUpsampleSDFShadow[i]);
+        objectParams[0].mIndex = SRT_RES_IDX(VisibilityBufferShadowPassSrtData, PerDraw, gObjectUniformBlockPerDraw);
+        objectParams[0].ppBuffers = &pBufferMeshShadowProjectionTransforms[0][0][i];
+        updateDescriptorSet(pRenderer, i, pDescriptorSetDepthVBPass, 1, objectParams);
 
-            ShaderLoadDesc visibilityBufferShadeShaderDesc = {};
-            visibilityBufferShadeShaderDesc.mVert.pFileName = "visibilityBufferShade.vert";
-            visibilityBufferShadeShaderDesc.mFrag.pFileName =
-                gFloat2RWTextureSupported ? visibilityBufferShade[i] : visibilityBufferShadeUseFloat4Vsm[i];
-            addShader(pRenderer, &visibilityBufferShadeShaderDesc, &pShaderVBShade[i]);
+        for (int j = 0; j < ASM_MAX_TILES_PER_PASS; j++)
+        {
+            objectParams[0].mIndex = SRT_RES_IDX(VisibilityBufferShadowPassSrtData, PerDraw, gObjectUniformBlockPerDraw);
+            objectParams[0].ppBuffers = &pBufferMeshShadowProjectionTransforms[0][j][i];
+            updateDescriptorSet(pRenderer, i + j * gDataBufferCount, pDescriptorSetASMDepthPass, 1, objectParams);
+        }
+    }
+}
+// ASM Fill LOD Clamp
+{
+    for (uint32_t i = 0; i < gDataBufferCount; ++i)
+    {
+        DescriptorData params[1] = {};
+        params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerDraw, gPackedAtlasQuads_CB);
+        params[0].ppBuffers = &pBufferASMLodClampPackedQuadsUniform[i];
+        updateDescriptorSet(pRenderer, i, pDescriptorSetAsmLodClamp, 1, params);
+    }
+}
 
-            // Resolve shader
-            ShaderLoadDesc resolvePass = {};
-            resolvePass.mVert.pFileName = "progMSAAResolve.vert";
-            resolvePass.mFrag.pFileName = resolve[i];
-            addShader(pRenderer, &resolvePass, &pShaderResolve[i]);
+// ASM Fill Indirection
+for (uint32_t i = 0; i < gDataBufferCount; ++i)
+{
+    DescriptorData params[1] = {};
+    params[0].mIndex = SRT_RES_IDX(QuadDataSrtData, PerDraw, gPackedAtlasQuads_CB);
+    params[0].ppBuffers = &pBufferASMClearIndirectionQuadsUniform[i];
+    updateDescriptorSet(pRenderer, i, pDescriptorSetAsmClearIndirection, 1, params);
 
-            ShaderLoadDesc screenSpaceShadowsShaderDesc = {};
-            if ((waveFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT))
+    for (uint32_t j = 0; j < gs_ASMMaxRefinement + 1; ++j)
+    {
+        params[0].ppBuffers = &pBufferASMPackedIndirectionQuadsUniform[j][i];
+        updateDescriptorSet(pRenderer, i * (gs_ASMMaxRefinement + 1) + j, pDescriptorSetASMFillIndirection[0], 1, params);
+
+        params[0].ppBuffers = &pBufferASMPackedPrerenderIndirectionQuadsUniform[j][i];
+        updateDescriptorSet(pRenderer, i * (gs_ASMMaxRefinement + 1) + j, pDescriptorSetASMFillIndirection[1], 1, params);
+    }
+}
+// Screen Space Shadow Mapping
+{
+    DescriptorData params[2] = {};
+    for (uint32_t viewIndex = 0; viewIndex < VR_MULTIVIEW_COUNT; viewIndex++)
+    {
+        for (uint32_t i = 0; i < gDataBufferCount; i++)
+        {
+            params[0].mIndex = SRT_RES_IDX(ScreenSpaceShadowsSrtData, PerBatch, gSSSUniform);
+            params[0].ppBuffers = &pBufferSSSUniform[viewIndex][i];
+            params[0].mCount = 1;
+            params[1].mIndex = SRT_RES_IDX(ScreenSpaceShadowsSrtData, PerBatch, gOutputTexture);
+            params[1].mCount = 1;
+            if (gSupportTextureAtomics)
             {
-                screenSpaceShadowsShaderDesc.mComp.pFileName = ScreenSpaceShadowsShadersWaveSupport[i];
+                params[1].ppTextures = &pTextureSSS;
             }
             else
             {
-                screenSpaceShadowsShaderDesc.mComp.pFileName = ScreenSpaceShadowsShaders[i];
+                params[1].ppBuffers = &pBufferSSS;
             }
-            addShader(pRenderer, &screenSpaceShadowsShaderDesc, &pShaderSSS[i]);
-        }
+            updateDescriptorSet(pRenderer, viewIndex * gDataBufferCount + i, pDescriptorSetSSSPerBatch, 2, params);
 
-        ShaderLoadDesc msaaEdgesShader[MSAA_LEVELS_COUNT - 1] = {};
-        const char*    edgeDetectShaders[] = { "msaa_edge_detect_SAMPLE_2.frag", "msaa_edge_detect_SAMPLE_4.frag" };
-        for (uint32_t i = 0; i < MSAA_LEVELS_COUNT - 1; ++i)
-        {
-            msaaEdgesShader[i].mVert.pFileName = "display.vert";
-            msaaEdgesShader[i].mFrag.pFileName = edgeDetectShaders[i];
+            for (uint32_t k = 0; k < MAX_SSS_WAVE_OFFSETS; k++)
+            {
+                params[0].mIndex = SRT_RES_IDX(ScreenSpaceShadowsSrtData, PerDraw, gSSSWaveOffsets);
+                params[0].ppBuffers = &pBufferSSSWaveOffsets[k][i];
+                params[0].mCount = 1;
+                updateDescriptorSet(pRenderer, i * MAX_SSS_WAVE_OFFSETS + k, pDescriptorSetSSSPerDraw, 1, params);
+            }
         }
-        for (uint32_t i = 0; i < MSAA_LEVELS_COUNT - 1; ++i)
-        {
-            addShader(pRenderer, &msaaEdgesShader[i], &pShaderDrawMSAAEdges[i]);
-        }
+    }
+}
+}
+
+void addShaders()
+{
+    ShaderLoadDesc indirectDepthPassShaderDesc = {};
+    indirectDepthPassShaderDesc.mVert.pFileName = "meshDepthPass.vert";
+
+    ShaderLoadDesc indirectAlphaDepthPassShaderDesc = {};
+    indirectAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
+    indirectAlphaDepthPassShaderDesc.mFrag.pFileName = "meshDepthPassAlpha.frag";
+
+    ShaderLoadDesc indirectVSMDepthPassShaderDesc = {};
+    indirectVSMDepthPassShaderDesc.mVert.pFileName = "meshDepthPass.vert";
+    indirectVSMDepthPassShaderDesc.mFrag.pFileName = gFloat2RWTextureSupported ? "meshVSMDepthPass.frag" : "meshVSMDepthPass_F4_VSM.frag";
+
+    ShaderLoadDesc indirectMSMDepthPassShaderDesc = {};
+    indirectMSMDepthPassShaderDesc.mVert.pFileName = "meshDepthPass.vert";
+    indirectMSMDepthPassShaderDesc.mFrag.pFileName = "meshMSMDepthPass.frag";
+
+    ShaderLoadDesc indirectVSMAlphaDepthPassShaderDesc = {};
+    indirectVSMAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
+    indirectVSMAlphaDepthPassShaderDesc.mFrag.pFileName =
+        gFloat2RWTextureSupported ? "meshVSMDepthPassAlpha.frag" : "meshVSMDepthPassAlpha_F4_VSM.frag";
+
+    ShaderLoadDesc indirectMSMAlphaDepthPassShaderDesc = {};
+    indirectMSMAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
+    indirectMSMAlphaDepthPassShaderDesc.mFrag.pFileName = "meshMSMDepthPassAlpha.frag";
+
+    ShaderLoadDesc ASMCopyDepthQuadsShaderDesc = {};
+    ASMCopyDepthQuadsShaderDesc.mVert.pFileName = "copyDepthQuads.vert";
+    ASMCopyDepthQuadsShaderDesc.mFrag.pFileName = "copyDepthQuads.frag";
+
+    ShaderLoadDesc ASMFillIndirectionShaderDesc = {};
+    ASMFillIndirectionShaderDesc.mVert.pFileName = "fill_Indirection.vert";
+    ASMFillIndirectionShaderDesc.mFrag.pFileName = "fill_Indirection.frag";
+
+    ShaderLoadDesc ASMCopyDEMQuadsShaderDesc = {};
+    ASMCopyDEMQuadsShaderDesc.mVert.pFileName = "copyDEMQuads.vert";
+    ASMCopyDEMQuadsShaderDesc.mFrag.pFileName = "copyDEMQuads.frag";
+
+    addShader(pRenderer, &ASMCopyDEMQuadsShaderDesc, &pShaderASMCopyDEM);
+
+    ShaderLoadDesc ASMGenerateDEMShaderDesc = {};
+    ASMGenerateDEMShaderDesc.mVert.pFileName = "generateAsmDEM.vert";
+    ASMGenerateDEMShaderDesc.mFrag.pFileName = "generateAsmDEM.frag";
+    addShader(pRenderer, &ASMGenerateDEMShaderDesc, &pShaderASMGenerateDEM);
+
+    ShaderLoadDesc visibilityBufferPassShaderDesc = {};
+    visibilityBufferPassShaderDesc.mVert.pFileName = "visibilityBufferPass.vert";
+    visibilityBufferPassShaderDesc.mFrag.pFileName = "visibilityBufferPass.frag";
+
+    // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
+    bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
+    if (addGeometryPassThrough)
+    {
+        // a passthrough gs
+        visibilityBufferPassShaderDesc.mGeom.pFileName = "visibilityBufferPass.geom";
+    }
+
+    addShader(pRenderer, &visibilityBufferPassShaderDesc, &pShaderVBBufferPass[GEOMSET_OPAQUE]);
 
 #if TEST_GPU_BREADCRUMBS
-        // crash shaders
-        ShaderLoadDesc vbShadeCrashShaderDesc = {};
-        vbShadeCrashShaderDesc.mVert.pFileName = "visibilityBufferShade.vert";
-        vbShadeCrashShaderDesc.mFrag.pFileName = "visibilityBufferShadeCrash.frag";
-        addShader(pRenderer, &vbShadeCrashShaderDesc, &pShaderVBShadeCrash);
-        ShaderLoadDesc sssCrashShaderDesc = {};
-        sssCrashShaderDesc.mComp.pFileName = "screenSpaceShadowsCrash.comp";
-        addShader(pRenderer, &sssCrashShaderDesc, &pShaderSSSCrash);
+    // vb crash shader
+    ShaderLoadDesc vbCrashDesc = visibilityBufferPassShaderDesc;
+    vbCrashDesc.mVert.pFileName = "visibilityBufferPassCrash.vert";
+    addShader(pRenderer, &vbCrashDesc, &pShaderVBBufferCrashPass);
 #endif
+
+    ShaderLoadDesc visibilityBufferPassAlphaShaderDesc = {};
+    visibilityBufferPassAlphaShaderDesc.mVert.pFileName = "visibilityBufferPassAlpha.vert";
+    visibilityBufferPassAlphaShaderDesc.mFrag.pFileName = "visibilityBufferPassAlpha.frag";
+
+    if (addGeometryPassThrough)
+    {
+        // a passthrough gs
+        visibilityBufferPassAlphaShaderDesc.mGeom.pFileName = "visibilityBufferPassAlpha.geom";
+    }
+
+    addShader(pRenderer, &visibilityBufferPassAlphaShaderDesc, &pShaderVBBufferPass[GEOMSET_ALPHA_CUTOUT]);
+
+    ShaderLoadDesc clearBuffersShaderDesc = {};
+    clearBuffersShaderDesc.mComp.pFileName = "clearVisibilityBuffers.comp";
+    addShader(pRenderer, &clearBuffersShaderDesc, &pShaderClearBuffers);
+
+    ShaderLoadDesc triangleFilteringShaderDesc = {};
+    triangleFilteringShaderDesc.mComp.pFileName = "triangleFiltering.comp";
+    addShader(pRenderer, &triangleFilteringShaderDesc, &pShaderTriangleFiltering);
+
+    ShaderLoadDesc BlurCompShaderDesc = {};
+
+    BlurCompShaderDesc.mComp.pFileName = "gaussianBlur.comp";
+    addShader(pRenderer, &BlurCompShaderDesc, &pShaderBlurComp);
+
+    ShaderLoadDesc updateSDFVolumeTextureAtlasShaderDesc = {};
+    updateSDFVolumeTextureAtlasShaderDesc.mComp.pFileName = "updateRegion3DTexture.comp";
+
+    addShader(pRenderer, &updateSDFVolumeTextureAtlasShaderDesc, &pShaderUpdateSDFVolumeTextureAtlas);
+
+    const char* visualizeSDFMesh[] = {
+        "visualizeSDFMesh_SAMPLE_COUNT_1.comp",
+        "visualizeSDFMesh_SAMPLE_COUNT_2.comp",
+        "visualizeSDFMesh_SAMPLE_COUNT_4.comp",
+    };
+
+    const char* bakedSDFMeshShadow[] = {
+        "bakedSDFMeshShadow_SAMPLE_COUNT_1.comp",
+        "bakedSDFMeshShadow_SAMPLE_COUNT_2.comp",
+        "bakedSDFMeshShadow_SAMPLE_COUNT_4.comp",
+    };
+
+    const char* upsampleSDFShadow[] = {
+        "upsampleSDFShadow_SAMPLE_COUNT_1.frag",
+        "upsampleSDFShadow_SAMPLE_COUNT_2.frag",
+        "upsampleSDFShadow_SAMPLE_COUNT_4.frag",
+    };
+
+    const char* visibilityBufferShade[] = {
+        "visibilityBufferShade_SAMPLE_COUNT_1.frag",
+        "visibilityBufferShade_SAMPLE_COUNT_2.frag",
+        "visibilityBufferShade_SAMPLE_COUNT_4.frag",
+    };
+
+    const char* visibilityBufferShadeUseFloat4Vsm[] = {
+        "visibilityBufferShade_F4_VSM_SAMPLE_COUNT_1.frag",
+        "visibilityBufferShade_F4_VSM_SAMPLE_COUNT_2.frag",
+        "visibilityBufferShade_F4_VSM_SAMPLE_COUNT_4.frag",
+    };
+
+    const char* resolve[] = {
+        "progMSAAResolve_SAMPLE_COUNT_1.frag",
+        "progMSAAResolve_SAMPLE_COUNT_2.frag",
+        "progMSAAResolve_SAMPLE_COUNT_4.frag",
+    };
+
+    WaveOpsSupportFlags waveFlags = pRenderer->pGpu->mWaveOpsSupportFlags;
+
+    const char* ScreenSpaceShadowsShaders[] = { "screenSpaceShadows_SAMPLE_COUNT_1.comp", "screenSpaceShadows_SAMPLE_COUNT_2.comp",
+                                                "screenSpaceShadows_SAMPLE_COUNT_4.comp" };
+
+    const char* ScreenSpaceShadowsShadersWaveSupport[] = { "screenSpaceShadows_wave_SAMPLE_COUNT_1.comp",
+                                                           "screenSpaceShadows_wave_SAMPLE_COUNT_2.comp",
+                                                           "screenSpaceShadows_wave_SAMPLE_COUNT_4.comp" };
+
+    for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
+    {
+        ShaderLoadDesc meshSDFVisualizationShaderDesc = {};
+        meshSDFVisualizationShaderDesc.mComp.pFileName = visualizeSDFMesh[i];
+        addShader(pRenderer, &meshSDFVisualizationShaderDesc, &pShaderSDFMeshVisualization[i]);
+
+        ShaderLoadDesc sdfShadowMeshShaderDesc = {};
+        sdfShadowMeshShaderDesc.mComp.pFileName = bakedSDFMeshShadow[i];
+        addShader(pRenderer, &sdfShadowMeshShaderDesc, &pShaderSDFMeshShadow[i]);
+
+        ShaderLoadDesc upSampleSDFShadowShaderDesc = {};
+        upSampleSDFShadowShaderDesc.mVert.pFileName = "upsampleSDFShadow.vert";
+        upSampleSDFShadowShaderDesc.mFrag.pFileName = upsampleSDFShadow[i];
+        addShader(pRenderer, &upSampleSDFShadowShaderDesc, &pShaderUpsampleSDFShadow[i]);
+
+        ShaderLoadDesc visibilityBufferShadeShaderDesc = {};
+        visibilityBufferShadeShaderDesc.mVert.pFileName = "visibilityBufferShade.vert";
+        visibilityBufferShadeShaderDesc.mFrag.pFileName =
+            gFloat2RWTextureSupported ? visibilityBufferShade[i] : visibilityBufferShadeUseFloat4Vsm[i];
+        addShader(pRenderer, &visibilityBufferShadeShaderDesc, &pShaderVBShade[i]);
+
+        // Resolve shader
+        ShaderLoadDesc resolvePass = {};
+        resolvePass.mVert.pFileName = "progMSAAResolve.vert";
+        resolvePass.mFrag.pFileName = resolve[i];
+        addShader(pRenderer, &resolvePass, &pShaderResolve[i]);
 
         ShaderLoadDesc screenSpaceShadowsShaderDesc = {};
-        screenSpaceShadowsShaderDesc.mComp.pFileName = "clearScreenSpaceShadows.comp";
-        addShader(pRenderer, &screenSpaceShadowsShaderDesc, &pShaderSSSClear);
-
-        ShaderLoadDesc presentShaderDesc = {};
-        presentShaderDesc.mVert.pFileName = "display.vert";
-        presentShaderDesc.mFrag.pFileName = "display.frag";
-        addShader(pRenderer, &presentShaderDesc, &pShaderPresentPass);
-
-        /************************************************************************/
-        // Add shaders
-        /************************************************************************/
-        addShader(pRenderer, &indirectAlphaDepthPassShaderDesc, &pShaderIndirectAlphaDepthPass);
-        addShader(pRenderer, &indirectDepthPassShaderDesc, &pShaderIndirectDepthPass);
-
-        addShader(pRenderer, &indirectVSMAlphaDepthPassShaderDesc, &pShaderIndirectVSMAlphaDepthPass);
-        addShader(pRenderer, &indirectVSMDepthPassShaderDesc, &pShaderIndirectVSMDepthPass);
-
-        addShader(pRenderer, &indirectMSMAlphaDepthPassShaderDesc, &pShaderIndirectMSMAlphaDepthPass);
-        addShader(pRenderer, &indirectMSMDepthPassShaderDesc, &pShaderIndirectMSMDepthPass);
-
-        addShader(pRenderer, &ASMCopyDepthQuadsShaderDesc, &pShaderASMCopyDepthQuadPass);
-        addShader(pRenderer, &ASMFillIndirectionShaderDesc, &pShaderASMFillIndirection);
-#if defined(ORBIS) || defined(PROSPERO)
-        ASMFillIndirectionShaderDesc.mFrag.pFileName = "fill_Indirection_fp16.frag";
-        addShader(pRenderer, &ASMFillIndirectionShaderDesc, &pShaderASMFillIndirectionFP16);
-#endif
-    }
-
-    void removeShaders()
-    {
-        removeShader(pRenderer, pShaderPresentPass);
-
-        removeShader(pRenderer, pShaderASMCopyDEM);
-        removeShader(pRenderer, pShaderASMCopyDepthQuadPass);
-        removeShader(pRenderer, pShaderIndirectDepthPass);
-        removeShader(pRenderer, pShaderIndirectAlphaDepthPass);
-
-        removeShader(pRenderer, pShaderIndirectVSMDepthPass);
-        removeShader(pRenderer, pShaderIndirectVSMAlphaDepthPass);
-
-        removeShader(pRenderer, pShaderIndirectMSMDepthPass);
-        removeShader(pRenderer, pShaderIndirectMSMAlphaDepthPass);
-        removeShader(pRenderer, pShaderBlurComp);
-
-        removeShader(pRenderer, pShaderASMFillIndirection);
-#if defined(ORBIS) || defined(PROSPERO)
-        removeShader(pRenderer, pShaderASMFillIndirectionFP16);
-#endif
-        removeShader(pRenderer, pShaderASMGenerateDEM);
-
-        for (uint32_t i = 0; i < gNumGeomSets; ++i)
+        if ((waveFlags & WAVE_OPS_SUPPORT_FLAG_BASIC_BIT) && (waveFlags & WAVE_OPS_SUPPORT_FLAG_ARITHMETIC_BIT))
         {
-            removeShader(pRenderer, pShaderVBBufferPass[i]);
-        }
-
-        removeShader(pRenderer, pShaderClearBuffers);
-        removeShader(pRenderer, pShaderTriangleFiltering);
-
-        removeShader(pRenderer, pShaderUpdateSDFVolumeTextureAtlas);
-        for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
-        {
-            removeShader(pRenderer, pShaderVBShade[i]);
-            removeShader(pRenderer, pShaderResolve[i]);
-            removeShader(pRenderer, pShaderSDFMeshVisualization[i]);
-            removeShader(pRenderer, pShaderSDFMeshShadow[i]);
-            removeShader(pRenderer, pShaderUpsampleSDFShadow[i]);
-            removeShader(pRenderer, pShaderSSS[i]);
-        }
-        removeShader(pRenderer, pShaderSSSClear);
-
-#if TEST_GPU_BREADCRUMBS
-        removeShader(pRenderer, pShaderVBBufferCrashPass);
-        removeShader(pRenderer, pShaderSSSCrash);
-        removeShader(pRenderer, pShaderVBShadeCrash);
-#endif
-        for (uint32_t i = 0; i < MSAA_LEVELS_COUNT - 1; ++i)
-        {
-            removeShader(pRenderer, pShaderDrawMSAAEdges[i]);
-        }
-    }
-
-    void addPipelines()
-    {
-        PipelineDesc desc = {};
-        desc.mType = PIPELINE_TYPE_GRAPHICS;
-
-        DepthStateDesc      depthStateDisableDesc = {};
-        /************************************************************************/
-        // Setup MSAA resolve pipeline
-        /************************************************************************/
-        RasterizerStateDesc rasterizerStateCullNoneDesc = { CULL_MODE_NONE };
-
-        desc.mGraphicsDesc = {};
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(SrtData, Persistent), SRT_LAYOUT_DESC(SrtData, PerFrame), NULL, NULL);
-        desc.mType = PIPELINE_TYPE_GRAPHICS;
-        GraphicsPipelineDesc& resolvePipelineSettings = desc.mGraphicsDesc;
-        resolvePipelineSettings = { 0 };
-        resolvePipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        resolvePipelineSettings.mRenderTargetCount = 1;
-        resolvePipelineSettings.pDepthState = &depthStateDisableDesc;
-        resolvePipelineSettings.pColorFormats = &pRenderTargetIntermediate->mFormat;
-        resolvePipelineSettings.mSampleCount = SAMPLE_COUNT_1;
-        resolvePipelineSettings.mSampleQuality = 0;
-        resolvePipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
-        resolvePipelineSettings.pShaderProgram = pShaderResolve[gAppSettings.mMsaaIndex];
-        addPipeline(pRenderer, &desc, &pPipelineResolve);
-
-        /************************************************************************/
-        // Setup vertex layout for all shaders
-        /************************************************************************/
-        VertexLayout vertexLayoutQuad = {};
-        vertexLayoutQuad.mBindingCount = 1;
-        vertexLayoutQuad.mAttribCount = 2;
-        vertexLayoutQuad.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-        vertexLayoutQuad.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
-        vertexLayoutQuad.mAttribs[0].mBinding = 0;
-        vertexLayoutQuad.mAttribs[0].mLocation = 0;
-        vertexLayoutQuad.mAttribs[0].mOffset = 0;
-
-        vertexLayoutQuad.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-        vertexLayoutQuad.mAttribs[1].mFormat = TinyImageFormat_R32G32_SFLOAT;
-        vertexLayoutQuad.mAttribs[1].mBinding = 0;
-        vertexLayoutQuad.mAttribs[1].mLocation = 1;
-        vertexLayoutQuad.mAttribs[1].mOffset = 4 * sizeof(float);
-
-        DepthStateDesc depthStateEnabledDesc = {};
-        depthStateEnabledDesc.mDepthFunc = CMP_GEQUAL;
-        depthStateEnabledDesc.mDepthWrite = true;
-        depthStateEnabledDesc.mDepthTest = true;
-
-        RasterizerStateDesc rasterStateCullNoneDesc = { CULL_MODE_NONE };
-        RasterizerStateDesc rasterStateCullNoneMsDesc = { CULL_MODE_NONE, 0, 0, FILL_MODE_SOLID };
-        rasterStateCullNoneMsDesc.mMultiSample = true;
-
-        /************************************************************************/
-        // Setup the resources needed for upsaming sdf model scene
-        /******************************/
-        desc.mGraphicsDesc = {};
-        GraphicsPipelineDesc& upSampleSDFShadowPipelineSettings = desc.mGraphicsDesc;
-        upSampleSDFShadowPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        upSampleSDFShadowPipelineSettings.mRenderTargetCount = 1;
-        upSampleSDFShadowPipelineSettings.pDepthState = NULL;
-        upSampleSDFShadowPipelineSettings.pRasterizerState = &rasterStateCullNoneDesc;
-        upSampleSDFShadowPipelineSettings.pShaderProgram = pShaderUpsampleSDFShadow[gAppSettings.mMsaaIndex];
-        upSampleSDFShadowPipelineSettings.mSampleCount = SAMPLE_COUNT_1;
-        upSampleSDFShadowPipelineSettings.pColorFormats = &pRenderTargetUpSampleSDFShadow->mFormat;
-        upSampleSDFShadowPipelineSettings.mSampleQuality = pRenderTargetUpSampleSDFShadow->mSampleQuality;
-        upSampleSDFShadowPipelineSettings.pVertexLayout = &vertexLayoutQuad;
-
-        addPipeline(pRenderer, &desc, &pPipelineUpsampleSDFShadow);
-
-        /************************************************************************/
-        // Setup the resources needed for the Visibility Buffer Pipeline
-        /******************************/
-        desc.mGraphicsDesc = {};
-        GraphicsPipelineDesc& vbPassPipelineSettings = desc.mGraphicsDesc;
-        vbPassPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        vbPassPipelineSettings.mRenderTargetCount = 1;
-        vbPassPipelineSettings.pDepthState = &depthStateEnabledDesc;
-        vbPassPipelineSettings.pColorFormats = &pRenderTargetVBPass->mFormat;
-        vbPassPipelineSettings.mSampleCount = pRenderTargetVBPass->mSampleCount;
-        vbPassPipelineSettings.mSampleQuality = pRenderTargetVBPass->mSampleQuality;
-        vbPassPipelineSettings.mDepthStencilFormat = pRenderTargetDepth->mFormat;
-        vbPassPipelineSettings.pVertexLayout = NULL;
-        vbPassPipelineSettings.pRasterizerState = gAppSettings.mMsaaLevel > 1 ? &rasterStateCullNoneMsDesc : &rasterStateCullNoneDesc;
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(VisibilityBufferPassSrtData, Persistent),
-                             SRT_LAYOUT_DESC(VisibilityBufferPassSrtData, PerFrame), NULL,
-                             SRT_LAYOUT_DESC(VisibilityBufferPassSrtData, PerDraw));
-        for (uint32_t i = 0; i < gNumGeomSets; ++i)
-        {
-            vbPassPipelineSettings.pShaderProgram = pShaderVBBufferPass[i];
-
-#if defined(GFX_EXTENDED_PSO_OPTIONS)
-            ExtendedGraphicsPipelineDesc edescs[2] = {};
-            edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
-            initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
-            edescs[0].shaderLimitsDesc.maxWavesWithLateAllocParameterCache = 16;
-
-            edescs[1].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_PIXEL_SHADER_OPTIONS;
-            edescs[1].pixelShaderOptions.outOfOrderRasterization = PIXEL_SHADER_OPTION_OUT_OF_ORDER_RASTERIZATION_ENABLE_WATER_MARK_7;
-            edescs[1].pixelShaderOptions.depthBeforeShader =
-                !i ? PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_ENABLE : PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_DEFAULT;
-
-            desc.mExtensionCount = 2;
-            desc.pPipelineExtensions = edescs;
-#endif
-            addPipeline(pRenderer, &desc, &pPipelineVBBufferPass[i]);
-
-            desc.mExtensionCount = 0;
-        }
-
-#if TEST_GPU_BREADCRUMBS
-        vbPassPipelineSettings.pRasterizerState = &rasterStateCullNoneDesc;
-        vbPassPipelineSettings.pShaderProgram = pShaderVBBufferCrashPass;
-        addPipeline(pRenderer, &desc, &pPipelineVBBufferCrashPass);
-#endif
-
-        DepthStateDesc depthStateOnlyReadStencilDesc = {};
-        depthStateOnlyReadStencilDesc.mStencilWriteMask = 0x00;
-        depthStateOnlyReadStencilDesc.mStencilReadMask = 0xFF;
-        depthStateOnlyReadStencilDesc.mStencilTest = true;
-        depthStateOnlyReadStencilDesc.mStencilFrontFunc = CMP_EQUAL;
-        depthStateOnlyReadStencilDesc.mStencilFrontFail = STENCIL_OP_KEEP;
-        depthStateOnlyReadStencilDesc.mStencilFrontPass = STENCIL_OP_KEEP;
-        depthStateOnlyReadStencilDesc.mDepthFrontFail = STENCIL_OP_KEEP;
-        depthStateOnlyReadStencilDesc.mStencilBackFunc = CMP_EQUAL;
-        depthStateOnlyReadStencilDesc.mStencilBackFail = STENCIL_OP_KEEP;
-        depthStateOnlyReadStencilDesc.mStencilBackPass = STENCIL_OP_KEEP;
-        depthStateOnlyReadStencilDesc.mDepthBackFail = STENCIL_OP_KEEP;
-
-        desc.mGraphicsDesc = {};
-        bool                  isMSAAEnabled = gAppSettings.mMsaaLevel > SAMPLE_COUNT_1;
-        GraphicsPipelineDesc& vbShadePipelineSettings = desc.mGraphicsDesc;
-        vbShadePipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        vbShadePipelineSettings.mRenderTargetCount = 1;
-        vbShadePipelineSettings.pDepthState = isMSAAEnabled ? &depthStateOnlyReadStencilDesc : &depthStateDisableDesc;
-        vbShadePipelineSettings.mDepthStencilFormat = isMSAAEnabled ? pRenderTargetMSAAEdges->mFormat : TinyImageFormat_UNDEFINED;
-        vbShadePipelineSettings.pRasterizerState = isMSAAEnabled ? &rasterStateCullNoneMsDesc : &rasterStateCullNoneDesc;
-        vbShadePipelineSettings.pShaderProgram = pShaderVBShade[gAppSettings.mMsaaIndex];
-        vbShadePipelineSettings.mSampleCount = gAppSettings.mMsaaLevel;
-
-        if (gAppSettings.mMsaaLevel > 1)
-        {
-            vbShadePipelineSettings.pColorFormats = &pRenderTargetMSAA->mFormat;
-            vbShadePipelineSettings.mSampleQuality = pRenderTargetMSAA->mSampleQuality;
+            screenSpaceShadowsShaderDesc.mComp.pFileName = ScreenSpaceShadowsShadersWaveSupport[i];
         }
         else
         {
-            vbShadePipelineSettings.pColorFormats = &pRenderTargetIntermediate->mFormat;
-            vbShadePipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+            screenSpaceShadowsShaderDesc.mComp.pFileName = ScreenSpaceShadowsShaders[i];
         }
+        addShader(pRenderer, &screenSpaceShadowsShaderDesc, &pShaderSSS[i]);
+    }
+
+    ShaderLoadDesc msaaEdgesShader[MSAA_LEVELS_COUNT - 1] = {};
+    const char*    edgeDetectShaders[] = { "msaa_edge_detect_SAMPLE_2.frag", "msaa_edge_detect_SAMPLE_4.frag" };
+    for (uint32_t i = 0; i < MSAA_LEVELS_COUNT - 1; ++i)
+    {
+        msaaEdgesShader[i].mVert.pFileName = "display.vert";
+        msaaEdgesShader[i].mFrag.pFileName = edgeDetectShaders[i];
+    }
+    for (uint32_t i = 0; i < MSAA_LEVELS_COUNT - 1; ++i)
+    {
+        addShader(pRenderer, &msaaEdgesShader[i], &pShaderDrawMSAAEdges[i]);
+    }
+
+#if TEST_GPU_BREADCRUMBS
+    // crash shaders
+    ShaderLoadDesc vbShadeCrashShaderDesc = {};
+    vbShadeCrashShaderDesc.mVert.pFileName = "visibilityBufferShade.vert";
+    vbShadeCrashShaderDesc.mFrag.pFileName = "visibilityBufferShadeCrash.frag";
+    addShader(pRenderer, &vbShadeCrashShaderDesc, &pShaderVBShadeCrash);
+    ShaderLoadDesc sssCrashShaderDesc = {};
+    sssCrashShaderDesc.mComp.pFileName = "screenSpaceShadowsCrash.comp";
+    addShader(pRenderer, &sssCrashShaderDesc, &pShaderSSSCrash);
+#endif
+
+    ShaderLoadDesc screenSpaceShadowsShaderDesc = {};
+    screenSpaceShadowsShaderDesc.mComp.pFileName = "clearScreenSpaceShadows.comp";
+    addShader(pRenderer, &screenSpaceShadowsShaderDesc, &pShaderSSSClear);
+
+    ShaderLoadDesc presentShaderDesc = {};
+    presentShaderDesc.mVert.pFileName = "display.vert";
+    presentShaderDesc.mFrag.pFileName = "display.frag";
+    addShader(pRenderer, &presentShaderDesc, &pShaderPresentPass);
+
+    /************************************************************************/
+    // Add shaders
+    /************************************************************************/
+    addShader(pRenderer, &indirectAlphaDepthPassShaderDesc, &pShaderIndirectAlphaDepthPass);
+    addShader(pRenderer, &indirectDepthPassShaderDesc, &pShaderIndirectDepthPass);
+
+    addShader(pRenderer, &indirectVSMAlphaDepthPassShaderDesc, &pShaderIndirectVSMAlphaDepthPass);
+    addShader(pRenderer, &indirectVSMDepthPassShaderDesc, &pShaderIndirectVSMDepthPass);
+
+    addShader(pRenderer, &indirectMSMAlphaDepthPassShaderDesc, &pShaderIndirectMSMAlphaDepthPass);
+    addShader(pRenderer, &indirectMSMDepthPassShaderDesc, &pShaderIndirectMSMDepthPass);
+
+    addShader(pRenderer, &ASMCopyDepthQuadsShaderDesc, &pShaderASMCopyDepthQuadPass);
+    addShader(pRenderer, &ASMFillIndirectionShaderDesc, &pShaderASMFillIndirection);
+#if defined(ORBIS) || defined(PROSPERO)
+    ASMFillIndirectionShaderDesc.mFrag.pFileName = "fill_Indirection_fp16.frag";
+    addShader(pRenderer, &ASMFillIndirectionShaderDesc, &pShaderASMFillIndirectionFP16);
+#endif
+}
+
+void removeShaders()
+{
+    removeShader(pRenderer, pShaderPresentPass);
+
+    removeShader(pRenderer, pShaderASMCopyDEM);
+    removeShader(pRenderer, pShaderASMCopyDepthQuadPass);
+    removeShader(pRenderer, pShaderIndirectDepthPass);
+    removeShader(pRenderer, pShaderIndirectAlphaDepthPass);
+
+    removeShader(pRenderer, pShaderIndirectVSMDepthPass);
+    removeShader(pRenderer, pShaderIndirectVSMAlphaDepthPass);
+
+    removeShader(pRenderer, pShaderIndirectMSMDepthPass);
+    removeShader(pRenderer, pShaderIndirectMSMAlphaDepthPass);
+    removeShader(pRenderer, pShaderBlurComp);
+
+    removeShader(pRenderer, pShaderASMFillIndirection);
+#if defined(ORBIS) || defined(PROSPERO)
+    removeShader(pRenderer, pShaderASMFillIndirectionFP16);
+#endif
+    removeShader(pRenderer, pShaderASMGenerateDEM);
+
+    for (uint32_t i = 0; i < gNumGeomSets; ++i)
+    {
+        removeShader(pRenderer, pShaderVBBufferPass[i]);
+    }
+
+    removeShader(pRenderer, pShaderClearBuffers);
+    removeShader(pRenderer, pShaderTriangleFiltering);
+
+    removeShader(pRenderer, pShaderUpdateSDFVolumeTextureAtlas);
+    for (uint32_t i = 0; i < MSAA_LEVELS_COUNT; ++i)
+    {
+        removeShader(pRenderer, pShaderVBShade[i]);
+        removeShader(pRenderer, pShaderResolve[i]);
+        removeShader(pRenderer, pShaderSDFMeshVisualization[i]);
+        removeShader(pRenderer, pShaderSDFMeshShadow[i]);
+        removeShader(pRenderer, pShaderUpsampleSDFShadow[i]);
+        removeShader(pRenderer, pShaderSSS[i]);
+    }
+    removeShader(pRenderer, pShaderSSSClear);
+
+#if TEST_GPU_BREADCRUMBS
+    removeShader(pRenderer, pShaderVBBufferCrashPass);
+    removeShader(pRenderer, pShaderSSSCrash);
+    removeShader(pRenderer, pShaderVBShadeCrash);
+#endif
+    for (uint32_t i = 0; i < MSAA_LEVELS_COUNT - 1; ++i)
+    {
+        removeShader(pRenderer, pShaderDrawMSAAEdges[i]);
+    }
+}
+
+void addPipelines()
+{
+    PipelineDesc desc = {};
+    desc.mType = PIPELINE_TYPE_GRAPHICS;
+
+    DepthStateDesc      depthStateDisableDesc = {};
+    /************************************************************************/
+    // Setup MSAA resolve pipeline
+    /************************************************************************/
+    RasterizerStateDesc rasterizerStateCullNoneDesc = { CULL_MODE_NONE };
+
+    desc.mGraphicsDesc = {};
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(SrtData, Persistent), SRT_LAYOUT_DESC(SrtData, PerFrame), NULL, NULL);
+    desc.mType = PIPELINE_TYPE_GRAPHICS;
+    GraphicsPipelineDesc& resolvePipelineSettings = desc.mGraphicsDesc;
+    resolvePipelineSettings = { 0 };
+    resolvePipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    resolvePipelineSettings.mRenderTargetCount = 1;
+    resolvePipelineSettings.pDepthState = &depthStateDisableDesc;
+    resolvePipelineSettings.pColorFormats = &pRenderTargetIntermediate->mFormat;
+    resolvePipelineSettings.mSampleCount = SAMPLE_COUNT_1;
+    resolvePipelineSettings.mSampleQuality = 0;
+    resolvePipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
+    resolvePipelineSettings.pShaderProgram = pShaderResolve[gAppSettings.mMsaaIndex];
+    addPipeline(pRenderer, &desc, &pPipelineResolve);
+
+    /************************************************************************/
+    // Setup vertex layout for all shaders
+    /************************************************************************/
+    VertexLayout vertexLayoutQuad = {};
+    vertexLayoutQuad.mBindingCount = 1;
+    vertexLayoutQuad.mAttribCount = 2;
+    vertexLayoutQuad.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+    vertexLayoutQuad.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+    vertexLayoutQuad.mAttribs[0].mBinding = 0;
+    vertexLayoutQuad.mAttribs[0].mLocation = 0;
+    vertexLayoutQuad.mAttribs[0].mOffset = 0;
+
+    vertexLayoutQuad.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
+    vertexLayoutQuad.mAttribs[1].mFormat = TinyImageFormat_R32G32_SFLOAT;
+    vertexLayoutQuad.mAttribs[1].mBinding = 0;
+    vertexLayoutQuad.mAttribs[1].mLocation = 1;
+    vertexLayoutQuad.mAttribs[1].mOffset = 4 * sizeof(float);
+
+    DepthStateDesc depthStateEnabledDesc = {};
+    depthStateEnabledDesc.mDepthFunc = CMP_GEQUAL;
+    depthStateEnabledDesc.mDepthWrite = true;
+    depthStateEnabledDesc.mDepthTest = true;
+
+    RasterizerStateDesc rasterStateCullNoneDesc = { CULL_MODE_NONE };
+    RasterizerStateDesc rasterStateCullNoneMsDesc = { CULL_MODE_NONE, 0, 0, FILL_MODE_SOLID };
+    rasterStateCullNoneMsDesc.mMultiSample = true;
+
+    /************************************************************************/
+    // Setup the resources needed for upsaming sdf model scene
+    /******************************/
+    desc.mGraphicsDesc = {};
+    GraphicsPipelineDesc& upSampleSDFShadowPipelineSettings = desc.mGraphicsDesc;
+    upSampleSDFShadowPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    upSampleSDFShadowPipelineSettings.mRenderTargetCount = 1;
+    upSampleSDFShadowPipelineSettings.pDepthState = NULL;
+    upSampleSDFShadowPipelineSettings.pRasterizerState = &rasterStateCullNoneDesc;
+    upSampleSDFShadowPipelineSettings.pShaderProgram = pShaderUpsampleSDFShadow[gAppSettings.mMsaaIndex];
+    upSampleSDFShadowPipelineSettings.mSampleCount = SAMPLE_COUNT_1;
+    upSampleSDFShadowPipelineSettings.pColorFormats = &pRenderTargetUpSampleSDFShadow->mFormat;
+    upSampleSDFShadowPipelineSettings.mSampleQuality = pRenderTargetUpSampleSDFShadow->mSampleQuality;
+    upSampleSDFShadowPipelineSettings.pVertexLayout = &vertexLayoutQuad;
+
+    addPipeline(pRenderer, &desc, &pPipelineUpsampleSDFShadow);
+
+    /************************************************************************/
+    // Setup the resources needed for the Visibility Buffer Pipeline
+    /******************************/
+    desc.mGraphicsDesc = {};
+    GraphicsPipelineDesc& vbPassPipelineSettings = desc.mGraphicsDesc;
+    vbPassPipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    vbPassPipelineSettings.mRenderTargetCount = 1;
+    vbPassPipelineSettings.pDepthState = &depthStateEnabledDesc;
+    vbPassPipelineSettings.pColorFormats = &pRenderTargetVBPass->mFormat;
+    vbPassPipelineSettings.mSampleCount = pRenderTargetVBPass->mSampleCount;
+    vbPassPipelineSettings.mSampleQuality = pRenderTargetVBPass->mSampleQuality;
+    vbPassPipelineSettings.mDepthStencilFormat = pRenderTargetDepth->mFormat;
+    vbPassPipelineSettings.pVertexLayout = NULL;
+    vbPassPipelineSettings.pRasterizerState = gAppSettings.mMsaaLevel > 1 ? &rasterStateCullNoneMsDesc : &rasterStateCullNoneDesc;
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(VisibilityBufferPassSrtData, Persistent),
+                         SRT_LAYOUT_DESC(VisibilityBufferPassSrtData, PerFrame), NULL,
+                         SRT_LAYOUT_DESC(VisibilityBufferPassSrtData, PerDraw));
+    for (uint32_t i = 0; i < gNumGeomSets; ++i)
+    {
+        vbPassPipelineSettings.pShaderProgram = pShaderVBBufferPass[i];
+
 #if defined(GFX_EXTENDED_PSO_OPTIONS)
         ExtendedGraphicsPipelineDesc edescs[2] = {};
         edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
         initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
-        // edescs[0].ShaderLimitsDesc.MaxWavesWithLateAllocParameterCache = 22;
+        edescs[0].shaderLimitsDesc.maxWavesWithLateAllocParameterCache = 16;
 
         edescs[1].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_PIXEL_SHADER_OPTIONS;
         edescs[1].pixelShaderOptions.outOfOrderRasterization = PIXEL_SHADER_OPTION_OUT_OF_ORDER_RASTERIZATION_ENABLE_WATER_MARK_7;
-        edescs[1].pixelShaderOptions.depthBeforeShader = PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_ENABLE;
+        edescs[1].pixelShaderOptions.depthBeforeShader =
+            !i ? PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_ENABLE : PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_DEFAULT;
 
         desc.mExtensionCount = 2;
         desc.pPipelineExtensions = edescs;
 #endif
-        addPipeline(pRenderer, &desc, &pPipelineVBShadeSrgb);
-#if TEST_GPU_BREADCRUMBS
-        vbShadePipelineSettings.pColorFormats = &pRenderTargetIntermediate->mFormat;
-        vbShadePipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-        vbShadePipelineSettings.pShaderProgram = pShaderVBShadeCrash;
-        addPipeline(pRenderer, &desc, &pPipelineVBShadeSrgbCrash);
-#endif
+        addPipeline(pRenderer, &desc, &pPipelineVBBufferPass[i]);
 
         desc.mExtensionCount = 0;
-        desc.mGraphicsDesc = {};
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(TriangleFilteringSrtData, Persistent),
-                             SRT_LAYOUT_DESC(TriangleFilteringSrtData, PerFrame), SRT_LAYOUT_DESC(TriangleFilteringSrtData, PerBatch),
-                             NULL);
-        desc.mType = PIPELINE_TYPE_COMPUTE;
-        desc.mComputeDesc = {};
+    }
 
-        ComputePipelineDesc& clearBufferPipelineSettings = desc.mComputeDesc;
-        clearBufferPipelineSettings.pShaderProgram = pShaderClearBuffers;
-        addPipeline(pRenderer, &desc, &pPipelineClearBuffers);
-
-        desc.mComputeDesc = {};
-        ComputePipelineDesc& triangleFilteringPipelineSettings = desc.mComputeDesc;
-        triangleFilteringPipelineSettings.pShaderProgram = pShaderTriangleFiltering;
-        addPipeline(pRenderer, &desc, &pPipelineTriangleFiltering);
-
-        desc.mComputeDesc = {};
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(GaussianBlurSrtData, Persistent), SRT_LAYOUT_DESC(GaussianBlurSrtData, PerFrame),
-                             SRT_LAYOUT_DESC(GaussianBlurSrtData, PerBatch), SRT_LAYOUT_DESC(GaussianBlurSrtData, PerDraw));
-
-        ComputePipelineDesc& BlurCompPipelineSettings = desc.mComputeDesc;
-        BlurCompPipelineSettings.pShaderProgram = pShaderBlurComp;
-        addPipeline(pRenderer, &desc, &pPipelineBlur);
-
-        /*-----------------------------------------------------------*/
-        // Setup the resources needed SDF volume texture update
-        /*-----------------------------------------------------------*/
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(UpdateRegion3DTextureSrtData, Persistent),
-                             SRT_LAYOUT_DESC(UpdateRegion3DTextureSrtData, PerFrame),
-                             SRT_LAYOUT_DESC(UpdateRegion3DTextureSrtData, PerBatch), NULL);
-        desc.mComputeDesc = {};
-        ComputePipelineDesc& updateSDFVolumeTexturePipeline = desc.mComputeDesc;
-        updateSDFVolumeTexturePipeline.pShaderProgram = pShaderUpdateSDFVolumeTextureAtlas;
-        addPipeline(pRenderer, &desc, &pPipelineUpdateSDFVolumeTextureAtlas);
-
-        /*-----------------------------------------------------------*/
-        // Setup the resources needed SDF mesh visualization
-        /*-----------------------------------------------------------*/
-        desc.mComputeDesc = {};
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, Persistent),
-                             SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerFrame), SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerBatch),
-#ifdef QUEST_VR
-                             SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerDraw)
-#else
-                             NULL
-#endif
-        );
-        ComputePipelineDesc& sdfMeshVisualizationDesc = desc.mComputeDesc;
-        sdfMeshVisualizationDesc.pShaderProgram = pShaderSDFMeshVisualization[gAppSettings.mMsaaIndex];
-        addPipeline(pRenderer, &desc, &pPipelineSDFMeshVisualization);
-
-        desc.mComputeDesc = {};
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, Persistent),
-                             SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerFrame), SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerBatch),
-#ifdef QUEST_VR
-                             SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerDraw)
-#else
-                             NULL
-#endif
-        );
-        ComputePipelineDesc& sdfMeshShadowDesc = desc.mComputeDesc;
-        sdfMeshShadowDesc.pShaderProgram = pShaderSDFMeshShadow[gAppSettings.mMsaaIndex];
-        addPipeline(pRenderer, &desc, &pPipelineSDFMeshShadow);
-
-        desc.mComputeDesc = {};
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(ScreenSpaceShadowsSrtData, Persistent),
-                             SRT_LAYOUT_DESC(ScreenSpaceShadowsSrtData, PerFrame), SRT_LAYOUT_DESC(ScreenSpaceShadowsSrtData, PerBatch),
-                             SRT_LAYOUT_DESC(ScreenSpaceShadowsSrtData, PerDraw));
-        ComputePipelineDesc& screenSpaceShadowDesc = desc.mComputeDesc;
-        screenSpaceShadowDesc.pShaderProgram = pShaderSSS[gAppSettings.mMsaaIndex];
-        addPipeline(pRenderer, &desc, &pPipelineSSS);
 #if TEST_GPU_BREADCRUMBS
-        screenSpaceShadowDesc.pShaderProgram = pShaderSSSCrash;
-        addPipeline(pRenderer, &desc, &pPipelineSSSCrash);
+    vbPassPipelineSettings.pRasterizerState = &rasterStateCullNoneDesc;
+    vbPassPipelineSettings.pShaderProgram = pShaderVBBufferCrashPass;
+    addPipeline(pRenderer, &desc, &pPipelineVBBufferCrashPass);
 #endif
 
-        desc.mComputeDesc = {};
-        ComputePipelineDesc& screenSpaceShadowClearDesc = desc.mComputeDesc;
-        screenSpaceShadowClearDesc.pShaderProgram = pShaderSSSClear;
-        addPipeline(pRenderer, &desc, &pPipelineSSSClear);
+    DepthStateDesc depthStateOnlyReadStencilDesc = {};
+    depthStateOnlyReadStencilDesc.mStencilWriteMask = 0x00;
+    depthStateOnlyReadStencilDesc.mStencilReadMask = 0xFF;
+    depthStateOnlyReadStencilDesc.mStencilTest = true;
+    depthStateOnlyReadStencilDesc.mStencilFrontFunc = CMP_EQUAL;
+    depthStateOnlyReadStencilDesc.mStencilFrontFail = STENCIL_OP_KEEP;
+    depthStateOnlyReadStencilDesc.mStencilFrontPass = STENCIL_OP_KEEP;
+    depthStateOnlyReadStencilDesc.mDepthFrontFail = STENCIL_OP_KEEP;
+    depthStateOnlyReadStencilDesc.mStencilBackFunc = CMP_EQUAL;
+    depthStateOnlyReadStencilDesc.mStencilBackFail = STENCIL_OP_KEEP;
+    depthStateOnlyReadStencilDesc.mStencilBackPass = STENCIL_OP_KEEP;
+    depthStateOnlyReadStencilDesc.mDepthBackFail = STENCIL_OP_KEEP;
 
-        /************************************************************************/
-        // Setup the resources needed SDF volume texture update
-        /************************************************************************/
-        /************************************************************************/
-        // Setup the resources needed for Sdf box
-        /************************************************************************/
-        desc.mType = PIPELINE_TYPE_GRAPHICS;
-        desc.mGraphicsDesc = {};
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(VisibilityBufferShadowPassSrtData, Persistent),
-                             SRT_LAYOUT_DESC(VisibilityBufferShadowPassSrtData, PerFrame), NULL,
-                             SRT_LAYOUT_DESC(VisibilityBufferShadowPassSrtData, PerDraw));
-        GraphicsPipelineDesc& ASMIndirectDepthPassPipelineDesc = desc.mGraphicsDesc;
-        ASMIndirectDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        ASMIndirectDepthPassPipelineDesc.mRenderTargetCount = 0;
-        ASMIndirectDepthPassPipelineDesc.pDepthState = &depthStateEnabledDesc;
-        ASMIndirectDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetASMDepthPass->mFormat;
-        ASMIndirectDepthPassPipelineDesc.mSampleCount = pRenderTargetASMDepthPass->mSampleCount;
-        ASMIndirectDepthPassPipelineDesc.mSampleQuality = pRenderTargetASMDepthPass->mSampleQuality;
-        ASMIndirectDepthPassPipelineDesc.pShaderProgram = pShaderIndirectDepthPass;
-        ASMIndirectDepthPassPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
-        ASMIndirectDepthPassPipelineDesc.pVertexLayout = NULL;
-        addPipeline(pRenderer, &desc, &pPipelineIndirectDepthPass);
+    desc.mGraphicsDesc = {};
+    bool                  isMSAAEnabled = gAppSettings.mMsaaLevel > SAMPLE_COUNT_1;
+    GraphicsPipelineDesc& vbShadePipelineSettings = desc.mGraphicsDesc;
+    vbShadePipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    vbShadePipelineSettings.mRenderTargetCount = 1;
+    vbShadePipelineSettings.pDepthState = isMSAAEnabled ? &depthStateOnlyReadStencilDesc : &depthStateDisableDesc;
+    vbShadePipelineSettings.mDepthStencilFormat = isMSAAEnabled ? pRenderTargetMSAAEdges->mFormat : TinyImageFormat_UNDEFINED;
+    vbShadePipelineSettings.pRasterizerState = isMSAAEnabled ? &rasterStateCullNoneMsDesc : &rasterStateCullNoneDesc;
+    vbShadePipelineSettings.pShaderProgram = pShaderVBShade[gAppSettings.mMsaaIndex];
+    vbShadePipelineSettings.mSampleCount = gAppSettings.mMsaaLevel;
 
-        ASMIndirectDepthPassPipelineDesc.pShaderProgram = pShaderIndirectAlphaDepthPass;
-        addPipeline(pRenderer, &desc, &pPipelineIndirectAlphaDepthPass);
+    if (gAppSettings.mMsaaLevel > 1)
+    {
+        vbShadePipelineSettings.pColorFormats = &pRenderTargetMSAA->mFormat;
+        vbShadePipelineSettings.mSampleQuality = pRenderTargetMSAA->mSampleQuality;
+    }
+    else
+    {
+        vbShadePipelineSettings.pColorFormats = &pRenderTargetIntermediate->mFormat;
+        vbShadePipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+    }
+#if defined(GFX_EXTENDED_PSO_OPTIONS)
+    ExtendedGraphicsPipelineDesc edescs[2] = {};
+    edescs[0].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_SHADER_LIMITS;
+    initExtendedGraphicsShaderLimits(&edescs[0].shaderLimitsDesc);
+    // edescs[0].ShaderLimitsDesc.MaxWavesWithLateAllocParameterCache = 22;
 
-        desc.mGraphicsDesc = {};
-        GraphicsPipelineDesc& indirectESMDepthPassPipelineDesc = desc.mGraphicsDesc;
-        indirectESMDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        indirectESMDepthPassPipelineDesc.mRenderTargetCount = 0;
-        indirectESMDepthPassPipelineDesc.pDepthState = &depthStateEnabledDesc;
-        indirectESMDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetShadowMap->mFormat;
-        indirectESMDepthPassPipelineDesc.mSampleCount = pRenderTargetShadowMap->mSampleCount;
-        indirectESMDepthPassPipelineDesc.mSampleQuality = pRenderTargetShadowMap->mSampleQuality;
-        indirectESMDepthPassPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
-        indirectESMDepthPassPipelineDesc.pVertexLayout = NULL;
-        indirectESMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectDepthPass;
-        addPipeline(pRenderer, &desc, &pPipelineESMIndirectDepthPass);
+    edescs[1].type = EXTENDED_GRAPHICS_PIPELINE_TYPE_PIXEL_SHADER_OPTIONS;
+    edescs[1].pixelShaderOptions.outOfOrderRasterization = PIXEL_SHADER_OPTION_OUT_OF_ORDER_RASTERIZATION_ENABLE_WATER_MARK_7;
+    edescs[1].pixelShaderOptions.depthBeforeShader = PIXEL_SHADER_OPTION_DEPTH_BEFORE_SHADER_ENABLE;
 
-        indirectESMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectAlphaDepthPass;
-        addPipeline(pRenderer, &desc, &pPipelineESMIndirectAlphaDepthPass);
+    desc.mExtensionCount = 2;
+    desc.pPipelineExtensions = edescs;
+#endif
+    addPipeline(pRenderer, &desc, &pPipelineVBShadeSrgb);
+#if TEST_GPU_BREADCRUMBS
+    vbShadePipelineSettings.pColorFormats = &pRenderTargetIntermediate->mFormat;
+    vbShadePipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+    vbShadePipelineSettings.pShaderProgram = pShaderVBShadeCrash;
+    addPipeline(pRenderer, &desc, &pPipelineVBShadeSrgbCrash);
+#endif
 
-        desc.mGraphicsDesc = {};
-        GraphicsPipelineDesc& indirectVSMDepthPassPipelineDesc = desc.mGraphicsDesc;
-        indirectVSMDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        indirectVSMDepthPassPipelineDesc.mRenderTargetCount = 1;
-        indirectVSMDepthPassPipelineDesc.pDepthState = &depthStateEnabledDesc;
-        indirectVSMDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetShadowMap->mFormat;
-        indirectVSMDepthPassPipelineDesc.pColorFormats = &pRenderTargetVSM[0]->mFormat;
-        indirectVSMDepthPassPipelineDesc.mSampleCount = pRenderTargetVSM[0]->mSampleCount;
-        indirectVSMDepthPassPipelineDesc.mSampleQuality = pRenderTargetVSM[0]->mSampleQuality;
-        indirectVSMDepthPassPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
-        indirectVSMDepthPassPipelineDesc.pVertexLayout = NULL;
-        indirectVSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectVSMDepthPass;
-        addPipeline(pRenderer, &desc, &pPipelineVSMIndirectDepthPass);
+    desc.mExtensionCount = 0;
+    desc.mGraphicsDesc = {};
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(TriangleFilteringSrtData, Persistent), SRT_LAYOUT_DESC(TriangleFilteringSrtData, PerFrame),
+                         SRT_LAYOUT_DESC(TriangleFilteringSrtData, PerBatch), NULL);
+    desc.mType = PIPELINE_TYPE_COMPUTE;
+    desc.mComputeDesc = {};
 
-        indirectVSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectVSMAlphaDepthPass;
-        addPipeline(pRenderer, &desc, &pPipelineVSMIndirectAlphaDepthPass);
+    ComputePipelineDesc& clearBufferPipelineSettings = desc.mComputeDesc;
+    clearBufferPipelineSettings.pShaderProgram = pShaderClearBuffers;
+    addPipeline(pRenderer, &desc, &pPipelineClearBuffers);
 
-        desc.mGraphicsDesc = {};
-        GraphicsPipelineDesc& indirectMSMDepthPassPipelineDesc = desc.mGraphicsDesc;
-        indirectMSMDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        indirectMSMDepthPassPipelineDesc.mRenderTargetCount = 1;
-        indirectMSMDepthPassPipelineDesc.pDepthState = &depthStateEnabledDesc;
-        indirectMSMDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetShadowMap->mFormat;
-        indirectMSMDepthPassPipelineDesc.pColorFormats = &pRenderTargetMSM[0]->mFormat;
-        indirectMSMDepthPassPipelineDesc.mSampleCount = pRenderTargetMSM[0]->mSampleCount;
-        indirectMSMDepthPassPipelineDesc.mSampleQuality = pRenderTargetMSM[0]->mSampleQuality;
-        indirectMSMDepthPassPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
-        indirectMSMDepthPassPipelineDesc.pVertexLayout = NULL;
-        indirectMSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectMSMDepthPass;
-        addPipeline(pRenderer, &desc, &pPipelineMSMIndirectDepthPass);
+    desc.mComputeDesc = {};
+    ComputePipelineDesc& triangleFilteringPipelineSettings = desc.mComputeDesc;
+    triangleFilteringPipelineSettings.pShaderProgram = pShaderTriangleFiltering;
+    addPipeline(pRenderer, &desc, &pPipelineTriangleFiltering);
 
-        indirectMSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectMSMAlphaDepthPass;
-        addPipeline(pRenderer, &desc, &pPipelineMSMIndirectAlphaDepthPass);
+    desc.mComputeDesc = {};
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(GaussianBlurSrtData, Persistent), SRT_LAYOUT_DESC(GaussianBlurSrtData, PerFrame),
+                         SRT_LAYOUT_DESC(GaussianBlurSrtData, PerBatch), SRT_LAYOUT_DESC(GaussianBlurSrtData, PerDraw));
 
-        desc.mGraphicsDesc = {};
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(QuadDataSrtData, Persistent), SRT_LAYOUT_DESC(QuadDataSrtData, PerFrame),
-                             SRT_LAYOUT_DESC(QuadDataSrtData, PerBatch), SRT_LAYOUT_DESC(QuadDataSrtData, PerDraw));
-        GraphicsPipelineDesc& ASMCopyDepthQuadPipelineDesc = desc.mGraphicsDesc;
-        ASMCopyDepthQuadPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        ASMCopyDepthQuadPipelineDesc.mRenderTargetCount = 1;
-        ASMCopyDepthQuadPipelineDesc.pDepthState = NULL;
-        ASMCopyDepthQuadPipelineDesc.pColorFormats = &pRenderTargetASMDepthAtlas->mFormat;
-        ASMCopyDepthQuadPipelineDesc.mSampleCount = pRenderTargetASMDepthAtlas->mSampleCount;
-        ASMCopyDepthQuadPipelineDesc.mSampleQuality = pRenderTargetASMDepthAtlas->mSampleQuality;
-        ASMCopyDepthQuadPipelineDesc.pShaderProgram = pShaderASMCopyDepthQuadPass;
-        ASMCopyDepthQuadPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
-        addPipeline(pRenderer, &desc, &pPipelineASMCopyDepthQuadPass);
+    ComputePipelineDesc& BlurCompPipelineSettings = desc.mComputeDesc;
+    BlurCompPipelineSettings.pShaderProgram = pShaderBlurComp;
+    addPipeline(pRenderer, &desc, &pPipelineBlur);
 
-        desc.mGraphicsDesc = {};
-        GraphicsPipelineDesc& ASMCopyDEMQuadPipelineDesc = desc.mGraphicsDesc;
-        ASMCopyDEMQuadPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        ASMCopyDEMQuadPipelineDesc.mRenderTargetCount = 1;
-        ASMCopyDEMQuadPipelineDesc.pDepthState = NULL;
-        ASMCopyDEMQuadPipelineDesc.pColorFormats = &pRenderTargetASMDEMAtlas->mFormat;
-        ASMCopyDEMQuadPipelineDesc.mSampleCount = pRenderTargetASMDEMAtlas->mSampleCount;
-        ASMCopyDEMQuadPipelineDesc.mSampleQuality = pRenderTargetASMDEMAtlas->mSampleQuality;
-        ASMCopyDEMQuadPipelineDesc.pShaderProgram = pShaderASMCopyDEM;
-        ASMCopyDEMQuadPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
-        addPipeline(pRenderer, &desc, &pPipelineASMCopyDEM);
+    /*-----------------------------------------------------------*/
+    // Setup the resources needed SDF volume texture update
+    /*-----------------------------------------------------------*/
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(UpdateRegion3DTextureSrtData, Persistent),
+                         SRT_LAYOUT_DESC(UpdateRegion3DTextureSrtData, PerFrame), SRT_LAYOUT_DESC(UpdateRegion3DTextureSrtData, PerBatch),
+                         NULL);
+    desc.mComputeDesc = {};
+    ComputePipelineDesc& updateSDFVolumeTexturePipeline = desc.mComputeDesc;
+    updateSDFVolumeTexturePipeline.pShaderProgram = pShaderUpdateSDFVolumeTextureAtlas;
+    addPipeline(pRenderer, &desc, &pPipelineUpdateSDFVolumeTextureAtlas);
 
-        desc.mGraphicsDesc = {};
-        GraphicsPipelineDesc& ASMAtlasToColorPipelineDesc = desc.mGraphicsDesc;
-        ASMAtlasToColorPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        ASMAtlasToColorPipelineDesc.mRenderTargetCount = 1;
-        ASMAtlasToColorPipelineDesc.pDepthState = NULL;
-        ASMAtlasToColorPipelineDesc.pColorFormats = &pRenderTargetASMColorPass->mFormat;
-        ASMAtlasToColorPipelineDesc.mSampleCount = pRenderTargetASMColorPass->mSampleCount;
-        ASMAtlasToColorPipelineDesc.mSampleQuality = pRenderTargetASMColorPass->mSampleQuality;
-        ASMAtlasToColorPipelineDesc.pShaderProgram = pShaderASMGenerateDEM;
-        ASMAtlasToColorPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
-        addPipeline(pRenderer, &desc, &pPipelineASMDEMAtlasToColor);
+    /*-----------------------------------------------------------*/
+    // Setup the resources needed SDF mesh visualization
+    /*-----------------------------------------------------------*/
+    desc.mComputeDesc = {};
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, Persistent), SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerFrame),
+                         SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerBatch),
+#ifdef QUEST_VR
+                         SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerDraw)
+#else
+                         NULL
+#endif
+    );
+    ComputePipelineDesc& sdfMeshVisualizationDesc = desc.mComputeDesc;
+    sdfMeshVisualizationDesc.pShaderProgram = pShaderSDFMeshVisualization[gAppSettings.mMsaaIndex];
+    addPipeline(pRenderer, &desc, &pPipelineSDFMeshVisualization);
 
-        desc.mGraphicsDesc = {};
-        GraphicsPipelineDesc& ASMColorToAtlasPipelineDesc = desc.mGraphicsDesc;
-        ASMColorToAtlasPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        ASMColorToAtlasPipelineDesc.mRenderTargetCount = 1;
-        ASMColorToAtlasPipelineDesc.pDepthState = NULL;
-        ASMColorToAtlasPipelineDesc.pColorFormats = &pRenderTargetASMDEMAtlas->mFormat;
-        ASMColorToAtlasPipelineDesc.mSampleCount = pRenderTargetASMDEMAtlas->mSampleCount;
-        ASMColorToAtlasPipelineDesc.mSampleQuality = pRenderTargetASMDEMAtlas->mSampleQuality;
-        ASMColorToAtlasPipelineDesc.pShaderProgram = pShaderASMGenerateDEM;
-        ASMColorToAtlasPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
-        addPipeline(pRenderer, &desc, &pPipelineASMDEMColorToAtlas);
+    desc.mComputeDesc = {};
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, Persistent), SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerFrame),
+                         SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerBatch),
+#ifdef QUEST_VR
+                         SRT_LAYOUT_DESC(BakedSDFMeshShadowSrtData, PerDraw)
+#else
+                         NULL
+#endif
+    );
+    ComputePipelineDesc& sdfMeshShadowDesc = desc.mComputeDesc;
+    sdfMeshShadowDesc.pShaderProgram = pShaderSDFMeshShadow[gAppSettings.mMsaaIndex];
+    addPipeline(pRenderer, &desc, &pPipelineSDFMeshShadow);
 
-        desc.mGraphicsDesc = {};
-        GraphicsPipelineDesc& ASMIndirectionPipelineDesc = desc.mGraphicsDesc;
-        ASMIndirectionPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        ASMIndirectionPipelineDesc.mRenderTargetCount = 1;
-        ASMIndirectionPipelineDesc.pDepthState = NULL;
-        ASMIndirectionPipelineDesc.pColorFormats = &pRenderTargetASMIndirection[0]->mFormat;
-        ASMIndirectionPipelineDesc.mSampleCount = pRenderTargetASMIndirection[0]->mSampleCount;
-        ASMIndirectionPipelineDesc.mSampleQuality = pRenderTargetASMIndirection[0]->mSampleQuality;
-        ASMIndirectionPipelineDesc.pShaderProgram = pShaderASMFillIndirection;
-        ASMIndirectionPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
-        addPipeline(pRenderer, &desc, &pPipelineASMFillIndirection);
+    desc.mComputeDesc = {};
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(ScreenSpaceShadowsSrtData, Persistent), SRT_LAYOUT_DESC(ScreenSpaceShadowsSrtData, PerFrame),
+                         SRT_LAYOUT_DESC(ScreenSpaceShadowsSrtData, PerBatch), SRT_LAYOUT_DESC(ScreenSpaceShadowsSrtData, PerDraw));
+    ComputePipelineDesc& screenSpaceShadowDesc = desc.mComputeDesc;
+    screenSpaceShadowDesc.pShaderProgram = pShaderSSS[gAppSettings.mMsaaIndex];
+    addPipeline(pRenderer, &desc, &pPipelineSSS);
+#if TEST_GPU_BREADCRUMBS
+    screenSpaceShadowDesc.pShaderProgram = pShaderSSSCrash;
+    addPipeline(pRenderer, &desc, &pPipelineSSSCrash);
+#endif
 
-        desc.mGraphicsDesc = {};
-        GraphicsPipelineDesc& ASMFillLodClampPipelineDesc = desc.mGraphicsDesc;
-        ASMFillLodClampPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        ASMFillLodClampPipelineDesc.mRenderTargetCount = 1;
-        ASMFillLodClampPipelineDesc.pDepthState = NULL;
-        ASMFillLodClampPipelineDesc.pColorFormats = &pRenderTargetASMLodClamp->mFormat;
-        ASMFillLodClampPipelineDesc.mSampleCount = pRenderTargetASMLodClamp->mSampleCount;
-        ASMFillLodClampPipelineDesc.mSampleQuality = pRenderTargetASMLodClamp->mSampleQuality;
+    desc.mComputeDesc = {};
+    ComputePipelineDesc& screenSpaceShadowClearDesc = desc.mComputeDesc;
+    screenSpaceShadowClearDesc.pShaderProgram = pShaderSSSClear;
+    addPipeline(pRenderer, &desc, &pPipelineSSSClear);
+
+    /************************************************************************/
+    // Setup the resources needed SDF volume texture update
+    /************************************************************************/
+    /************************************************************************/
+    // Setup the resources needed for Sdf box
+    /************************************************************************/
+    desc.mType = PIPELINE_TYPE_GRAPHICS;
+    desc.mGraphicsDesc = {};
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(VisibilityBufferShadowPassSrtData, Persistent),
+                         SRT_LAYOUT_DESC(VisibilityBufferShadowPassSrtData, PerFrame), NULL,
+                         SRT_LAYOUT_DESC(VisibilityBufferShadowPassSrtData, PerDraw));
+    GraphicsPipelineDesc& ASMIndirectDepthPassPipelineDesc = desc.mGraphicsDesc;
+    ASMIndirectDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    ASMIndirectDepthPassPipelineDesc.mRenderTargetCount = 0;
+    ASMIndirectDepthPassPipelineDesc.pDepthState = &depthStateEnabledDesc;
+    ASMIndirectDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetASMDepthPass->mFormat;
+    ASMIndirectDepthPassPipelineDesc.mSampleCount = pRenderTargetASMDepthPass->mSampleCount;
+    ASMIndirectDepthPassPipelineDesc.mSampleQuality = pRenderTargetASMDepthPass->mSampleQuality;
+    ASMIndirectDepthPassPipelineDesc.pShaderProgram = pShaderIndirectDepthPass;
+    ASMIndirectDepthPassPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+    ASMIndirectDepthPassPipelineDesc.pVertexLayout = NULL;
+    addPipeline(pRenderer, &desc, &pPipelineIndirectDepthPass);
+
+    ASMIndirectDepthPassPipelineDesc.pShaderProgram = pShaderIndirectAlphaDepthPass;
+    addPipeline(pRenderer, &desc, &pPipelineIndirectAlphaDepthPass);
+
+    desc.mGraphicsDesc = {};
+    GraphicsPipelineDesc& indirectESMDepthPassPipelineDesc = desc.mGraphicsDesc;
+    indirectESMDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    indirectESMDepthPassPipelineDesc.mRenderTargetCount = 0;
+    indirectESMDepthPassPipelineDesc.pDepthState = &depthStateEnabledDesc;
+    indirectESMDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetShadowMap->mFormat;
+    indirectESMDepthPassPipelineDesc.mSampleCount = pRenderTargetShadowMap->mSampleCount;
+    indirectESMDepthPassPipelineDesc.mSampleQuality = pRenderTargetShadowMap->mSampleQuality;
+    indirectESMDepthPassPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+    indirectESMDepthPassPipelineDesc.pVertexLayout = NULL;
+    indirectESMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectDepthPass;
+    addPipeline(pRenderer, &desc, &pPipelineESMIndirectDepthPass);
+
+    indirectESMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectAlphaDepthPass;
+    addPipeline(pRenderer, &desc, &pPipelineESMIndirectAlphaDepthPass);
+
+    desc.mGraphicsDesc = {};
+    GraphicsPipelineDesc& indirectVSMDepthPassPipelineDesc = desc.mGraphicsDesc;
+    TinyImageFormat       vsmFormat = getVsmFormat();
+    indirectVSMDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    indirectVSMDepthPassPipelineDesc.mRenderTargetCount = 1;
+    indirectVSMDepthPassPipelineDesc.pDepthState = &depthStateEnabledDesc;
+    indirectVSMDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetShadowMap->mFormat;
+    indirectVSMDepthPassPipelineDesc.pColorFormats = &vsmFormat;
+    indirectVSMDepthPassPipelineDesc.mSampleCount = SAMPLE_COUNT_1;
+    indirectVSMDepthPassPipelineDesc.mSampleQuality = 0;
+    indirectVSMDepthPassPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+    indirectVSMDepthPassPipelineDesc.pVertexLayout = NULL;
+    indirectVSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectVSMDepthPass;
+    addPipeline(pRenderer, &desc, &pPipelineVSMIndirectDepthPass);
+
+    indirectVSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectVSMAlphaDepthPass;
+    addPipeline(pRenderer, &desc, &pPipelineVSMIndirectAlphaDepthPass);
+
+    desc.mGraphicsDesc = {};
+    GraphicsPipelineDesc& indirectMSMDepthPassPipelineDesc = desc.mGraphicsDesc;
+    TinyImageFormat       msmFormat = getVsmFloat4Format();
+    indirectMSMDepthPassPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    indirectMSMDepthPassPipelineDesc.mRenderTargetCount = 1;
+    indirectMSMDepthPassPipelineDesc.pDepthState = &depthStateEnabledDesc;
+    indirectMSMDepthPassPipelineDesc.mDepthStencilFormat = pRenderTargetShadowMap->mFormat;
+    indirectMSMDepthPassPipelineDesc.pColorFormats = &msmFormat;
+    indirectMSMDepthPassPipelineDesc.mSampleCount = SAMPLE_COUNT_1;
+    indirectMSMDepthPassPipelineDesc.mSampleQuality = 0;
+    indirectMSMDepthPassPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+    indirectMSMDepthPassPipelineDesc.pVertexLayout = NULL;
+    indirectMSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectMSMDepthPass;
+    addPipeline(pRenderer, &desc, &pPipelineMSMIndirectDepthPass);
+
+    indirectMSMDepthPassPipelineDesc.pShaderProgram = pShaderIndirectMSMAlphaDepthPass;
+    addPipeline(pRenderer, &desc, &pPipelineMSMIndirectAlphaDepthPass);
+
+    desc.mGraphicsDesc = {};
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(QuadDataSrtData, Persistent), SRT_LAYOUT_DESC(QuadDataSrtData, PerFrame),
+                         SRT_LAYOUT_DESC(QuadDataSrtData, PerBatch), SRT_LAYOUT_DESC(QuadDataSrtData, PerDraw));
+    GraphicsPipelineDesc& ASMCopyDepthQuadPipelineDesc = desc.mGraphicsDesc;
+    ASMCopyDepthQuadPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    ASMCopyDepthQuadPipelineDesc.mRenderTargetCount = 1;
+    ASMCopyDepthQuadPipelineDesc.pDepthState = NULL;
+    ASMCopyDepthQuadPipelineDesc.pColorFormats = &pRenderTargetASMDepthAtlas->mFormat;
+    ASMCopyDepthQuadPipelineDesc.mSampleCount = pRenderTargetASMDepthAtlas->mSampleCount;
+    ASMCopyDepthQuadPipelineDesc.mSampleQuality = pRenderTargetASMDepthAtlas->mSampleQuality;
+    ASMCopyDepthQuadPipelineDesc.pShaderProgram = pShaderASMCopyDepthQuadPass;
+    ASMCopyDepthQuadPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+    addPipeline(pRenderer, &desc, &pPipelineASMCopyDepthQuadPass);
+
+    desc.mGraphicsDesc = {};
+    GraphicsPipelineDesc& ASMCopyDEMQuadPipelineDesc = desc.mGraphicsDesc;
+    ASMCopyDEMQuadPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    ASMCopyDEMQuadPipelineDesc.mRenderTargetCount = 1;
+    ASMCopyDEMQuadPipelineDesc.pDepthState = NULL;
+    ASMCopyDEMQuadPipelineDesc.pColorFormats = &pRenderTargetASMDEMAtlas->mFormat;
+    ASMCopyDEMQuadPipelineDesc.mSampleCount = pRenderTargetASMDEMAtlas->mSampleCount;
+    ASMCopyDEMQuadPipelineDesc.mSampleQuality = pRenderTargetASMDEMAtlas->mSampleQuality;
+    ASMCopyDEMQuadPipelineDesc.pShaderProgram = pShaderASMCopyDEM;
+    ASMCopyDEMQuadPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+    addPipeline(pRenderer, &desc, &pPipelineASMCopyDEM);
+
+    desc.mGraphicsDesc = {};
+    GraphicsPipelineDesc& ASMAtlasToColorPipelineDesc = desc.mGraphicsDesc;
+    ASMAtlasToColorPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    ASMAtlasToColorPipelineDesc.mRenderTargetCount = 1;
+    ASMAtlasToColorPipelineDesc.pDepthState = NULL;
+    ASMAtlasToColorPipelineDesc.pColorFormats = &pRenderTargetASMColorPass->mFormat;
+    ASMAtlasToColorPipelineDesc.mSampleCount = pRenderTargetASMColorPass->mSampleCount;
+    ASMAtlasToColorPipelineDesc.mSampleQuality = pRenderTargetASMColorPass->mSampleQuality;
+    ASMAtlasToColorPipelineDesc.pShaderProgram = pShaderASMGenerateDEM;
+    ASMAtlasToColorPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+    addPipeline(pRenderer, &desc, &pPipelineASMDEMAtlasToColor);
+
+    desc.mGraphicsDesc = {};
+    GraphicsPipelineDesc& ASMColorToAtlasPipelineDesc = desc.mGraphicsDesc;
+    ASMColorToAtlasPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    ASMColorToAtlasPipelineDesc.mRenderTargetCount = 1;
+    ASMColorToAtlasPipelineDesc.pDepthState = NULL;
+    ASMColorToAtlasPipelineDesc.pColorFormats = &pRenderTargetASMDEMAtlas->mFormat;
+    ASMColorToAtlasPipelineDesc.mSampleCount = pRenderTargetASMDEMAtlas->mSampleCount;
+    ASMColorToAtlasPipelineDesc.mSampleQuality = pRenderTargetASMDEMAtlas->mSampleQuality;
+    ASMColorToAtlasPipelineDesc.pShaderProgram = pShaderASMGenerateDEM;
+    ASMColorToAtlasPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+    addPipeline(pRenderer, &desc, &pPipelineASMDEMColorToAtlas);
+
+    desc.mGraphicsDesc = {};
+    GraphicsPipelineDesc& ASMIndirectionPipelineDesc = desc.mGraphicsDesc;
+    ASMIndirectionPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    ASMIndirectionPipelineDesc.mRenderTargetCount = 1;
+    ASMIndirectionPipelineDesc.pDepthState = NULL;
+    ASMIndirectionPipelineDesc.pColorFormats = &pRenderTargetASMIndirection[0]->mFormat;
+    ASMIndirectionPipelineDesc.mSampleCount = pRenderTargetASMIndirection[0]->mSampleCount;
+    ASMIndirectionPipelineDesc.mSampleQuality = pRenderTargetASMIndirection[0]->mSampleQuality;
+    ASMIndirectionPipelineDesc.pShaderProgram = pShaderASMFillIndirection;
+    ASMIndirectionPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+    addPipeline(pRenderer, &desc, &pPipelineASMFillIndirection);
+
+    desc.mGraphicsDesc = {};
+    GraphicsPipelineDesc& ASMFillLodClampPipelineDesc = desc.mGraphicsDesc;
+    ASMFillLodClampPipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    ASMFillLodClampPipelineDesc.mRenderTargetCount = 1;
+    ASMFillLodClampPipelineDesc.pDepthState = NULL;
+    ASMFillLodClampPipelineDesc.pColorFormats = &pRenderTargetASMLodClamp->mFormat;
+    ASMFillLodClampPipelineDesc.mSampleCount = pRenderTargetASMLodClamp->mSampleCount;
+    ASMFillLodClampPipelineDesc.mSampleQuality = pRenderTargetASMLodClamp->mSampleQuality;
 #if defined(ORBIS) || defined(PROSPERO)
-        ASMFillLodClampPipelineDesc.pShaderProgram = pShaderASMFillIndirectionFP16;
+    ASMFillLodClampPipelineDesc.pShaderProgram = pShaderASMFillIndirectionFP16;
 #else
-        ASMFillLodClampPipelineDesc.pShaderProgram = pShaderASMFillIndirection;
+    ASMFillLodClampPipelineDesc.pShaderProgram = pShaderASMFillIndirection;
 #endif
-        ASMFillLodClampPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
-        addPipeline(pRenderer, &desc, &pPipelineASMFillLodClamp);
+    ASMFillLodClampPipelineDesc.pRasterizerState = &rasterStateCullNoneDesc;
+    addPipeline(pRenderer, &desc, &pPipelineASMFillLodClamp);
 
-        /************************************************************************/
-        // Setup Present pipeline
-        /************************************************************************/
-        desc.mGraphicsDesc = {};
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(DisplaySrtData, Persistent), SRT_LAYOUT_DESC(DisplaySrtData, PerFrame), NULL,
-                             SRT_LAYOUT_DESC(DisplaySrtData, PerDraw));
-        GraphicsPipelineDesc& pipelineSettingsFinalPass = desc.mGraphicsDesc;
-        pipelineSettingsFinalPass.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        pipelineSettingsFinalPass.pRasterizerState = &rasterStateCullNoneDesc;
-        pipelineSettingsFinalPass.mRenderTargetCount = 1;
-        pipelineSettingsFinalPass.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
-        pipelineSettingsFinalPass.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
-        pipelineSettingsFinalPass.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-        pipelineSettingsFinalPass.pShaderProgram = pShaderPresentPass;
+    /************************************************************************/
+    // Setup Present pipeline
+    /************************************************************************/
+    desc.mGraphicsDesc = {};
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(DisplaySrtData, Persistent), SRT_LAYOUT_DESC(DisplaySrtData, PerFrame), NULL,
+                         SRT_LAYOUT_DESC(DisplaySrtData, PerDraw));
+    GraphicsPipelineDesc& pipelineSettingsFinalPass = desc.mGraphicsDesc;
+    pipelineSettingsFinalPass.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    pipelineSettingsFinalPass.pRasterizerState = &rasterStateCullNoneDesc;
+    pipelineSettingsFinalPass.mRenderTargetCount = 1;
+    pipelineSettingsFinalPass.pColorFormats = &pSwapChain->ppRenderTargets[0]->mFormat;
+    pipelineSettingsFinalPass.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
+    pipelineSettingsFinalPass.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+    pipelineSettingsFinalPass.pShaderProgram = pShaderPresentPass;
 
-        addPipeline(pRenderer, &desc, &pPipelinePresentPass);
+    addPipeline(pRenderer, &desc, &pPipelinePresentPass);
 
-        /************************************************************************/
-        // Setup MSAA edge detect pipeline
-        /************************************************************************/
-        if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
-        {
-            DepthStateDesc depthStateOnlyWriteStencilDesc = {};
-            depthStateOnlyWriteStencilDesc.mStencilWriteMask = 0xFF;
-            depthStateOnlyWriteStencilDesc.mStencilReadMask = 0xFF;
-            depthStateOnlyWriteStencilDesc.mStencilTest = true;
-            depthStateOnlyWriteStencilDesc.mStencilFrontFunc = CMP_GEQUAL;
-            depthStateOnlyWriteStencilDesc.mStencilFrontFail = STENCIL_OP_KEEP;
-            depthStateOnlyWriteStencilDesc.mStencilFrontPass = STENCIL_OP_REPLACE;
-            depthStateOnlyWriteStencilDesc.mDepthFrontFail = STENCIL_OP_KEEP;
-            depthStateOnlyWriteStencilDesc.mStencilBackFunc = CMP_GEQUAL;
-            depthStateOnlyWriteStencilDesc.mStencilBackFail = STENCIL_OP_KEEP;
-            depthStateOnlyWriteStencilDesc.mStencilBackPass = STENCIL_OP_REPLACE;
-            depthStateOnlyWriteStencilDesc.mDepthBackFail = STENCIL_OP_KEEP;
-
-            PipelineDesc pipelineDesc = {};
-            PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(SrtData, Persistent), SRT_LAYOUT_DESC(SrtData, PerFrame), NULL, NULL);
-            pipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
-            GraphicsPipelineDesc& msaaEdgesPipeline = pipelineDesc.mGraphicsDesc;
-            msaaEdgesPipeline = { 0 };
-            msaaEdgesPipeline.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-            msaaEdgesPipeline.mRenderTargetCount = 0;
-            msaaEdgesPipeline.pDepthState = &depthStateOnlyWriteStencilDesc;
-            msaaEdgesPipeline.mDepthStencilFormat = pRenderTargetMSAAEdges->mFormat;
-            msaaEdgesPipeline.mSampleCount = gAppSettings.mMsaaLevel;
-            msaaEdgesPipeline.mSampleQuality = 0;
-            msaaEdgesPipeline.pRasterizerState = &rasterStateCullNoneMsDesc;
-            msaaEdgesPipeline.pShaderProgram = pShaderDrawMSAAEdges[gAppSettings.mMsaaIndex - 1];
-            pipelineDesc.pName = "Render Stencil MSAA edges";
-            addPipeline(pRenderer, &pipelineDesc, &pPipelineDrawMSAAEdges);
-        }
-    }
-
-    void removePipelines()
+    /************************************************************************/
+    // Setup MSAA edge detect pipeline
+    /************************************************************************/
+    if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
     {
-        if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
-        {
-            removePipeline(pRenderer, pPipelineDrawMSAAEdges);
-        }
-        removePipeline(pRenderer, pPipelinePresentPass);
-        removePipeline(pRenderer, pPipelineResolve);
+        DepthStateDesc depthStateOnlyWriteStencilDesc = {};
+        depthStateOnlyWriteStencilDesc.mStencilWriteMask = 0xFF;
+        depthStateOnlyWriteStencilDesc.mStencilReadMask = 0xFF;
+        depthStateOnlyWriteStencilDesc.mStencilTest = true;
+        depthStateOnlyWriteStencilDesc.mStencilFrontFunc = CMP_GEQUAL;
+        depthStateOnlyWriteStencilDesc.mStencilFrontFail = STENCIL_OP_KEEP;
+        depthStateOnlyWriteStencilDesc.mStencilFrontPass = STENCIL_OP_REPLACE;
+        depthStateOnlyWriteStencilDesc.mDepthFrontFail = STENCIL_OP_KEEP;
+        depthStateOnlyWriteStencilDesc.mStencilBackFunc = CMP_GEQUAL;
+        depthStateOnlyWriteStencilDesc.mStencilBackFail = STENCIL_OP_KEEP;
+        depthStateOnlyWriteStencilDesc.mStencilBackPass = STENCIL_OP_REPLACE;
+        depthStateOnlyWriteStencilDesc.mDepthBackFail = STENCIL_OP_KEEP;
 
-        removePipeline(pRenderer, pPipelineESMIndirectDepthPass);
-        removePipeline(pRenderer, pPipelineESMIndirectAlphaDepthPass);
+        PipelineDesc pipelineDesc = {};
+        PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(SrtData, Persistent), SRT_LAYOUT_DESC(SrtData, PerFrame), NULL, NULL);
+        pipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
+        GraphicsPipelineDesc& msaaEdgesPipeline = pipelineDesc.mGraphicsDesc;
+        msaaEdgesPipeline = { 0 };
+        msaaEdgesPipeline.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+        msaaEdgesPipeline.mRenderTargetCount = 0;
+        msaaEdgesPipeline.pDepthState = &depthStateOnlyWriteStencilDesc;
+        msaaEdgesPipeline.mDepthStencilFormat = pRenderTargetMSAAEdges->mFormat;
+        msaaEdgesPipeline.mSampleCount = gAppSettings.mMsaaLevel;
+        msaaEdgesPipeline.mSampleQuality = 0;
+        msaaEdgesPipeline.pRasterizerState = &rasterStateCullNoneMsDesc;
+        msaaEdgesPipeline.pShaderProgram = pShaderDrawMSAAEdges[gAppSettings.mMsaaIndex - 1];
+        pipelineDesc.pName = "Render Stencil MSAA edges";
+        addPipeline(pRenderer, &pipelineDesc, &pPipelineDrawMSAAEdges);
+    }
+}
 
-        removePipeline(pRenderer, pPipelineVSMIndirectDepthPass);
-        removePipeline(pRenderer, pPipelineVSMIndirectAlphaDepthPass);
+void removePipelines()
+{
+    if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+    {
+        removePipeline(pRenderer, pPipelineDrawMSAAEdges);
+    }
+    removePipeline(pRenderer, pPipelinePresentPass);
+    removePipeline(pRenderer, pPipelineResolve);
 
-        removePipeline(pRenderer, pPipelineMSMIndirectDepthPass);
-        removePipeline(pRenderer, pPipelineMSMIndirectAlphaDepthPass);
-        removePipeline(pRenderer, pPipelineBlur);
+    removePipeline(pRenderer, pPipelineESMIndirectDepthPass);
+    removePipeline(pRenderer, pPipelineESMIndirectAlphaDepthPass);
 
-        removePipeline(pRenderer, pPipelineASMCopyDEM);
-        removePipeline(pRenderer, pPipelineASMCopyDepthQuadPass);
-        removePipeline(pRenderer, pPipelineASMDEMAtlasToColor);
-        removePipeline(pRenderer, pPipelineASMDEMColorToAtlas);
-        removePipeline(pRenderer, pPipelineIndirectAlphaDepthPass);
-        removePipeline(pRenderer, pPipelineIndirectDepthPass);
+    removePipeline(pRenderer, pPipelineVSMIndirectDepthPass);
+    removePipeline(pRenderer, pPipelineVSMIndirectAlphaDepthPass);
 
-        removePipeline(pRenderer, pPipelineASMFillIndirection);
-        removePipeline(pRenderer, pPipelineASMFillLodClamp);
-        removePipeline(pRenderer, pPipelineVBShadeSrgb);
+    removePipeline(pRenderer, pPipelineMSMIndirectDepthPass);
+    removePipeline(pRenderer, pPipelineMSMIndirectAlphaDepthPass);
+    removePipeline(pRenderer, pPipelineBlur);
 
-        for (uint32_t i = 0; i < gNumGeomSets; ++i)
-        {
-            removePipeline(pRenderer, pPipelineVBBufferPass[i]);
-        }
-        removePipeline(pRenderer, pPipelineClearBuffers);
-        removePipeline(pRenderer, pPipelineTriangleFiltering);
+    removePipeline(pRenderer, pPipelineASMCopyDEM);
+    removePipeline(pRenderer, pPipelineASMCopyDepthQuadPass);
+    removePipeline(pRenderer, pPipelineASMDEMAtlasToColor);
+    removePipeline(pRenderer, pPipelineASMDEMColorToAtlas);
+    removePipeline(pRenderer, pPipelineIndirectAlphaDepthPass);
+    removePipeline(pRenderer, pPipelineIndirectDepthPass);
 
-        removePipeline(pRenderer, pPipelineUpdateSDFVolumeTextureAtlas);
-        removePipeline(pRenderer, pPipelineSDFMeshVisualization);
-        removePipeline(pRenderer, pPipelineSDFMeshShadow);
-        removePipeline(pRenderer, pPipelineUpsampleSDFShadow);
-        removePipeline(pRenderer, pPipelineSSS);
-        removePipeline(pRenderer, pPipelineSSSClear);
+    removePipeline(pRenderer, pPipelineASMFillIndirection);
+    removePipeline(pRenderer, pPipelineASMFillLodClamp);
+    removePipeline(pRenderer, pPipelineVBShadeSrgb);
+
+    for (uint32_t i = 0; i < gNumGeomSets; ++i)
+    {
+        removePipeline(pRenderer, pPipelineVBBufferPass[i]);
+    }
+    removePipeline(pRenderer, pPipelineClearBuffers);
+    removePipeline(pRenderer, pPipelineTriangleFiltering);
+
+    removePipeline(pRenderer, pPipelineUpdateSDFVolumeTextureAtlas);
+    removePipeline(pRenderer, pPipelineSDFMeshVisualization);
+    removePipeline(pRenderer, pPipelineSDFMeshShadow);
+    removePipeline(pRenderer, pPipelineUpsampleSDFShadow);
+    removePipeline(pRenderer, pPipelineSSS);
+    removePipeline(pRenderer, pPipelineSSSClear);
 
 #if TEST_GPU_BREADCRUMBS
-        removePipeline(pRenderer, pPipelineVBBufferCrashPass);
-        removePipeline(pRenderer, pPipelineSSSCrash);
-        removePipeline(pRenderer, pPipelineVBShadeSrgbCrash);
+    removePipeline(pRenderer, pPipelineVBBufferCrashPass);
+    removePipeline(pRenderer, pPipelineSSSCrash);
+    removePipeline(pRenderer, pPipelineVBShadeSrgbCrash);
 #endif
-    }
+}
 
 #if TEST_GPU_BREADCRUMBS
-    void initMarkers()
-    {
-        BufferLoadDesc breadcrumbBuffer = {};
-        breadcrumbBuffer.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNDEFINED;
-        breadcrumbBuffer.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_TO_CPU;
-        breadcrumbBuffer.mDesc.mSize = GPU_MARKER_SIZE * MARKER_COUNT;
-        breadcrumbBuffer.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+void initMarkers()
+{
+    BufferLoadDesc breadcrumbBuffer = {};
+    breadcrumbBuffer.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNDEFINED;
+    breadcrumbBuffer.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_TO_CPU;
+    breadcrumbBuffer.mDesc.mSize = GPU_MARKER_SIZE * MARKER_COUNT;
+    breadcrumbBuffer.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
 #if defined(VULKAN)
-        breadcrumbBuffer.mDesc.mFlags |= BUFFER_CREATION_FLAG_MARKER;
+    breadcrumbBuffer.mDesc.mFlags |= BUFFER_CREATION_FLAG_MARKER;
 #endif
-        breadcrumbBuffer.mDesc.mStartState = RESOURCE_STATE_COPY_DEST;
-        breadcrumbBuffer.pData = NULL;
-        breadcrumbBuffer.ppBuffer = &pMarkerBuffer;
-        addResource(&breadcrumbBuffer, NULL);
+    breadcrumbBuffer.mDesc.mStartState = RESOURCE_STATE_COPY_DEST;
+    breadcrumbBuffer.pData = NULL;
+    breadcrumbBuffer.ppBuffer = &pMarkerBuffer;
+    addResource(&breadcrumbBuffer, NULL);
+}
+
+bool checkMarkers()
+{
+    if (!bHasCrashed)
+    {
+        return false;
     }
 
-    bool checkMarkers()
+    threadSleep(2000);
+    uint32_t* markersValue = (uint32_t*)pMarkerBuffer->pCpuMappedAddress;
+    if (!markersValue)
     {
-        if (!bHasCrashed)
-        {
-            return false;
-        }
-
-        threadSleep(2000);
-        uint32_t* markersValue = (uint32_t*)pMarkerBuffer->pCpuMappedAddress;
-        if (!markersValue)
-        {
-            return true;
-        }
-        uint32_t    taskIndex = GPU_MARKER_VALUE(pMarkerBuffer, MARKER_TASK_INDEX * GPU_MARKER_SIZE);
-        uint32_t    frameIndex = GPU_MARKER_VALUE(pMarkerBuffer, MARKER_FRAME_INDEX * GPU_MARKER_SIZE);
-        const char* stepName = taskIndex != gMarkerInitialValue ? gMarkerNames[taskIndex] : "Unknown";
-        LOGF(LogLevel::eINFO, "Last rendering step (approx): %s, crashed frame: %u", stepName, frameIndex);
-        bHasCrashed = false;
         return true;
     }
+    uint32_t    taskIndex = GPU_MARKER_VALUE(pMarkerBuffer, MARKER_TASK_INDEX * GPU_MARKER_SIZE);
+    uint32_t    frameIndex = GPU_MARKER_VALUE(pMarkerBuffer, MARKER_FRAME_INDEX * GPU_MARKER_SIZE);
+    const char* stepName = taskIndex != gMarkerInitialValue ? gMarkerNames[taskIndex] : "Unknown";
+    LOGF(LogLevel::eINFO, "Last rendering step (approx): %s, crashed frame: %u", stepName, frameIndex);
+    bHasCrashed = false;
+    return true;
+}
 
-    void exitMarkers() { removeResource(pMarkerBuffer); }
+void exitMarkers() { removeResource(pMarkerBuffer); }
 #endif
-};
+}
+;
 
 void GuiController::updateDynamicUI()
 {

@@ -78,7 +78,7 @@
     self.displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(drawFunc:)];
 
 #if defined(ENABLE_PREFERRED_FRAME_RATE_RANGE)
-    if (IOS17_RUNTIME)
+    if (IOS18_RUNTIME)
     {
         self.displayLink.preferredFrameRateRange = CAFrameRateRangeMake(1, framerateTarget, framerateTarget);
     }

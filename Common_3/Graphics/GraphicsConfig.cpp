@@ -372,6 +372,7 @@ void setDefaultGPUProperties(GpuDesc* pGpuDesc)
 #if defined(METAL)
     pGpuDesc->mHeaps = 0;
     pGpuDesc->mPlacementHeaps = 0;
+    pGpuDesc->mResidencySetsSupported = 0;
     pGpuDesc->mTessellationIndirectDrawSupported = 0;
     pGpuDesc->mDrawIndexVertexOffsetSupported = 0;
     pGpuDesc->mCubeMapTextureArraySupported = 0;

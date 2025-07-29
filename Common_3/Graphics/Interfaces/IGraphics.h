@@ -1551,7 +1551,7 @@ typedef struct DEFINE_ALIGNED(Cmd, ALIGN_Cmd)
         id<MTLComputeCommandEncoder> pComputeEncoder;
         id<MTLBlitCommandEncoder>    pBlitEncoder;
 #if defined(MTL_RAYTRACING_AVAILABLE)
-        id<MTLAccelerationStructureCommandEncoder> pASEncoder IOS17_API;
+        id<MTLAccelerationStructureCommandEncoder> pASEncoder IOS18_API;
 #endif
 
         // Stored in cmdBindPipeline. Used in
@@ -2639,6 +2639,7 @@ typedef struct GpuDesc
     uint32_t mTessellationIndirectDrawSupported : 1;
     uint32_t mDrawIndexVertexOffsetSupported : 1;
     uint32_t mCubeMapTextureArraySupported : 1;
+    uint32_t mResidencySetsSupported : 1;
 #if !defined(TARGET_IOS)
     uint32_t mIsHeadLess : 1; // indicates whether a GPU device does not have a connection to a display.
 #endif
@@ -2707,9 +2708,14 @@ typedef struct DEFINE_ALIGNED(Renderer, ALIGN_Renderer)
         uint32_t            mHeapCapacity;
         // To synchronize resource allocation done through automatic heaps
         Mutex*              pHeapMutex;
-        double              mGpuToCpuTimestampFactor;
-        MTLTimestamp        mPrevCpuTimestamp;
-        MTLTimestamp        mPrevGpuTimestamp;
+#if defined(ENABLE_MTL_RESIDENCY_SETS)
+        id<MTLResidencySet> pMainResidencySet IOS18_API;
+        Mutex                                 mResidencySetMutex;
+        bool                                  mResidencySetDirty;
+#endif
+        double       mGpuToCpuTimestampFactor;
+        MTLTimestamp mPrevCpuTimestamp;
+        MTLTimestamp mPrevGpuTimestamp;
     };
 #endif
 #if defined(QUEST_VR)
@@ -2732,8 +2738,8 @@ typedef struct DEFINE_ALIGNED(Renderer, ALIGN_Renderer)
     uint32_t                mOwnsContext : 1;
 
 } Renderer;
-// 3 cache lines
-COMPILE_ASSERT(sizeof(Renderer) <= 24 * sizeof(uint64_t));
+// 4 cache lines
+COMPILE_ASSERT(sizeof(Renderer) <= 32 * sizeof(uint64_t));
 
 typedef struct RendererContextDesc
 {

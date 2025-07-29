@@ -432,7 +432,7 @@ static inline FORGE_CONSTEXPR InputEnum GetKey(GCKeyCode key)
         return K_F11; /* F11 */
     if (GCKeyCodeF12 == key)
         return K_F12; /* F12 */
-    if (IOS17_RUNTIME)
+    if (IOS18_RUNTIME)
     {
         if (GCKeyCodeF13 == key)
             return INPUT_NONE; /* F13 */
