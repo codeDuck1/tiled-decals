@@ -14,6 +14,10 @@
     <File Name="../../ThirdParty/OpenSource/meshoptimizer/src/allocator.cpp"/>
     <File Name="../../ThirdParty/OpenSource/meshoptimizer/src/meshoptimizer.h"/>
   </VirtualDirectory>
+  <VirtualDirectory Name="TinyTIFF">
+    <File Name="../../ThirdParty/OpenSource/TinyTIFF/src/tinytiff_ctools_internal.c"/>
+	<File Name="../../ThirdParty/OpenSource/TinyTIFF/src/tinytiffreader.c"/>
+  </VirtualDirectory>  
   <VirtualDirectory Name="src">
     <File Name="../../../OS/Linux/LinuxToolsFileSystem.c"/>
     <File Name="../../../Utilities/FileSystem/ToolFileSystem.c"/>
@@ -50,6 +54,7 @@
     <Configuration Name="Debug" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Executable" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
       <Compiler Options="-g;-O0;-Wall;-Werror;-Wno-error=unused-function;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;-Wno-strict-aliasing;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;-Wno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
         <IncludePath Value="$(WorkspacePath)/../../../../Examples_3/Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/Headers/C"/>
+		<Preprocessor Value="HAVE_FTELLI64"/>
       </Compiler>
       <Linker Options="-pthread;-l:kernel_astc_ispc.o;-l:kernel_astc_ispc_sse2.o;-l:kernel_astc_ispc_avx.o;-l:kernel_ispc.o;-l:kernel_ispc_sse2.o;-l:kernel_ispc_avx.o;" Required="yes">
         <LibraryPath Value="$(IntermediateDirectory)"/>
@@ -104,6 +109,7 @@
       <Compiler Options="-g;-O2;-Wall;-Werror;-Wno-error=unused-function;-mavx2;-std=c++14;-fno-rtti;-fno-exceptions;-Wno-strict-aliasing;" C_Options="-g;-O2;-Wall;-Werror;-mavx2;-Wno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
         <IncludePath Value="$(WorkspacePath)/../../../../Examples_3/Unit_Tests/SteamOS_CodeLite/OSBase/$(ConfigurationName)/Headers/C"/>
         <Preprocessor Value="NDEBUG"/>
+		<Preprocessor Value="HAVE_FTELLI64"/>
       </Compiler>
       <Linker Options="-pthread;-l:kernel_astc_ispc.o;-l:kernel_astc_ispc_sse2.o;-l:kernel_astc_ispc_avx.o;-l:kernel_ispc.o;-l:kernel_ispc_sse2.o;-l:kernel_ispc_avx.o;" Required="yes">
         <LibraryPath Value="$(IntermediateDirectory)"/>

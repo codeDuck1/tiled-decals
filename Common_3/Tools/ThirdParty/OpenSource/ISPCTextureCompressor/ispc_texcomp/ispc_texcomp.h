@@ -44,6 +44,7 @@ struct bc7_enc_settings
     int refineIterations_channel;
 
     int channels;
+    int bytesPerChannel;
 };
 
 struct bc6h_enc_settings

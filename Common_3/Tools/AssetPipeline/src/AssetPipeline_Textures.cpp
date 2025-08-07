@@ -41,6 +41,9 @@
 #include "../../../Resources/ResourceLoader/ThirdParty/OpenSource/tinydds/tinydds.h"
 #include "../../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyktx/tinyktx.h"
 
+// TinyTiff
+#include "../../ThirdParty/OpenSource/TinyTIFF/src/tinytiffreader.h"
+
 // ISPC texcomp
 #include "../../../../Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/ispc_texcomp/ispc_texcomp.h"
 
@@ -61,6 +64,7 @@
 #include "../../../Utilities/ThirdParty/OpenSource/Nothings/stb_image_resize.h"
 
 #include "../../../Utilities/Interfaces/IMemory.h" //NOTE: this should be the last include in a .cpp
+#include "../../ThirdParty/OpenSource/TinyTIFF/src/tiff_definitions_internal.h"
 
 #define IS_POWER_OF_TWO(x) ((x) != 0 && ((x) & ((x)-1)) == 0)
 
@@ -400,6 +404,46 @@ bool LoadTextureData(ResourceDirectory resourceDir, const char* pFilepath, const
 
     bool success = true;
 
+    int32_t componentCount = 0;
+    int32_t forceComponents = 0; // Optional to force loading a certain amount of channels
+    int32_t bitDepth = 8;
+    bool    isHdr = false;
+
+    int32_t imageWidth = 0;
+    int32_t imageHeight = 0;
+    int32_t imageDepth = 1; // TODO: support loading 3D images stbi_image seems not to support this?
+
+    bool                isTiff = false;
+    TinyTIFFReaderFile* tiffFile = NULL;
+    // handling tiff images
+    if (STRCMP(pExtension, "tif"))
+    {
+        tiffFile = TinyTIFFReader_open(resourceDir, pFilepath);
+
+        if (tiffFile)
+        {
+            imageWidth = TinyTIFFReader_getWidth(tiffFile);
+            imageHeight = TinyTIFFReader_getHeight(tiffFile);
+            componentCount = TinyTIFFReader_getSamplesPerPixel(tiffFile);
+            bitDepth = TinyTIFFReader_getBitsPerSample(tiffFile, 0);
+            uint16_t sampleFormat = TinyTIFFReader_getSampleFormat(tiffFile);
+            if (sampleFormat == TIFF_SAMPLEFORMAT_IEEEFP)
+            {
+                isHdr = true;
+            }
+            success = bitDepth == 32 && (sampleFormat == TIFF_SAMPLEFORMAT_IEEEFP || sampleFormat == TIFF_SAMPLEFORMAT_UINT);
+
+            isTiff = true;
+
+            if (success == false)
+            {
+                LOGF(eERROR, "asset pipeline input texture '%s' is not  be 32 bit per channel, Aborting", pFilepath);
+                TinyTIFFReader_close(tiffFile);
+                return success;
+            }
+        }
+    }
+
     // Read input file
     FileStream file = {};
     if (!fsOpenStreamFromPath(resourceDir, pFilepath, FileMode(FM_READ | FM_ALLOW_READ), &file))
@@ -427,24 +471,20 @@ bool LoadTextureData(ResourceDirectory resourceDir, const char* pFilepath, const
     }
     else
     {
-        uint8_t* pFileData = (uint8_t*)tf_malloc(fileSize);
-        ssize_t  fileReadBytes = fsReadFromStream(&file, pFileData, fileSize);
-
-        if (fileSize != fileReadBytes)
+        uint8_t* pFileData = NULL;
+        if (isTiff == false)
         {
-            LOGF(eERROR, "Could not read all bytes from file '%s' %zi/%zi", pFilepath, fileReadBytes, fileSize);
-            success = false;
+            pFileData = (uint8_t*)tf_malloc(fileSize);
+            ssize_t fileReadBytes = fsReadFromStream(&file, pFileData, fileSize);
+
+            if (fileSize != fileReadBytes)
+            {
+                LOGF(eERROR, "Could not read all bytes from file '%s' %zi/%zi", pFilepath, fileReadBytes, fileSize);
+                success = false;
+            }
+
+            stbi_info_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount);
         }
-
-        int32_t componentCount = 0;
-        int32_t forceComponents = 0; // Optional to foce loading a certain amount of channels
-        int32_t bitDepth = 8;
-        bool    isHdr = false;
-
-        int32_t imageWidth = 0;
-        int32_t imageHeight = 0;
-        int32_t imageDepth = 1; // TODO: support loading 3D images stbi_image seems not to support this?
-        stbi_info_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount);
 
         forceComponents = componentCount;
 
@@ -507,16 +547,18 @@ bool LoadTextureData(ResourceDirectory resourceDir, const char* pFilepath, const
                 break;
             }
         }
-
-        if (stbi_is_hdr_from_memory(pFileData, (int32_t)fileSize))
+        if (pFileData)
         {
-            isHdr = true;
-            bitDepth = 32;
-        }
+            if (stbi_is_hdr_from_memory(pFileData, (int32_t)fileSize))
+            {
+                isHdr = true;
+                bitDepth = 32;
+            }
 
-        if (stbi_is_16_bit_from_memory(pFileData, (int32_t)fileSize))
-        {
-            bitDepth = 16;
+            if (stbi_is_16_bit_from_memory(pFileData, (int32_t)fileSize))
+            {
+                bitDepth = 16;
+            }
         }
 
         TinyImageFormat textureFormat =
@@ -532,26 +574,59 @@ bool LoadTextureData(ResourceDirectory resourceDir, const char* pFilepath, const
         if (success)
         {
             pOut->pData[0] = NULL;
-            if (bitDepth == 32)
+            bpc = bitDepth / 8;
+
+            if (isTiff)
             {
-                pOut->pData[0] =
-                    stbi_loadf_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
-                pOut->mDataType = TEX_DATA_TYPE_F32;
-            }
-            else if (bitDepth == 16)
-            {
-                pOut->pData[0] =
-                    stbi_load_16_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
-                pOut->mDataType = TEX_DATA_TYPE_U16;
+                uint32_t pixelCount = imageWidth * imageHeight;
+                uint32_t channelSize = imageWidth * imageHeight * bpc;
+                uint32_t dataSize = channelSize * max(forceComponents, componentCount);
+                pOut->pData[0] = tf_calloc(dataSize, sizeof(uint8_t));
+
+                uint32_t* channelData = (uint32_t*)tf_calloc(imageWidth * imageHeight, sizeof(uint32_t));
+                uint8_t*  pDest = (uint8_t*)pOut->pData[0];
+                for (uint16_t sample = 0; sample < componentCount; sample++)
+                {
+                    if (TINYTIFF_TRUE == TinyTIFFReader_getSampleData(tiffFile, channelData, sample))
+                    {
+                        uint32_t* pDest32 = (uint32_t*)pDest;
+                        /// distribute the data so the pixel data is interleaved
+                        for (uint32_t pixel = 0; pixel < pixelCount; pixel++)
+                        {
+                            pDest32[pixel * 4 + sample] = channelData[pixel];
+                        }
+                    }
+                    else
+                    {
+                        LOGF(eERROR, "Error getting tiff sample");
+                        success = false;
+                    }
+                }
+                tf_free(channelData);
+                TinyTIFFReader_close(tiffFile);
             }
             else
             {
-                pOut->pData[0] =
-                    stbi_load_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
-                pOut->mDataType = TEX_DATA_TYPE_U8;
+                if (bitDepth == 32)
+                {
+                    pOut->pData[0] =
+                        stbi_loadf_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
+                    pOut->mDataType = TEX_DATA_TYPE_F32;
+                }
+                else if (bitDepth == 16)
+                {
+                    pOut->pData[0] =
+                        stbi_load_16_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
+                    pOut->mDataType = TEX_DATA_TYPE_U16;
+                }
+                else
+                {
+                    pOut->pData[0] =
+                        stbi_load_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount, forceComponents);
+                    pOut->mDataType = TEX_DATA_TYPE_U8;
+                }
             }
 
-            bpc = bitDepth / 8;
             pOut->mDataSize[0] = imageWidth * imageHeight * max(forceComponents, componentCount) * bpc;
 
             pOut->mDesc.mWidth = imageWidth;
@@ -650,6 +725,8 @@ bool ASTCCompression(void* ppData[MAX_MIPLEVELS], void* ppOutCompressed[MAX_MIPL
     const uint32_t channels = TinyImageFormat_ChannelCount(pTexDesc->mFormat);
     ASSERT(channels >= 3); // ISPC astc compression requires atleast 3 channels
 
+    uint32_t bitsPerPixel = TinyImageFormat_BitSizeOfBlock(pTexDesc->mFormat);
+
     uint32_t bytesPerChannel = (TinyImageFormat_BitSizeOfBlock(pTexDesc->mFormat) / 8) / 4;
 
     // Get astc encoder settings
@@ -694,20 +771,20 @@ bool ASTCCompression(void* ppData[MAX_MIPLEVELS], void* ppOutCompressed[MAX_MIPL
                 rgba_surface input;
                 input.width = width;
                 input.height = height;
-                input.stride = width * channels;
+                input.stride = width * channels * bytesPerChannel;
                 input.ptr = (uint8_t*)ppData[i] + slice_offset;
 
                 uint32_t resizedImageWidth = width % blockSizeX == 0 ? width : width + (blockSizeX - width % blockSizeX);
                 uint32_t resizedImageHeight = height % blockSizeY == 0 ? height : height + (blockSizeY - height % blockSizeY);
 
-                pData = (uint8_t*)tf_malloc(resizedImageWidth * resizedImageHeight * channels);
+                pData = (uint8_t*)tf_malloc(resizedImageWidth * resizedImageHeight * channels * bytesPerChannel);
                 rgba_surface input_padded;
                 input_padded.width = resizedImageWidth;
                 input_padded.height = resizedImageHeight;
-                input_padded.stride = resizedImageWidth * channels;
+                input_padded.stride = resizedImageWidth * channels * bytesPerChannel;
                 input_padded.ptr = pData;
 
-                ReplicateBorders(&input_padded, &input, 0, 0, 32 /* or 64 */);
+                ReplicateBorders(&input_padded, &input, 0, 0, bitsPerPixel);
 
                 width = resizedImageWidth;
                 height = resizedImageHeight;
@@ -784,7 +861,17 @@ DECLARE_COMPRESS_FUNCTION_BC6H(veryslow);
     {                                                                       \
         bc7_enc_settings settings;                                          \
         GetProfile_##profile(&settings);                                    \
+        settings.bytesPerChannel = 1;                                       \
         CompressBlocksBC7(src, dst, &settings);                             \
+    }
+
+#define DECLARE_COMPRESS_FUNCTION_BC7_32(profile)                                \
+    void CompressBlocksBC7_##profile##_32(const rgba_surface* src, uint8_t* dst) \
+    {                                                                            \
+        bc7_enc_settings settings;                                               \
+        GetProfile_##profile(&settings);                                         \
+        settings.bytesPerChannel = 4;                                            \
+        CompressBlocksBC7(src, dst, &settings);                                  \
     }
 
 DECLARE_COMPRESS_FUNCTION_BC7(ultrafast);
@@ -797,6 +884,17 @@ DECLARE_COMPRESS_FUNCTION_BC7(alpha_veryfast);
 DECLARE_COMPRESS_FUNCTION_BC7(alpha_fast);
 DECLARE_COMPRESS_FUNCTION_BC7(alpha_basic);
 DECLARE_COMPRESS_FUNCTION_BC7(alpha_slow);
+
+DECLARE_COMPRESS_FUNCTION_BC7_32(ultrafast);
+DECLARE_COMPRESS_FUNCTION_BC7_32(veryfast);
+DECLARE_COMPRESS_FUNCTION_BC7_32(fast);
+DECLARE_COMPRESS_FUNCTION_BC7_32(basic);
+DECLARE_COMPRESS_FUNCTION_BC7_32(slow);
+DECLARE_COMPRESS_FUNCTION_BC7_32(alpha_ultrafast);
+DECLARE_COMPRESS_FUNCTION_BC7_32(alpha_veryfast);
+DECLARE_COMPRESS_FUNCTION_BC7_32(alpha_fast);
+DECLARE_COMPRESS_FUNCTION_BC7_32(alpha_basic);
+DECLARE_COMPRESS_FUNCTION_BC7_32(alpha_slow);
 
 bool BCCompression(void* ppData[MAX_MIPLEVELS], void* ppOutCompressed[MAX_MIPLEVELS], uint32_t* pCompressedSize,
                    CompressImageDescriptor* pDesc, TextureDesc* pTexDesc)
@@ -845,7 +943,15 @@ bool BCCompression(void* ppData[MAX_MIPLEVELS], void* ppOutCompressed[MAX_MIPLEV
         }
         break;
     case DXT_BC7:
-        bcCompress = inputChannels > 3 ? CompressBlocksBC7_alpha_fast : CompressBlocksBC7_fast;
+
+        if (bytesPerChannel == 4)
+        {
+            bcCompress = inputChannels > 3 ? CompressBlocksBC7_alpha_fast_32 : CompressBlocksBC7_fast_32;
+        }
+        else
+        {
+            bcCompress = inputChannels > 3 ? CompressBlocksBC7_alpha_fast : CompressBlocksBC7_fast;
+        }
         break;
     default:
         ASSERT(false && "Unknown BC compression request");
@@ -873,17 +979,17 @@ bool BCCompression(void* ppData[MAX_MIPLEVELS], void* ppOutCompressed[MAX_MIPLEV
                 rgba_surface input;
                 input.width = width;
                 input.height = height;
-                input.stride = width * inputChannels;
+                input.stride = width * inputChannels * bytesPerChannel;
                 input.ptr = (uint8_t*)ppData[i] + slice_offset;
 
                 uint32_t resizedImageWidth = width % blockSize == 0 ? width : width + (blockSize - width % blockSize);
                 uint32_t resizedImageHeight = height % blockSize == 0 ? height : height + (blockSize - height % blockSize);
 
-                pData = (uint8_t*)tf_malloc(resizedImageWidth * resizedImageHeight * inputChannels);
+                pData = (uint8_t*)tf_malloc(resizedImageWidth * resizedImageHeight * inputChannels * bytesPerChannel);
                 rgba_surface input_padded;
                 input_padded.width = resizedImageWidth;
                 input_padded.height = resizedImageHeight;
-                input_padded.stride = resizedImageWidth * inputChannels;
+                input_padded.stride = resizedImageWidth * inputChannels * bytesPerChannel;
                 input_padded.ptr = pData;
 
                 ReplicateBorders(&input_padded, &input, 0, 0, bitsPerPixel);
@@ -991,9 +1097,15 @@ void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, T
         uint32_t prevHeight = max(height >> (i - 1u), 1u);
         uint32_t mipWidth = max(width >> i, 1u);
         uint32_t mipHeight = max(height >> i, 1u);
+        uint32_t bytePerChannel = 1;
 
-        ppData[i] = (uint8_t*)tf_malloc(mipWidth * mipHeight * channels);
-        pImageDataSize[i] = mipWidth * mipHeight * channels;
+        if (pTextDesc->mFormat == TinyImageFormat_R32G32B32A32_SFLOAT)
+        {
+            bytePerChannel = 4;
+        }
+
+        ppData[i] = (uint8_t*)tf_malloc(mipWidth * mipHeight * channels * bytePerChannel);
+        pImageDataSize[i] = mipWidth * mipHeight * channels * bytePerChannel;
 
         uint8_t* inImageData = ppData[i - 1];
         uint8_t* outImageData = ppData[i];
@@ -1002,10 +1114,23 @@ void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, T
         //  - different color spaces
         //  - other filter options
         //  - other clamping ways
-        int result = stbir_resize_uint8_generic(
-            inImageData, prevWidth, prevHeight, channels * prevWidth, outImageData, mipWidth, mipHeight, channels * mipWidth, channels,
-            STBIR_ALPHA_CHANNEL_NONE, STBIR_FLAG_ALPHA_USES_COLORSPACE, STBIR_EDGE_CLAMP, STBIR_FILTER_DEFAULT,
-            TinyImageFormat_IsSRGB(pTextDesc->mFormat) ? STBIR_COLORSPACE_SRGB : STBIR_COLORSPACE_LINEAR, nullptr);
+        int result = 0;
+
+        if (pTextDesc->mFormat == TinyImageFormat_R32G32B32A32_SFLOAT)
+        {
+            result = stbir_resize_float_generic(
+                (float*)inImageData, prevWidth, prevHeight, channels * prevWidth * bytePerChannel, (float*)outImageData, mipWidth,
+                mipHeight, channels * mipWidth * bytePerChannel, channels, STBIR_ALPHA_CHANNEL_NONE, STBIR_FLAG_ALPHA_USES_COLORSPACE,
+                STBIR_EDGE_CLAMP, STBIR_FILTER_DEFAULT,
+                TinyImageFormat_IsSRGB(pTextDesc->mFormat) ? STBIR_COLORSPACE_SRGB : STBIR_COLORSPACE_LINEAR, nullptr);
+        }
+        else
+        {
+            result = stbir_resize_uint8_generic(
+                inImageData, prevWidth, prevHeight, channels * prevWidth, outImageData, mipWidth, mipHeight, channels * mipWidth, channels,
+                STBIR_ALPHA_CHANNEL_NONE, STBIR_FLAG_ALPHA_USES_COLORSPACE, STBIR_EDGE_CLAMP, STBIR_FILTER_DEFAULT,
+                TinyImageFormat_IsSRGB(pTextDesc->mFormat) ? STBIR_COLORSPACE_SRGB : STBIR_COLORSPACE_LINEAR, nullptr);
+        }
 
         ASSERT(result == 1);
     }

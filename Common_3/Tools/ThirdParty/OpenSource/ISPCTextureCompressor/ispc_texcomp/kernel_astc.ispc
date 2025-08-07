@@ -162,10 +162,10 @@ inline void load_block_interleaved_32bit(float pixels[], uniform rgba_surface* u
     for (uniform int y = 0; y < height; y++)
     for (uniform int x = 0; x < width; x++)
     {
-        float xr = gather_float((float*)src->ptr, ((yy * height + y)*(src->stride / 4) + 0) + (xx * width + x) * 4);
-        float xg = gather_float((float*)src->ptr, ((yy * height + y)*(src->stride / 4) + 1) + (xx * width + x) * 4);
-        float xb = gather_float((float*)src->ptr, ((yy * height + y)*(src->stride / 4) + 2) + (xx * width + x) * 4);
-        float xa = gather_float((float*)src->ptr, ((yy * height + y)*(src->stride / 4) + 3) + (xx * width + x) * 4);
+        float xr = gather_float((float*)src->ptr, ((yy * height + y)*(src->stride / 4) + 0) + (xx * width + x) * 4) * 255.0f;
+        float xg = gather_float((float*)src->ptr, ((yy * height + y)*(src->stride / 4) + 1) + (xx * width + x) * 4) * 255.0f;
+        float xb = gather_float((float*)src->ptr, ((yy * height + y)*(src->stride / 4) + 2) + (xx * width + x) * 4) * 255.0f;
+        float xa = gather_float((float*)src->ptr, ((yy * height + y)*(src->stride / 4) + 3) + (xx * width + x) * 4) * 255.0f;
 
         set_pixel(pixels, 0, x, y, xr);
         set_pixel(pixels, 1, x, y, xg);
