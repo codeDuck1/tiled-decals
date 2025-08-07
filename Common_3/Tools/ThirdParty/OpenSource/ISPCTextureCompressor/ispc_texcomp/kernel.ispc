@@ -166,6 +166,24 @@ inline void load_block_interleaved_16bit(float block[48], uniform rgba_surface* 
     }
 }
 
+inline void load_block_interleaved_32bit(float block[48], uniform rgba_surface* uniform src, int xx, uniform int yy)
+{
+    float* psrc = (float*)src->ptr;
+    for (uniform int y = 0; y < 4; y++)
+    for (uniform int x = 0; x < 4; x++)
+    {
+        float xr = psrc[ (((yy * 4 + y)*(src->stride / 4) + 0) + (xx * 4 + x) * 4)] * 255.0f;
+        float xg = psrc[ (((yy * 4 + y)*(src->stride / 4) + 1) + (xx * 4 + x) * 4)] * 255.0f;
+        float xb = psrc[ (((yy * 4 + y)*(src->stride / 4) + 2) + (xx * 4 + x) * 4)] * 255.0f;
+        float xa = psrc[ (((yy * 4 + y)*(src->stride / 4) + 3) + (xx * 4 + x) * 4)] * 255.0f;
+
+        block[16 * 0 + y * 4 + x] = xr;
+        block[16 * 1 + y * 4 + x] = xg;
+        block[16 * 2 + y * 4 + x] = xb;
+        block[16 * 3 + y * 4 + x] = xa;
+    }
+}
+
 inline void load_block_r_8bit(float block[16], uniform rgba_surface* uniform src, int xx, uniform int yy)
 {
 	for (uniform int y=0; y<4; y++)
@@ -724,6 +742,7 @@ struct bc7_enc_settings
 	int refineIterations_channel;
 
     int channels;
+    int bytesPerchannel;
 };
 
 struct bc7_enc_state
@@ -2112,7 +2131,19 @@ inline void CompressBlockBC7(uniform rgba_surface src[], int xx, uniform int yy,
 	varying bc7_enc_state* uniform state = &_state;
 
     bc7_enc_copy_settings(state, settings);
-	load_block_interleaved_rgba(state->block, src, xx, yy);
+
+    if ( settings->bytesPerchannel == 1 )
+    {
+	    load_block_interleaved_rgba(state->block, src, xx, yy);
+    }
+    else if ( settings->bytesPerchannel == 2 )
+    {
+        load_block_interleaved_16bit(state->block, src, xx, yy);
+    }
+    else if ( settings->bytesPerchannel == 4 )
+    {
+        load_block_interleaved_32bit(state->block, src, xx, yy);
+    }
 	state->best_err = 1e99;
 	state->opaque_err = compute_opaque_err(state->block, state->channels);
 

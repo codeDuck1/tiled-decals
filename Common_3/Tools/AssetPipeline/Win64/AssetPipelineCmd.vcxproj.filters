@@ -70,6 +70,12 @@
     <Filter Include="Common_3\Utilities">
       <UniqueIdentifier>{7709fdde-6c4c-4afe-98b7-a6818bbe17ab}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Common_3\Tools\ThirdParty\OpenSource\TinyTIFF\src">
+      <UniqueIdentifier>{4ab11f2e-38d6-454d-ac22-0abd877a6dd9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common_3\Tools\ThirdParty\OpenSource\TinyTIFF">
+      <UniqueIdentifier>{98f3c2d2-53fb-4399-9396-3d113eb85c8d}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Common_3\Tools\AssetPipeline\src">
       <UniqueIdentifier>{5851f320-7d17-47eb-8163-222cf7d5c6fe}</UniqueIdentifier>
     </Filter>
@@ -138,6 +144,12 @@
     <ClCompile Include="..\..\..\Utilities\FileSystem\ToolFileSystem.c">
       <Filter>Common_3\Utilities\FileSystem</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\TinyTIFF\src\tinytiffreader.c">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\TinyTIFF\src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\ThirdParty\OpenSource\TinyTIFF\src\tinytiff_ctools_internal.c">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\TinyTIFF\src</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\AssetPipeline.cpp">
       <Filter>Common_3\Tools\AssetPipeline\src</Filter>
     </ClCompile>
@@ -156,8 +168,29 @@
     <ClInclude Include="..\..\ThirdParty\OpenSource\meshoptimizer\src\meshoptimizer.h">
       <Filter>Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\ThirdParty\OpenSource\TinyTIFF\src\tiff_definitions_internal.h">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\TinyTIFF\src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\ThirdParty\OpenSource\TinyTIFF\src\tinytiffreader.h">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\TinyTIFF\src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\ThirdParty\OpenSource\TinyTIFF\src\tinytiffreader.hxx">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\TinyTIFF\src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\ThirdParty\OpenSource\TinyTIFF\src\tinytiff_ctools_internal.h">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\TinyTIFF\src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\ThirdParty\OpenSource\TinyTIFF\src\tinytiff_defs.h">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\TinyTIFF\src</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\ThirdParty\OpenSource\TinyTIFF\src\tinytiff_tools.hxx">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\TinyTIFF\src</Filter>
+    </ClInclude>
     <ClInclude Include="..\src\AssetPipeline.h">
       <Filter>Common_3\Tools\AssetPipeline\src</Filter>
     </ClInclude>
+    <None Include="..\..\ThirdParty\OpenSource\TinyTIFF\src\tinytiff_version.h">
+      <Filter>Common_3\Tools\ThirdParty\OpenSource\TinyTIFF\src</Filter>
+    </None>
   </ItemGroup>
 </Project>
