@@ -4,6 +4,9 @@
     <Filter Include="Application">
       <UniqueIdentifier>{5348c43e-71cf-4dce-a1be-8083a1da56ad}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Application\Gizmo">
+      <UniqueIdentifier>{1092754a-4793-4872-87df-7092c3bcbe3f}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Application\Profiler">
       <UniqueIdentifier>{a4136fae-ec06-4b27-9513-3b0867ff08b9}</UniqueIdentifier>
     </Filter>
@@ -124,6 +127,15 @@
     <Filter Include="Application\Fonts\Shaders">
       <UniqueIdentifier>{40aa421f-0b84-4622-a435-f7345d6f2f2a}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Application\Gizmo\Shaders\FSL">
+      <UniqueIdentifier>{8843f916-b3a9-458e-92cb-78d5e8e20590}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Application\Gizmo\Shaders">
+      <UniqueIdentifier>{4ac9eff2-23fb-42df-a114-8799e9172251}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Application\Interfaces">
+      <UniqueIdentifier>{3cf78ed0-b3a4-4bba-9875-cf10f400c970}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Application\Screenshot\Shaders\FSL">
       <UniqueIdentifier>{959a9912-3114-4865-9cb4-5f877d6574a3}</UniqueIdentifier>
     </Filter>
@@ -141,9 +153,6 @@
     </Filter>
     <Filter Include="OS\Input">
       <UniqueIdentifier>{3b8d0a87-7345-41e1-97f6-281e9db0980a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Application\Interfaces">
-      <UniqueIdentifier>{3cf78ed0-b3a4-4bba-9875-cf10f400c970}</UniqueIdentifier>
     </Filter>
     <Filter Include="Game\Interfaces">
       <UniqueIdentifier>{5c97a219-31e0-4c23-91be-fc50c146d958}</UniqueIdentifier>
@@ -167,6 +176,9 @@
   <ItemGroup>
     <ClCompile Include="..\..\..\..\..\Common_3\Application\CameraController.cpp">
       <Filter>Application</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Application\Gizmo\Gizmo.c">
+      <Filter>Application\Gizmo</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Profiler\GpuProfiler.cpp">
       <Filter>Application\Profiler</Filter>
@@ -438,6 +450,12 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\Resources.h">
       <Filter>Application\Fonts\Shaders\FSL</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\Gizmo\Shaders\FSL\Gizmo.srt.h">
+      <Filter>Application\Gizmo\Shaders\FSL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\IGizmo.h">
+      <Filter>Application\Interfaces</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Screenshot\Shaders\FSL\Copy.comp.srt.h">
       <Filter>Application\Screenshot\Shaders\FSL</Filter>
     </ClInclude>
@@ -641,6 +659,15 @@
     </FSLShader>
     <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\FontStash3D.vert.fsl">
       <Filter>Application\Fonts\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\Gizmo\Shaders\FSL\Gizmo.frag.fsl">
+      <Filter>Application\Gizmo\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\Gizmo\Shaders\FSL\Gizmo.vert.fsl">
+      <Filter>Application\Gizmo\Shaders\FSL</Filter>
+    </FSLShader>
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\Gizmo\Shaders\FSL\GizmoShader.list">
+      <Filter>Application\Gizmo\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\..\..\..\Common_3\Application\Screenshot\Shaders\FSL\Copy.comp.fsl">
       <Filter>Application\Screenshot\Shaders\FSL</Filter>

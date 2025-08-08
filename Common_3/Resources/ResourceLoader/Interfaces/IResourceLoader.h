@@ -294,7 +294,7 @@ typedef struct GeometryData
     };
 
     /// Shadow copy of the geometry vertex and index data if requested through the load flags
-    ShadowData* pShadow;
+    struct ShadowData* pShadow;
 
     /// The array of joint inverse bind-pose matrices ( object-space )
     mat4*     pInverseBindPoses;
@@ -305,7 +305,7 @@ typedef struct GeometryData
     uint32_t mJointCount;
 
     /// Hair data
-    Hair mHair;
+    struct Hair mHair;
 
     uint32_t mPad0[1];
 
@@ -462,8 +462,9 @@ typedef struct TextureUpdateDesc
     // Optional - If we want to run the update on user specified command buffer instead
     Cmd*          pCmd;
 
+#if defined(__cplusplus)
     FORGE_RENDERER_API TextureSubresourceUpdate getSubresourceUpdateDesc(uint32_t mip, uint32_t layer);
-
+#endif
     /// Internal
     struct
     {
@@ -532,7 +533,7 @@ typedef struct RootSignatureDesc
 
 typedef uint64_t SyncToken;
 
-struct Material;
+typedef struct Material Material;
 
 typedef struct ResourceLoaderDesc
 {
@@ -544,51 +545,170 @@ typedef struct ResourceLoaderDesc
 #endif
 } ResourceLoaderDesc;
 
-FORGE_RENDERER_API extern ResourceLoaderDesc gDefaultResourceLoaderDesc;
+#if defined(__cplusplus)
+extern "C"
+{
+#endif
 
-// MARK: - Resource Loader Functions
+    FORGE_RENDERER_API extern ResourceLoaderDesc gDefaultResourceLoaderDesc;
 
-FORGE_RENDERER_API void initResourceLoaderInterface(Renderer* pRenderer, ResourceLoaderDesc* pDesc = nullptr);
-FORGE_RENDERER_API void exitResourceLoaderInterface(Renderer* pRenderer);
-
-/// Multiple Renderer (unlinked GPU) variants. The Resource Loader must be shared between Renderers.
-FORGE_RENDERER_API void initResourceLoaderInterface(Renderer** ppRenderers, uint32_t rendererCount, ResourceLoaderDesc* pDesc = nullptr);
-FORGE_RENDERER_API void exitResourceLoaderInterface(Renderer** ppRenderers, uint32_t rendererCount);
+    // MARK: - Resource Loader Functions
+    /// Multiple Renderer (unlinked GPU) variants. The Resource Loader must be shared between Renderers.
+    FORGE_RENDERER_API void initResourceLoaderInterface(Renderer** ppRenderers, uint32_t rendererCount, ResourceLoaderDesc* pDesc);
+    FORGE_RENDERER_API void exitResourceLoaderInterface(Renderer** ppRenderers, uint32_t rendererCount);
 
 // MARK: App Material Management
 #ifdef ENABLE_FORGE_MATERIALS
 
-// Will load a material and all related shaders/textures (if they are not already loaded, Material shaders/textures are shared across all
-// Materials)
-FORGE_RENDERER_API uint32_t addMaterial(const char* pMaterialFileName, Material** pMaterial, SyncToken* pSyncToken);
-// Will unload all the related shaders/textures (if they are not still used by some other Material)
-FORGE_RENDERER_API void     removeMaterial(Material* pMaterial);
+    // Will load a material and all related shaders/textures (if they are not already loaded, Material shaders/textures are shared across
+    // all Materials)
+    FORGE_RENDERER_API uint32_t addMaterial(const char* pMaterialFileName, Material** pMaterial, SyncToken* pSyncToken);
+    // Will unload all the related shaders/textures (if they are not still used by some other Material)
+    FORGE_RENDERER_API void     removeMaterial(Material* pMaterial);
 
-// TODO: Functions below are a simple interface to get resources from materials, as we develop materials further this interface will
-// probably change.
-FORGE_RENDERER_API uint32_t getMaterialSetIndex(Material* pMaterial, const char* name);
-FORGE_RENDERER_API void     getMaterialShader(Material* pMaterial, uint32_t materialSetIndex, Shader** ppOutShader);
-FORGE_RENDERER_API void     getMaterialTextures(Material* pMaterial, uint32_t materialSetIndex, const char** ppOutTextureBindingNames,
-                                                Texture** ppOutTextures, uint32_t outTexturesSize);
+    // TODO: Functions below are a simple interface to get resources from materials, as we develop materials further this interface will
+    // probably change.
+    FORGE_RENDERER_API uint32_t getMaterialSetIndex(Material* pMaterial, const char* name);
+    FORGE_RENDERER_API void     getMaterialShader(Material* pMaterial, uint32_t materialSetIndex, Shader** ppOutShader);
+    FORGE_RENDERER_API void     getMaterialTextures(Material* pMaterial, uint32_t materialSetIndex, const char** ppOutTextureBindingNames,
+                                                    Texture** ppOutTextures, uint32_t outTexturesSize);
 
 #endif // ENABLE_FORGE_MATERIALS
 
-// MARK: addResource and updateResource
+    // MARK: addResource and updateResource
+    FORGE_RENDERER_API void getResourceSizeAlign_Buffer(const BufferLoadDesc* pDesc, ResourceSizeAlign* pOut);
+    FORGE_RENDERER_API void getResourceSizeAlign_Texture(const TextureLoadDesc* pDesc, ResourceSizeAlign* pOut);
 
+    /// Adding and updating resources can be done using a addResource or
+    /// beginUpdateResource/endUpdateResource pair.
+    /// if addResource(BufferLoadDesc) is called with a data size larger than the ResourceLoader's staging buffer, the ResourceLoader
+    /// will perform multiple copies/flushes rather than failing the copy.
+
+    /// If token is NULL, the resource will be available when allResourceLoadsCompleted() returns true.
+    /// If token is non NULL, the resource will be available after isTokenCompleted(token) returns true.
+    FORGE_RENDERER_API void addResource_Buffer(BufferLoadDesc* pBufferDesc, SyncToken* token);
+    FORGE_RENDERER_API void addResource_Texture(TextureLoadDesc* pTextureDesc, SyncToken* token);
+    FORGE_RENDERER_API void addResource_Geometry(GeometryLoadDesc* pGeomDesc, SyncToken* token);
+    FORGE_RENDERER_API void addGeometryBuffer(GeometryBufferLoadDesc* pDesc);
+
+    FORGE_RENDERER_API void beginUpdateResource_Buffer(BufferUpdateDesc* pBufferDesc);
+    FORGE_RENDERER_API void beginUpdateResource_Texture(TextureUpdateDesc* pTextureDesc);
+    FORGE_RENDERER_API void endUpdateResource_Buffer(BufferUpdateDesc* pBuffer);
+    FORGE_RENDERER_API void endUpdateResource_Texture(TextureUpdateDesc* pTexture);
+
+    /// This function is used to acquire geometry buffer location.
+    /// It can be used on index or vertex buffer
+    /// When there are no continious chunk with enough size, output chunk contains 0 size.
+    /// Use releaseGeometryBufferPart to release chunk.
+    /// Make sure all chunks are released before removeGeometryBuffer.
+    FORGE_RENDERER_API void addGeometryBufferPart(BufferChunkAllocator* buffer, uint32_t size, uint32_t alignment, BufferChunk* pOut,
+                                                  BufferChunk* pPreferredChunk);
+
+    /// Release previously claimed chunk to buffer.
+    /// Buffer must be the one passed to claimGeometryBufferPart for this chunk.
+    FORGE_RENDERER_API void removeGeometryBufferPart(BufferChunkAllocator* buffer, BufferChunk* chunk);
+
+    /// allocation/deallocation from inside pre-allocated resource heaps
+    FORGE_RENDERER_API void addHeapAllocator(const HeapAllocatorDesc* pDesc, HeapAllocator** ppAllocator);
+    FORGE_RENDERER_API void removeHeapAllocator(HeapAllocator* pAllocator);
+    FORGE_RENDERER_API void heapAllocatorAlloc(HeapAllocator* allocator, uint64_t size, HeapChunk* pOut);
+    FORGE_RENDERER_API void heapAllocatorFree(HeapAllocator* allocator, uint64_t offset, uint64_t size);
+
+    typedef struct FlushResourceUpdateDesc
+    {
+        uint32_t    mNodeIndex;
+        uint32_t    mWaitSemaphoreCount;
+        Semaphore** ppWaitSemaphores;
+        Fence*      pOutFence;
+        Semaphore*  pOutSubmittedSemaphore;
+    } FlushResourceUpdateDesc;
+    FORGE_RENDERER_API void flushResourceUpdates(FlushResourceUpdateDesc* pDesc);
+
+    /// Copies data from GPU to the CPU, typically for transferring it to another GPU in unlinked mode.
+    /// For optimal use, the amount of data to transfer should be minimized as much as possible and applications should
+    /// provide additional graphics/compute work that the GPU can execute alongside the copy.
+    FORGE_RENDERER_API void copyResource(TextureCopyDesc* pTextureDesc, SyncToken* token);
+
+    // MARK: removeResource
+    FORGE_RENDERER_API void removeResource_Buffer(Buffer* pBuffer);
+    FORGE_RENDERER_API void removeResource_Texture(Texture* pTexture);
+    FORGE_RENDERER_API void removeResource_Geomtery(Geometry* pGeom);
+    FORGE_RENDERER_API void removeResource_GeometryData(GeometryData* pGeom);
+    FORGE_RENDERER_API void removeGeometryBuffer(GeometryBuffer* pGeomBuffer);
+    // Frees pGeom->pShadow in case it was requested with GEOMETRY_LOAD_FLAG_SHADOWED and you are already done with it
+    FORGE_RENDERER_API void removeGeometryShadowData(GeometryData* pGeom);
+
+    // MARK: Waiting for Loads
+
+    /// Returns whether all submitted resource loads and updates have been completed.
+    FORGE_RENDERER_API bool allResourceLoadsCompleted();
+
+    /// Blocks the calling thread until allResourceLoadsCompleted() returns true.
+    /// Note that if more resource loads or updates are submitted from a different thread while
+    /// while the calling thread is blocked, those loads or updates are not guaranteed to have
+    /// completed when this function returns.
+    FORGE_RENDERER_API void waitForAllResourceLoads();
+
+    /// Wait for the copy queue to finish all work
+    FORGE_RENDERER_API void waitCopyQueueIdle();
+
+    /// Returns wheter the resourceloader is single threaded or not
+    FORGE_RENDERER_API bool isResourceLoaderSingleThreaded();
+
+    /// A SyncToken is an array of monotonically increasing integers.
+    /// getLastTokenCompleted() returns the last value for which
+    /// isTokenCompleted(token) is guaranteed to return true.
+    FORGE_RENDERER_API SyncToken getLastTokenCompleted();
+    FORGE_RENDERER_API bool      isTokenCompleted(const SyncToken* token);
+    FORGE_RENDERER_API void      waitForToken(const SyncToken* token);
+
+    /// Allows clients to synchronize with the submission of copy commands (as opposed to their completion).
+    /// This can reduce the wait time for clients but requires using the Semaphore from getLastSemaphoreCompleted() in a wait
+    /// operation in a submit that uses the textures just updated.
+    FORGE_RENDERER_API SyncToken getLastTokenSubmitted();
+    FORGE_RENDERER_API bool      isTokenSubmitted(const SyncToken* token);
+    FORGE_RENDERER_API void      waitForTokenSubmitted(const SyncToken* token);
+
+    /// Return the semaphore for the last copy operation of a specific GPU.
+    /// Could be NULL if no operations have been executed.
+    FORGE_RENDERER_API Semaphore* getLastSemaphoreSubmitted(uint32_t nodeIndex);
+
+    /// Either loads the cached shader bytecode or compiles the shader to create new bytecode depending on whether source is newer than
+    /// binary
+    FORGE_RENDERER_API void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** pShader);
+
+    /// Save/Load pipeline cache from disk
+    FORGE_RENDERER_API void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, PipelineCache** ppPipelineCache);
+    FORGE_RENDERER_API void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, PipelineCacheSaveDesc* pDesc);
+
+    FORGE_RENDERER_API void initRootSignature(Renderer* pRenderer, const RootSignatureDesc* pDesc);
+    FORGE_RENDERER_API void exitRootSignature(Renderer* pRenderer);
+
+    /// Determines whether we are using Uniform Memory Architecture or not.
+    /// Do not assume this variable will be the same, if code was compiled with multiple APIs result of this function might change per API.
+    FORGE_RENDERER_API UMASupportFlags getUmaFlags();
+
+#if defined(__cplusplus)
+}
+#endif
+
+#if defined(__cplusplus)
+// MARK: - Resource Loader Functions
+FORGE_RENDERER_API void initResourceLoaderInterface(Renderer* pRenderer, ResourceLoaderDesc* pDesc = nullptr);
+FORGE_RENDERER_API void exitResourceLoaderInterface(Renderer* pRenderer);
+
+/// Multiple Renderer (unlinked GPU) variants. The Resource Loader must be shared between Renderers.
+FORGE_RENDERER_API void initResourceLoaderInterface(Renderer** ppRenderers, uint32_t rendererCount);
+
+// MARK: addResource and updateResource
 FORGE_RENDERER_API void getResourceSizeAlign(const BufferLoadDesc* pDesc, ResourceSizeAlign* pOut);
 FORGE_RENDERER_API void getResourceSizeAlign(const TextureLoadDesc* pDesc, ResourceSizeAlign* pOut);
-
-/// Adding and updating resources can be done using a addResource or
-/// beginUpdateResource/endUpdateResource pair.
-/// if addResource(BufferLoadDesc) is called with a data size larger than the ResourceLoader's staging buffer, the ResourceLoader
-/// will perform multiple copies/flushes rather than failing the copy.
 
 /// If token is NULL, the resource will be available when allResourceLoadsCompleted() returns true.
 /// If token is non NULL, the resource will be available after isTokenCompleted(token) returns true.
 FORGE_RENDERER_API void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token);
 FORGE_RENDERER_API void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token);
 FORGE_RENDERER_API void addResource(GeometryLoadDesc* pGeomDesc, SyncToken* token);
-FORGE_RENDERER_API void addGeometryBuffer(GeometryBufferLoadDesc* pDesc);
 
 FORGE_RENDERER_API void beginUpdateResource(BufferUpdateDesc* pBufferDesc);
 FORGE_RENDERER_API void beginUpdateResource(TextureUpdateDesc* pTextureDesc);
@@ -600,89 +720,11 @@ FORGE_RENDERER_API void endUpdateResource(TextureUpdateDesc* pTexture);
 /// When there are no continious chunk with enough size, output chunk contains 0 size.
 /// Use releaseGeometryBufferPart to release chunk.
 /// Make sure all chunks are released before removeGeometryBuffer.
-FORGE_RENDERER_API void addGeometryBufferPart(BufferChunkAllocator* buffer, uint32_t size, uint32_t alignment, BufferChunk* pOut,
-                                              BufferChunk* pPreferredChunk = NULL);
-
-/// Release previously claimed chunk to buffer.
-/// Buffer must be the one passed to claimGeometryBufferPart for this chunk.
-FORGE_RENDERER_API void removeGeometryBufferPart(BufferChunkAllocator* buffer, BufferChunk* chunk);
-
-/// allocation/deallocation from inside pre-allocated resource heaps
-FORGE_RENDERER_API void addHeapAllocator(const HeapAllocatorDesc* pDesc, HeapAllocator** ppAllocator);
-FORGE_RENDERER_API void removeHeapAllocator(HeapAllocator* pAllocator);
-FORGE_RENDERER_API void heapAllocatorAlloc(HeapAllocator* allocator, uint64_t size, HeapChunk* pOut);
-FORGE_RENDERER_API void heapAllocatorFree(HeapAllocator* allocator, uint64_t offset, uint64_t size);
-
-typedef struct FlushResourceUpdateDesc
-{
-    uint32_t    mNodeIndex;
-    uint32_t    mWaitSemaphoreCount;
-    Semaphore** ppWaitSemaphores;
-    Fence*      pOutFence;
-    Semaphore*  pOutSubmittedSemaphore;
-} FlushResourceUpdateDesc;
-FORGE_RENDERER_API void flushResourceUpdates(FlushResourceUpdateDesc* pDesc);
-
-/// Copies data from GPU to the CPU, typically for transferring it to another GPU in unlinked mode.
-/// For optimal use, the amount of data to transfer should be minimized as much as possible and applications should
-/// provide additional graphics/compute work that the GPU can execute alongside the copy.
-FORGE_RENDERER_API void copyResource(TextureCopyDesc* pTextureDesc, SyncToken* token);
+FORGE_RENDERER_API void addGeometryBufferPart(BufferChunkAllocator* buffer, uint32_t size, uint32_t alignment, BufferChunk* pOut);
 
 // MARK: removeResource
-
 FORGE_RENDERER_API void removeResource(Buffer* pBuffer);
 FORGE_RENDERER_API void removeResource(Texture* pTexture);
 FORGE_RENDERER_API void removeResource(Geometry* pGeom);
 FORGE_RENDERER_API void removeResource(GeometryData* pGeom);
-FORGE_RENDERER_API void removeGeometryBuffer(GeometryBuffer* pGeomBuffer);
-// Frees pGeom->pShadow in case it was requested with GEOMETRY_LOAD_FLAG_SHADOWED and you are already done with it
-FORGE_RENDERER_API void removeGeometryShadowData(GeometryData* pGeom);
-
-// MARK: Waiting for Loads
-
-/// Returns whether all submitted resource loads and updates have been completed.
-FORGE_RENDERER_API bool allResourceLoadsCompleted();
-
-/// Blocks the calling thread until allResourceLoadsCompleted() returns true.
-/// Note that if more resource loads or updates are submitted from a different thread while
-/// while the calling thread is blocked, those loads or updates are not guaranteed to have
-/// completed when this function returns.
-FORGE_RENDERER_API void waitForAllResourceLoads();
-
-/// Wait for the copy queue to finish all work
-FORGE_RENDERER_API void waitCopyQueueIdle();
-
-/// Returns wheter the resourceloader is single threaded or not
-FORGE_RENDERER_API bool isResourceLoaderSingleThreaded();
-
-/// A SyncToken is an array of monotonically increasing integers.
-/// getLastTokenCompleted() returns the last value for which
-/// isTokenCompleted(token) is guaranteed to return true.
-FORGE_RENDERER_API SyncToken getLastTokenCompleted();
-FORGE_RENDERER_API bool      isTokenCompleted(const SyncToken* token);
-FORGE_RENDERER_API void      waitForToken(const SyncToken* token);
-
-/// Allows clients to synchronize with the submission of copy commands (as opposed to their completion).
-/// This can reduce the wait time for clients but requires using the Semaphore from getLastSemaphoreCompleted() in a wait
-/// operation in a submit that uses the textures just updated.
-FORGE_RENDERER_API SyncToken getLastTokenSubmitted();
-FORGE_RENDERER_API bool      isTokenSubmitted(const SyncToken* token);
-FORGE_RENDERER_API void      waitForTokenSubmitted(const SyncToken* token);
-
-/// Return the semaphore for the last copy operation of a specific GPU.
-/// Could be NULL if no operations have been executed.
-FORGE_RENDERER_API Semaphore* getLastSemaphoreSubmitted(uint32_t nodeIndex);
-
-/// Either loads the cached shader bytecode or compiles the shader to create new bytecode depending on whether source is newer than binary
-FORGE_RENDERER_API void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** pShader);
-
-/// Save/Load pipeline cache from disk
-FORGE_RENDERER_API void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, PipelineCache** ppPipelineCache);
-FORGE_RENDERER_API void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, PipelineCacheSaveDesc* pDesc);
-
-FORGE_RENDERER_API void initRootSignature(Renderer* pRenderer, const RootSignatureDesc* pDesc);
-FORGE_RENDERER_API void exitRootSignature(Renderer* pRenderer);
-
-/// Determines whether we are using Uniform Memory Architecture or not.
-/// Do not assume this variable will be the same, if code was compiled with multiple APIs result of this function might change per API.
-FORGE_RENDERER_API UMASupportFlags getUmaFlags();
+#endif

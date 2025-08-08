@@ -31,7 +31,40 @@
 
 static const float k_scrollSpeed = -5.0f;
 
-class FpsCameraController: public ICameraController
+class CameraController: public ICameraController
+{
+public:
+    CameraController()
+    {
+        mProjectionParameters.mZFar = 1000;
+        mProjectionParameters.mZNear = 0.1f;
+        mProjectionParameters.mFovxRadians = PI / 2.0f;
+        mProjectionParameters.mAspectInverse = 1;
+
+        cacheProjection = CameraMatrix::perspectiveReverseZ(mProjectionParameters.mFovxRadians, mProjectionParameters.mAspectInverse,
+                                                            mProjectionParameters.mZNear, mProjectionParameters.mZFar);
+    }
+
+    CameraProjectionParameters getProjectionParameters() const override;
+    CameraMatrix               getProjectionMatrix() const override;
+
+    void setProjectionParameters(CameraProjectionParameters parameters) override;
+
+    CameraMatrix               cacheProjection;
+    CameraProjectionParameters mProjectionParameters;
+};
+
+CameraProjectionParameters CameraController::getProjectionParameters() const { return mProjectionParameters; }
+CameraMatrix               CameraController::getProjectionMatrix() const { return cacheProjection; }
+
+void CameraController::setProjectionParameters(CameraProjectionParameters parameters)
+{
+    mProjectionParameters = parameters;
+    cacheProjection = CameraMatrix::perspectiveReverseZ(mProjectionParameters.mFovxRadians, mProjectionParameters.mAspectInverse,
+                                                        mProjectionParameters.mZNear, mProjectionParameters.mZFar);
+}
+
+class FpsCameraController: public CameraController
 {
 public:
     FpsCameraController():
@@ -42,6 +75,7 @@ public:
     void setMotionParameters(const CameraMotionParameters&) override;
 
     CameraMatrix getViewMatrix() const override;
+    CameraMatrix getInverseViewMatrix() const override;
     vec3         getViewPosition() const override;
     vec2         getRotationXY() const override { return viewRotation; }
 
@@ -219,6 +253,25 @@ CameraMatrix FpsCameraController::getViewMatrix() const
     return result;
 }
 
+CameraMatrix FpsCameraController::getInverseViewMatrix() const
+{
+    CameraMatrix result;
+
+#if !defined(QUEST_VR)
+    result.mCamera = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
+    result.mCamera.setTranslation(viewPosition);
+#else
+    GetOpenXRViewMatrix(LEFT_EYE_VIEW, &result.mLeftEye);
+    GetOpenXRViewMatrix(RIGHT_EYE_VIEW, &result.mRightEye);
+    mat4 m = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
+    m.setTranslation(viewPosition);
+    result.mLeftEye = result.mLeftEye * m;
+    result.mRightEye = result.mRightEye * m;
+#endif // QUEST_VR
+
+    return result;
+}
+
 vec3 FpsCameraController::getViewPosition() const { return viewPosition; }
 
 void FpsCameraController::moveTo(const vec3& location)
@@ -246,7 +299,7 @@ void FpsCameraController::lookAt(const vec3& lookAt)
     }
 }
 
-class GuiCameraController: public ICameraController
+class GuiCameraController: public CameraController
 {
 public:
     GuiCameraController(): viewRotation{ 0 }, viewPosition{ 0 }, velocity{ 0 }, maxSpeed{ 1.0f } {}
@@ -264,6 +317,14 @@ public:
         result.mCamera = mat4::rotationXY(-viewRotation.x, -viewRotation.y);
         vec4 t = result.mCamera * vec4(-viewPosition, 1.0f);
         result.mCamera.setTranslation(t.getXYZ());
+        return result;
+    }
+
+    CameraMatrix getInverseViewMatrix() const override
+    {
+        CameraMatrix result;
+        result.mCamera = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
+        result.mCamera.setTranslation(viewPosition);
         return result;
     }
 

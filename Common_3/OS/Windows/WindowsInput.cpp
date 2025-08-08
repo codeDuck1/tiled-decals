@@ -648,7 +648,7 @@ void platformUpdateInput(float deltaTime)
 #else
         const bool capture = true;
 #endif
-        captureCursor(pWindow, capture && inputGetValue(0, MOUSE_1));
+        captureCursor(pWindow, capture && inputGetValue(0, MOUSE_2));
     }
 }
 

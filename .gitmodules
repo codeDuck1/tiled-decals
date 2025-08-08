@@ -41,7 +41,7 @@
 #Remote-Editor : master
 ## Remote-Editor Repo next to Forge. Used by Jenkins.
 
-#JenkinsReferenceImages : master
+#JenkinsReferenceImages : add-particleSet-rotation
 ## JenkinsReferenceImages Repo next to Forge. Used by Jenkins.
 
 #BrowserstackReferenceImages : master
