@@ -59,6 +59,18 @@ INLINE bool IsPointInTriangle(float2 p, float2 a, float2 b, float2 c, inout(floa
 }
 
 
+INLINE float3 quatRotateVector(float4 q, float3 v)
+{
+	float tmpX = (q.w * v.x) + (q.y * v.z) - (q.z * v.y);
+	float tmpY = (q.w * v.y) + (q.z * v.x) - (q.x * v.z);
+	float tmpZ = (q.w * v.z) + (q.x * v.y) - (q.y * v.x);
+	float tmpW = (q.x * v.x) + (q.y * v.y) + (q.z * v.z);
+
+	return float3(tmpW * q.x + tmpX * q.w - tmpY * q.z + tmpZ * q.y, 
+				tmpW * q.y + tmpY * q.w - tmpZ * q.x + tmpX * q.z,
+				tmpW * q.z + tmpZ * q.w - tmpX * q.y + tmpY * q.x);
+}
+
 // Current batch size is 32x1, each thread simulates and renders 1 particle
 ROOT_SIGNATURE(ComputeRootSignature)
 NUM_THREADS(PARTICLES_BATCH_X, PARTICLES_BATCH_Y, 1)
@@ -183,7 +195,10 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 #endif
 			// Initialize particle.
 			Age = particleSet.PositionAndInitialAge.w - Age;
-			Position = (UnpackAttractorIndex(particleSet) != 0 ? gParticleConstantBuffer.SeekPositions[0].xyz : particleSet.PositionAndInitialAge.xyz) + randFloat3_negOneToPlusOne(rngSeed) * UnpackParticleSetSize(particleSet.SpawnVolume);
+			float3 pos = randFloat3_negOneToPlusOne(rngSeed) * UnpackParticleSetSize(particleSet.SpawnVolume);
+			pos = quatRotateVector(particleSet.Rotation, pos);
+
+			Position = (UnpackAttractorIndex(particleSet) != 0 ? gParticleConstantBuffer.SeekPositions[0].xyz : particleSet.PositionAndInitialAge.xyz) + pos; 
 
 			if((Bitfield & PARTICLE_BITFIELD_SPAWN_FROM_SHADOW_MAP) > 0)
 			{
@@ -236,7 +251,8 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 				}
 			}
 
-			velocityAge.xyz = UnpackStartVelocity(particleSet).xyz + clamp(UnpackStartVelocity(particleSet).w, 0.0, 1000.0) * randFloat3_negOneToPlusOne(rngSeed);
+			float3 localVelocity = UnpackStartVelocity(particleSet).xyz + clamp(UnpackStartVelocity(particleSet).w, 0.0, 1000.0) * randFloat3_negOneToPlusOne(rngSeed);
+			velocityAge.xyz = quatRotateVector(particleSet.Rotation, localVelocity);
 
 			Bitfield = (Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK) | PARTICLE_BITFIELD_LIGHT_CULLED | PARTICLE_BITFIELD_IS_ALLOCATED | gParticleSetsBuffer[setIndex].ParticleSetBitfield;
 			Bitfield |= length(UnpackAcceleration(particleSet).xyz) > 0.01 ? PARTICLE_BITFIELD_IS_ACCELERATING : 0;

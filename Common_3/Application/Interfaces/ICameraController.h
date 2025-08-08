@@ -39,6 +39,14 @@ struct CameraMotionParameters
     float rotationSpeed = 1.0f;  // customize rotation speed
 };
 
+typedef struct CameraProjectionParameters
+{
+    float mZNear;
+    float mZFar;
+    float mFovxRadians;
+    float mAspectInverse;
+} CameraProjectionParameters;
+
 class FORGE_API CameraMatrix
 {
 public:
@@ -305,13 +313,19 @@ public:
 
     // there are also implicit dependencies on the keyboard state.
 
-    virtual CameraMatrix getViewMatrix() const = 0;
-    virtual vec3         getViewPosition() const = 0;
-    virtual vec2         getRotationXY() const = 0;
-    virtual void         moveTo(const vec3& location) = 0;
-    virtual void         lookAt(const vec3& lookAt) = 0;
-    virtual void         setViewRotationXY(const vec2& v) = 0;
-    virtual void         resetView() = 0;
+    virtual CameraProjectionParameters getProjectionParameters() const = 0;
+    virtual CameraMatrix               getProjectionMatrix() const = 0;
+    /// from world to local
+    virtual CameraMatrix               getViewMatrix() const = 0;
+    /// from local to world
+    virtual CameraMatrix               getInverseViewMatrix() const = 0;
+    virtual vec3                       getViewPosition() const = 0;
+    virtual vec2                       getRotationXY() const = 0;
+    virtual void                       setProjectionParameters(CameraProjectionParameters parameters) = 0;
+    virtual void                       moveTo(const vec3& location) = 0;
+    virtual void                       lookAt(const vec3& lookAt) = 0;
+    virtual void                       setViewRotationXY(const vec2& v) = 0;
+    virtual void                       resetView() = 0;
 
     virtual void onMove(const float2& vec) = 0;
     virtual void onMoveY(float y) = 0;

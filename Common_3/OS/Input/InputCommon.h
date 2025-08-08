@@ -451,8 +451,8 @@ static void InputInitCommon()
 move_x; buttonanalog; K_D; 1.0f; K_A; -1.0f
 move_y; buttonanalog; K_W; 1.0f; K_S; -1.0f
 move_up; buttonanalog; K_E; 1.0f; K_Q; -1.0f
-look_x; analog; MOUSE_DX; 0.0025f; cond; MOUSE_1; pressed; removedt
-look_y; analog; MOUSE_DY; 0.0025f; cond; MOUSE_1; pressed; removedt
+look_x; analog; MOUSE_DX; 0.0025f; cond; MOUSE_2; pressed; removedt
+look_y; analog; MOUSE_DY; 0.0025f; cond; MOUSE_2; pressed; removedt
 look_x; buttonanalog; K_H; 1.0f; K_F; -1.0f
 look_y; buttonanalog; K_T; 1.0f; K_G; -1.0f
 reset_view; button; K_SPACE; released
@@ -464,7 +464,7 @@ reload_shaders; button; K_LCTRL; pressed; cond; K_S; released
 exit; button; K_ESCAPE; released
 pt_x; analog; MOUSE_X; 1.0f
 pt_y; analog; MOUSE_Y; 1.0f
-pt_down; button; MOUSE_1; pressed)");
+pt_down; button; MOUSE_2; pressed)");
 
     // Gamepad
     inputAddCustomBindings(R"(

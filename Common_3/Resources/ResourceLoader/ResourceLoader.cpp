@@ -2017,6 +2017,7 @@ static UploadFunctionResult copyTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 
     return UPLOAD_FUNCTION_RESULT_COMPLETED;
 }
+
 /************************************************************************/
 // Internal Resource Loader Implementation
 /************************************************************************/
@@ -2496,12 +2497,12 @@ static void waitForTokenSubmitted(ResourceLoader* pLoader, const SyncToken* toke
 /************************************************************************/
 // Resource Loader Interface Implementation
 /************************************************************************/
-void initResourceLoaderInterface(Renderer* pRenderer, ResourceLoaderDesc* pDesc)
+void initResourceLoaderInterface(Renderer** ppRenderers, uint32_t rendererCount, ResourceLoaderDesc* pDesc)
 {
-    initResourceLoader(&pRenderer, 1, pDesc, &pResourceLoader);
+    initResourceLoader(ppRenderers, rendererCount, pDesc, &pResourceLoader);
 
 #ifdef ENABLE_FORGE_MATERIALS
-    if (pDesc && pDesc->mUseMaterials)
+    if (pDesc && pDesc->mUseMaterials && rendererCount == 1)
     {
         uint32_t maxShaders = 0;
         uint32_t maxTextures = 0;
@@ -2535,7 +2536,7 @@ void initResourceLoaderInterface(Renderer* pRenderer, ResourceLoaderDesc* pDesc)
 
         pMaterialLibrary = (MaterialLibrary*)tf_calloc(1, totalSize);
         MaterialLibrary* pLib = pMaterialLibrary;
-        pLib->pRenderer = pRenderer;
+        pLib->pRenderer = ppRenderers[0];
         pLib->ppMaterialShaders = (Shader**)alignMemory(pLib + 1, alignof(Shader**));
         pLib->ppMaterialTextures = (Texture**)(pLib->ppMaterialShaders + maxShaders); //-V1027 // Memory already aligned to pointer
         pLib->pMaterialShaderRefCount = (uint16_t*)(pLib->ppMaterialTextures + maxTextures);
@@ -2562,9 +2563,10 @@ void initResourceLoaderInterface(Renderer* pRenderer, ResourceLoaderDesc* pDesc)
 #endif
 }
 
-void exitResourceLoaderInterface(Renderer* pRenderer)
+void exitResourceLoaderInterface(Renderer** ppRenderers, uint32_t rendererCount)
 {
-    UNREF_PARAM(pRenderer);
+    UNREF_PARAM(ppRenderers);
+    UNREF_PARAM(rendererCount);
 #ifdef ENABLE_FORGE_MATERIALS
     if (pMaterialLibrary)
     {
@@ -2595,16 +2597,14 @@ void exitResourceLoaderInterface(Renderer* pRenderer)
 #endif
 }
 
-void initResourceLoaderInterface(Renderer** ppRenderers, uint32_t rendererCount, ResourceLoaderDesc* pDesc)
-{
-    initResourceLoader(ppRenderers, rendererCount, pDesc, &pResourceLoader);
-}
+void initResourceLoaderInterface(Renderer* pRenderer, ResourceLoaderDesc* pDesc) { initResourceLoaderInterface(&pRenderer, 1, pDesc); }
 
-void exitResourceLoaderInterface(Renderer** pRenderers, uint32_t rendererCount)
+void exitResourceLoaderInterface(Renderer* pRenderer) { exitResourceLoaderInterface(&pRenderer, 1); }
+
+/// Multiple Renderer (unlinked GPU) variants. The Resource Loader must be shared between Renderers.
+void initResourceLoaderInterface(Renderer** ppRenderers, uint32_t rendererCount)
 {
-    UNREF_PARAM(pRenderers);
-    UNREF_PARAM(rendererCount);
-    exitResourceLoader(pResourceLoader);
+    initResourceLoaderInterface(ppRenderers, rendererCount, NULL);
 }
 
 #ifdef ENABLE_FORGE_MATERIALS
@@ -3161,17 +3161,27 @@ void getMaterialTextures(Material* pMaterial, uint32_t materialSetIndex, const c
 }
 #endif // ENABLE_FORGE_MATERIALS
 
-void getResourceSizeAlign(const BufferLoadDesc* pDesc, ResourceSizeAlign* pOut)
+void getResourceSizeAlign_Buffer(const BufferLoadDesc* pDesc, ResourceSizeAlign* pOut)
 {
     getBufferSizeAlign(pResourceLoader->ppRenderers[pDesc->mDesc.mNodeIndex], &pDesc->mDesc, pOut);
 }
 
-void getResourceSizeAlign(const TextureLoadDesc* pDesc, ResourceSizeAlign* pOut)
+void getResourceSizeAlign_Texture(const TextureLoadDesc* pDesc, ResourceSizeAlign* pOut)
 {
     getTextureSizeAlign(pResourceLoader->ppRenderers[pDesc->mNodeIndex], pDesc->pDesc, pOut);
 }
 
-void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
+void getResourceSizeAlign(const BufferLoadDesc* pDesc, ResourceSizeAlign* pOut) //-V524
+{
+    getBufferSizeAlign(pResourceLoader->ppRenderers[pDesc->mDesc.mNodeIndex], &pDesc->mDesc, pOut);
+}
+
+void getResourceSizeAlign(const TextureLoadDesc* pDesc, ResourceSizeAlign* pOut) //-V524
+{
+    getTextureSizeAlign(pResourceLoader->ppRenderers[pDesc->mNodeIndex], pDesc->pDesc, pOut);
+}
+
+void addResource_Buffer(BufferLoadDesc* pBufferDesc, SyncToken* token)
 {
     if (token)
     {
@@ -3236,7 +3246,7 @@ void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token)
     }
 }
 
-void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
+void addResource_Texture(TextureLoadDesc* pTextureDesc, SyncToken* token)
 {
     ASSERT(pTextureDesc->ppTexture);
 
@@ -3319,28 +3329,34 @@ void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token)
     }
 }
 
-void addResource(GeometryLoadDesc* pDesc, SyncToken* token)
+void addResource_Geometry(GeometryLoadDesc* pGeomDesc, SyncToken* token)
 {
-    ASSERT(pDesc->pVertexLayout);
-    ASSERT(pDesc->ppGeometry);
+    ASSERT(pGeomDesc->pVertexLayout);
+    ASSERT(pGeomDesc->ppGeometry);
 
-    GeometryLoadDesc updateDesc = *pDesc;
-    updateDesc.pFileName = pDesc->pFileName;
+    GeometryLoadDesc updateDesc = *pGeomDesc;
+    updateDesc.pFileName = pGeomDesc->pFileName;
 
     uint32_t extraSize = sizeof(VertexLayout);
 
     VertexLayout* pCopyVertexLayout = (VertexLayout*)tf_malloc(extraSize);
-    memcpy(pCopyVertexLayout, pDesc->pVertexLayout, sizeof(VertexLayout));
+    memcpy(pCopyVertexLayout, pGeomDesc->pVertexLayout, sizeof(VertexLayout));
     updateDesc.pVertexLayout = pCopyVertexLayout;
 
     queueGeometryLoad(pResourceLoader, &updateDesc, token);
 }
 
-void removeResource(Buffer* pBuffer) { removeBuffer(pResourceLoader->ppRenderers[pBuffer->mNodeIndex], pBuffer); }
+void addResource(BufferLoadDesc* pBufferDesc, SyncToken* token) { addResource_Buffer(pBufferDesc, token); }
 
-void removeResource(Texture* pTexture) { removeTexture(pResourceLoader->ppRenderers[pTexture->mNodeIndex], pTexture); }
+void addResource(TextureLoadDesc* pTextureDesc, SyncToken* token) { addResource_Texture(pTextureDesc, token); }
 
-void removeResource(Geometry* pGeom)
+void addResource(GeometryLoadDesc* pDesc, SyncToken* token) { addResource_Geometry(pDesc, token); }
+
+void removeResource_Buffer(Buffer* pBuffer) { removeBuffer(pResourceLoader->ppRenderers[pBuffer->mNodeIndex], pBuffer); }
+
+void removeResource_Texture(Texture* pTexture) { removeTexture(pResourceLoader->ppRenderers[pTexture->mNodeIndex], pTexture); }
+
+void removeResource_Geomtery(Geometry* pGeom)
 {
     if (!pGeom)
         return;
@@ -3356,11 +3372,11 @@ void removeResource(Geometry* pGeom)
     }
     else
     {
-        removeResource(pGeom->pIndexBuffer);
+        removeResource_Buffer(pGeom->pIndexBuffer);
 
         for (uint32_t i = 0; i < pGeom->mVertexBufferCount; ++i)
         {
-            removeResource(pGeom->pVertexBuffers[i]);
+            removeResource_Buffer(pGeom->pVertexBuffers[i]);
         }
     }
 
@@ -3368,11 +3384,19 @@ void removeResource(Geometry* pGeom)
     tf_free(pGeom);
 }
 
-void removeResource(GeometryData* pGeom)
+void removeResource_GeometryData(GeometryData* pGeom)
 {
     removeGeometryShadowData(pGeom);
     tf_free(pGeom);
 }
+
+void removeResource(Buffer* pBuffer) { removeResource_Buffer(pBuffer); }
+
+void removeResource(Texture* pTexture) { removeResource_Texture(pTexture); }
+
+void removeResource(Geometry* pGeom) { removeResource_Geomtery(pGeom); }
+
+void removeResource(GeometryData* pGeom) { removeResource_GeometryData(pGeom); }
 
 void removeGeometryShadowData(GeometryData* pGeom)
 {
@@ -3629,6 +3653,11 @@ void addGeometryBufferPart(BufferChunkAllocator* pBuffer, uint32_t size, uint32_
 
     *pOut = {};
     ASSERT(false);
+}
+
+void addGeometryBufferPart(BufferChunkAllocator* buffer, uint32_t size, uint32_t alignment, BufferChunk* pOut)
+{
+    addGeometryBufferPart(buffer, size, alignment, pOut, NULL);
 }
 
 void removeGeometryBufferPart(BufferChunkAllocator* pBuffer, BufferChunk* pChunk)
@@ -3967,6 +3996,11 @@ void endUpdateResource(TextureUpdateDesc* pTextureUpdate)
     // Restore the state to before the beginUpdateResource call.
     pTextureUpdate->mInternal = {};
 }
+
+void beginUpdateResource_Buffer(BufferUpdateDesc* pBufferDesc) { beginUpdateResource(pBufferDesc); }
+void beginUpdateResource_Texture(TextureUpdateDesc* pTextureDesc) { beginUpdateResource(pTextureDesc); }
+void endUpdateResource_Buffer(BufferUpdateDesc* pBuffer) { endUpdateResource(pBuffer); }
+void endUpdateResource_Texture(TextureUpdateDesc* pTexture) { endUpdateResource(pTexture); }
 
 void copyResource(TextureCopyDesc* pTextureDesc, SyncToken* token) { queueTextureCopy(pResourceLoader, pTextureDesc, token); }
 

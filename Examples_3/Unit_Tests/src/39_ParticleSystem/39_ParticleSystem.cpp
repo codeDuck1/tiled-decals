@@ -782,6 +782,7 @@ public:
         lightSet.SpawnVolume = uint2(pack2Floats(10, 6), pack2Floats(8.0f, 0.01f));
         lightSet.VisibilityVolume = lightSet.SpawnVolume;
         lightSet.PositionAndInitialAge = float4(2.0f, 8.0f, 5.0f, 6.5f);
+        lightSet.Rotation = float4(0, 0, 0, 1);
         lightSet.MaxSizeAndSpeed = pack2Floats(0.03f, 0.25f);
         lightSet.ParticlesPerSecond = maxLightParticles / lightSet.PositionAndInitialAge.w;
         lightSet.StartSizeAndTime = pack2Floats(0.0f, 0.3f);
@@ -800,6 +801,7 @@ public:
         pParticleSets[particleSetIdx] = lightSet;
         pParticleSets[particleSetIdx].StartIdx = 0;
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(5.0f, 7.0f, 5.0f, 5.0f);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticleSetBitfield = PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW;
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.83f, 1.0f, 0.13f, 0.2f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.64f, 1.0f, 0.1f, 0.8f));
@@ -821,6 +823,7 @@ public:
         pParticleSets[particleSetIdx] = lightSet;
         pParticleSets[particleSetIdx].VelocityStretch = 0.0f;
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(2.0f, 3.f, 5.0f, 8.5f);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(10.f, 3.0f), pack2Floats(8.0f, 0.01f));
         pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.65f, 0.15f);
         pParticleSets[particleSetIdx].ParticlesPerSecond = maxFakeLightParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
@@ -843,6 +846,7 @@ public:
             pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.0f, 0.95f, 0.6f, 0.05f));
             pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(1.0f, 0.95f, 0.6f, 0.95f));
             pParticleSets[particleSetIdx].PositionAndInitialAge = float4(lampPositions[i], 40.0f);
+            pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
             pParticleSets[particleSetIdx].ParticlesPerSecond = 0.025f;
             pParticleSets[particleSetIdx].LightPulseSpeedAndOffset = pack2Floats(0.0f, 1.0f);
             if (i == 0)
@@ -858,6 +862,7 @@ public:
             pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.f, 1.f, 1.f, 0.3f));
             pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(1.f, 1.f, 1.f, 0.9f));
             pParticleSets[particleSetIdx].PositionAndInitialAge = float4(lampPositions[i], 0.96f);
+            pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
             pParticleSets[particleSetIdx].ParticlesPerSecond =
                 maxFlyParticlesPerLight / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
             pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(0.36f, 0.32f), pack2Floats(0.39f, 0.001f));
@@ -884,6 +889,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 0.1f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 2.1f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(0.9f, 17.3f, 6.8f, 5.0f);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond = maxLightRainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(8.0f, 0.5f), pack2Floats(6.85f, 0.001f));
         pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(7.55f, 8.0f), pack2Floats(6.85f, 0.0005f));
@@ -908,6 +914,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 0.1f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 2.1f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(0.9f, 17.3f, 6.8f, 5.0f);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond = maxHeavyRainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(8.0f, 0.5f), pack2Floats(6.85f, 0.001f));
         pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(7.55f, 8.0f), pack2Floats(6.85f, 0.0005f));
@@ -933,6 +940,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 0.1f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 0.95f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(0.9f, 17.3f, 6.8f, 0.5f);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond = maxEdgeRainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(8.0f, 0.5f), pack2Floats(6.85f, 0.001f));
         pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(7.55f, 8.0f), pack2Floats(6.85f, 0.0005f));
@@ -956,6 +964,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.815f, 0.815f, 1.0f, 0.0f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.918f, 0.918f, 1.0f, 0.95f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(1.48821437f, 4.09926796f, 3.91087198f, 1.29f);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond = maxFountainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(0.025f, 0.025f), pack2Floats(0.025f, 0.0f));
         pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(2.0f, 2.0f), pack2Floats(2.0f, 0.004f));
@@ -981,6 +990,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.815f, 0.815f, 1.0f, 0.0f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.918f, 0.918f, 1.0f, 0.95f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(1.48821437f, 3.3f, 3.90999f, 1.5f);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond =
             maxFountainLowerCupParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(0.54f, 0.015f), pack2Floats(0.54f, 0.0f));
@@ -1005,6 +1015,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.4f, 0.4f, 0.5f, 0.0f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.2f, 0.2f, 0.5f, 0.95f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(1.48821437f, 2.58f, 3.90999f, 2.5f);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond =
             maxFountainBottomCupRainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(1.0f, 0.1f), pack2Floats(1.0f, 0.0f));

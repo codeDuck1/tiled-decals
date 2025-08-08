@@ -1,0 +1,21 @@
+#include "../../../../Graphics/FSL/defaults.h"
+
+#vert gizmo.vert
+#define DEFAULT
+#include "Gizmo.vert.fsl"
+#end
+
+#vert gizmoFace.vert
+#define FRONT_FACE
+#include "Gizmo.vert.fsl"
+#end
+
+#vert gizmoLocalInstance.vert
+#define GIZMO_LOCAL_INSTANCE
+#include "Gizmo.vert.fsl"
+#end
+
+#frag gizmo.frag
+#include "Gizmo.frag.fsl"
+#end
+

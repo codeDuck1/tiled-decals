@@ -152,6 +152,7 @@ STRUCT(ParticleSet)
 
 	// X, Y, Z: Position of the particle set, W: InitialAge
 	DATA(float4, PositionAndInitialAge, None);
+	DATA(float4, Rotation, NONE);
 	
 	// Light radius and intensity of noise on trajectory (float2 packed in a uint)
 	DATA(uint, LightRadiusAndVelocityNoise, None);
