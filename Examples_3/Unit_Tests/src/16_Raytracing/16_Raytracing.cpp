@@ -26,7 +26,7 @@
 
 // Interfaces
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 #include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
@@ -66,7 +66,7 @@
 
 bool gUseUavRwFallback = false;
 
-ICameraController* pCameraController = NULL;
+ICamera* pCamera = NULL;
 
 ProfileToken gGpuProfileToken;
 
@@ -392,8 +392,8 @@ public:
         vec3                   camPos{ 80.0f, 60.0f, 50.0f };
         vec3                   lookAt{ 1.0f, 0.5f, 0.0f };
 
-        pCameraController = initFpsCameraController(camPos, lookAt);
-        pCameraController->setMotionParameters(cmp);
+        pCamera = initFpsCamera(camPos, lookAt);
+        pCamera->setMotionParameters(cmp);
 
         // App Actions
         AddCustomInputBindings();
@@ -409,7 +409,7 @@ public:
     {
         exitScreenshotCapturer();
 
-        exitCameraController(pCameraController);
+        exitCamera(pCamera);
 
         exitProfiler();
 
@@ -665,12 +665,12 @@ public:
 
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -690,7 +690,7 @@ public:
             }
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
 
         static uint32_t prevRaytracingTechnique = UINT32_MAX;
         if (gRaytracingTechnique != prevRaytracingTechnique)
@@ -701,7 +701,7 @@ public:
             updateUIVisibility();
         }
 
-        mat4 viewMat = pCameraController->getViewMatrix().mCamera;
+        mat4 viewMat = pCamera->getViewMatrix().mCamera;
 
         const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float horizontalFOV = PI / 2.0f;

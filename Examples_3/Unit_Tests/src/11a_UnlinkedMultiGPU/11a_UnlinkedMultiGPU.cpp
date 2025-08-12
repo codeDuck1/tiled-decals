@@ -31,7 +31,7 @@
 
 // Interfaces
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 #include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
@@ -138,7 +138,7 @@ int              gNumberOfSpherePoints;
 UniformBlock     gUniformData;
 PlanetInfoStruct gPlanetInfoData[gNumPlanets];
 
-ICameraController* pCameraController = NULL;
+ICamera* pCamera = NULL;
 
 /// UI
 UIComponent* pGui;
@@ -639,8 +639,8 @@ public:
         vec3                   camPos{ 48.0f, 48.0f, 20.0f };
         vec3                   lookAt{ 0 };
 
-        pCameraController = initFpsCameraController(camPos, lookAt);
-        pCameraController->setMotionParameters(cmp);
+        pCamera = initFpsCamera(camPos, lookAt);
+        pCamera->setMotionParameters(cmp);
 
         AddCustomInputBindings();
         initScreenshotCapturer(pRenderer[0], pGraphicsQueue[0], GetName());
@@ -661,7 +661,7 @@ public:
         exitScreenshotCapturer();
         const uint32_t rendererCount = gMultiGPUCurrent ? gViewCount : 1;
 
-        exitCameraController(pCameraController);
+        exitCamera(pCamera);
 
         exitProfiler();
 
@@ -896,12 +896,12 @@ public:
     {
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -930,7 +930,7 @@ public:
             frameLatencyCurrent = gFrameLatency;
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
         /************************************************************************/
         // Scene Update
         /************************************************************************/
@@ -938,13 +938,13 @@ public:
         currentTime += deltaTime * 1000.0f;
 
         // update camera with time
-        CameraMatrix viewMat = pCameraController->getViewMatrix();
+        CameraMatrix viewMat = pCamera->getViewMatrix();
         const float  aspectInverse = (float)mSettings.mHeight / ((float)mSettings.mWidth * 0.5f);
         const float  horizontalFov = gFoVH * PI / 180.0f;
         const float  nearPlane = 0.1f;
         const float  farPlane = 1000.0f;
-        CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane);
-        gUniformData.mProjectView = (projMat * viewMat).mCamera;
+        CameraMatrix projMat = camMatPerspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane);
+        gUniformData.mProjectView = camMatMul(&projMat, &viewMat).mCamera;
 
         // point light parameters
         gUniformData.mLightPosition = vec3(0, 0, 0);
@@ -972,8 +972,8 @@ public:
             gUniformData.mColor[i] = gPlanetInfoData[i].mColor;
         }
 
-        viewMat.setTranslation(vec3(0));
-        gUniformData.mSkyProjectView = (projMat * viewMat).mCamera;
+        viewMat = camMatSetTranslation(&viewMat, vec3(0));
+        gUniformData.mSkyProjectView = camMatMul(&projMat, &viewMat).mCamera;
     }
 
     void Draw()

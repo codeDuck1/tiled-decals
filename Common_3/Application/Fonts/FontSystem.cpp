@@ -38,13 +38,12 @@
 #include "../../Graphics/Interfaces/IGraphics.h"
 #include "../../Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 
+#include "../../Graphics/FSL/defaults.h"
+#include "../../Graphics/FSL/fsl_srt.h"
 #include "../../Utilities/RingBuffer.h"
+#include "./Shaders/FSL/FontStash.srt.h"
 
 #include "../../Utilities/Interfaces/IMemory.h"
-
-#include "../../Graphics/FSL/fsl_srt.h"
-#include "../../Graphics/FSL/defaults.h"
-#include "./Shaders/FSL/FontStash.srt.h"
 
 #ifdef ENABLE_FORGE_FONTS
 
@@ -179,14 +178,14 @@ static void fonsImplementationRenderText(void* userPtr, const float* verts, cons
     uniformBlockData.scaleBias = gFontstash.mScaleBias;
     if (draw->mText3D)
     {
-        mvp = (draw->mProjView * draw->mWorldMat);
+        mvp = camMatMulMat4(&draw->mProjView, &draw->mWorldMat);
         uniformBlockData.scaleBias.x = -uniformBlockData.scaleBias.x;
     }
 #if defined(QUEST_VR)
     uniformBlockData.mvp[0] = mvp.mLeftEye;
     uniformBlockData.mvp[1] = mvp.mRightEye;
 #else
-    uniformBlockData.mvp[0] = mvp.mLeftEye;
+    uniformBlockData.mvp[0] = mvp.mCamera;
 #endif
 
     memcpy(updateDesc.pMappedData, &uniformBlockData, size);

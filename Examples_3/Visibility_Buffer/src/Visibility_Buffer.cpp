@@ -24,12 +24,12 @@
 
 #include "../../../Common_3/Application/Interfaces/IApp.h"
 #include "../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../Common_3/Graphics/Interfaces/IGraphics.h"
+#include "../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
 #include "../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../Common_3/Utilities/Interfaces/ILog.h"
@@ -47,8 +47,8 @@
 #include "Shaders/FSL/GLobal.srt.h"
 #include "Shaders/FSL/GodrayBlur.srt.h"
 #include "Shaders/FSL/LightClusters.srt.h"
-#include "Shaders/FSL/TriangleFiltering.srt.h"
 #include "Shaders/FSL/ProgMSAAResolve.srt.h"
+#include "Shaders/FSL/TriangleFiltering.srt.h"
 
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"
 
@@ -487,12 +487,12 @@ FontDrawDesc    gFrameTimeDraw;
 uint32_t        gFontID = 0;
 
 /************************************************************************/
-ICameraController* pCameraController = NULL;
+ICamera*  pCamera = NULL;
 /************************************************************************/
 // CPU staging data
 /************************************************************************/
 // CPU buffers for light data
-LightData          gLightData[LIGHT_COUNT] = {};
+LightData gLightData[LIGHT_COUNT] = {};
 
 PerFrameData  gPerFrame[gDataBufferCount] = {};
 RenderTarget* pScreenRenderTarget = NULL;
@@ -936,8 +936,8 @@ public:
         camParams.acceleration = 1300 * 2.5f;
         camParams.braking = 1300 * 2.5f;
         camParams.maxSpeed = 200 * .25f;
-        pCameraController = initFpsCameraController(startPosition, startLookAt);
-        pCameraController->setMotionParameters(camParams);
+        pCamera = initFpsCamera(startPosition, startLookAt);
+        pCamera->setMotionParameters(camParams);
 
         // App Actions
         AddCustomInputBindings();
@@ -953,7 +953,7 @@ public:
 
         tf_free(gCameraPathData);
 
-        exitCameraController(pCameraController);
+        exitCamera(pCamera);
         for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
         {
             removeResource(pGodRayBlurBuffer[0][frameIdx]);
@@ -1367,12 +1367,12 @@ public:
     {
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -1417,7 +1417,7 @@ public:
             gWasOutputMode = gAppSettings.mOutputMode;
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
 
         // Camera Walking Update
         if (gAppSettings.cameraWalking)
@@ -1433,11 +1433,11 @@ public:
             float remind = gCameraWalkingTime - (float)currentCameraFrame * 0.00833f;
 
             float3 newPos = (lerp((gCameraPathData[2 * currentCameraFrame]), (gCameraPathData[2 * (currentCameraFrame + 1)]), remind));
-            pCameraController->moveTo((newPos)*SCENE_SCALE);
+            pCamera->moveTo((newPos)*SCENE_SCALE);
 
             float3 newLookat =
                 (lerp((gCameraPathData[2 * currentCameraFrame + 1]), (gCameraPathData[2 * (currentCameraFrame + 1) + 1]), remind));
-            pCameraController->lookAt((newLookat)*SCENE_SCALE);
+            pCamera->lookAt((newLookat)*SCENE_SCALE);
         }
 
         updateDynamicUIElements();
@@ -2914,10 +2914,9 @@ public:
         PerFrameData*  currentFrame = &gPerFrame[frameIdx];
 
         mat4         cameraModel = mat4::scale(vec3(SCENE_SCALE));
-        CameraMatrix cameraView = pCameraController->getViewMatrix();
+        CameraMatrix cameraView = pCamera->getViewMatrix();
 
-        CameraMatrix cameraProj =
-            CameraMatrix::perspectiveReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
+        CameraMatrix cameraProj = camMatPerspectiveReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
 
         // Compute light matrices
         vec3 lightSourcePos(10.0f, 000.0f, 90.0f);
@@ -2930,14 +2929,14 @@ public:
 
         mat4         lightModel = mat4::scale(vec3(SCENE_SCALE));
         mat4         lightView = rotation * translation;
-        CameraMatrix lightProj = CameraMatrix::orthographicReverseZ(-120.0f, 120.0f, -190.0f, 70.0f, 0.1f, 260.0f);
+        CameraMatrix lightProj = camMatOrthographicReverseZ(-120.0f, 120.0f, -190.0f, 70.0f, 0.1f, 260.0f);
 
         float2 twoOverRes = { 2.0f / float(width), 2.0f / float(height) };
 
         /************************************************************************/
         // Lighting data
         /************************************************************************/
-        currentFrame->gPerFrameUniformData.camPos = (vec4(pCameraController->getViewPosition()));
+        currentFrame->gPerFrameUniformData.camPos = (vec4(pCamera->getViewPosition()));
         currentFrame->gPerFrameUniformData.lightDir = (vec4(lightDir));
         currentFrame->gPerFrameUniformData.twoOverRes = twoOverRes;
         currentFrame->gPerFrameUniformData.esmControl = gAppSettings.mEsmControl;
@@ -2945,26 +2944,25 @@ public:
         /************************************************************************/
         // Matrix data
         /************************************************************************/
-        currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp = lightProj * lightView;
+        currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp = camMatMulMat4(&lightProj, &lightView);
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].invVP =
-            CameraMatrix::inverse(currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp);
+            camMatInverse(&currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp);
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].projection = lightProj;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].mvp =
-            currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp * lightModel;
+            camMatMulMat4(&currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp, &lightModel);
 
-        currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp = cameraProj * cameraView;
+        currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp = camMatMul(&cameraProj, &cameraView);
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].invVP =
-            CameraMatrix::inverse(currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp);
+            camMatInverse(&currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp);
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].projection = cameraProj;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].mvp =
-            currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp * cameraModel;
+            camMatMulMat4(&currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp, &cameraModel);
 #ifdef QUEST_VR
         currentFrame->gPerFrameVBUniformData.cullingMVP[VIEW_SHADOW] =
-            currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].mvp.mCamera;
+            PRIMARY_CAMERA_MAT(currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].mvp);
         mat4 superFrustumView;
         mat4 superFrustumProject;
-        CameraMatrix::superFrustumReverseZ(cameraView, gAppSettings.nearPlane, gAppSettings.farPlane, superFrustumView,
-                                           superFrustumProject);
+        camMatSuperFrustumReverseZ(&cameraView, gAppSettings.nearPlane, gAppSettings.farPlane, &superFrustumView, &superFrustumProject);
         currentFrame->gPerFrameVBUniformData.cullingMVP[VIEW_CAMERA] = superFrustumProject * superFrustumView * cameraModel;
 #endif
         /************************************************************************/
@@ -2978,8 +2976,8 @@ public:
 
         // Cache eye position in object space for cluster culling on the CPU
         currentFrame->gEyeObjectSpace[VIEW_SHADOW] = (inverse(lightView * lightModel) * vec4(0, 0, 0, 1)).getXYZ();
-        currentFrame->gEyeObjectSpace[VIEW_CAMERA] =
-            (inverse(cameraView.mCamera * cameraModel) * vec4(0, 0, 0, 1)).getXYZ(); // vec4(0,0,0,1) is the camera position in eye space
+        currentFrame->gEyeObjectSpace[VIEW_CAMERA] = (inverse(PRIMARY_CAMERA_MAT(cameraView) * cameraModel) * vec4(0, 0, 0, 1))
+                                                         .getXYZ(); // vec4(0,0,0,1) is the camera position in eye space
         /************************************************************************/
         // Shading data
         /************************************************************************/
@@ -2998,8 +2996,9 @@ public:
         /************************************************************************/
         // Skybox
         /************************************************************************/
-        cameraView.setTranslation(vec3(0));
-        currentFrame->gUniformDataSky.invProjViewOrigin = CameraMatrix::inverse(cameraProj * cameraView);
+        cameraView = camMatSetTranslation(&cameraView, vec3(0));
+        CameraMatrix viewProj = camMatMul(&cameraProj, &cameraView);
+        currentFrame->gUniformDataSky.invProjViewOrigin = camMatInverse(&viewProj);
 
         /************************************************************************/
         // Tonemap

@@ -27,7 +27,7 @@
 
 #include "../../Application/Config.h"
 
-#include "../../Application/Interfaces/ICameraController.h"
+#include "../../Application/Interfaces/ICamera.h"
 
 #include "../../Utilities/Interfaces/IMath.h"
 

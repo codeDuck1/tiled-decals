@@ -26,14 +26,14 @@
 #include "../../../../Common_3/Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"
 
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
+#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
 #include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
@@ -53,21 +53,22 @@
 // fsl
 
 #define NO_FSL_DEFINITIONS
+#include "../../../../Common_3/Resources/Streaming/Interfaces/IStreaming.h"
+
+#include "../../../../Common_3/Graphics/FSL/defaults.h"
 #include "../../../../Common_3/Graphics/FSL/fsl_srt.h"
 #include "Shaders/FSL/ShaderDefs.h.fsl"
-#include "../../../../Common_3/Graphics/FSL/defaults.h"
 #include "./Shaders/FSL/Display.srt.h"
-#include "./Shaders/FSL/GodrayBlur.srt.h"
-#include "./Shaders/FSL/PreSkinVertexes.srt.h"
-#include "./Shaders/FSL/VisibilityBufferPassTransparent.srt.h"
 #include "./Shaders/FSL/Global.srt.h"
-#include "./Shaders/FSL/ResolveVRS.srt.h"
+#include "./Shaders/FSL/GodrayBlur.srt.h"
 #include "./Shaders/FSL/LightClusters.srt.h"
-#include "./Shaders/FSL/TriangleFiltering.srt.h"
+#include "./Shaders/FSL/PreSkinVertexes.srt.h"
 #include "./Shaders/FSL/ProgMSAAResolve.srt.h"
+#include "./Shaders/FSL/ResolveVRS.srt.h"
+#include "./Shaders/FSL/TriangleFiltering.srt.h"
+#include "./Shaders/FSL/VisibilityBufferPassTransparent.srt.h"
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
-#include "../../../../Common_3/Resources/Streaming/Interfaces/IStreaming.h"
 
 #define FOREACH_SETTING(X)       \
     X(BindlessSupported, 1)      \
@@ -648,12 +649,12 @@ Semaphore* gPrevGraphicsSemaphore = NULL;
 Semaphore* gComputeSemaphores[gDataBufferCount] = {};
 
 /************************************************************************/
-ICameraController* pCameraController = NULL;
+ICamera*  pCamera = NULL;
 /************************************************************************/
 // CPU staging data
 /************************************************************************/
 // CPU buffers for light data
-LightData          gLightData[LIGHT_COUNT] = {};
+LightData gLightData[LIGHT_COUNT] = {};
 
 PerFrameData  gPerFrame[gDataBufferCount] = {};
 RenderTarget* pScreenRenderTarget = NULL;
@@ -1686,8 +1687,8 @@ public:
         camParams.acceleration = 1300 * 2.5f;
         camParams.braking = 1300 * 2.5f;
         camParams.maxSpeed = 200 * .25f;
-        pCameraController = initFpsCameraController(startPosition, startLookAt);
-        pCameraController->setMotionParameters(camParams);
+        pCamera = initFpsCamera(startPosition, startLookAt);
+        pCamera->setMotionParameters(camParams);
 
         // App Actions
         AddCustomInputBindings();
@@ -1698,7 +1699,7 @@ public:
     void Exit()
     {
         exitScreenshotCapturer();
-        exitCameraController(pCameraController);
+        exitCamera(pCamera);
 
         tf_free(gCameraPathData);
 
@@ -2263,12 +2264,12 @@ public:
     {
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -2314,7 +2315,7 @@ public:
             gWasOutputMode = gAppSettings.mOutputMode;
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
 
         // Camera Walking Update
         if (gAppSettings.cameraWalking)
@@ -2330,11 +2331,11 @@ public:
             float remind = gCameraWalkingTime - (float)currentCameraFrame * 0.00833f;
 
             float3 newPos = (lerp((gCameraPathData[2 * currentCameraFrame]), (gCameraPathData[2 * (currentCameraFrame + 1)]), remind));
-            pCameraController->moveTo((newPos)*SCENE_SCALE);
+            pCamera->moveTo((newPos)*SCENE_SCALE);
 
             float3 newLookat =
                 (lerp((gCameraPathData[2 * currentCameraFrame + 1]), (gCameraPathData[2 * (currentCameraFrame + 1) + 1]), remind));
-            pCameraController->lookAt((newLookat)*SCENE_SCALE);
+            pCamera->lookAt((newLookat)*SCENE_SCALE);
         }
 
         updateDynamicUIElements();
@@ -2377,7 +2378,7 @@ public:
         }
 
 #ifdef ENABLE_STREAMING
-        Vector3 cameraPos = pCameraController->getViewPosition();
+        Vector3 cameraPos = pCamera->getViewPosition();
 
         if (gFrameCount == 0)
         {
@@ -4655,9 +4656,8 @@ public:
         Scene*         pScene = gWorldSectors[0].pScene;
 
         mat4         cameraModel = mat4::scale(vec3(SCENE_SCALE));
-        CameraMatrix cameraView = pCameraController->getViewMatrix();
-        CameraMatrix cameraProj =
-            CameraMatrix::perspectiveReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
+        CameraMatrix cameraView = pCamera->getViewMatrix();
+        CameraMatrix cameraProj = camMatPerspectiveReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
 
         // Compute light matrices
         vec3 lightSourcePos(5.0f, 000.0f, 90.0f);
@@ -4670,7 +4670,7 @@ public:
 
         mat4         lightModel = mat4::scale(vec3(SCENE_SCALE));
         mat4         lightView = rotation * translation;
-        CameraMatrix lightProj = CameraMatrix::orthographicReverseZ(-120.0f, 120.0f, -190.0f, 70.0f, 0.1f, 260.0f);
+        CameraMatrix lightProj = camMatOrthographicReverseZ(-120.0f, 120.0f, -190.0f, 70.0f, 0.1f, 260.0f);
 
         float2 twoOverRes = { 2.0f / float(width), 2.0f / float(height) };
 
@@ -4688,7 +4688,7 @@ public:
         /************************************************************************/
         // Lighting data
         /************************************************************************/
-        currentFrame->gPerFrameUniformData.camPos = (vec4(pCameraController->getViewPosition()));
+        currentFrame->gPerFrameUniformData.camPos = (vec4(pCamera->getViewPosition()));
         currentFrame->gPerFrameUniformData.nearPlane = gAppSettings.nearPlane;
         currentFrame->gPerFrameUniformData.farPlane = gAppSettings.farPlane;
         currentFrame->gPerFrameUniformData.lightDir = (vec4(lightDir));
@@ -4704,22 +4704,22 @@ public:
         // Matrix data
         /************************************************************************/
 
-        currentFrame->gPerFrameUniformData.transform[VIEW_SHADOW].vp = lightProj * lightView;
+        currentFrame->gPerFrameUniformData.transform[VIEW_SHADOW].vp = camMatMulMat4(&lightProj, &lightView);
         currentFrame->gPerFrameUniformData.transform[VIEW_SHADOW].invVP =
-            CameraMatrix::inverse(currentFrame->gPerFrameUniformData.transform[VIEW_SHADOW].vp);
+            camMatInverse(&currentFrame->gPerFrameUniformData.transform[VIEW_SHADOW].vp);
         currentFrame->gPerFrameUniformData.transform[VIEW_SHADOW].projection = lightProj;
         currentFrame->gPerFrameUniformData.transform[VIEW_SHADOW].mvp =
-            currentFrame->gPerFrameUniformData.transform[VIEW_SHADOW].vp * lightModel;
+            camMatMulMat4(&currentFrame->gPerFrameUniformData.transform[VIEW_SHADOW].vp, &lightModel);
 
-        currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].vp = cameraProj * cameraView;
+        currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].vp = camMatMul(&cameraProj, &cameraView);
         currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].invVP =
-            CameraMatrix::inverse(currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].vp);
+            camMatInverse(&currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].vp);
         currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].projection = cameraProj;
         currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].prevMVP = currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].mvp;
         currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].mvp =
-            currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].vp * cameraModel;
+            camMatMulMat4(&currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].vp, &cameraModel);
         currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].invMVP =
-            CameraMatrix::inverse(currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].mvp);
+            camMatInverse(&currentFrame->gPerFrameUniformData.transform[VIEW_CAMERA].mvp);
         /************************************************************************/
         // Culling data
         /************************************************************************/
@@ -4741,8 +4741,8 @@ public:
         /************************************************************************/
         // Skybox
         /************************************************************************/
-        cameraView.setTranslation(vec3(0));
-        currentFrame->gUniformDataSky.mCamPos = pCameraController->getViewPosition();
+        cameraView = camMatSetTranslation(&cameraView, vec3(0));
+        currentFrame->gUniformDataSky.mCamPos = pCamera->getViewPosition();
         currentFrame->gUniformDataSky.mProjectView = cameraProj.mCamera * cameraView.mCamera;
         currentFrame->gUniformDataSkyTri.mInverseViewProjection = inverse(cameraProj.mCamera * cameraView.mCamera);
         /************************************************************************/
@@ -5456,7 +5456,7 @@ public:
         textPosition += float2(0.0f, 40.0f);
         cmdDrawTextWithFont(cmd, textPosition, &gFrameTimeDraw);
 
-        vec3 cameraPosition = pCameraController->getViewPosition();
+        vec3 cameraPosition = pCamera->getViewPosition();
 
         snprintf(gDebugText, 256, "camera position is %f %f %f", (double)cameraPosition.x, (double)cameraPosition.y,
                  (double)cameraPosition.z);

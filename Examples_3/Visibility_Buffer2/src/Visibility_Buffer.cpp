@@ -23,37 +23,37 @@
  */
 
 #include "../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../Common_3/Graphics/Interfaces/IGraphics.h"
+#include "../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../Common_3/Renderer/Interfaces/IVisibilityBuffer2.h"
 #include "../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../Common_3/Utilities/Interfaces/ILog.h"
 #include "../../../Common_3/Utilities/Interfaces/IThread.h"
 #include "../../../Common_3/Utilities/Interfaces/ITime.h"
 
+#include "../../../Common_3/Graphics/FSL/fsl_srt.h"
 #include "../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../Common_3/Utilities/Threading/ThreadSystem.h"
 
 #include "SanMiguel.h"
 
-#include "../../../Common_3/Graphics/FSL/fsl_srt.h"
 #include "Shaders/FSL/ShaderDefs.h.fsl"
 #include "Shaders/FSL/TriangleBinning.h.fsl"
 
 // fsl
 #include "../../../Common_3/Graphics/FSL/defaults.h"
-#include "Shaders/FSL/Structs.h"
-#include "Shaders/FSL/Global.srt.h"
-#include "Shaders/FSL/TriangleFiltering.srt.h"
 #include "Shaders/FSL/Display.srt.h"
+#include "Shaders/FSL/Global.srt.h"
 #include "Shaders/FSL/GodrayBlur.srt.h"
 #include "Shaders/FSL/LightClusters.srt.h"
+#include "Shaders/FSL/Structs.h"
+#include "Shaders/FSL/TriangleFiltering.srt.h"
 
 #if defined(XBOX)
 #include "../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
@@ -495,12 +495,12 @@ FontDrawDesc     gFrameTimeDraw;
 uint32_t         gFontID = 0;
 
 /************************************************************************/
-ICameraController* pCameraController = NULL;
+ICamera*  pCamera = NULL;
 /************************************************************************/
 // CPU staging data
 /************************************************************************/
 // CPU buffers for light data
-LightData          gLightData[LIGHT_COUNT] = {};
+LightData gLightData[LIGHT_COUNT] = {};
 
 PerFrameData  gPerFrame[gDataBufferCount] = {};
 RenderTarget* pScreenRenderTarget = NULL;
@@ -948,8 +948,8 @@ public:
         camParams.acceleration = 1300 * 2.5f;
         camParams.braking = 1300 * 2.5f;
         camParams.maxSpeed = 200 * 2.5f;
-        pCameraController = initFpsCameraController(startPosition, startLookAt);
-        pCameraController->setMotionParameters(camParams);
+        pCamera = initFpsCamera(startPosition, startLookAt);
+        pCamera->setMotionParameters(camParams);
 
         // App Actions
         AddCustomInputBindings();
@@ -965,7 +965,7 @@ public:
 
         threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
 
-        exitCameraController(pCameraController);
+        exitCamera(pCamera);
         for (uint32_t i = 0; i < gDataBufferCount; i++)
         {
             removeResource(pRenderTargetInfoConstantsBuffers[i][2]);
@@ -1327,12 +1327,12 @@ public:
     {
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -1377,7 +1377,7 @@ public:
             gWasOutputMode = gAppSettings.mOutputMode;
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
 
         // Camera Walking Update
 
@@ -1394,11 +1394,11 @@ public:
             float remind = gCameraWalkingTime - (float)currentCameraFrame * 0.00833f;
 
             float3 newPos = (lerp((gCameraPathData[2 * currentCameraFrame]), (gCameraPathData[2 * (currentCameraFrame + 1)]), remind));
-            pCameraController->moveTo((newPos)*SCENE_SCALE);
+            pCamera->moveTo((newPos)*SCENE_SCALE);
 
             float3 newLookat =
                 (lerp((gCameraPathData[2 * currentCameraFrame + 1]), (gCameraPathData[2 * (currentCameraFrame + 1) + 1]), remind));
-            pCameraController->lookAt((newLookat)*SCENE_SCALE);
+            pCamera->lookAt((newLookat)*SCENE_SCALE);
         }
 
         updateDynamicUIElements();
@@ -2698,7 +2698,7 @@ public:
 
         mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
         // mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
-        mat4 cameraView = pCameraController->getViewMatrix().mCamera;
+        mat4 cameraView = pCamera->getViewMatrix().mCamera;
         mat4 cameraProj = mat4::perspectiveLH_ReverseZ(PI / 2.0f, aspectRatioInv, gAppSettings.nearPlane, gAppSettings.farPlane);
 
         // Compute light matrices
@@ -2718,7 +2718,7 @@ public:
         /************************************************************************/
         // Lighting data
         /************************************************************************/
-        currentFrame->gPerFrameUniformData.camPos = (vec4(pCameraController->getViewPosition()));
+        currentFrame->gPerFrameUniformData.camPos = (vec4(pCamera->getViewPosition()));
         currentFrame->gPerFrameUniformData.lightDir = (vec4(lightDir));
         currentFrame->gPerFrameUniformData.twoOverRes = twoOverRes;
         currentFrame->gPerFrameUniformData.esmControl = gAppSettings.mEsmControl;
@@ -2774,7 +2774,7 @@ public:
         // Skybox
         /************************************************************************/
         cameraView.setTranslation(vec3(0));
-        currentFrame->gUniformDataSky.mCamPos = pCameraController->getViewPosition();
+        currentFrame->gUniformDataSky.mCamPos = pCamera->getViewPosition();
         currentFrame->gUniformDataSky.mProjectView = cameraProj * cameraView;
         /************************************************************************/
         // Tonemap

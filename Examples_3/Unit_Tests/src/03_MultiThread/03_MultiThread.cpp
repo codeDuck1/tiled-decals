@@ -26,19 +26,19 @@
 
 // Interfaces
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
+#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 #include "../../../../Common_3/Utilities/Interfaces/IThread.h"
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
 
-#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
 
@@ -174,8 +174,8 @@ uint         gTextureIndex;
 char gMainThreadTxt[64] = { 0 };
 char gParticleThreadText[64] = { 0 };
 
-UIComponent*       pGuiWindow;
-ICameraController* pCameraController = NULL;
+UIComponent* pGuiWindow;
+ICamera*     pCamera = NULL;
 
 static ThreadSystem gThreadSystem;
 
@@ -500,9 +500,9 @@ public:
         vec3                   camPos{ 24.0f, 24.0f, 10.0f };
         vec3                   lookAt{ 0 };
 
-        pCameraController = initFpsCameraController(camPos, lookAt);
+        pCamera = initFpsCamera(camPos, lookAt);
 
-        pCameraController->setMotionParameters(cmp);
+        pCamera->setMotionParameters(cmp);
 
         AddCustomInputBindings();
         initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
@@ -515,7 +515,7 @@ public:
     {
         exitScreenshotCapturer();
         threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
-        exitCameraController(pCameraController);
+        exitCamera(pCamera);
 
         ExitCpuUsage();
 
@@ -674,12 +674,12 @@ public:
         /************************************************************************/
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -699,7 +699,7 @@ public:
             }
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
 
         const float k_wrapAround = (float)(M_PI * 2.0);
         if (gObjSettings.mRotX > k_wrapAround)
@@ -715,16 +715,19 @@ public:
         /************************************************************************/
         // update camera with time
         mat4         modelMat = mat4::rotationX(gObjSettings.mRotX) * mat4::rotationY(gObjSettings.mRotY);
-        CameraMatrix viewMat = pCameraController->getViewMatrix();
+        CameraMatrix viewMat = pCamera->getViewMatrix();
 
         const float  aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float  horizontal_fov = PI / 2.0f;
-        CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 100.0f);
-        gProjectView = projMat * viewMat * modelMat;
-        // update particle position matrix
+        CameraMatrix projMat = camMatPerspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 100.0f);
+        CameraMatrix viewProj = camMatMul(&projMat, &viewMat);
 
-        viewMat.setTranslation(vec3(0));
-        gSkyboxProjectView = projMat * viewMat;
+        gProjectView = camMatMulMat4(&viewProj, &modelMat);
+
+        // update particle position matrix
+        viewMat = camMatSetTranslation(&viewMat, vec3(0));
+
+        gSkyboxProjectView = camMatMul(&projMat, &viewMat);
 
         gPaletteFactor += deltaTime * 0.25f;
         if (gPaletteFactor > 1.0f)

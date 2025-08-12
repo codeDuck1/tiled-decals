@@ -27,7 +27,7 @@
 
 // Interfaces
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 #include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
@@ -489,7 +489,7 @@ Sampler* pSamplerNearestClampToEdge = NULL;
 uint32_t gFrameIndex = 0;
 uint32_t gFrameCount = 0;
 
-ICameraController* pCameraController = NULL;
+ICamera* pCamera = NULL;
 
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
@@ -1084,8 +1084,8 @@ public:
         vec3                   camPos{ 95.5f, 47.2f, 70.75f };
         vec3                   lookAt{ -1.67f, 9.58f, 23.75f };
 
-        pCameraController = initFpsCameraController(camPos, lookAt);
-        pCameraController->setMotionParameters(camParameters);
+        pCamera = initFpsCamera(camPos, lookAt);
+        pCamera->setMotionParameters(camParameters);
 
         AddCustomInputBindings();
 
@@ -1099,7 +1099,7 @@ public:
     void Exit()
     {
         exitScreenshotCapturer();
-        exitCameraController(pCameraController);
+        exitCamera(pCamera);
         tf_free(gInitializeVal);
         gInitializeVal = NULL;
 
@@ -1754,12 +1754,12 @@ public:
     {
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -1779,17 +1779,17 @@ public:
             }
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
 
         // Update camera
-        CameraMatrix viewMat = pCameraController->getViewMatrix();
+        CameraMatrix viewMat = pCamera->getViewMatrix();
         const float  aspectInverse = (float)gSceneRes.mHeight / (float)gSceneRes.mWidth;
         const float  horizontalFov = PI / 2.0f;
         const float  nearPlane = 0.1f;
         const float  farPlane = 1000.f;
-        CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane);
-        CameraMatrix ViewProjMat = projMat * viewMat;
-        CameraMatrix mvp = ViewProjMat * gSanMiguelModelMat;
+        CameraMatrix projMat = camMatPerspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane);
+        CameraMatrix ViewProjMat = camMatMul(&projMat, &viewMat);
+        CameraMatrix mvp = camMatMulMat4(&ViewProjMat, &gSanMiguelModelMat);
 
         gMeshInfoUniformData[gFrameIndex].mPrevWorldViewProjMat = gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat;
         gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat = mvp.mCamera;
@@ -1799,7 +1799,7 @@ public:
         gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = 1;
 
         // data uniforms
-        gUniformDataExtenedCamera.mCameraWorldPos = vec4(pCameraController->getViewPosition(), 1.0);
+        gUniformDataExtenedCamera.mCameraWorldPos = vec4(pCamera->getViewPosition(), 1.0);
         gUniformDataExtenedCamera.mViewMat = viewMat.mCamera;
         gUniformDataExtenedCamera.mInvViewMat = inverse(gUniformDataExtenedCamera.mViewMat);
         gUniformDataExtenedCamera.mProjMat = projMat.mCamera;
@@ -1867,7 +1867,7 @@ public:
         gUniformSSSRConstantsData.g_roughness_threshold = gSSSR_RougnessThreshold;
         gUniformSSSRConstantsData.g_skip_denoiser = gSSSR_SkipDenoiser;
 
-        viewMat.setTranslation(vec3(0));
+        viewMat = camMatSetTranslation(&viewMat, vec3(0));
         gUniformDataSky.mProjectView = projMat.mCamera * viewMat.mCamera;
 
         if (gReflectionType != gLastReflectionType)

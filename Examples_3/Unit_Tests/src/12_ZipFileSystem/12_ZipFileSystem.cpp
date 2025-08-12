@@ -27,7 +27,7 @@
 
 // Interfaces
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 #include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
@@ -134,7 +134,7 @@ int          gNumberOfBasicPoints;
 int          gNumberOfCubiodPoints;
 UniformBlock gUniformData;
 
-ICameraController* pCameraController = NULL;
+ICamera* pCamera = NULL;
 
 // VR 2D layer transform (positioned at -1 along the Z axis, default rotation, default scale)
 VR2DLayerDesc gVR2DLayer{ { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f };
@@ -891,7 +891,7 @@ public:
         vec3 camPos{ 48.0f, 48.0f, 20.0f };
         vec3 lookAt{ 0 };
 
-        pCameraController = initFpsCameraController(camPos, lookAt);
+        pCamera = initFpsCamera(camPos, lookAt);
 
         AddCustomInputBindings();
 
@@ -913,7 +913,7 @@ public:
 
         bdestroy(&gText);
 
-        exitCameraController(pCameraController);
+        exitCamera(pCamera);
 
         exitProfiler();
 
@@ -1115,12 +1115,12 @@ public:
     {
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -1140,20 +1140,20 @@ public:
             }
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
 
         /************************************************************************/
         // Scene Update
         /****************************************************************/
         // update camera with time
-        CameraMatrix viewMat = pCameraController->getViewMatrix();
+        CameraMatrix viewMat = pCamera->getViewMatrix();
 
         const float  aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float  horizontal_fov = PI / 2.0f;
-        CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
+        CameraMatrix projMat = camMatPerspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
 
         // Projection and View Matrix
-        gUniformData.mProjectView = projMat * viewMat;
+        gUniformData.mProjectView = camMatMul(&projMat, &viewMat);
 
         // Model Matrix
         mat4 trans = mat4::translation(vec3(15.0f, 0.0f, 22.0f));
@@ -1172,7 +1172,6 @@ public:
         gUniformData.mModelMatCube = mTranslationMat_Zip * mScaleMat_Zip;
 
         gUniformData.mModelOcclusion = mat4::translation(vec3(-10.5f, 2.5f, -10.0f)) * mat4::scale(vec3(10.5f));
-        viewMat.setTranslation(vec3(0));
     }
 
     void Draw()

@@ -76,7 +76,6 @@
 		5C172F54214148840074EE71 /* MetalRenderer.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F4A214148840074EE71 /* MetalRenderer.mm */; };
 		5C172F57214148840074EE71 /* ResourceLoader.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F4D214148840074EE71 /* ResourceLoader.cpp */; };
 		5C172FE421414CC60074EE71 /* MemoryTracking.c in Sources */ = {isa = PBXBuildFile; fileRef = C91D461A1FD9974F00564C8B /* MemoryTracking.c */; };
-		5C172FE521414CC60074EE71 /* CameraController.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D20D92111F3879C4004B3A42 /* CameraController.cpp */; };
 		5C172FE721414CC60074EE71 /* Math in Sources */ = {isa = PBXBuildFile; fileRef = EA463CBF1EF81FC5005AC8C7 /* Math */; };
 		5C172FEE21414CC60074EE71 /* IGraphics.h in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F46214148830074EE71 /* IGraphics.h */; };
 		5C172FF121414CC60074EE71 /* MetalRenderer.mm in Sources */ = {isa = PBXBuildFile; fileRef = 5C172F4A214148840074EE71 /* MetalRenderer.mm */; };
@@ -87,7 +86,6 @@
 		5C172FFD21414CC60074EE71 /* Timer.c in Sources */ = {isa = PBXBuildFile; fileRef = EA463CEA1EF81FC5005AC8C7 /* Timer.c */; };
 		5C3EDDB8247873A3003C9434 /* MetalRaytracing.mm in Sources */ = {isa = PBXBuildFile; fileRef = 65F9793121ED9F9A008EC741 /* MetalRaytracing.mm */; };
 		5C5582F621413D550019960B /* MemoryTracking.c in Sources */ = {isa = PBXBuildFile; fileRef = C91D461A1FD9974F00564C8B /* MemoryTracking.c */; };
-		5C5582F721413D550019960B /* CameraController.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D20D92111F3879C4004B3A42 /* CameraController.cpp */; };
 		5C55830B21413D550019960B /* Log.c in Sources */ = {isa = PBXBuildFile; fileRef = EA463CE61EF81FC5005AC8C7 /* Log.c */; };
 		5C55830C21413D550019960B /* Log.h in Sources */ = {isa = PBXBuildFile; fileRef = EA463CE71EF81FC5005AC8C7 /* Log.h */; };
 		5C55831121413D550019960B /* Timer.c in Sources */ = {isa = PBXBuildFile; fileRef = EA463CEA1EF81FC5005AC8C7 /* Timer.c */; };
@@ -106,6 +104,15 @@
 		64A4D6142C98D8A200B6B629 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C172F21214145440074EE71 /* MetalKit.framework */; };
 		64A4D6152C98D8A600B6B629 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C172F1F214145410074EE71 /* Metal.framework */; };
 		64A4D6172C98D8A800B6B629 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C172F1F214145410074EE71 /* Metal.framework */; };
+		64FDBF7F2E3BE13F002AA8EE /* Camera.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 64FDBF7E2E3BE13F002AA8EE /* Camera.cpp */; };
+		64FDBF802E3BE13F002AA8EE /* Camera.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 64FDBF7E2E3BE13F002AA8EE /* Camera.cpp */; };
+		64FDBF822E3BE16A002AA8EE /* ICamera.h in Headers */ = {isa = PBXBuildFile; fileRef = 64FDBF812E3BE16A002AA8EE /* ICamera.h */; };
+		64FDBFA22E412E55002AA8EE /* DataTypeReflection.c in Sources */ = {isa = PBXBuildFile; fileRef = 64FDBF9D2E412E55002AA8EE /* DataTypeReflection.c */; };
+		64FDBFA32E412E55002AA8EE /* DataTypeReflection.c in Sources */ = {isa = PBXBuildFile; fileRef = 64FDBF9D2E412E55002AA8EE /* DataTypeReflection.c */; };
+		64FDBFA42E412E55002AA8EE /* DataTypeReflection.h in Headers */ = {isa = PBXBuildFile; fileRef = 64FDBF9E2E412E55002AA8EE /* DataTypeReflection.h */; };
+		64FDBFA52E412E55002AA8EE /* Serialization.c in Sources */ = {isa = PBXBuildFile; fileRef = 64FDBF9F2E412E55002AA8EE /* Serialization.c */; };
+		64FDBFA62E412E55002AA8EE /* Serialization.c in Sources */ = {isa = PBXBuildFile; fileRef = 64FDBF9F2E412E55002AA8EE /* Serialization.c */; };
+		64FDBFA72E412E55002AA8EE /* Serialization.h in Headers */ = {isa = PBXBuildFile; fileRef = 64FDBFA02E412E55002AA8EE /* Serialization.h */; };
 		650CCC3C2223C17A003533D9 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C172FBF21414BE60074EE71 /* MetalPerformanceShaders.framework */; };
 		654D979421E922F400113964 /* ClipController.h in Headers */ = {isa = PBXBuildFile; fileRef = 654D978621E922F300113964 /* ClipController.h */; };
 		654D979521E922F400113964 /* Rig.h in Headers */ = {isa = PBXBuildFile; fileRef = 654D978721E922F300113964 /* Rig.h */; };
@@ -235,7 +242,6 @@
 		B2432510287480BC00B1A081 /* GraphicsConfig.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B243250F287480BC00B1A081 /* GraphicsConfig.cpp */; };
 		B2432511287480BC00B1A081 /* GraphicsConfig.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B243250F287480BC00B1A081 /* GraphicsConfig.cpp */; };
 		B243251E2874829800B1A081 /* IApp.h in Headers */ = {isa = PBXBuildFile; fileRef = B24325172874829800B1A081 /* IApp.h */; };
-		B243251F2874829800B1A081 /* ICameraController.h in Headers */ = {isa = PBXBuildFile; fileRef = B24325182874829800B1A081 /* ICameraController.h */; };
 		B24325202874829800B1A081 /* IUI.h in Headers */ = {isa = PBXBuildFile; fileRef = B24325192874829800B1A081 /* IUI.h */; };
 		B24325212874829800B1A081 /* IMiddleware.h in Headers */ = {isa = PBXBuildFile; fileRef = B243251A2874829800B1A081 /* IMiddleware.h */; };
 		B24325232874829800B1A081 /* IProfiler.h in Headers */ = {isa = PBXBuildFile; fileRef = B243251C2874829800B1A081 /* IProfiler.h */; };
@@ -388,6 +394,12 @@
 		645A51002CD2AA4000129D7D /* Copy.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = Copy.comp.fsl; sourceTree = "<group>"; };
 		645A51042CD2AA4000129D7D /* Screenshot.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = Screenshot.cpp; sourceTree = "<group>"; };
 		64A4D6102C98D87E00B6B629 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/iOSSupport/System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		64FDBF7E2E3BE13F002AA8EE /* Camera.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp.preprocessed; fileEncoding = 4; path = Camera.cpp; sourceTree = "<group>"; };
+		64FDBF812E3BE16A002AA8EE /* ICamera.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ICamera.h; sourceTree = "<group>"; };
+		64FDBF9D2E412E55002AA8EE /* DataTypeReflection.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = DataTypeReflection.c; sourceTree = "<group>"; };
+		64FDBF9E2E412E55002AA8EE /* DataTypeReflection.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DataTypeReflection.h; sourceTree = "<group>"; };
+		64FDBF9F2E412E55002AA8EE /* Serialization.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = Serialization.c; sourceTree = "<group>"; };
+		64FDBFA02E412E55002AA8EE /* Serialization.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Serialization.h; sourceTree = "<group>"; };
 		654D978621E922F300113964 /* ClipController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ClipController.h; sourceTree = "<group>"; };
 		654D978721E922F300113964 /* Rig.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Rig.h; sourceTree = "<group>"; };
 		654D978821E922F300113964 /* ClipMask.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ClipMask.h; sourceTree = "<group>"; };
@@ -477,7 +489,6 @@
 		B23498892693B83600504010 /* lstrlib.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = lstrlib.c; path = "../../../../Common_3/Game/ThirdParty/OpenSource/lua-5.3.5/src/lstrlib.c"; sourceTree = "<group>"; };
 		B243250F287480BC00B1A081 /* GraphicsConfig.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = GraphicsConfig.cpp; sourceTree = "<group>"; };
 		B24325172874829800B1A081 /* IApp.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = IApp.h; sourceTree = "<group>"; };
-		B24325182874829800B1A081 /* ICameraController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ICameraController.h; sourceTree = "<group>"; };
 		B24325192874829800B1A081 /* IUI.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = IUI.h; sourceTree = "<group>"; };
 		B243251A2874829800B1A081 /* IMiddleware.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = IMiddleware.h; sourceTree = "<group>"; };
 		B243251C2874829800B1A081 /* IProfiler.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = IProfiler.h; sourceTree = "<group>"; };
@@ -501,7 +512,6 @@
 		B2DE340C27ADFDE100FB8676 /* iOSWindow.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = iOSWindow.mm; sourceTree = "<group>"; };
 		C91D461A1FD9974F00564C8B /* MemoryTracking.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = MemoryTracking.c; path = ../Utilities/MemoryTracking/MemoryTracking.c; sourceTree = "<group>"; };
 		D09CF41A22968419001D13F2 /* Interfaces */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Interfaces; sourceTree = "<group>"; };
-		D20D92111F3879C4004B3A42 /* CameraController.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = CameraController.cpp; sourceTree = "<group>"; };
 		DD3ABA8D2B6956C400DA53AE /* ReloadClient.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; name = ReloadClient.cpp; path = Tools/ReloadServer/ReloadClient.cpp; sourceTree = "<group>"; };
 		DD3ABA8E2B6956C500DA53AE /* ReloadClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = ReloadClient.h; path = Tools/ReloadServer/ReloadClient.h; sourceTree = "<group>"; };
 		DD3ABA922B69576300DA53AE /* Network.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = Network.c; path = Tools/Network/Network.c; sourceTree = "<group>"; };
@@ -721,6 +731,18 @@
 			path = ../Application/Screenshot;
 			sourceTree = "<group>";
 		};
+		64FDBFA12E412E55002AA8EE /* Reflection */ = {
+			isa = PBXGroup;
+			children = (
+				64FDBF9D2E412E55002AA8EE /* DataTypeReflection.c */,
+				64FDBF9E2E412E55002AA8EE /* DataTypeReflection.h */,
+				64FDBF9F2E412E55002AA8EE /* Serialization.c */,
+				64FDBFA02E412E55002AA8EE /* Serialization.h */,
+			);
+			name = Reflection;
+			path = ../Utilities/Reflection;
+			sourceTree = "<group>";
+		};
 		654D978521E922C800113964 /* Animation */ = {
 			isa = PBXGroup;
 			children = (
@@ -924,8 +946,8 @@
 		B24325162874829800B1A081 /* Interfaces */ = {
 			isa = PBXGroup;
 			children = (
+				64FDBF812E3BE16A002AA8EE /* ICamera.h */,
 				B24325172874829800B1A081 /* IApp.h */,
-				B24325182874829800B1A081 /* ICameraController.h */,
 				B24325192874829800B1A081 /* IUI.h */,
 				B243251A2874829800B1A081 /* IMiddleware.h */,
 				B243251C2874829800B1A081 /* IProfiler.h */,
@@ -1014,7 +1036,7 @@
 		D20D920F1F3879A4004B3A42 /* Camera */ = {
 			isa = PBXGroup;
 			children = (
-				D20D92111F3879C4004B3A42 /* CameraController.cpp */,
+				64FDBF7E2E3BE13F002AA8EE /* Camera.cpp */,
 			);
 			name = Camera;
 			path = ../../../../Common_3/Application;
@@ -1128,6 +1150,7 @@
 		EA463CDC1EF81FC5005AC8C7 /* OS */ = {
 			isa = PBXGroup;
 			children = (
+				64FDBFA12E412E55002AA8EE /* Reflection */,
 				645A51052CD2AA4000129D7D /* Screenshot */,
 				B234981F2693B6FE00504010 /* UI */,
 				EA463CE81EF81FC5005AC8C7 /* Logging */,
@@ -1248,6 +1271,7 @@
 				B23498382693B74100504010 /* LunaV.hpp in Headers */,
 				2683448829783D5E00F4F318 /* fse.h in Headers */,
 				55E0CF0727FEF32500A60EF1 /* BStringHashMap.h in Headers */,
+				64FDBFA42E412E55002AA8EE /* DataTypeReflection.h in Headers */,
 				55E0CF0527FEF32500A60EF1 /* Algorithms.h in Headers */,
 				2683443F2978326400F4F318 /* lz4.h in Headers */,
 				F25971572D0328B50046C26C /* FontStash.srt.h in Headers */,
@@ -1259,6 +1283,7 @@
 				B234983B2693B74100504010 /* LuaManagerImpl.h in Headers */,
 				55EF1A5A26E0E99100880C04 /* GraphicsConfig.h in Headers */,
 				2683449529783D9B00F4F318 /* zstd_ddict.h in Headers */,
+				64FDBF822E3BE16A002AA8EE /* ICamera.h in Headers */,
 				2683447329783D5E00F4F318 /* cpu.h in Headers */,
 				55E0CF0627FEF32500A60EF1 /* AlgorithmsImpl.h in Headers */,
 				B234985F2693B7BE00504010 /* Resources.h in Headers */,
@@ -1293,13 +1318,13 @@
 				5C172F50214148840074EE71 /* IGraphics.h in Headers */,
 				F24250E72D10501B00E26E50 /* ImGui.srt.h in Headers */,
 				2683447F29783D5E00F4F318 /* debug.h in Headers */,
+				64FDBFA72E412E55002AA8EE /* Serialization.h in Headers */,
 				F2A6F6842D60ADCE00145514 /* AnimationResources.h in Headers */,
 				268344492978343E00F4F318 /* IFileSystem.h in Headers */,
 				B24325212874829800B1A081 /* IMiddleware.h in Headers */,
 				ED609567286F36D500331537 /* UnixThreadID.h in Headers */,
 				ED609563286F36D500331537 /* Atomics.h in Headers */,
 				2683446929783D5E00F4F318 /* bits.h in Headers */,
-				B243251F2874829800B1A081 /* ICameraController.h in Headers */,
 				DD3ABA962B69576300DA53AE /* Network.h in Headers */,
 				B24325202874829800B1A081 /* IUI.h in Headers */,
 				EDA02B88291D01570067A459 /* IVisibilityBuffer.h in Headers */,
@@ -1495,11 +1520,11 @@
 				2683448129783D5E00F4F318 /* error_private.c in Sources */,
 				B23498B72693B83600504010 /* lstring.c in Sources */,
 				B23498542693B79000504010 /* LuaManager.cpp in Sources */,
-				5C172FE521414CC60074EE71 /* CameraController.cpp in Sources */,
 				5C172FE721414CC60074EE71 /* Math in Sources */,
 				B23498BF2693B83600504010 /* lcorolib.c in Sources */,
 				654D97BD21E92F9300113964 /* SkeletonBatcher.cpp in Sources */,
 				5C6B574D2C039103003F8514 /* DarwinInput.mm in Sources */,
+				64FDBF802E3BE13F002AA8EE /* Camera.cpp in Sources */,
 				B23498642693B7EC00504010 /* FontSystem.cpp in Sources */,
 				B23498C32693B83600504010 /* llex.c in Sources */,
 				B23498A92693B83600504010 /* lgc.c in Sources */,
@@ -1533,6 +1558,7 @@
 				B23498482693B77E00504010 /* imgui_demo.cpp in Sources */,
 				26E0A3022983B40400FAFF50 /* ThreadSystem.c in Sources */,
 				B234988B2693B83600504010 /* loslib.c in Sources */,
+				64FDBFA62E412E55002AA8EE /* Serialization.c in Sources */,
 				B234989B2693B83600504010 /* lparser.c in Sources */,
 				B234989D2693B83600504010 /* lapi.c in Sources */,
 				B234984C2693B77E00504010 /* imgui_widgets.cpp in Sources */,
@@ -1559,6 +1585,7 @@
 				654D97BB21E92F8D00113964 /* ClipMask.cpp in Sources */,
 				B2B33A7B297D649F00A5D377 /* FileSystem.c in Sources */,
 				B234989F2693B83600504010 /* linit.c in Sources */,
+				64FDBFA32E412E55002AA8EE /* DataTypeReflection.c in Sources */,
 				2683449229783D9B00F4F318 /* zstd_ddict.c in Sources */,
 				B23498B32693B83600504010 /* lbitlib.c in Sources */,
 				5C172FFD21414CC60074EE71 /* Timer.c in Sources */,
@@ -1601,10 +1628,10 @@
 				26834439297831F800F4F318 /* lz4.c in Sources */,
 				645A51062CD2AA4000129D7D /* Screenshot.cpp in Sources */,
 				B23498B22693B83600504010 /* lbitlib.c in Sources */,
-				5C5582F721413D550019960B /* CameraController.cpp in Sources */,
 				B234989C2693B83600504010 /* lapi.c in Sources */,
 				654D979721E922F400113964 /* ClipMask.cpp in Sources */,
 				2683447929783D5E00F4F318 /* xxhash.c in Sources */,
+				64FDBFA52E412E55002AA8EE /* Serialization.c in Sources */,
 				B23498BC2693B83600504010 /* lzio.c in Sources */,
 				654D979F21E922F400113964 /* AnimatedObject.cpp in Sources */,
 				B23498CA2693B83600504010 /* ldo.c in Sources */,
@@ -1617,6 +1644,7 @@
 				DD3ABA8F2B6956C500DA53AE /* ReloadClient.cpp in Sources */,
 				2683446A29783D5E00F4F318 /* entropy_common.c in Sources */,
 				B23498A62693B83600504010 /* lcode.c in Sources */,
+				64FDBF7F2E3BE13F002AA8EE /* Camera.cpp in Sources */,
 				B23498A02693B83600504010 /* luac.c in Sources */,
 				B23498CE2693B83600504010 /* lstrlib.c in Sources */,
 				B23498982693B83600504010 /* liolib.c in Sources */,
@@ -1640,6 +1668,7 @@
 				B23498902693B83600504010 /* lutf8lib.c in Sources */,
 				2683448029783D5E00F4F318 /* error_private.c in Sources */,
 				E967DF16233B30AA0032E4BA /* CocoaFileSystem.mm in Sources */,
+				64FDBFA22E412E55002AA8EE /* DataTypeReflection.c in Sources */,
 				5C55830C21413D550019960B /* Log.h in Sources */,
 				654D979D21E922F400113964 /* Rig.cpp in Sources */,
 				B234983A2693B74100504010 /* LuaManagerImpl.cpp in Sources */,

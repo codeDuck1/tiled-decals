@@ -34,13 +34,13 @@
 
 // Interfaces
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
+#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
@@ -146,8 +146,8 @@ Buffer* pPlaneUniformBuffer[gDataBufferCount] = { NULL };
 // CAMERA CONTROLLER & SYSTEMS (File/Log/UI)
 //--------------------------------------------------------------------------------------------
 
-ICameraController* pCameraController = NULL;
-UIComponent*       pStandaloneControlsGUIWindow = NULL;
+ICamera*     pCamera = NULL;
+UIComponent* pStandaloneControlsGUIWindow = NULL;
 
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
@@ -497,8 +497,8 @@ public:
         vec3                   camPos{ -3.0f, 3.0f, 5.0f };
         vec3                   lookAt{ 0.0f, 1.0f, 0.0f };
 
-        pCameraController = initFpsCameraController(camPos, lookAt);
-        pCameraController->setMotionParameters(cmp);
+        pCamera = initFpsCamera(camPos, lookAt);
+        pCamera->setMotionParameters(cmp);
 
         // App Actions
         AddCustomInputBindings();
@@ -520,7 +520,7 @@ public:
         gAnimation.Exit();
         gStickFigureAnimObject.Exit();
         exitScreenshotCapturer();
-        exitCameraController(pCameraController);
+        exitCamera(pCamera);
 
         exitProfiler();
 
@@ -795,12 +795,12 @@ public:
     {
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -820,19 +820,19 @@ public:
             }
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
 
         /************************************************************************/
         // Scene Update
         /************************************************************************/
 
         // update camera with time
-        CameraMatrix viewMat = pCameraController->getViewMatrix();
+        CameraMatrix viewMat = pCamera->getViewMatrix();
 
         const float  aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float  horizontal_fov = PI / 2.0f;
-        CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
-        CameraMatrix projViewMat = projMat * viewMat;
+        CameraMatrix projMat = camMatPerspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
+        CameraMatrix projViewMat = camMatMul(&projMat, &viewMat);
 
         vec3 lightPos = vec3(0.0f, 1000.0f, 0.0f);
         vec3 lightColor = vec3(1.0f, 1.0f, 1.0f);
@@ -861,7 +861,7 @@ public:
         getHiresTimerUSec(&gAnimationUpdateTimer, true);
 
         // Update uniforms that will be shared between all skeletons
-        gSkeletonBatcher.SetSharedUniforms(projViewMat, viewMat.mCamera, lightPos, lightColor);
+        gSkeletonBatcher.SetSharedUniforms(projViewMat, PRIMARY_CAMERA_MAT(viewMat), lightPos, lightColor);
 
         for (uint i = 0; i < pGeomData->mJointCount; ++i)
         {

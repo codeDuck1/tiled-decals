@@ -42,6 +42,12 @@
 #pragma GCC diagnostic ignored "-Wconversion"
 #endif
 
+#ifdef QUEST_VR
+#define LEFT_EYE_VIEW  0
+#define RIGHT_EYE_VIEW 1
+#include "openxr/openxr.h"
+#endif
+
 static inline float maxf(float a, float b) { return a > b ? a : b; }
 static inline float minf(float a, float b) { return a < b ? a : b; }
 static inline float clampf(float x, float a, float b) { return minf(maxf(x, a), b); }
@@ -65,9 +71,9 @@ static inline int64_t clampi(int64_t x, int64_t a, int64_t b) { return mini(maxi
 
 #ifndef __cplusplus
 
-static inline double max(double a, double b) { return a > b ? a : b; }
-static inline double min(double a, double b) { return a < b ? a : b; }
-static inline double clamp(double x, double a, double b) { return min(max(x, a), b); }
+inline double max(double a, double b) { return a > b ? a : b; }
+inline double min(double a, double b) { return a < b ? a : b; }
+inline double clamp(double x, double a, double b) { return min(max(x, a), b); }
 
 #else // !__cplusplus
 
@@ -1227,7 +1233,7 @@ typedef Matrix4d mat4d;
 #define TF_RAND_MAX     0x7FFFFFFF
 #define TF_INITIAL_SEED 0x9747b28c
 
-inline int32_t getRandomInt(void)
+static inline int32_t getRandomInt(void)
 {
     static uint32_t       seed = TF_INITIAL_SEED;
     static const uint32_t messageHash[] = {
@@ -1241,13 +1247,13 @@ inline int32_t getRandomInt(void)
 }
 
 // Range [0.f, 1.f]
-inline float randomFloat01() { return (float)getRandomInt() / (float)TF_RAND_MAX; }
+static inline float randomFloat01() { return (float)getRandomInt() / (float)TF_RAND_MAX; }
 
 // Range [mn, mx]
-inline float randomFloat(float mn, float mx) { return randomFloat01() * (mx - mn) + mn; }
+static inline float randomFloat(float mn, float mx) { return randomFloat01() * (mx - mn) + mn; }
 
 // Range [mn, mx)
-inline int randomInt(int mn, int mx)
+static inline int randomInt(int mn, int mx)
 {
     ASSERT(((long long)mx - (long long)mn) <= TF_RAND_MAX);
     return getRandomInt() % (mx - mn) + mn;
@@ -1955,4 +1961,314 @@ static inline Plane planeMakeFromPoint(float3 normal, float3 point)
     p.normal = f3ToAligned(f3Normalize(normal));
     p.distance = f3Dot(normal, point);
     return p;
+}
+
+typedef struct CameraMatrix
+{
+#if defined(QUEST_VR)
+    mat4 mLeftEye;
+    mat4 mRightEye;
+#else
+    mat4 mCamera;
+#endif
+} CameraMatrix;
+
+#if defined(QUEST_VR)
+#define PRIMARY_CAMERA_MAT(camMatrix)   ((camMatrix).mLeftEye)
+#define SECONDARY_CAMERA_MAT(camMatrix) ((camMatrix).mRightEye)
+#else
+#define PRIMARY_CAMERA_MAT(camMatrix) ((camMatrix).mCamera)
+#endif
+
+#if defined(QUEST_VR)
+
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+    XrView GetXRView(uint32_t viewIndex);
+#ifdef __cplusplus
+}
+#endif
+
+inline static void GetOpenXRViewMatrix(uint32_t eyeIndex, mat4* outMatrix)
+{
+#ifdef AUTOMATED_TESTING
+    UNREF_PARAM(eyeIndex);
+    // Need to keep the Quest headset absolutely static for screenshot testing.
+    *outMatrix = f4x4Identity();
+#else
+    XrView view = GetXRView(eyeIndex);
+    float3 pos = (*(float3*)&view.pose.position);
+    Quat   orientation = *(Quat*)&view.pose.orientation;
+
+    // Invert the roll to use left handed system
+    orientation.z = (-orientation.z);
+    *outMatrix = f4x4Mul(f4x4Translation(pos), f4x4RotationQuat(orientation));
+#endif
+}
+
+inline static void GetOpenXRProjMatrixPerspective(uint32_t eyeIndex, float zNear, float zFar, mat4* outMatrix)
+{
+    XrView view = GetXRView(eyeIndex);
+    XrFovf fov = view.fov;
+    *outMatrix = f4x4PerspectiveLH_AsymmetricFov(-fov.angleLeft, fov.angleRight, fov.angleUp, -fov.angleDown, zNear, zFar, false);
+}
+
+inline static void GetOpenXRProjMatrixPerspectiveReverseZ(uint32_t eyeIndex, float zNear, float zFar, mat4* outMatrix)
+{
+    XrView view = GetXRView(eyeIndex);
+    XrFovf fov = view.fov;
+    *outMatrix = f4x4PerspectiveLH_ReverseZ_AsymmetricFov(-fov.angleLeft, fov.angleRight, fov.angleUp, -fov.angleDown, zNear, zFar, false);
+}
+
+inline static void GetOpenXRViewFovs(float4* outLeftEye, float4* outRightEye)
+{
+    XrView leftView = GetXRView(LEFT_EYE_VIEW);
+    XrView rightView = GetXRView(RIGHT_EYE_VIEW);
+    *outLeftEye = *(float4*)&leftView.fov;
+    *outRightEye = *(float4*)&rightView.fov;
+}
+
+// Create a new projection matrix based on the left and right eye asymmetric FOV matrices. This combines the maximum
+// field of view on each side (left, right, top, bottom). This will result in a new asymmetric matrix that will
+// encompass both eyes. Move camera back the necessary amount to get the new frustum to encompass both eyes.
+// This is useful to run a single pass triangle culling algorithm.
+// Inspired by Oculus' work here: https://i.sstatic.net/TpHYa.jpg
+static inline void camMatSuperFrustumReverseZ(const CameraMatrix* views, float zNear, float zFar, mat4* outView, mat4* outProject)
+{
+    float4 leftEyeFovs;
+    float4 rightEyeFovs;
+    GetOpenXRViewFovs(&leftEyeFovs, &rightEyeFovs);
+
+    // Vector pointing from left eye to right eye
+    const float3 leftEyeToRightEyeDir = f4GetXYZ(f4Sub(f4x4GetCol(views->mRightEye, 3), f4x4GetCol(views->mLeftEye, 3)));
+
+    const float3 normalizedLeftToRight = f3Normalize(leftEyeToRightEyeDir);
+
+    // IPD is the distance between each view's origin, which is the real world distance between each eye
+    float ipd = f3Length(leftEyeToRightEyeDir);
+
+    // expand fov a bit to fix triangles on edges
+    float leftFov = leftEyeFovs.x * 1.025f;
+    float rightFov = rightEyeFovs.y * 1.025f;
+    float topFov = leftEyeFovs.z;
+    float bottomFov = leftEyeFovs.w;
+
+    // How we need the new view origin to go back
+    float  recession = ipd / (tanf(-leftFov) + tanf(rightFov));
+    // The new view origin offset along the leftEyeToRightEyeDir axis
+    float  viewCenterOffset = ipd * tanf(-leftFov);
+    float3 viewDirection = f4GetXYZ(f4Normalize(f4MulScalar(f4x4GetRow(views->mLeftEye, 2), -1.0f)));
+
+    float3 superFrustumOrigin = f4GetXYZ(f4x4GetCol(views->mLeftEye, 3));
+    superFrustumOrigin = f3Add(superFrustumOrigin, f3MulScalar(normalizedLeftToRight, viewCenterOffset));
+    superFrustumOrigin = f3Sub(superFrustumOrigin, f3MulScalar(viewDirection, recession));
+
+    *outView = views->mLeftEye;
+    *outView = f4x4SetTranslation(*outView, superFrustumOrigin);
+
+    *outProject = f4x4PerspectiveLH_ReverseZ_AsymmetricFov(-leftFov, rightFov, topFov, -bottomFov, zNear, zFar, false);
+}
+
+#endif // QUEST_VR
+
+static inline CameraMatrix camMatPerspective(float fovxRadians, float aspectInverse, float zNear, float zFar)
+{
+    CameraMatrix result;
+#if defined(QUEST_VR)
+    UNREF_PARAM(fovxRadians);
+    UNREF_PARAM(aspectInverse);
+    GetOpenXRProjMatrixPerspective(LEFT_EYE_VIEW, zNear, zFar, &result.mLeftEye);
+    GetOpenXRProjMatrixPerspective(RIGHT_EYE_VIEW, zNear, zFar, &result.mRightEye);
+#else
+    result.mCamera = f4x4PerspectiveLH(fovxRadians, aspectInverse, zNear, zFar);
+#endif
+    return result;
+}
+
+static inline CameraMatrix camMatPerspectiveReverseZ(float fovxRadians, float aspectInverse, float zNear, float zFar)
+{
+    CameraMatrix result;
+#if defined(QUEST_VR)
+    UNREF_PARAM(fovxRadians);
+    UNREF_PARAM(aspectInverse);
+    GetOpenXRProjMatrixPerspectiveReverseZ(LEFT_EYE_VIEW, zNear, zFar, &result.mLeftEye);
+    GetOpenXRProjMatrixPerspectiveReverseZ(RIGHT_EYE_VIEW, zNear, zFar, &result.mRightEye);
+#else
+    result.mCamera = f4x4PerspectiveLH_ReverseZ(fovxRadians, aspectInverse, zNear, zFar);
+#endif
+    return result;
+}
+
+static inline CameraMatrix camMatMul(const CameraMatrix* a, const CameraMatrix* b)
+{
+    CameraMatrix result;
+#if defined(QUEST_VR)
+    result.mLeftEye = f4x4Mul(a->mLeftEye, b->mLeftEye);
+    result.mRightEye = f4x4Mul(a->mRightEye, b->mRightEye);
+#else
+    result.mCamera = f4x4Mul(a->mCamera, b->mCamera);
+#endif
+    return result;
+}
+
+static inline CameraMatrix mat4MulCamMat(const Matrix4* a, const CameraMatrix* b)
+{
+    CameraMatrix result;
+#if defined(QUEST_VR)
+    result.mLeftEye = f4x4Mul(*a, b->mLeftEye);
+    result.mRightEye = f4x4Mul(*a, b->mRightEye);
+#else
+    result.mCamera = f4x4Mul(*a, b->mCamera);
+#endif
+    return result;
+}
+
+static inline CameraMatrix camMatMulMat4(const CameraMatrix* a, const Matrix4* b)
+{
+    CameraMatrix result;
+#if defined(QUEST_VR)
+    result.mLeftEye = f4x4Mul(a->mLeftEye, *b);
+    result.mRightEye = f4x4Mul(a->mRightEye, *b);
+#else
+    result.mCamera = f4x4Mul(a->mCamera, *b);
+#endif
+    return result;
+}
+
+static inline CameraMatrix camMatInverse(const CameraMatrix* a)
+{
+    CameraMatrix result;
+#if defined(QUEST_VR)
+    result.mLeftEye = f4x4Inverse(a->mLeftEye);
+    result.mRightEye = f4x4Inverse(a->mRightEye);
+#else
+    result.mCamera = f4x4Inverse(a->mCamera);
+#endif
+    return result;
+}
+
+static inline CameraMatrix camMatTranspose(const CameraMatrix* a)
+{
+    CameraMatrix result;
+#if defined(QUEST_VR)
+    result.mLeftEye = f4x4Transpose(a->mLeftEye);
+    result.mRightEye = f4x4Transpose(a->mRightEye);
+#else
+    result.mCamera = f4x4Transpose(a->mCamera);
+#endif
+    return result;
+}
+
+static inline CameraMatrix camMatOrthographic(float left, float right, float bottom, float top, float zNear, float zFar)
+{
+    CameraMatrix result;
+#if defined(QUEST_VR)
+    result.mLeftEye = f4x4OrthographicLH(left, right, bottom, top, zNear, zFar);
+    result.mRightEye = result.mLeftEye;
+#else
+    result.mCamera = f4x4OrthographicLH(left, right, bottom, top, zNear, zFar);
+#endif
+    return result;
+}
+
+static inline CameraMatrix camMatOrthographicReverseZ(float left, float right, float bottom, float top, float zNear, float zFar)
+{
+    CameraMatrix result;
+#if defined(QUEST_VR)
+    result.mLeftEye = f4x4OrthographicLH(left, right, bottom, top, zFar, zNear);
+    result.mRightEye = result.mLeftEye;
+#else
+    result.mCamera = f4x4OrthographicLH_ReverseZ(left, right, bottom, top, zNear, zFar);
+#endif
+    return result;
+}
+
+static inline CameraMatrix camMatIdentity()
+{
+    CameraMatrix result;
+#if defined(QUEST_VR)
+    result.mLeftEye = f4x4Identity();
+    result.mRightEye = result.mLeftEye;
+#else
+    result.mCamera = f4x4Identity();
+#endif
+    return result;
+}
+
+// Applies offsets to the projection matrices (useful when needing to jitter the camera for techniques like TAA)
+static inline CameraMatrix camMatApplyProjectionSampleOffset(const CameraMatrix* originalMat, float xOffset, float yOffset)
+{
+    CameraMatrix result = *originalMat;
+#if defined(QUEST_VR)
+    result.mLeftEye.v[2].x += xOffset;
+    result.mLeftEye.v[2].y += yOffset;
+    result.mRightEye.v[2].x += xOffset;
+    result.mRightEye.v[2].y += yOffset;
+#else
+    result.mCamera.v[2].x += xOffset;
+    result.mCamera.v[2].y += yOffset;
+#endif
+    return result;
+}
+
+static inline CameraMatrix camMatSetTranslation(const CameraMatrix* originalMat, float3 translation)
+{
+    CameraMatrix result = *originalMat;
+#if defined(QUEST_VR)
+    result.mLeftEye = f4x4SetTranslation(result.mLeftEye, translation);
+    result.mRightEye = f4x4SetTranslation(result.mRightEye, translation);
+#else
+    result.mCamera = f4x4SetTranslation(result.mCamera, translation);
+#endif
+    return result;
+}
+
+static inline void camMatExtractFrustumClipPlanes(const CameraMatrix* vp, Vector4* rcp, Vector4* lcp, Vector4* tcp, Vector4* bcp,
+                                                  Vector4* fcp, Vector4* ncp, bool const normalizePlanes)
+{
+#if defined(QUEST_VR)
+    // Left plane
+    *lcp = f4Add(f4x4GetRow(vp->mLeftEye, 3), f4x4GetRow(vp->mLeftEye, 0));
+
+    // Right plane
+    *rcp = f4Sub(f4x4GetRow(vp->mRightEye, 3), f4x4GetRow(vp->mRightEye, 0));
+
+    // Bottom plane
+    *bcp = f4Add(f4x4GetRow(vp->mLeftEye, 3), f4x4GetRow(vp->mLeftEye, 1));
+
+    // Top plane
+    *tcp = f4Sub(f4x4GetRow(vp->mLeftEye, 3), f4x4GetRow(vp->mLeftEye, 1));
+
+    // Near plane
+    *ncp = f4Add(f4x4GetRow(vp->mLeftEye, 3), f4x4GetRow(vp->mLeftEye, 2));
+
+    // Far plane
+    *fcp = f4Sub(f4x4GetRow(vp->mLeftEye, 3), f4x4GetRow(vp->mLeftEye, 2));
+
+    // Normalize if needed
+    if (normalizePlanes)
+    {
+        float lcpNorm = f3Length(f4GetXYZ(*lcp));
+        *lcp = f4DivScalar(*lcp, lcpNorm);
+
+        float rcpNorm = f3Length(f4GetXYZ(*rcp));
+        *rcp = f4DivScalar(*rcp, rcpNorm);
+
+        float bcpNorm = f3Length(f4GetXYZ(*bcp));
+        *bcp = f4DivScalar(*bcp, bcpNorm);
+
+        float tcpNorm = f3Length(f4GetXYZ(*tcp));
+        *tcp = f4DivScalar(*tcp, tcpNorm);
+
+        float ncpNorm = f3Length(f4GetXYZ(*ncp));
+        *ncp = f4DivScalar(*ncp, ncpNorm);
+
+        float fcpNorm = f3Length(f4GetXYZ(*fcp));
+        *fcp = f4DivScalar(*fcp, fcpNorm);
+    }
+#else
+    f4x4ExtractFrustumClipPlanes(vp->mCamera, rcp, lcp, tcp, bcp, fcp, ncp, normalizePlanes);
+#endif // QUEST_VR
 }

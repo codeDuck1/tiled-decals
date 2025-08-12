@@ -22,7 +22,7 @@
  * under the License.
  */
 
-#include "../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../Common_3/Graphics/Interfaces/IGraphics.h"
 #include "../../../Common_3/Utilities/Interfaces/ILog.h"
