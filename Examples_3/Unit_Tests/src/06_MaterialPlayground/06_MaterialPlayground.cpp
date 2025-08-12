@@ -34,14 +34,14 @@
 
 // Interfaces
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
+#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 #include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
@@ -70,10 +70,10 @@
 // fsl
 #define SHORT_CUT_RESOLVE_DEPTH
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
+#include "./Shaders/FSL/Capsules.srt.h"
 #include "./Shaders/FSL/Global.srt.h"
 #include "./Shaders/FSL/Hair.srt.h"
 #include "./Shaders/FSL/PBR.srt.h"
-#include "./Shaders/FSL/Capsules.srt.h"
 
 #define HAIR_DEV_UI                  false
 #define MAX_FILENAME_LENGTH          128
@@ -437,18 +437,18 @@ SwapChain* pSwapChain = NULL;
 Semaphore* pImageAcquiredSemaphore = NULL;
 uint32_t   gFrameIndex = 0;
 
-VertexLayout       gVertexLayoutDefault = {};
+VertexLayout gVertexLayoutDefault = {};
 //--------------------------------------------------------------------------------------------
 // THE FORGE OBJECTS
 //--------------------------------------------------------------------------------------------
-ICameraController* pCameraController = NULL;
-ICameraController* pLightView = NULL;
-FontDrawDesc       gFrameTimeDraw;  // = TextDrawDesc(0, 0xff00ff00, 18);
-FontDrawDesc       gErrMsgDrawDesc; // = TextDrawDesc(0, 0xff0000ee, 18);
-UIComponent*       pGuiWindowMain = NULL;
-UIComponent*       pGuiWindowHairSimulation = NULL;
-UIComponent*       pGuiWindowMaterial = NULL;
-LuaManager         gLuaManager;
+ICamera*     pCamera = NULL;
+ICamera*     pLightView = NULL;
+FontDrawDesc gFrameTimeDraw;  // = TextDrawDesc(0, 0xff00ff00, 18);
+FontDrawDesc gErrMsgDrawDesc; // = TextDrawDesc(0, 0xff0000ee, 18);
+UIComponent* pGuiWindowMain = NULL;
+UIComponent* pGuiWindowHairSimulation = NULL;
+UIComponent* pGuiWindowMaterial = NULL;
+LuaManager   gLuaManager;
 
 static ThreadSystem gThreadSystem = NULL;
 
@@ -870,16 +870,16 @@ public:
         vec3                   lookAt{ 0, 0, 0 };
 
         gDirectionalLightDirection = normalize(gDirectionalLightDirection);
-        pCameraController = initFpsCameraController(camPos, lookAt);
-        pLightView = initGuiCameraController(gDirectionalLightDirection, vec3(0, 0, 0));
-        pCameraController->setMotionParameters(camParameters);
+        pCamera = initFpsCamera(camPos, lookAt);
+        pLightView = initGuiCamera(gDirectionalLightDirection, vec3(0, 0, 0));
+        pCamera->setMotionParameters(camParameters);
 
         // INITIALIZE SCRIPTING
         //
         luaDestroyCurrentManager();
 
         gLuaManager.Init();
-        ICameraController* cameraLocalPtr = pCameraController;
+        ICamera* cameraLocalPtr = pCamera;
         gLuaManager.SetFunction("GetCameraPosition",
                                 [cameraLocalPtr](ILuaStateWrap* state) -> int
                                 {
@@ -1049,8 +1049,8 @@ public:
         gLuaManager.Exit();
 
         threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
-        exitCameraController(pCameraController);
-        exitCameraController(pLightView);
+        exitCamera(pCamera);
+        exitCamera(pLightView);
 
         for (uint32_t i = 0; i < HAIR_TYPE_COUNT; ++i)
         {
@@ -1215,12 +1215,12 @@ public:
     {
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -1249,21 +1249,21 @@ public:
             gLuaManager.Update(deltaTime);
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
 
         // calculate matrices
-        CameraMatrix viewMat = pCameraController->getViewMatrix();
+        CameraMatrix viewMat = pCamera->getViewMatrix();
         const float  aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float  horizontal_fov = PI / 3.0f;
-        CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
+        CameraMatrix projMat = camMatPerspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
 
         // UPDATE UNIFORM BUFFERS
         //
         // cameras
-        gTextProjView = projMat * viewMat;
-        gUniformDataCamera.mProjectView = projMat * viewMat;
-        gUniformDataCamera.mInvProjectView = CameraMatrix::inverse(gUniformDataCamera.mProjectView);
-        gUniformDataCamera.mCamPos = pCameraController->getViewPosition();
+        gTextProjView = camMatMul(&projMat, &viewMat);
+        gUniformDataCamera.mProjectView = camMatMul(&projMat, &viewMat);
+        gUniformDataCamera.mInvProjectView = camMatInverse(&gUniformDataCamera.mProjectView);
+        gUniformDataCamera.mCamPos = pCamera->getViewPosition();
         gUniformDataCamera.fAmbientLightIntensity = gAmbientLightIntensity;
         gUniformDataCamera.bUseEnvMap = gEnvironmentLighting;
         gUniformDataCamera.fAOIntensity = gAOIntensity;
@@ -1272,24 +1272,27 @@ public:
         gUniformDataCamera.fEnvironmentLightIntensity = gEnvironmentLightingIntensity;
 
         vec4 frustumPlanes[6];
-        CameraMatrix::extractFrustumClipPlanes(gUniformDataCamera.mProjectView, frustumPlanes[0], frustumPlanes[1], frustumPlanes[2],
-                                               frustumPlanes[3], frustumPlanes[4], frustumPlanes[5], true);
+        camMatExtractFrustumClipPlanes(&gUniformDataCamera.mProjectView, &frustumPlanes[0], &frustumPlanes[1], &frustumPlanes[2],
+                                       &frustumPlanes[3], &frustumPlanes[4], &frustumPlanes[5], true);
 
-        viewMat.setTranslation(vec3(0));
+        viewMat = camMatSetTranslation(&viewMat, vec3(0));
         gUniformDataCameraSkybox = gUniformDataCamera;
-        gUniformDataCameraSkybox.mProjectView = projMat * viewMat;
+        gUniformDataCameraSkybox.mProjectView = camMatMul(&projMat, &viewMat);
 
         // Ensure we have the correct light view in case the position changes (right now it can change through the UI)
         pLightView->moveTo((normalize(gDirectionalLightDirection) * 100.0f));
         pLightView->lookAt(vec3(0.f));
         viewMat = pLightView->getViewMatrix();
 
+        mat4 projMat4 = PRIMARY_CAMERA_MAT(projMat);
+        mat4 viewMat4 = PRIMARY_CAMERA_MAT(viewMat);
+
         // lights
         gUniformDataDirectionalLights.mDirectionalLights[0].mDirection = (normalize((gDirectionalLightDirection)));
         gUniformDataDirectionalLights.mDirectionalLights[0].mShadowMap = 0;
         gUniformDataDirectionalLights.mDirectionalLights[0].mIntensity = gDirectionalLightIntensity;
         gUniformDataDirectionalLights.mDirectionalLights[0].mColor = gDirectionalLightColor.getXYZ();
-        gUniformDataDirectionalLights.mDirectionalLights[0].mViewProj = projMat.mCamera * viewMat.mCamera;
+        gUniformDataDirectionalLights.mDirectionalLights[0].mViewProj = projMat4 * viewMat4;
         gUniformDataDirectionalLights.mDirectionalLights[0].mShadowMapDimensions = gShadowMapDimensions;
         gUniformDataDirectionalLights.mNumDirectionalLights = 1;
 
@@ -1341,11 +1344,11 @@ public:
             }
 
             if (gUniformDataDirectionalLights.mNumDirectionalLights > 0)
-                gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, viewMat.mCamera,
+                gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, viewMat4,
                                                    (gUniformDataDirectionalLights.mDirectionalLights[0].mDirection),
                                                    (gUniformDataDirectionalLights.mDirectionalLights[0].mColor));
             else
-                gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, viewMat.mCamera, vec3(0.0f, 10.0f, 2.0f),
+                gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, viewMat4, vec3(0.0f, 10.0f, 2.0f),
                                                    vec3(1.0f, 1.0f, 1.0f));
 
             // Update animated objects

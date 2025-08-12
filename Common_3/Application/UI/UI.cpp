@@ -26,20 +26,19 @@
 #include "../ThirdParty/OpenSource/imgui/imgui.h"
 #include "../ThirdParty/OpenSource/imgui/imgui_internal.h"
 
-#include "../../OS/Interfaces/IInput.h"
 #include "../../Application/Interfaces/IFont.h"
 #include "../../Application/Interfaces/IUI.h"
+#include "../../OS/Interfaces/IInput.h"
 #include "../../Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
 
+#include "../../Graphics/FSL/defaults.h"
+#include "../../Graphics/FSL/fsl_srt.h"
 #include "../../Utilities/Math/Algorithms.h"
+#include "./Shaders/FSL/ImGui.srt.h"
 
 #include "../../Utilities/Interfaces/IMemory.h"
-
-#include "../../Graphics/FSL/fsl_srt.h"
-#include "../../Graphics/FSL/defaults.h"
-#include "./Shaders/FSL/ImGui.srt.h"
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
 #include "./Shaders/FSL/Textured.srt.h"
 #endif
@@ -4220,4 +4219,324 @@ bool uiIsRenderingEnabled()
 #else
     return false;
 #endif
+}
+
+static void measureReflectedWidgetsRecursive(ReflectedWidget* reflectedWidget, TypeInfoStruct* typeInfo)
+{
+    for (uint32_t i = 0; i < typeInfo->mMemberCount; i += 1)
+    {
+        TypeInfoStructMember member = typeInfo->pMembers[i];
+
+        if (!member.pType)
+        {
+            reflectedWidget->mWidgetMemSize += sizeof(DynamicTextWidget);
+            reflectedWidget->mWidgetCount += 1;
+        }
+        else
+        {
+            if (member.pType->mKind == TYPE_INFO_TAG_FLOAT)
+            {
+                reflectedWidget->mWidgetCount += 1;
+                reflectedWidget->mWidgetMemSize += sizeof(SliderFloatWidget);
+            }
+            else if (member.pType->mKind == TYPE_INFO_TAG_ENUM || (member.pType->mKind == TYPE_INFO_TAG_INT && member.pEnumType != NULL))
+            {
+                reflectedWidget->mWidgetCount += 1;
+                reflectedWidget->mWidgetMemSize += sizeof(DropdownWidget);
+            }
+            else if (member.pType->mKind == TYPE_INFO_TAG_INT)
+            {
+                reflectedWidget->mWidgetCount += 1;
+                if (member.mIsBool)
+                {
+                    reflectedWidget->mWidgetMemSize += sizeof(CheckboxWidget);
+                }
+                else
+                    reflectedWidget->mWidgetMemSize += member.pType->mSize == 4 ? sizeof(SliderIntWidget) : sizeof(DynamicTextWidget);
+            }
+            else if (member.pType->mKind == TYPE_INFO_TAG_STRUCT)
+            {
+                if (strcmp(member.pType->pName, "float2") == 0)
+                {
+                    reflectedWidget->mWidgetCount += 1;
+                    reflectedWidget->mWidgetMemSize += sizeof(SliderFloat2Widget);
+                }
+                else if (strcmp(member.pType->pName, "float3") == 0)
+                {
+                    reflectedWidget->mWidgetCount += 1;
+                    reflectedWidget->mWidgetMemSize += sizeof(SliderFloat3Widget);
+                }
+                else if (strcmp(member.pType->pName, "float4") == 0)
+                {
+                    reflectedWidget->mWidgetCount += 1;
+                    reflectedWidget->mWidgetMemSize += sizeof(SliderFloat4Widget);
+                }
+                else
+                {
+                    reflectedWidget->mWidgetCount += 1;
+                    reflectedWidget->mWidgetMemSize += sizeof(DynamicTextWidget);
+                    reflectedWidget->mInternalDepth += 1;
+                    measureReflectedWidgetsRecursive(reflectedWidget, (TypeInfoStruct*)member.pType);
+                    reflectedWidget->mInternalDepth -= 1;
+                }
+            }
+            else
+            {
+                reflectedWidget->mWidgetCount += 1;
+                reflectedWidget->mWidgetMemSize += sizeof(DynamicTextWidget);
+            }
+        }
+
+        if (member.pDescription != NULL)
+        {
+            reflectedWidget->mWidgetCount += 1;
+            reflectedWidget->mWidgetMemSize += sizeof(DrawTooltipWidget);
+        }
+    }
+}
+
+static void createReflectedWidgetsRecursive(ReflectedWidget* reflectedWidget, TypeInfoStruct* typeInfo, void* data)
+{
+    for (uint32_t i = 0; i < typeInfo->mMemberCount; i += 1)
+    {
+        TypeInfoStructMember member = typeInfo->pMembers[i];
+
+        UIWidget w = UIWidget();
+
+#define GET_WIDGET_MEM(WidgetType, Pointer)                                                                           \
+    *Pointer = (WidgetType*)reflectedWidget->pInternalWidgetMemNext;                                                  \
+    **Pointer = WidgetType();                                                                                         \
+    reflectedWidget->pInternalWidgetMemNext = (uint8_t*)reflectedWidget->pInternalWidgetMemNext + sizeof(WidgetType); \
+    ASSERT((uintptr_t)reflectedWidget->pInternalWidgetMemNext <=                                                      \
+           (uintptr_t)reflectedWidget->pInternalWidgetMem + (uintptr_t)reflectedWidget->mWidgetMemSize);
+
+#define MAKE_TEXT_WIDGET(Literal, Name)                     \
+    {                                                       \
+        static bstring  text = {};                          \
+        static bstring* pText = NULL;                       \
+        static float4   color = { 1.0f, 1.0f, 1.0f, 1.0f }; \
+        if (!pText)                                         \
+        {                                                   \
+            text = bconstfromcstr(Literal);                 \
+            pText = &text;                                  \
+        }                                                   \
+        DynamicTextWidget* wDesc = NULL;                    \
+        GET_WIDGET_MEM(DynamicTextWidget, &wDesc);          \
+        wDesc->pText = pText;                               \
+        wDesc->pColor = &color;                             \
+        w.mType = WIDGET_TYPE_DYNAMIC_TEXT;                 \
+        w.pWidget = wDesc;                                  \
+    }
+
+        if (!member.pType)
+        {
+            // PVS performance warning calling strlen in loop. This function is not in hot path
+            MAKE_TEXT_WIDGET("<Unreflected member type>", member.pName); // -V814
+        }
+        else
+        {
+            void* pMember = ((uint8_t*)data + member.mOffsetInStruct);
+            ASSERT(reflectedWidget->mInternalCurrWidgetIndex < reflectedWidget->mWidgetCount);
+            uint32_t widgetIndex = reflectedWidget->mInternalCurrWidgetIndex++;
+
+            // #Volatile
+            // #Volatile
+            // #Volatile
+            // Each branch for a widget kind here needs to be reflected in the previous
+            // loop to correctly estimate the memory usage.
+            if (member.pType->mKind == TYPE_INFO_TAG_FLOAT)
+            {
+                SliderFloatWidget* wDesc = NULL;
+                GET_WIDGET_MEM(SliderFloatWidget, &wDesc);
+
+                getMemberMinMax(member, &wDesc->mMin, &wDesc->mMax);
+                wDesc->mStep = member.mStepRate;
+                wDesc->pData = (float*)pMember;
+
+                w.mType = WIDGET_TYPE_SLIDER_FLOAT;
+                w.pWidget = wDesc;
+            }
+            else if (member.pType->mKind == TYPE_INFO_TAG_ENUM || (member.pType->mKind == TYPE_INFO_TAG_INT && member.pEnumType != NULL))
+            {
+                TypeInfoEnum* enumType = member.pType->mKind == TYPE_INFO_TAG_ENUM ? (TypeInfoEnum*)member.pType : member.pEnumType;
+                ASSERT(enumType);
+
+                DropdownWidget* wDesc = NULL;
+                GET_WIDGET_MEM(DropdownWidget, &wDesc);
+                wDesc->pData = (uint32_t*)pMember;
+                wDesc->pNames = enumType->pDisplayNames;
+                wDesc->mCount = (uint32_t)enumType->mMemberCount;
+
+                w.mType = WIDGET_TYPE_DROPDOWN;
+                w.pWidget = wDesc;
+            }
+            else if (member.pType->mKind == TYPE_INFO_TAG_INT)
+            {
+                if (member.mIsBool)
+                {
+                    CheckboxWidget* wDesc = NULL;
+                    GET_WIDGET_MEM(CheckboxWidget, &wDesc);
+
+                    wDesc->pData = (bool*)pMember;
+
+                    w.mType = WIDGET_TYPE_CHECKBOX;
+                    w.pWidget = wDesc;
+                }
+                else if (member.pType->mSize != 4)
+                {
+                    // PVS performance warning calling strlen in loop. This function is not in hot path
+                    MAKE_TEXT_WIDGET("<Integer bit width was not 32, not supported>", member.pType->pName); // -V814
+                }
+                else
+                {
+                    SliderIntWidget* wDesc = NULL;
+                    GET_WIDGET_MEM(SliderIntWidget, &wDesc);
+
+                    getMemberMinMax(member, &wDesc->mMin, &wDesc->mMax);
+                    wDesc->mStep = 1;
+                    wDesc->pData = (int32_t*)pMember;
+
+                    w.mType = WIDGET_TYPE_SLIDER_INT;
+                    w.pWidget = wDesc;
+                }
+            }
+            else if (member.pType->mKind == TYPE_INFO_TAG_STRUCT)
+            {
+                if (strcmp(member.pType->pName, "float2") == 0)
+                {
+                    SliderFloat2Widget* wDesc = NULL;
+                    GET_WIDGET_MEM(SliderFloat2Widget, &wDesc);
+
+                    getMemberMinMax(member, &wDesc->mMin, &wDesc->mMax);
+                    wDesc->mStep = float2(member.mStepRate);
+                    wDesc->pData = (float2*)pMember;
+
+                    w.mType = WIDGET_TYPE_SLIDER_FLOAT2;
+                    w.pWidget = wDesc;
+                }
+                else if (strcmp(member.pType->pName, "float3") == 0)
+                {
+                    if (member.mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
+                    {
+                        Color3PickerWidget* wDesc = NULL;
+                        GET_WIDGET_MEM(Color3PickerWidget, &wDesc);
+                        wDesc->pData = (float3*)pMember;
+
+                        w.mType = WIDGET_TYPE_COLOR3_PICKER;
+                        w.pWidget = wDesc;
+                    }
+                    else
+                    {
+                        SliderFloat3Widget* wDesc = NULL;
+                        GET_WIDGET_MEM(SliderFloat3Widget, &wDesc);
+
+                        getMemberMinMax(member, &wDesc->mMin, &wDesc->mMax);
+                        wDesc->mStep = float3(member.mStepRate);
+                        wDesc->pData = (float3*)pMember;
+
+                        w.mType = WIDGET_TYPE_SLIDER_FLOAT3;
+                        w.pWidget = wDesc;
+                    }
+                }
+                else if (strcmp(member.pType->pName, "float4") == 0)
+                {
+                    if (member.mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
+                    {
+                        ColorPickerWidget* wDesc = NULL;
+                        GET_WIDGET_MEM(ColorPickerWidget, &wDesc);
+                        wDesc->pData = (float4*)pMember;
+
+                        w.mType = WIDGET_TYPE_COLOR_PICKER;
+                        w.pWidget = wDesc;
+                    }
+                    else
+                    {
+                        SliderFloat4Widget* wDesc = NULL;
+                        GET_WIDGET_MEM(SliderFloat4Widget, &wDesc);
+
+                        getMemberMinMax(member, &wDesc->mMin, &wDesc->mMax);
+                        wDesc->mStep = float4(member.mStepRate);
+                        wDesc->pData = (float4*)pMember;
+
+                        w.mType = WIDGET_TYPE_SLIDER_FLOAT4;
+                        w.pWidget = wDesc;
+                    }
+                }
+                else
+                {
+                    MAKE_TEXT_WIDGET(member.pName, member.pName);
+                    reflectedWidget->mInternalDepth += 1;
+                    createReflectedWidgetsRecursive(reflectedWidget, (TypeInfoStruct*)member.pType, pMember);
+                    reflectedWidget->mInternalDepth -= 1;
+                }
+            }
+            else
+            {
+                // PVS performance warning calling strlen in loop. This function is not in hot path
+                MAKE_TEXT_WIDGET("<Unhandled member type>", member.pName); // -V814
+            }
+
+            strcpy(w.mLabel, member.pDisplayName ? member.pDisplayName : member.pName);
+
+            reflectedWidget->pWidgets[widgetIndex] = w;
+        }
+
+        if (member.pDescription != NULL)
+        {
+            DrawTooltipWidget* wDesc = NULL;
+            GET_WIDGET_MEM(DrawTooltipWidget, &wDesc);
+
+            // result->mInternalCurrWidgetIndex-1 because the tooltip is for the widget we just created
+            wDesc->mShowTooltip = &reflectedWidget->pShowTooltipFlags[reflectedWidget->mInternalCurrWidgetIndex - 1];
+            // #Hack
+            // I assume UI system doesn't mutate mText, so this should be fine ?
+            // It seems like a mistake that mText is not const char* ..
+            wDesc->mText = (char*)member.pDescription;
+
+            w.mType = WIDGET_TYPE_DRAW_TOOLTIP;
+            strcpy(w.mLabel, "Tooltip");
+            w.pWidget = wDesc;
+
+            reflectedWidget->pWidgets[reflectedWidget->mInternalCurrWidgetIndex++] = w;
+        }
+
+#undef MAKE_TEXT_WIDGET
+#undef GET_WIDGET
+    }
+}
+
+ReflectedWidget uiAddReflectedWidget(TypeInfoStruct* typeInfo, void* data)
+{
+    ReflectedWidget result;
+    memset(&result, 0, sizeof(ReflectedWidget));
+
+    // We need to do one loop first to find out how much memory we need.
+    // This is quite #Volatile because we need to make sure both loops
+    // handle each supported type correctly.
+    measureReflectedWidgetsRecursive(&result, typeInfo);
+
+    result.pWidgets = (UIWidget*)tf_calloc(result.mWidgetCount, sizeof(UIWidget));
+    for (uint32_t i = 0; i < result.mWidgetCount; ++i)
+    {
+        tf_placement_new<UIWidget>(&result.pWidgets[i]);
+    }
+
+    result.pShowTooltipFlags = (bool*)tf_malloc(result.mWidgetCount * sizeof(bool));
+    memset(result.pShowTooltipFlags, 0, result.mWidgetCount * sizeof(bool));
+
+    result.pInternalWidgetMem = tf_malloc(result.mWidgetMemSize);
+    result.pInternalWidgetMemNext = result.pInternalWidgetMem;
+
+    createReflectedWidgetsRecursive(&result, typeInfo, data);
+
+    ASSERT(result.mInternalCurrWidgetIndex == result.mWidgetCount);
+
+    return result;
+}
+
+void uiRemoveReflectedWidget(ReflectedWidget reflectedWidget)
+{
+    tf_free(reflectedWidget.pWidgets);
+    tf_free(reflectedWidget.pInternalWidgetMem);
+    tf_free(reflectedWidget.pShowTooltipFlags);
 }

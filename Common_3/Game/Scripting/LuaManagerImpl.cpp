@@ -27,7 +27,7 @@
 #include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 #include "../../Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"
 
-#include "../../Application/Interfaces/ICameraController.h"
+#include "../../Application/Interfaces/ICamera.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Interfaces/IThread.h"
 

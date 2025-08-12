@@ -41,11 +41,14 @@
 
 #include "../../Utilities/Interfaces/IMath.h"
 
-typedef struct Renderer      Renderer;
-typedef struct Cmd           Cmd;
-typedef struct RenderTarget  RenderTarget;
-typedef struct SwapChain     SwapChain;
-typedef struct PipelineCache PipelineCache;
+#include "../../Utilities/Reflection/Serialization.h"
+
+typedef struct Renderer       Renderer;
+typedef struct Cmd            Cmd;
+typedef struct RenderTarget   RenderTarget;
+typedef struct SwapChain      SwapChain;
+typedef struct PipelineCache  PipelineCache;
+typedef struct TypeInfoStruct TypeInfoStruct;
 
 #define MAX_LABEL_STR_LENGTH              128
 #define MAX_FORMAT_STR_LENGTH             30
@@ -380,6 +383,19 @@ typedef struct CustomWidget
     WidgetCallback pDestroyCallback;
 } CustomWidget;
 
+typedef struct ReflectedWidget
+{
+    UIWidget* pWidgets;
+    void*     pInternalWidgetMem;
+    void*     pInternalWidgetMemNext;
+    bool*     pShowTooltipFlags;
+    size_t    mWidgetMemSize;
+    uint32_t  mWidgetCount;
+    uint32_t  mInternalDepth;
+    uint32_t  mInternalCurrWidgetIndex;
+
+} ReflectedWidget;
+
 /****************************************************************************/
 // MARK: - UI Component Data Structures
 /****************************************************************************/
@@ -655,5 +671,16 @@ FORGE_API void uiToggleRendering(bool enabled);
 
 /// Returns whether or not UI rendering is currently enabled (see uiToggleRendering)
 FORGE_API bool uiIsRenderingEnabled();
+
+/****************************************************************************/
+// MARK: - Utilities for Generating Widgets from Reflected Structures
+/****************************************************************************/
+
+/// Generates TF UI widgets from a reflected type
+/// It DOES allocate some memory, so make sure you store the result and free it with 'uiRemoveReflectedWidget' when done.
+FORGE_API ReflectedWidget uiAddReflectedWidget(TypeInfoStruct* typeInfo, void* data);
+
+/// Free all memory allocated with uiAddReflectedWidget
+FORGE_API void uiRemoveReflectedWidget(ReflectedWidget reflectedWidget);
 
 #endif // IUI_H

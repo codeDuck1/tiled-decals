@@ -24,7 +24,7 @@
 
 #pragma once
 
-#include "../../../Application/Interfaces/ICameraController.h"
+#include "../../../Application/Interfaces/ICamera.h"
 #include "../../../Graphics/Interfaces/IGraphics.h"
 #include "../../../Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 

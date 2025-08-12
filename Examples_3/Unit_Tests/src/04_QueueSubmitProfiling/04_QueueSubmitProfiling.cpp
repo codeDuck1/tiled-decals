@@ -29,7 +29,7 @@
 
 // Interfaces
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
@@ -117,7 +117,7 @@ int              gNumberOfSpherePoints;
 UniformData      gUniformData;
 PlanetInfoStruct gPlanetInfoData[gNumPlanets];
 
-ICameraController* pCameraController = NULL;
+ICamera* pCamera = NULL;
 
 // VR 2D layer transform (positioned at -1 along the Z axis, default rotation, default scale)
 VR2DLayerDesc gVR2DLayer{ { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f };
@@ -692,9 +692,9 @@ public:
         vec3                   camPos{ 48.0f, 48.0f, 20.0f };
         vec3                   lookAt{ vec3(0) };
 
-        pCameraController = initFpsCameraController(camPos, lookAt);
+        pCamera = initFpsCamera(camPos, lookAt);
 
-        pCameraController->setMotionParameters(cmp);
+        pCamera->setMotionParameters(cmp);
 
         AddCustomInputBindings();
         initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
@@ -707,7 +707,7 @@ public:
     {
         exitScreenshotCapturer();
 
-        exitCameraController(pCameraController);
+        exitCamera(pCamera);
 
         exitUserInterface();
 
@@ -890,12 +890,12 @@ public:
     {
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -915,7 +915,7 @@ public:
             }
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
         /************************************************************************/
         // Scene Update
         /************************************************************************/
@@ -923,12 +923,13 @@ public:
         currentTime += deltaTime * 1000.0f;
 
         // update camera with time
-        mat4 viewMat = pCameraController->getViewMatrix().mCamera;
+        mat4 viewMat = PRIMARY_CAMERA_MAT(pCamera->getViewMatrix());
 
         const float  aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float  horizontal_fov = PI / 2.0f;
-        CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
-        CameraMatrix mvp = projMat * viewMat;
+        CameraMatrix projMat = camMatPerspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
+        CameraMatrix mvp = camMatMulMat4(&projMat, &viewMat);
+
         COMPILE_ASSERT(sizeof(mvp) == sizeof(gUniformData.mvp));
         memcpy((void*)&gUniformData.mvp, (void*)&mvp, sizeof(mvp));
 
@@ -972,7 +973,7 @@ public:
         }
 
         viewMat.setTranslation(vec3(0));
-        mvp = projMat * viewMat;
+        mvp = camMatMulMat4(&projMat, &viewMat);
         COMPILE_ASSERT(sizeof(mvp) == sizeof(gUniformData.skyMvp));
         memcpy((void*)&gUniformData.skyMvp, (void*)&mvp, sizeof(mvp));
     }

@@ -112,6 +112,9 @@
     <Filter Include="Utilities\Threading">
       <UniqueIdentifier>{aa0b339f-44be-443e-a109-f52b1edba432}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Utilities\Reflection">
+      <UniqueIdentifier>{7e0cedc4-ed89-471e-80c7-b6272352fb12}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Resources\AnimationSystem\Animation">
       <UniqueIdentifier>{af14d5e0-f895-408f-aee5-91f3ddab87e8}</UniqueIdentifier>
     </Filter>
@@ -174,7 +177,7 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\CameraController.cpp">
+    <ClCompile Include="..\..\..\..\..\Common_3\Application\Camera.cpp">
       <Filter>Application</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Gizmo\Gizmo.c">
@@ -402,6 +405,12 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Timer.c">
       <Filter>Utilities</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Reflection\DataTypeReflection.c">
+      <Filter>Utilities\Reflection</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Reflection\Serialization.c">
+      <Filter>Utilities\Reflection</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\OS\Windows\WindowsBase.cpp">
       <Filter>OS\Windows</Filter>
     </ClCompile>
@@ -486,7 +495,7 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\IApp.h">
       <Filter>Application\Interfaces</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\ICameraController.h">
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\ICamera.h">
       <Filter>Application\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\IMiddleware.h">
@@ -647,6 +656,12 @@
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.h">
       <Filter>Utilities\Threading</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Reflection\DataTypeReflection.h">
+      <Filter>Utilities\Reflection</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Reflection\Serialization.h">
+      <Filter>Utilities\Reflection</Filter>
     </ClInclude>
     <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\FontShaders.list">
       <Filter>Application\Fonts\Shaders\FSL</Filter>

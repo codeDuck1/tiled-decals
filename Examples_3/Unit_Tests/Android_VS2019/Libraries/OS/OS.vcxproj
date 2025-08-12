@@ -11,7 +11,7 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\CameraController.cpp" />
+    <ClCompile Include="..\..\..\..\..\Common_3\Application\Camera.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Profiler\GpuProfiler.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Profiler\ProfilerBase.cpp" />
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Screenshot\Screenshot.cpp" />
@@ -101,13 +101,15 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\decompress\zstd_decompress_block.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Timer.c" />
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Reflection\DataTypeReflection.c" />
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Reflection\Serialization.c" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Config.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\FontStash.srt.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\Resources.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\IApp.h" />
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\ICameraController.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\ICamera.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\IMiddleware.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\IProfiler.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\IScreenshot.h" />
@@ -155,6 +157,8 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\bstrlib\bstrlib.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\Atomics.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Reflection\DataTypeReflection.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Reflection\Serialization.h" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\FontShaders.list" />

@@ -21,6 +21,7 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+
 #define ESM_MSAA_SAMPLES     1
 #define SHADOWMAP_RES        2048u
 #define ESM_SHADOWMAP_RES    SHADOWMAP_RES
@@ -38,27 +39,28 @@
 
 // Interfaces
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
-#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
 #include "../../../../Common_3/Application/Interfaces/IScreenshot.h"
 #include "../../../../Common_3/Application/Interfaces/IUI.h"
 #include "../../../../Common_3/Game/Interfaces/IScripting.h"
 #include "../../../../Common_3/Graphics/Interfaces/IGraphics.h"
+#include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Renderer/Interfaces/IVisibilityBuffer.h"
 #include "../../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 #include "../../../../Common_3/Utilities/Interfaces/IFileSystem.h"
 #include "../../../../Common_3/Utilities/Interfaces/ILog.h"
+#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 #include "../../../../Common_3/Utilities/Interfaces/IThread.h"
 #include "../../../../Common_3/Utilities/Interfaces/ITime.h"
 
-#include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../../Common_3/Utilities/Threading/ThreadSystem.h"
 
 // Math
 #include "../../../../Common_3/Utilities/Interfaces/IMath.h"
+
 #include "../../../../Common_3/Utilities/Math/ShaderUtilities.h"
 
 // clang-format off
@@ -77,16 +79,16 @@
 
 // fsl
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
+#include "./Shaders/FSL/Display.srt.h"
+#include "./Shaders/FSL/GaussianBlur.srt.h"
 #include "./Shaders/FSL/Global.srt.h"
+#include "./Shaders/FSL/PackedQuads.srt.h"
+#include "./Shaders/FSL/SDFMesh.srt.h"
+#include "./Shaders/FSL/ScreenSpaceShadows.srt.h"
+#include "./Shaders/FSL/TriangleFiltering.srt.h"
+#include "./Shaders/FSL/UpdateRegion3DTexture.srt.h"
 #include "./Shaders/FSL/VisibilityBuffer.srt.h"
 #include "./Shaders/FSL/VisibilityBufferDepthPass.srt.h"
-#include "./Shaders/FSL/GaussianBlur.srt.h"
-#include "./Shaders/FSL/ScreenSpaceShadows.srt.h"
-#include "./Shaders/FSL/Display.srt.h"
-#include "./Shaders/FSL/PackedQuads.srt.h"
-#include "./Shaders/FSL/TriangleFiltering.srt.h"
-#include "./Shaders/FSL/SDFMesh.srt.h"
-#include "./Shaders/FSL/UpdateRegion3DTexture.srt.h"
 
 #define Epilson                     (1.e-4f)
 
@@ -1066,8 +1068,8 @@ PerFrameVBConstantsData gVBConstants[gDataBufferCount] = {};
 
 vec3 gObjectsCenter = { SAN_MIGUEL_OFFSETX, 0, 0 };
 
-ICameraController* pCameraController = NULL;
-ICameraController* pLightView = NULL;
+ICamera* pCamera = NULL;
+ICamera* pLightView = NULL;
 
 VBMeshInstance*  pVBMeshInstances = NULL;
 VBPreFilterStats gVBPreFilterStats[gDataBufferCount] = {};
@@ -2308,7 +2310,7 @@ public:
         vec2 vertices[numVertices];
         vertices[0] = vec2(projectedFrustumPos.x, projectedFrustumPos.y);
 
-        mat4 projMat = projection.mProjMat.mCamera;
+        mat4 projMat = PRIMARY_CAMERA_MAT(projection.mProjMat);
 
         float hz = Project(vec3(0, 0, frustumZMaxOverride), 1.f, projMat).z;
 
@@ -2319,7 +2321,7 @@ public:
             vec3(-1.0f, +1.0f, hz),
         };
 
-        mat4 tm = viewProj * projection.mInvViewProjMat.mCamera;
+        mat4 tm = viewProj * PRIMARY_CAMERA_MAT(projection.mInvViewProjMat);
         for (uint32_t i = 1; i < numVertices; ++i)
         {
             vec3 indxProjectedFrustumPos = Project(frustumCorners[i - 1], 1.f, tm);
@@ -2990,7 +2992,7 @@ public:
         for (int32_t i = 0; i < MESH_COUNT; ++i)
         {
             gMeshASMProjectionInfoUniformData[0][gFrameIndex].mWorldViewProjMat =
-                renderProjectionData.mViewProjMat.mCamera * gMeshInfoData[i].mWorldMat;
+                PRIMARY_CAMERA_MAT(renderProjectionData.mViewProjMat) * gMeshInfoData[i].mWorldMat;
             gMeshASMProjectionInfoUniformData[0][gFrameIndex].mViewID = VIEW_SHADOW + tileIndex;
         }
 
@@ -3343,15 +3345,15 @@ public:
     }
 
     bool IsLightDirDifferent(const vec3& lightDir) const { return dot(m_lightDir, lightDir) < gLightDirUpdateThreshold; }
-    void Set(ICameraController* lightCameraController, const vec3& lightDir)
+    void Set(ICamera* lightCamera, const vec3& lightDir)
     {
         Reset();
         m_lightDir = lightDir;
 
-        lightCameraController->moveTo(vec3(0.f));
-        lightCameraController->lookAt(-m_lightDir);
+        lightCamera->moveTo(vec3(0.f));
+        lightCamera->lookAt(-m_lightDir);
 
-        m_lightRotMat = lightCameraController->getViewMatrix().mCamera;
+        m_lightRotMat = PRIMARY_CAMERA_MAT(lightCamera->getViewMatrix());
         m_invLightRotMat = inverse(m_lightRotMat);
 
         static uint32_t s_IDGen = 1;
@@ -3486,17 +3488,17 @@ public:
 
         if (reverseZ)
         {
-            renderProjection.mProjMat = CameraMatrix::orthographic(-hw, hw, -hh, hh, farPlane, 0);
+            renderProjection.mProjMat = camMatOrthographic(-hw, hw, -hh, hh, farPlane, 0);
         }
         else
         {
-            renderProjection.mProjMat = CameraMatrix::orthographic(-hw, hw, -hh, hh, 0, farPlane);
+            renderProjection.mProjMat = camMatOrthographic(-hw, hw, -hh, hh, 0, farPlane);
         }
 
         renderProjection.mInvViewMat = inverse(viewMat);
-        renderProjection.mInvProjMat = CameraMatrix::inverse(renderProjection.mProjMat);
-        renderProjection.mViewProjMat = renderProjection.mProjMat * viewMat;
-        renderProjection.mInvViewProjMat = renderProjection.mInvViewMat * renderProjection.mInvProjMat;
+        renderProjection.mInvProjMat = camMatInverse(&renderProjection.mProjMat);
+        renderProjection.mViewProjMat = camMatMulMat4(&renderProjection.mProjMat, &viewMat);
+        renderProjection.mInvViewProjMat = mat4MulCamMat(&renderProjection.mInvViewMat, &renderProjection.mInvProjMat);
 
         return renderProjection;
     }
@@ -3823,7 +3825,7 @@ private:
             m_indexViewMat = renderProjection.mViewMat;
 
             static const mat4 screenToTexCoordMatrix = mat4::translation(vec3(0.5f, 0.5f, 0.f)) * mat4::scale(vec3(0.5f, -0.5f, 1.f));
-            m_indexTexMat = screenToTexCoordMatrix * renderProjection.mViewProjMat.mCamera;
+            m_indexTexMat = screenToTexCoordMatrix * PRIMARY_CAMERA_MAT(renderProjection.mViewProjMat);
         }
     }
     void FillIndirectionTextureData(bool processLayers)
@@ -4112,9 +4114,9 @@ void ASMTileCache::RenderTiles(uint32_t numTiles, ASMTileCacheEntry** tiles, Ren
 
                 ASMProjectionData renderProjection;
                 renderProjection.mViewMat = pTile->mRenderProjectionData.mViewMat;
-                renderProjection.mProjMat = pixelCenterOffsetMatrix * pTile->mRenderProjectionData.mProjMat;
+                renderProjection.mProjMat = mat4MulCamMat(&pixelCenterOffsetMatrix, &pTile->mRenderProjectionData.mProjMat);
 
-                renderProjection.mViewProjMat = renderProjection.mProjMat * renderProjection.mViewMat;
+                renderProjection.mViewProjMat = camMatMulMat4(&renderProjection.mProjMat, &renderProjection.mViewMat);
 
                 if (pTile->m_isLayer)
                 {
@@ -4347,9 +4349,8 @@ public:
         m_preRenderStarted = false;
     }
 
-    void Tick(const ASMCpuSettings& asmCpuSettings, ICameraController* lightCameraController, const vec3& lightDir,
-              const vec3& halfwayLightDir, uint32_t currentTime, uint32_t dt, bool disableWarping, bool forceUpdate,
-              uint32_t updateDeltaTime)
+    void Tick(const ASMCpuSettings& asmCpuSettings, ICamera* lightCamera, const vec3& lightDir, const vec3& halfwayLightDir,
+              uint32_t currentTime, uint32_t dt, bool disableWarping, bool forceUpdate, uint32_t updateDeltaTime)
     {
         UNREF_PARAM(currentTime);
         UNREF_PARAM(updateDeltaTime);
@@ -4364,14 +4365,14 @@ public:
         bool isUpdated = false;
         if (!m_longRangeShadows->IsValid())
         {
-            m_longRangeShadows->Set(lightCameraController, sunDir);
+            m_longRangeShadows->Set(lightCamera, sunDir);
             isUpdated = true;
         }
         else if (forceUpdate)
         {
             m_longRangePreRender->Reset();
 
-            m_longRangePreRender->Set(lightCameraController, sunDir);
+            m_longRangePreRender->Set(lightCamera, sunDir);
             m_preRenderDone = false;
             m_preRenderStarted = false;
 
@@ -4384,7 +4385,7 @@ public:
 
             if (isUpdated)
             {
-                m_longRangePreRender->Set(lightCameraController, nextSunDir);
+                m_longRangePreRender->Set(lightCamera, nextSunDir);
                 m_preRenderDone = false;
                 m_preRenderStarted = false;
             }
@@ -5434,9 +5435,9 @@ public:
         vec3                   camPos = vec3(120.f + SAN_MIGUEL_OFFSETX, 98.f, 14.f);
         vec3                   lookAt = camPos + vec3(-1.0f - 0.0f, 0.1f, 0.0f);
 
-        pLightView = initGuiCameraController(camPos, lookAt);
-        pCameraController = initFpsCameraController(camPos, lookAt);
-        pCameraController->setMotionParameters(cmp);
+        pLightView = initGuiCamera(camPos, lookAt);
+        pCamera = initFpsCamera(camPos, lookAt);
+        pCamera->setMotionParameters(cmp);
 
         AddCustomInputBindings();
 
@@ -5521,8 +5522,8 @@ public:
 
         threadSystemExit(&gThreadSystem, &gThreadSystemExitDescDefault);
 
-        exitCameraController(pCameraController);
-        exitCameraController(pLightView);
+        exitCamera(pCamera);
+        exitCamera(pLightView);
 
         for (uint32_t i = 0; i < TF_ARRAY_COUNT(SDFMeshes); ++i)
         {
@@ -5979,12 +5980,12 @@ public:
     {
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -6022,7 +6023,7 @@ public:
             }
         }
 
-        pCameraController->update(deltaTime);
+        pCamera->update(deltaTime);
 
         GuiController::updateDynamicUI();
 
@@ -6279,7 +6280,7 @@ public:
         int            dispatchCount = 0;
 
         vec3 lightDir = normalize(-gCameraUniformData.mLight.mLightDir.getXYZ());
-        mat4 viewProject = gCameraUniformData.mViewProject.mCamera;
+        mat4 viewProject = PRIMARY_CAMERA_MAT(gCameraUniformData.mViewProject);
 #if defined(QUEST_VR)
         if (viewIndex == RIGHT_EYE_VIEW_INDEX)
         {
@@ -6757,12 +6758,12 @@ public:
         prerenderIndirectionRenderData.m_pGraphicsPipeline = pPipelineASMFillIndirection;
 
         ASMProjectionData mainViewProjection;
-        mainViewProjection.mViewMat = gCameraUniformData.mView.mCamera;
+        mainViewProjection.mViewMat = PRIMARY_CAMERA_MAT(gCameraUniformData.mView);
         mainViewProjection.mProjMat = gCameraUniformData.mProject;
         mainViewProjection.mInvViewMat = inverse(mainViewProjection.mViewMat);
-        mainViewProjection.mInvProjMat = CameraMatrix::inverse(mainViewProjection.mProjMat);
-        mainViewProjection.mViewProjMat = mainViewProjection.mProjMat * mainViewProjection.mViewMat;
-        mainViewProjection.mInvViewProjMat = mainViewProjection.mInvViewMat * mainViewProjection.mInvProjMat;
+        mainViewProjection.mInvProjMat = camMatInverse(&mainViewProjection.mProjMat);
+        mainViewProjection.mViewProjMat = camMatMulMat4(&mainViewProjection.mProjMat, &mainViewProjection.mViewMat);
+        mainViewProjection.mInvViewProjMat = mat4MulCamMat(&mainViewProjection.mInvViewMat, &mainViewProjection.mInvProjMat);
 
         pASM->PrepareRender(mainViewProjection, false);
 
@@ -6773,17 +6774,18 @@ public:
             for (size_t i = 0; i < size; i++)
             {
                 gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW + i] =
-                    (renderBatchProjection[i]->mInvViewProjMat.mCamera * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
+                    (PRIMARY_CAMERA_MAT(renderBatchProjection[i]->mInvViewProjMat) * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
                 gVBConstants[gFrameIndex].transform[VIEW_SHADOW + i].mvp =
-                    renderBatchProjection[i]->mViewProjMat * gMeshInfoData[0].mWorldMat;
+                    camMatMulMat4(&renderBatchProjection[i]->mViewProjMat, &gMeshInfoData[0].mWorldMat);
                 gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW + i].sampleCount = 1;
 
                 vec2 windowSize = vec2(gs_ASMDepthAtlasTextureWidth, gs_ASMDepthAtlasTextureHeight);
                 gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW + i].windowSize = (windowSize);
                 gVBConstants[gFrameIndex].numViewports = (uint32_t)size + 1;
 #ifdef QUEST_VR
-                gVBConstants[gFrameIndex].cullingMVP[VIEW_SHADOW + i] = gVBConstants[gFrameIndex].transform[VIEW_SHADOW + i].mvp.mCamera;
+                gVBConstants[gFrameIndex].cullingMVP[VIEW_SHADOW + i] =
+                    PRIMARY_CAMERA_MAT(gVBConstants[gFrameIndex].transform[VIEW_SHADOW + i].mvp);
 #endif
             }
             tf_free(renderBatchProjection);
@@ -6793,12 +6795,12 @@ public:
     void drawASM(Cmd* cmd)
     {
         ASMProjectionData mainViewProjection;
-        mainViewProjection.mViewMat = gCameraUniformData.mView.mCamera;
+        mainViewProjection.mViewMat = PRIMARY_CAMERA_MAT(gCameraUniformData.mView);
         mainViewProjection.mProjMat = gCameraUniformData.mProject;
         mainViewProjection.mInvViewMat = inverse(mainViewProjection.mViewMat);
-        mainViewProjection.mInvProjMat = CameraMatrix::inverse(mainViewProjection.mProjMat);
-        mainViewProjection.mViewProjMat = mainViewProjection.mProjMat * mainViewProjection.mViewMat;
-        mainViewProjection.mInvViewProjMat = mainViewProjection.mInvViewMat * mainViewProjection.mInvProjMat;
+        mainViewProjection.mInvProjMat = camMatInverse(&mainViewProjection.mProjMat);
+        mainViewProjection.mViewProjMat = camMatMulMat4(&mainViewProjection.mProjMat, &mainViewProjection.mViewMat);
+        mainViewProjection.mInvViewProjMat = mat4MulCamMat(&mainViewProjection.mInvViewMat, &mainViewProjection.mInvProjMat);
 
         ASMRendererContext rendererContext;
         rendererContext.m_pCmd = cmd;
@@ -6830,7 +6832,7 @@ public:
     void UpdateUniformData()
     {
         // update camera with time
-        CameraMatrix   viewMat = pCameraController->getViewMatrix();
+        CameraMatrix   viewMat = pCamera->getViewMatrix();
         /************************************************************************/
         // Update Camera
         /************************************************************************/
@@ -6841,24 +6843,24 @@ public:
         constexpr float horizontal_fov = PI / 2.0f;
         constexpr float nearValue = 0.1f;
         constexpr float farValue = 1000.f;
-        CameraMatrix    projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue);
+        CameraMatrix    projMat = camMatPerspectiveReverseZ(horizontal_fov, aspectInverse, nearValue, farValue);
 
         gCameraUniformData.mView = viewMat;
         gCameraUniformData.mProject = projMat;
-        gCameraUniformData.mViewProject = projMat * viewMat;
-        gCameraUniformData.mInvProj = CameraMatrix::inverse(projMat);
-        gCameraUniformData.mInvView = CameraMatrix::inverse(viewMat);
-        gCameraUniformData.mInvViewProject = CameraMatrix::inverse(gCameraUniformData.mViewProject);
+        gCameraUniformData.mViewProject = camMatMul(&projMat, &viewMat);
+        gCameraUniformData.mInvProj = camMatInverse(&projMat);
+        gCameraUniformData.mInvView = camMatInverse(&viewMat);
+        gCameraUniformData.mInvViewProject = camMatInverse(&gCameraUniformData.mViewProject);
         gCameraUniformData.mNear = nearValue;
         gCameraUniformData.mFar = farValue;
         gCameraUniformData.mFarNearDiff = farValue - nearValue; // if OpenGL convention was used this would be 2x the value
         gCameraUniformData.mFarNear = nearValue * farValue;
-        gCameraUniformData.mCameraPos = vec4(pCameraController->getViewPosition(), 1.f);
+        gCameraUniformData.mCameraPos = vec4(pCamera->getViewPosition(), 1.f);
 
         gCameraUniformData.mTwoOverRes = { 2.0f / float(width), 2.0f / float(height) };
 
-        float depthMul = projMat.mCamera[2][2];
-        float depthAdd = projMat.mCamera[3][2];
+        float depthMul = PRIMARY_CAMERA_MAT(projMat)[2][2];
+        float depthAdd = PRIMARY_CAMERA_MAT(projMat)[3][2];
 
         if (depthAdd == 0.f)
         {
@@ -6866,7 +6868,7 @@ public:
             depthAdd = 0.00000001f;
         }
 
-        if (projMat.mCamera[3][3] < 1.0f)
+        if (PRIMARY_CAMERA_MAT(projMat)[3][3] < 1.0f)
         {
             float subtractValue = depthMul / depthAdd;
             subtractValue -= 0.00000001f;
@@ -6877,11 +6879,12 @@ public:
         /************************************************************************/
         // Skybox
         /************************************************************************/
-        viewMat.mCamera.setTranslation(vec3(0));
+        PRIMARY_CAMERA_MAT(viewMat).setTranslation(vec3(0));
 #ifdef QUEST_VR
         viewMat.mRightEye.setTranslation(vec3(0));
 #endif
-        gCameraUniformData.mInverseSkyViewProject = CameraMatrix::inverse(projMat * viewMat);
+        CameraMatrix viewProj = camMatMul(&projMat, &viewMat);
+        gCameraUniformData.mInverseSkyViewProject = camMatInverse(&viewProj);
 
         /************************************************************************/
         // Light Matrix Update
@@ -6914,7 +6917,8 @@ public:
             mat4 offsetTranslationMat = mat4::translation((gMeshInfoData[i].mOffsetTranslation));
             gMeshInfoData[i].mWorldMat = gMeshInfoData[i].mTranslationMat * gMeshInfoData[i].mScaleMat * offsetTranslationMat;
 
-            gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat = gCameraUniformData.mViewProject * gMeshInfoData[i].mWorldMat;
+            gMeshInfoUniformData[i][gFrameIndex].mWorldViewProjMat =
+                camMatMulMat4(&gCameraUniformData.mViewProject, &gMeshInfoData[i].mWorldMat);
 
             if (gCurrentShadowType == SHADOW_TYPE_ASM)
             {
@@ -6930,15 +6934,16 @@ public:
         }
 
         // only for view camera, for shadow it depends on the alggorithm being used
-        gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_CAMERA] = (gCameraUniformData.mInvView.mCamera * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
+        gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_CAMERA] =
+            (PRIMARY_CAMERA_MAT(gCameraUniformData.mInvView) * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
-        gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = gCameraUniformData.mViewProject * gMeshInfoData[0].mWorldMat;
+        gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = camMatMulMat4(&gCameraUniformData.mViewProject, &gMeshInfoData[0].mWorldMat);
         gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)gSceneRes.mWidth, (float)gSceneRes.mHeight };
         gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].sampleCount = gAppSettings.mMsaaLevel;
 #ifdef QUEST_VR
         mat4 superFrustumView;
         mat4 superFrustumProject;
-        CameraMatrix::superFrustumReverseZ(gCameraUniformData.mView, nearValue, farValue, superFrustumView, superFrustumProject);
+        camMatSuperFrustumReverseZ(&gCameraUniformData.mView, nearValue, farValue, &superFrustumView, &superFrustumProject);
         gVBConstants[gFrameIndex].cullingMVP[VIEW_CAMERA] = (superFrustumProject * superFrustumView) * gMeshInfoData[0].mWorldMat;
 #endif
         gVBConstants[gFrameIndex].numViewports = 2;
@@ -6988,11 +6993,12 @@ public:
             gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] =
                 (inverse(gCameraUniformData.mLight.mLightViewProj) * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
-            gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp.mCamera =
+            PRIMARY_CAMERA_MAT(gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp) =
                 gCameraUniformData.mLight.mLightViewProj * gMeshInfoData[0].mWorldMat;
 #ifdef QUEST_VR
-            gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp.mRightEye = gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp.mCamera;
-            gVBConstants[gFrameIndex].cullingMVP[VIEW_SHADOW] = gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp.mCamera;
+            gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp.mRightEye =
+                PRIMARY_CAMERA_MAT(gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp);
+            gVBConstants[gFrameIndex].cullingMVP[VIEW_SHADOW] = PRIMARY_CAMERA_MAT(gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp);
 #endif
             gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].sampleCount = 1;
 

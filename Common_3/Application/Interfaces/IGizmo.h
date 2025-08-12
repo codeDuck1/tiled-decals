@@ -350,33 +350,33 @@ extern "C"
 }
 #endif
 
-// to do: after make the ICameraController C compatible!
+// to do: after make the ICamera C compatible!
 #if defined(__cplusplus)
-#include "ICameraController.h"
+#include "ICamera.h"
 
-static void getCameraUpdateDesc(const ICameraController* pCameraController, GizmoUpdateCameraDesc* pCameraDesc)
+static void getCameraUpdateDesc(const ICamera* pCamera, GizmoUpdateCameraDesc* pCameraDesc)
 {
-    CameraProjectionParameters projection = pCameraController->getProjectionParameters();
+    CameraProjectionParameters projection = pCamera->getProjectionParameters();
 
     pCameraDesc->mAspectInverse = projection.mAspectInverse;
     pCameraDesc->mFovTangent = tanf(projection.mFovxRadians / 2.0f);
     pCameraDesc->mNearPlane = projection.mZNear;
     pCameraDesc->mFarPlane = projection.mZFar;
-    pCameraDesc->mCameraWorldtoLocal = pCameraController->getViewMatrix().mCamera;
-    pCameraDesc->mCameraLocalToWorld = pCameraController->getInverseViewMatrix().mCamera;
-    pCameraDesc->mProjection = pCameraController->getProjectionMatrix().mCamera;
+    pCameraDesc->mCameraWorldtoLocal = pCamera->getViewMatrix().mCamera;
+    pCameraDesc->mCameraLocalToWorld = pCamera->getInverseViewMatrix().mCamera;
+    pCameraDesc->mProjection = pCamera->getProjectionMatrix().mCamera;
 }
 
-//  The same like main updateGizmo, but take CameraUpdateDesc from ICameraController
-FORGE_API inline bool gizmoUpdateFromCameraController(const ICameraController* pCameraDesc, float2* mousePosition)
+//  The same like main updateGizmo, but take CameraUpdateDesc from ICamera
+FORGE_API inline bool gizmoUpdateFromCamera(const ICamera* pCameraDesc, float2* mousePosition)
 {
     GizmoUpdateCameraDesc cameraDesc;
     getCameraUpdateDesc(pCameraDesc, &cameraDesc);
     return gizmoUpdate(&cameraDesc, mousePosition);
 }
 
-//  The same like main updateGizmoBackground, but take CameraUpdateDesc from ICameraController
-FORGE_API inline void gizmoUpdateBackgroundFromCameraController(const ICameraController* pCameraDesc)
+//  The same like main updateGizmoBackground, but take CameraUpdateDesc from ICamera
+FORGE_API inline void gizmoUpdateBackgroundFromCamera(const ICamera* pCameraDesc)
 {
     GizmoUpdateCameraDesc cameraDesc;
     getCameraUpdateDesc(pCameraDesc, &cameraDesc);

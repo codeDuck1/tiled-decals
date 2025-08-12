@@ -33,7 +33,7 @@
 
 // Interfaces
 #include "../../../../Common_3/Application/Interfaces/IApp.h"
-#include "../../../../Common_3/Application/Interfaces/ICameraController.h"
+#include "../../../../Common_3/Application/Interfaces/ICamera.h"
 #include "../../../../Common_3/Application/Interfaces/IFont.h"
 #include "../../../../Common_3/OS/Interfaces/IInput.h"
 #include "../../../../Common_3/Application/Interfaces/IProfiler.h"
@@ -160,7 +160,7 @@ struct ConfigSettings
 //--------------------------------------------------------------------------------------------
 // CAMERA CONTROLLER & SYSTEMS (File/Log)
 //--------------------------------------------------------------------------------------------
-ICameraController* pCameraController = NULL;
+ICamera* pCamera = NULL;
 
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
@@ -2501,8 +2501,8 @@ public:
         vec3                   camPos{ -15.0f, 5.0f, 13.0f };
         vec3                   lookAt{ 0.0f, 0.0f, -1.5f };
 
-        pCameraController = initFpsCameraController(camPos, lookAt);
-        pCameraController->setMotionParameters(cmp);
+        pCamera = initFpsCamera(camPos, lookAt);
+        pCamera->setMotionParameters(cmp);
 
         // INITIALIZE THREAD SYSTEM
         //
@@ -2529,7 +2529,7 @@ public:
         exitScreenshotCapturer();
         threadSystemWaitIdle(gThreadSystem);
 
-        exitCameraController(pCameraController);
+        exitCamera(pCamera);
 
         for (size_t i = 0; i < gGpuSettings.mMaxRigs; i++)
         {
@@ -2716,12 +2716,12 @@ public:
     {
         if (!uiIsFocused())
         {
-            pCameraController->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
-            pCameraController->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
-            pCameraController->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
+            pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
+            pCamera->onRotate({ inputGetValue(0, CUSTOM_LOOK_X), inputGetValue(0, CUSTOM_LOOK_Y) });
+            pCamera->onMoveY(inputGetValue(0, CUSTOM_MOVE_UP));
             if (inputGetValue(0, CUSTOM_RESET_VIEW))
             {
-                pCameraController->resetView();
+                pCamera->resetView();
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_FULLSCREEN))
             {
@@ -2745,12 +2745,12 @@ public:
         /************************************************************************/
 
         // update camera with time
-        CameraMatrix viewMat = pCameraController->getViewMatrix();
+        CameraMatrix viewMat = pCamera->getViewMatrix();
 
         const float  aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float  horizontal_fov = PI / 2.0f;
-        CameraMatrix projMat = CameraMatrix::perspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
-        CameraMatrix projViewMat = projMat * viewMat;
+        CameraMatrix projMat = camMatPerspectiveReverseZ(horizontal_fov, aspectInverse, 0.1f, 1000.0f);
+        CameraMatrix projViewMat = camMatMul(&projMat, &viewMat);
 
         vec3 lightPos = vec3(0.0f, 1000.0f, 0.0f);
         vec3 lightColor = vec3(1.0f, 1.0f, 1.0f);
@@ -2770,7 +2770,7 @@ public:
         Vector3 stickPos = (gStickFigureAnimObject[0].mJointWorldMats[0])[3].getXYZ();
         gAimTarget = Point3(sinf(time * .5f), cosf(time * .25f), cosf(time) * .5f + .5f);
 
-        gUniformDataTarget.mViewMatrix = viewMat.mCamera;
+        gUniformDataTarget.mViewMatrix = PRIMARY_CAMERA_MAT(viewMat);
         gUniformDataTarget.mProjectView = projViewMat;
         gUniformDataTarget.mLightPosition = Vector4(lightPos);
         gUniformDataTarget.mLightColor = Vector4(lightColor);
@@ -2867,25 +2867,25 @@ public:
                 vec3 viewPos = vec3(cameraMatCol3.x, cameraMatCol3.y, -cameraMatCol3.z);
                 vec4 cameraMatCol2 = cameraMat[2];
                 vec3 lookAt = vec3(-cameraMatCol2.x, -cameraMatCol2.y, cameraMatCol2.z) + viewPos;
-                pCameraController->moveTo(viewPos);
-                pCameraController->lookAt(lookAt);
+                pCamera->moveTo(viewPos);
+                pCamera->lookAt(lookAt);
             }
             else
             {
-                pCameraController->update(deltaTime);
+                pCamera->update(deltaTime);
             }
 
             gOzzLogoAnimObject.mJointWorldMats[gCameraIndex] = mat4::scale(vec3(0));
 
-            gOzzLogoSkeletonBatcher.SetSharedUniforms(projViewMat, viewMat.mCamera, lightPos, lightColor);
+            gOzzLogoSkeletonBatcher.SetSharedUniforms(projViewMat, PRIMARY_CAMERA_MAT(viewMat), lightPos, lightColor);
         }
         else
         {
-            pCameraController->update(deltaTime);
+            pCamera->update(deltaTime);
         }
 
         // Update uniforms that will be shared between all skeletons
-        gSkeletonBatcher.SetSharedUniforms(projViewMat, viewMat.mCamera, lightPos, lightColor);
+        gSkeletonBatcher.SetSharedUniforms(projViewMat, PRIMARY_CAMERA_MAT(viewMat), lightPos, lightColor);
         /************************************************************************/
         // Attached object
         /************************************************************************/
