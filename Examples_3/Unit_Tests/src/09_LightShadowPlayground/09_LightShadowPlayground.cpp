@@ -1078,10 +1078,12 @@ uint32_t         gMeshCount = 0;
 uint32_t         gMaterialCount = 0;
 
 /// UI
-UIComponent*  pGuiWindow = NULL;
-UIComponent*  pUIASMDebugTexturesWindow = NULL;
-UIComponent*  pLoadingGui = NULL;
-UIComponent*  pSSSGui = NULL;
+UIWindowDesc gGuiWindowDesc;
+UIWindowDesc gUIASMDebugTexturesWindowDesc;
+UIWindowDesc gLoadingGuiDesc;
+UIWindowDesc gSSSGuiDesc;
+bool         gGuiActive = true;
+
 FontDrawDesc  gFrameTimeDraw;
 uint32_t      gFontID = 0;
 ProfileToken  gCurrentGpuProfileTokens[SHADOW_TYPE_COUNT];
@@ -1135,10 +1137,13 @@ enum MarkerType
 
 bool bHasCrashed = false;
 bool bCrashedSteps[RENDERING_STEP_COUNT] = {};
+char gSimulateCrashButtonLabels[RENDERING_STEP_COUNT][MAX_LABEL_STR_LENGTH] = {};
 
 Buffer*        pMarkerBuffer = {};
 const uint32_t gMarkerInitialValue = UINT32_MAX;
 const char*    gMarkerNames[] = { "Draw Visibility Buffer", "Compute Screen Space Shadows", "Shade Visibility Buffer" };
+
+uint32_t gUIRenderingStepIndices[RENDERING_STEP_COUNT];
 COMPILE_ASSERT(TF_ARRAY_COUNT(gMarkerNames) == RENDERING_STEP_COUNT);
 #endif
 
@@ -4608,42 +4613,17 @@ ASMTileCacheEntry* ASMTileCache::Allocate(QuadTreeNode* pNode, ASMFrustum* pFrus
 
 ASM* pASM;
 
-void SetupASMDebugTextures(void* pUserData)
+void SetupASMDebugTextures()
 {
-    UNREF_PARAM(pUserData);
-    if (!gASMCpuSettings.mShowDebugTextures)
-    {
-        if (pUIASMDebugTexturesWindow)
-        {
-            uiSetComponentActive(pUIASMDebugTexturesWindow, false);
-        }
-    }
-    else
-    {
-        if (!pUIASMDebugTexturesWindow)
-        {
-            float  scale = 0.15f;
-            float2 screenSize = { (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight };
-            float2 texSize = screenSize * scale;
+    float  scale = 0.15f;
+    float2 screenSize = { (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight };
+    float2 texSize = screenSize * scale;
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition.y = (screenSize.y - texSize.y - 50.f);
-            uiAddComponent("ASM Debug Textures Info", &guiDesc, &pUIASMDebugTexturesWindow);
-
-            static const Texture* textures[3];
-            textures[0] = pRenderTargetASMDepthAtlas->pTexture;
-            textures[1] = pRenderTargetASMDEMAtlas->pTexture;
-            textures[2] = pRenderTargetASMIndirection[0]->pTexture;
-
-            DebugTexturesWidget widget;
-            widget.pTextures = textures;
-            widget.mTexturesCount = sizeof(textures) / sizeof(textures[0]);
-            widget.mTextureDisplaySize = texSize;
-            luaRegisterWidget(uiAddComponentWidget(pUIASMDebugTexturesWindow, "Debug RTs", &widget, WIDGET_TYPE_DEBUG_TEXTURES));
-        }
-
-        uiSetComponentActive(pUIASMDebugTexturesWindow, true);
-    }
+    gUIASMDebugTexturesWindowDesc = {};
+    gUIASMDebugTexturesWindowDesc.mStartPos = vec2(0.0f, screenSize.y - texSize.y - 50.f);
+    gUIASMDebugTexturesWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+    gUIASMDebugTexturesWindowDesc.pWindowTitle = "ASM Debug Textures Info";
+    gUIASMDebugTexturesWindowDesc.mFlags = gGuiWindowDesc.mFlags & ~UI_WINDOW_INIT_HEIGHT_FIT;
 }
 
 static void createScene()
@@ -4663,28 +4643,12 @@ static void createScene()
 //////////////////////////////////////////////////////////////
 struct GuiController
 {
-    static void addGui();
-    static void removeGui();
+    static void luaRegisterGui();
     static void updateDynamicUI();
-
-    static DynamicUIWidgets    esmDynamicWidgets;
-    static DynamicUIWidgets    vsmDynamicWidgets;
-    static DynamicUIWidgets    msmDynamicWidgets;
-    static DynamicUIWidgets    sdfDynamicWidgets;
-    static DynamicUIWidgets    asmDynamicWidgets;
-    static DynamicUIWidgets    bakedSDFDynamicWidgets;
-    static SliderFloat3Widget* mLightPosWidget;
 
     static ShadowType currentlyShadowType;
 };
-ShadowType          GuiController::currentlyShadowType;
-DynamicUIWidgets    GuiController::esmDynamicWidgets;
-DynamicUIWidgets    GuiController::vsmDynamicWidgets;
-DynamicUIWidgets    GuiController::msmDynamicWidgets;
-DynamicUIWidgets    GuiController::sdfDynamicWidgets;
-DynamicUIWidgets    GuiController::asmDynamicWidgets;
-DynamicUIWidgets    GuiController::bakedSDFDynamicWidgets;
-SliderFloat3Widget* GuiController::mLightPosWidget = NULL;
+ShadowType GuiController::currentlyShadowType;
 //////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////
 
@@ -4952,6 +4916,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
@@ -5695,91 +5661,29 @@ public:
         {
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
-
             calculateCurSDFMeshesProgress();
             sSDFProgressMaxValue = LightShadowPlayground::getMaxSDFMeshesProgress();
 
-            UIComponentDesc guiDesc2 = {};
-            guiDesc2.mStartPosition = vec2(mSettings.mWidth * 0.15f, mSettings.mHeight * 0.4f);
-            uiAddComponent("Generating SDF", &guiDesc2, &pLoadingGui);
-            ProgressBarWidget ProgressBar;
-            ProgressBar.pData = &sSDFProgressValue;
-            ProgressBar.mMaxProgress = sSDFProgressMaxValue;
-            luaRegisterWidget(
-                uiAddComponentWidget(pLoadingGui, "               [ProgressBar]               ", &ProgressBar, WIDGET_TYPE_PROGRESS_BAR));
+            gGuiWindowDesc = {};
+            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+            gGuiWindowDesc.pWindowTitle = GetName();
+            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                                    UI_WINDOW_INIT_HEIGHT_FIT;
 
-            UIComponentDesc guiDesc3 = {};
-            guiDesc3.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.6f);
-            uiAddComponent("Screen Space Shadows", &guiDesc3, &pSSSGui);
+            gLoadingGuiDesc = {};
+            gLoadingGuiDesc.mStartPos = vec2(mSettings.mWidth * 0.15f, mSettings.mHeight * 0.4f);
+            gLoadingGuiDesc.mStartSize = vec2(600.0f, 550.0f);
+            gLoadingGuiDesc.pWindowTitle = "Generating SDF";
+            gLoadingGuiDesc.mFlags = gGuiWindowDesc.mFlags;
 
-#if TEST_GPU_BREADCRUMBS
-            if (pRenderer->pGpu->mGpuMarkers)
-            {
-                static uint32_t renderingStepIndices[RENDERING_STEP_COUNT];
-                for (uint32_t i = 0; i < RENDERING_STEP_COUNT; i++)
-                {
-                    renderingStepIndices[i] = i;
+            gSSSGuiDesc = {};
+            gSSSGuiDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.6f);
+            gSSSGuiDesc.mStartSize = vec2(600.0f, 550.0f);
+            gSSSGuiDesc.pWindowTitle = "Screen Space Shadows";
+            gSSSGuiDesc.mFlags = gGuiWindowDesc.mFlags;
 
-                    char label[MAX_LABEL_STR_LENGTH];
-                    snprintf(label, MAX_LABEL_STR_LENGTH, "Simulate crash (%s)", gMarkerNames[i]);
-                    ButtonWidget   crashButton;
-                    UIWidget*      pCrashButton = uiAddComponentWidget(pGuiWindow, label, &crashButton, WIDGET_TYPE_BUTTON);
-                    WidgetCallback crashCallback = [](void* pUserData) { bCrashedSteps[*(uint32_t*)pUserData] = true; };
-                    uiSetWidgetOnEditedCallback(pCrashButton, &renderingStepIndices[i], crashCallback);
-                    REGISTER_LUA_WIDGET(pCrashButton);
-                }
-            }
-#endif
-
-            // Screen Space Shadows Controls UI
-            {
-                CheckboxWidget SSSEnabled = {};
-                SSSEnabled.pData = (bool*)&gCameraUniformData.mSSSEnabled;
-
-                SliderFloatWidget surfaceThicknessControl = {};
-                surfaceThicknessControl.pData = &gSSSUniformData.mSurfaceThickness;
-                surfaceThicknessControl.mMin = 0.0f;
-                surfaceThicknessControl.mMax = 0.3f;
-                surfaceThicknessControl.mStep = 0.0001f;
-
-                SliderFloatWidget bilinearThresholdControl = {};
-                bilinearThresholdControl.pData = &gSSSUniformData.mBilinearThreshold;
-                bilinearThresholdControl.mMin = 0.0f;
-                bilinearThresholdControl.mMax = 0.5f;
-                bilinearThresholdControl.mStep = 0.001f;
-
-                SliderFloatWidget shadowContrastControl = {};
-                shadowContrastControl.pData = &gSSSUniformData.mShadowContrast;
-                shadowContrastControl.mMin = 0.0f;
-                shadowContrastControl.mMax = 16.0f;
-                shadowContrastControl.mStep = 0.1f;
-
-                CheckboxWidget IgnoreEdgePixels = {};
-                IgnoreEdgePixels.pData = (bool*)&gSSSUniformData.mIgnoreEdgePixels;
-
-                CheckboxWidget BilinearSamplingOffsetMode = {};
-                BilinearSamplingOffsetMode.pData = (bool*)&gSSSUniformData.mBilinearSamplingOffsetMode;
-
-                DropdownWidget debugOutputControl = {};
-                debugOutputControl.pData = &gSSSUniformData.mDebugOutputMode;
-                static const char* debugOutputNames[] = { "None", "Edge Mask", "Thread Index", "Wave Index" };
-                debugOutputControl.pNames = debugOutputNames;
-                debugOutputControl.mCount = 4;
-
-                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Enable Screen Space Shadows", &SSSEnabled, WIDGET_TYPE_CHECKBOX));
-                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Surface Thickness", &surfaceThicknessControl, WIDGET_TYPE_SLIDER_FLOAT));
-                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Bilinear Threshold", &bilinearThresholdControl, WIDGET_TYPE_SLIDER_FLOAT));
-                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Shadow Contrast", &shadowContrastControl, WIDGET_TYPE_SLIDER_FLOAT));
-                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Ignore Edge Pixels", &IgnoreEdgePixels, WIDGET_TYPE_CHECKBOX));
-                luaRegisterWidget(
-                    uiAddComponentWidget(pSSSGui, "Bilinear Sampling Offset Mode", &BilinearSamplingOffsetMode, WIDGET_TYPE_CHECKBOX));
-                luaRegisterWidget(uiAddComponentWidget(pSSSGui, "Debug Ouput Mode", &debugOutputControl, WIDGET_TYPE_DROPDOWN));
-            }
-
-            GuiController::addGui();
+            GuiController::luaRegisterGui();
 
             if (pReloadDesc->mType & RELOAD_TYPE_RENDERTARGET)
             {
@@ -5816,9 +5720,8 @@ public:
 
             bool prev = gASMCpuSettings.mShowDebugTextures;
             gASMCpuSettings.mShowDebugTextures = true;
-            SetupASMDebugTextures(nullptr);
+            SetupASMDebugTextures();
             gASMCpuSettings.mShowDebugTextures = prev;
-            uiSetComponentActive(pUIASMDebugTexturesWindow, prev);
         }
 
         if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
@@ -5864,10 +5767,6 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
 
-            GuiController::removeGui();
-            uiRemoveComponent(pGuiWindow);
-            uiRemoveComponent(pSSSGui);
-            uiRemoveComponent(pLoadingGui);
             unloadProfilerUI();
 
             ESRAM_RESET_ALLOCS(pRenderer);
@@ -5876,11 +5775,6 @@ public:
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
         {
             removeRenderTargets();
-            if (pUIASMDebugTexturesWindow)
-            {
-                uiRemoveComponent(pUIASMDebugTexturesWindow);
-                pUIASMDebugTexturesWindow = NULL;
-            }
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
@@ -5993,7 +5887,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -7456,7 +7350,7 @@ public:
     void drawGUI(Cmd* cmd, uint32_t frameIdx)
     {
         cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "Draw UI");
-        cmdBeginDrawingUserInterface(cmd, pSwapChain, pSwapChain->ppRenderTargets[frameIdx]);
+        RenderTarget* pUIRenderTarget = cmdBeginDrawingUserInterface(cmd, pSwapChain, pSwapChain->ppRenderTargets[frameIdx]);
         {
             gFrameTimeDraw.mFontColor = 0xff00ffff;
             gFrameTimeDraw.mFontSize = 18.0f;
@@ -7464,7 +7358,7 @@ public:
             float2 txtSize = cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
             cmdDrawGpuProfile(cmd, float2(8.0f, txtSize.y + 75.f), gCurrentGpuProfileToken, &gFrameTimeDraw);
 
-            cmdDrawUserInterface(cmd);
+            cmdDrawUserInterface(cmd, pUIRenderTarget, gCurrentGpuProfileToken);
         }
         cmdEndDrawingUserInterface(cmd, pSwapChain);
         cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
@@ -9402,298 +9296,395 @@ void exitMarkers() { removeResource(pMarkerBuffer); }
 
 void GuiController::updateDynamicUI()
 {
-    if ((int)gCameraUniformData.mShadowType != GuiController::currentlyShadowType)
+    if (!gGuiActive)
     {
-        if (GuiController::currentlyShadowType == SHADOW_TYPE_ESM)
-            uiHideDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
-        else if (GuiController::currentlyShadowType == SHADOW_TYPE_VSM)
-            uiHideDynamicWidgets(&GuiController::vsmDynamicWidgets, pGuiWindow);
-        else if (GuiController::currentlyShadowType == SHADOW_TYPE_MSM)
-            uiHideDynamicWidgets(&GuiController::msmDynamicWidgets, pGuiWindow);
-        else if (GuiController::currentlyShadowType == SHADOW_TYPE_ASM)
-            uiHideDynamicWidgets(&GuiController::asmDynamicWidgets, pGuiWindow);
-        else if (GuiController::currentlyShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
-            uiHideDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, pGuiWindow);
+        return;
+    }
 
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gLoadingGuiDesc)))
+    {
+        uiLayoutAutoRows(1);
+        uiLabel("               [ProgressBar]               ", ALIGN_LEFT);
+        uiProgressBar(&sSDFProgressValue, sSDFProgressMaxValue, false);
+    }
+    uiEndWidgetWindow();
+
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
+    {
+        uiLayoutAutoRows(1);
+#if TEST_GPU_BREADCRUMBS
+        if (pRenderer->pGpu->mGpuMarkers)
+        {
+            for (uint32_t i = 0; i < RENDERING_STEP_COUNT; i++)
+            {
+                if (UI_WIDGET_IS_PRESSED(uiButton(gSimulateCrashButtonLabels[i])))
+                {
+                    bCrashedSteps[gUIRenderingStepIndices[i]] = true;
+                }
+            }
+        }
+#endif
+
+        uiCheckbox("Hold triangles", &gAppSettings.mHoldFilteredTriangles);
+
+        uiLayoutAutoRows(2);
+        static const char* shadowTypeNames[] = { "ESM Exponential Shadow Mapping", "ASM Adaptive Shadow Map",
+                                                 "SDF Signed Distance Field Mesh Shadow", "VSM Variance Shadow Mapping",
+                                                 "MSM Moments Shadow Mapping" };
+
+        static const uint32_t shadowTypeCount = sizeof(shadowTypeNames) / sizeof(shadowTypeNames[0]);
+        uiLabel("Shadow Type", ALIGN_LEFT);
+        gCameraUniformData.mShadowType =
+            UI_WIDGET_GET_SELECTED(uiDropdown(shadowTypeNames, shadowTypeCount, gCameraUniformData.mShadowType));
+
+        // MSAA Settings
+        {
+            static const char* msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
+            uint32_t           msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMsaaLevel) >> 1);
+
+            uiLabel("MSAA", ALIGN_LEFT);
+            uint32_t selectedMsaaIndex =
+                UI_WIDGET_GET_SELECTED(uiDropdown(msaaSampleNames, msaaOptionsCount, gAppSettings.mMsaaIndexRequested));
+            if (selectedMsaaIndex != gAppSettings.mMsaaIndexRequested)
+            {
+                gAppSettings.mMsaaIndexRequested = selectedMsaaIndex;
+                ReloadDesc reloadDesc;
+                reloadDesc.mType = RELOAD_TYPE_RENDERTARGET; /*TODO: new type */
+                requestReload(&reloadDesc);
+            }
+        }
+
+        uiLayoutAutoRows(3);
+        uiLabel("Sun Control", ALIGN_LEFT);
+        bool sunControlChanged =
+            UI_WIDGET_IS_CHANGED(uiSliderFloat2(&gLightCpuSettings.mSunControl, float2(-PI), float2(PI), float2(0.00001f)));
+        if (gCameraUniformData.mShadowType == SHADOW_TYPE_ASM && sunControlChanged)
+        {
+            LightShadowPlayground::refreshASM(NULL);
+        }
+
+        // ESM
         if (gCameraUniformData.mShadowType == SHADOW_TYPE_ESM)
         {
-            uiShowDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
+            uiLayoutAutoRows(2);
+            uiLabel("ESM Control", ALIGN_LEFT);
+            uiSliderFloat(&gEsmCpuSettings.mEsmControl, 1.0f, 400.0f, 1.0f);
         }
+        // VSM
         else if (gCameraUniformData.mShadowType == SHADOW_TYPE_VSM)
         {
-            uiShowDynamicWidgets(&GuiController::vsmDynamicWidgets, pGuiWindow);
+            uiLayoutAutoRows(2);
+            uiLabel("Min Variance", ALIGN_LEFT);
+            uiSliderFloat(&gCameraUniformData.mVSM.mMinVariance, 0.0f, 0.0002f, 0.00001f);
+            uiLayoutAutoRows(3);
+            uiLabel("VSM Bleeding Reduction", ALIGN_LEFT);
+            uiSliderFloat2(&gCameraUniformData.mVSM.mBleedingReduction, float2(0.0f), float2(1.0f), float2(1.0f));
         }
+        // MSM
         else if (gCameraUniformData.mShadowType == SHADOW_TYPE_MSM)
         {
-            uiShowDynamicWidgets(&GuiController::msmDynamicWidgets, pGuiWindow);
+            uiLayoutAutoRows(2);
+            uiLabel("Rounding Error Correction", ALIGN_LEFT);
+            uiSliderFloat(&gCameraUniformData.mMSM.mRoundingErrorCorrection, 1.0e-6f, 6.0e-5f, 1.0e-7f);
+            uiLabel("MSM Bleeding Reduction", ALIGN_LEFT);
+            uiSliderFloat(&gCameraUniformData.mMSM.mBleedingReduction, 0.01f, 1.0f, 0.01f);
         }
+        // ASM
         else if (gCameraUniformData.mShadowType == SHADOW_TYPE_ASM)
         {
-            uiShowDynamicWidgets(&GuiController::asmDynamicWidgets, pGuiWindow);
-            LightShadowPlayground::refreshASM(nullptr);
-            LightShadowPlayground::resetLightDir(nullptr);
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_PRESSED(uiButton("Refresh Cache")))
+            {
+                LightShadowPlayground::refreshASM(NULL);
+            }
+            uiCheckbox("Sun can move", &gASMCpuSettings.mSunCanMove);
+            uiCheckbox("Parallax corrected", &gASMCpuSettings.mEnableParallax);
+            uiLayoutAutoRows(2);
+            uiLabel("Max tiles to render per frame", ALIGN_LEFT);
+            uiSliderUint(&gASMMaxTilesPerPass, 1, ASM_MAX_TILES_PER_PASS, 1);
+            uiLabel("Light Update Angle", ALIGN_LEFT);
+            uiSliderFloat(&gLightDirUpdateAngle, 0.0f, 5.0f, 0.01f);
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_PRESSED(uiButton("Reset Light Dir")))
+            {
+                LightShadowPlayground::resetLightDir(NULL);
+            }
+            uiLayoutAutoRows(2);
+            uiLabel("Penumbra Size", ALIGN_LEFT);
+            uiSliderFloat(&gASMCpuSettings.mPenumbraSize, 1.0f, 150.0f, 1.0f);
+            uiLabel("Parallax Step Distance", ALIGN_LEFT);
+            uiSliderFloat(&gASMCpuSettings.mParallaxStepDistance, 1.0f, 100.0f, 1.0f);
+            uiLabel("Parallax Step Z Bias", ALIGN_LEFT);
+            uiSliderFloat(&gASMCpuSettings.mParallaxStepBias, 1.0f, 200.0f, 1.0f);
+            uiLayoutAutoRows(1);
+            uiCheckbox("Display ASM Debug Textures", &gASMCpuSettings.mShowDebugTextures);
+
+            if ((int)gCameraUniformData.mShadowType != GuiController::currentlyShadowType)
+            {
+                LightShadowPlayground::refreshASM(nullptr);
+                LightShadowPlayground::resetLightDir(nullptr);
+            }
         }
+        // Baked SDF
         else if (gCameraUniformData.mShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
         {
-            uiShowDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, pGuiWindow);
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_PRESSED(uiButton("Generate Missing SDF")))
+            {
+                LightShadowPlayground::checkForMissingSDFDataAsync(NULL);
+            }
+            uiCheckbox("Automatic Sun Movement", &gLightCpuSettings.mAutomaticSunMovement);
+            uiLayoutAutoRows(2);
+            uiLabel("Light Source Angle", ALIGN_LEFT);
+            uiSliderFloat(&gLightCpuSettings.mSourceAngle, 0.001f, 4.0f, 0.001f);
+            uiLayoutAutoRows(1);
+            uiCheckbox("Display baked SDF mesh data on the screen", &gBakedSDFMeshSettings.mDrawSDFMeshVisualization);
+        }
+
+        // VSM and MSM blur
+        if (gCameraUniformData.mShadowType == SHADOW_TYPE_VSM || gCameraUniformData.mShadowType == SHADOW_TYPE_MSM)
+        {
+            uiLayoutAutoRows(2);
+            uiLabel("Gaussian Blur Kernel Radius", ALIGN_LEFT);
+            uiSliderUint(&gBlurConstantsData.mFilterRadius, 1, 16, 1);
+            uiLabel("Gaussian Blur Sigma", ALIGN_LEFT);
+            uiSliderFloat(&gGaussianBlurSigma[0], 0.1f, 5.0f, 0.1f);
+        }
+
+        // Scripts
+        {
+            int testScriptCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+            uiLayoutAutoRows(2);
+            uiLabel("Test Scripts", ALIGN_LEFT);
+            gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, testScriptCount, gCurrentScriptIndex));
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
+            {
+                RunScript(NULL);
+            }
         }
 
         GuiController::currentlyShadowType = (ShadowType)gCameraUniformData.mShadowType;
     }
-}
+    uiEndWidgetWindow();
 
-void GuiController::addGui()
-{
-    // const float lightPosBound = 300.0f;
-    // const float minusXPosBias = -150.f;
-
-    static const char* shadowTypeNames[] = { "(ESM) Exponential Shadow Mapping", "(ASM) Adaptive Shadow Map",
-                                             "(SDF) Signed Distance Field Mesh Shadow", "(VSM) Variance Shadow Mapping",
-                                             "(MSM) Moments Shadow Mapping" };
-
-    static const uint32_t shadowTypeCount = sizeof(shadowTypeNames) / sizeof(shadowTypeNames[0]);
-
-    SliderFloat2Widget sunX;
-    sunX.pData = &gLightCpuSettings.mSunControl;
-    sunX.mMin = float2(-PI);
-    sunX.mMax = float2(PI);
-    sunX.mStep = float2(0.00001f);
-
-    SliderFloatWidget esmControlUI;
-    esmControlUI.pData = &gEsmCpuSettings.mEsmControl;
-    esmControlUI.mMin = 1.f;
-    esmControlUI.mMax = 400.0f;
-
-    SliderUintWidget BlurKernelSizeControlUI;
-    BlurKernelSizeControlUI.pData = &gBlurConstantsData.mFilterRadius;
-    BlurKernelSizeControlUI.mMin = 1;
-    BlurKernelSizeControlUI.mMax = 16;
-
-    SliderFloatWidget GaussianBlurSigmaControlUI;
-    GaussianBlurSigmaControlUI.pData = &gGaussianBlurSigma[0];
-    GaussianBlurSigmaControlUI.mMin = 0.1f;
-    GaussianBlurSigmaControlUI.mMax = 5.0f;
-    GaussianBlurSigmaControlUI.mStep = 0.1f;
-
-    SliderFloatWidget vsmMinVarianceControlUI;
-    vsmMinVarianceControlUI.pData = &gCameraUniformData.mVSM.mMinVariance;
-    vsmMinVarianceControlUI.mMin = 0.0f;
-    vsmMinVarianceControlUI.mMax = 0.0002f;
-    vsmMinVarianceControlUI.mStep = 0.00001f;
-    strncpy(vsmMinVarianceControlUI.mFormat, "%.5f", 5);
-
-    SliderFloat2Widget vsmBleedingControlUI;
-    vsmBleedingControlUI.pData = &gCameraUniformData.mVSM.mBleedingReduction;
-    vsmBleedingControlUI.mMin = float2(0.0f);
-    vsmBleedingControlUI.mMax = float2(1.0f);
-
-    SliderFloatWidget msmRoundingErrorCorrectionControlUI;
-    msmRoundingErrorCorrectionControlUI.pData = &gCameraUniformData.mMSM.mRoundingErrorCorrection;
-    msmRoundingErrorCorrectionControlUI.mMin = 1.0e-6f;
-    msmRoundingErrorCorrectionControlUI.mMax = 6.0e-5f;
-    msmRoundingErrorCorrectionControlUI.mStep = 1.0e-7f;
-    strncpy(msmRoundingErrorCorrectionControlUI.mFormat, "%.8f", 5);
-
-    SliderFloatWidget msmBleedingReductionFactorControlUI;
-    msmBleedingReductionFactorControlUI.pData = &gCameraUniformData.mMSM.mBleedingReduction;
-    msmBleedingReductionFactorControlUI.mMin = 0.01f;
-    msmBleedingReductionFactorControlUI.mMax = 1.0f;
-    msmBleedingReductionFactorControlUI.mStep = 0.01f;
-
-    CheckboxWidget checkbox;
-    checkbox.pData = &gAppSettings.mHoldFilteredTriangles;
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Hold triangles", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-    DropdownWidget ddShadowType;
-    ddShadowType.pData = &gCameraUniformData.mShadowType;
-    ddShadowType.pNames = shadowTypeNames;
-    ddShadowType.mCount = shadowTypeCount;
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Shadow Type", &ddShadowType, WIDGET_TYPE_DROPDOWN));
-
-    // MSAA Settings
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gSSSGuiDesc)))
     {
-        static const char* msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
-        uint32_t           msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMsaaLevel) >> 1);
-
-        DropdownWidget ddMSAA;
-        ddMSAA.pData = &gAppSettings.mMsaaIndexRequested;
-        ddMSAA.pNames = msaaSampleNames;
-        ddMSAA.mCount = msaaOptionsCount;
-        UIWidget* msaaWidget = uiAddComponentWidget(pGuiWindow, "MSAA", &ddMSAA, WIDGET_TYPE_DROPDOWN);
-        uiSetWidgetOnEditedCallback(msaaWidget, nullptr,
-                                    [](void* pUserData)
-                                    {
-                                        UNREF_PARAM(pUserData);
-                                        ReloadDesc reloadDesc;
-                                        reloadDesc.mType = RELOAD_TYPE_RENDERTARGET; /*TODO: new type */
-                                        requestReload(&reloadDesc);
-                                    });
-        luaRegisterWidget(msaaWidget);
+        uiLayoutAutoRows(1);
+        uiCheckbox("Enable Screen Space Shadows", (bool*)&gCameraUniformData.mSSSEnabled);
+        uiLayoutAutoRows(2);
+        uiLabel("Surface Thickness", ALIGN_LEFT);
+        uiSliderFloat(&gSSSUniformData.mSurfaceThickness, 0.0f, 0.3f, 0.0001f);
+        uiLabel("Bilinear Threshold", ALIGN_LEFT);
+        uiSliderFloat(&gSSSUniformData.mBilinearThreshold, 0.0f, 0.5f, 0.001f);
+        uiLabel("Shadow Contrast", ALIGN_LEFT);
+        uiSliderFloat(&gSSSUniformData.mShadowContrast, 0.0f, 16.0f, 0.1f);
+        uiLayoutAutoRows(1);
+        uiCheckbox("Ignore Edge Pixels", (bool*)&gSSSUniformData.mIgnoreEdgePixels);
+        uiCheckbox("Bilinear Sampling Offset Mode", (bool*)&gSSSUniformData.mBilinearSamplingOffsetMode);
+        {
+            uiLayoutAutoRows(2);
+            static const char* debugOutputNames[] = { "None", "Edge Mask", "Thread Index", "Wave Index" };
+            uiLabel("Debug Ouput Mode", ALIGN_LEFT);
+            gSSSUniformData.mDebugOutputMode =
+                UI_WIDGET_GET_SELECTED(uiDropdown(debugOutputNames, TF_ARRAY_COUNT(debugOutputNames), gSSSUniformData.mDebugOutputMode));
+        }
     }
+    uiEndWidgetWindow();
 
+    if (gASMCpuSettings.mShowDebugTextures)
     {
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::esmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::esmDynamicWidgets, "ESM Control", &esmControlUI, WIDGET_TYPE_SLIDER_FLOAT));
-    }
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gUIASMDebugTexturesWindowDesc)))
+        {
+            float                 scale = 0.15f;
+            float2                screenSize = { (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight };
+            float2                texSize = screenSize * scale;
+            static const Texture* textures[3];
+            textures[0] = pRenderTargetASMDepthAtlas->pTexture;
+            textures[1] = pRenderTargetASMDEMAtlas->pTexture;
+            textures[2] = pRenderTargetASMIndirection[0]->pTexture;
+            int texturesCount = TF_ARRAY_COUNT(textures);
 
-    {
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::vsmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
-        luaRegisterWidget(
-            uiAddDynamicWidgets(&GuiController::vsmDynamicWidgets, "Min Variance", &vsmMinVarianceControlUI, WIDGET_TYPE_SLIDER_FLOAT));
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::vsmDynamicWidgets, "VSM Bleeding Reduction", &vsmBleedingControlUI,
-                                              WIDGET_TYPE_SLIDER_FLOAT2));
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::vsmDynamicWidgets, "Gaussian Blur Kernel Radius", &BlurKernelSizeControlUI,
-                                              WIDGET_TYPE_SLIDER_UINT));
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::vsmDynamicWidgets, "Gaussian Blur Sigma", &GaussianBlurSigmaControlUI,
-                                              WIDGET_TYPE_SLIDER_FLOAT));
-    }
-
-    {
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::msmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::msmDynamicWidgets, "Rounding Error Correction",
-                                              &msmRoundingErrorCorrectionControlUI, WIDGET_TYPE_SLIDER_FLOAT));
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::msmDynamicWidgets, "MSM Bleeding Reduction",
-                                              &msmBleedingReductionFactorControlUI, WIDGET_TYPE_SLIDER_FLOAT));
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::msmDynamicWidgets, "Gaussian Blur Kernel Radius", &BlurKernelSizeControlUI,
-                                              WIDGET_TYPE_SLIDER_UINT));
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::msmDynamicWidgets, "Gaussian Blur Sigma", &GaussianBlurSigmaControlUI,
-                                              WIDGET_TYPE_SLIDER_FLOAT));
-    }
-
-    {
-        UIWidget* pSunControl = uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2);
-        uiSetWidgetOnActiveCallback(pSunControl, nullptr, LightShadowPlayground::refreshASM);
-        luaRegisterWidget(pSunControl);
-
-        ButtonWidget button;
-        UIWidget*    pRefreshCache = uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Refresh Cache", &button, WIDGET_TYPE_BUTTON);
-        uiSetWidgetOnEditedCallback(pRefreshCache, nullptr, LightShadowPlayground::refreshASM);
-        luaRegisterWidget(pRefreshCache);
-
-        checkbox.pData = &gASMCpuSettings.mSunCanMove;
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Sun can move", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-        checkbox.pData = &gASMCpuSettings.mEnableParallax;
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Parallax corrected", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-        SliderUintWidget maxTilesPerPass;
-        maxTilesPerPass.mMin = 1;
-        maxTilesPerPass.mMax = ASM_MAX_TILES_PER_PASS;
-        maxTilesPerPass.mStep = 1;
-        maxTilesPerPass.pData = &gASMMaxTilesPerPass;
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Max tiles to render per frame", &maxTilesPerPass,
-                                              WIDGET_TYPE_SLIDER_UINT));
-
-        SliderFloatWidget lightUpdateAngle;
-        lightUpdateAngle.mMin = 0.0f;
-        lightUpdateAngle.mMax = 5.0f;
-        lightUpdateAngle.mStep = 0.01f;
-        lightUpdateAngle.pData = &gLightDirUpdateAngle;
-        luaRegisterWidget(
-            uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Light Update Angle", &lightUpdateAngle, WIDGET_TYPE_SLIDER_FLOAT));
-
-        ButtonWidget button_reset;
-        UIWidget*    pResetLightDir =
-            uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Reset Light Dir", &button_reset, WIDGET_TYPE_BUTTON);
-        uiSetWidgetOnEditedCallback(pResetLightDir, nullptr, LightShadowPlayground::resetLightDir);
-        luaRegisterWidget(pResetLightDir);
-
-        SliderFloatWidget sliderFloat;
-        sliderFloat.pData = &gASMCpuSettings.mPenumbraSize;
-        sliderFloat.mMin = 1.f;
-        sliderFloat.mMax = 150.f;
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Penumbra Size", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
-
-        sliderFloat.pData = &gASMCpuSettings.mParallaxStepDistance;
-        sliderFloat.mMin = 1.f;
-        sliderFloat.mMax = 100.f;
-        luaRegisterWidget(
-            uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Parallax Step Distance", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
-
-        sliderFloat.pData = &gASMCpuSettings.mParallaxStepBias;
-        sliderFloat.mMin = 1.f;
-        sliderFloat.mMax = 200.f;
-        luaRegisterWidget(
-            uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Parallax Step Z Bias", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
-
-        checkbox.pData = &gASMCpuSettings.mShowDebugTextures;
-        UIWidget* pDisplayASMDebug =
-            uiAddDynamicWidgets(&GuiController::asmDynamicWidgets, "Display ASM Debug Textures", &checkbox, WIDGET_TYPE_CHECKBOX);
-        uiSetWidgetOnDeactivatedAfterEditCallback(pDisplayASMDebug, nullptr, SetupASMDebugTextures);
-        luaRegisterWidget(pDisplayASMDebug);
-    }
-    {
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
-        SeparatorWidget separator;
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "", &separator, WIDGET_TYPE_SEPARATOR));
-
-        ButtonWidget generateSDFButtonWidget;
-        UIWidget*    pGenerateSDF = uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Generate Missing SDF",
-                                                     &generateSDFButtonWidget, WIDGET_TYPE_BUTTON);
-        uiSetWidgetOnEditedCallback(pGenerateSDF, nullptr, LightShadowPlayground::checkForMissingSDFDataAsync);
-        luaRegisterWidget(pGenerateSDF);
-
-        checkbox.pData = &gLightCpuSettings.mAutomaticSunMovement;
-        luaRegisterWidget(
-            uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Automatic Sun Movement", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-        SliderFloatWidget sliderFloat;
-        sliderFloat.pData = &gLightCpuSettings.mSourceAngle;
-        sliderFloat.mMin = 0.001f;
-        sliderFloat.mMax = 4.f;
-        luaRegisterWidget(
-            uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Light Source Angle", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
-
-        checkbox.pData = &gBakedSDFMeshSettings.mDrawSDFMeshVisualization;
-        luaRegisterWidget(uiAddDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, "Display baked SDF mesh data on the screen",
-                                              &checkbox, WIDGET_TYPE_CHECKBOX));
-    }
-
-    DropdownWidget ddTestScripts;
-    ddTestScripts.pData = &gCurrentScriptIndex;
-    ddTestScripts.pNames = gTestScripts;
-    ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
-
-    ButtonWidget bRunScript;
-    UIWidget*    pRunScript = uiAddComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-    uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-    luaRegisterWidget(pRunScript);
-
-    if (gCameraUniformData.mShadowType == SHADOW_TYPE_ESM)
-    {
-        GuiController::currentlyShadowType = SHADOW_TYPE_ESM;
-        uiShowDynamicWidgets(&GuiController::esmDynamicWidgets, pGuiWindow);
-    }
-    else if (gCameraUniformData.mShadowType == SHADOW_TYPE_VSM)
-    {
-        GuiController::currentlyShadowType = SHADOW_TYPE_VSM;
-        uiShowDynamicWidgets(&GuiController::vsmDynamicWidgets, pGuiWindow);
-    }
-    else if (gCameraUniformData.mShadowType == SHADOW_TYPE_MSM)
-    {
-        GuiController::currentlyShadowType = SHADOW_TYPE_MSM;
-        uiShowDynamicWidgets(&GuiController::msmDynamicWidgets, pGuiWindow);
-    }
-    else if (gCameraUniformData.mShadowType == SHADOW_TYPE_ASM)
-    {
-        GuiController::currentlyShadowType = SHADOW_TYPE_ASM;
-        uiShowDynamicWidgets(&GuiController::asmDynamicWidgets, pGuiWindow);
-    }
-    else if (gCameraUniformData.mShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
-    {
-        GuiController::currentlyShadowType = SHADOW_TYPE_MESH_BAKED_SDF;
-        uiShowDynamicWidgets(&GuiController::bakedSDFDynamicWidgets, pGuiWindow);
+            uiLayoutAutoRows(1);
+            uiLabel("Debug RTs", ALIGN_CENTER);
+            uiLayoutSpaceBegin(LAYOUT_STATIC, 0, texturesCount);
+            float texPosX = 0.0f;
+            for (int i = 0; i < texturesCount; i++)
+            {
+                uiLayoutSpacePush(vec2(texPosX, 0), texSize);
+                uiDebugTexture(textures[i], texSize);
+                texPosX += texSize.x + 10.0f;
+            }
+            uiLayoutSpaceEnd();
+        }
+        uiEndWidgetWindow();
     }
 }
 
-void GuiController::removeGui()
+void GuiController::luaRegisterGui()
 {
-    uiRemoveDynamicWidgets(&esmDynamicWidgets);
-    uiRemoveDynamicWidgets(&vsmDynamicWidgets);
-    uiRemoveDynamicWidgets(&msmDynamicWidgets);
-    uiRemoveDynamicWidgets(&sdfDynamicWidgets);
-    uiRemoveDynamicWidgets(&asmDynamicWidgets);
-    uiRemoveDynamicWidgets(&bakedSDFDynamicWidgets);
+    LuaWidgetVariableDesc luaVarDesc = {};
+    LuaWidgetFunctionDesc luaFuncDesc = {};
+
+    // checkboxes
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pLabel = "Enable Screen Space Shadows";
+    luaVarDesc.pBool = (bool*)&gCameraUniformData.mSSSEnabled;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Ignore Edge Pixels";
+    luaVarDesc.pBool = (bool*)&gSSSUniformData.mIgnoreEdgePixels;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Bilinear Sampling Offset Mode";
+    luaVarDesc.pBool = (bool*)&gSSSUniformData.mBilinearSamplingOffsetMode;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Hold triangles";
+    luaVarDesc.pBool = &gAppSettings.mHoldFilteredTriangles;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Sun can move";
+    luaVarDesc.pBool = &gASMCpuSettings.mSunCanMove;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Parallax corrected";
+    luaVarDesc.pBool = &gASMCpuSettings.mEnableParallax;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Display ASM Debug Textures";
+    luaVarDesc.pBool = &gASMCpuSettings.mShowDebugTextures;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Automatic Sun Movement";
+    luaVarDesc.pBool = &gLightCpuSettings.mAutomaticSunMovement;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Display baked SDF mesh data on the screen";
+    luaVarDesc.pBool = &gBakedSDFMeshSettings.mDrawSDFMeshVisualization;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // float sliders
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+    luaVarDesc.pLabel = "Surface Thickness";
+    luaVarDesc.pFloat = &gSSSUniformData.mSurfaceThickness;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Bilinear Threshold";
+    luaVarDesc.pFloat = &gSSSUniformData.mBilinearThreshold;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Shadow Contrast";
+    luaVarDesc.pFloat = &gSSSUniformData.mShadowContrast;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "ESM Control";
+    luaVarDesc.pFloat = &gEsmCpuSettings.mEsmControl;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Min Variance";
+    luaVarDesc.pFloat = &gCameraUniformData.mVSM.mMinVariance;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Gaussian Blur Sigma";
+    luaVarDesc.pFloat = &gGaussianBlurSigma[0];
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Rounding Error Correction";
+    luaVarDesc.pFloat = &gCameraUniformData.mMSM.mRoundingErrorCorrection;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "MSM Bleeding Reduction";
+    luaVarDesc.pFloat = &gCameraUniformData.mMSM.mBleedingReduction;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Light Update Angle";
+    luaVarDesc.pFloat = &gLightDirUpdateAngle;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Penumbra Size";
+    luaVarDesc.pFloat = &gASMCpuSettings.mPenumbraSize;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Parallax Step Distance";
+    luaVarDesc.pFloat = &gASMCpuSettings.mParallaxStepDistance;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Parallax Step Z Bias";
+    luaVarDesc.pFloat = &gASMCpuSettings.mParallaxStepBias;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Light Source Angle";
+    luaVarDesc.pFloat = &gLightCpuSettings.mSourceAngle;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // float2 sliders
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT2;
+    luaVarDesc.pLabel = "Sun Control";
+    luaVarDesc.pFloat2 = &gLightCpuSettings.mSunControl;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pLabel = "Sun Control";
+    luaFuncDesc.pFuncData = NULL;
+    luaFuncDesc.pFunc = LightShadowPlayground::refreshASM;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaVarDesc.pLabel = "VSM Bleeding Reduction";
+    luaVarDesc.pFloat2 = &gCameraUniformData.mVSM.mBleedingReduction;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // uint slider
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+    luaVarDesc.pLabel = "Gaussian Blur Kernel Radius";
+    luaVarDesc.pUint = &gBlurConstantsData.mFilterRadius;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Max tiles to render per frame";
+    luaVarDesc.pUint = &gASMMaxTilesPerPass;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // dropdowns
+    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+    luaVarDesc.pLabel = "Debug Ouput Mode";
+    luaVarDesc.pUint = &gSSSUniformData.mDebugOutputMode;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Shadow Type";
+    luaVarDesc.pUint = &gCameraUniformData.mShadowType;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "MSAA";
+    luaVarDesc.pUint = &gAppSettings.mMsaaIndexRequested;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pLabel = "MSAA";
+    luaFuncDesc.pFuncData = NULL;
+    luaFuncDesc.pFunc = [](void* pUserData)
+    {
+        UNREF_PARAM(pUserData);
+        ReloadDesc reloadDesc;
+        reloadDesc.mType = RELOAD_TYPE_RENDERTARGET; /*TODO: new type */
+        requestReload(&reloadDesc);
+    };
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaVarDesc.pLabel = "Test Scripts";
+    luaVarDesc.pUint = &gCurrentScriptIndex;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // progress bars
+    luaVarDesc.mWidgetType = WIDGET_TYPE_PROGRESS_BAR;
+    luaVarDesc.pLabel = "               [ProgressBar]               ";
+    luaVarDesc.pSize = &sSDFProgressValue;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // button functions
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pFuncData = NULL;
+    luaFuncDesc.pLabel = "Refresh Cache";
+    luaFuncDesc.pFunc = LightShadowPlayground::refreshASM;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaFuncDesc.pLabel = "Reset Light Dir";
+    luaFuncDesc.pFunc = LightShadowPlayground::resetLightDir;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaFuncDesc.pLabel = "Generate Missing SDF";
+    luaFuncDesc.pFunc = LightShadowPlayground::checkForMissingSDFDataAsync;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaFuncDesc.pLabel = "Run"; // script
+    luaFuncDesc.pFunc = RunScript;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+
+#if TEST_GPU_BREADCRUMBS
+    if (pRenderer->pGpu->mGpuMarkers)
+    {
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        for (uint32_t i = 0; i < RENDERING_STEP_COUNT; i++)
+        {
+            gUIRenderingStepIndices[i] = i;
+            snprintf(gSimulateCrashButtonLabels[i], MAX_LABEL_STR_LENGTH, "Simulate crash (%s)", gMarkerNames[i]);
+            LuaWidgetFunctionCallback crashCallback = [](void* pUserData) { bCrashedSteps[*(uint32_t*)pUserData] = true; };
+
+            luaFuncDesc.pLabel = gSimulateCrashButtonLabels[i];
+            luaFuncDesc.pFunc = crashCallback;
+            luaFuncDesc.pFuncData = &gUIRenderingStepIndices[i];
+            luaRegisterWidgetFunction(&luaFuncDesc);
+        }
+    }
+#endif
 }
 DEFINE_APPLICATION_MAIN(LightShadowPlayground)

@@ -158,15 +158,8 @@
       <File Name="../../../../Common_3/Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.c"/>
       <File Name="../../../../Common_3/Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"/>
     </VirtualDirectory>
-    <VirtualDirectory Name="imgui">
-      <File Name="../../../../Common_3/Application/ThirdParty/OpenSource/imgui/imconfig.h"/>
-      <File Name="../../../../Common_3/Application/ThirdParty/OpenSource/imgui/imgui.cpp"/>
-      <File Name="../../../../Common_3/Application/ThirdParty/OpenSource/imgui/imgui.h"/>
-      <File Name="../../../../Common_3/Application/ThirdParty/OpenSource/imgui/imgui_demo.cpp"/>
-      <File Name="../../../../Common_3/Application/ThirdParty/OpenSource/imgui/imgui_draw.cpp"/>
-      <File Name="../../../../Common_3/Application/ThirdParty/OpenSource/imgui/imgui_internal.h"/>
-      <File Name="../../../../Common_3/Application/ThirdParty/OpenSource/imgui/imgui_widgets.cpp"/>
-      <File Name="../../../../Common_3/Application/ThirdParty/OpenSource/imgui/imgui_tables.cpp"/>
+    <VirtualDirectory Name="nuklear">
+      <File Name="../../../../Common_3/Application/ThirdParty/OpenSource/nuklear/nuklear.h"/>
     </VirtualDirectory>
     <VirtualDirectory Name="LUA">
       <File Name="../../../../Common_3/Game/ThirdParty/OpenSource/lua-5.3.5/src/lapi.c"/>
@@ -260,8 +253,12 @@
   <VirtualDirectory Name="UI">
     <VirtualDirectory Name="Shaders">
       <VirtualDirectory Name="FSL">
-        <File Name="../../../../Common_3/Application/UI/Shaders/FSL/ImGui.frag.fsl"/>
-        <File Name="../../../../Common_3/Application/UI/Shaders/FSL/ImGui.vert.fsl"/>
+        <File Name="../../../../Common_3/Application/UI/Shaders/FSL/Nuklear.frag.fsl"/>
+        <File Name="../../../../Common_3/Application/UI/Shaders/FSL/Nuklear.vert.fsl"/>
+        <File Name="../../../../Common_3/Application/UI/Shaders/FSL/Nuklear.srt.h"/>
+        <File Name="../../../../Common_3/Application/UI/Shaders/FSL/NuklearResources.h"/>
+        <File Name="../../../../Common_3/Application/UI/Shaders/FSL/SwapchainDraw.frag.fsl"/>
+        <File Name="../../../../Common_3/Application/UI/Shaders/FSL/SwapchainDraw.vert.fsl"/>
         <File Name="../../../../Common_3/Application/UI/Shaders/FSL/TexturedMesh.frag.fsl"/>
         <File Name="../../../../Common_3/Application/UI/Shaders/FSL/TexturedMesh.vert.fsl"/>
       </VirtualDirectory>

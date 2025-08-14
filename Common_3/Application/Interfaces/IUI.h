@@ -49,6 +49,7 @@ typedef struct RenderTarget   RenderTarget;
 typedef struct SwapChain      SwapChain;
 typedef struct PipelineCache  PipelineCache;
 typedef struct TypeInfoStruct TypeInfoStruct;
+typedef struct Texture        Texture;
 
 #define MAX_LABEL_STR_LENGTH              128
 #define MAX_FORMAT_STR_LENGTH             30
@@ -56,18 +57,17 @@ typedef struct TypeInfoStruct TypeInfoStruct;
 #define COMPACT_UI_LABEL_WIDTH_PERCENTAGE 40
 #define COMPACT_UI_SLIDER_CURSOR_SIZE     5.0f
 /****************************************************************************/
-// MARK: - UI Widget Data Structures
+// MARK: - Forge UI Widget API
 /****************************************************************************/
-typedef void (*WidgetCallback)(void* pUserData);
-typedef void (*WindowCallback)(void* pUserData);
+typedef struct UIWidget UIWidget;
+typedef void*           UIWindowHandle;
 
-enum WidgetType
+enum UIWidgetType
 {
     WIDGET_TYPE_COLLAPSING_HEADER,
     WIDGET_TYPE_DEBUG_TEXTURES,
     WIDGET_TYPE_LABEL,
     WIDGET_TYPE_COLOR_LABEL,
-    WIDGET_TYPE_HORIZONTAL_SPACE,
     WIDGET_TYPE_SEPARATOR,
     WIDGET_TYPE_VERTICAL_SEPARATOR,
     WIDGET_TYPE_BUTTON,
@@ -79,12 +79,11 @@ enum WidgetType
     WIDGET_TYPE_SLIDER_UINT,
     WIDGET_TYPE_RADIO_BUTTON,
     WIDGET_TYPE_CHECKBOX,
-    WIDGET_TYPE_ONE_LINE_CHECKBOX,
-    WIDGET_TYPE_CURSOR_LOCATION,
     WIDGET_TYPE_DROPDOWN,
     WIDGET_TYPE_COLUMN,
     WIDGET_TYPE_PROGRESS_BAR,
-    WIDGET_TYPE_COLOR_SLIDER,
+    WIDGET_TYPE_COLOR_RGBA8_SLIDER,
+    WIDGET_TYPE_COLOR_RGBA32_SLIDER,
     WIDGET_TYPE_HISTOGRAM,
     WIDGET_TYPE_PLOT_LINES,
     WIDGET_TYPE_COLOR_PICKER,
@@ -92,394 +91,354 @@ enum WidgetType
     WIDGET_TYPE_TEXTBOX,
     WIDGET_TYPE_DYNAMIC_TEXT,
     WIDGET_TYPE_FILLED_RECT,
-    WIDGET_TYPE_DRAW_TEXT,
-    WIDGET_TYPE_DRAW_TOOLTIP,
-    WIDGET_TYPE_DRAW_LINE,
-    WIDGET_TYPE_DRAW_CURVE,
-    WIDGET_TYPE_CUSTOM
+    WIDGET_TYPE_TOOLTIP,
+    WIDGET_TYPE_LINE,
+    WIDGET_TYPE_CURVE,
+    WIDGET_TYPE_CUSTOM_CHART
 };
 
-typedef struct UIWidget
+enum UIWidgetState
 {
-    WidgetType mType = {};     // Type of the underlying widget
-    void*      pWidget = NULL; // Underlying widget
-
-    void*          pOnHoverUserData = NULL;
-    WidgetCallback pOnHover = NULL; // Widget is hovered, usable, and not blocked by anything.
-    void*          pOnActiveUserData = NULL;
-    WidgetCallback pOnActive = NULL; // Widget is currently active (ex. button being held)
-    void*          pOnFocusUserData = NULL;
-    WidgetCallback pOnFocus = NULL; // Widget is currently focused (for keyboard/gamepad nav)
-    void*          pOnEditedUserData = NULL;
-    WidgetCallback pOnEdited = NULL; // Widget just changed its underlying value or was pressed.
-    void*          pOnDeactivatedUserData = NULL;
-    WidgetCallback pOnDeactivated = NULL; // Widget was just made inactive from an active state.  This is useful for undo/redo patterns.
-    void*          pOnDeactivatedAfterEditUserData = NULL;
-    WidgetCallback pOnDeactivatedAfterEdit = NULL; // Widget was just made inactive from an active state and changed its underlying value.
-                                                   // This is useful for undo/redo patterns.
-
-    char mLabel[MAX_LABEL_STR_LENGTH]{};
-
-    // Set this to process deferred callbacks that may cause global program state changes.
-    bool mDeferred = false;
-
-    bool mHovered = false;
-    bool mActive = false;
-    bool mFocused = false;
-    bool mEdited = false;
-    bool mDeactivated = false;
-    bool mDeactivatedAfterEdit = false;
-    bool mSameLine = false;
-
-    // Stores the screen space position of the widget
-    float2 mDisplayPosition;
-} UIWidget;
-
-typedef struct CollapsingHeaderWidget
-{
-    // array of UIWidget*
-    UIWidget** pGroupedWidgets = NULL;
-    uint32_t   mWidgetsCount = 0;
-    bool       mCollapsed = false;
-    bool       mPreviousCollapsed = false;
-    bool       mDefaultOpen = false;
-    bool       mHeaderIsVisible = true;
-} CollapsingHeaderWidget;
-
-typedef struct ColumnWidget
-{
-    // array of UIWidget*
-    UIWidget** pPerColumnWidgets = NULL;
-    uint32_t   mWidgetsCount = 0;
-} ColumnWidget;
-
-struct Texture;
-
-typedef struct DebugTexturesWidget
-{
-    // C Array of const Texture*
-    const struct Texture* const* pTextures = NULL;
-    uint32_t                     mTexturesCount = 0;
-    float2                       mTextureDisplaySize = float2(512.f, 512.f);
-
-} DebugTexturesWidget;
-
-typedef struct LabelWidget
-{
-} LabelWidget;
-
-typedef struct ColorLabelWidget
-{
-    float4 mColor = float4(0.f, 0.f, 0.f, 0.f);
-} ColorLabelWidget;
-
-typedef struct HorizontalSpaceWidget
-{
-} HorizontalSpaceWidget;
-
-typedef struct SeparatorWidget
-{
-} SeparatorWidget;
-
-typedef struct VerticalSeparatorWidget
-{
-    uint32_t mLineCount = 0;
-} VerticalSeparatorWidget;
-
-typedef struct ButtonWidget
-{
-} ButtonWidget;
-
-typedef struct SliderFloatWidget
-{
-    char   mFormat[MAX_FORMAT_STR_LENGTH] = { "%.3f" };
-    float* pData = NULL;
-    float  mMin = 0.f;
-    float  mMax = 0.f;
-    float  mStep = 0.01f;
-    bool   mUseCursor = true;
-} SliderFloatWidget;
-
-typedef struct SliderFloat2Widget
-{
-    float2* pData = NULL;
-    float2  mMin = float2(0.f, 0.f);
-    float2  mMax = float2(0.f, 0.f);
-    float2  mStep = float2(0.01f, 0.01f);
-    char    mFormat[MAX_FORMAT_STR_LENGTH] = { "%.3f" };
-    bool    mUseCursor = true;
-} SliderFloat2Widget;
-
-typedef struct SliderFloat3Widget
-{
-    float3* pData = NULL;
-    float3  mMin = float3(0.f, 0.f, 0.f);
-    float3  mMax = float3(0.f, 0.f, 0.f);
-    float3  mStep = float3(0.01f, 0.01f, 0.01f);
-    char    mFormat[MAX_FORMAT_STR_LENGTH] = { "%.3f" };
-    bool    mUseCursor = true;
-} SliderFloat3Widget;
-
-typedef struct SliderFloat4Widget
-{
-    float4* pData = NULL;
-    float4  mMin = float4(0.f, 0.f, 0.f, 0.f);
-    float4  mMax = float4(0.f, 0.f, 0.f, 0.f);
-    float4  mStep = float4(0.01f, 0.01f, 0.01f, 0.01f);
-    char    mFormat[MAX_FORMAT_STR_LENGTH] = { "%.3f" };
-    bool    mUseCursor = true;
-} SliderFloat4Widget;
-
-typedef struct SliderIntWidget
-{
-    char     mFormat[MAX_FORMAT_STR_LENGTH] = { "%d" };
-    int32_t* pData = NULL;
-    int32_t  mMin = 0;
-    int32_t  mMax = 0;
-    int32_t  mStep = 1;
-} SliderIntWidget;
-
-typedef struct SliderUintWidget
-{
-    char      mFormat[MAX_FORMAT_STR_LENGTH] = { "%u" };
-    uint32_t* pData = NULL;
-    uint32_t  mMin = 0;
-    uint32_t  mMax = 0;
-    uint32_t  mStep = 1;
-} SliderUintWidget;
-
-typedef struct RadioButtonWidget
-{
-    int32_t* pData = NULL;
-    int32_t  mRadioId = 0;
-} RadioButtonWidget;
-
-typedef struct CheckboxWidget
-{
-    bool* pData = NULL;
-} CheckboxWidget;
-
-typedef struct OneLineCheckboxWidget
-{
-    bool*  pData = NULL;
-    float4 mColor = float4(0.f, 0.f, 0.f, 0.f);
-} OneLineCheckboxWidget;
-
-typedef struct CursorLocationWidget
-{
-    float2 mLocation = float2(0.f, 0.f);
-} CursorLocationWidget;
-
-typedef struct DropdownWidget
-{
-    uint32_t*          pData = NULL;
-    // pNames is a C array of size mCount
-    const char* const* pNames = NULL;
-    uint32_t           mCount = 0;
-} DropdownWidget;
-
-typedef struct ProgressBarWidget
-{
-    size_t* pData = NULL;
-    size_t  mMaxProgress = 0;
-} ProgressBarWidget;
-
-typedef struct ColorSliderWidget
-{
-    float4* pData = NULL;
-} ColorSliderWidget;
-
-typedef struct HistogramWidget
-{
-    float*      pValues = NULL;
-    uint32_t    mCount = 0;
-    float*      mMinScale = NULL;
-    float*      mMaxScale = NULL;
-    float2      mHistogramSize = float2(0.f, 0.f);
-    const char* mHistogramTitle = NULL;
-} HistogramWidget;
-
-typedef struct PlotLinesWidget
-{
-    float*      mValues = NULL;
-    uint32_t    mNumValues = 0;
-    float*      mScaleMin = NULL;
-    float*      mScaleMax = NULL;
-    float2*     mPlotScale = NULL;
-    const char* mTitle = NULL;
-} PlotLinesWidget;
-
-typedef struct ColorPickerWidget
-{
-    float4* pData = NULL;
-} ColorPickerWidget;
-
-typedef struct Color3PickerWidget
-{
-    float3* pData = NULL;
-} Color3PickerWidget;
-
-typedef enum UITextFlags
-{
-    UI_TEXT_ENABLE_RESIZE = 0x1,
-    UI_TEXT_AUTOSELECT_ALL = 0x2
-} TextFlags;
-
-typedef void (*TextboxCallback)(bool* keysDown);
-
-typedef struct TextboxWidget
-{
-    bstring*        pText = NULL;
-    unsigned char   mFlags = UI_TEXT_AUTOSELECT_ALL;
-    TextboxCallback pCallback = NULL;
-} TextboxWidget;
-
-typedef struct DynamicTextWidget
-{
-    bstring*      pText = NULL;
-    float4*       pColor = NULL;
-    unsigned char mFlags = 0;
-} DynamicTextWidget;
-
-typedef struct FilledRectWidget
-{
-    float2 mPos = float2(0.f, 0.f);
-    float2 mScale = float2(0.f, 0.f);
-    float4 mColor = float4(0.f, 0.f, 0.f, 0.f);
-} FilledRectWidget;
-
-typedef struct DrawTextWidget
-{
-    float2 mPos = float2(0.f, 0.f);
-    float4 mColor = float4(0.f, 0.f, 0.f, 0.f);
-} DrawTextWidget;
-
-typedef struct DrawTooltipWidget
-{
-    bool* mShowTooltip = NULL;
-    char* mText = NULL;
-} DrawTooltipWidget;
-
-typedef struct DrawLineWidget
-{
-    float2 mPos1 = float2(0.f, 0.f);
-    float2 mPos2 = float2(0.f, 0.f);
-    float4 mColor = float4(0.f, 0.f, 0.f, 0.f);
-    bool   mAddItem = false;
-} DrawLineWidget;
-
-typedef struct DrawCurveWidget
-{
-    float2*  mPos = NULL;
-    uint32_t mNumPoints = 0;
-    float    mThickness = 0.f;
-    float4   mColor = float4(0.f, 0.f, 0.f, 0.f);
-} DrawCurveWidget;
-
-typedef struct CustomWidget
-{
-    void*          pUserData;
-    WidgetCallback pCallback;
-    WidgetCallback pDestroyCallback;
-} CustomWidget;
-
-typedef struct ReflectedWidget
-{
-    UIWidget* pWidgets;
-    void*     pInternalWidgetMem;
-    void*     pInternalWidgetMemNext;
-    bool*     pShowTooltipFlags;
-    size_t    mWidgetMemSize;
-    uint32_t  mWidgetCount;
-    uint32_t  mInternalDepth;
-    uint32_t  mInternalCurrWidgetIndex;
-
-} ReflectedWidget;
-
-/****************************************************************************/
-// MARK: - UI Component Data Structures
-/****************************************************************************/
-
-enum GuiComponentFlags
-{
-    GUI_COMPONENT_FLAGS_NONE = 0,
-    GUI_COMPONENT_FLAGS_NO_TITLE_BAR = 1 << 0,          // Disable title-bar
-    GUI_COMPONENT_FLAGS_NO_RESIZE = 1 << 1,             // Disable user resizing
-    GUI_COMPONENT_FLAGS_NO_MOVE = 1 << 2,               // Disable user moving the window
-    GUI_COMPONENT_FLAGS_NO_SCROLLBAR = 1 << 3,          // Disable scrollbars (window can still scroll with mouse or programatically)
-    GUI_COMPONENT_FLAGS_NO_COLLAPSE = 1 << 4,           // Disable user collapsing window by double-clicking on it
-    GUI_COMPONENT_FLAGS_ALWAYS_AUTO_RESIZE = 1 << 5,    // Resize every window to its content every frame
-    GUI_COMPONENT_FLAGS_NO_INPUTS = 1 << 6,             // Disable catching mouse or keyboard inputs, hovering test with pass through.
-    GUI_COMPONENT_FLAGS_MEMU_BAR = 1 << 7,              // Has a menu-bar
-    GUI_COMPONENT_FLAGS_HORIZONTAL_SCROLLBAR = 1 << 8,  // Allow horizontal scrollbar to appear (off by default).
-    GUI_COMPONENT_FLAGS_NO_FOCUS_ON_APPEARING = 1 << 9, // Disable taking focus when transitioning from hidden to visible state
-    GUI_COMPONENT_FLAGS_NO_BRING_TO_FRONT_ON_FOCUS =
-        1 << 10, // Disable bringing window to front when taking focus (e.g. clicking on it or programatically giving it focus)
-    GUI_COMPONENT_FLAGS_ALWAYS_VERTICAL_SCROLLBAR = 1 << 11,   // Always show vertical scrollbar (even if ContentSize.y < Size.y)
-    GUI_COMPONENT_FLAGS_ALWAYS_HORIZONTAL_SCROLLBAR = 1 << 12, // Always show horizontal scrollbar (even if ContentSize.x < Size.x)
-    GUI_COMPONENT_FLAGS_ALWAYS_USE_WINDOW_PADDING = 1 << 13,   // Ensure child windows without border uses style.WindowPadding (ignored by
-                                                               // default for non-bordered child windows, because more convenient)
-    GUI_COMPONENT_FLAGS_NO_NAV_INPUT = 1 << 14,                // No gamepad/keyboard navigation within the window
-    GUI_COMPONENT_FLAGS_NO_NAV_FOCUS =
-        1 << 15, // No focusing toward this window with gamepad/keyboard navigation (e.g. skipped by CTRL+TAB)
-    GUI_COMPONENT_FLAGS_START_COLLAPSED = 1 << 16,
-    GUI_COMPONENT_FLAGS_NO_DOCKING = 1 << 17
+    WIDGET_STATE_MODIFIED = 1 << 1,
+    WIDGET_STATE_INACTIVE = 1 << 2,                                       // widget is neither active nor hovered
+    WIDGET_STATE_ENTERED = 1 << 3,                                        // widget has been hovered on the current frame
+    WIDGET_STATE_HOVER = 1 << 4,                                          // widget is being hovered
+    WIDGET_STATE_ACTIVATED = 1 << 5,                                      // widget is currently activated
+    WIDGET_STATE_LEFT = 1 << 6,                                           // widget is not hovered anymore
+    WIDGET_STATE_HOVERED = WIDGET_STATE_HOVER | WIDGET_STATE_MODIFIED,    // widget is being hovered
+    WIDGET_STATE_ACTIVE = WIDGET_STATE_ACTIVATED | WIDGET_STATE_MODIFIED, // widget is currently activated
 };
 
-typedef struct UIComponentDesc
+typedef uint32_t UIWidgetId;
+
+typedef enum UIWidgetEditFilter
 {
-    vec2 mStartPosition = vec2{ 0.0f, 150.0f };
-    vec2 mStartSize = vec2{ 600.0f, 550.0f };
+    WIDGET_EDIT_FILTER_NONE = 0,
+    WIDGET_EDIT_FILTER_ASCII,
+    WIDGET_EDIT_FILTER_FLOAT,
+    WIDGET_EDIT_FILTER_DECIMAL,
+    WIDGET_EDIT_FILTER_HEX,
+    WIDGET_EDIT_FILTER_OCT,
+    WIDGET_EDIT_FILTER_BINARY
+} UIWidgetEditFilter;
 
-    uint32_t mFontID = 0;
-    float    mFontSize = 16.0f;
-} UIComponentDesc;
-
-typedef struct UIComponent
+typedef enum UIWidgetEditEvent
 {
-    //(UIWidget*)[dyn_size]
-    UIWidget** mWidgets = NULL;
-    //(bool)[dyn_size]
-    bool*      mWidgetsClone = NULL;
-    void*      pUserData = NULL;
+    WIDGET_EDIT_EVENT_ACTIVE = 0,  // edit widget is currently being modified
+    WIDGET_EDIT_EVENT_INACTIVE,    // edit widget is not active and is not being modified
+    WIDGET_EDIT_EVENT_ACTIVATED,   // edit widget went from state inactive to state active
+    WIDGET_EDIT_EVENT_DEACTIVATED, // edit widget went from state active to state inactive
+    WIDGET_EDIT_EVENT_COMMITED     // edit widget has recieved an enter and lost focus
+} UIWidgetEditEvent;
+typedef uint32_t UIWidgetEditEvents;
 
-    // Contextual menus when right clicking the title bar
-    char const* const*    mContextualMenuLabels = NULL;
-    WidgetCallback const* mContextualMenuCallbacks = NULL;
-    size_t                mContextualMenuCount = 0;
-    float4                mInitialWindowRect = float4(0.f, 0.f, 0.f, 0.f);
-    float4                mCurrentWindowRect = float4(0.f, 0.f, 0.f, 0.f);
-    char                  mTitle[MAX_TITLE_STR_LENGTH] = { 0 };
-    uintptr_t             pFont = 0;
-    uint32_t              mFontTextureIndex = 0;
-    float                 mAlpha = 0.f;
+typedef enum UIWidgetChartEvent
+{
+    WIDGET_CHART_EVENT_HOVERED = 1 << 0,
+    WIDGET_CHART_EVENT_CLICKED = 1 << 1
+} UIWidgetChartEvent;
+typedef uint32_t UIWidgetChartEvents;
 
-    // defaults to GUI_COMPONENT_FLAGS_ALWAYS_AUTO_RESIZE
-    // on mobile, GUI_COMPONENT_FLAGS_START_COLLAPSED is also set
-    int32_t mFlags = 0;
+typedef enum UIWidgetInteractionType
+{
+    WIDGET_INTERACTION_UNUSED,
+    WIDGET_INTERACTION_VISIBLE,
+    WIDGET_INTERACTION_CHANGED,
+    WIDGET_INTERACTION_PRESSED,
+    WIDGET_INTERACTION_SELECTED,
+    WIDGET_INTERACTION_EDIT_EVENTS,
+    WIDGET_INTERACTION_CHART_EVENTS
+} UIWidgetInteractionType;
 
-    bool mActive = false;
+typedef struct UIWidgetInteraction
+{
+    UIWidgetId              id;
+    UIWidgetInteractionType type;
+    union
+    {
+        bool                visible;
+        bool                changed;
+        bool                pressed;
+        int                 selected;
+        UIWidgetEditEvents  editEvents;
+        UIWidgetChartEvents chartEvents;
+    };
+} UIWidgetInteraction;
 
-    // UI Component settings that can be modified at runtime by the client.
-    bool mHasCloseButton = false;
+/// Macros for more concise definition of UI code with result type checking.
+/// "interaction" should be the full call to one of the widget functions that return UIWidgetInteraction.
+/// example: if ( UI_WIDGET_IS_PRESSED( uiButton( label ) ) ) { ... }
+FORGE_API UIWidgetInteraction uiWidgetAssertType(UIWidgetInteraction result, UIWidgetInteractionType type);
+#define UI_WIDGET_IS_VISIBLE(interaction)      uiWidgetAssertType(interaction, WIDGET_INTERACTION_VISIBLE).visible == true
+#define UI_WIDGET_IS_CHANGED(interaction)      uiWidgetAssertType(interaction, WIDGET_INTERACTION_CHANGED).changed == true
+#define UI_WIDGET_IS_PRESSED(interaction)      uiWidgetAssertType(interaction, WIDGET_INTERACTION_PRESSED).pressed == true
+#define UI_WIDGET_GET_SELECTED(interaction)    uiWidgetAssertType(interaction, WIDGET_INTERACTION_SELECTED).selected
+#define UI_WIDGET_GET_EDIT_EVENTS(interaction) uiWidgetAssertType(interaction, WIDGET_INTERACTION_EDIT_EVENTS).editEvents
+#define UI_WIDGET_IS_CHART_POINT_CLICKED(interaction) \
+    uiWidgetAssertType(interaction, WIDGET_INTERACTION_CHART_EVENTS).chartEvents& WIDGET_CHART_EVENT_CLICKED
+#define UI_WIDGET_IS_CHART_POINT_HOVERED(interaction) \
+    uiWidgetAssertType(interaction, WIDGET_INTERACTION_CHART_EVENTS).chartEvents& WIDGET_CHART_EVENT_HOVERED
 
-    // Custom callbacks for raw driver API calls
-    WindowCallback pPreProcessCallback = NULL;
-    WindowCallback pPostProcessCallback = NULL;
-} UIComponent;
+// Widgets: Text
+typedef enum UIAlignmentText
+{
+    ALIGN_LEFT,
+    ALIGN_CENTER,
+    ALIGN_RIGHT,
+    ALIGN_WRAPPED
+} UIAlignmentText;
+typedef enum UITextMode
+{
+    TEXT_MODE_ALIGNED,
+    TEXT_MODE_WRAPPED
+} UITextMode;
+void uiText(const bstring* text, UIAlignmentText alignment);
+
+// Widgets: Main
+// Disable unused return value PVS warnings, since using UIWidgetInteraction is optional
+//-V::1071
+FORGE_API UIWidgetInteraction uiCollapsingHeaderBegin(const char* label, bool collapsed);
+FORGE_API void                uiCollapsingHeaderEnd();
+FORGE_API UIWidgetInteraction uiDebugTexture(const Texture* handle, float2 textureDisplaySize);
+FORGE_API UIWidgetInteraction uiLabel(const char* label, UIAlignmentText alignment);
+FORGE_API UIWidgetInteraction uiColorLabel(const char* label, UIAlignmentText alignment, float4 color);
+FORGE_API UIWidgetInteraction uiSeparator(float4 color, float thickness);
+FORGE_API UIWidgetInteraction uiVerticalSeparator(float4 color, float thickness);
+FORGE_API UIWidgetInteraction uiButton(const char* label);
+FORGE_API UIWidgetInteraction uiSliderFloat(float* val, float min, float max, float step);
+FORGE_API UIWidgetInteraction uiSliderFloat2(float2* val, float2 min, float2 max, float2 step);
+FORGE_API UIWidgetInteraction uiSliderFloat3(float3* val, float3 min, float3 max, float3 step);
+FORGE_API UIWidgetInteraction uiSliderFloat4(float4* val, float4 min, float4 max, float4 step);
+FORGE_API UIWidgetInteraction uiSliderInt(int32_t* val, int32_t min, int32_t max, int32_t step);
+FORGE_API UIWidgetInteraction uiSliderUint(uint32_t* val, uint32_t min, uint32_t max, uint32_t step);
+FORGE_API UIWidgetInteraction uiRadioButton(const char* label, bool* active);
+FORGE_API UIWidgetInteraction uiCheckbox(const char* label, bool* active);
+FORGE_API UIWidgetInteraction uiDropdown(const char* const* items, int count, int selected);
+FORGE_API UIWidgetInteraction uiColumnBegin(const char* label, bool showLabel);
+FORGE_API void                uiColumnEnd();
+FORGE_API UIWidgetInteraction uiProgressBar(size_t* current, size_t max, bool modifyable);
+FORGE_API UIWidgetInteraction uiColorSliderRGBA8(uint32_t* color);
+FORGE_API UIWidgetInteraction uiColorSliderRGBA32(float4* color);
+FORGE_API UIWidgetInteraction uiHistogram(float start, float end, float binInterval, const float* values, size_t count);
+FORGE_API UIWidgetInteraction uiPlotLines(const float* values, size_t count, float minValue, float maxValue, bool showPoints);
+FORGE_API UIWidgetInteraction uiColorPicker(float4* color);
+FORGE_API UIWidgetInteraction uiColor3Picker(float3* color);
+FORGE_API UIWidgetInteraction uiTextbox(const char* label, bstring* text, UIWidgetEditFilter textFilter);
+FORGE_API UIWidgetInteraction uiDynamicText(bstring* text, float4 rgbaColor, UITextMode mode, UIAlignmentText alignment);
+FORGE_API UIWidgetInteraction uiFilledRect(float4 rgbaColor, float rounding);
+FORGE_API UIWidgetInteraction uiTooltipText(const char* text);
+FORGE_API UIWidgetInteraction uiTooltipBegin(float tooltipWidth);
+FORGE_API void                uiTooltipEnd();
+FORGE_API UIWidgetInteraction uiLine(vec2 p0, vec2 p1, float thickness, float4 rgbaColor);
+FORGE_API UIWidgetInteraction uiCurve(vec2 p0, vec2 ctrl0, vec2 ctrl1, vec2 p1, float thickness, float4 rgbaColor);
+FORGE_API void                uiSpacer(uint32_t widgetCount = 1);
+
+typedef enum UIChartType
+{
+    UI_CHART_LINES,
+    UI_CHART_COLUMN
+} UIChartType;
+FORGE_API UIWidgetInteraction uiChartBegin(UIChartType type, int numPoints, float min, float max);
+FORGE_API UIWidgetInteraction uiChartBeginColored(UIChartType type, float4 color, float4 pointHighlight, int numPoints, float min,
+                                                  float max);
+// Widgets from uiChartPush are not tracked, so do not use the returned id.
+// To query the state of the point use UI_WIDGET_IS_CHART_POINT_### macro.
+FORGE_API UIWidgetInteraction uiChartPush(float val);
+FORGE_API void                uiChartEnd();
+// Set colors of the next chart points. Useful when unique points may have different colors.
+FORGE_API void                uiChartSetColor(float4 color, float4 pointHighlight);
+FORGE_API void                uiChartResetColor();
+
+// Widget utilities
+// query state of a specific widget by id
+FORGE_API bool uiIsWidgetHovered(UIWidgetId id);
+FORGE_API bool uiIsWidgetActive(UIWidgetId id);
+FORGE_API bool uiIsWidgetFocused(UIWidgetId id);
+FORGE_API bool uiIsWidgetClicked(UIWidgetId id);
+FORGE_API bool uiIsWidgetVisible(UIWidgetId id);
+FORGE_API bool uiIsWidgetEdited(UIWidgetId id);
+FORGE_API bool uiIsWidgetActivated(UIWidgetId id);
+FORGE_API bool uiIsWidgetDeactivated(UIWidgetId id);
+FORGE_API bool uiIsWidgetDeactivatedAfterEdit(UIWidgetId id);
+
+// Gets id of the last processed widget
+FORGE_API UIWidgetId uiGetWidgetId();
+FORGE_API UIWidget* uiGetWidgetById(UIWidgetId id);
+
+FORGE_API bool uiIsNextWidgetHovered();
+FORGE_API bool uiIsNextWidgetActive();
+FORGE_API bool uiIsNextWidgetFocused();
+FORGE_API bool uiIsNextWidgetClicked();
+FORGE_API bool uiIsNextWidgetVisible();
+FORGE_API bool uiIsNextWidgetEdited();
+FORGE_API bool uiIsNextWidgetActivated();
+FORGE_API bool uiIsNextWidgetDeactivated();
+FORGE_API bool uiIsNextWidgetDeactivatedAfterEdit();
+
+// UI windows
+// Act as the canvas and main persistent state
+typedef uint32_t UIWindowId;
+typedef uint32_t UIWindowFlags;
+
+typedef struct UIWindowDesc
+{
+    const char*   pWindowTitle;
+    vec2          mStartPos;
+    vec2          mStartSize;
+    UIWindowFlags mFlags;
+} UIWindowDesc;
+
+enum UIWindowFlag
+{
+    UI_WINDOW_BORDER = 1 << 0,
+    UI_WINDOW_MOVABLE = 1 << 1,
+    UI_WINDOW_SCALABLE = 1 << 2,
+    UI_WINDOW_CLOSABLE = 1 << 3,
+    UI_WINDOW_MINIMIZABLE = 1 << 4,
+    UI_WINDOW_NO_SCROLLBAR = 1 << 5,
+    UI_WINDOW_TITLE = 1 << 6,
+    UI_WINDOW_SCROLL_AUTO_HIDE = 1 << 7,
+    UI_WINDOW_BACKGROUND = 1 << 8,
+    UI_WINDOW_SCALE_LEFT = 1 << 9,
+    UI_WINDOW_NO_INPUT = 1 << 10,
+    UI_WINDOW_INIT_MINIMIZED = 1 << 15,
+    UI_WINDOW_INIT_HEIGHT_FIT = 1 << 17
+};
+
+typedef enum UIPanelType
+{
+    UI_PANEL_WINDOW,
+    UI_PANEL_GROUP
+    // UI_PANEL_POPUP
+    // UI_PANEL_MENU
+} UIPanelType;
+
+typedef struct UIWindowInteraction
+{
+    UIWindowId  id;
+    UIPanelType panelType;
+    bool        fillable;
+} UIWindowInteraction;
+
+FORGE_API bool uiPanelAssertTypeGetFillable(UIWindowInteraction result, UIPanelType type);
+#define UI_WINDOW_IS_VISIBLE(interaction) uiPanelAssertTypeGetFillable(interaction, UI_PANEL_WINDOW) == true
+#define UI_GROUP_IS_VISIBLE(interaction)  uiPanelAssertTypeGetFillable(interaction, UI_PANEL_GROUP) == true
+
+FORGE_API UIWindowInteraction uiBeginWidgetWindow(const UIWindowDesc* pDesc);
+FORGE_API void                uiEndWidgetWindow();
+
+// Widget groups
+// Act as sub-windows used for complex widget layouting
+FORGE_API UIWindowInteraction uiBeginWidgetGroup(const char* title, UIWindowFlags flags);
+FORGE_API void                uiEndWidgetGroup();
+
+//
+// Window utilities
+FORGE_API UIWindowHandle uiFindWindowByTitle(const char* title);
+FORGE_API UIWindowHandle uiGetCurrentWindow();
+
+// queries for last window widget in the stack
+// maybe we can get away with using uiIsWidget### functions for windows, although both Imgui and Nuklear differentiate between them
+// FORGE_API bool uiIsWindowHidden();
+// FORGE_API bool uiIsWindowCollapsed();
+// FORGE_API bool uiIsWindowFocused();
+// FORGE_API bool uiIsWindowHovered();
+
+FORGE_API vec2 uiGetWindowPos();
+FORGE_API vec2 uiGetWindowSize();
+FORGE_API vec2 uiGetWindowWidth();
+FORGE_API vec2 uiGetWindowHeight();
+
+// setting functions for last window widget, e.g. ...
+FORGE_API void uiSetWindowPos(vec2 pos);
+FORGE_API void uiSetWindowSize(vec2 pos);
+FORGE_API void uiSetWindowCollapsed(bool collapsed);
+FORGE_API void uiSetWindowFocus();
+
+FORGE_API void uiPushWindowBackgroundColor(float4 color);
+FORGE_API void uiPopWindowBackgroundColor();
+FORGE_API void uiPushWindowTransparency(float alpha);
+FORGE_API void uiPopWindowTransparency();
+
+FORGE_API void uiUpdateWindowVisibilityByTitle(const char* title, bool visible);
+FORGE_API void uiUpdateWindowVisibilityByHandle(UIWindowHandle handle, bool visible);
+
+typedef struct ReflectedWidgetData
+{
+    bool*    pWidgetChanged;
+    uint32_t mWidgetCount;
+    uint32_t mInternalDepth;
+    uint32_t mInternalCurrWidgetIndex;
+} ReflectedWidgetData;
 
 /****************************************************************************/
-// MARK: - Dynamic UI Widget Data Structures
+// MARK: - Layout Manipulation API
 /****************************************************************************/
 
-typedef struct DynamicUIWidgets
+enum UILayoutFormat
 {
-    // stb_ds array of UIWidget*
-    UIWidget** mDynamicProperties = NULL;
-} DynamicUIWidgets;
+    // provided sizes and positions will be..
+    LAYOUT_DYNAMIC = 0, // in ratios [0.0f, 1.0f]
+    LAYOUT_STATIC       // in static pixels
+};
+
+// begins a new layout space that allows to specify each widget's position and size with uiLayoutSpacePush
+FORGE_API void uiLayoutSpaceBegin(UILayoutFormat format, float rowHeight, int widgetCount);
+// specifies position and size for the next widget in its own relative coordinate space
+FORGE_API void uiLayoutSpacePush(vec2 pos, vec2 size);
+// ends layout space
+FORGE_API void uiLayoutSpaceEnd();
+
+// Less flexible version than uiLayoutSpace, but is more concise. Allows to specify widget widths within a row.
+// Supports auto repeat.
+FORGE_API void uiLayoutRow(UILayoutFormat format, float rowHeight, int widgetCount, const float* widgetWidths);
+
+// Automatically layouts a provided number of widgets within a row. Supports auto repeat.
+FORGE_API void uiLayoutAutoRows(int colsPerRow);
+FORGE_API void uiLayoutAutoTextRows(int colsPerRow);
+FORGE_API void uiLayoutDynamicRows(float rowHeight, int colsPerRow);
+FORGE_API void uiLayoutDynamicTextRows(float rowHeight, int colsPerRow);
+
+FORGE_API void uiLayoutSetMinRowHeight(float minHeight);
+FORGE_API void uiLayoutHorizontalSpace(int cols);
+
+// helper functions
+// float4 bounds - (x, y, w, h)
+FORGE_API vec2   uiLayoutGetTextSize(const char* text, int textLength);
+FORGE_API float  uiLayoutGetFontHeight();
+FORGE_API vec2   uiLayoutGetPadding();
+// call after uiLayoutSpaceBegin. Calculates total allocated space for the current layout space
+FORGE_API float4 uiLayoutSpaceBounds();
+// convert position from layout space coord space to screen space
+FORGE_API vec2   uiLayoutSpaceSpaceToScreen(vec2 pos);
+// convert position from screen space to layout space coord space
+FORGE_API vec2   uiLayoutSpaceSpaceToLocal(vec2 pos);
+// convert rectangle from layout space coord space to screen space
+FORGE_API float4 uiLayoutSpaceSpaceRectToScreen(float4 bounds);
+// convert rectangle from screen space to layout space coord space
+FORGE_API float4 uiLayoutSpaceSpaceRectToLocal(float4 bounds);
 
 /****************************************************************************/
-// MARK: - Forge User Interface Data Structures
+// MARK: - Font API
+/****************************************************************************/
+
+typedef uintptr_t UIFontHandle;
+
+// not sure if we are using font atlases, if yes we could use indices into the atlas instead of pointers.
+// pushing font makes subsequently touched widgets use it until it is popped.
+FORGE_API void uiPushFont(UIFontHandle* font); // NULL for default font
+FORGE_API void uiPopFont();
+
+FORGE_API UIFontHandle* uiGetFont(); // get current font
+
+/****************************************************************************/
+// MARK: - Draw Lists
+/****************************************************************************/
+
+// previous implementation did not expose underlying draw lists, but something to consider
+
+/****************************************************************************/
+// MARK: - Forge UI Data Structures
 /****************************************************************************/
 
 typedef struct UserInterfaceDesc
@@ -488,8 +447,12 @@ typedef struct UserInterfaceDesc
     PipelineCache* pCache = NULL;
     char const*    mSettingsFilename = nullptr;
 
-    uint32_t mMaxDynamicUIUpdatesPerBatch = 20u;
-    uint32_t mMaxUIFonts = 10u;
+    uint32_t* pFontIds = nullptr; // ids returned by FontSystem
+    uint32_t  mFontIdsCount = 0;
+    uint32_t  mSelectedFontIdIndex = 0; // index of the font id in mFontIds which will be used for UI
+    float     mFontHeight = 14.0f;      // max height of the font
+
+    uint32_t mMaxUserTextures = 20u;
 
     uint32_t mFrameCount = 2u;
     bool     mEnableDocking = false;
@@ -519,7 +482,6 @@ typedef struct UserInterfaceLoadDesc
 /****************************************************************************/
 
 /// Initializes the Forge Rendering objects associated with the User Interface
-/// The Forge's User Interface makes use of ImGUI
 /// To be called at application initialization time by the App Layer
 FORGE_API void initUserInterface(UserInterfaceDesc* pDesc);
 
@@ -543,134 +505,23 @@ FORGE_API RenderTarget* cmdBeginDrawingUserInterface(Cmd* pCmd, SwapChain* pSwap
 /// This function also handles rendering the Forge Profiler's UI Window.
 /// it will use the current ImGUI state, and Due to the nature of ImGUI
 /// not being thread safe, this call must be made on the main thread.
-FORGE_API void cmdDrawUserInterface(Cmd* pCmd);
+FORGE_API void cmdDrawUserInterface(Cmd* pCmd, RenderTarget* pRt, uint64_t profileToken = (uint64_t)-1);
 
 // Flushes UI rendering and associated resources
 FORGE_API void cmdEndDrawingUserInterface(Cmd* pCmd, SwapChain* pSwapchain);
 
 /****************************************************************************/
-// MARK: - Collapsing Header Widget Public Functions
-/****************************************************************************/
-
-/// Set whether or not a given Collapsing Header widget is currently collapsed
-inline void uiSetCollapsingHeaderWidgetCollapsed(CollapsingHeaderWidget* pWidget, bool collapsed)
-{
-#ifdef ENABLE_FORGE_UI
-    pWidget->mCollapsed = collapsed;
-    pWidget->mPreviousCollapsed = !collapsed;
-#else
-    (void)pWidget;
-    (void)collapsed;
-#endif
-}
-
-/****************************************************************************/
-// MARK: - Dynamic Widget Public Functions
-/****************************************************************************/
-
-/// Create an independent set of widgets which can be dynamically added to a UI Component
-FORGE_API UIWidget* uiAddDynamicWidgets(DynamicUIWidgets* pDynamicUI, const char* pLabel, const void* pWidget, WidgetType type);
-
-/// Free memory associated with a set of dynamic UI widgets
-FORGE_API void uiRemoveDynamicWidgets(DynamicUIWidgets* pDynamicUI);
-
-/// Add an existing set of dynamic widgets to an existing UI Component
-FORGE_API void uiShowDynamicWidgets(const DynamicUIWidgets* pDynamicUI, UIComponent* pGui);
-
-/// Remove an existing set of dynamic widgets from an existing UI Component
-FORGE_API void uiHideDynamicWidgets(const DynamicUIWidgets* pDynamicUI, UIComponent* pGui);
-
-/****************************************************************************/
-// MARK: - UI Component Public Functions
-/****************************************************************************/
-
-/// Create a UI Component "window" to which Widgets can be added
-/// User is NOT responsible for freeing this memory at application exit
-FORGE_API void uiAddComponent(const char* pTitle, const UIComponentDesc* pDesc, UIComponent** ppGuiComponent);
-
-/// Free memory associated with a UI Component "window"
-/// Only necessary for replacement purposes. UI Component memory will be freed internally on exit
-FORGE_API void uiRemoveComponent(UIComponent* pGui);
-
-/// Set whether or not a given UI Component is active and visible on the screen
-FORGE_API void uiSetComponentActive(UIComponent* pGuiComponent, bool active);
-
-/// Create a Widget to be assigned to a given UI Component
-/// User is NOT responsible for freeing this memory at application exit
-FORGE_API UIWidget* uiAddComponentWidget(UIComponent* pGui, const char* pLabel, const void* pWidget, WidgetType type, //-V1071
-                                         bool clone = true);
-
-/// Destroy and free memory associated with a Widget
-/// Only necessary for replacement purposes. UI Widget memory will be freed internally on exit
-FORGE_API void uiRemoveComponentWidget(UIComponent* pGui, UIWidget* pWidget);
-
-/// Destroy and free memory associated with all Widgets in a given UI Component
-/// Only necessary for replacement purposes. UI Widget memory will be freed internally on exit
-FORGE_API void uiRemoveAllComponentWidgets(UIComponent* pGui);
-
-/****************************************************************************/
-// MARK: - Safe UI Component and Widget Setter Functions
-/****************************************************************************/
-
-// NOTE: These functions exist to protect scope against null-pointer derefs
-// on UI Component and Widget handles if this functionality still exists in
-// app code while the UI Master Switch is disabled.
-
-/// Assign "GuiComponentFlags" enum values to a given UI Component
-FORGE_API void uiSetComponentFlags(UIComponent* pGui, int32_t flags);
-
-/// Set whether or not a given Widget is intended to be "deferrred"
-FORGE_API void uiSetWidgetDeferred(UIWidget* pWidget, bool deferred);
-
-/// Assign Widget callback function (pointer to a function which takes and returns void)
-/// Will be called when Widget is hovered, usable, and not blocked by anything
-FORGE_API void uiSetWidgetOnHoverCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback);
-
-/// Assign Widget callback function (pointer to a function which takes and returns void)
-/// Will be called when Widget is currently active (ex. button being held)
-FORGE_API void uiSetWidgetOnActiveCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback);
-
-/// Assign Widget callback function (pointer to a function which takes and returns void)
-/// Will be called when Widget is currently focused (for keyboard/gamepad nav)
-FORGE_API void uiSetWidgetOnFocusCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback);
-
-/// Assign Widget callback function (pointer to a function which takes and returns void)
-/// Will be called when Widget just changed its underlying value or was pressed
-FORGE_API void uiSetWidgetOnEditedCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback);
-
-/// Assign Widget callback function (pointer to a function which takes and returns void)
-/// Will be called when Widget is made inactive from an active state
-FORGE_API void uiSetWidgetOnDeactivatedCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback);
-
-/// Assign Widget callback function (pointer to a function which takes and returns void)
-/// Will be called when Widget is made inactive from an active state and its underlying value has changed
-FORGE_API void uiSetWidgetOnDeactivatedAfterEditCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback);
-
-/// Set whether or not a given UI Widget should be on the sameline than the previous one
-FORGE_API void uiSetSameLine(UIWidget* pGuiComponent, bool sameLine);
-
-/****************************************************************************/
 // MARK: - Other User Interface Functionality
 /****************************************************************************/
 
-/// Returns whether or not the UI is currently "focused" by the cursor
-FORGE_API bool uiIsFocused();
-
-/// Callback function to share text entry data w/ ImGUI
-FORGE_API void uiOnText(const wchar_t* pText);
-
-/// Returns value associated with UI preparedness to accept text entry data
-/// 0 -> Not pressed, 1 -> Digits Only keyboard, 2 -> Full Keyboard (Chars + Digits)
-FORGE_API uint8_t uiWantTextInput();
-
-// Toggle UI
-FORGE_API void uiToggleActive();
-
-/// Toggle UI rendering, input processing still works (used to hide UI components while taking screenshots)
+FORGE_API bool uiIsRenderingEnabled();
+/// Toggle UI rendering, input processing still works (used to stop UI draws while taking screenshots)
 FORGE_API void uiToggleRendering(bool enabled);
 
-/// Returns whether or not UI rendering is currently enabled (see uiToggleRendering)
-FORGE_API bool uiIsRenderingEnabled();
+/// Returns true if any of the UI windows/widgets are currently hovered/active
+FORGE_API bool uiIsFocused();
+
+FORGE_API bool uiIsInitialized();
 
 /****************************************************************************/
 // MARK: - Utilities for Generating Widgets from Reflected Structures
@@ -678,9 +529,11 @@ FORGE_API bool uiIsRenderingEnabled();
 
 /// Generates TF UI widgets from a reflected type
 /// It DOES allocate some memory, so make sure you store the result and free it with 'uiRemoveReflectedWidget' when done.
-FORGE_API ReflectedWidget uiAddReflectedWidget(TypeInfoStruct* typeInfo, void* data);
+FORGE_API ReflectedWidgetData uiAddReflectedWidgetData(TypeInfoStruct* typeInfo, void* data);
+
+FORGE_API void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* structType, void* structData);
 
 /// Free all memory allocated with uiAddReflectedWidget
-FORGE_API void uiRemoveReflectedWidget(ReflectedWidget reflectedWidget);
+FORGE_API void uiRemoveReflectedWidgetData(ReflectedWidgetData data);
 
 #endif // IUI_H

@@ -206,10 +206,10 @@ typedef struct WindowDesc
     int32_t mWndW;
     int32_t mWndH;
 
-    bool    mCursorHidden;
-    int32_t mCursorInsideWindow;
-    bool    mCursorCaptured;
-    bool    mMinimizeRequested;
+    bool mCursorHidden;
+    bool mCursorInsideWindow;
+    bool mCursorCaptured;
+    bool mMinimizeRequested;
 
 #if WINDOW_DETAILS
     bstring pWindowedRectLabel;

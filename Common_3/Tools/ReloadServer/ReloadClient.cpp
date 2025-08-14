@@ -131,10 +131,6 @@ typedef struct ReloadClient
     ThreadHandle         mThread;
     UpdatedShader*       pUpdatedShaders;
     UpdatedShader*       pUpdatedShadersEnd;
-    UIComponent*         pReloadShaderComponent;
-    DynamicUIWidgets     mButtonWidget;
-    bool                 mIsButtonActiveState;
-    bool                 mLastButtonActiveState;
     tfrg_atomic32_t      mDidReload;
     tfrg_atomic32_t      mShouldReenableButton;
     tfrg_atomic32_t      mIsReloading;
@@ -149,6 +145,12 @@ typedef struct ReloadClient
     // Therefore max size of the entire file is 3 * (FS_MAX_PATH + 2).
     static constexpr int ExpectedLineCount = 3;
     char                 mReloadServerFileBuf[ExpectedLineCount * (FS_MAX_PATH + 2)];
+
+    // UI
+    UIWindowDesc mUiDesc;
+    const char*  pReloadShaderButtonLabel;
+    bool         mIsButtonActiveState;
+    bool         mLastButtonActiveState;
 } ReloadClient;
 
 static ReloadClient gClient{};
@@ -554,11 +556,12 @@ bool platformInitReloadClient(void)
     gClient.pUpdatedShadersEnd = nullptr;
     gClient.mIsButtonActiveState = true;
     gClient.mLastButtonActiveState = true;
+    gClient.pReloadShaderButtonLabel = "Reload shaders (Ctrl-S)";
     tfrg_atomic32_store_release(&gClient.mDidReload, 0);
     tfrg_atomic32_store_release(&gClient.mShouldReenableButton, 0);
     tfrg_atomic32_store_release(&gClient.mIsReloading, 0);
     gClient.mNotification = bfromarr(gClient.mNotificationBuf);
-    bassigncstr(&gClient.mNotification, "Notificaiton: None");
+    bassigncstr(&gClient.mNotification, "Notification: None");
 
     gReloadKey = inputGetCustomBindingEnum("reload_shaders");
 
@@ -583,8 +586,6 @@ void platformExitReloadClient()
         tf_free(cur);
         cur = next;
     }
-
-    uiRemoveDynamicWidgets(&gClient.mButtonWidget);
 
     exitNetwork();
     // Pass compiler check by casting to void*
@@ -640,6 +641,44 @@ bool platformGetReloadBinary(const char* path, void** pByteCode, uint32_t* pByte
     return false;
 }
 
+static void platformRequestReloadUICallback(void* pUserData)
+{
+    UNREF_PARAM(pUserData);
+    platformRequestReload();
+}
+
+void platformUpdateReloadClientUI(void)
+{
+#ifdef ENABLE_FORGE_UI
+    if (!gClient.mUiDesc.pWindowTitle)
+    {
+        // Likely initResourceLoaderInterface was called with several renderers,
+        // which does not call platformInitReloadClient, so the reload control window description was not set up.
+        return;
+    }
+
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gClient.mUiDesc)))
+    {
+        uiLayoutAutoRows(1);
+        if (UI_WIDGET_IS_PRESSED(uiButton(gClient.pReloadShaderButtonLabel)))
+        {
+            platformRequestReloadUICallback(NULL);
+        }
+
+        if (gClient.mIsButtonActiveState)
+        {
+            uiDynamicText(&gClient.mNotification, { 1.0f, 1.0f, 1.0f, 1.0f }, TEXT_MODE_WRAPPED, ALIGN_WRAPPED);
+        }
+
+        if (gClient.mIsButtonActiveState != gClient.mLastButtonActiveState)
+        {
+            gClient.mLastButtonActiveState = gClient.mIsButtonActiveState;
+        }
+    }
+    uiEndWidgetWindow();
+#endif
+}
+
 // NOTE: Since `requestReload` is not thread safe, this function allows us to
 // call `requestReload` on the main thread when shaders have been uploaded,
 // and exit the application when testing (by returning true).
@@ -666,20 +705,6 @@ void platformUpdateReloadClient(void)
         }
     }
 
-    // Must be updated this way. Can't hide button in its own callback.
-    if (gClient.mIsButtonActiveState != gClient.mLastButtonActiveState)
-    {
-        if (gClient.mIsButtonActiveState)
-        {
-            uiShowDynamicWidgets(&gClient.mButtonWidget, gClient.pReloadShaderComponent);
-        }
-        else
-        {
-            uiHideDynamicWidgets(&gClient.mButtonWidget, gClient.pReloadShaderComponent);
-        }
-        gClient.mLastButtonActiveState = gClient.mIsButtonActiveState;
-    }
-
     if (tfrg_atomic32_store_release(&gClient.mDidReload, 0) == 1)
     {
         ReloadDesc desc{ RELOAD_TYPE_SHADER };
@@ -692,31 +717,25 @@ void platformUpdateReloadClient(void)
     }
 }
 
-void platformSetupReloadClientUI(UIComponent* pReloadShaderComponent)
+void platformSetupReloadClientUI(const UIWindowDesc* pDesc)
 {
     if (!gClient.mDidInit)
     {
         return;
     }
 
-    ButtonWidget shaderReload;
-    UIWidget*    pShaderReload = uiAddDynamicWidgets(&gClient.mButtonWidget, "Reload shaders (Ctrl-S)", &shaderReload, WIDGET_TYPE_BUTTON);
-    uiSetWidgetOnEditedCallback(pShaderReload, nullptr,
-                                [](void* pUserData)
-                                {
-                                    UNREF_PARAM(pUserData);
-                                    platformRequestReload();
-                                });
-    REGISTER_LUA_WIDGET(pShaderReload);
+    gClient.mUiDesc = *pDesc;
 
-    static float4     color = { 1.0f, 1.0f, 1.0f, 1.0f };
-    DynamicTextWidget notification;
-    notification.pColor = &color;
-    notification.pText = &gClient.mNotification;
-    UIWidget* pNotification = uiAddComponentWidget(pReloadShaderComponent, "", &notification, WIDGET_TYPE_DYNAMIC_TEXT);
-    REGISTER_LUA_WIDGET(pNotification);
+    LuaWidgetFunctionDesc uiFuncDesc;
+    uiFuncDesc.pLabel = gClient.pReloadShaderButtonLabel;
+    uiFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    uiFuncDesc.pFunc = platformRequestReloadUICallback;
+    uiFuncDesc.pFuncData = NULL;
+    luaRegisterWidgetFunction(&uiFuncDesc);
 
-    uiShowDynamicWidgets(&gClient.mButtonWidget, pReloadShaderComponent);
-
-    gClient.pReloadShaderComponent = pReloadShaderComponent;
+    LuaWidgetVariableDesc uiNotificationDesc;
+    uiNotificationDesc.pLabel = "Reload Shaders Notification";
+    uiNotificationDesc.mWidgetType = WIDGET_TYPE_DYNAMIC_TEXT;
+    uiNotificationDesc.pText = &gClient.mNotification;
+    luaRegisterWidgetVariable(&uiNotificationDesc);
 }

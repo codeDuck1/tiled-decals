@@ -18,7 +18,7 @@ loader.RunAnimationOnEdited(10)
 -- Set after 'RunAnimationOnEdited' gets called as that will reset anim/ik param settings to default state...
 loader.SetAimIK(1)
 loader.SetTwoBoneIK(1)
-loader.SetFoottwoboneIK(0.5)
+loader.SetFootTwoBoneIK(0.5)
 
 local selectedAPIIndex = 0
 if loader.GetSelectAPI ~= nil then

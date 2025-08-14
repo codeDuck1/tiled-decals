@@ -445,9 +445,10 @@ ICamera*     pCamera = NULL;
 ICamera*     pLightView = NULL;
 FontDrawDesc gFrameTimeDraw;  // = TextDrawDesc(0, 0xff00ff00, 18);
 FontDrawDesc gErrMsgDrawDesc; // = TextDrawDesc(0, 0xff0000ee, 18);
-UIComponent* pGuiWindowMain = NULL;
-UIComponent* pGuiWindowHairSimulation = NULL;
-UIComponent* pGuiWindowMaterial = NULL;
+UIWindowDesc gGuiWindowMainDesc;
+UIWindowDesc gGuiWindowHairSimDesc;
+UIWindowDesc gGuiWindowMaterialDesc;
+bool         gGuiActive = true;
 LuaManager   gLuaManager;
 
 static ThreadSystem gThreadSystem = NULL;
@@ -741,31 +742,24 @@ bool AABBInFrustum(const AABB& b, vec4 frustumPlanes[6])
 
 struct GuiController
 {
-    static void AddGui();
+    static void LuaRegisterGui();
     static void UpdateDynamicUI();
-    static void Exit();
-
-    struct HairDynamicWidgets
-    {
-        DynamicUIWidgets hairShading;
-        DynamicUIWidgets hairSimulation;
-    };
-    static HairDynamicWidgets hairDynamicWidgets[HAIR_TYPE_COUNT];
-
-    static DynamicUIWidgets hairShadingDynamicWidgets;
-    static DynamicUIWidgets hairSimulationDynamicWidgets;
-
-    static DynamicUIWidgets materialDynamicWidgets;
 
     static MaterialType currentMaterialType;
     static uint         currentHairType;
 };
-GuiController::HairDynamicWidgets GuiController::hairDynamicWidgets[HAIR_TYPE_COUNT] = {};
-DynamicUIWidgets                  GuiController::hairShadingDynamicWidgets;
-DynamicUIWidgets                  GuiController::hairSimulationDynamicWidgets;
-DynamicUIWidgets                  GuiController::materialDynamicWidgets;
-MaterialType                      GuiController::currentMaterialType;
-uint                              GuiController::currentHairType = 0;
+MaterialType GuiController::currentMaterialType;
+uint         GuiController::currentHairType = 0;
+// Dropdown structs
+const char*  gMaterialTypeNames[MATERIAL_COUNT] = {
+    "Metals",
+    "Wood",
+    "Hair",
+};
+const char* gDiffuseReflectionNames[] = { "Lambert", "Oren-Nayar" };
+const char* gRenderModeNames[] = { "Shaded", "Albedo", "Normals", "Roughness", "Metallic", "AO" };
+const char* gHairNames[HAIR_TYPE_COUNT] = { "Ponytail", "Female hair 1", "Female hair 2", "Female hair 3", "Female hair 6" };
+const char* gHairColorNames[HAIR_COLOR_COUNT] = { "Brown", "Blonde", "Black", "Red" };
 
 const char* gTestScripts[] = { "Test_Metal.lua", "Test_Wood.lua", "Test_Hair.lua" };
 
@@ -1017,6 +1011,8 @@ public:
         //
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
@@ -1110,19 +1106,27 @@ public:
         {
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            guiDesc.mStartSize = vec2(450, 600);
-            uiAddComponent(GetName(), &guiDesc, &pGuiWindowMain);
+            gGuiWindowMainDesc = {};
+            gGuiWindowMainDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiWindowMainDesc.mStartSize = vec2(450, 600);
+            gGuiWindowMainDesc.pWindowTitle = GetName();
+            gGuiWindowMainDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
-            // guiDesc.mStartPosition = vec2(300, 300.0f) / dpiScale;
-            guiDesc.mStartPosition = vec2((float)mSettings.mWidth - 300.0f, 20.0f);
-            uiAddComponent("Material Properties", &guiDesc, &pGuiWindowMaterial);
+            gGuiWindowMaterialDesc = {};
+            gGuiWindowMaterialDesc.mStartPos = vec2((float)mSettings.mWidth - 300.0f, 20.0f);
+            gGuiWindowMaterialDesc.mStartSize = vec2(450, 600);
+            gGuiWindowMaterialDesc.pWindowTitle = "Material Properties";
+            gGuiWindowMaterialDesc.mFlags =
+                UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
-            guiDesc.mStartPosition = vec2((float)mSettings.mWidth - 300.0f, 200.0f);
-            guiDesc.mStartSize = vec2(450, 600);
-            uiAddComponent("Hair simulation", &guiDesc, &pGuiWindowHairSimulation);
-            GuiController::AddGui();
+            gGuiWindowHairSimDesc = {};
+            gGuiWindowHairSimDesc.mStartPos = vec2((float)mSettings.mWidth - 300.0f, 200.0f);
+            gGuiWindowHairSimDesc.mStartSize = vec2(450, 600);
+            gGuiWindowHairSimDesc.pWindowTitle = "Hair simulation";
+            gGuiWindowHairSimDesc.mFlags =
+                UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
+
+            GuiController::LuaRegisterGui();
 
             if (!addSwapChain())
                 return false;
@@ -1197,10 +1201,6 @@ public:
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTargets();
 
-            GuiController::Exit();
-            uiRemoveComponent(pGuiWindowMain);
-            uiRemoveComponent(pGuiWindowHairSimulation);
-            uiRemoveComponent(pGuiWindowMaterial);
             unloadProfilerUI();
         }
 
@@ -1228,7 +1228,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -2211,7 +2211,7 @@ public:
 
         cmdBeginGpuTimestampQuery(cmd, gCurrentGpuProfileToken, "UI");
 
-        cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
+        RenderTarget* pUIRenderTarget = cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
         {
             // draw HUD text
             float2 screenCoords = float2(8, 15);
@@ -2232,7 +2232,7 @@ public:
                 cmdDrawTextWithFont(cmd, screenCoords, &gErrMsgDrawDesc);
             }
 
-            cmdDrawUserInterface(cmd);
+            cmdDrawUserInterface(cmd, pUIRenderTarget, gCurrentGpuProfileToken);
         }
         cmdEndDrawingUserInterface(cmd, pSwapChain);
         cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken); // UI
@@ -4453,761 +4453,349 @@ public:
 //--------------------------------------------------------------------------------------------
 void GuiController::UpdateDynamicUI()
 {
-    if ((int)gMaterialType != GuiController::currentMaterialType)
+    if (!gGuiActive)
     {
+        return;
+    }
+
+    // SCENE GUI
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowMainDesc)))
+    {
+        uiLayoutAutoRows(2);
+        uiLabel("Material Type", ALIGN_LEFT);
+        int itemCount = sizeof(gMaterialTypeNames) / sizeof(gMaterialTypeNames[0]);
+        gMaterialType = UI_WIDGET_GET_SELECTED(uiDropdown(gMaterialTypeNames, itemCount, gMaterialType));
         gDiffuseReflectionModel = gMaterialLightingModelMap[gMaterialType];
 
-        if (gMaterialType != MATERIAL_HAIR)
-        {
-            pGuiWindowHairSimulation->mActive = false;
-            uiHideDynamicWidgets(&GuiController::hairShadingDynamicWidgets, pGuiWindowMain);
-            uiHideDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, pGuiWindowHairSimulation);
+        uiLayoutAutoRows(1);
+        uiCheckbox("Animate Camera", &gbAnimateCamera);
+        uiCheckbox("Skybox", &gDrawSkybox);
 
-            uiHideDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairShading, pGuiWindowMain);
-            uiHideDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairSimulation, pGuiWindowHairSimulation);
+        if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Lighting Options", true)))
+        {
+            uiLayoutAutoRows(1);
+            uiCheckbox("Environment Lighting", &gEnvironmentLighting);
+            uiLayoutAutoRows(2);
+            uiLabel("Environment Light Intensity", ALIGN_LEFT);
+            uiSliderFloat(&gEnvironmentLightingIntensity, 0.0f, 1.0f, 0.005f);
+            uiLabel("Ambient Light Intensity", ALIGN_LEFT);
+            uiSliderFloat(&gAmbientLightIntensity, 0.0f, 1.0f, 0.005f);
+            uiLabel("Directional Light Intensity", ALIGN_LEFT);
+            uiSliderFloat(&gDirectionalLightIntensity, 0.0f, 150.0f, 0.1f);
+            uiLabel("Light Direction", ALIGN_LEFT);
+            uiSliderFloat3(&gDirectionalLightDirection, float3(-PI), float3(PI), float3(0.1f));
+            uiLabel("Light Color", ALIGN_LEFT);
+            uiColorPicker(&gDirectionalLightColor);
+
+            uiCollapsingHeaderEnd();
         }
 
-        if (gMaterialType == MATERIAL_HAIR)
+        // scripts
+        uiLayoutAutoRows(1);
+        if (UI_WIDGET_IS_PRESSED(uiButton("Reload script")))
         {
-            pGuiWindowHairSimulation->mActive = true;
-            uiShowDynamicWidgets(&GuiController::hairShadingDynamicWidgets, pGuiWindowMain);
-            uiShowDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, pGuiWindowHairSimulation);
+            ReloadScriptButtonCallback(NULL);
+        }
+        uiLayoutAutoRows(2);
+        uiLabel("Test Scripts", ALIGN_LEFT);
+        itemCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+        gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, itemCount, gCurrentScriptIndex));
+        uiLayoutAutoRows(1);
+        if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
+        {
+            RunScript(NULL);
+        }
+    }
+    uiEndWidgetWindow();
 
-            uiShowDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairShading, pGuiWindowMain);
-            uiShowDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairSimulation, pGuiWindowHairSimulation);
+    // MATERIAL PROPERTIES GUI
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowMaterialDesc)))
+    {
+        uiLayoutAutoRows(2);
+        if (gMaterialType == MATERIAL_WOOD)
+        {
+            uiLabel("Diffuse Reflection Model", ALIGN_LEFT);
+            int itemCount = sizeof(gDiffuseReflectionNames) / sizeof(gDiffuseReflectionNames[0]);
+            gDiffuseReflectionModel = UI_WIDGET_GET_SELECTED(uiDropdown(gDiffuseReflectionNames, itemCount, gDiffuseReflectionModel));
+        }
+        uiLabel("Render Mode", ALIGN_LEFT);
+        int itemCount = sizeof(gRenderModeNames) / sizeof(gRenderModeNames[0]);
+        gRenderMode = UI_WIDGET_GET_SELECTED(uiDropdown(gRenderModeNames, itemCount, gRenderMode));
+        uiLayoutAutoRows(1);
+        uiCheckbox("Override Roughness", &gOverrideRoughnessTextures);
+        uiLayoutAutoRows(2);
+        uiLabel("Roughness", ALIGN_LEFT);
+        uiSliderFloat(&gRoughnessOverride, 0.04f, 1.0f, 0.01f);
+        uiLayoutAutoRows(1);
+        uiCheckbox("Disable Normal Maps", &gDisableNormalMaps);
+        uiCheckbox("Enable vMF filtered Normal Maps", &gEnableVMFMaps);
+        uiLayoutAutoRows(2);
+        uiLabel("Normal Map Intensity", ALIGN_LEFT);
+        uiSliderFloat(&gNormalMapIntensity, 0.0f, 1.0f, 0.01f);
+        uiLayoutAutoRows(1);
+        uiCheckbox("Disable AO Maps", &gDisableAOMaps);
+        uiLayoutAutoRows(2);
+        uiLabel("AO Intensity", ALIGN_LEFT);
+        uiSliderFloat(&gAOIntensity, 0.0f, 1.0f, 0.001f);
+    }
+    uiEndWidgetWindow();
 
+    // HAIR GUI
+    if (gMaterialType == MATERIAL_HAIR)
+    {
+        if ((int)gMaterialType != GuiController::currentMaterialType)
+        {
             gFirstHairSimulationFrame = true;
         }
 
-        if (gMaterialType == MATERIAL_WOOD)
-            uiShowDynamicWidgets(&GuiController::materialDynamicWidgets, pGuiWindowMaterial);
-        else
-            uiHideDynamicWidgets(&GuiController::materialDynamicWidgets, pGuiWindowMaterial);
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowHairSimDesc)))
+        {
+            uiLayoutAutoRows(1);
+            uiLabel("Hair Shading", ALIGN_LEFT);
+            uiLayoutAutoRows(2);
+            uiLabel("Hair Color", ALIGN_LEFT);
+            gHairColor = UI_WIDGET_GET_SELECTED(uiDropdown(gHairColorNames, HAIR_COLOR_COUNT, gHairColor));
+#if HAIR_DEV_UI
+            uiLabel("Hair type", ALIGN_LEFT);
+            GuiController::currentHairType =
+                UI_WIDGET_GET_SELECTED(uiDropdown(gHairNames, HAIR_TYPE_COUNT, GuiController::currentHairType));
+            gHairType = GuiController::currentHairType;
 
-        GuiController::currentMaterialType = (MaterialType)gMaterialType;
+            for (size_t j = 0; j < (size_t)gHairTypeIndicesCount[gHairType]; ++j)
+            {
+                char headerName[32];
+                snprintf(headerName, 32, "Head %zu color", j);
+
+                if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(headerName, true)))
+                {
+                    uint                    k = gHairTypeIndices[gHairType][j];
+                    UniformDataHairShading* hair = &gHair[k].mUniformDataHairShading;
+
+                    uiLayoutAutoRows(2);
+                    uiLabel("Root Color", ALIGN_LEFT);
+                    uiColorSliderRGBA8(&hair->mRootColor);
+                    uiLabel("Strand Color", ALIGN_LEFT);
+                    uiColorSliderRGBA8(&hair->mStrandColor);
+                    uiLabel("Color Bias", ALIGN_LEFT);
+                    uiSliderFloat(&hair->mColorBias, 0.0f, 10.0f, 0.01f);
+                    uiLabel("Kd", ALIGN_LEFT);
+                    uiSliderFloat(&hair->mKDiffuse, 0.0f, 1.0f, 0.01f);
+                    uiLabel("Ks1", ALIGN_LEFT);
+                    uiSliderFloat(&hair->mKSpecular1, 0.0f, 0.1f, 0.001f);
+                    uiLabel("Ex1", ALIGN_LEFT);
+                    uiSliderFloat(&hair->mKExponent1, 0.0f, 128.0f, 0.01f);
+                    uiLabel("Ks2", ALIGN_LEFT);
+                    uiSliderFloat(&hair->mKSpecular2, 0.0f, 0.1f, 0.001f);
+                    uiLabel("Ex2", ALIGN_LEFT);
+                    uiSliderFloat(&hair->mKExponent2, 0.0f, 128.0f, 0.01f);
+                    uiLabel("Strand Radius", ALIGN_LEFT);
+                    uiSliderFloat(&gHair[k].mStrandRadius, 0.0f, 1.0f, 0.01f);
+                    uiLabel("Strand Spacing", ALIGN_LEFT);
+                    uiSliderFloat(&gHair[k].mStrandSpacing, 0.0f, 1.0f, 0.01f);
+
+                    uiCollapsingHeaderEnd();
+                }
+            }
+#endif
+            uiLayoutAutoRows(1);
+            uiLabel("Hair Simulation", ALIGN_LEFT);
+            uiLayoutAutoRows(2);
+            uiLabel("Gravity", ALIGN_LEFT);
+            uiSliderFloat3((float3*)&gUniformDataHairGlobal.mGravity, float3(-10.0f), float3(10.0f), float3(1.0f));
+            uiLabel("Wind", ALIGN_LEFT);
+            uiSliderFloat3((float3*)&gUniformDataHairGlobal.mWind, float3(-1024.0f), float3(1024.0f), float3(1.0f));
+#if HAIR_MAX_CAPSULE_COUNT > 0
+            uiLayoutAutoRows(1);
+            uiCheckbox("Show Collision Capsules", &gShowCapsules);
+#endif
+
+#if HAIR_DEV_UI
+            if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Transforms", true)))
+            {
+                for (size_t i = 0; i < gTransformCount; ++i)
+                {
+                    Transform* transform = &gTransforms[i].mTransform;
+                    char       headerName[32];
+                    snprintf(headerName, 32, "Transform %zu", i);
+
+                    uiLayoutAutoRows(1);
+                    if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(headerName, true)))
+                    {
+                        uiLayoutAutoRows(2);
+                        uiLabel("Position", ALIGN_LEFT);
+                        uiSliderFloat3((float3*)&transform->mPosition, float3(-10.0f), float3(10.0f), float3(0.1f));
+                        uiLabel("Orientation", ALIGN_LEFT);
+                        uiSliderFloat3((float3*)&transform->mOrientation, float3(-PI * 2.0f), float3(PI * 2.0f), float3(0.1f));
+                        uiLabel("Scale", ALIGN_LEFT);
+                        uiSliderFloat(&transform->mScale, 0.001f, 1.0f, 0.001f);
+                        uiLabel("Attached To Bone", ALIGN_LEFT);
+                        uiSliderInt(&gTransforms[i].mAttachedBone, -1, gAnimationRig.mNumJoints - 1, 1);
+                        uiCollapsingHeaderEnd();
+                    }
+                }
+                uiCollapsingHeaderEnd();
+            }
+#if HAIR_MAX_CAPSULE_COUNT > 0
+            if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Capsules", true)))
+            {
+                for (size_t i = 0; i < gCapsuleCount; ++i)
+                {
+                    Capsule* capsule = &gCapsules[i].mCapsule;
+                    char     headerName[32];
+                    snprintf(headerName, 32, "Capsule %zu", i);
+
+                    uiLayoutAutoRows(1);
+                    if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(headerName, true)))
+                    {
+                        uiLayoutAutoRows(2);
+                        uiLabel("Center0", ALIGN_LEFT);
+                        uiSliderFloat3(&capsule->mCenter0, float3(-10.0f), float3(10.0f), float3(0.1f));
+                        uiLabel("Radius0", ALIGN_LEFT);
+                        uiSliderFloat(&capsule->mRadius0, 0.0f, 10.0f, 0.01f);
+                        uiLabel("Center1", ALIGN_LEFT);
+                        uiSliderFloat3(&capsule->mCenter1, float3(-10.0f), float3(10.0f), float3(0.1f));
+                        uiLabel("Radius1", ALIGN_LEFT);
+                        uiSliderFloat(&capsule->mRadius1, 0.0f, 10.0f, 0.01f);
+                        uiLabel("Attached To Bone", ALIGN_LEFT);
+                        uiSliderInt(&gCapsules[i].mAttachedBone, -1, gAnimationRig.mNumJoints - 1, 1);
+                        uiCollapsingHeaderEnd();
+                    }
+                }
+                uiCollapsingHeaderEnd();
+            }
+#endif
+            for (uint i = 0; i < HAIR_TYPE_COUNT; ++i)
+            {
+                for (size_t j = 0; j < (size_t)gHairTypeIndicesCount[i]; ++j)
+                {
+                    uint                       k = gHairTypeIndices[i][j];
+                    UniformDataHairSimulation* hair = &gHair[k].mUniformDataHairSimulation;
+                    char                       headerLabel[32];
+                    snprintf(headerLabel, sizeof(headerLabel), "Hair %u", k);
+
+                    uiLayoutAutoRows(1);
+                    if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(headerLabel, true)))
+                    {
+                        uiLayoutAutoRows(2);
+                        uiLabel("Damping", ALIGN_LEFT);
+                        uiSliderFloat(&hair->mDamping, 0.0f, 0.1f, 0.001f);
+                        uiLabel("Global Constraint Stiffness", ALIGN_LEFT);
+                        uiSliderFloat(&hair->mGlobalConstraintStiffness, 0.0f, 0.1f, 0.001f);
+                        uiLabel("Global Constraint Range", ALIGN_LEFT);
+                        uiSliderFloat(&hair->mGlobalConstraintRange, 0.0f, 1.0f, 0.01f);
+                        uiLabel("Shock Propagation Strength", ALIGN_LEFT);
+                        uiSliderFloat(&hair->mShockPropagationStrength, 0.0f, 1.0f, 0.01f);
+                        uiLabel("Shock Propagation Acceleration Threshold", ALIGN_LEFT);
+                        uiSliderFloat(&hair->mShockPropagationAccelerationThreshold, 0.0f, 10.0f, 0.01f);
+                        uiLabel("Local Stiffness", ALIGN_LEFT);
+                        uiSliderFloat(&hair->mLocalStiffness, 0.0f, 1.0f, 0.01f);
+                        uiLabel("Local Constraint Iterations", ALIGN_LEFT);
+                        uiSliderUint(&hair->mLocalConstraintIterations, 0, 32, 1);
+                        uiLabel("Length Constraint Iterations", ALIGN_LEFT);
+                        uiSliderUint(&hair->mLengthConstraintIterations, 1, 32, 1);
+
+                        uiCollapsingHeaderEnd();
+                    }
+                }
+            }
+#endif
+        }
+        uiEndWidgetWindow();
     }
 
-    if (gHairType != GuiController::currentHairType)
-    {
-        uiHideDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairShading, pGuiWindowMain);
-        uiHideDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairSimulation, pGuiWindowHairSimulation);
-
-        gHairType = GuiController::currentHairType;
-        uiShowDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairShading, pGuiWindowMain);
-        uiShowDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairSimulation, pGuiWindowHairSimulation);
-    }
+    GuiController::currentMaterialType = (MaterialType)gMaterialType;
 }
 
-void GuiController::AddGui()
+void GuiController::LuaRegisterGui()
 {
-    // Dropdown structs
-    static const char* materialTypeNames[MATERIAL_COUNT] = {
-        "Metals",
-        "Wood",
-        "Hair",
-    };
+    LuaWidgetVariableDesc luaVarDesc = {};
+    LuaWidgetFunctionDesc luaFuncDesc = {};
 
-    static const char* diffuseReflectionNames[] = { "Lambert", "Oren-Nayar" };
-
-    static const char* renderModeNames[] = { "Shaded", "Albedo", "Normals", "Roughness", "Metallic", "AO" };
-
-    // SCENE GUI
-    CheckboxWidget     checkbox;
-    SliderFloatWidget  sliderFloat;
-    SliderFloat3Widget sliderFloat3;
+    // dropdowns
+    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+    luaVarDesc.pLabel = "Material Type";
+    luaVarDesc.pUint = &gMaterialType;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Render Mode";
+    luaVarDesc.pUint = &gRenderMode;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Hair Color";
+    luaVarDesc.pUint = &gHairColor;
+    luaRegisterWidgetVariable(&luaVarDesc);
 #if HAIR_DEV_UI
-    SliderUintWidget sliderUint;
-    SliderIntWidget  sliderInt;
+    luaVarDesc.pLabel = "Hair type";
+    luaVarDesc.pUint = &GuiController::currentHairType;
+    luaRegisterWidgetVariable(&luaVarDesc);
 #endif
-
-    DropdownWidget ddMatType = {};
-    ddMatType.pData = &gMaterialType;
-    ddMatType.pNames = materialTypeNames;
-    ddMatType.mCount = sizeof(materialTypeNames) / sizeof(materialTypeNames[0]);
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMain, "Material Type", &ddMatType, WIDGET_TYPE_DROPDOWN));
-
-    checkbox.pData = &gbAnimateCamera;
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMain, "Animate Camera", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-    ButtonWidget ReloadScriptButton;
-    UIWidget*    pReloadScript = uiAddComponentWidget(pGuiWindowMain, "Reload script", &ReloadScriptButton, WIDGET_TYPE_BUTTON);
-    uiSetWidgetOnDeactivatedAfterEditCallback(pReloadScript, nullptr, ReloadScriptButtonCallback);
-    luaRegisterWidget(pReloadScript);
-
-    checkbox.pData = &gDrawSkybox;
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMain, "Skybox", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-    enum
-    {
-        SUN_LIGHT_ENVIRONMENT_CHECKBOX,
-        SUN_LIGHT_ENVIRONMENT_INTENSITY,
-        SUN_LIGHT_AMBIENT_INTENSITY,
-        SUN_LIGHT_DIRECTIONAL_INTENSITY,
-        SUN_LIGHT_DIRECTION,
-        SUN_LIGHT_COLOR,
-
-        SUN_LIGHT_MAX
-    };
-
-    UIWidget* sunLightWidgets[SUN_LIGHT_MAX];
-    UIWidget  sunLightWidgetBases[SUN_LIGHT_MAX];
-
-    for (int i = 0; i < SUN_LIGHT_MAX; ++i)
-    {
-        sunLightWidgets[i] = &sunLightWidgetBases[i];
-        sunLightWidgetBases[i] = UIWidget{};
-    }
-
-    CheckboxWidget environmentLighting;
-    environmentLighting.pData = &gEnvironmentLighting;
-
-    sunLightWidgetBases[SUN_LIGHT_ENVIRONMENT_CHECKBOX].mType = WIDGET_TYPE_CHECKBOX;
-    strcpy(sunLightWidgetBases[SUN_LIGHT_ENVIRONMENT_CHECKBOX].mLabel, "Environment Lighting");
-    sunLightWidgetBases[SUN_LIGHT_ENVIRONMENT_CHECKBOX].pWidget = &environmentLighting;
-
-    SliderFloatWidget environmentLightingIntensity;
-
-    environmentLightingIntensity.pData = &gEnvironmentLightingIntensity;
-    environmentLightingIntensity.mMin = 0.0f;
-    environmentLightingIntensity.mMax = 1.0f;
-    environmentLightingIntensity.mStep = 0.005f;
-
-    sunLightWidgetBases[SUN_LIGHT_ENVIRONMENT_INTENSITY].mType = WIDGET_TYPE_SLIDER_FLOAT;
-    strcpy(sunLightWidgetBases[SUN_LIGHT_ENVIRONMENT_INTENSITY].mLabel, "Environment Light Intensity");
-    sunLightWidgetBases[SUN_LIGHT_ENVIRONMENT_INTENSITY].pWidget = &environmentLightingIntensity;
-
-    SliderFloatWidget ambientLightIntensity;
-
-    ambientLightIntensity.pData = &gAmbientLightIntensity;
-    ambientLightIntensity.mMin = 0.0f;
-    ambientLightIntensity.mMax = 1.0f;
-    ambientLightIntensity.mStep = 0.005f;
-
-    sunLightWidgetBases[SUN_LIGHT_AMBIENT_INTENSITY].mType = WIDGET_TYPE_SLIDER_FLOAT;
-    strcpy(sunLightWidgetBases[SUN_LIGHT_AMBIENT_INTENSITY].mLabel, "Ambient Light Intensity");
-    sunLightWidgetBases[SUN_LIGHT_AMBIENT_INTENSITY].pWidget = &ambientLightIntensity;
-
-    SliderFloatWidget directionalLightIntensity;
-
-    directionalLightIntensity.pData = &gDirectionalLightIntensity;
-    directionalLightIntensity.mMin = 0.0f;
-    directionalLightIntensity.mMax = 150.0f;
-    directionalLightIntensity.mStep = 0.1f;
-
-    sunLightWidgetBases[SUN_LIGHT_DIRECTIONAL_INTENSITY].mType = WIDGET_TYPE_SLIDER_FLOAT;
-    strcpy(sunLightWidgetBases[SUN_LIGHT_DIRECTIONAL_INTENSITY].mLabel, "Directional Light Intensity");
-    sunLightWidgetBases[SUN_LIGHT_DIRECTIONAL_INTENSITY].pWidget = &directionalLightIntensity;
-
-    SliderFloat3Widget lightDirection = {};
-    lightDirection.pData = &gDirectionalLightDirection;
-    lightDirection.mMin = float3(-PI);
-    lightDirection.mMax = float3(PI);
-
-    sunLightWidgetBases[SUN_LIGHT_DIRECTION].mType = WIDGET_TYPE_SLIDER_FLOAT3;
-    strcpy(sunLightWidgetBases[SUN_LIGHT_DIRECTION].mLabel, "Light Direction");
-    sunLightWidgetBases[SUN_LIGHT_DIRECTION].pWidget = &lightDirection;
-
-    ColorPickerWidget colorPicker;
-    colorPicker.pData = &gDirectionalLightColor;
-
-    sunLightWidgetBases[SUN_LIGHT_COLOR].mType = WIDGET_TYPE_COLOR_PICKER;
-    strcpy(sunLightWidgetBases[SUN_LIGHT_COLOR].mLabel, "Light Color");
-    sunLightWidgetBases[SUN_LIGHT_COLOR].pWidget = &colorPicker;
-
-    CollapsingHeaderWidget sunLightHeader = {};
-    sunLightHeader.pGroupedWidgets = sunLightWidgets;
-    sunLightHeader.mWidgetsCount = SUN_LIGHT_MAX;
-
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMain, "Lighting Options", &sunLightHeader, WIDGET_TYPE_COLLAPSING_HEADER));
-
-    // MATERIAL PROPERTIES GUI
-    DropdownWidget ddReflModel = { NULL, NULL, 0 };
-    ddReflModel.pData = &gDiffuseReflectionModel;
-    ddReflModel.pNames = diffuseReflectionNames;
-    ddReflModel.mCount = sizeof(diffuseReflectionNames) / sizeof(diffuseReflectionNames[0]);
-
-    uiAddDynamicWidgets(&GuiController::materialDynamicWidgets, "Diffuse Reflection Model", &ddReflModel, WIDGET_TYPE_DROPDOWN);
-
-    DropdownWidget ddRenderMode = { NULL, NULL, 0 };
-    ddRenderMode.pData = &gRenderMode;
-    ddRenderMode.pNames = renderModeNames;
-    ddRenderMode.mCount = sizeof(renderModeNames) / sizeof(renderModeNames[0]);
-
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Render Mode", &ddRenderMode, WIDGET_TYPE_DROPDOWN));
-
-    checkbox.pData = &gOverrideRoughnessTextures;
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Override Roughness", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-    sliderFloat.pData = &gRoughnessOverride;
-    sliderFloat.mMin = 0.04f;
-    sliderFloat.mMax = 1.0f;
-    sliderFloat.mStep = 0.01f;
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Roughness", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
-
-    checkbox.pData = &gDisableNormalMaps;
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Disable Normal Maps", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-    checkbox.pData = &gEnableVMFMaps;
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Enable vMF filtered Normal Maps", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-    sliderFloat.pData = &gNormalMapIntensity;
-    sliderFloat.mMin = 0.0f;
-    sliderFloat.mMax = 1.0f;
-    sliderFloat.mStep = 0.01f;
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Normal Map Intensity", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
-
-    checkbox.pData = &gDisableAOMaps;
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "Disable AO Maps", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-    sliderFloat.pData = &gAOIntensity;
-    sliderFloat.mMin = 0.0f;
-    sliderFloat.mMax = 1.0f;
-    sliderFloat.mStep = 0.001f;
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMaterial, "AO Intensity", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
-
-    // HAIR GUI
-    {
-        pGuiWindowHairSimulation->mActive = false;
-
-        static const char* hairColorNames[HAIR_COLOR_COUNT] = { "Brown", "Blonde", "Black", "Red" };
-
-        // Hair shading widgets
-        LabelWidget hairLabel;
-        uiAddDynamicWidgets(&GuiController::hairShadingDynamicWidgets, "Hair Shading", &hairLabel, WIDGET_TYPE_LABEL);
-
-        DropdownWidget ddHairColor;
-        ddHairColor.pData = &gHairColor;
-        ddHairColor.pNames = hairColorNames;
-        ddHairColor.mCount = HAIR_COLOR_COUNT;
-        uiAddDynamicWidgets(&GuiController::hairShadingDynamicWidgets, "Hair Color", &ddHairColor, WIDGET_TYPE_DROPDOWN);
-
-#if HAIR_DEV_UI
-        static const char* hairNames[HAIR_TYPE_COUNT] = { "Ponytail", "Female hair 1", "Female hair 2", "Female hair 3", "Female hair 6" };
-
-        DropdownWidget ddHairType;
-        ddHairType.pData = &GuiController::currentHairType;
-        ddHairType.pNames = hairNames;
-        ddHairType.mCount = HAIR_TYPE_COUNT;
-        uiAddDynamicWidgets(&GuiController::hairShadingDynamicWidgets, "Hair type", &ddHairType, WIDGET_TYPE_DROPDOWN);
-
-        for (uint i = 0; i < HAIR_TYPE_COUNT; ++i)
-        {
-            for (size_t j = 0; j < gHairTypeIndices[i].size(); ++j)
-            {
-                uint                    k = gHairTypeIndices[i][j];
-                UniformDataHairShading* hair = &gHair[k].mUniformDataHairShading;
-
-                enum
-                {
-                    HAIR_WIDGET_ROOT_COLOR,
-                    HAIR_WIDGET_STRAND_COLOR,
-                    HAIR_WIDGET_COLOR_BIAS,
-                    HAIR_WIDGET_K_DIFFUSE,
-                    HAIR_WIDGET_K_SPECULAR_1,
-                    HAIR_WIDGET_K_EXPONENT_1,
-                    HAIR_WIDGET_K_SPECULAR_2,
-                    HAIR_WIDGET_K_EXPONENT_2,
-                    HAIR_WIDGET_STRAND_RADIUS,
-                    HAIR_WIDGET_STRAND_SPACING,
-
-                    HAIR_WIDGET_MAX
-                };
-
-                UIWidget headerBases[HAIR_WIDGET_MAX] = {};
-
-                ColorSliderWidget rootColor;
-                rootColor.pData = &hair->mRootColor;
-
-                headerBases[HAIR_WIDGET_ROOT_COLOR].mType = WIDGET_TYPE_COLOR_SLIDER;
-                strcpy(headerBases[HAIR_WIDGET_ROOT_COLOR].mLabel, "Root Color");
-                headerBases[HAIR_WIDGET_ROOT_COLOR].pWidget = &rootColor;
-
-                ColorSliderWidget strandColor;
-                strandColor.pData = &hair->mStrandColor;
-
-                headerBases[HAIR_WIDGET_STRAND_COLOR].mType = WIDGET_TYPE_COLOR_SLIDER;
-                strcpy(headerBases[HAIR_WIDGET_STRAND_COLOR].mLabel, "Strand Color");
-                headerBases[HAIR_WIDGET_STRAND_COLOR].pWidget = &strandColor;
-
-                SliderFloatWidget colorBias;
-                colorBias.pData = &hair->mColorBias;
-                colorBias.mMin = 0.0f;
-                colorBias.mMax = 10.0f;
-                colorBias.mStep = 0.01f;
-
-                headerBases[HAIR_WIDGET_COLOR_BIAS].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(headerBases[HAIR_WIDGET_COLOR_BIAS].mLabel, "Color Bias");
-                headerBases[HAIR_WIDGET_COLOR_BIAS].pWidget = &colorBias;
-
-                SliderFloatWidget kDiffuse = {};
-                kDiffuse.pData = &hair->mKDiffuse;
-                kDiffuse.mMin = 0.0f;
-                kDiffuse.mMax = 1.0f;
-
-                headerBases[HAIR_WIDGET_K_DIFFUSE].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(headerBases[HAIR_WIDGET_K_DIFFUSE].mLabel, "Kd");
-                headerBases[HAIR_WIDGET_K_DIFFUSE].pWidget = &kDiffuse;
-
-                SliderFloatWidget kSpecular1;
-                kSpecular1.pData = &hair->mKSpecular1;
-                kSpecular1.mMin = 0.0f;
-                kSpecular1.mMax = 0.1f;
-                kSpecular1.mStep = 0.001f;
-
-                headerBases[HAIR_WIDGET_K_SPECULAR_1].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(headerBases[HAIR_WIDGET_K_SPECULAR_1].mLabel, "Ks1");
-                headerBases[HAIR_WIDGET_K_SPECULAR_1].pWidget = &kSpecular1;
-
-                SliderFloatWidget kExponent1;
-                kExponent1.pData = &hair->mKExponent1;
-                kExponent1.mMin = 0.0f;
-                kExponent1.mMax = 128.0f;
-                kExponent1.mStep = 0.01f;
-
-                headerBases[HAIR_WIDGET_K_EXPONENT_1].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(headerBases[HAIR_WIDGET_K_EXPONENT_1].mLabel, "Ex1");
-                headerBases[HAIR_WIDGET_K_EXPONENT_1].pWidget = &kExponent1;
-
-                SliderFloatWidget kSpecular2;
-                kSpecular2.pData = &hair->mKSpecular2;
-                kSpecular2.mMin = 0.0f;
-                kSpecular2.mMax = 0.1f;
-                kSpecular2.mStep = 0.001f;
-
-                headerBases[HAIR_WIDGET_K_SPECULAR_2].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(headerBases[HAIR_WIDGET_K_SPECULAR_2].mLabel, "Ks2");
-                headerBases[HAIR_WIDGET_K_SPECULAR_2].pWidget = &kSpecular2;
-
-                SliderFloatWidget kExponent2;
-                kExponent2.pData = &hair->mKExponent2;
-                kExponent2.mMin = 0.0f;
-                kExponent2.mMax = 128.0f;
-                kExponent2.mStep = 0.01f;
-
-                headerBases[HAIR_WIDGET_K_EXPONENT_2].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(headerBases[HAIR_WIDGET_K_EXPONENT_2].mLabel, "Ex2");
-                headerBases[HAIR_WIDGET_K_EXPONENT_2].pWidget = &kExponent2;
-
-                SliderFloatWidget strandRadius = {};
-                strandRadius.pData = &gHair[k].mStrandRadius;
-                strandRadius.mMin = 0.0f;
-                strandRadius.mMax = 1.0f;
-
-                headerBases[HAIR_WIDGET_STRAND_RADIUS].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(headerBases[HAIR_WIDGET_STRAND_RADIUS].mLabel, "Strand Radius");
-                headerBases[HAIR_WIDGET_STRAND_RADIUS].pWidget = &strandRadius;
-
-                SliderFloatWidget strandSpacing = {};
-                strandSpacing.pData = &gHair[k].mStrandSpacing;
-                strandSpacing.mMin = 0.0f;
-                strandSpacing.mMax = 1.0f;
-
-                headerBases[HAIR_WIDGET_STRAND_SPACING].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(headerBases[HAIR_WIDGET_STRAND_SPACING].mLabel, "Strand Spacing");
-                headerBases[HAIR_WIDGET_STRAND_SPACING].pWidget = &strandSpacing;
-
-                CollapsingHeaderWidget header = {};
-                UIWidget*              headerWidgets[HAIR_WIDGET_MAX];
-                for (int i = 0; i < HAIR_WIDGET_MAX; ++i)
-                    headerWidgets[i] = &headerBases[i];
-
-                header.pGroupedWidgets = headerWidgets;
-                header.mWidgetsCount = HAIR_WIDGET_MAX;
-                char name[32];
-                snprintf(name, 32, "Head %zu color", j);
-
-                uiAddDynamicWidgets(&GuiController::hairDynamicWidgets[i].hairShading, name, &header, WIDGET_TYPE_COLLAPSING_HEADER);
-            }
-        }
-#endif
-
-        // Hair simulation widgets
-        LabelWidget hairSim;
-        uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Hair Simulation", &hairSim, WIDGET_TYPE_LABEL);
-
-        sliderFloat3.pData = (float3*)&gUniformDataHairGlobal.mGravity; //-V641 //-V1027
-        sliderFloat3.mMin = float3(-10.0f);
-        sliderFloat3.mMax = float3(10.0f);
-        uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Gravity", &sliderFloat3, WIDGET_TYPE_SLIDER_FLOAT3);
-
-        sliderFloat3.pData = (float3*)&gUniformDataHairGlobal.mWind; //-V641 //-V1027
-        sliderFloat3.mMin = float3(-1024.0f);
-        sliderFloat3.mMax = float3(1024.0f);
-        uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Wind", &sliderFloat3, WIDGET_TYPE_SLIDER_FLOAT3);
-
-#if HAIR_MAX_CAPSULE_COUNT > 0
-        checkbox.pData = &gShowCapsules;
-        uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Show Collision Capsules", &checkbox, WIDGET_TYPE_CHECKBOX);
-#endif
-
-#if HAIR_DEV_UI
-
-        {
-            enum
-            {
-                HAIR_TRANSFORM_POSITION,
-                HAIR_TRANSFORM_ORIENTATION,
-                HAIR_TRANSFORM_SCALE,
-                HAIR_TRANSFORM_ATTACHMENT,
-
-                HAIR_TRANSFORM_MAX
-            };
-
-            static const uint32_t maxTransforms = 32;
-
-            ASSERT(gTransformCount <= maxTransforms);
-
-            UIWidget          subHeaderBases[maxTransforms];
-            typedef UIWidget* SubWidgets[HAIR_TRANSFORM_MAX];
-
-            SubWidgets subWidgets[maxTransforms];
-            UIWidget   subWidgetBases[maxTransforms][HAIR_TRANSFORM_MAX];
-
-            CollapsingHeaderWidget subHeaders[maxTransforms];
-            SliderFloat3Widget     positions[maxTransforms];
-            SliderFloat3Widget     orientations[maxTransforms];
-            SliderFloatWidget      scales[maxTransforms];
-            SliderIntWidget        attachments[maxTransforms];
-
-            for (size_t i = 0; i < gTransformCount; ++i)
-            {
-                Transform* transform = &gTransforms[i].mTransform;
-                UIWidget*  pBase = &subWidgetBases[i][0];
-
-                SliderFloat3Widget* pPos = &positions[i];
-                *pPos = SliderFloat3Widget{};
-                *pBase = UIWidget{};
-                pBase->mType = WIDGET_TYPE_SLIDER_FLOAT3;
-                strcpy(pBase->mLabel, "Position");
-                pBase->pWidget = pPos;
-
-                pPos->pData = (float3*)&transform->mPosition;
-                pPos->mMin = float3(-10.0f);
-                pPos->mMax = float3(10.0f);
-
-                ++pBase;
-
-                SliderFloat3Widget* pRot = &orientations[i];
-                *pRot = SliderFloat3Widget{};
-                *pBase = UIWidget{};
-                pBase->mType = WIDGET_TYPE_SLIDER_FLOAT3;
-                strcpy(pBase->mLabel, "Orientation");
-                pBase->pWidget = pRot;
-
-                pRot->pData = (float3*)&transform->mOrientation;
-                pRot->mMin = float3(-PI * 2.0f);
-                pRot->mMax = float3(PI * 2.0f);
-
-                ++pBase;
-
-                SliderFloatWidget* pScale = &scales[i];
-                *pScale = SliderFloatWidget{};
-                *pBase = UIWidget{};
-                pBase->mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(pBase->mLabel, "Scale");
-                pBase->pWidget = pScale;
-
-                pScale->pData = &transform->mScale;
-                pScale->mMin = 0.001f;
-                pScale->mMax = 1.0f;
-                pScale->mStep = 0.001f;
-
-                ++pBase;
-
-                SliderIntWidget* pAttachment = &attachments[i];
-                *pAttachment = SliderIntWidget{};
-                *pBase = UIWidget{};
-                pBase->mType = WIDGET_TYPE_SLIDER_INT;
-                strcpy(pBase->mLabel, "Attached To Bone");
-                pBase->pWidget = pScale;
-
-                pAttachment->pData = &gTransforms[i].mAttachedBone;
-                pAttachment->mMin = -1;
-                pAttachment->mMax = gAnimationRig[0].GetNumJoints() - 1;
-
-                for (int j = 0; j < HAIR_TRANSFORM_MAX; ++j)
-                    subWidgets[i][j] = &subWidgetBases[i][j];
-
-                pBase = &subHeaderBases[i];
-                CollapsingHeaderWidget* pHeader = &subHeaders[i];
-
-                *pBase = UIWidget{};
-                *pHeader = CollapsingHeaderWidget{};
-                pBase->mType = WIDGET_TYPE_COLLAPSING_HEADER;
-                pBase->pWidget = pHeader;
-                snprintf(pBase->mLabel, sizeof(pBase->mLabel), "Transform %zu", i);
-
-                pHeader->pGroupedWidgets = subWidgets[i];
-                pHeader->mWidgetsCount = HAIR_TRANSFORM_MAX;
-            }
-
-            UIWidget* headerWidgets[maxTransforms];
-            for (uint32_t i = 0; i < gTransformCount; ++i)
-                headerWidgets[i] = &subHeaderBases[i];
-
-            CollapsingHeaderWidget transformHeader = {};
-            transformHeader.pGroupedWidgets = headerWidgets;
-            transformHeader.mWidgetsCount = gTransformCount;
-
-            uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Transforms", &transformHeader,
-                                WIDGET_TYPE_COLLAPSING_HEADER);
-        }
-
-#if HAIR_MAX_CAPSULE_COUNT > 0
-
-        {
-            ASSERT(gCapsuleCount <= HAIR_MAX_CAPSULE_COUNT);
-
-            enum
-            {
-                CAPSULE_CENTER_0,
-                CAPSULE_RADIUS_0,
-                CAPSULE_CENTER_1,
-                CAPSULE_RADIUS_1,
-                CAPSULE_RADIUS_ATTACHMENT,
-
-                CAPSULE_WIDGET_COUNT
-            };
-            CollapsingHeaderWidget subHeaders[HAIR_MAX_CAPSULE_COUNT] = {};
-            UIWidget               subHeaderBases[HAIR_MAX_CAPSULE_COUNT] = {};
-
-            UIWidget           widgetBases[HAIR_MAX_CAPSULE_COUNT][CAPSULE_WIDGET_COUNT] = {};
-            UIWidget*          widgetGroups[HAIR_MAX_CAPSULE_COUNT][CAPSULE_WIDGET_COUNT] = {};
-            SliderFloat3Widget centers0[HAIR_MAX_CAPSULE_COUNT] = {};
-            SliderFloatWidget  radii0[HAIR_MAX_CAPSULE_COUNT] = {};
-            SliderFloat3Widget centers1[HAIR_MAX_CAPSULE_COUNT] = {};
-            SliderFloatWidget  radii1[HAIR_MAX_CAPSULE_COUNT] = {};
-            SliderIntWidget    attachments[HAIR_MAX_CAPSULE_COUNT] = {};
-
-            for (size_t i = 0; i < gCapsulegCapsuleCount; ++i)
-            {
-                Capsule*  capsule = &gCapsules[i].mCapsule;
-                UIWidget* pBase = &widgetBases[i][0];
-
-                centers0[i].pData = &capsule->mCenter0;
-                centers0[i].mMin = float3(-10.0f);
-                centers0[i].mMax = float3(10.0f);
-
-                pBase->mType = WIDGET_TYPE_SLIDER_FLOAT3;
-                strcpy(pBase->mLabel, "Center0");
-                pBase->pWidget = &centers0[i];
-
-                ++pBase;
-
-                radii0[i].pData = &capsule->mRadius0;
-                radii0[i].mMin = 0.0f;
-                radii0[i].mMax = 10.0f;
-                radii0[i].mStep = 0.01f;
-
-                pBase->mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(pBase->mLabel, "Radius0");
-                pBase->pWidget = &radii0[i];
-
-                ++pBase;
-
-                centers1[i].pData = &capsule->mCenter1;
-                centers1[i].mMin = float3(-10.0f);
-                centers1[i].mMax = float3(10.0f);
-
-                pBase->mType = WIDGET_TYPE_SLIDER_FLOAT3;
-                strcpy(pBase->mLabel, "Center1");
-                pBase->pWidget = &centers1[i];
-
-                ++pBase;
-
-                radii1[i].pData = &capsule->mRadius0;
-                radii1[i].mMin = 0.0f;
-                radii1[i].mMax = 10.0f;
-                radii0[i].mStep = 0.01f;
-
-                pBase->mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(pBase->mLabel, "Radius1");
-                pBase->pWidget = &radii1[i];
-
-                ++pBase;
-
-                attachments[i].pData = &gCapsules[i].mAttachedBone;
-                attachments[i].mMin = -1;
-                attachments[i].mMax = gAnimationRig[0].GetNumJoints() - 1;
-
-                pBase->mType = WIDGET_TYPE_SLIDER_INT;
-                strcpy(pBase->mLabel, "Attached To Bone");
-                pBase->pWidget = &attachments[i];
-
-                for (int j = 0; j < CAPSULE_WIDGET_COUNT; ++j)
-                    widgetGroups[i][j] = &widgetBases[i][j];
-
-                subHeaders[i].pGroupedWidgets = widgetGroups[i];
-                subHeaders[i].mWidgetsCount = CAPSULE_WIDGET_COUNT;
-
-                subHeaderBases[i].pWidget = &subHeaders[i];
-                subHeaderBases[i].mType = WIDGET_TYPE_COLLAPSING_HEADER;
-                snprintf(subHeaderBases[i].mLabel, sizeof(subHeaderBases[i].mLabel), "Capsule %zu", i);
-            }
-
-            UIWidget* capsuleWidgets[HAIR_MAX_CAPSULE_COUNT];
-            for (size_t i = 0; i < gCapsulegCapsuleCount; ++i)
-                capsuleWidgets[i] = &subHeaderBases[i];
-
-            CollapsingHeaderWidget capsuleHeader = {};
-            capsuleHeader.pGroupedWidgets = capsuleWidgets;
-            capsuleHeader.mWidgetsCount = gCapsulegCapsuleCount;
-
-            uiAddDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, "Capsules", &capsuleHeader, WIDGET_TYPE_COLLAPSING_HEADER);
-        }
-#endif
-
-        for (uint i = 0; i < HAIR_TYPE_COUNT; ++i)
-        {
-            for (size_t j = 0; j < gHairTypeIndices[i].size(); ++j)
-            {
-                uint                       k = gHairTypeIndices[i][j];
-                UniformDataHairSimulation* hair = &gHair[k].mUniformDataHairSimulation;
-
-                enum
-                {
-                    WIDGET_DAMPING,
-                    WIDGET_STIFFNESS,
-                    WIDGET_RANGE,
-                    WIDGET_SHOCK_STRENGTH,
-                    WIDGET_ACCELERATION_THRESHOLD,
-                    WIDGET_LOCAL_STIFFNESS,
-                    WIDGET_LOCAL_ITERATIONS,
-                    WIDGET_LENGTH_ITERATIONS,
-
-                    WIDGET_MAX
-                };
-
-                UIWidget widgetBases[WIDGET_MAX] = {};
-
-                SliderFloatWidget damping = {};
-                damping.pData = &hair->mDamping;
-                damping.mMin = 0.0f;
-                damping.mMax = 0.1f;
-                damping.mStep = 0.001f;
-
-                widgetBases[WIDGET_DAMPING].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(widgetBases[WIDGET_DAMPING].mLabel, "Damping");
-                widgetBases[WIDGET_DAMPING].pWidget = &damping;
-
-                SliderFloatWidget globalStiffness = {};
-                globalStiffness.pData = &hair->mGlobalConstraintStiffness;
-                globalStiffness.mMin = 0.0f;
-                globalStiffness.mMax = 0.1f;
-                globalStiffness.mStep = 0.001f;
-
-                widgetBases[WIDGET_STIFFNESS].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(widgetBases[WIDGET_STIFFNESS].mLabel, "Global Constraint Stiffness");
-                widgetBases[WIDGET_STIFFNESS].pWidget = &globalStiffness;
-
-                SliderFloatWidget globalRange = {};
-                globalRange.pData = &hair->mGlobalConstraintRange;
-                globalRange.mMin = 0.0f;
-                globalRange.mMax = 1.0f;
-                globalRange.mStep = 0.01f;
-
-                widgetBases[WIDGET_RANGE].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(widgetBases[WIDGET_RANGE].mLabel, "Global Constraint Range");
-                widgetBases[WIDGET_RANGE].pWidget = &globalRange;
-
-                SliderFloatWidget shockStrength = {};
-                shockStrength.pData = &hair->mShockPropagationStrength;
-                shockStrength.mMin = 0.0f;
-                shockStrength.mMax = 1.0f;
-                shockStrength.mStep = 0.01f;
-
-                widgetBases[WIDGET_SHOCK_STRENGTH].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(widgetBases[WIDGET_SHOCK_STRENGTH].mLabel, "Shock Propagation Strength");
-                widgetBases[WIDGET_SHOCK_STRENGTH].pWidget = &shockStrength;
-
-                SliderFloatWidget accelerationThreshold = {};
-                accelerationThreshold.pData = &hair->mShockPropagationAccelerationThreshold;
-                accelerationThreshold.mMin = 0.0f;
-                accelerationThreshold.mMax = 10.0f;
-                accelerationThreshold.mStep = 0.01f;
-
-                widgetBases[WIDGET_ACCELERATION_THRESHOLD].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(widgetBases[WIDGET_ACCELERATION_THRESHOLD].mLabel, "Shock Propagation Acceleration Threshold");
-                widgetBases[WIDGET_ACCELERATION_THRESHOLD].pWidget = &accelerationThreshold;
-
-                SliderFloatWidget localStiffness = {};
-                localStiffness.pData = &hair->mLocalStiffness;
-                localStiffness.mMin = 0.0f;
-                localStiffness.mMax = 1.0f;
-                localStiffness.mStep = 0.01f;
-
-                widgetBases[WIDGET_LOCAL_STIFFNESS].mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(widgetBases[WIDGET_LOCAL_STIFFNESS].mLabel, "Local Stiffness");
-                widgetBases[WIDGET_LOCAL_STIFFNESS].pWidget = &localStiffness;
-
-                SliderUintWidget localIterations = {};
-                localIterations.pData = &hair->mLocalConstraintIterations;
-                localIterations.mMin = 0;
-                localIterations.mMax = 32;
-                localIterations.mStep = 1;
-
-                widgetBases[WIDGET_LOCAL_ITERATIONS].mType = WIDGET_TYPE_SLIDER_UINT;
-                strcpy(widgetBases[WIDGET_LOCAL_ITERATIONS].mLabel, "Local Constraint Iterations");
-                widgetBases[WIDGET_LOCAL_ITERATIONS].pWidget = &localIterations;
-
-                SliderUintWidget lengthIterations = {};
-                lengthIterations.pData = &hair->mLengthConstraintIterations;
-                lengthIterations.mMin = 1;
-                lengthIterations.mMax = 32;
-
-                widgetBases[WIDGET_LENGTH_ITERATIONS].mType = WIDGET_TYPE_SLIDER_UINT;
-                strcpy(widgetBases[WIDGET_LENGTH_ITERATIONS].mLabel, "Length Constraint Iterations");
-                widgetBases[WIDGET_LENGTH_ITERATIONS].pWidget = &localIterations;
-
-                UIWidget* widgets[WIDGET_MAX];
-                for (int i = 0; i < WIDGET_MAX; ++i)
-                    widgets[i] = &widgetBases[i];
-
-                CollapsingHeaderWidget header = {};
-                header.pGroupedWidgets = widgets;
-                header.mWidgetsCount = WIDGET_MAX;
-                char headerLabel[32];
-                snprintf(headerLabel, sizeof(headerLabel), "Hair %u", k);
-
-                uiAddDynamicWidgets(&GuiController::hairDynamicWidgets[i].hairSimulation, headerLabel /*gHair[k].mName*/, &header,
-                                    WIDGET_TYPE_COLLAPSING_HEADER);
-            }
-        }
-#endif
-    }
-
-    DropdownWidget ddTestScripts;
-    ddTestScripts.pData = &gCurrentScriptIndex;
-    ddTestScripts.pNames = gTestScripts;
-    ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-
-    luaRegisterWidget(uiAddComponentWidget(pGuiWindowMain, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
-
-    ButtonWidget bRunScript;
-    UIWidget*    pRunScript = uiAddComponentWidget(pGuiWindowMain, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-    uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-    luaRegisterWidget(pRunScript);
-
-    if (gMaterialType == MaterialType::MATERIAL_HAIR)
-    {
-        GuiController::currentMaterialType = MaterialType::MATERIAL_HAIR;
-        uiShowDynamicWidgets(&GuiController::hairShadingDynamicWidgets, pGuiWindowMain);
-        uiShowDynamicWidgets(&GuiController::hairSimulationDynamicWidgets, pGuiWindowHairSimulation);
-        uiShowDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairShading, pGuiWindowMain);
-        uiShowDynamicWidgets(&GuiController::hairDynamicWidgets[gHairType].hairSimulation, pGuiWindowHairSimulation);
-    }
-}
-
-void GuiController::Exit()
-{
-    uiRemoveDynamicWidgets(&hairShadingDynamicWidgets);
-    uiRemoveDynamicWidgets(&hairSimulationDynamicWidgets);
-    uiRemoveDynamicWidgets(&materialDynamicWidgets);
-    for (HairDynamicWidgets& w : hairDynamicWidgets)
-    {
-        uiRemoveDynamicWidgets(&w.hairShading);
-        uiRemoveDynamicWidgets(&w.hairSimulation);
-    }
+    luaVarDesc.pLabel = "Test Scripts";
+    luaVarDesc.pUint = &gCurrentScriptIndex;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // checkboxes
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pLabel = "Animate Camera";
+    luaVarDesc.pBool = &gbAnimateCamera;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Skybox";
+    luaVarDesc.pBool = &gDrawSkybox;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Environment Lighting";
+    luaVarDesc.pBool = &gEnvironmentLighting;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Override Roughness";
+    luaVarDesc.pBool = &gOverrideRoughnessTextures;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Disable Normal Maps";
+    luaVarDesc.pBool = &gDisableNormalMaps;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Enable vMF filtered Normal Maps";
+    luaVarDesc.pBool = &gEnableVMFMaps;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Disable AO Maps";
+    luaVarDesc.pBool = &gDisableAOMaps;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // buttons
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pLabel = "Reload script";
+    luaFuncDesc.pFunc = ReloadScriptButtonCallback;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaFuncDesc.pLabel = "Run"; // script
+    luaFuncDesc.pFunc = RunScript;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+
+    // float sliders
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+    luaVarDesc.pLabel = "Environment Light Intensity";
+    luaVarDesc.pFloat = &gEnvironmentLightingIntensity;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Ambient Light Intensity";
+    luaVarDesc.pFloat = &gAmbientLightIntensity;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Directional Light Intensity";
+    luaVarDesc.pFloat = &gDirectionalLightIntensity;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Roughness";
+    luaVarDesc.pFloat = &gRoughnessOverride;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Normal Map Intensity";
+    luaVarDesc.pFloat = &gNormalMapIntensity;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "AO Intensity";
+    luaVarDesc.pFloat = &gAOIntensity;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // float3 sliders
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT3;
+    luaVarDesc.pLabel = "Light Direction";
+    luaVarDesc.pFloat3 = &gDirectionalLightDirection;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // color pickers
+    luaVarDesc.mWidgetType = WIDGET_TYPE_COLOR_PICKER;
+    luaVarDesc.pLabel = "Light Color";
+    luaVarDesc.pFloat4 = &gDirectionalLightColor;
+    luaRegisterWidgetVariable(&luaVarDesc);
 }
 
 DEFINE_APPLICATION_MAIN(MaterialPlayground)

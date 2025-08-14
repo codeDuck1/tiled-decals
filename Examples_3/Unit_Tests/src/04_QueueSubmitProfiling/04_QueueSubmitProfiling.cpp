@@ -122,7 +122,8 @@ ICamera* pCamera = NULL;
 // VR 2D layer transform (positioned at -1 along the Z axis, default rotation, default scale)
 VR2DLayerDesc gVR2DLayer{ { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f };
 
-UIComponent* pGuiWindow = NULL;
+UIWindowDesc gGuiWindowDesc;
+bool         gGuiActive = true;
 
 uint32_t gFontID = 0;
 
@@ -557,6 +558,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         // Initialize micro profiler and its UI.
@@ -769,58 +772,51 @@ public:
             // we only need to reload gui when the size of window changed
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
+            gGuiWindowDesc = {};
+            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+            gGuiWindowDesc.pWindowTitle = GetName();
+            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                                    UI_WINDOW_INIT_HEIGHT_FIT;
 
-            DropdownWidget ddTestScripts;
-            ddTestScripts.pData = &gCurrentScriptIndex;
-            ddTestScripts.pNames = gTestScripts;
-            ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+            LuaWidgetVariableDesc luaVarDesc = {};
+            luaVarDesc.pLabel = "Test Scripts";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pUint = &gCurrentScriptIndex;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+            LuaWidgetFunctionDesc luaFuncDesc = {};
+            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+            luaFuncDesc.pLabel = "Run";
+            luaFuncDesc.pFunc = RunScript;
+            luaRegisterWidgetFunction(&luaFuncDesc);
 
-            ButtonWidget bRunScript;
-            UIWidget*    pRunScript = uiAddComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-            uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-            luaRegisterWidget(pRunScript);
+            { // register functionality of sliders
+                luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
 
-            SliderUintWidget vertexLayoutWidget;
-            vertexLayoutWidget.mMin = 0;
-            vertexLayoutWidget.mMax = 1;
-            vertexLayoutWidget.mStep = 1;
-            vertexLayoutWidget.pData = &gSphereLayoutType;
-            UIWidget* pVLw = uiAddComponentWidget(pGuiWindow, "Vertex Layout", &vertexLayoutWidget, WIDGET_TYPE_SLIDER_UINT);
-            uiSetWidgetOnEditedCallback(pVLw, nullptr, reloadRequest);
-            luaRegisterWidget(pVLw);
+                const char* vtxLayoutLabel = "Vertex Layout";
+                luaVarDesc.pLabel = vtxLayoutLabel;
+                luaVarDesc.pUint = &gSphereLayoutType;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaFuncDesc.pLabel = vtxLayoutLabel;
+                luaFuncDesc.pFunc = reloadRequest;
+                luaRegisterWidgetFunction(&luaFuncDesc);
 
-            // UI for tweaking max command per submit
-            SliderUintWidget maxCommandPerSubmitWidget;
-            maxCommandPerSubmitWidget.mMin = 1;
-            maxCommandPerSubmitWidget.mMax = MAX_SUBMITS;
-            maxCommandPerSubmitWidget.mStep = 1;
-            maxCommandPerSubmitWidget.pData = &gTotalSubmits;
-            UIWidget* pTSw = uiAddComponentWidget(pGuiWindow, "Total Submit Count", &maxCommandPerSubmitWidget, WIDGET_TYPE_SLIDER_UINT);
-            uiSetWidgetOnEditedCallback(pTSw, nullptr, reloadRequest);
-            luaRegisterWidget(pTSw);
+                const char* totalSubmitsLabel = "Total Submit Count";
+                luaVarDesc.pLabel = totalSubmitsLabel;
+                luaVarDesc.pUint = &gTotalSubmits;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaFuncDesc.pLabel = totalSubmitsLabel;
+                luaFuncDesc.pFunc = reloadRequest;
+                luaRegisterWidgetFunction(&luaFuncDesc);
 
-            // UI for total commands number
-            SliderUintWidget totalCommandWidget;
-            totalCommandWidget.mMin = 0;
-            totalCommandWidget.mMax = MAX_COMMANDS;
-            totalCommandWidget.mStep = 50;
-            totalCommandWidget.pData = &gTotalPlanetCommands;
-            UIWidget* pTCw = uiAddComponentWidget(pGuiWindow, "Total Commands", &totalCommandWidget, WIDGET_TYPE_SLIDER_UINT);
-            uiSetWidgetOnEditedCallback(pTCw, nullptr, reloadRequest);
-            luaRegisterWidget(pTCw);
-
-            if (pRenderer->pGpu->mPipelineStatsQueries)
-            {
-                static float4     color = { 1.0f, 1.0f, 1.0f, 1.0f };
-                DynamicTextWidget statsWidget;
-                statsWidget.pText = &gPipelineStats;
-                statsWidget.pColor = &color;
-                uiAddComponentWidget(pGuiWindow, "Pipeline Stats", &statsWidget, WIDGET_TYPE_DYNAMIC_TEXT);
+                const char* totalCommandsLabel = "Total Commands";
+                luaVarDesc.pLabel = totalCommandsLabel;
+                luaVarDesc.pUint = &gTotalPlanetCommands;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaFuncDesc.pLabel = totalCommandsLabel;
+                luaFuncDesc.pFunc = reloadRequest;
+                luaRegisterWidgetFunction(&luaFuncDesc);
             }
 
             if (!addSwapChain())
@@ -875,7 +871,6 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTarget(pRenderer, pDepthBuffer);
-            uiRemoveComponent(pGuiWindow);
             unloadProfilerUI();
         }
 
@@ -888,6 +883,52 @@ public:
 
     void Update(float deltaTime)
     {
+        if (gGuiActive)
+        {
+            if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
+            {
+                uiLayoutAutoRows(1);
+
+                const int scriptCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+                gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, scriptCount, gCurrentScriptIndex));
+
+                if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
+                {
+                    RunScript(NULL);
+                }
+
+                uiLayoutAutoRows(2);
+
+                uiLabel("Vertex Layout", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderUint(&gSphereLayoutType, 0, 1, 1)))
+                {
+                    reloadRequest(NULL);
+                }
+                // UI for tweaking max command per submit
+                uiLabel("Total Submit Count", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderUint(&gTotalSubmits, 1, MAX_SUBMITS, 1)))
+                {
+                    reloadRequest(NULL);
+                }
+                // UI for total commands number
+                uiLabel("Total Commands", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderUint(&gTotalPlanetCommands, 0, MAX_COMMANDS, 50)))
+                {
+                    reloadRequest(NULL);
+                }
+
+                if (pRenderer->pGpu->mPipelineStatsQueries)
+                {
+                    static float4 textColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+
+                    uiLayoutAutoTextRows(2);
+                    uiLabel("Pipeline Stats", ALIGN_LEFT);
+                    uiDynamicText(&gPipelineStats, textColor, TEXT_MODE_WRAPPED, ALIGN_WRAPPED);
+                }
+            }
+            uiEndWidgetWindow();
+        }
+
         if (!uiIsFocused())
         {
             pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
@@ -903,7 +944,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -1118,7 +1159,7 @@ public:
 
             if (i == gTotalSubmits - 1) // draw UI
             {
-                cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
+                RenderTarget* pUIRenderTarget = cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
                 text = bempty();
                 bformat(&text, "Draw UI at submit %u", i);
                 cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, (const char*)text.data);
@@ -1130,7 +1171,7 @@ public:
                 float2 txtSizePx = cmdDrawCpuProfile(cmd, float2(400.f, 15.f), &gFrameTimeDraw);
                 cmdDrawGpuProfile(cmd, float2(400.f, txtSizePx.y + 75.f), gGpuProfileToken, &gFrameTimeDraw);
 
-                cmdDrawUserInterface(cmd);
+                cmdDrawUserInterface(cmd, pUIRenderTarget, gGpuProfileToken);
                 cmdEndDrawingUserInterface(cmd, pSwapChain);
                 cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 

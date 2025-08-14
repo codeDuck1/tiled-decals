@@ -30,7 +30,8 @@
 #include "../Interfaces/IInput.h"
 
 #include <XInput.h>
-#include <WinDNS.h> // QWORD
+#include <WinDNS.h>   // QWORD
+#include <windowsx.h> // GET_X_LPARAM, GET_Y_LPARAM
 
 #include "../Input/InputCommon.h"
 #include "../Input/HID/HIDInput.h"
@@ -658,8 +659,8 @@ void platformInputEvent(const MSG* msg)
     {
     case WM_MOUSEMOVE:
     {
-        gCursorPos[0] = LOWORD(msg->lParam);
-        gCursorPos[1] = HIWORD(msg->lParam);
+        gCursorPos[0] = GET_X_LPARAM(msg->lParam);
+        gCursorPos[1] = GET_Y_LPARAM(msg->lParam);
         break;
     }
     case WM_MOUSEWHEEL:

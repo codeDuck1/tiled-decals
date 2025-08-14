@@ -38,8 +38,7 @@
 #define RECOMMENDED_WINDOW_SIZE_MIN_DESIRED_FRACTION 0.75
 #define RECOMMENDED_WINDOW_SIZE_DISPLAY_FRACTION     0.75
 
-static WindowDesc*  pWindowRef = NULL;
-static UIComponent* pWindowControlsComponent = NULL;
+static WindowDesc* pWindowRef = NULL;
 
 static char    gPlatformNameBuffer[64];
 static bstring gPlatformName = bemptyfromarr(gPlatformNameBuffer);
@@ -48,9 +47,17 @@ static bstring gPlatformName = bemptyfromarr(gPlatformNameBuffer);
 #define WINDOW_UI_ENABLED
 #endif
 
-#if defined(WINDOW_UI_ENABLED)
-
 // UI Window globals
+static UIWindowDesc gWindowControlDesc;
+#if defined(WINDOW_UI_ENABLED)
+static char*    pWindowResNamePtrs[MAX_WINDOW_RES_COUNT + 1];
+static int      gWindowResNameCount;
+static uint32_t gClientRectWidth;
+static uint32_t gClientRectHeight;
+static uint32_t gNumDisplays;
+static char     gNumDisplaysLabel[64];
+static char*    gMonitorLabels;
+static char**   gMonitorResLabels;
 
 static uint32_t gWindowSize = 0;
 static uint32_t gWindowPrevSize = 0;
@@ -61,6 +68,11 @@ static uint32_t gPrevActiveMonitor;
 static int32_t gMonitorResolution[MAX_MONITOR_COUNT] = {};
 static int32_t gMonitorLastResolution[MAX_MONITOR_COUNT] = {};
 
+#endif
+
+#if defined(ENABLE_FORGE_UI) && defined(ENABLE_FORGE_SCRIPTING)
+// Static UI function prototypes
+static void registerLuaWidgets();
 #endif
 
 #if !defined(TARGET_IOS) && !defined(TARGET_IOS_SIMULATOR)
@@ -206,147 +218,69 @@ static bool wndValidateClientRectSize(int32_t width, int32_t height)
     return true;
 }
 
-static void wndUpdateResolutionsList(void* pWindowResWidget)
+static void wndUpdateResolutionsList()
 {
-    ASSERT(pWindowResWidget);
-    UIWidget* pWidget = (UIWidget*)pWindowResWidget;
-    ASSERT(pWidget->mType == WIDGET_TYPE_DROPDOWN);
-    DropdownWidget* pDropdown = (DropdownWidget*)pWidget->pWidget;
-
     if (!pWindowRef)
     {
-        pDropdown->mCount = 0;
-        return;
+        gWindowResNameCount = 0;
     }
-
-    char**       pNames = (char**)pDropdown->pNames;
-    uint32_t     monitorIdx = getActiveMonitorIdx();
-    MonitorDesc* pMonitor = getMonitor(monitorIdx);
-    uint32_t     monitorResolutionIdx = gMonitorResolution[monitorIdx];
-    ASSERT(pMonitor->resolutions && monitorResolutionIdx < arrlen(pMonitor->resolutions));
-    Resolution monitorResolution = pMonitor->resolutions[monitorResolutionIdx];
-
-    if (pWindowRef->fullScreen)
+    else
     {
-        sprintf(pNames[0], "%ux%u##window_res", monitorResolution.mWidth, monitorResolution.mHeight);
-        pDropdown->mCount = 1;
-        *pDropdown->pData = 0;
-        return;
-    }
+        uint32_t     monitorIdx = getActiveMonitorIdx();
+        MonitorDesc* pMonitor = getMonitor(monitorIdx);
+        uint32_t     monitorResolutionIdx = gMonitorResolution[monitorIdx];
+        ASSERT(pMonitor->resolutions && monitorResolutionIdx < arrlen(pMonitor->resolutions));
+        Resolution monitorResolution = pMonitor->resolutions[monitorResolutionIdx];
 
-    uint32_t activeResIdx = MAX_WINDOW_RES_COUNT;
-
-    pDropdown->mCount = (uint32_t)arrlen(pMonitor->resolutions) - 1;
-
-    for (uint32_t i = 0; i < pDropdown->mCount; ++i)
-    {
-        monitorResolution = pMonitor->resolutions[i];
-        sprintf(pNames[i], "%ux%u##window_res", monitorResolution.mWidth, monitorResolution.mHeight);
-
-        if (pWindowRef->mWndW == (int32_t)monitorResolution.mWidth && pWindowRef->mWndH == (int32_t)monitorResolution.mHeight)
+        if (pWindowRef->fullScreen)
         {
-            activeResIdx = i;
+            sprintf(pWindowResNamePtrs[0], "%ux%u", monitorResolution.mWidth, monitorResolution.mHeight);
+            gWindowResNameCount = 1;
+            gWindowSize = 0;
+        }
+        else
+        {
+            uint32_t activeResIdx = MAX_WINDOW_RES_COUNT;
+
+            gWindowResNameCount = (int)arrlen(pMonitor->resolutions) - 1;
+
+            for (int i = 0; i < gWindowResNameCount; ++i)
+            {
+                monitorResolution = pMonitor->resolutions[i];
+                sprintf(pWindowResNamePtrs[i], "%ux%u", monitorResolution.mWidth, monitorResolution.mHeight);
+
+                if (pWindowRef->mWndW == (int32_t)monitorResolution.mWidth && pWindowRef->mWndH == (int32_t)monitorResolution.mHeight)
+                {
+                    activeResIdx = (uint32_t)i;
+                }
+            }
+
+            gWindowSize = activeResIdx;
         }
     }
-
-    *pDropdown->pData = activeResIdx;
 }
 
 #ifdef ENABLE_FORGE_UI
 
-static void wndUpdateResolution(void* pUserData)
-{
-    ASSERT(pUserData);
-    UIWidget* pWidget = (UIWidget*)pUserData;
-
-    uint32_t activeMonitorIdx = getActiveMonitorIdx();
-
-    if (gWindowSize == gWindowPrevSize && activeMonitorIdx == gPrevActiveMonitor)
-    {
-        return;
-    }
-
-    if (activeMonitorIdx != gPrevActiveMonitor)
-    {
-        wndUpdateResolutionsList(pWidget);
-    }
-    gPrevActiveMonitor = activeMonitorIdx;
-
-    MonitorDesc* pMonitor = getMonitor(activeMonitorIdx);
-
-    gWindowPrevSize = gWindowSize;
-    setWindowClientSize(pWindowRef, pMonitor->resolutions[gWindowSize].mWidth, pMonitor->resolutions[gWindowSize].mHeight);
-}
-
-static void wndSelectRecommendedWindowResolution(void* pUserData, const MonitorDesc* pMonitor)
-{
-    ASSERT(pUserData);
-    ASSERT(pMonitor);
-    UIWidget* pWidget = (UIWidget*)pUserData;
-    ASSERT(pWidget->mType == WIDGET_TYPE_DROPDOWN);
-    DropdownWidget* pDropdown = (DropdownWidget*)pWidget->pWidget;
-    RectDesc        recommendedRect = {};
-    getRecommendedResolution(&recommendedRect);
-    const uint32_t recommendedWidth = recommendedRect.right - recommendedRect.left;
-    const uint32_t recommendedHeight = recommendedRect.bottom - recommendedRect.top;
-
-    uint32_t resolutionIndex = 0;
-    for (; resolutionIndex < arrlen(pMonitor->resolutions) && resolutionIndex < pMonitor->currentResolution; ++resolutionIndex)
-    {
-        if (pMonitor->resolutions[resolutionIndex].mWidth == recommendedWidth &&
-            pMonitor->resolutions[resolutionIndex].mHeight == recommendedHeight)
-        {
-            break;
-        }
-    }
-
-    if (resolutionIndex >= arrlen(pMonitor->resolutions))
-    {
-        resolutionIndex = pMonitor->currentResolution > 0 ? pMonitor->currentResolution - 1 : pMonitor->currentResolution;
-    }
-
-    *pDropdown->pData = resolutionIndex;
-    wndUpdateResolution(pWidget);
-}
-
-static void monitorUpdateResolutionUICallback(void* pUserData)
-{
-    UNREF_PARAM(pUserData);
-    uint32_t monitorCount = getMonitorCount();
-    for (uint32_t i = 0; i < monitorCount; ++i)
-    {
-        if (gMonitorResolution[i] != gMonitorLastResolution[i])
-        {
-            MonitorDesc* pMonitor = getMonitor(i);
-            setResolution(pMonitor, &pMonitor->resolutions[gMonitorResolution[i]]);
-
-            gMonitorLastResolution[i] = gMonitorResolution[i];
-            if (i == getActiveMonitorIdx() && !pWindowRef->fullScreen)
-            {
-                wndUpdateResolutionsList(pUserData);
-                wndSelectRecommendedWindowResolution(pUserData, getMonitor(i));
-            }
-        }
-    }
-}
-#endif
-
 void wndSetWindowed(void* pUserData)
 {
+    UNREF_PARAM(pUserData);
     setWindowed(pWindowRef);
-    wndUpdateResolutionsList(pUserData);
+    wndUpdateResolutionsList();
 }
 
 void wndSetFullscreen(void* pUserData)
 {
+    UNREF_PARAM(pUserData);
     setFullscreen(pWindowRef);
-    wndUpdateResolutionsList(pUserData);
+    wndUpdateResolutionsList();
 }
 
 void wndSetBorderless(void* pUserData)
 {
+    UNREF_PARAM(pUserData);
     setBorderless(pWindowRef);
-    wndUpdateResolutionsList(pUserData);
+    wndUpdateResolutionsList();
 }
 
 void wndMaximizeWindow(void* pUserData)
@@ -384,6 +318,7 @@ void wndShowWindow()
 
 void wndMoveWindow(void* pUserData)
 {
+    UNREF_PARAM(pUserData);
     WindowDesc* pWindow = pWindowRef;
     int32_t     expectedClientWidth = pWindowRef->mWndW;
     int32_t     expectedClientHeight = pWindowRef->mWndH;
@@ -394,7 +329,7 @@ void wndMoveWindow(void* pUserData)
     {
         setWindowed(pWindow);
     }
-    wndUpdateResolutionsList(pUserData);
+    wndUpdateResolutionsList();
     RectDesc rectDesc{ pWindowRef->mWndX, pWindowRef->mWndY, pWindowRef->mWndX + pWindowRef->mWndW, pWindowRef->mWndY + pWindowRef->mWndH };
     setWindowClientRect(pWindow, &rectDesc);
     LOGF(LogLevel::eINFO, "MoveWindow() Position check: %s",
@@ -405,9 +340,10 @@ void wndMoveWindow(void* pUserData)
 
 void wndSetRecommendedWindowSize(void* pUserData)
 {
+    UNREF_PARAM(pUserData);
     WindowDesc* pWindow = pWindowRef;
 
-    wndSetWindowed(pUserData);
+    wndSetWindowed(NULL);
 
     RectDesc rect;
     getRecommendedWindowRect(pWindowRef, &rect);
@@ -435,6 +371,276 @@ void wndUpdateCaptureCursor(void* pUserData)
 #endif
 }
 
+static void wndUpdateResolution()
+{
+    uint32_t activeMonitorIdx = getActiveMonitorIdx();
+
+    if (gWindowSize == gWindowPrevSize && activeMonitorIdx == gPrevActiveMonitor)
+    {
+        return;
+    }
+
+    if (activeMonitorIdx != gPrevActiveMonitor)
+    {
+        wndUpdateResolutionsList();
+    }
+    gPrevActiveMonitor = activeMonitorIdx;
+
+    MonitorDesc* pMonitor = getMonitor(activeMonitorIdx);
+
+    gWindowPrevSize = gWindowSize;
+    setWindowClientSize(pWindowRef, pMonitor->resolutions[gWindowSize].mWidth, pMonitor->resolutions[gWindowSize].mHeight);
+}
+
+static void wndSelectRecommendedWindowResolution(const MonitorDesc* pMonitor)
+{
+    ASSERT(pMonitor);
+    RectDesc recommendedRect = {};
+    getRecommendedResolution(&recommendedRect);
+    const uint32_t recommendedWidth = recommendedRect.right - recommendedRect.left;
+    const uint32_t recommendedHeight = recommendedRect.bottom - recommendedRect.top;
+
+    uint32_t resolutionIndex = 0;
+    for (; resolutionIndex < arrlen(pMonitor->resolutions) && resolutionIndex < pMonitor->currentResolution; ++resolutionIndex)
+    {
+        if (pMonitor->resolutions[resolutionIndex].mWidth == recommendedWidth &&
+            pMonitor->resolutions[resolutionIndex].mHeight == recommendedHeight)
+        {
+            break;
+        }
+    }
+
+    if (resolutionIndex >= arrlen(pMonitor->resolutions))
+    {
+        resolutionIndex = pMonitor->currentResolution > 0 ? pMonitor->currentResolution - 1 : pMonitor->currentResolution;
+    }
+
+    gWindowSize = resolutionIndex;
+    wndUpdateResolution();
+}
+
+static void monitorUpdateResolutionUICallback()
+{
+    uint32_t monitorCount = getMonitorCount();
+    for (uint32_t i = 0; i < monitorCount; ++i)
+    {
+        if (gMonitorResolution[i] != gMonitorLastResolution[i])
+        {
+            MonitorDesc* pMonitor = getMonitor(i);
+            setResolution(pMonitor, &pMonitor->resolutions[gMonitorResolution[i]]);
+
+            gMonitorLastResolution[i] = gMonitorResolution[i];
+            if (i == getActiveMonitorIdx() && !pWindowRef->fullScreen)
+            {
+                wndUpdateResolutionsList();
+                wndSelectRecommendedWindowResolution(getMonitor(i));
+            }
+        }
+    }
+}
+#endif
+#endif
+
+extern Resolution gAvailableSceneResolutions[];
+extern uint32_t   gAvailableSceneResolutionCount;
+extern uint32_t   gSceneResolutionIndex;
+
+#ifdef ENABLE_FORGE_UI
+void platformUpdateWindowSystemUI()
+{
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gWindowControlDesc)))
+    {
+        uiLayoutAutoRows(2);
+        uiLabel("Platform Name:", ALIGN_LEFT);
+        uiText(&gPlatformName, ALIGN_LEFT);
+
+#ifdef WINDOW_UI_ENABLED
+        uiLayoutAutoRows(1);
+
+        /// WINDOW MODE
+        bool isWindowed = false;
+        bool isFullscreen = false;
+        bool isBorderless = false;
+        switch (pWindowRef->mWindowMode)
+        {
+        case WM_WINDOWED:
+            isWindowed = true;
+            break;
+        case WM_FULLSCREEN:
+            isFullscreen = true;
+            break;
+        case WM_BORDERLESS:
+            isBorderless = true;
+            break;
+        }
+        if (UI_WIDGET_IS_CHANGED(uiRadioButton("Windowed", &isWindowed)) && isWindowed)
+        {
+            pWindowRef->mWindowMode = WM_WINDOWED;
+            wndSetWindowed(NULL);
+        }
+        if (UI_WIDGET_IS_CHANGED(uiRadioButton("Fullscreen", &isFullscreen)) && isFullscreen)
+        {
+            pWindowRef->mWindowMode = WM_FULLSCREEN;
+            wndSetFullscreen(NULL);
+        }
+        if (UI_WIDGET_IS_CHANGED(uiRadioButton("Borderless", &isBorderless)) && isBorderless)
+        {
+            pWindowRef->mWindowMode = WM_BORDERLESS;
+            wndSetBorderless(NULL);
+        }
+
+        if (UI_WIDGET_IS_PRESSED(uiButton("Maximize")))
+        {
+            wndMaximizeWindow(NULL);
+        }
+        if (UI_WIDGET_IS_PRESSED(uiButton("Minimize")))
+        {
+            wndMinimizeWindow(NULL);
+        }
+        if (UI_WIDGET_IS_PRESSED(uiButton("Center")))
+        {
+            wndCenterWindow(NULL);
+        }
+
+        /// CLIENT RECTANGLE
+        if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Client Rectangle", true)))
+        {
+            uiLayoutAutoRows(2);
+            uiLabel("X Offset", ALIGN_LEFT);
+            uiSliderInt(&pWindowRef->mWndX, 0, gClientRectWidth, 1);
+            uiLabel("Y Offset", ALIGN_LEFT);
+            uiSliderInt(&pWindowRef->mWndY, 0, gClientRectHeight, 1);
+            uiLabel("Width", ALIGN_LEFT);
+            uiSliderInt(&pWindowRef->mWndW, 144, getRectWidth(&pWindowRef->fullscreenRect), 1);
+            uiLabel("Height", ALIGN_LEFT);
+            uiSliderInt(&pWindowRef->mWndH, 144, getRectHeight(&pWindowRef->fullscreenRect), 1);
+
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_PRESSED(uiButton("Set client rectangle")))
+            {
+                wndMoveWindow(NULL);
+            }
+            if (UI_WIDGET_IS_PRESSED(uiButton("Set recommended client rectangle")))
+            {
+                wndSetRecommendedWindowSize(NULL);
+            }
+            uiCollapsingHeaderEnd();
+        }
+
+        // WINDOW DETAILS
+#if WINDOW_DETAILS
+        if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Window Details", true)))
+        {
+            uiText(&pWindowRef->pWindowedRectLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pFullscreenRectLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pClientRectLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pWndLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pFullscreenLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pCursorCapturedLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pIconifiedLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pMaximizedLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pMinimizedLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pNoResizeFrameLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pBorderlessWindowLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pOverrideDefaultPositionLabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pForceLowDPILabel, ALIGN_LEFT);
+            uiText(&pWindowRef->pWindowModeLabel, ALIGN_LEFT);
+
+            uiCollapsingHeaderEnd();
+        }
+#endif
+
+        /// MONITOR RESOLUTION SELECTION HEADERS
+        uiLabel(gNumDisplaysLabel, ALIGN_LEFT);
+        for (uint32_t i = 0; i < gNumDisplays; ++i)
+        {
+            const uint32_t monitorLabelIdx = i * MAX_LABEL_STR_LENGTH;
+            if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(gMonitorLabels + monitorLabelIdx, true)))
+            {
+                MonitorDesc* monitor = getMonitor(i);
+                uint32_t     monitorResCount = (uint32_t)arrlenu(monitor->resolutions);
+
+                for (uint32_t j = 0; j < monitorResCount; ++j)
+                {
+                    const uint32_t monitorResLabelIdx = j * MAX_LABEL_STR_LENGTH;
+                    bool           resSelected = gMonitorResolution[i] == (int32_t)j;
+                    if (!resSelected && UI_WIDGET_IS_CHANGED(uiRadioButton(gMonitorResLabels[i] + monitorResLabelIdx, &resSelected)))
+                    {
+                        gMonitorResolution[i] = (int32_t)j;
+                        monitorUpdateResolutionUICallback();
+                    }
+                }
+
+                uiCollapsingHeaderEnd();
+            }
+        }
+
+        /// RESOLUTION DROPDOWN
+        uint32_t activeMonitorIdx = getActiveMonitorIdx();
+        if (gPrevActiveMonitor != activeMonitorIdx)
+        {
+            wndUpdateResolutionsList();
+            gPrevActiveMonitor = activeMonitorIdx;
+        }
+        uiLabel("Window resolution", ALIGN_LEFT);
+        uint32_t selectedRes = UI_WIDGET_GET_SELECTED(uiDropdown(pWindowResNamePtrs, gWindowResNameCount, gWindowSize));
+        if (selectedRes != gWindowSize)
+        {
+            gWindowSize = selectedRes;
+            wndUpdateResolution();
+        }
+
+        /// INPUT CONTROLS
+        if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Cursor", true)))
+        {
+            uiCheckbox("Cursor inside window?", &pWindowRef->mCursorInsideWindow);
+
+            if (UI_WIDGET_IS_CHANGED(uiCheckbox("Capture cursor", &pWindowRef->mCursorCaptured)))
+            {
+                wndUpdateCaptureCursor(NULL);
+            }
+
+            uiCollapsingHeaderEnd();
+        }
+#endif
+
+        /// SCENE RESOLUTION OPTIONS
+        if (gAvailableSceneResolutionCount && UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Scene Resolutions Options", true)))
+        {
+            static char        sceneResLabels[64][MAX_DEBUG_NAME_LENGTH + 1] = {};
+            static const char* sceneResLabelPtr[64] = {};
+
+            for (uint32_t r = 0; r < gAvailableSceneResolutionCount; ++r)
+            {
+                const Resolution* res = &gAvailableSceneResolutions[r];
+                if (res->mWidth && res->mHeight)
+                {
+                    snprintf(sceneResLabels[r], MAX_DEBUG_NAME_LENGTH, "%ux%u", res->mWidth, res->mHeight);
+                }
+                else
+                {
+                    strncpy(sceneResLabels[r], "native", MAX_DEBUG_NAME_LENGTH);
+                }
+                sceneResLabelPtr[r] = sceneResLabels[r];
+            }
+
+            uiLabel("Scene resolutions", ALIGN_LEFT);
+            uint32_t selectedSceneRes =
+                UI_WIDGET_GET_SELECTED(uiDropdown(sceneResLabelPtr, gAvailableSceneResolutionCount, gSceneResolutionIndex));
+            if (selectedSceneRes != gSceneResolutionIndex)
+            {
+                gSceneResolutionIndex = selectedSceneRes;
+
+                ReloadDesc reloadDesc = {};
+                reloadDesc.mType = RELOAD_TYPE_SCENE_RESOLUTION;
+                requestReload(&reloadDesc);
+            }
+
+            uiCollapsingHeaderEnd();
+        }
+    }
+    uiEndWidgetWindow();
+}
 #endif
 
 void platformInitWindowSystem(WindowDesc* pData)
@@ -479,6 +685,16 @@ void platformExitWindowSystem()
     bdestroy(&pWindowRef->pForceLowDPILabel);
     bdestroy(&pWindowRef->pWindowModeLabel);
 #endif
+
+#if defined(ENABLE_FORGE_UI) && defined(WINDOW_UI_ENABLED)
+    for (uint32_t i = 0; i < gNumDisplays; ++i)
+    {
+        tf_free(gMonitorResLabels[i]);
+    }
+    tf_free(gMonitorResLabels);
+    tf_free(gMonitorLabels);
+#endif
+
     pWindowRef = NULL;
 }
 
@@ -531,30 +747,9 @@ void platformUpdateWindowSystem()
 #endif
 }
 
-extern Resolution gAvailableSceneResolutions[];
-extern uint32_t   gAvailableSceneResolutionCount;
-extern uint32_t   gSceneResolutionIndex;
-
 void platformSetupWindowSystemUI(IApp* pApp)
 {
 #ifdef ENABLE_FORGE_UI
-    float dpiScale;
-    {
-        float dpiScaleArray[2];
-        getMonitorDpiScale(pApp->mSettings.mMonitorIndex, dpiScaleArray);
-        dpiScale = dpiScaleArray[0];
-    }
-
-    vec2 UIPosition = { pApp->mSettings.mWidth * 0.775f, pApp->mSettings.mHeight * 0.01f };
-    vec2 UIPanelSize = vec2(400.f, 750.f) / dpiScale;
-
-    UIComponentDesc uiDesc = {};
-    uiDesc.mStartPosition = UIPosition;
-    uiDesc.mStartSize = UIPanelSize;
-    uiDesc.mFontID = 0;
-    uiDesc.mFontSize = 16.0f;
-    uiAddComponent("Window and Resolution Controls", &uiDesc, &pWindowControlsComponent);
-    uiSetComponentFlags(pWindowControlsComponent, GUI_COMPONENT_FLAGS_START_COLLAPSED);
 
 #if defined(_WINDOWS)
     bassignliteral(&gPlatformName, "Windows");
@@ -566,104 +761,29 @@ void platformSetupWindowSystemUI(IApp* pApp)
     bassignliteral(&gPlatformName, "Unsupported");
 #endif
 
-    TextboxWidget Textbox;
-    Textbox.pText = &gPlatformName;
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Platform Name", &Textbox, WIDGET_TYPE_TEXTBOX));
+    float dpiScale;
+    {
+        float dpiScaleArray[2];
+        getMonitorDpiScale(pApp->mSettings.mMonitorIndex, dpiScaleArray);
+        dpiScale = dpiScaleArray[0];
+    }
+
+    gWindowControlDesc.pWindowTitle = "Window and Resolution Controls";
+    gWindowControlDesc.mStartPos = { pApp->mSettings.mWidth * 0.775f, pApp->mSettings.mHeight * 0.01f };
+    gWindowControlDesc.mStartSize = vec2(400.f, 750.f) / dpiScale;
+    gWindowControlDesc.mFlags = UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_SCALABLE | UI_WINDOW_BORDER |
+                                UI_WINDOW_INIT_HEIGHT_FIT | UI_WINDOW_INIT_MINIMIZED;
 
 #if defined(WINDOW_UI_ENABLED)
-    RadioButtonWidget rbWindowed;
-    rbWindowed.pData = &pWindowRef->mWindowMode;
-    rbWindowed.mRadioId = WM_WINDOWED;
-    UIWidget* pWindowed = uiAddComponentWidget(pWindowControlsComponent, "Windowed", &rbWindowed, WIDGET_TYPE_RADIO_BUTTON);
-    // Note: user pointer is set after "Window resolution" creation
-    uiSetWidgetOnEditedCallback(pWindowed, nullptr, wndSetWindowed);
-    uiSetWidgetDeferred(pWindowed, true);
-
-    RadioButtonWidget rbFullscreen;
-    rbFullscreen.pData = &pWindowRef->mWindowMode;
-    rbFullscreen.mRadioId = WM_FULLSCREEN;
-    UIWidget* pFullscreen = uiAddComponentWidget(pWindowControlsComponent, "Fullscreen", &rbFullscreen, WIDGET_TYPE_RADIO_BUTTON);
-    // Note: user pointer is set after "Window resolution" creation
-    uiSetWidgetOnEditedCallback(pFullscreen, nullptr, wndSetFullscreen);
-    uiSetWidgetDeferred(pFullscreen, true);
-
-    RadioButtonWidget rbBorderless;
-    rbBorderless.pData = &pWindowRef->mWindowMode;
-    rbBorderless.mRadioId = WM_BORDERLESS;
-    UIWidget* pBorderless = uiAddComponentWidget(pWindowControlsComponent, "Borderless", &rbBorderless, WIDGET_TYPE_RADIO_BUTTON);
-    // Note: user pointer is set after "Window resolution" creation
-    uiSetWidgetOnEditedCallback(pBorderless, nullptr, wndSetBorderless);
-    uiSetWidgetDeferred(pBorderless, true);
-
-    ButtonWidget bMaximize;
-    UIWidget*    pMaximize = uiAddComponentWidget(pWindowControlsComponent, "Maximize", &bMaximize, WIDGET_TYPE_BUTTON);
-    uiSetWidgetOnEditedCallback(pMaximize, nullptr, wndMaximizeWindow);
-    uiSetWidgetDeferred(pMaximize, true);
-    REGISTER_LUA_WIDGET(pMaximize);
-
-    ButtonWidget bMinimize;
-    UIWidget*    pMinimize = uiAddComponentWidget(pWindowControlsComponent, "Minimize", &bMinimize, WIDGET_TYPE_BUTTON);
-    uiSetWidgetOnEditedCallback(pMinimize, nullptr, wndMinimizeWindow);
-    uiSetWidgetDeferred(pMinimize, true);
-    REGISTER_LUA_WIDGET(pMinimize);
-
-    ButtonWidget bCenter = {};
-    UIWidget*    pCenter = uiAddComponentWidget(pWindowControlsComponent, "Center", &bCenter, WIDGET_TYPE_BUTTON);
-    uiSetWidgetOnEditedCallback(pCenter, nullptr, wndCenterWindow);
-    uiSetWidgetDeferred(pCenter, true);
-    REGISTER_LUA_WIDGET(pCenter);
 
     RectDesc recRes;
     getRecommendedResolution(&recRes);
 
-    uint32_t recWidth = recRes.right - recRes.left;
-    uint32_t recHeight = recRes.bottom - recRes.top;
+    gClientRectWidth = recRes.right - recRes.left;
+    gClientRectHeight = recRes.bottom - recRes.top;
 
-    SliderIntWidget setRectSliderX;
-    setRectSliderX.pData = &pWindowRef->mWndX;
-    setRectSliderX.mMin = 0;
-    setRectSliderX.mMax = recWidth;
-    REGISTER_LUA_WIDGET(
-        uiAddComponentWidget(pWindowControlsComponent, "Client Rectangle X Offset", &setRectSliderX, WIDGET_TYPE_SLIDER_INT));
-
-    SliderIntWidget setRectSliderY;
-    setRectSliderY.pData = &pWindowRef->mWndY;
-    setRectSliderY.mMin = 0;
-    setRectSliderY.mMax = recHeight;
-    REGISTER_LUA_WIDGET(
-        uiAddComponentWidget(pWindowControlsComponent, "Client Rectangle Y Offset", &setRectSliderY, WIDGET_TYPE_SLIDER_INT));
-
-    SliderIntWidget setRectSliderW;
-    setRectSliderW.pData = &pWindowRef->mWndW;
-    setRectSliderW.mMin = 144;
-    setRectSliderW.mMax = getRectWidth(&pWindowRef->fullscreenRect);
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Client Rectangle Width", &setRectSliderW, WIDGET_TYPE_SLIDER_INT));
-
-    SliderIntWidget setRectSliderH;
-    setRectSliderH.pData = &pWindowRef->mWndH;
-    setRectSliderH.mMin = 144;
-    setRectSliderH.mMax = getRectHeight(&pWindowRef->fullscreenRect);
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Client Rectangle Height", &setRectSliderH, WIDGET_TYPE_SLIDER_INT));
-
-    ButtonWidget bSetRect;
-    UIWidget*    pSetRect = uiAddComponentWidget(pWindowControlsComponent, "Set client rectangle", &bSetRect, WIDGET_TYPE_BUTTON);
-    // Note: user pointer is set after "Window resolution" creation
-    uiSetWidgetOnEditedCallback(pSetRect, nullptr, wndMoveWindow);
-    uiSetWidgetDeferred(pSetRect, true);
-
-    ButtonWidget bRecWndSize;
-    UIWidget*    pRecWndSize =
-        uiAddComponentWidget(pWindowControlsComponent, "Set recommended client rectangle", &bRecWndSize, WIDGET_TYPE_BUTTON);
-    // Note: user pointer is set after "Window resolution" creation
-    uiSetWidgetOnEditedCallback(pRecWndSize, nullptr, wndSetRecommendedWindowSize);
-    uiSetWidgetDeferred(pRecWndSize, true);
-
-    DropdownWidget windowResDropDown = {};
-
-    static char  windowResNames[MAX_WINDOW_RES_COUNT + 1][MAX_WINDOW_RES_STR_LENGTH];
-    static char* pWindowResNamePtrs[MAX_WINDOW_RES_COUNT + 1];
+    static char windowResNames[MAX_WINDOW_RES_COUNT + 1][MAX_WINDOW_RES_STR_LENGTH];
     memset(windowResNames, 0, sizeof(windowResNames));
-    sprintf(windowResNames[MAX_WINDOW_RES_COUNT], "##invalid_window_res");
 
     for (int32_t i = 0; i < MAX_WINDOW_RES_COUNT + 1; ++i)
     {
@@ -672,166 +792,23 @@ void platformSetupWindowSystemUI(IApp* pApp)
 
     gWindowSize = 0;
     gWindowPrevSize = 0;
+    gWindowResNameCount = 0;
 
-    windowResDropDown.mCount = 0;
-    windowResDropDown.pNames = pWindowResNamePtrs;
-    windowResDropDown.pData = &gWindowSize;
+    gNumDisplays = getMonitorCount();
 
-    UIWidget* pWindowResDropdown =
-        uiAddComponentWidget(pWindowControlsComponent, "Window resolution", &windowResDropDown, WIDGET_TYPE_DROPDOWN);
-    uiSetWidgetOnEditedCallback(pWindowResDropdown, pWindowResDropdown, wndUpdateResolution);
-    uiSetWidgetDeferred(pWindowResDropdown, false);
-
-    pWindowed->pOnEditedUserData = pWindowResDropdown;
-    pFullscreen->pOnEditedUserData = pWindowResDropdown;
-    pBorderless->pOnEditedUserData = pWindowResDropdown;
-    pSetRect->pOnEditedUserData = pWindowResDropdown;
-    pRecWndSize->pOnEditedUserData = pWindowResDropdown;
-
-    REGISTER_LUA_WIDGET(pWindowed);
-    REGISTER_LUA_WIDGET(pFullscreen);
-    REGISTER_LUA_WIDGET(pBorderless);
-    REGISTER_LUA_WIDGET(pSetRect);
-    REGISTER_LUA_WIDGET(pRecWndSize);
-
-#if WINDOW_DETAILS
-    uint      windowDetailsWidgetCount = 0;
-    UIWidget  windowDetailsWidgets[32];
-    UIWidget* windowDetailsWidgetGroup[32] = { 0 };
-
-    TextboxWidget WindowedRectWidget = {};
-    WindowedRectWidget.pText = &pWindowRef->pWindowedRectLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "WindowedRect");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &WindowedRectWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget FullscreenRectWidget = {};
-    FullscreenRectWidget.pText = &pWindowRef->pFullscreenRectLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "FullscreenRect");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &FullscreenRectWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget ClientRectWidget = {};
-    ClientRectWidget.pText = &pWindowRef->pClientRectLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "ClientRect");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &ClientRectWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget WndWidget = {};
-    WndWidget.pText = &pWindowRef->pWndLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Wnd");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &WndWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget FullscreenWidget = {};
-    FullscreenWidget.pText = &pWindowRef->pFullscreenLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Fullscreen");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &FullscreenWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget CursorCapturedWidget = {};
-    CursorCapturedWidget.pText = &pWindowRef->pCursorCapturedLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "CursorCaptured");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &CursorCapturedWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget IconifiedWidget = {};
-    IconifiedWidget.pText = &pWindowRef->pIconifiedLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Iconified");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &IconifiedWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget MaximizedWidget = {};
-    MaximizedWidget.pText = &pWindowRef->pMaximizedLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Maximized");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &MaximizedWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget MinimizedWidget = {};
-    MinimizedWidget.pText = &pWindowRef->pMinimizedLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "Minimized");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &MinimizedWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget NoResizeFrameWidget = {};
-    NoResizeFrameWidget.pText = &pWindowRef->pNoResizeFrameLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "NoResizeFrame");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &NoResizeFrameWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget BorderlessWindowWidget = {};
-    BorderlessWindowWidget.pText = &pWindowRef->pBorderlessWindowLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "BorderlessWindow");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &BorderlessWindowWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget OverrideDefaultPositionWidget = {};
-    OverrideDefaultPositionWidget.pText = &pWindowRef->pOverrideDefaultPositionLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "OverrideDefaultPosition");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &OverrideDefaultPositionWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget ForceLowDPIWidget = {};
-    ForceLowDPIWidget.pText = &pWindowRef->pForceLowDPILabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "ForceLowDPI");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &ForceLowDPIWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    TextboxWidget WindowModeWidget = {};
-    WindowModeWidget.pText = &pWindowRef->pWindowModeLabel;
-    windowDetailsWidgets[windowDetailsWidgetCount].mType = WIDGET_TYPE_TEXTBOX;
-    strcpy(windowDetailsWidgets[windowDetailsWidgetCount].mLabel, "WindowMode");
-    windowDetailsWidgets[windowDetailsWidgetCount].pWidget = &WindowModeWidget;
-    windowDetailsWidgetGroup[windowDetailsWidgetCount] = &windowDetailsWidgets[windowDetailsWidgetCount];
-    ++windowDetailsWidgetCount;
-
-    CollapsingHeaderWidget windowDetailsHeader;
-    windowDetailsHeader.mWidgetsCount = windowDetailsWidgetCount;
-    windowDetailsHeader.pGroupedWidgets = windowDetailsWidgetGroup;
-    uiAddComponentWidget(pWindowControlsComponent, "Window Details", &windowDetailsHeader, WIDGET_TYPE_COLLAPSING_HEADER);
-#endif
-
-    uint32_t numMonitors = getMonitorCount();
-
-    char label[64];
-    snprintf(label, 64, "Number of displays: ");
+    snprintf(gNumDisplaysLabel, 64, "Number of displays: ");
 
     char monitors[10];
-    snprintf(monitors, 10, "%u", numMonitors);
-    strcat(label, monitors);
+    snprintf(monitors, 10, "%u", gNumDisplays);
+    strcat(gNumDisplaysLabel, monitors);
 
-    LabelWidget labelWidget;
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, label, &labelWidget, WIDGET_TYPE_LABEL));
+    gMonitorLabels = (char*)tf_malloc((size_t)gNumDisplays * MAX_LABEL_STR_LENGTH);
+    gMonitorResLabels = (char**)tf_malloc((size_t)gNumDisplays * sizeof(char*));
 
-    for (uint32_t i = 0; i < numMonitors; ++i)
+    for (uint32_t i = 0; i < gNumDisplays; ++i)
     {
         MonitorDesc* monitor = getMonitor(i);
+        uint32_t     monitorResCount = (uint32_t)arrlenu(monitor->resolutions);
 
         char publicDisplayName[128];
 #if defined(_WINDOWS) || defined(XBOX) // Win platform uses wide chars
@@ -840,185 +817,210 @@ void platformSetupWindowSystemUI(IApp* pApp)
 #elif !defined(TARGET_IOS)
         strcpy(publicDisplayName, monitor->publicDisplayName);
 #endif
-        char monitorLabel[128];
-        snprintf(monitorLabel, 128, "%s", publicDisplayName);
-        strcat(monitorLabel, " (");
+        const uint32_t monitorLabelIdx = i * MAX_LABEL_STR_LENGTH;
+        snprintf(gMonitorLabels + monitorLabelIdx, 128, "%s", publicDisplayName);
+        strcat(gMonitorLabels + monitorLabelIdx, " (");
 
         char buffer[10];
         snprintf(buffer, 10, "%u", monitor->physicalSize[0]);
-        strcat(monitorLabel, buffer);
-        strcat(monitorLabel, "x");
+        strcat(gMonitorLabels + monitorLabelIdx, buffer);
+        strcat(gMonitorLabels + monitorLabelIdx, "x");
 
         snprintf(buffer, 10, "%u", monitor->physicalSize[1]);
-        strcat(monitorLabel, buffer);
-        strcat(monitorLabel, " mm; ");
+        strcat(gMonitorLabels + monitorLabelIdx, buffer);
+        strcat(gMonitorLabels + monitorLabelIdx, " mm; ");
 
         snprintf(buffer, 10, "%u", monitor->dpi[0]);
-        strcat(monitorLabel, buffer);
-        strcat(monitorLabel, " dpi; ");
+        strcat(gMonitorLabels + monitorLabelIdx, buffer);
+        strcat(gMonitorLabels + monitorLabelIdx, " dpi; ");
 
-        snprintf(buffer, 10, "%u", (unsigned)arrlen(monitor->resolutions));
-        strcat(monitorLabel, buffer);
-        strcat(monitorLabel, " resolutions)");
+        snprintf(buffer, 10, "%u", monitorResCount);
+        strcat(gMonitorLabels + monitorLabelIdx, buffer);
+        strcat(gMonitorLabels + monitorLabelIdx, " resolutions)");
 
-        UIWidget**         monitorWidgets = (UIWidget**)tf_malloc(arrlen(monitor->resolutions) * sizeof(UIWidget*));
-        UIWidget*          monitorWidgetsBases = (UIWidget*)tf_malloc(arrlen(monitor->resolutions) * sizeof(UIWidget));
-        RadioButtonWidget* radioWidgets = (RadioButtonWidget*)tf_malloc(arrlen(monitor->resolutions) * sizeof(RadioButtonWidget));
+        gMonitorResLabels[i] = (char*)tf_malloc((size_t)monitorResCount * MAX_LABEL_STR_LENGTH);
 
-        CollapsingHeaderWidget monitorHeader;
-        monitorHeader.pGroupedWidgets = monitorWidgets;
-        monitorHeader.mWidgetsCount = (uint32_t)arrlen(monitor->resolutions);
-
-        for (ptrdiff_t j = 0; j < arrlen(monitor->resolutions); ++j)
+        for (uint32_t j = 0; j < monitorResCount; ++j)
         {
             Resolution res = monitor->resolutions[j];
 
-            radioWidgets[j].pData = &gMonitorResolution[i];
-            radioWidgets[j].mRadioId = (int32_t)j;
-
-            monitorWidgets[j] = &monitorWidgetsBases[j];
-            monitorWidgetsBases[j] = UIWidget{};
-            monitorWidgetsBases[j].mType = WIDGET_TYPE_RADIO_BUTTON;
-            monitorWidgetsBases[j].pWidget = &radioWidgets[j];
-
-            snprintf(monitorWidgetsBases[j].mLabel, MAX_LABEL_STR_LENGTH, "%u", res.mWidth);
-            strcat(monitorWidgetsBases[j].mLabel, "x");
+            const uint32_t monitorResLabelIdx = j * MAX_LABEL_STR_LENGTH;
+            snprintf(gMonitorResLabels[i] + monitorResLabelIdx, MAX_LABEL_STR_LENGTH, "%u", res.mWidth);
+            strcat(gMonitorResLabels[i] + monitorResLabelIdx, "x");
 
             char height[10];
             snprintf(height, 10, "%u", res.mHeight);
-            strcat(monitorWidgetsBases[j].mLabel, height);
+            strcat(gMonitorResLabels[i] + monitorResLabelIdx, height);
 
             if (monitor->defaultResolution.mWidth == res.mWidth && monitor->defaultResolution.mHeight == res.mHeight)
             {
-                strcat(monitorWidgetsBases[j].mLabel, " (native)");
+                strcat(gMonitorResLabels[i] + monitorResLabelIdx, " (native)");
                 gMonitorResolution[i] = (int32_t)j;
                 gMonitorLastResolution[i] = (int32_t)j;
             }
-
-            uiSetWidgetOnEditedCallback(monitorWidgets[j], pWindowResDropdown, monitorUpdateResolutionUICallback);
-            uiSetWidgetDeferred(monitorWidgets[j], false);
         }
 
-        uiAddComponentWidget(pWindowControlsComponent, monitorLabel, &monitorHeader, WIDGET_TYPE_COLLAPSING_HEADER);
-        tf_free(radioWidgets);
-        tf_free(monitorWidgetsBases);
-        tf_free(monitorWidgets);
         if (i == getActiveMonitorIdx())
         {
             // Update window resolutions list after display resolutions are populated
-            wndUpdateResolutionsList(pWindowResDropdown);
+            wndUpdateResolutionsList();
         }
     }
-
-    enum
-    {
-        CONTROLS_INSIDE_WINDOW_LABEL_WIDGET,
-        CONTROLS_INSIDE_WINDOW_NO_WIDGET,
-        CONTROLS_INSIDE_WINDOW_YES_WIDGET,
-        CONTROLS_CLIP_CURSOR_WIDGET,
-
-        CONTROLS_WIDGET_COUNT
-    };
-
-    UIWidget  inputControlsWidgetBases[CONTROLS_WIDGET_COUNT];
-    UIWidget* inputControlsWidgets[CONTROLS_WIDGET_COUNT];
-    for (int i = 0; i < CONTROLS_WIDGET_COUNT; ++i)
-    {
-        inputControlsWidgetBases[i] = UIWidget{};
-        inputControlsWidgets[i] = &inputControlsWidgetBases[i];
-    }
-    CollapsingHeaderWidget inputControlsWidget;
-    inputControlsWidget.pGroupedWidgets = inputControlsWidgets;
-    inputControlsWidget.mWidgetsCount = CONTROLS_WIDGET_COUNT;
-
-    LabelWidget lCursorInWindow;
-    strcpy(inputControlsWidgets[CONTROLS_INSIDE_WINDOW_LABEL_WIDGET]->mLabel, "Cursor inside window?");
-    inputControlsWidgets[CONTROLS_INSIDE_WINDOW_LABEL_WIDGET]->pWidget = &lCursorInWindow;
-    inputControlsWidgets[CONTROLS_INSIDE_WINDOW_LABEL_WIDGET]->mType = WIDGET_TYPE_LABEL;
-
-    RadioButtonWidget rCursorInsideRectFalse;
-    rCursorInsideRectFalse.pData = &pWindowRef->mCursorInsideWindow;
-    rCursorInsideRectFalse.mRadioId = 0;
-    strcpy(inputControlsWidgets[CONTROLS_INSIDE_WINDOW_NO_WIDGET]->mLabel, "No");
-    inputControlsWidgets[CONTROLS_INSIDE_WINDOW_NO_WIDGET]->pWidget = &rCursorInsideRectFalse;
-    inputControlsWidgets[CONTROLS_INSIDE_WINDOW_NO_WIDGET]->mType = WIDGET_TYPE_RADIO_BUTTON;
-
-    RadioButtonWidget rCursorInsideRectTrue;
-    rCursorInsideRectTrue.pData = &pWindowRef->mCursorInsideWindow;
-    rCursorInsideRectTrue.mRadioId = 1;
-    strcpy(inputControlsWidgets[CONTROLS_INSIDE_WINDOW_YES_WIDGET]->mLabel, "Yes");
-    inputControlsWidgets[CONTROLS_INSIDE_WINDOW_YES_WIDGET]->pWidget = &rCursorInsideRectTrue;
-    inputControlsWidgets[CONTROLS_INSIDE_WINDOW_YES_WIDGET]->mType = WIDGET_TYPE_RADIO_BUTTON;
-
-    CheckboxWidget bClipCursor;
-    bClipCursor.pData = &pWindowRef->mCursorCaptured;
-
-    strcpy(inputControlsWidgets[CONTROLS_CLIP_CURSOR_WIDGET]->mLabel, "Capture cursor");
-    inputControlsWidgets[CONTROLS_CLIP_CURSOR_WIDGET]->pWidget = &bClipCursor;
-    inputControlsWidgets[CONTROLS_CLIP_CURSOR_WIDGET]->mType = WIDGET_TYPE_CHECKBOX;
-    uiSetWidgetOnEditedCallback(inputControlsWidgets[CONTROLS_CLIP_CURSOR_WIDGET], nullptr, wndUpdateCaptureCursor);
-
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Cursor", &inputControlsWidget, WIDGET_TYPE_COLLAPSING_HEADER));
+#else // WINDOW_UI_ENABLED
+    (void)pApp;
 #endif
 
-    if (gAvailableSceneResolutionCount)
-    {
-        // Scene resolution options
-        uint32_t  resolutionWidgetCount = 1;
-        UIWidget  resolutionWidgets[32] = {};
-        UIWidget* resolutionWidgetPtr[32] = {};
-        for (uint32_t w = 0; w < TF_ARRAY_COUNT(resolutionWidgetPtr); ++w)
-        {
-            resolutionWidgetPtr[w] = &resolutionWidgets[w];
-        }
-        CollapsingHeaderWidget resolutionWidgetHeader = {};
-        resolutionWidgetHeader.pGroupedWidgets = resolutionWidgetPtr;
-        resolutionWidgetHeader.mWidgetsCount = resolutionWidgetCount;
+#ifdef ENABLE_FORGE_SCRIPTING
+    registerLuaWidgets();
+#endif
 
-        static char        sceneResLabels[64][MAX_DEBUG_NAME_LENGTH + 1] = {};
-        static const char* sceneResLabelPtr[64] = {};
-        for (uint32_t r = 0; r < gAvailableSceneResolutionCount; ++r)
-        {
-            const Resolution* res = &gAvailableSceneResolutions[r];
-            if (res->mWidth && res->mHeight)
-            {
-                snprintf(sceneResLabels[r], MAX_DEBUG_NAME_LENGTH, "%ux%u", res->mWidth, res->mHeight);
-            }
-            else
-            {
-                strncpy(sceneResLabels[r], "native", MAX_DEBUG_NAME_LENGTH);
-            }
-            sceneResLabelPtr[r] = sceneResLabels[r];
-        }
-
-        DropdownWidget sceneResolutionDropdown = {};
-        sceneResolutionDropdown.mCount = gAvailableSceneResolutionCount;
-        sceneResolutionDropdown.pData = &gSceneResolutionIndex;
-        sceneResolutionDropdown.pNames = sceneResLabelPtr;
-        strcpy(resolutionWidgets[0].mLabel, "Scene resolutions");
-        resolutionWidgets[0].mType = WIDGET_TYPE_DROPDOWN;
-        resolutionWidgets[0].pWidget = &sceneResolutionDropdown;
-        resolutionWidgets[0].pOnEditedUserData = pApp;
-        resolutionWidgets[0].pOnEdited = [](void*)
-        {
-            ReloadDesc reloadDesc = {};
-            reloadDesc.mType = RELOAD_TYPE_SCENE_RESOLUTION;
-            requestReload(&reloadDesc);
-        };
-
-        REGISTER_LUA_WIDGET(uiAddComponentWidget(pWindowControlsComponent, "Scene Resolutions Options", &resolutionWidgetHeader,
-                                                 WIDGET_TYPE_COLLAPSING_HEADER));
-    }
-#else
+#else // ENABLE_FORGE_UI
     (void)pApp;
 #endif
 }
 
 void platformToggleWindowSystemUI(bool active)
 {
-#ifdef ENABLE_FORGE_UI
-    uiSetComponentActive(pWindowControlsComponent, active);
+#ifdef WINDOW_UI_ENABLED
+    uiUpdateWindowVisibilityByTitle(gWindowControlDesc.pWindowTitle, active);
 #else
     (void)active;
 #endif
 }
+
+#if defined(ENABLE_FORGE_UI) && defined(ENABLE_FORGE_SCRIPTING)
+static void registerLuaWidgets()
+{
+    LuaWidgetVariableDesc luaPlatformNameDesc;
+    luaPlatformNameDesc.pLabel = "Platform Name";
+    luaPlatformNameDesc.mWidgetType = WIDGET_TYPE_TEXTBOX;
+    luaPlatformNameDesc.pText = &gPlatformName;
+    luaRegisterWidgetVariable(&luaPlatformNameDesc);
+
+#if defined(WINDOW_UI_ENABLED)
+    /// WINDOW MODE
+    LuaWidgetFunctionDesc luaFuncDesc;
+    luaFuncDesc.pLabel = "Windowed";
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pFunc = wndSetWindowed;
+    luaFuncDesc.pFuncData = NULL;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaFuncDesc.pLabel = "Fullscreen";
+    luaFuncDesc.pFunc = wndSetFullscreen;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaFuncDesc.pLabel = "Borderless";
+    luaFuncDesc.pFunc = wndSetBorderless;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaFuncDesc.pLabel = "Maximize";
+    luaFuncDesc.pFunc = wndMaximizeWindow;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaFuncDesc.pLabel = "Minimize";
+    luaFuncDesc.pFunc = wndMinimizeWindow;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaFuncDesc.pLabel = "Center";
+    luaFuncDesc.pFunc = wndCenterWindow;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+
+    /// CLIENT RECTANGLE
+    LuaWidgetVariableDesc luaVarDesc;
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_INT;
+    luaVarDesc.pLabel = "Client Rectangle X Offset";
+    luaVarDesc.pInt = &pWindowRef->mWndX;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Client Rectangle Y Offset";
+    luaVarDesc.pInt = &pWindowRef->mWndY;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Client Rectangle Width";
+    luaVarDesc.pInt = &pWindowRef->mWndW;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Client Rectangle Height";
+    luaVarDesc.pInt = &pWindowRef->mWndH;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    luaFuncDesc.pLabel = "Set client rectangle";
+    luaFuncDesc.pFunc = wndMoveWindow;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+    luaFuncDesc.pLabel = "Set recommended client rectangle";
+    luaFuncDesc.pFunc = wndSetRecommendedWindowSize;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+
+    /// WINDOW DETAILS
+#if WINDOW_DETAILS
+    luaVarDesc.mWidgetType = WIDGET_TYPE_TEXTBOX;
+    luaVarDesc.pLabel = "WindowedRect";
+    luaVarDesc.pText = &pWindowRef->pWindowedRectLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "FullscreenRect";
+    luaVarDesc.pText = &pWindowRef->pFullscreenRectLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "ClientRect";
+    luaVarDesc.pText = &pWindowRef->pClientRectLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Wnd";
+    luaVarDesc.pText = &pWindowRef->pWndLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Fullscreen";
+    luaVarDesc.pText = &pWindowRef->pFullscreenLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "CursorCaptured";
+    luaVarDesc.pText = &pWindowRef->pCursorCapturedLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Iconified";
+    luaVarDesc.pText = &pWindowRef->pIconifiedLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Maximized";
+    luaVarDesc.pText = &pWindowRef->pMaximizedLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Minimized";
+    luaVarDesc.pText = &pWindowRef->pMinimizedLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "NoResizeFrame";
+    luaVarDesc.pText = &pWindowRef->pNoResizeFrameLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "BorderlessWindow";
+    luaVarDesc.pText = &pWindowRef->pBorderlessWindowLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "OverrideDefaultPosition";
+    luaVarDesc.pText = &pWindowRef->pOverrideDefaultPositionLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "ForceLowDPI";
+    luaVarDesc.pText = &pWindowRef->pForceLowDPILabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "WindowMode";
+    luaVarDesc.pText = &pWindowRef->pWindowModeLabel;
+    luaRegisterWidgetVariable(&luaVarDesc);
+#endif
+
+    /// INPUT CONTROL
+    const char* inputControlLabel = "Capture cursor";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pLabel = inputControlLabel;
+    luaVarDesc.pBool = &pWindowRef->mCursorCaptured;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaFuncDesc.pLabel = inputControlLabel;
+    luaFuncDesc.pFunc = wndUpdateCaptureCursor;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+#endif
+    /// SCENE RESOLUTION OPTIONS
+    if (gAvailableSceneResolutionCount)
+    {
+        LuaWidgetVariableDesc luaSceneResVarDesc = {};
+        LuaWidgetFunctionDesc luaSceneResFuncDesc = {};
+        const char*           sceneResOptsLabel = "Scene resolutions";
+        luaSceneResVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+        luaSceneResVarDesc.pLabel = sceneResOptsLabel;
+        luaSceneResVarDesc.pUint = &gSceneResolutionIndex;
+        luaRegisterWidgetVariable(&luaSceneResVarDesc);
+        luaSceneResFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaSceneResFuncDesc.pLabel = sceneResOptsLabel;
+        luaSceneResFuncDesc.pFuncData = NULL;
+        luaSceneResFuncDesc.pFunc = [](void*)
+        {
+            ReloadDesc reloadDesc = {};
+            reloadDesc.mType = RELOAD_TYPE_SCENE_RESOLUTION;
+            requestReload(&reloadDesc);
+        };
+        luaRegisterWidgetFunction(&luaSceneResFuncDesc);
+    }
+}
+#endif

@@ -212,6 +212,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         const char* ppGpuProfilerName[1] = { "Graphics" };
@@ -467,56 +469,39 @@ public:
         {
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
+            gGuiWindowDesc = {};
+            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+            gGuiWindowDesc.pWindowTitle = GetName();
+            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                                    UI_WINDOW_INIT_HEIGHT_FIT;
 
-            static const char* raytracingOptions[] = { "Ray Query" };
-            COMPILE_ASSERT(TF_ARRAY_COUNT(raytracingOptions) == RAYTRACING_TECHNIQUE_COUNT);
-            if (RAYTRACING_TECHNIQUE_COUNT > 1)
             {
-                DropdownWidget raytracingDropdown;
-                raytracingDropdown.mCount = TF_ARRAY_COUNT(raytracingOptions);
-                raytracingDropdown.pNames = raytracingOptions;
-                raytracingDropdown.pData = &gRaytracingTechnique;
-                UIWidget* widget = uiAddComponentWidget(pGuiWindow, "Raytracing Technique", &raytracingDropdown, WIDGET_TYPE_DROPDOWN);
-                luaRegisterWidget(widget);
-            }
-            else
-            {
-                LabelWidget raytracingLabel;
-                uiAddComponentWidget(pGuiWindow, raytracingOptions[0], &raytracingLabel, WIDGET_TYPE_LABEL);
-            }
+                LuaWidgetVariableDesc luaVarDesc = {};
 
-            LabelWidget notSupportedLabel;
-            uiAddDynamicWidgets(&mDynamicWidgets[0], "Raytracing technique is not supported on this GPU", &notSupportedLabel,
-                                WIDGET_TYPE_LABEL);
+                // dropdowns
+                if (RAYTRACING_TECHNIQUE_COUNT > 1)
+                {
+                    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+                    luaVarDesc.pLabel = "Raytracing Technique";
+                    luaVarDesc.pUint = &gRaytracingTechnique;
+                    luaRegisterWidgetVariable(&luaVarDesc);
+                }
 
-            if (gRaytracingTechniqueSupported[RAY_QUERY])
-            {
-                SliderFloatWidget lightDirXSlider;
-                lightDirXSlider.pData = &mLightDirection.x;
-                lightDirXSlider.mMin = -2.0f;
-                lightDirXSlider.mMax = 2.0f;
-                lightDirXSlider.mStep = 0.001f;
-                luaRegisterWidget(
-                    uiAddDynamicWidgets(&mDynamicWidgets[1], "Light Direction X", &lightDirXSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-                SliderFloatWidget lightDirYSlider;
-                lightDirYSlider.pData = &mLightDirection.y;
-                lightDirYSlider.mMin = -2.0f;
-                lightDirYSlider.mMax = 2.0f;
-                lightDirYSlider.mStep = 0.001f;
-                luaRegisterWidget(
-                    uiAddDynamicWidgets(&mDynamicWidgets[1], "Light Direction Y", &lightDirYSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-                SliderFloatWidget lightDirZSlider;
-                lightDirZSlider.pData = &mLightDirection.z;
-                lightDirZSlider.mMin = -2.0f;
-                lightDirZSlider.mMax = 2.0f;
-                lightDirZSlider.mStep = 0.001f;
-                luaRegisterWidget(
-                    uiAddDynamicWidgets(&mDynamicWidgets[1], "Light Direction Z", &lightDirZSlider, WIDGET_TYPE_SLIDER_FLOAT));
+                // float sliders
+                if (gRaytracingTechniqueSupported[RAY_QUERY])
+                {
+                    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+                    luaVarDesc.pLabel = "Light Direction X";
+                    luaVarDesc.pFloat = &mLightDirection.x;
+                    luaRegisterWidgetVariable(&luaVarDesc);
+                    luaVarDesc.pLabel = "Light Direction Y";
+                    luaVarDesc.pFloat = &mLightDirection.y;
+                    luaRegisterWidgetVariable(&luaVarDesc);
+                    luaVarDesc.pLabel = "Light Direction Z";
+                    luaVarDesc.pFloat = &mLightDirection.z;
+                    luaRegisterWidgetVariable(&luaVarDesc);
+                }
             }
 
             if (!addSwapChain())
@@ -604,8 +589,6 @@ public:
         fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
-        updateUIVisibility();
-
         return true;
     }
 
@@ -620,9 +603,6 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
 
-            uiRemoveDynamicWidgets(&mDynamicWidgets[0]);
-            uiRemoveDynamicWidgets(&mDynamicWidgets[1]);
-            uiRemoveComponent(pGuiWindow);
             unloadProfilerUI();
         }
 
@@ -663,6 +643,8 @@ public:
     {
         PROFILER_SET_CPU_SCOPE("Cpu Profile", "update", 0x222222);
 
+        updateUI();
+
         if (!uiIsFocused())
         {
             pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
@@ -678,7 +660,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -698,7 +680,6 @@ public:
             mFrameIdx = 0;
             prevRaytracingTechnique = gRaytracingTechnique;
             mPathTracingData = {};
-            updateUIVisibility();
         }
 
         mat4 viewMat = pCamera->getViewMatrix().mCamera;
@@ -951,7 +932,7 @@ public:
         float2 txtSize = cmdDrawCpuProfile(pCmd, float2(8.0f, 15.0f), &frameTimeDraw);
         cmdDrawGpuProfile(pCmd, float2(8.f, txtSize.y + 75.f), gGpuProfileToken, &frameTimeDraw);
 
-        cmdDrawUserInterface(pCmd);
+        cmdDrawUserInterface(pCmd, pRenderTarget, gGpuProfileToken);
         cmdBindRenderTargets(pCmd, NULL);
         cmdEndDebugMarker(pCmd);
 
@@ -1282,14 +1263,52 @@ public:
 #endif
     }
 
-    void updateUIVisibility()
+    void updateUI()
     {
-        uiHideDynamicWidgets(&mDynamicWidgets[0], pGuiWindow);
-        uiHideDynamicWidgets(&mDynamicWidgets[1], pGuiWindow);
+        if (!gGuiActive)
+        {
+            return;
+        }
 
-        const bool raytracingTechniqueSupported = gRaytracingTechniqueSupported[gRaytracingTechnique];
-        uiShowDynamicWidgets(&mDynamicWidgets[raytracingTechniqueSupported], pGuiWindow);
-        uiHideDynamicWidgets(&mDynamicWidgets[!raytracingTechniqueSupported], pGuiWindow);
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
+        {
+            static const char* raytracingOptions[] = { "Ray Query" };
+            COMPILE_ASSERT(TF_ARRAY_COUNT(raytracingOptions) == RAYTRACING_TECHNIQUE_COUNT);
+            if (RAYTRACING_TECHNIQUE_COUNT > 1)
+            {
+                uiLayoutAutoRows(2);
+                uiLabel("Raytracing Technique", ALIGN_LEFT);
+                gRaytracingTechnique =
+                    UI_WIDGET_GET_SELECTED(uiDropdown(raytracingOptions, TF_ARRAY_COUNT(raytracingOptions), gRaytracingTechnique));
+            }
+            else
+            {
+                uiLayoutAutoRows(1);
+                uiLabel(raytracingOptions[0], ALIGN_LEFT);
+            }
+
+            const bool raytracingTechniqueSupported = gRaytracingTechniqueSupported[gRaytracingTechnique];
+
+            if (raytracingTechniqueSupported)
+            {
+                if (gRaytracingTechniqueSupported[RAY_QUERY])
+                {
+                    uiLayoutAutoRows(2);
+                    uiLabel("Light Direction X", ALIGN_LEFT);
+                    uiSliderFloat(&mLightDirection.x, -2.0f, 2.0f, 0.001f);
+                    uiLabel("Light Direction Y", ALIGN_LEFT);
+                    uiSliderFloat(&mLightDirection.y, -2.0f, 2.0f, 0.001f);
+                    uiLabel("Light Direction Z", ALIGN_LEFT);
+                    uiSliderFloat(&mLightDirection.z, -2.0f, 2.0f, 0.001f);
+                }
+            }
+            else
+            {
+                uiLayoutAutoRows(1);
+                uiLabel("Raytracing technique is not supported on this GPU", ALIGN_LEFT);
+            }
+        }
+        uiEndWidgetWindow();
     }
 
     const char* GetName() { return "16_Raytracing"; }
@@ -1320,8 +1339,8 @@ private:
     Semaphore*             pImageAcquiredSemaphore = NULL;
     uint32_t               mFrameIdx = 0;
     PathTracingData        mPathTracingData = {};
-    UIComponent*           pGuiWindow = NULL;
-    DynamicUIWidgets       mDynamicWidgets[2] = {};
+    UIWindowDesc           gGuiWindowDesc = {};
+    bool                   gGuiActive = true;
     float3                 mLightDirection = float3(0.2f, 1.8f, 0.1f);
 
 #if USE_DENOISER

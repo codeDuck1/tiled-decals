@@ -26,11 +26,12 @@
 
 #include "../../Application/Config.h"
 
-struct UIComponent;
+struct UIWindowDesc;
 
 FORGE_API bool platformInitReloadClient(void);
 FORGE_API void platformExitReloadClient();
 FORGE_API void platformRequestReload();
 FORGE_API bool platformGetReloadBinary(const char* path, void** pByteCode, uint32_t* pByteCodeSize);
 FORGE_API void platformUpdateReloadClient(void);
-FORGE_API void platformSetupReloadClientUI(UIComponent* pReloadShaderComponent);
+FORGE_API void platformSetupReloadClientUI(const UIWindowDesc* pDesc);
+FORGE_API void platformUpdateReloadClientUI(void);

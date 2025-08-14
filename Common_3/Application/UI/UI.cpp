@@ -23,74 +23,284 @@
  */
 
 #include "../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
-#include "../ThirdParty/OpenSource/imgui/imgui.h"
-#include "../ThirdParty/OpenSource/imgui/imgui_internal.h"
 
+#ifdef FORGE_UI_USE_32BIT_INDEXES
+#define NK_UINT_DRAW_INDEX
+#define DRAW_INDEX_TYPE uint32_t
+#else
+#define DRAW_INDEX_TYPE uint16_t
+#endif
+
+// Ignore Nuklear library warnings
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4701) // potentially uninitialized local variable used.
+#endif
+#if defined(__clang__)
+//#pragma clang diagnostic push
+//#pragma clang diagnostic ignored "-W..."
+#elif defined(__GNUC__)
+//#pragma GCC diagnostic push
+//#pragma GCC diagnostic ignored "-W..."
+#endif
+
+#define NK_IMPLEMENTATION
+#define NK_ZERO_COMMAND_MEMORY
+#define NK_INCLUDE_VERTEX_BUFFER_OUTPUT
+#define NK_ASSERT(x) ASSERT(x)
+#include "../ThirdParty/OpenSource/nuklear/nuklear.h"
+
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
+#if defined(__clang__)
+//#pragma clang diagnostic pop
+#elif defined(__GNUC__)
+//#pragma GCC diagnostic pop
+#endif
+
+#include "../../OS/Interfaces/IInput.h"
 #include "../../Application/Interfaces/IFont.h"
 #include "../../Application/Interfaces/IUI.h"
-#include "../../OS/Interfaces/IInput.h"
 #include "../../Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
+#include "../../Application/Interfaces/IProfiler.h"
 
-#include "../../Graphics/FSL/defaults.h"
-#include "../../Graphics/FSL/fsl_srt.h"
 #include "../../Utilities/Math/Algorithms.h"
-#include "./Shaders/FSL/ImGui.srt.h"
 
 #include "../../Utilities/Interfaces/IMemory.h"
+
+#include "../../Graphics/FSL/fsl_srt.h"
+#include "../../Graphics/FSL/defaults.h"
+#include "./Shaders/FSL/NuklearResources.h"
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
-#include "./Shaders/FSL/Textured.srt.h"
+#include "./Shaders/FSL/TexturedResources.h"
 #endif
 #if defined(ENABLE_FORGE_VR_UI)
 #include "./Shaders/FSL/VRMarker.srt.h"
 #endif
 
-#define FALLBACK_FONT_TEXTURE_INDEX 0
+// This file should be moved to C, so try to avoid applying PVS C++ analysis on this file
+//-V::C++
+#define CACHE_WIDGETS                     0
+#define CUSTOM_LAYOUT                     0
 
-#define MAX_LABEL_LENGTH            128
+#define FALLBACK_FONT_TEXTURE_INDEX       0
 
-#define LABELID(prop, buffer)       snprintf(buffer, MAX_LABEL_LENGTH, "##%llu", (unsigned long long)(prop.pData))
-#define LABELID1(prop, buffer)      snprintf(buffer, MAX_LABEL_LENGTH, "##%llu", (unsigned long long)(prop))
+#define LABELID(prop, buffer)             snprintf(buffer, MAX_LABEL_STR_LENGTH, "##%llu", (unsigned long long)(prop.pData))
+#define LABELID1(prop, buffer)            snprintf(buffer, MAX_LABEL_STR_LENGTH, "##%llu", (unsigned long long)(prop))
 
-#define MAX_LUA_STR_LEN             256
+#define MAX_LUA_STR_LEN                   256
+
+#define MAX_HISTOGRAM_BINS                64
+#define MAX_WIDGET_DATA_SIZE              sizeof(char*) * 4
+#define MAX_WIDGET_GROUP_INDEX_STACK_SIZE 32
+
+#define UI_FLOAT_EPSILON                  1e-7f
+
 static const uint32_t MAX_FRAMES = 3;
+static const uint32_t MAX_UI_FONTS = 10u;
 
-struct GUIDriverUpdate
+typedef struct UILayoutRowItem
 {
-    UIComponent** pUIComponents = NULL;
-    uint32_t      componentCount = 0;
-    float         deltaTime = 0.f;
-    float         width = 0.f;
-    float         height = 0.f;
-    bool          showDemoWindow = false;
+    float mHeight;
+    float mWidth;
+    vec2  mOffset;
+} UILayoutRowItem;
+
+typedef struct UILayoutRow
+{
+    UILayoutFormat   mType;
+    float            mHeight;
+    float            mTotalWidth;
+    vec2             mPos;
+    int              mItemCount;
+    UILayoutRowItem* pItems;
+    ptrdiff_t        mBackgroundStart;
+    ptrdiff_t        mBackgroundEnd;
+} UILayoutRow;
+
+typedef struct UILayoutPanel
+{
+    struct nk_rect mBounds; // local space
+    float          mBorder;
+    uint32_t       mOffsetX;
+    uint32_t       mOffsetY;
+    float          mFooterHeight;
+    float          mHeaderHeight;
+    bool           mHasScrolling;
+    struct nk_rect mClip;
+    UILayoutRow*   pRows;
+    nk_flags       mFlags;
+    // these walk through row/layout elements each frame
+    vec2           mLayoutCursor; // local space
+    ivec2          mRowCursor;
+} UILayoutPanel;
+
+typedef struct UIWidgetGroup
+{
+    UIWindowId mId;
+
+    UILayoutPanel mPanel;
+
+    UIWidgetGroup* pParentGroup;
+    UIWidget**     ppChildren; // ungrouped widgets within this group
+    UIWidgetGroup* ppChildGroups;
+} UIWidgetGroup;
+
+typedef struct UIWidget
+{
+    UIWidgetId   mId = 0;
+    UIWidgetType mType = {}; // Type of the underlying widget
+
+#if defined(FORGE_DEBUG)
+    char mLabel[MAX_LABEL_STR_LENGTH] = {};
+#endif
+
+    UIWidgetState mWidgetState = WIDGET_STATE_INACTIVE;
+
+    // screen space position of the widget
+    vec2 mDisplayPosition;
+
+    // maximum bounding box dimensions of the widget this frame
+    vec2 mBounds;
+
+    // command markers into the last stored command buffer for the current widget
+    ptrdiff_t mCommandStart = 0;
+    ptrdiff_t mCommandEnd = 0;
+
+    uint8_t pData[MAX_WIDGET_DATA_SIZE] = {}; // type-specific widget data
+} UIWidget;
+
+typedef nk_window* UIWindowCacheKey; // Nuklear window pointer
+struct UIWindowCacheEntry
+{
+    // start of the draw commands for the given window from last change to UI
+    void*     pLastCmdBuffer;
+    size_t    mLastCmdBufferAllocated;
+    // stored widgets for the given window
+    UIWidget* pWidgets;
+    uint32_t  mNextWidgetId;
+
+    // used internally by Nuklear to keep track of collapseable trees
+    int32_t       mTreeCounter;
+    // The top group of the window that stores all lower level groups
+    UIWidgetGroup mRootGroup;
+    // whether the window's commands need to be drawn
+    bool          mRedraw;
+};
+struct UIWindowCacheT
+{
+    UIWindowCacheKey   key;
+    UIWindowCacheEntry value;
+};
+typedef struct UIWindowCacheT UIWindowCache;
+
+typedef struct UIFontCache
+{
+    uint32_t     mFontId;
+    nk_user_font mFont;
+} UIFontCache;
+
+typedef struct UIBlackboard
+{
+    UIWindowCacheEntry* pWindowCache;
+    ptrdiff_t           mLastWidgetOffset;
+
+    // group tracking
+    UIWidgetGroup* pCurrentWidgetGroup;
+    size_t         mChildGroupIndex;
+    size_t         mGroupIndexStack[MAX_WIDGET_GROUP_INDEX_STACK_SIZE];
+    size_t         mGroupIndexStackSize;
+
+    // layout
+    UILayoutRow* pCurrentLayoutRow;
+    bool         mLayoutRowChanged;
+    bool         mLayoutRowManualMode;
+
+    // potentially needed
+    UIWidget** mWidgetStack;
+    vec2       mStackOrigin;
+    vec2       mStackBounds;
+} UIBlackboard;
+
+typedef struct UIVertex
+{
+    vec2     pos;
+    vec2     uv;
+    uint32_t color; // RGBA
+} UIVertex;
+
+enum UIInputType
+{
+    NONE,
+    KEYBOARD,
+    GAMEPAD,
+    TOUCH
 };
 
-struct TexturedConstants
+enum UIPerDrawSetIndex
 {
-    float4 color;
-    float2 scaleBias;
-    int    _pad[2];
-};
-
-struct UIAppImpl
-{
-    Renderer*     pRenderer = NULL;
-    // stb_ds array of UIComponent*
-    UIComponent** mComponents = NULL;
+    DRAW_UI_SET_INDEX = 0,
+    DRAW_FONT_SET_INDEX,
+    DRAW_TEXTURE_SET_INDEX = MAX_UI_FONTS + 1
 };
 
 typedef struct UserInterface
 {
+    nk_context        mContext;
+    nk_allocator      mAllocator;
+    // for Nuklear draw commands
+    nk_buffer         mCmdBuffer;
+    // copy of the previous Nuklear command buffer which is used to prevent rendering UI when nothing changed
+    nk_buffer         mLastBuffer;
+    nk_window**       pWindowsToDraw;
+    bool              mCommandsChanged;
+    nk_convert_config mConvertCfg;
+    bool              mHaveWindow;
+
+    UIFontCache* pCachedFonts = NULL;
+    uint32_t     mCurrentFontIndex;
+    float        mFontHeight;
+    int2         mFontAtlasSize;
+    // #TODO: workaround toggle to force draw UI cache on the next frame after atlas update
+    // since the texture isn't actually filled on the same frame after fntUpdateAtlasTexture call for some reason.
+    bool         mFontAtlasUpdated;
+    float        mFontDpiScale;
+
+    UIBlackboard mBlackboard;
+    bool         mFitCurrentWindowHeight;
+
+    RenderTarget* pDrawCacheRt;
+    Shader*       pDrawCacheShader;
+    Pipeline*     pDrawCachePipeline;
+    ResourceState mDrawCacheRtState;
+
+    // Stops rendering UI elements (disables command recording)
+    bool     mEnableRendering = true;
+    bool     mInitialized = false;
+    nk_hash* pWindowsToHide = NULL;
+
+    // Font width measurement optimization
+    struct LastWidthQuery
+    {
+        const char* pStr = NULL;
+        int         mLength = 0;
+        uint32_t    mFontID = 0;
+        float       mFontSize = 0.0f;
+        uint32_t    mCodepoint = 0;
+
+        float mWidth = 0.0f;
+    } mLastWidthQuery;
+
+    /////////////// OLD INTERFACE
     float    mWidth = 0.f;
     float    mHeight = 0.f;
     float    mDisplayWidth = 0.f;
     float    mDisplayHeight = 0.f;
-    uint32_t mMaxDynamicUIUpdatesPerBatch = 20u;
-    uint32_t mMaxUIFonts = 10u;
+    uint32_t mMaxUserTextures = 20u;
     uint32_t mFrameCount = 2;
-    float2   mFramePadding = float2(0.0f, 0.0f);
-    float2   mWindowPadding = float2(0.0f, 0.0f);
 
     // Following var is useful for seeing UI capabilities and tweaking style settings.
     // Will only take effect if at least one GUI Component is active.
@@ -99,34 +309,23 @@ typedef struct UserInterface
     // float4 to be on the same line and use more compact color pickers.
     bool mCompactLayout = false;
 
-    Renderer*     pRenderer = NULL;
-    // stb_ds array of UIComponent*
-    UIComponent** mComponents = NULL;
+    Renderer* pRenderer = NULL;
 
     PipelineCache* pPipelineCache = NULL;
-    ImGuiContext*  context = NULL;
-    // (Texture*)[dyn_size]
-    struct UIFontResource
-    {
-        Texture*  pFontTex = NULL;
-        uint32_t  mFontId = 0;
-        float     mFontSize = 0.f;
-        uintptr_t pFont = 0;
-    }* pCachedFontsArr = NULL;
-    uintptr_t pDefaultFallbackFont = 0;
-    float     dpiScale[2] = { 0.0f };
-    uint32_t  frameIdx = 0;
+
+    float    dpiScale[2] = { 0.0f };
+    uint32_t frameIdx = 0;
 
     struct TextureNode
     {
         uint64_t key = ~0ull;
         Texture* value = NULL;
     }* pTextureHashmap = NULL;
-    uint32_t       mDynamicTexturesCount = 0;
-    Shader*        pShaderTextured[SAMPLE_COUNT_COUNT] = { NULL };
-    DescriptorSet* pDescriptorSet = NULL;
-    // DescriptorSet* pDescriptorSetTexture = NULL;
-    Pipeline*      pPipelineTextured[SAMPLE_COUNT_COUNT] = { NULL };
+    uint32_t       mUserTexturesCount = 0;
+    Shader*        pShaderTextured[SAMPLE_COUNT_COUNT + 1] = { NULL };
+    DescriptorSet* pDescriptorSetPerBatch = NULL;
+    DescriptorSet* pDescriptorSetPerDraw = NULL;
+    Pipeline*      pPipelineTextured[SAMPLE_COUNT_COUNT + 1] = { NULL };
     Buffer*        pVertexBuffer = NULL;
     Buffer*        pIndexBuffer = NULL;
     Buffer*        pUniformBuffer[MAX_FRAMES] = { NULL };
@@ -146,12 +345,27 @@ typedef struct UserInterface
 #endif
 
     uint32_t mLastUpdateCount = 0;
-    float2   mLastUpdateMin[64] = {};
-    float2   mLastUpdateMax[64] = {};
-    bool     mActive = false;
+    vec2     mLastUpdateMin[64] = {};
+    vec2     mLastUpdateMax[64] = {};
+    /////////////// OLD INTERFACE
 
-    // Stops rendering UI elements (disables command recording)
-    bool mEnableRendering = true;
+    UIWindowCache* pWidgetMap;
+
+    Texture* pNullTexture;
+
+    UIInputType mActiveInputType;
+    InputEnum   mInputKeyMap[NK_KEY_MAX];
+    InputEnum   mInputButtonMap[NK_BUTTON_MAX];
+    struct
+    {
+        InputEnum x;
+        InputEnum y;
+    } mInputCursorBindings;
+    struct
+    {
+        InputEnum down;
+        InputEnum up;
+    } mInputScrollBindings;
 
 #ifdef ENABLE_FORGE_VR_UI
     struct
@@ -183,3099 +397,1800 @@ typedef struct UserInterface
         InputEnum mRightControllerDirZ{};
     } mVRInput;
 #endif
-
 } UserInterface;
 
-#if defined(GFX_DRIVER_MEMORY_TRACKING) || defined(GFX_DEVICE_MEMORY_TRACKING)
-extern "C"
+struct HistogramWidgetData
 {
-    extern uint32_t    GetTrackedObjectTypeCount();
-    extern const char* GetTrackedObjectName(uint32_t obj);
-}
-#endif
-
-#if defined(GFX_DRIVER_MEMORY_TRACKING)
-// Driver memory getters
-extern "C"
-{
-    extern uint64_t GetDriverAllocationsCount();
-    extern uint64_t GetDriverMemoryAmount();
-    extern uint64_t GetDriverAllocationsPerObject(uint32_t obj);
-    extern uint64_t GetDriverMemoryPerObject(uint32_t obj);
-}
-#endif
-
-#if defined(GFX_DEVICE_MEMORY_TRACKING)
-// Device memory getters
-extern "C"
-{
-    extern uint64_t GetDeviceAllocationsCount();
-    extern uint64_t GetDeviceMemoryAmount();
-    extern uint64_t GetDeviceAllocationsPerObject(uint32_t obj);
-    extern uint64_t GetDeviceMemoryPerObject(uint32_t obj);
-}
-#endif
+    size_t mBinCount;
+};
 
 #ifdef ENABLE_FORGE_UI
 static UserInterface* pUserInterface = NULL;
-
-namespace ImGui
-{
-bool SliderFloatWithSteps(const char* label, float* v, float v_min, float v_max, float v_step, const char* display_format, bool use_cursor)
-{
-    char text_buf[MAX_FORMAT_STR_LENGTH];
-    bool value_changed = false;
-
-    if (!display_format)
-        display_format = "%.1f";
-    snprintf(text_buf, MAX_FORMAT_STR_LENGTH, display_format, *v);
-
-    if (ImGui::GetIO().WantTextInput)
-    {
-        if (use_cursor)
-        {
-            if (pUserInterface->mCompactLayout)
-                ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, COMPACT_UI_SLIDER_CURSOR_SIZE);
-            value_changed = ImGui::SliderFloat(label, v, v_min, v_max, text_buf);
-            if (pUserInterface->mCompactLayout)
-                ImGui::PopStyleVar();
-
-            int v_i = int(((*v - v_min) / v_step) + 0.5f);
-            *v = v_min + float(v_i) * v_step;
-        }
-        else
-        {
-            value_changed = ImGui::DragFloat(label, v, v_step, v_min, v_max, text_buf);
-        }
-    }
-    else
-    {
-        // Map from [v_min,v_max] to [0,N]
-        const int countValues = int((v_max - v_min) / v_step);
-        int       v_i = int(((*v - v_min) / v_step) + 0.5f);
-        if (pUserInterface->mCompactLayout)
-            ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, COMPACT_UI_SLIDER_CURSOR_SIZE);
-
-        if (use_cursor)
-        {
-            value_changed = ImGui::SliderInt(label, &v_i, 0, countValues, text_buf);
-            // Remap from [0,N] to [v_min,v_max]
-            *v = v_min + float(v_i) * v_step;
-        }
-        else
-        {
-            value_changed = ImGui::DragFloat(label, v, v_step, v_min, v_max, text_buf);
-        }
-
-        if (pUserInterface->mCompactLayout)
-            ImGui::PopStyleVar();
-    }
-
-    if (*v < v_min)
-        *v = v_min;
-    if (*v > v_max)
-        *v = v_max;
-
-    return value_changed;
-}
-
-bool SliderIntWithSteps(const char* label, int32_t* v, int32_t v_min, int32_t v_max, int32_t v_step, const char* display_format)
-{
-    char text_buf[MAX_FORMAT_STR_LENGTH];
-    bool value_changed = false;
-
-    if (!display_format)
-        display_format = "%d";
-    snprintf(text_buf, MAX_FORMAT_STR_LENGTH, display_format, *v);
-
-    if (ImGui::GetIO().WantTextInput)
-    {
-        value_changed = ImGui::SliderInt(label, v, v_min, v_max, text_buf);
-
-        int32_t v_i = int((*v - v_min) / v_step);
-        *v = v_min + int32_t(v_i) * v_step;
-    }
-    else
-    {
-        // Map from [v_min,v_max] to [0,N]
-        const int countValues = int((v_max - v_min) / v_step);
-        int32_t   v_i = int((*v - v_min) / v_step);
-        ImGui::PushStyleVar(ImGuiStyleVar_GrabMinSize, 5.0f);
-        value_changed = ImGui::SliderInt(label, &v_i, 0, countValues, text_buf);
-        ImGui::PopStyleVar();
-
-        // Remap from [0,N] to [v_min,v_max]
-        *v = v_min + int32_t(v_i) * v_step;
-    }
-
-    if (*v < v_min)
-        *v = v_min;
-    if (*v > v_max)
-        *v = v_max;
-
-    return value_changed;
-}
-} // namespace ImGui
-
-/****************************************************************************/
-// MARK: - Static Function Declarations
-/****************************************************************************/
-
-// UIWidget functions
-static UIWidget* cloneWidget(const UIWidget* pWidget);
-static void      processWidgetCallbacks(UIWidget* pWidget, bool deferred = false);
-static void      processWidget(UIWidget* pWidget);
-static void      removeWidget(UIWidget* pWidget, bool freeUnderlying);
-
-static void* alloc_func(size_t size, void* user_data)
-{
-    UNREF_PARAM(user_data);
-    return tf_malloc(size);
-}
-
-static void dealloc_func(void* ptr, void* user_data)
-{
-    UNREF_PARAM(user_data);
-    tf_free(ptr);
-}
-
-static void SetDefaultStyle()
-{
-    ImGuiStyle& style = ImGui::GetStyle();
-    style.WindowRounding = 0.4f;
-    style.Colors[ImGuiCol_Text] = float4(1.00f, 1.00f, 1.00f, 1.00f);
-    style.Colors[ImGuiCol_TextDisabled] = float4(0.50f, 0.50f, 0.50f, 1.00f);
-    style.Colors[ImGuiCol_WindowBg] = float4(0.06f, 0.06f, 0.06f, 1.0f);
-    style.Colors[ImGuiCol_ChildBg] = float4(1.00f, 1.00f, 1.00f, 0.00f);
-    style.Colors[ImGuiCol_PopupBg] = float4(0.08f, 0.08f, 0.08f, 0.94f);
-    style.Colors[ImGuiCol_Border] = float4(0.43f, 0.43f, 0.50f, 0.50f);
-    style.Colors[ImGuiCol_BorderShadow] = float4(0.00f, 0.00f, 0.00f, 0.00f);
-    style.Colors[ImGuiCol_FrameBg] = float4(0.20f, 0.21f, 0.22f, 0.54f);
-    style.Colors[ImGuiCol_FrameBgHovered] = float4(0.40f, 0.40f, 0.40f, 0.40f);
-    style.Colors[ImGuiCol_FrameBgActive] = float4(0.18f, 0.18f, 0.18f, 0.67f);
-    style.Colors[ImGuiCol_TitleBg] = float4(0.04f, 0.04f, 0.04f, 1.00f);
-    style.Colors[ImGuiCol_TitleBgActive] = float4(0.29f, 0.29f, 0.29f, 1.00f);
-    style.Colors[ImGuiCol_TitleBgCollapsed] = float4(0.00f, 0.00f, 0.00f, 0.51f);
-    style.Colors[ImGuiCol_MenuBarBg] = float4(0.14f, 0.14f, 0.14f, 1.00f);
-    style.Colors[ImGuiCol_ScrollbarBg] = float4(0.02f, 0.02f, 0.02f, 0.53f);
-    style.Colors[ImGuiCol_ScrollbarGrab] = float4(0.31f, 0.31f, 0.31f, 1.00f);
-    style.Colors[ImGuiCol_ScrollbarGrabHovered] = float4(0.41f, 0.41f, 0.41f, 1.00f);
-    style.Colors[ImGuiCol_ScrollbarGrabActive] = float4(0.51f, 0.51f, 0.51f, 1.00f);
-    style.Colors[ImGuiCol_CheckMark] = float4(0.94f, 0.94f, 0.94f, 1.00f);
-    style.Colors[ImGuiCol_SliderGrab] = float4(0.51f, 0.51f, 0.51f, 1.00f);
-    style.Colors[ImGuiCol_SliderGrabActive] = float4(0.86f, 0.86f, 0.86f, 1.00f);
-    style.Colors[ImGuiCol_Button] = float4(0.44f, 0.44f, 0.44f, 0.40f);
-    style.Colors[ImGuiCol_ButtonHovered] = float4(0.46f, 0.47f, 0.48f, 1.00f);
-    style.Colors[ImGuiCol_ButtonActive] = float4(0.42f, 0.42f, 0.42f, 1.00f);
-    style.Colors[ImGuiCol_Header] = float4(0.70f, 0.70f, 0.70f, 0.31f);
-    style.Colors[ImGuiCol_HeaderHovered] = float4(0.70f, 0.70f, 0.70f, 0.80f);
-    style.Colors[ImGuiCol_HeaderActive] = float4(0.48f, 0.50f, 0.52f, 1.00f);
-    style.Colors[ImGuiCol_Separator] = float4(0.43f, 0.43f, 0.50f, 0.50f);
-    style.Colors[ImGuiCol_SeparatorHovered] = float4(0.72f, 0.72f, 0.72f, 0.78f);
-    style.Colors[ImGuiCol_SeparatorActive] = float4(0.51f, 0.51f, 0.51f, 1.00f);
-    style.Colors[ImGuiCol_ResizeGrip] = float4(0.91f, 0.91f, 0.91f, 0.25f);
-    style.Colors[ImGuiCol_ResizeGripHovered] = float4(0.81f, 0.81f, 0.81f, 0.67f);
-    style.Colors[ImGuiCol_ResizeGripActive] = float4(0.46f, 0.46f, 0.46f, 0.95f);
-    style.Colors[ImGuiCol_PlotLines] = float4(0.61f, 0.61f, 0.61f, 1.00f);
-    style.Colors[ImGuiCol_PlotLinesHovered] = float4(1.00f, 0.43f, 0.35f, 1.00f);
-    style.Colors[ImGuiCol_PlotHistogram] = float4(0.73f, 0.60f, 0.15f, 1.00f);
-    style.Colors[ImGuiCol_PlotHistogramHovered] = float4(1.00f, 0.60f, 0.00f, 1.00f);
-    style.Colors[ImGuiCol_TextSelectedBg] = float4(0.87f, 0.87f, 0.87f, 0.35f);
-    style.Colors[ImGuiCol_DragDropTarget] = float4(1.00f, 1.00f, 0.00f, 0.90f);
-    style.Colors[ImGuiCol_NavHighlight] = float4(0.60f, 0.60f, 0.60f, 1.00f);
-    style.Colors[ImGuiCol_NavWindowingHighlight] = float4(1.00f, 1.00f, 1.00f, 0.70f);
-    style.Colors[ImGuiCol_ModalWindowDimBg] = float4(0.80f, 0.80f, 0.80f, 0.35f);
-    style.Colors[ImGuiCol_Tab] = ImLerp(style.Colors[ImGuiCol_Header], style.Colors[ImGuiCol_TitleBg], 0.80f);
-    style.Colors[ImGuiCol_TabHovered] = style.Colors[ImGuiCol_HeaderHovered];
-    style.Colors[ImGuiCol_TabActive] = ImLerp(style.Colors[ImGuiCol_HeaderActive], style.Colors[ImGuiCol_TitleBg], 0.90f);
-    style.Colors[ImGuiCol_TabUnfocused] = ImLerp(style.Colors[ImGuiCol_Tab], style.Colors[ImGuiCol_TitleBg], 0.80f);
-    style.Colors[ImGuiCol_TabUnfocusedActive] = ImLerp(
-        ImLerp(style.Colors[ImGuiCol_HeaderActive], style.Colors[ImGuiCol_TitleBgActive], 0.80f), style.Colors[ImGuiCol_TitleBg], 0.40f);
-    style.Colors[ImGuiCol_DockingPreview] = style.Colors[ImGuiCol_HeaderActive] * ImVec4(1.0f, 1.0f, 1.0f, 0.7f);
-
-    float          dpiScale[2];
-    const uint32_t monitorIdx = getActiveMonitorIdx();
-    getMonitorDpiScale(monitorIdx, dpiScale);
-    style.ScaleAllSizes(min(dpiScale[0], dpiScale[1]));
-}
-
-#if defined(GFX_DRIVER_MEMORY_TRACKING)
-void DrawDriverMemoryTrackingUI(void*)
-{
-    uint64_t totDriverMemory = GetDriverMemoryAmount();
-    uint64_t totDriverAllocs = GetDriverAllocationsCount();
-
-    struct DriverMemoryEntry
-    {
-        const char* mName;
-        uint64_t    mMemAmount;
-        uint64_t    mMemAllocs;
-    };
-
-    if (totDriverMemory == 0)
-    {
-        return;
-    }
-
-    // Add UI components
-    static bool driverMemUsageShowKB = false;
-    ImGui::Checkbox("Driver Memory Show In Kilobytes", &driverMemUsageShowKB);
-    const char* memUnit = driverMemUsageShowKB ? "KB" : "MB";
-    size_t      memDivisor = driverMemUsageShowKB ? TF_KB : TF_MB;
-
-    if (ImGui::TreeNodeEx("DriverMemoryTracking", ImGuiTreeNodeFlags_DefaultOpen, "Total Driver Memory Usage: %zu %s | Alloc Count: %zu",
-                          (size_t)(totDriverMemory / memDivisor), memUnit, (size_t)totDriverAllocs))
-    {
-        // Gather all entries
-        DriverMemoryEntry entries[TRACKED_OBJECT_TYPE_COUNT_MAX] = {};
-
-        for (uint32_t i = 0; i < GetTrackedObjectTypeCount(); ++i)
-        {
-            entries[i].mName = GetTrackedObjectName(i);
-            entries[i].mMemAmount = GetDriverMemoryPerObject(i);
-            entries[i].mMemAllocs = GetDriverAllocationsPerObject(i);
-        }
-
-        // Sort entries by amount of memory
-        qsort(
-            entries, GetTrackedObjectTypeCount(), sizeof(DriverMemoryEntry),
-            +[](const void* lhs, const void* rhs)
-            {
-                DriverMemoryEntry* pLhs = (DriverMemoryEntry*)lhs;
-                DriverMemoryEntry* pRhs = (DriverMemoryEntry*)rhs;
-                if (pLhs->mMemAmount == pRhs->mMemAmount)
-                    return (pLhs->mMemAllocs > pRhs->mMemAllocs) ? -1 : 1;
-
-                return pLhs->mMemAmount > pRhs->mMemAmount ? -1 : 1;
-            });
-
-        const ImGuiTableFlags tableFlags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders;
-        if (ImGui::BeginTable("DriverMemoryTrackingTable", 3, tableFlags))
-        {
-            for (uint32_t type = 0; type < GetTrackedObjectTypeCount(); ++type)
-            {
-                float colors[2] = { 0.05f, 0.4f };
-                ImGui::PushStyleColor(ImGuiCol_TableRowBg, ImVec4(colors[type % 2]));
-                ImGui::TableNextRow();
-                ImGui::TableSetColumnIndex(0);
-                ImGui::Text("%s", entries[type].mName);
-
-                ImGui::TableSetColumnIndex(1);
-                ImGui::Text("Memory: %zu %s", (size_t)(entries[type].mMemAmount / memDivisor), memUnit);
-
-                ImGui::TableSetColumnIndex(2);
-                ImGui::Text("Alloc count: %zu", (size_t)entries[type].mMemAllocs);
-                ImGui::PopStyleColor();
-            }
-            ImGui::EndTable();
-        }
-
-        ImGui::TreePop();
-    }
-}
-#endif // GFX_DRIVER_MEMORY_TRACKING
-
-#if defined(GFX_DEVICE_MEMORY_TRACKING)
-void DrawDeviceMemoryReportUI(void*)
-{
-    struct DeviceMemoryEntry
-    {
-        const char* mName;
-        uint64_t    mMemAmount;
-        uint64_t    mMemAllocs;
-    };
-
-    const uint64_t memReportTotalMemory = GetDeviceMemoryAmount();
-    const uint64_t memReportTotalAllocCount = GetDeviceAllocationsCount();
-
-    if (memReportTotalMemory == 0)
-    {
-        return;
-    }
-
-    static bool memReportMemUsageShowKB = false;
-    ImGui::Checkbox("Memory Report EXT Memory Show In Kilobytes", &memReportMemUsageShowKB);
-    const char*  memUnit = memReportMemUsageShowKB ? "KB" : "MB";
-    const size_t memDivisor = memReportMemUsageShowKB ? TF_KB : TF_MB;
-
-    if (ImGui::TreeNodeEx("DeviceMemoryReport", ImGuiTreeNodeFlags_DefaultOpen, "Total GPU Memory: %zu %s | Alloc Count: %zu",
-                          memReportTotalMemory / memDivisor, memUnit, memReportTotalAllocCount))
-    {
-        // Gather all entries
-        DeviceMemoryEntry entries[TRACKED_OBJECT_TYPE_COUNT_MAX] = {};
-
-        for (uint32_t i = 0; i < GetTrackedObjectTypeCount(); ++i)
-        {
-            entries[i].mName = GetTrackedObjectName(i);
-            entries[i].mMemAmount = GetDeviceMemoryPerObject(i);
-            entries[i].mMemAllocs = GetDeviceAllocationsPerObject(i);
-        }
-
-        // Sort entries by amount of memory
-        qsort(
-            entries, GetTrackedObjectTypeCount(), sizeof(DeviceMemoryEntry),
-            +[](const void* lhs, const void* rhs)
-            {
-                DeviceMemoryEntry* pLhs = (DeviceMemoryEntry*)lhs;
-                DeviceMemoryEntry* pRhs = (DeviceMemoryEntry*)rhs;
-                if (pLhs->mMemAmount == pRhs->mMemAmount)
-                    return (pLhs->mMemAllocs > pRhs->mMemAllocs) ? -1 : 1;
-
-                return pLhs->mMemAmount > pRhs->mMemAmount ? -1 : 1;
-            });
-
-        const ImGuiTableFlags tableFlags = ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_RowBg | ImGuiTableFlags_Borders;
-        if (ImGui::BeginTable("DeviceMemoryTrackingTable", 3, tableFlags))
-        {
-            for (uint32_t type = 0; type < GetTrackedObjectTypeCount(); ++type)
-            {
-                float colors[2] = { 0.05f, 0.4f };
-                ImGui::PushStyleColor(ImGuiCol_TableRowBg, ImVec4(colors[type % 2]));
-                ImGui::TableNextRow();
-                ImGui::TableSetColumnIndex(0);
-                ImGui::Text("%s", entries[type].mName);
-
-                ImGui::TableSetColumnIndex(1);
-                ImGui::Text("Memory: %lu %s", entries[type].mMemAmount / memDivisor, memUnit);
-
-                ImGui::TableSetColumnIndex(2);
-                ImGui::Text("Alloc count: %lu", entries[type].mMemAllocs);
-                ImGui::PopStyleColor();
-            }
-            ImGui::EndTable();
-        }
-
-        ImGui::TreePop();
-    }
-}
-#endif // GFX_DEVICE_MEMORY_TRACKING
-
-/****************************************************************************/
-// MARK: - Non-static Function Definitions
-/****************************************************************************/
-
-uint32_t addImguiFont(void* pFontBuffer, uint32_t fontBufferSize, void* pFontGlyphRanges, uint32_t fontID, float fontSize, uintptr_t* pFont)
-{
-    ImGuiIO& io = ImGui::GetIO();
-
-    // Build and load the texture atlas into a texture
-    int            width, height, bytesPerPixel;
-    unsigned char* pixels = NULL;
-
-    io.Fonts->ClearInputData();
-    if (pFontBuffer == NULL)
-    {
-        *pFont = (uintptr_t)io.Fonts->AddFontDefault();
-    }
-    else
-    {
-        ImFontConfig config = {};
-        config.FontDataOwnedByAtlas = false;
-        ImFont* font = io.Fonts->AddFontFromMemoryTTF(pFontBuffer, fontBufferSize,
-                                                      fontSize * min(pUserInterface->dpiScale[0], pUserInterface->dpiScale[1]), &config,
-                                                      (const ImWchar*)pFontGlyphRanges);
-        if (font != NULL)
-        {
-            io.FontDefault = font;
-            *pFont = (uintptr_t)font;
-        }
-        else
-        {
-            *pFont = (uintptr_t)io.Fonts->AddFontDefault();
-        }
-    }
-
-    io.Fonts->Build();
-    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height, &bytesPerPixel);
-
-    // At this point you've got the texture data and you need to upload that your your graphic system:
-    // After we have created the texture, store its pointer/identifier (_in whichever format your engine uses_) in 'io.Fonts->TexID'.
-    // This will be passed back to your via the renderer. Basically ImTextureID == void*. Read FAQ below for details about ImTextureID.
-    Texture*        pTexture = NULL;
-    SyncToken       token = {};
-    TextureLoadDesc loadDesc = {};
-    TextureDesc     textureDesc = {};
-    textureDesc.mArraySize = 1;
-    textureDesc.mDepth = 1;
-    textureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-    textureDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
-    textureDesc.mHeight = height;
-    textureDesc.mMipLevels = 1;
-    textureDesc.mSampleCount = SAMPLE_COUNT_1;
-    textureDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-    textureDesc.mWidth = width;
-    textureDesc.pName = "ImGui Font Texture";
-    loadDesc.pDesc = &textureDesc;
-    loadDesc.ppTexture = &pTexture;
-    addResource(&loadDesc, &token);
-    waitForToken(&token);
-
-    TextureUpdateDesc updateDesc = { pTexture, 0, 1, 0, 1, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
-    beginUpdateResource(&updateDesc);
-    TextureSubresourceUpdate subresource = updateDesc.getSubresourceUpdateDesc(0, 0);
-    for (uint32_t r = 0; r < subresource.mRowCount; ++r)
-    {
-        memcpy(subresource.pMappedData + r * subresource.mDstRowStride, pixels + r * subresource.mSrcRowStride, subresource.mSrcRowStride);
-    }
-    endUpdateResource(&updateDesc);
-
-    UserInterface::UIFontResource newCachedFont = { pTexture, fontID, fontSize, *pFont };
-    arrpush(pUserInterface->pCachedFontsArr, newCachedFont);
-
-    ptrdiff_t fontTextureIndex = arrlen(pUserInterface->pCachedFontsArr) - 1;
-    io.Fonts->TexID = (void*)fontTextureIndex;
-
-    return (uint32_t)fontTextureIndex;
-}
 
 /****************************************************************************/
 // MARK: - Static Value Definitions
 /****************************************************************************/
 
-static const uint64_t VERTEX_BUFFER_SIZE = FORGE_UI_MAX_VERTEXES * sizeof(ImDrawVert);
-static const uint64_t INDEX_BUFFER_SIZE = FORGE_UI_MAX_INDEXES * sizeof(ImDrawIdx);
+static const uint64_t VERTEX_BUFFER_SIZE = FORGE_UI_MAX_VERTEXES * sizeof(UIVertex);
+static const uint64_t INDEX_BUFFER_SIZE = FORGE_UI_MAX_INDEXES * sizeof(DRAW_INDEX_TYPE);
 
 /****************************************************************************/
-// MARK: - Column management
-/****************************************************************************/
-static void beginColumns(uint32_t nColumns)
-{
-    ASSERT(nColumns > 1);
-    if (pUserInterface->mCompactLayout)
-    {
-        float contentRegionWidth = ImGui::GetContentRegionAvail().x;
-        float colWidth = (contentRegionWidth / 100) * COMPACT_UI_LABEL_WIDTH_PERCENTAGE;
-
-        ImGui::Columns(nColumns);
-        ImGui::SetColumnWidth(0, colWidth);
-
-        for (uint32_t i = 1; i < nColumns - 1; i++)
-        {
-            ImGui::SetColumnWidth(i, (contentRegionWidth - colWidth) / (nColumns - 1));
-        }
-    }
-}
-
-static void nextColumn()
-{
-    if (pUserInterface->mCompactLayout)
-    {
-        ImGui::NextColumn();
-        ImGui::SetNextItemWidth(-FLT_MIN);
-    }
-}
-
-static void endColumns()
-{
-    if (pUserInterface->mCompactLayout)
-    {
-        ImGui::NextColumn();
-        ImGui::Columns(1);
-    }
-}
-
-/****************************************************************************/
-// MARK: - Base UIWidget Helper Functions
+// MARK: - Static Function Declarations
 /****************************************************************************/
 
-// CollapsingHeaderWidget private functions
-static CollapsingHeaderWidget* cloneCollapsingHeaderWidget(const void* pWidget)
-{
-    const CollapsingHeaderWidget* pOriginalWidget = (const CollapsingHeaderWidget*)pWidget;
-    CollapsingHeaderWidget*       pClonedWidget =
-        (CollapsingHeaderWidget*)tf_malloc(sizeof(CollapsingHeaderWidget) + sizeof(UIWidget*) * pOriginalWidget->mWidgetsCount);
-
-    pClonedWidget->pGroupedWidgets = (UIWidget**)(pClonedWidget + 1);
-    pClonedWidget->mWidgetsCount = pOriginalWidget->mWidgetsCount;
-    pClonedWidget->mCollapsed = pOriginalWidget->mCollapsed;
-    pClonedWidget->mPreviousCollapsed = false;
-    pClonedWidget->mDefaultOpen = pOriginalWidget->mDefaultOpen;
-    pClonedWidget->mHeaderIsVisible = pOriginalWidget->mHeaderIsVisible;
-    for (uint32_t i = 0; i < pOriginalWidget->mWidgetsCount; ++i)
-    {
-        pClonedWidget->pGroupedWidgets[i] = cloneWidget(pOriginalWidget->pGroupedWidgets[i]);
-    }
-
-    return pClonedWidget;
-}
-
-// DebugTexturesWidget private functions
-static DebugTexturesWidget* cloneDebugTexturesWidget(const void* pWidget)
-{
-    const DebugTexturesWidget* pOriginalWidget = (const DebugTexturesWidget*)pWidget;
-    DebugTexturesWidget*       pClonedWidget = (DebugTexturesWidget*)tf_malloc(sizeof(DebugTexturesWidget));
-
-    pClonedWidget->pTextures = pOriginalWidget->pTextures;
-    pClonedWidget->mTexturesCount = pOriginalWidget->mTexturesCount;
-    pClonedWidget->mTextureDisplaySize = pOriginalWidget->mTextureDisplaySize;
-
-    return pClonedWidget;
-}
-
-// LabelWidget private functions
-static LabelWidget* cloneLabelWidget(const void* pWidget)
-{
-    UNREF_PARAM(pWidget);
-    LabelWidget* pClonedWidget = (LabelWidget*)tf_calloc(1, sizeof(LabelWidget));
-
-    return pClonedWidget;
-}
-
-// ColorLabelWidget private functions
-static ColorLabelWidget* cloneColorLabelWidget(const void* pWidget)
-{
-    const ColorLabelWidget* pOriginalWidget = (const ColorLabelWidget*)pWidget;
-    ColorLabelWidget*       pClonedWidget = (ColorLabelWidget*)tf_calloc(1, sizeof(ColorLabelWidget));
-
-    pClonedWidget->mColor = pOriginalWidget->mColor;
-
-    return pClonedWidget;
-}
-
-// HorizontalSpaceWidget private functions
-static HorizontalSpaceWidget* cloneHorizontalSpaceWidget(const void* pWidget)
-{
-    UNREF_PARAM(pWidget);
-    HorizontalSpaceWidget* pClonedWidget = (HorizontalSpaceWidget*)tf_calloc(1, sizeof(HorizontalSpaceWidget));
-
-    return pClonedWidget;
-}
-
-// SeparatorWidget private functions
-static SeparatorWidget* cloneSeparatorWidget(const void* pWidget)
-{
-    UNREF_PARAM(pWidget);
-    SeparatorWidget* pClonedWidget = (SeparatorWidget*)tf_calloc(1, sizeof(SeparatorWidget));
-
-    return pClonedWidget;
-}
-
-// VerticalSeparatorWidget private functions
-static VerticalSeparatorWidget* cloneVerticalSeparatorWidget(const void* pWidget)
-{
-    const VerticalSeparatorWidget* pOriginalWidget = (const VerticalSeparatorWidget*)pWidget;
-    VerticalSeparatorWidget*       pClonedWidget = (VerticalSeparatorWidget*)tf_calloc(1, sizeof(VerticalSeparatorWidget));
-
-    pClonedWidget->mLineCount = pOriginalWidget->mLineCount;
-
-    return pClonedWidget;
-}
-
-// ButtonWidget private functions
-static ButtonWidget* cloneButtonWidget(const void* pWidget)
-{
-    UNREF_PARAM(pWidget);
-    ButtonWidget* pClonedWidget = (ButtonWidget*)tf_calloc(1, sizeof(ButtonWidget));
-
-    return pClonedWidget;
-}
-
-// SliderFloatWidget private functions
-static SliderFloatWidget* cloneSliderFloatWidget(const void* pWidget)
-{
-    const SliderFloatWidget* pOriginalWidget = (const SliderFloatWidget*)pWidget;
-    SliderFloatWidget*       pClonedWidget = (SliderFloatWidget*)tf_calloc(1, sizeof(SliderFloatWidget));
-
-    memset(pClonedWidget->mFormat, 0, MAX_FORMAT_STR_LENGTH);
-    strcpy(pClonedWidget->mFormat, pOriginalWidget->mFormat);
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-    pClonedWidget->mMin = pOriginalWidget->mMin;
-    pClonedWidget->mMax = pOriginalWidget->mMax;
-    pClonedWidget->mStep = pOriginalWidget->mStep;
-    pClonedWidget->mUseCursor = pOriginalWidget->mUseCursor;
-
-    return pClonedWidget;
-}
-
-// SliderFloat2Widget private functions
-static SliderFloat2Widget* cloneSliderFloat2Widget(const void* pWidget)
-{
-    const SliderFloat2Widget* pOriginalWidget = (const SliderFloat2Widget*)pWidget;
-    SliderFloat2Widget*       pClonedWidget = (SliderFloat2Widget*)tf_calloc(1, sizeof(SliderFloat2Widget));
-
-    memset(pClonedWidget->mFormat, 0, MAX_FORMAT_STR_LENGTH);
-    strcpy(pClonedWidget->mFormat, pOriginalWidget->mFormat);
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-    pClonedWidget->mMin = pOriginalWidget->mMin;
-    pClonedWidget->mMax = pOriginalWidget->mMax;
-    pClonedWidget->mStep = pOriginalWidget->mStep;
-    pClonedWidget->mUseCursor = pOriginalWidget->mUseCursor;
-
-    return pClonedWidget;
-}
-
-// SliderFloat3Widget private functions
-static SliderFloat3Widget* cloneSliderFloat3Widget(const void* pWidget)
-{
-    const SliderFloat3Widget* pOriginalWidget = (const SliderFloat3Widget*)pWidget;
-    SliderFloat3Widget*       pClonedWidget = (SliderFloat3Widget*)tf_calloc(1, sizeof(SliderFloat3Widget));
-
-    memset(pClonedWidget->mFormat, 0, MAX_FORMAT_STR_LENGTH);
-    strcpy(pClonedWidget->mFormat, pOriginalWidget->mFormat);
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-    pClonedWidget->mMin = pOriginalWidget->mMin;
-    pClonedWidget->mMax = pOriginalWidget->mMax;
-    pClonedWidget->mStep = pOriginalWidget->mStep;
-    pClonedWidget->mUseCursor = pOriginalWidget->mUseCursor;
-
-    return pClonedWidget;
-}
-
-// SliderFloat4Widget private functions
-static SliderFloat4Widget* cloneSliderFloat4Widget(const void* pWidget)
-{
-    const SliderFloat4Widget* pOriginalWidget = (const SliderFloat4Widget*)pWidget;
-    SliderFloat4Widget*       pClonedWidget = (SliderFloat4Widget*)tf_calloc(1, sizeof(SliderFloat4Widget));
-
-    memset(pClonedWidget->mFormat, 0, MAX_FORMAT_STR_LENGTH);
-    strcpy(pClonedWidget->mFormat, pOriginalWidget->mFormat);
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-    pClonedWidget->mMin = pOriginalWidget->mMin;
-    pClonedWidget->mMax = pOriginalWidget->mMax;
-    pClonedWidget->mStep = pOriginalWidget->mStep;
-    pClonedWidget->mUseCursor = pOriginalWidget->mUseCursor;
-
-    return pClonedWidget;
-}
-
-// SliderIntWidget private functions
-static SliderIntWidget* cloneSliderIntWidget(const void* pWidget)
-{
-    const SliderIntWidget* pOriginalWidget = (const SliderIntWidget*)pWidget;
-    SliderIntWidget*       pClonedWidget = (SliderIntWidget*)tf_calloc(1, sizeof(SliderIntWidget));
-
-    memset(pClonedWidget->mFormat, 0, MAX_FORMAT_STR_LENGTH);
-    strcpy(pClonedWidget->mFormat, pOriginalWidget->mFormat);
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-    pClonedWidget->mMin = pOriginalWidget->mMin;
-    pClonedWidget->mMax = pOriginalWidget->mMax;
-    pClonedWidget->mStep = pOriginalWidget->mStep;
-
-    return pClonedWidget;
-}
-
-// SliderUintWidget private functions
-static SliderUintWidget* cloneSliderUintWidget(const void* pWidget)
-{
-    const SliderUintWidget* pOriginalWidget = (const SliderUintWidget*)pWidget;
-    SliderUintWidget*       pClonedWidget = (SliderUintWidget*)tf_calloc(1, sizeof(SliderUintWidget));
-
-    memset(pClonedWidget->mFormat, 0, MAX_FORMAT_STR_LENGTH);
-    strcpy(pClonedWidget->mFormat, pOriginalWidget->mFormat);
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-    pClonedWidget->mMin = pOriginalWidget->mMin;
-    pClonedWidget->mMax = pOriginalWidget->mMax;
-    pClonedWidget->mStep = pOriginalWidget->mStep;
-
-    return pClonedWidget;
-}
-
-// RadioButtonWidget private functions
-static RadioButtonWidget* cloneRadioButtonWidget(const void* pWidget)
-{
-    const RadioButtonWidget* pOriginalWidget = (const RadioButtonWidget*)pWidget;
-    RadioButtonWidget*       pClonedWidget = (RadioButtonWidget*)tf_calloc(1, sizeof(RadioButtonWidget));
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-    pClonedWidget->mRadioId = pOriginalWidget->mRadioId;
-
-    return pClonedWidget;
-}
-
-// CheckboxWidget private functions
-static CheckboxWidget* cloneCheckboxWidget(const void* pWidget)
-{
-    const CheckboxWidget* pOriginalWidget = (const CheckboxWidget*)pWidget;
-    CheckboxWidget*       pClonedWidget = (CheckboxWidget*)tf_calloc(1, sizeof(CheckboxWidget));
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-
-    return pClonedWidget;
-}
-
-// OneLineCheckboxWidget private functions
-static OneLineCheckboxWidget* cloneOneLineCheckboxWidget(const void* pWidget)
-{
-    const OneLineCheckboxWidget* pOriginalWidget = (const OneLineCheckboxWidget*)pWidget;
-    OneLineCheckboxWidget*       pClonedWidget = (OneLineCheckboxWidget*)tf_calloc(1, sizeof(OneLineCheckboxWidget));
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-    pClonedWidget->mColor = pOriginalWidget->mColor;
-
-    return pClonedWidget;
-}
-
-// CursorLocationWidget private functions
-static CursorLocationWidget* cloneCursorLocationWidget(const void* pWidget)
-{
-    const CursorLocationWidget* pOriginalWidget = (const CursorLocationWidget*)pWidget;
-    CursorLocationWidget*       pClonedWidget = (CursorLocationWidget*)tf_calloc(1, sizeof(CursorLocationWidget));
-
-    pClonedWidget->mLocation = pOriginalWidget->mLocation;
-
-    return pClonedWidget;
-}
-
-// DropdownWidget private functions
-static DropdownWidget* cloneDropdownWidget(const void* pWidget)
-{
-    const DropdownWidget* pOriginalWidget = (const DropdownWidget*)pWidget;
-
-    DropdownWidget* pClonedWidget = (DropdownWidget*)tf_malloc(sizeof(DropdownWidget));
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-    pClonedWidget->pNames = pOriginalWidget->pNames;
-    pClonedWidget->mCount = pOriginalWidget->mCount;
-
-    return pClonedWidget;
-}
-
-// ColumnWidget private functions
-static ColumnWidget* cloneColumnWidget(const void* pWidget)
-{
-    const ColumnWidget* pOriginalWidget = (const ColumnWidget*)pWidget;
-    ColumnWidget*       pClonedWidget = (ColumnWidget*)tf_malloc(sizeof(ColumnWidget) + sizeof(UIWidget*) * pOriginalWidget->mWidgetsCount);
-    pClonedWidget->pPerColumnWidgets = (UIWidget**)(pClonedWidget + 1);
-    pClonedWidget->mWidgetsCount = pOriginalWidget->mWidgetsCount;
-
-    for (uint32_t i = 0; i < pOriginalWidget->mWidgetsCount; ++i)
-        pClonedWidget->pPerColumnWidgets[i] = cloneWidget(pOriginalWidget->pPerColumnWidgets[i]);
-
-    return pClonedWidget;
-}
-
-// ProgressBarWidget private functions
-static ProgressBarWidget* cloneProgressBarWidget(const void* pWidget)
-{
-    const ProgressBarWidget* pOriginalWidget = (const ProgressBarWidget*)pWidget;
-    ProgressBarWidget*       pClonedWidget = (ProgressBarWidget*)tf_calloc(1, sizeof(ProgressBarWidget));
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-    pClonedWidget->mMaxProgress = pOriginalWidget->mMaxProgress;
-
-    return pClonedWidget;
-}
-
-// ColorSliderWidget private functions
-static ColorSliderWidget* cloneColorSliderWidget(const void* pWidget)
-{
-    const ColorSliderWidget* pOriginalWidget = (const ColorSliderWidget*)pWidget;
-    ColorSliderWidget*       pClonedWidget = (ColorSliderWidget*)tf_calloc(1, sizeof(ColorSliderWidget));
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-
-    return pClonedWidget;
-}
-
-// HistogramWidget private functions
-static HistogramWidget* cloneHistogramWidget(const void* pWidget)
-{
-    const HistogramWidget* pOriginalWidget = (const HistogramWidget*)pWidget;
-    HistogramWidget*       pClonedWidget = (HistogramWidget*)tf_calloc(1, sizeof(HistogramWidget));
-
-    pClonedWidget->pValues = pOriginalWidget->pValues;
-    pClonedWidget->mCount = pOriginalWidget->mCount;
-    pClonedWidget->mMinScale = pOriginalWidget->mMinScale;
-    pClonedWidget->mMaxScale = pOriginalWidget->mMaxScale;
-    pClonedWidget->mHistogramSize = pOriginalWidget->mHistogramSize;
-    pClonedWidget->mHistogramTitle = pOriginalWidget->mHistogramTitle;
-
-    return pClonedWidget;
-}
-
-// PlotLinesWidget private functions
-static PlotLinesWidget* clonePlotLinesWidget(const void* pWidget)
-{
-    const PlotLinesWidget* pOriginalWidget = (const PlotLinesWidget*)pWidget;
-    PlotLinesWidget*       pClonedWidget = (PlotLinesWidget*)tf_calloc(1, sizeof(PlotLinesWidget));
-
-    pClonedWidget->mValues = pOriginalWidget->mValues;
-    pClonedWidget->mNumValues = pOriginalWidget->mNumValues;
-    pClonedWidget->mScaleMin = pOriginalWidget->mScaleMin;
-    pClonedWidget->mScaleMax = pOriginalWidget->mScaleMax;
-    pClonedWidget->mPlotScale = pOriginalWidget->mPlotScale;
-    pClonedWidget->mTitle = pOriginalWidget->mTitle;
-
-    return pClonedWidget;
-}
-
-// ColorPickerWidget private functions
-static ColorPickerWidget* cloneColorPickerWidget(const void* pWidget)
-{
-    const ColorPickerWidget* pOriginalWidget = (const ColorPickerWidget*)pWidget;
-    ColorPickerWidget*       pClonedWidget = (ColorPickerWidget*)tf_calloc(1, sizeof(ColorPickerWidget));
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-
-    return pClonedWidget;
-}
-
-// ColorPickerWidget private functions
-static Color3PickerWidget* cloneColor3PickerWidget(const void* pWidget)
-{
-    const Color3PickerWidget* pOriginalWidget = (const Color3PickerWidget*)pWidget;
-    Color3PickerWidget*       pClonedWidget = (Color3PickerWidget*)tf_calloc(1, sizeof(Color3PickerWidget));
-
-    pClonedWidget->pData = pOriginalWidget->pData;
-
-    return pClonedWidget;
-}
-
-// TextboxWidget private functions
-static TextboxWidget* cloneTextboxWidget(const void* pWidget)
-{
-    const TextboxWidget* pOriginalWidget = (const TextboxWidget*)pWidget;
-
-    TextboxWidget* pClonedWidget = (TextboxWidget*)tf_malloc(sizeof(TextboxWidget));
-
-    pClonedWidget->pText = pOriginalWidget->pText;
-    pClonedWidget->mFlags = pOriginalWidget->mFlags;
-    pClonedWidget->pCallback = pOriginalWidget->pCallback;
-
-    return pClonedWidget;
-}
-
-// DynamicTextWidget private functions
-static DynamicTextWidget* cloneDynamicTextWidget(const void* pWidget)
-{
-    const DynamicTextWidget* pOriginalWidget = (const DynamicTextWidget*)pWidget;
-
-    DynamicTextWidget* pClonedWidget = (DynamicTextWidget*)tf_malloc(sizeof(DynamicTextWidget));
-
-    pClonedWidget->pText = pOriginalWidget->pText;
-    pClonedWidget->pColor = pOriginalWidget->pColor;
-
-    return pClonedWidget;
-}
-
-// FilledRectWidget private functions
-static FilledRectWidget* cloneFilledRectWidget(const void* pWidget)
-{
-    const FilledRectWidget* pOriginalWidget = (const FilledRectWidget*)pWidget;
-    FilledRectWidget*       pClonedWidget = (FilledRectWidget*)tf_calloc(1, sizeof(FilledRectWidget));
-
-    pClonedWidget->mPos = pOriginalWidget->mPos;
-    pClonedWidget->mScale = pOriginalWidget->mScale;
-    pClonedWidget->mColor = pOriginalWidget->mColor;
-
-    return pClonedWidget;
-}
-
-// DrawTextWidget private functions
-static DrawTextWidget* cloneDrawTextWidget(const void* pWidget)
-{
-    const DrawTextWidget* pOriginalWidget = (const DrawTextWidget*)pWidget;
-    DrawTextWidget*       pClonedWidget = (DrawTextWidget*)tf_calloc(1, sizeof(DrawTextWidget));
-
-    pClonedWidget->mPos = pOriginalWidget->mPos;
-    pClonedWidget->mColor = pOriginalWidget->mColor;
-
-    return pClonedWidget;
-}
-
-// DrawTooltipWidget private functions
-static DrawTooltipWidget* cloneDrawTooltipWidget(const void* pWidget)
-{
-    const DrawTooltipWidget* pOriginalWidget = (const DrawTooltipWidget*)pWidget;
-    DrawTooltipWidget*       pClonedWidget = (DrawTooltipWidget*)tf_calloc(1, sizeof(DrawTooltipWidget));
-
-    pClonedWidget->mShowTooltip = pOriginalWidget->mShowTooltip;
-    pClonedWidget->mText = pOriginalWidget->mText;
-
-    return pClonedWidget;
-}
-
-// DrawLineWidget private functions
-static DrawLineWidget* cloneDrawLineWidget(const void* pWidget)
-{
-    const DrawLineWidget* pOriginalWidget = (const DrawLineWidget*)pWidget;
-    DrawLineWidget*       pClonedWidget = (DrawLineWidget*)tf_calloc(1, sizeof(DrawLineWidget));
-
-    pClonedWidget->mPos1 = pOriginalWidget->mPos1;
-    pClonedWidget->mPos2 = pOriginalWidget->mPos2;
-    pClonedWidget->mColor = pOriginalWidget->mColor;
-    pClonedWidget->mAddItem = pOriginalWidget->mAddItem;
-
-    return pClonedWidget;
-}
-
-// DrawCurveWidget private functions
-static DrawCurveWidget* cloneDrawCurveWidget(const void* pWidget)
-{
-    const DrawCurveWidget* pOriginalWidget = (const DrawCurveWidget*)pWidget;
-    DrawCurveWidget*       pClonedWidget = (DrawCurveWidget*)tf_calloc(1, sizeof(DrawCurveWidget));
-
-    pClonedWidget->mPos = pOriginalWidget->mPos;
-    pClonedWidget->mNumPoints = pOriginalWidget->mNumPoints;
-    pClonedWidget->mThickness = pOriginalWidget->mThickness;
-    pClonedWidget->mColor = pOriginalWidget->mColor;
-
-    return pClonedWidget;
-}
-
-// CustomWidget private functions
-static CustomWidget* cloneCustomWidget(const void* pWidget)
-{
-    const CustomWidget* pOriginalWidget = (const CustomWidget*)pWidget;
-    CustomWidget*       pClonedWidget = (CustomWidget*)tf_calloc(1, sizeof(CustomWidget));
-
-    pClonedWidget->pCallback = pOriginalWidget->pCallback;
-    pClonedWidget->pUserData = pOriginalWidget->pUserData;
-    pClonedWidget->pDestroyCallback = pOriginalWidget->pDestroyCallback;
-
-    return pClonedWidget;
-}
-
-// UIWidget private functions
-static void cloneWidgetBase(UIWidget* pDstWidget, const UIWidget* pSrcWidget)
-{
-    pDstWidget->mType = pSrcWidget->mType;
-    strcpy(pDstWidget->mLabel, pSrcWidget->mLabel);
-
-    pDstWidget->pOnHoverUserData = pSrcWidget->pOnHoverUserData;
-    pDstWidget->pOnHover = pSrcWidget->pOnHover;
-    pDstWidget->pOnActiveUserData = pSrcWidget->pOnActiveUserData;
-    pDstWidget->pOnActive = pSrcWidget->pOnActive;
-    pDstWidget->pOnFocusUserData = pSrcWidget->pOnFocusUserData;
-    pDstWidget->pOnFocus = pSrcWidget->pOnFocus;
-    pDstWidget->pOnEditedUserData = pSrcWidget->pOnEditedUserData;
-    pDstWidget->pOnEdited = pSrcWidget->pOnEdited;
-    pDstWidget->pOnDeactivatedUserData = pSrcWidget->pOnDeactivatedUserData;
-    pDstWidget->pOnDeactivated = pSrcWidget->pOnDeactivated;
-    pDstWidget->pOnDeactivatedAfterEditUserData = pSrcWidget->pOnDeactivatedAfterEditUserData;
-    pDstWidget->pOnDeactivatedAfterEdit = pSrcWidget->pOnDeactivatedAfterEdit;
-
-    pDstWidget->mDeferred = pSrcWidget->mDeferred;
-}
-
-// UIWidget private functions
-static UIWidget* cloneWidget(const UIWidget* pOtherWidget)
-{
-    UIWidget* pWidget = (UIWidget*)tf_calloc(1, sizeof(UIWidget));
-    cloneWidgetBase(pWidget, pOtherWidget);
-
-    switch (pOtherWidget->mType)
-    {
-    case WIDGET_TYPE_COLLAPSING_HEADER:
-    {
-        pWidget->pWidget = cloneCollapsingHeaderWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DEBUG_TEXTURES:
-    {
-        pWidget->pWidget = cloneDebugTexturesWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_LABEL:
-    {
-        pWidget->pWidget = cloneLabelWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLOR_LABEL:
-    {
-        pWidget->pWidget = cloneColorLabelWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_HORIZONTAL_SPACE:
-    {
-        pWidget->pWidget = cloneHorizontalSpaceWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SEPARATOR:
-    {
-        pWidget->pWidget = cloneSeparatorWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_VERTICAL_SEPARATOR:
-    {
-        pWidget->pWidget = cloneVerticalSeparatorWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_BUTTON:
-    {
-        pWidget->pWidget = cloneButtonWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_FLOAT:
-    {
-        pWidget->pWidget = cloneSliderFloatWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_FLOAT2:
-    {
-        pWidget->pWidget = cloneSliderFloat2Widget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_FLOAT3:
-    {
-        pWidget->pWidget = cloneSliderFloat3Widget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_FLOAT4:
-    {
-        pWidget->pWidget = cloneSliderFloat4Widget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_INT:
-    {
-        pWidget->pWidget = cloneSliderIntWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_UINT:
-    {
-        pWidget->pWidget = cloneSliderUintWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_RADIO_BUTTON:
-    {
-        pWidget->pWidget = cloneRadioButtonWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_CHECKBOX:
-    {
-        pWidget->pWidget = cloneCheckboxWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_ONE_LINE_CHECKBOX:
-    {
-        pWidget->pWidget = cloneOneLineCheckboxWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_CURSOR_LOCATION:
-    {
-        pWidget->pWidget = cloneCursorLocationWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DROPDOWN:
-    {
-        pWidget->pWidget = cloneDropdownWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLUMN:
-    {
-        pWidget->pWidget = cloneColumnWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_PROGRESS_BAR:
-    {
-        pWidget->pWidget = cloneProgressBarWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLOR_SLIDER:
-    {
-        pWidget->pWidget = cloneColorSliderWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_HISTOGRAM:
-    {
-        pWidget->pWidget = cloneHistogramWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_PLOT_LINES:
-    {
-        pWidget->pWidget = clonePlotLinesWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLOR_PICKER:
-    {
-        pWidget->pWidget = cloneColorPickerWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLOR3_PICKER:
-    {
-        pWidget->pWidget = cloneColor3PickerWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_TEXTBOX:
-    {
-        pWidget->pWidget = cloneTextboxWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DYNAMIC_TEXT:
-    {
-        pWidget->pWidget = cloneDynamicTextWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_FILLED_RECT:
-    {
-        pWidget->pWidget = cloneFilledRectWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DRAW_TEXT:
-    {
-        pWidget->pWidget = cloneDrawTextWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DRAW_TOOLTIP:
-    {
-        pWidget->pWidget = cloneDrawTooltipWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DRAW_LINE:
-    {
-        pWidget->pWidget = cloneDrawLineWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DRAW_CURVE:
-    {
-        pWidget->pWidget = cloneDrawCurveWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_CUSTOM:
-    {
-        pWidget->pWidget = cloneCustomWidget(pOtherWidget->pWidget);
-        break;
-    }
-
-    default:
-        ASSERT(0);
-    }
-
-    return pWidget;
-}
-
-// UIWidget public functions
-static void processWidgetCallbacks(UIWidget* pWidget, bool deferred)
-{
-    if (!deferred)
-    {
-        pWidget->mHovered = ImGui::IsItemHovered();
-        pWidget->mActive = ImGui::IsItemActive();
-        pWidget->mFocused = ImGui::IsItemFocused();
-
-        // ImGui::Button doesn't set the IsItemEdited flag, we assing ourselves:
-        // pWidget->mEdited = ImGui::Button(...);
-        if (pWidget->mType != WIDGET_TYPE_BUTTON)
-            pWidget->mEdited = ImGui::IsItemEdited();
-
-        pWidget->mDeactivated = ImGui::IsItemDeactivated();
-        pWidget->mDeactivatedAfterEdit = ImGui::IsItemDeactivatedAfterEdit();
-    }
-
-    if (pWidget->mDeferred != deferred)
-    {
-        return;
-    }
-
-    if (pWidget->pOnHover && pWidget->mHovered)
-        pWidget->pOnHover(pWidget->pOnHoverUserData);
-
-    if (pWidget->pOnActive && pWidget->mActive)
-        pWidget->pOnActive(pWidget->pOnActiveUserData);
-
-    if (pWidget->pOnFocus && pWidget->mFocused)
-        pWidget->pOnFocus(pWidget->pOnFocusUserData);
-
-    if (pWidget->pOnEdited && pWidget->mEdited)
-        pWidget->pOnEdited(pWidget->pOnEditedUserData);
-
-    if (pWidget->pOnDeactivated && pWidget->mDeactivated)
-        pWidget->pOnDeactivated(pWidget->pOnDeactivatedUserData);
-
-    if (pWidget->pOnDeactivatedAfterEdit && pWidget->mDeactivatedAfterEdit)
-        pWidget->pOnDeactivatedAfterEdit(pWidget->pOnDeactivatedAfterEditUserData);
-}
-
-// CollapsingHeaderWidget private functions
-static void processCollapsingHeaderWidget(UIWidget* pWidget)
-{
-    CollapsingHeaderWidget* pOriginalWidget = (CollapsingHeaderWidget*)(pWidget->pWidget);
-
-    if (pOriginalWidget->mPreviousCollapsed != pOriginalWidget->mCollapsed)
-    {
-        ImGui::SetNextItemOpen(pOriginalWidget->mCollapsed);
-        pOriginalWidget->mPreviousCollapsed = pOriginalWidget->mCollapsed;
-    }
-
-    ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_CollapsingHeader;
-    if (pOriginalWidget->mDefaultOpen)
-        flags |= ImGuiTreeNodeFlags_DefaultOpen;
-
-    unsigned char labelBuf[MAX_LABEL_STR_LENGTH];
-    bstring       label = bemptyfromarr(labelBuf);
-    bformat(&label, "%s##%p", pWidget->mLabel, pOriginalWidget);
-
-    if (!pOriginalWidget->mHeaderIsVisible || ImGui::CollapsingHeader((const char*)label.data, flags))
-    {
-        for (uint32_t i = 0; i < pOriginalWidget->mWidgetsCount; ++i)
-        {
-            UIWidget* widget = pOriginalWidget->pGroupedWidgets[i];
-            processWidget(widget);
-        }
-    }
-
-    processWidgetCallbacks(pWidget);
-    bdestroy(&label);
-}
-
-// DebugTexturesWidget private functions
-static void processDebugTexturesWidget(UIWidget* pWidget)
-{
-    DebugTexturesWidget* pOriginalWidget = (DebugTexturesWidget*)(pWidget->pWidget);
-
-    for (uint32_t i = 0; i < pOriginalWidget->mTexturesCount; ++i)
-    {
-        Texture*  texture = (Texture*)pOriginalWidget->pTextures[i];
-        ptrdiff_t id = pUserInterface->mMaxUIFonts + ((ptrdiff_t)pUserInterface->frameIdx * pUserInterface->mMaxDynamicUIUpdatesPerBatch +
-                                                      pUserInterface->mDynamicTexturesCount++);
-        hmput(pUserInterface->pTextureHashmap, id, texture);
-        ImGui::Image((void*)id, pOriginalWidget->mTextureDisplaySize);
-        ImGui::SameLine();
-    }
-
-    processWidgetCallbacks(pWidget);
-}
-
-// LabelWidget private functions
-static void processLabelWidget(UIWidget* pWidget)
-{
-    ImGui::Text("%s", pWidget->mLabel);
-    processWidgetCallbacks(pWidget);
-}
-
-// ColorLabelWidget private functions
-static void processColorLabelWidget(UIWidget* pWidget)
-{
-    ColorLabelWidget* pOriginalWidget = (ColorLabelWidget*)(pWidget->pWidget);
-
-    ImGui::TextColored(pOriginalWidget->mColor, "%s", pWidget->mLabel);
-    processWidgetCallbacks(pWidget);
-}
-
-// HorizontalSpaceWidget private functions
-static void processHorizontalSpaceWidget(UIWidget* pWidget)
-{
-    ImGui::SameLine();
-    processWidgetCallbacks(pWidget);
-}
-
-// SeparatorWidget private functions
-static void processSeparatorWidget(UIWidget* pWidget)
-{
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
-    processWidgetCallbacks(pWidget);
-}
-
-// VerticalSeparatorWidget private functions
-static void processVerticalSeparatorWidget(UIWidget* pWidget)
-{
-    VerticalSeparatorWidget* pOriginalWidget = (VerticalSeparatorWidget*)(pWidget->pWidget);
-
-    for (uint32_t i = 0; i < pOriginalWidget->mLineCount; ++i)
-    {
-        ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical);
-    }
-
-    processWidgetCallbacks(pWidget);
-}
-
-// ButtonWidget private functions
-static void processButtonWidget(UIWidget* pWidget)
-{
-    unsigned char labelBuf[MAX_LABEL_STR_LENGTH];
-    bstring       label = bemptyfromarr(labelBuf);
-    COMPILE_ASSERT(sizeof(pWidget->pOnEdited) == sizeof(void*));
-    bformat(&label, "%s##%p", pWidget->mLabel, (void*)pWidget->pOnEdited);
-    ASSERT(!bownsdata(&label));
-
-    if (pWidget->mSameLine)
-    {
-        ImGui::SameLine();
-    }
-
-    pWidget->mEdited = ImGui::Button((const char*)label.data);
-    processWidgetCallbacks(pWidget);
-}
-
-// SliderFloatWidget private functions
-static void processSliderFloatWidget(UIWidget* pWidget)
-{
-    SliderFloatWidget* pOriginalWidget = (SliderFloatWidget*)(pWidget->pWidget);
-
-    char label[MAX_LABEL_LENGTH];
-    LABELID1(pOriginalWidget->pData, label);
-
-    beginColumns(2);
-    {
-        ImGui::TextWrapped("%s", pWidget->mLabel);
-        nextColumn();
-        ImGui::SliderFloatWithSteps(label, pOriginalWidget->pData, pOriginalWidget->mMin, pOriginalWidget->mMax, pOriginalWidget->mStep,
-                                    pOriginalWidget->mFormat, pOriginalWidget->mUseCursor);
-        processWidgetCallbacks(pWidget);
-    }
-    endColumns();
-}
-
-// SliderFloat2Widget private functions
-static void processSliderFloat2Widget(UIWidget* pWidget)
-{
-    SliderFloat2Widget* pOriginalWidget = (SliderFloat2Widget*)(pWidget->pWidget);
-
-    beginColumns(3);
-    {
-        ImGui::TextWrapped("%s", pWidget->mLabel);
-        for (uint32_t i = 0; i < 2; ++i)
-        {
-            nextColumn();
-            char label[MAX_LABEL_LENGTH];
-            LABELID1(&pOriginalWidget->pData->operator[](i), label);
-            ImGui::SliderFloatWithSteps(label, &pOriginalWidget->pData->operator[](i), pOriginalWidget->mMin[i], pOriginalWidget->mMax[i],
-                                        pOriginalWidget->mStep[i], pOriginalWidget->mFormat, pOriginalWidget->mUseCursor);
-            processWidgetCallbacks(pWidget);
-        }
-    }
-    endColumns();
-}
-
-// SliderFloat3Widget private functions
-static void processSliderFloat3Widget(UIWidget* pWidget)
-{
-    SliderFloat3Widget* pOriginalWidget = (SliderFloat3Widget*)(pWidget->pWidget);
-
-    beginColumns(4);
-    {
-        ImGui::TextWrapped("%s", pWidget->mLabel);
-
-        for (uint32_t i = 0; i < 3; ++i)
-        {
-            nextColumn();
-            char label[MAX_LABEL_LENGTH];
-            LABELID1(&pOriginalWidget->pData->operator[](i), label);
-            ImGui::SliderFloatWithSteps(label, &pOriginalWidget->pData->operator[](i), pOriginalWidget->mMin[i], pOriginalWidget->mMax[i],
-                                        pOriginalWidget->mStep[i], pOriginalWidget->mFormat, pOriginalWidget->mUseCursor);
-            processWidgetCallbacks(pWidget);
-        }
-    }
-    endColumns();
-}
-
-// SliderFloat4Widget private functions
-static void processSliderFloat4Widget(UIWidget* pWidget)
-{
-    SliderFloat4Widget* pOriginalWidget = (SliderFloat4Widget*)(pWidget->pWidget);
-
-    beginColumns(5);
-    {
-        ImGui::TextWrapped("%s", pWidget->mLabel);
-        for (uint32_t i = 0; i < 4; ++i)
-        {
-            nextColumn();
-            char label[MAX_LABEL_LENGTH];
-            LABELID1(&pOriginalWidget->pData->operator[](i), label);
-            ImGui::SliderFloatWithSteps(label, &pOriginalWidget->pData->operator[](i), pOriginalWidget->mMin[i], pOriginalWidget->mMax[i],
-                                        pOriginalWidget->mStep[i], pOriginalWidget->mFormat, pOriginalWidget->mUseCursor);
-
-            processWidgetCallbacks(pWidget);
-        }
-    }
-    endColumns();
-}
-
-// SliderIntWidget private functions
-static void processSliderIntWidget(UIWidget* pWidget)
-{
-    SliderIntWidget* pOriginalWidget = (SliderIntWidget*)(pWidget->pWidget);
-
-    char label[MAX_LABEL_LENGTH];
-    LABELID1(pOriginalWidget->pData, label);
-
-    beginColumns(2);
-    {
-        ImGui::TextWrapped("%s", pWidget->mLabel);
-        nextColumn();
-        ImGui::SliderIntWithSteps(label, pOriginalWidget->pData, pOriginalWidget->mMin, pOriginalWidget->mMax, pOriginalWidget->mStep,
-                                  pOriginalWidget->mFormat);
-        processWidgetCallbacks(pWidget);
-    }
-    endColumns();
-}
-
-// SliderUintWidget private functions
-static void processSliderUintWidget(UIWidget* pWidget)
-{
-    SliderUintWidget* pOriginalWidget = (SliderUintWidget*)(pWidget->pWidget);
-
-    char label[MAX_LABEL_LENGTH];
-    LABELID1(pOriginalWidget->pData, label);
-
-    beginColumns(2);
-    {
-        ImGui::TextWrapped("%s", pWidget->mLabel);
-        nextColumn();
-        ImGui::SliderIntWithSteps(label, (int32_t*)pOriginalWidget->pData, (int32_t)pOriginalWidget->mMin, (int32_t)pOriginalWidget->mMax,
-                                  (int32_t)pOriginalWidget->mStep, pOriginalWidget->mFormat);
-        processWidgetCallbacks(pWidget);
-    }
-    endColumns();
-}
-
-// RadioButtonWidget private functions
-static void processRadioButtonWidget(UIWidget* pWidget)
-{
-    RadioButtonWidget* pOriginalWidget = (RadioButtonWidget*)(pWidget->pWidget);
-    unsigned char      labelBuf[MAX_LABEL_STR_LENGTH];
-    bstring            label = bemptyfromarr(labelBuf);
-    bformat(&label, "%s##%p", pWidget->mLabel, pOriginalWidget->pData);
-    ASSERT(!bownsdata(&label));
-
-    ImGui::RadioButton((const char*)label.data, pOriginalWidget->pData, pOriginalWidget->mRadioId);
-    processWidgetCallbacks(pWidget);
-}
-
-// CheckboxWidget private functions
-static void processCheckboxWidget(UIWidget* pWidget)
-{
-    CheckboxWidget* pOriginalWidget = (CheckboxWidget*)(pWidget->pWidget);
-
-    char label[MAX_LABEL_LENGTH];
-    LABELID1(pOriginalWidget->pData, label);
-
-    if (pUserInterface->mCompactLayout)
-    {
-        ImGui::Checkbox(label, pOriginalWidget->pData);
-        ImGui::SameLine();
-        ImGui::Text("%s", pWidget->mLabel);
-    }
-    else
-    {
-        ImGui::Text("%s", pWidget->mLabel);
-        ImGui::Checkbox(label, pOriginalWidget->pData);
-    }
-    processWidgetCallbacks(pWidget);
-}
-
-// OneLineCheckboxWidget private functions
-static void processOneLineCheckboxWidget(UIWidget* pWidget)
-{
-    OneLineCheckboxWidget* pOriginalWidget = (OneLineCheckboxWidget*)(pWidget->pWidget);
-
-    char label[MAX_LABEL_LENGTH];
-    LABELID1(pOriginalWidget->pData, label);
-
-    ImGui::Checkbox(label, pOriginalWidget->pData);
-    ImGui::SameLine();
-    ImGui::TextColored(pOriginalWidget->mColor, "%s", pWidget->mLabel);
-    processWidgetCallbacks(pWidget);
-}
-
-// CursorLocationWidget private functions
-static void processCursorLocationWidget(UIWidget* pWidget)
-{
-    CursorLocationWidget* pOriginalWidget = (CursorLocationWidget*)(pWidget->pWidget);
-
-    ImGui::SetCursorPos(pOriginalWidget->mLocation);
-    processWidgetCallbacks(pWidget);
-}
-
-// DropdownWidget private functions
-static void processDropdownWidget(UIWidget* pWidget)
-{
-    DropdownWidget* pOriginalWidget = (DropdownWidget*)(pWidget->pWidget);
-
-    if (pOriginalWidget->mCount == 0)
-        return;
-
-    char label[MAX_LABEL_LENGTH];
-    LABELID1(pOriginalWidget->pData, label);
-
-    beginColumns(2);
-    {
-        uint32_t* pCurrent = pOriginalWidget->pData;
-        ImGui::Text("%s", pWidget->mLabel);
-        ASSERT(pOriginalWidget->pNames);
-
-        nextColumn();
-
-        if (ImGui::BeginCombo(label, pOriginalWidget->pNames[*pCurrent]))
-        {
-            for (uint32_t i = 0; i < pOriginalWidget->mCount; ++i)
-            {
-                bool isSelected = (*pCurrent == i);
-
-                if (ImGui::Selectable(pOriginalWidget->pNames[i], isSelected))
-                {
-                    uint32_t prevValue = *pCurrent;
-                    *pCurrent = i;
-
-                    // Note that callbacks are sketchy with BeginCombo/EndCombo, so we manually process them here
-                    if (pWidget->pOnEdited)
-                        pWidget->pOnEdited(pWidget->pOnEditedUserData);
-
-                    if (*pCurrent != prevValue)
-                    {
-                        if (pWidget->pOnDeactivatedAfterEdit)
-                            pWidget->pOnDeactivatedAfterEdit(pWidget->pOnDeactivatedAfterEditUserData);
-                    }
-                }
-
-                // Set the default focus to the currently selected item
-                if (isSelected)
-                {
-                    ImGui::SetItemDefaultFocus();
-                }
-            }
-            ImGui::EndCombo();
-        }
-    }
-    endColumns();
-}
-
-// ColumnWidget private functions
-static void processColumnWidget(UIWidget* pWidget)
-{
-    ColumnWidget* pOriginalWidget = (ColumnWidget*)(pWidget->pWidget);
-
-    // Test a simple 4 col table.
-    ImGui::BeginColumns(pWidget->mLabel, (int)pOriginalWidget->mWidgetsCount,
-                        ImGuiColumnsFlags_NoResize | ImGuiColumnsFlags_NoForceWithinWindow);
-
-    for (uint32_t i = 0; i < pOriginalWidget->mWidgetsCount; ++i)
-    {
-        processWidget(pOriginalWidget->pPerColumnWidgets[i]);
-        ImGui::NextColumn();
-    }
-
-    ImGui::EndColumns();
-
-    processWidgetCallbacks(pWidget);
-}
-
-// ProgressBarWidget private functions
-static void processProgressBarWidget(UIWidget* pWidget)
-{
-    ProgressBarWidget* pOriginalWidget = (ProgressBarWidget*)(pWidget->pWidget);
-
-    size_t currProgress = *(pOriginalWidget->pData);
-    ImGui::Text("%s", pWidget->mLabel);
-    ImGui::ProgressBar((float)currProgress / pOriginalWidget->mMaxProgress);
-    processWidgetCallbacks(pWidget);
-}
-
-// ColorSliderWidget private functions
-static void processColorSliderWidget(UIWidget* pWidget)
-{
-    ColorSliderWidget* pOriginalWidget = (ColorSliderWidget*)(pWidget->pWidget);
-
-    char label[MAX_LABEL_LENGTH];
-    LABELID1(pOriginalWidget->pData, label);
-
-    float4* combo_color = pOriginalWidget->pData;
-
-    float col[4] = { combo_color->x, combo_color->y, combo_color->z, combo_color->w };
-    ImGui::Text("%s", pWidget->mLabel);
-    if (ImGui::ColorEdit4(label, col, ImGuiColorEditFlags_AlphaPreview))
-    {
-        if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z || col[3] != combo_color->w)
-        {
-            *combo_color = *(float4*)col;
-        }
-    }
-    processWidgetCallbacks(pWidget);
-}
-
-// HistogramWidget private functions
-static void processHistogramWidget(UIWidget* pWidget)
-{
-    HistogramWidget* pOriginalWidget = (HistogramWidget*)(pWidget->pWidget);
-
-    unsigned char labelBuf[MAX_LABEL_STR_LENGTH];
-    bstring       label = bemptyfromarr(labelBuf);
-    bformat(&label, "%s##%p", pWidget->mLabel, pOriginalWidget->pValues);
-    ASSERT(!bownsdata(&label));
-
-    ImGui::PlotHistogram((const char*)label.data, pOriginalWidget->pValues, pOriginalWidget->mCount, 0, pOriginalWidget->mHistogramTitle,
-                         *(pOriginalWidget->mMinScale), *(pOriginalWidget->mMaxScale), pOriginalWidget->mHistogramSize);
-
-    processWidgetCallbacks(pWidget);
-}
-
-// PlotLinesWidget private functions
-void processPlotLinesWidget(UIWidget* pWidget)
-{
-    PlotLinesWidget* pOriginalWidget = (PlotLinesWidget*)(pWidget->pWidget);
-
-    unsigned char labelBuf[MAX_LABEL_STR_LENGTH];
-    bstring       label = bemptyfromarr(labelBuf);
-    bformat(&label, "%s##%p", pWidget->mLabel, pOriginalWidget->mValues);
-    ASSERT(!bownsdata(&label));
-
-    ImGui::PlotLines((const char*)label.data, pOriginalWidget->mValues, pOriginalWidget->mNumValues, 0, pOriginalWidget->mTitle,
-                     *(pOriginalWidget->mScaleMin), *(pOriginalWidget->mScaleMax), *(pOriginalWidget->mPlotScale));
-
-    processWidgetCallbacks(pWidget);
-}
-
-// ColorPickerWidget private functions
-void processColorPickerWidget(UIWidget* pWidget)
-{
-    ColorPickerWidget* pOriginalWidget = (ColorPickerWidget*)(pWidget->pWidget);
-    char               label[MAX_LABEL_LENGTH];
-    char               popupLabel[MAX_LABEL_LENGTH + 4];
-    char               buttonLabel[MAX_LABEL_LENGTH + 4];
-    LABELID1(pOriginalWidget->pData, label);
-    snprintf(popupLabel, MAX_LABEL_LENGTH + 4, "pick%s", label);
-    snprintf(buttonLabel, MAX_LABEL_LENGTH + 4, "btn%s", label);
-
-    float4* combo_color = pOriginalWidget->pData;
-
-    float col[4] = { combo_color->x, combo_color->y, combo_color->z, combo_color->w };
-
-    if (pUserInterface->mCompactLayout)
-    {
-        beginColumns(2);
-        {
-            ImGui::TextWrapped("%s", pWidget->mLabel);
-            nextColumn();
-
-            if (ImGui::ColorButton(buttonLabel, *(float4*)col, 0, float2(ImGui::GetContentRegionAvail().x, 0.0f)))
-            {
-                ImGui::OpenPopup(popupLabel);
-            }
-
-            if (ImGui::BeginPopup(popupLabel))
-            {
-                if (ImGui::ColorPicker4(label, col, ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_PickerHueBar))
-                {
-                    if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z || col[3] != combo_color->w)
-                    {
-                        *combo_color = *(float4*)col;
-                    }
-                }
-                processWidgetCallbacks(pWidget);
-
-                ImGui::EndPopup();
-            }
-        }
-        endColumns();
-    }
-    else
-    {
-        if (ImGui::ColorPicker4(label, col, ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_PickerHueBar))
-        {
-            if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z || col[3] != combo_color->w)
-            {
-                *combo_color = *(float4*)col;
-            }
-        }
-        processWidgetCallbacks(pWidget);
-    }
-}
-
-void processColor3PickerWidget(UIWidget* pWidget)
-{
-    Color3PickerWidget* pOriginalWidget = (Color3PickerWidget*)(pWidget->pWidget);
-
-    char label[MAX_LABEL_LENGTH];
-    char popupLabel[MAX_LABEL_LENGTH + 4];
-    char buttonLabel[MAX_LABEL_LENGTH + 4];
-
-    LABELID1(pOriginalWidget->pData, label);
-    snprintf(popupLabel, MAX_LABEL_LENGTH + 4, "pick%s", label);
-    snprintf(buttonLabel, MAX_LABEL_LENGTH + 4, "btn%s", label);
-
-    float3* combo_color = pOriginalWidget->pData;
-    float   col[3] = { combo_color->x, combo_color->y, combo_color->z };
-
-    if (pUserInterface->mCompactLayout)
-    {
-        beginColumns(2);
-        {
-            ImGui::TextWrapped("%s", pWidget->mLabel);
-            nextColumn();
-
-            if (ImGui::ColorButton(buttonLabel, float4(*(float3*)col, 1.0), 0, float2(ImGui::GetContentRegionAvail().x, 0.0f)))
-            {
-                ImGui::OpenPopup(popupLabel);
-            }
-
-            if (ImGui::BeginPopup(popupLabel))
-            {
-                if (ImGui::ColorPicker3(label, col, ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_PickerHueBar))
-                {
-                    if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z)
-                    {
-                        *combo_color = *(float3*)col;
-                    }
-                }
-                processWidgetCallbacks(pWidget);
-
-                ImGui::EndPopup();
-            }
-        }
-        endColumns();
-    }
-    else
-    {
-        if (ImGui::ColorPicker3(label, col, ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_PickerHueBar))
-        {
-            if (col[0] != combo_color->x || col[1] != combo_color->y || col[2] != combo_color->z)
-            {
-                *combo_color = *(float3*)col;
-            }
-        }
-        processWidgetCallbacks(pWidget);
-    }
-}
-
-static int TextboxCallbackFunc(ImGuiInputTextCallbackData* data)
-{
-    TextboxWidget* pWidget = (TextboxWidget*)data->UserData;
-
-    if (data->EventFlag & ImGuiInputTextFlags_CallbackAlways)
-    {
-        if (pWidget->mFlags & UI_TEXT_ENABLE_RESIZE)
-        {
-            bstring* pStr = pWidget->pText;
-            ASSERT(data->Buf == (const char*)pStr->data);
-            int res = balloc(pStr, data->BufTextLen + 1);
-            ASSERT(res == BSTR_OK);
-            data->Buf = (char*)pStr->data;
-            data->BufSize = bmlen(pStr);
-        }
-
-        if (pWidget->pCallback)
-            pWidget->pCallback(ImGui::GetIO().KeysDown);
-    }
-
-    return 0;
-}
-
-// TextboxWidget private functions
-void processTextboxWidget(UIWidget* pWidget)
-{
-    TextboxWidget* pOriginalWidget = (TextboxWidget*)(pWidget->pWidget);
-    bstring*       pText = pOriginalWidget->pText;
-
-    ASSERT(biscstr(pText));
-    char label[MAX_LABEL_LENGTH];
-    LABELID1((const char*)pText->data, label);
-
-    uint32_t flags = 0;
-    if (pOriginalWidget->mFlags & UI_TEXT_AUTOSELECT_ALL)
-        flags |= ImGuiInputTextFlags_AutoSelectAll;
-    if (pOriginalWidget->pCallback)
-        flags |= ImGuiInputTextFlags_CallbackAlways;
-
-    ImGui::Text("%s", pWidget->mLabel);
-    ImGui::InputText(label, (char*)pText->data, bmlen(pText), flags, TextboxCallbackFunc, pOriginalWidget);
-    pText->slen = (int)strlen((const char*)pText->data);
-
-    processWidgetCallbacks(pWidget);
-}
-
-// DynamicTextWidget private functions
-void processDynamicTextWidget(UIWidget* pWidget)
-{
-    DynamicTextWidget* pOriginalWidget = (DynamicTextWidget*)(pWidget->pWidget);
-    ASSERT(pOriginalWidget->pText && bconstisvalid(pOriginalWidget->pText));
-    ImGui::TextColored(*(pOriginalWidget->pColor), "%s", pOriginalWidget->pText->data);
-    processWidgetCallbacks(pWidget);
-}
-
-// FilledRectWidget private functions
-void processFilledRectWidget(UIWidget* pWidget)
-{
-    FilledRectWidget* pOriginalWidget = (FilledRectWidget*)(pWidget->pWidget);
-
-    ImGuiWindow* window = ImGui::GetCurrentWindow();
-    float2       pos = window->Pos - window->Scroll + pOriginalWidget->mPos;
-    float2       pos2 = float2(pos.x + pOriginalWidget->mScale.x, pos.y + pOriginalWidget->mScale.y);
-
-    ImGui::GetWindowDrawList()->AddRectFilled(pos, pos2, ImGui::GetColorU32(pOriginalWidget->mColor));
-
-    processWidgetCallbacks(pWidget);
-}
-
-// DrawTextWidget private functions
-void processDrawTextWidget(UIWidget* pWidget)
-{
-    DrawTextWidget* pOriginalWidget = (DrawTextWidget*)(pWidget->pWidget);
-
-    ImGuiWindow* window = ImGui::GetCurrentWindow();
-    float2       pos = window->Pos - window->Scroll + pOriginalWidget->mPos;
-    const float2 line_size = ImGui::CalcTextSize(pWidget->mLabel);
-
-    ImGui::GetWindowDrawList()->AddText(pos, ImGui::GetColorU32(pOriginalWidget->mColor), pWidget->mLabel);
-
-    ImRect bounding_box(pos, pos + line_size);
-    ImGui::ItemSize(bounding_box);
-    ImGui::ItemAdd(bounding_box, 0);
-
-    processWidgetCallbacks(pWidget);
-}
-
-// DrawTooltipWidget private functions
-void processDrawTooltipWidget(UIWidget* pWidget)
-{
-    DrawTooltipWidget* pOriginalWidget = (DrawTooltipWidget*)(pWidget->pWidget);
-
-    if ((*(pOriginalWidget->mShowTooltip)) == true)
-    {
-        ImGui::BeginTooltip();
-
-        ImGui::TextUnformatted(pOriginalWidget->mText);
-
-        ImGui::EndTooltip();
-    }
-
-    processWidgetCallbacks(pWidget);
-}
-
-// DrawLineWidget private functions
-void processDrawLineWidget(UIWidget* pWidget)
-{
-    DrawLineWidget* pOriginalWidget = (DrawLineWidget*)(pWidget->pWidget);
-
-    ImGuiWindow* window = ImGui::GetCurrentWindow();
-    float2       pos1 = window->Pos - window->Scroll + pOriginalWidget->mPos1;
-    float2       pos2 = window->Pos - window->Scroll + pOriginalWidget->mPos2;
-
-    ImGui::GetWindowDrawList()->AddLine(pos1, pos2, ImGui::GetColorU32(pOriginalWidget->mColor));
-
-    if (pOriginalWidget->mAddItem)
-    {
-        ImRect bounding_box(pos1, pos2);
-        ImGui::ItemSize(bounding_box);
-        ImGui::ItemAdd(bounding_box, 0);
-    }
-
-    processWidgetCallbacks(pWidget);
-}
-
-// DrawCurveWidget private functions
-void processDrawCurveWidget(UIWidget* pWidget)
-{
-    DrawCurveWidget* pOriginalWidget = (DrawCurveWidget*)(pWidget->pWidget);
-
-    ImGuiWindow* window = ImGui::GetCurrentWindow();
-
-    for (uint32_t i = 0; i < pOriginalWidget->mNumPoints - 1; i++)
-    {
-        float2 pos1 = window->Pos - window->Scroll + pOriginalWidget->mPos[i];
-        float2 pos2 = window->Pos - window->Scroll + pOriginalWidget->mPos[i + 1];
-        ImGui::GetWindowDrawList()->AddLine(pos1, pos2, ImGui::GetColorU32(pOriginalWidget->mColor), pOriginalWidget->mThickness);
-    }
-
-    processWidgetCallbacks(pWidget);
-}
-
-// CustomWidget private functions
-void processCustomWidget(UIWidget* pWidget)
-{
-    CustomWidget* pOriginalWidget = (CustomWidget*)(pWidget->pWidget);
-
-    if (pOriginalWidget->pCallback)
-        pOriginalWidget->pCallback(pOriginalWidget->pUserData);
-
-    // Note that we do not process widget callbacks for custom widgets
-}
-
-void processWidget(UIWidget* pWidget)
-{
-    pWidget->mDisplayPosition = ImGui::GetCursorScreenPos();
-
-    switch (pWidget->mType)
-    {
-    case WIDGET_TYPE_COLLAPSING_HEADER:
-    {
-        processCollapsingHeaderWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DEBUG_TEXTURES:
-    {
-        processDebugTexturesWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_LABEL:
-    {
-        processLabelWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLOR_LABEL:
-    {
-        processColorLabelWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_HORIZONTAL_SPACE:
-    {
-        processHorizontalSpaceWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SEPARATOR:
-    {
-        processSeparatorWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_VERTICAL_SEPARATOR:
-    {
-        processVerticalSeparatorWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_BUTTON:
-    {
-        processButtonWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_FLOAT:
-    {
-        processSliderFloatWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_FLOAT2:
-    {
-        processSliderFloat2Widget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_FLOAT3:
-    {
-        processSliderFloat3Widget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_FLOAT4:
-    {
-        processSliderFloat4Widget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_INT:
-    {
-        processSliderIntWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_SLIDER_UINT:
-    {
-        processSliderUintWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_RADIO_BUTTON:
-    {
-        processRadioButtonWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_CHECKBOX:
-    {
-        processCheckboxWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_ONE_LINE_CHECKBOX:
-    {
-        processOneLineCheckboxWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_CURSOR_LOCATION:
-    {
-        processCursorLocationWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DROPDOWN:
-    {
-        processDropdownWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLUMN:
-    {
-        processColumnWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_PROGRESS_BAR:
-    {
-        processProgressBarWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLOR_SLIDER:
-    {
-        processColorSliderWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_HISTOGRAM:
-    {
-        processHistogramWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_PLOT_LINES:
-    {
-        processPlotLinesWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLOR_PICKER:
-    {
-        processColorPickerWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLOR3_PICKER:
-    {
-        processColor3PickerWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_TEXTBOX:
-    {
-        processTextboxWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DYNAMIC_TEXT:
-    {
-        processDynamicTextWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_FILLED_RECT:
-    {
-        processFilledRectWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DRAW_TEXT:
-    {
-        processDrawTextWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DRAW_TOOLTIP:
-    {
-        processDrawTooltipWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DRAW_LINE:
-    {
-        processDrawLineWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DRAW_CURVE:
-    {
-        processDrawCurveWidget(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_CUSTOM:
-    {
-        processCustomWidget(pWidget);
-        break;
-    }
-
-    default:
-        ASSERT(0);
-    }
-}
-
-void removeWidget(UIWidget* pWidget, bool freeUnderlying)
-{
-    if (freeUnderlying)
-    {
-        switch (pWidget->mType)
-        {
-        case WIDGET_TYPE_COLLAPSING_HEADER:
-        {
-            CollapsingHeaderWidget* pOriginalWidget = (CollapsingHeaderWidget*)(pWidget->pWidget);
-            for (uint32_t i = 0; i < pOriginalWidget->mWidgetsCount; ++i)
-                removeWidget(pOriginalWidget->pGroupedWidgets[i], true);
-            break;
-        }
-        case WIDGET_TYPE_COLUMN:
-        {
-            ColumnWidget* pOriginalWidget = (ColumnWidget*)(pWidget->pWidget);
-            for (ptrdiff_t i = 0; i < pOriginalWidget->mWidgetsCount; ++i)
-                removeWidget(pOriginalWidget->pPerColumnWidgets[i], true);
-            break;
-        }
-
-        case WIDGET_TYPE_DROPDOWN:
-        case WIDGET_TYPE_DEBUG_TEXTURES:
-        case WIDGET_TYPE_LABEL:
-        case WIDGET_TYPE_COLOR_LABEL:
-        case WIDGET_TYPE_HORIZONTAL_SPACE:
-        case WIDGET_TYPE_SEPARATOR:
-        case WIDGET_TYPE_VERTICAL_SEPARATOR:
-        case WIDGET_TYPE_BUTTON:
-        case WIDGET_TYPE_SLIDER_FLOAT:
-        case WIDGET_TYPE_SLIDER_FLOAT2:
-        case WIDGET_TYPE_SLIDER_FLOAT3:
-        case WIDGET_TYPE_SLIDER_FLOAT4:
-        case WIDGET_TYPE_SLIDER_INT:
-        case WIDGET_TYPE_SLIDER_UINT:
-        case WIDGET_TYPE_RADIO_BUTTON:
-        case WIDGET_TYPE_CHECKBOX:
-        case WIDGET_TYPE_ONE_LINE_CHECKBOX:
-        case WIDGET_TYPE_CURSOR_LOCATION:
-        case WIDGET_TYPE_PROGRESS_BAR:
-        case WIDGET_TYPE_COLOR_SLIDER:
-        case WIDGET_TYPE_HISTOGRAM:
-        case WIDGET_TYPE_PLOT_LINES:
-        case WIDGET_TYPE_COLOR_PICKER:
-        case WIDGET_TYPE_COLOR3_PICKER:
-        case WIDGET_TYPE_TEXTBOX:
-        case WIDGET_TYPE_DYNAMIC_TEXT:
-        case WIDGET_TYPE_FILLED_RECT:
-        case WIDGET_TYPE_DRAW_TEXT:
-        case WIDGET_TYPE_DRAW_TOOLTIP:
-        case WIDGET_TYPE_DRAW_LINE:
-        case WIDGET_TYPE_DRAW_CURVE:
-        {
-            break;
-        }
-
-        case WIDGET_TYPE_CUSTOM:
-        {
-            CustomWidget* pOriginalWidget = (CustomWidget*)(pWidget->pWidget);
-            if (pOriginalWidget->pDestroyCallback)
-                pOriginalWidget->pDestroyCallback(pOriginalWidget->pUserData);
-            break;
-        }
-
-        default:
-            ASSERT(0);
-        }
-
-        tf_free(pWidget->pWidget);
-        pWidget->pWidget = NULL;
-    }
-
-    tf_free(pWidget);
-    pWidget = NULL;
-}
-
-#endif // ENABLE_FORGE_UI
+static inline nk_context* getContext() { return &pUserInterface->mContext; }
+
+static void* alloc_func(nk_handle user_data, void* old, size_t size);
+static void  free_func(nk_handle user_data, void* old);
+
+static UIWidgetId getWidgetId(UIWidget* widget);
+#if CACHE_WIDGETS
+static bool  compareWidgetCommands(UIWindowCacheEntry* cache, ptrdiff_t start, ptrdiff_t end);
+static void* pushbackCachedCommands(UIWindowCacheEntry* cache, ptrdiff_t start, ptrdiff_t end);
+#endif
+static void       saveLastWidgetOffset();
+static UIWidget*  updateLastWidget(const char* label, UIWidgetType type);
+static UIWidgetId getNextWidgetId(UIWindowCacheEntry* curWndCache);
+static UIWidget*  getCachedWidget(UIWindowCacheEntry* cache, UIWidgetId id, UIWidgetType type);
+
+static void              setDefaultStyle();
+static nk_text_alignment alignmentConvertToNk(UIAlignmentText flag);
+static nk_color          float4ToNkColor(float4 color);
+#if CACHE_WIDGETS || CUSTOM_LAYOUT
+static ptrdiff_t getLastWidgetCommandStart();
+static ptrdiff_t getLastWidgetCommandEnd();
+static void*     getCurrentCommandBufferPointer(ptrdiff_t offset);
+#endif
+
+static void layoutSpaceBeginImpl(UILayoutFormat format, float rowHeight, int widgetCount, bool manualMode);
+#if CUSTOM_LAYOUT
+static UILayoutRow*   createNewLayoutRow(UILayoutPanel* panel, UILayoutFormat format, float rowHeight, int widgetCount);
+static void           setPanelLayout(UILayoutPanel* panel, nk_panel_type panelType, nk_flags flags);
+static struct nk_rect layoutWidgetSpace();
+static void           advanceLayoutRow(UILayoutPanel* panel, struct nk_rect extent);
+static struct nk_rect getNextWidgetBounds();
+#endif
+
+static void fillDefaultInputKeyMap(InputEnum* keyMap, InputEnum* buttonMap, InputEnum* mouseX, InputEnum* mouseY, InputEnum* scrollDown,
+                                   InputEnum* scrollUp);
 
 /****************************************************************************/
-// MARK: - Dynamic UI Public Functions
+// MARK: - Text Widget Public Functions
 /****************************************************************************/
-
-UIWidget* uiAddDynamicWidgets(DynamicUIWidgets* pDynamicUI, const char* pLabel, const void* pWidget, WidgetType type)
+void uiText(const bstring* text, UIAlignmentText alignment)
 {
-#ifdef ENABLE_FORGE_UI
-    UIWidget widget{};
-    widget.mType = type;
-    widget.pWidget = (void*)pWidget;
-    strcpy(widget.mLabel, pLabel);
+    nk_text(getContext(), bdata(text), blength(text), alignmentConvertToNk(alignment));
+    //..
+}
 
-    return arrpush(pDynamicUI->mDynamicProperties, cloneWidget(&widget));
+/****************************************************************************/
+// MARK: - Main Widgets Public Functions
+/****************************************************************************/
+UIWidgetInteraction uiCollapsingHeaderBegin(const char* label, bool collapsed)
+{
+    UIWidgetInteraction result;
+    UIBlackboard*       bb = &pUserInterface->mBlackboard;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_VISIBLE;
+    int treeId = bb->pWindowCache->mTreeCounter++;
+    result.visible = nk_tree_push_id(getContext(), NK_TREE_NODE, label, collapsed ? NK_MINIMIZED : NK_MAXIMIZED, treeId);
+    result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_COLLAPSING_HEADER));
+    return result;
+}
+
+void uiCollapsingHeaderEnd() { nk_tree_pop(getContext()); }
+
+UIWidgetInteraction uiDebugTexture(const Texture* handle, float2 textureDisplaySize)
+{
+    UNREF_PARAM(textureDisplaySize);
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    struct nk_context* ctx = getContext();
+    struct nk_image    tex = nk_image_ptr((void*)handle);
+    // tex.w = (nk_ushort)textureDisplaySize.x;
+    // tex.h = (nk_ushort)textureDisplaySize.y;
+    nk_image(ctx, tex);
+    result.id = getWidgetId(updateLastWidget("dtexture", WIDGET_TYPE_LABEL));
+    result.type = WIDGET_INTERACTION_UNUSED;
+    return result;
+}
+
+UIWidgetInteraction uiLabel(const char* label, UIAlignmentText alignment)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+
+    struct nk_context* ctx = getContext();
+#if CUSTOM_LAYOUT
+    struct nk_window* win = ctx->current;
+    struct nk_style*  style = &ctx->style;
+    int               len = nk_strlen(label);
+    struct nk_color   color = style->text.color;
+    struct nk_vec2    item_padding = style->text.padding;
+    struct nk_rect    bounds = getNextWidgetBounds();
+    struct nk_text    text;
+
+    text.padding.x = item_padding.x;
+    text.padding.y = item_padding.y;
+    text.background = style->window.background;
+    text.text = nk_rgb_factor(color, style->text.color_factor);
+    nk_widget_text(&win->buffer, bounds, label, len, &text, alignmentConvertToNk(alignment), style->font);
 #else
-    (void)pDynamicUI;
-    (void)pLabel;
-    (void)pWidget;
-    (void)type;
+    nk_label(ctx, label, alignmentConvertToNk(alignment));
+#endif
+
+    result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_LABEL));
+    result.type = WIDGET_INTERACTION_UNUSED;
+    return result;
+}
+
+UIWidgetInteraction uiColorLabel(const char* label, UIAlignmentText alignment, float4 color)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    nk_label_colored(getContext(), label, alignmentConvertToNk(alignment), float4ToNkColor(color));
+    result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_COLOR_LABEL));
+    result.type = WIDGET_INTERACTION_UNUSED;
+    return result;
+}
+
+UIWidgetInteraction uiSeparator(float4 color, float thickness)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+
+    struct nk_rect            bounds;
+    struct nk_context*        ctx = getContext();
+    struct nk_panel*          layout = ctx->current->layout;
+    struct nk_rect            clip = layout->clip;
+    struct nk_command_buffer* canvas = nk_window_get_canvas(ctx);
+#if CUSTOM_LAYOUT
+    UIBlackboard*    bb = &pUserInterface->mBlackboard;
+    UILayoutPanel*   panel = &bb->pCurrentWidgetGroup->mPanel;
+    UILayoutRow*     row = bb->pCurrentLayoutRow;
+    UILayoutRowItem* item = row->pItems && arrlenu(row->pItems) > panel->mRowCursor[0] ? &row->pItems[panel->mRowCursor[0]] : NULL;
+
+    bounds.x = panel->mLayoutCursor[0] + (item ? item->mWidth : 0);
+    bounds.y = row->mPos[1];
+    bounds.w = thickness;
+    bounds.h = row->mHeight;
+#else
+    nk_layout_peek(&bounds, ctx);
+    bounds.x = bounds.x + bounds.w;
+    bounds.y = layout->at_y - (float)*layout->offset_y;
+    bounds.w = thickness;
+    bounds.h = layout->row.height;
+#endif
+
+    if (NK_INTERSECT(clip.x, clip.y, clip.w, clip.h, bounds.x, bounds.y, bounds.w, bounds.h))
+    {
+        struct nk_color nkColor = float4ToNkColor(color);
+        nk_fill_rect(canvas, bounds, 0, nkColor);
+    }
+
+    result.id = getWidgetId(updateLastWidget("separator", WIDGET_TYPE_SEPARATOR));
+    result.type = WIDGET_INTERACTION_UNUSED;
+    return result;
+}
+
+UIWidgetInteraction uiVerticalSeparator(float4 color, float thickness)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+
+    struct nk_rect            bounds;
+    struct nk_context*        ctx = getContext();
+    struct nk_panel*          layout = ctx->current->layout;
+    struct nk_rect            clip = layout->clip;
+    struct nk_command_buffer* canvas = nk_window_get_canvas(ctx);
+#if CUSTOM_LAYOUT
+    UIBlackboard*  bb = &pUserInterface->mBlackboard;
+    UILayoutPanel* panel = &bb->pCurrentWidgetGroup->mPanel;
+    UILayoutRow*   row = bb->pCurrentLayoutRow;
+
+    bounds.x = row->mPos[0];
+    bounds.y = row->mPos[1] + row->mHeight;
+    bounds.w = panel->mBounds.w;
+    bounds.h = thickness;
+#else
+    bounds.x = layout->at_x - (float)*layout->offset_x;
+    bounds.y = layout->at_y + layout->row.height - (float)*layout->offset_y;
+    bounds.w = layout->bounds.w;
+    bounds.h = thickness;
+#endif
+
+    if (NK_INTERSECT(clip.x, clip.y, clip.w, clip.h, bounds.x, bounds.y, bounds.w, bounds.h))
+    {
+        struct nk_color nkColor = float4ToNkColor(color);
+        nk_fill_rect(canvas, bounds, 0, nkColor);
+    }
+
+    result.id = getWidgetId(updateLastWidget("vertical_separator", WIDGET_TYPE_VERTICAL_SEPARATOR));
+    result.type = WIDGET_INTERACTION_UNUSED;
+    return result;
+}
+
+UIWidgetInteraction uiButton(const char* label)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_PRESSED;
+    result.pressed = nk_button_label(getContext(), label);
+    result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_BUTTON));
+    return result;
+}
+
+UIWidgetInteraction uiSliderFloat(float* val, float min, float max, float step)
+{
+    UIWidgetInteraction result;
+    struct nk_context*  ctx = getContext();
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+    float prevVal = *val;
+    nk_property_float(ctx, "#", min, val, max, step, step);
+    result.changed = fabsf(prevVal - *val) > UI_FLOAT_EPSILON;
+    result.id = getWidgetId(updateLastWidget("sliderf1", WIDGET_TYPE_SLIDER_FLOAT));
+    return result;
+}
+
+UIWidgetInteraction uiSliderFloat2(float2* val, float2 min, float2 max, float2 step)
+{
+    UIWidgetInteraction result;
+    struct nk_context*  ctx = getContext();
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+    float2 prevVal = *val;
+    for (int i = 0; i < 2; i++)
+    {
+        nk_property_float(ctx, "#", min[i], &(*val)[i], max[i], step[i], step[i]);
+    }
+    result.changed = f2MaxElem(f2FabsfPerElem(f2Sub(prevVal, *val))) > UI_FLOAT_EPSILON;
+    result.id = getWidgetId(updateLastWidget("sliderf2", WIDGET_TYPE_SLIDER_FLOAT2));
+    return result;
+}
+
+UIWidgetInteraction uiSliderFloat3(float3* val, float3 min, float3 max, float3 step)
+{
+    UIWidgetInteraction result;
+    struct nk_context*  ctx = getContext();
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+    float3 prevVal = *val;
+    for (int i = 0; i < 3; i++)
+    {
+        nk_property_float(ctx, "#", min[i], &(*val)[i], max[i], step[i], step[i]);
+    }
+    result.changed = f3MaxElem(f3FabsfPerElem(f3Sub(prevVal, *val))) > UI_FLOAT_EPSILON;
+    result.id = getWidgetId(updateLastWidget("sliderf3", WIDGET_TYPE_SLIDER_FLOAT3));
+    return result;
+}
+
+UIWidgetInteraction uiSliderFloat4(float4* val, float4 min, float4 max, float4 step)
+{
+    UIWidgetInteraction result;
+    struct nk_context*  ctx = getContext();
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+    float4 prevVal = *val;
+    for (int i = 0; i < 4; i++)
+    {
+        nk_property_float(ctx, "#", min[i], &(*val)[i], max[i], step[i], step[i]);
+    }
+    result.changed = f4MaxElem(f4FabsfPerElem(f4Sub(prevVal, *val))) > UI_FLOAT_EPSILON;
+    result.id = getWidgetId(updateLastWidget("sliderf3", WIDGET_TYPE_SLIDER_FLOAT4));
+    return result;
+}
+
+UIWidgetInteraction uiSliderInt(int32_t* val, int32_t min, int32_t max, int32_t step)
+{
+    UIWidgetInteraction result;
+    struct nk_context*  ctx = getContext();
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+    int32_t prevVal = *val;
+    nk_property_int(ctx, "#", min, val, max, step, (float)step);
+    result.changed = prevVal != *val;
+    result.id = getWidgetId(updateLastWidget("slideri", WIDGET_TYPE_SLIDER_INT));
+    return result;
+}
+
+UIWidgetInteraction uiSliderUint(uint32_t* val, uint32_t min, uint32_t max, uint32_t step)
+{
+    UIWidgetInteraction result;
+    struct nk_context*  ctx = getContext();
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+    uint32_t prevVal = *val;
+    nk_property_int(ctx, "#", min, (int*)val, max, step, (float)step);
+    result.changed = prevVal != *val;
+    result.id = getWidgetId(updateLastWidget("sliderui", WIDGET_TYPE_SLIDER_UINT));
+    return result;
+}
+
+UIWidgetInteraction uiRadioButton(const char* label, bool* active)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+#ifndef NK_INCLUDE_STANDARD_BOOL
+    // have to convert the bool to a larger Nuklear type (NK_BOOL) to avoid memory corruption
+    nk_bool internalActive = (nk_bool)*active;
+    result.changed = nk_radio_label(getContext(), label, &internalActive);
+    *active = (bool)internalActive;
+#else
+    result.changed = nk_radio_label(getContext(), label, (nk_bool*)active);
+#endif
+    result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_RADIO_BUTTON));
+    return result;
+}
+
+UIWidgetInteraction uiCheckbox(const char* label, bool* active)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+#ifndef NK_INCLUDE_STANDARD_BOOL
+    // have to convert the bool to a larger Nuklear type (NK_BOOL) to avoid memory corruption
+    nk_bool internalActive = (nk_bool)*active;
+    result.changed = nk_checkbox_label(getContext(), label, &internalActive);
+    *active = (bool)internalActive;
+#else
+    result.changed = nk_checkbox_label(getContext(), label, (nk_bool*)active);
+#endif
+    result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_CHECKBOX));
+    return result;
+}
+
+UIWidgetInteraction uiDropdown(const char* const* items, int count, int selected)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_SELECTED;
+    // TODO: determine how to define sizes of similar widgets
+    struct nk_vec2 size = { 200, 200 };
+    result.selected = nk_combo(getContext(), items, count, selected, 25, size);
+    result.id = getWidgetId(updateLastWidget("dropdown", WIDGET_TYPE_DROPDOWN));
+    return result;
+}
+
+UIWidgetInteraction uiColumnBegin(const char* label, bool showLabel)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_VISIBLE;
+    result.visible = nk_group_begin(getContext(), label, NK_WINDOW_BORDER | (showLabel ? NK_WINDOW_TITLE : 0)) == 1;
+    result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_COLUMN));
+    return result;
+}
+
+void uiColumnEnd() { nk_group_end(getContext()); }
+
+UIWidgetInteraction uiProgressBar(size_t* current, size_t max, bool modifyable)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+    result.changed = nk_progress(getContext(), current, max, modifyable);
+    result.id = getWidgetId(updateLastWidget("progressbar", WIDGET_TYPE_PROGRESS_BAR));
+    return result;
+}
+
+static void setColorSliderLayout()
+{
+    // TODO: save previous layout
+    // ...
+    // set layout for the composite widget
+    nk_layout_row_template_begin(getContext(), 0);
+    // R G B A properties
+    nk_layout_row_template_push_dynamic(getContext());
+    nk_layout_row_template_push_dynamic(getContext());
+    nk_layout_row_template_push_dynamic(getContext());
+    nk_layout_row_template_push_dynamic(getContext());
+    // color combobox with color picker popup
+    nk_layout_row_template_push_variable(getContext(), 20);
+    nk_layout_row_template_end(getContext());
+}
+
+UIWidgetInteraction uiColorSliderRGBA8(uint32_t* color)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+
+    setColorSliderLayout();
+
+    bool            changed = false;
+    struct nk_color comboColor;
+    struct nk_color newComboColor;
+    comboColor.r = (nk_byte)((*color & 0xFF000000) >> 0x18);
+    comboColor.g = (nk_byte)((*color & 0x00FF0000) >> 0x10);
+    comboColor.b = (nk_byte)((*color & 0x0000FF00) >> 0x8);
+    comboColor.a = (nk_byte)(*color & 0x000000FF);
+
+    newComboColor.r = (nk_byte)nk_propertyi(getContext(), "#R:", 0, comboColor.r, 255, 1, 1);
+    newComboColor.g = (nk_byte)nk_propertyi(getContext(), "#G:", 0, comboColor.g, 255, 1, 1);
+    newComboColor.b = (nk_byte)nk_propertyi(getContext(), "#B:", 0, comboColor.b, 255, 1, 1);
+    newComboColor.a = (nk_byte)nk_propertyi(getContext(), "#A:", 0, comboColor.a, 255, 1, 1);
+    if (comboColor.r != newComboColor.r || comboColor.g != newComboColor.g || comboColor.b != newComboColor.b ||
+        comboColor.a != newComboColor.a)
+    {
+        changed = true;
+    }
+
+    if (nk_combo_begin_color(getContext(), newComboColor, nk_vec2(200, 400)))
+    {
+        uiLayoutAutoRows(1);
+        struct nk_colorf comboColorf = nk_color_cf(newComboColor);
+        changed |= (bool)nk_color_pick(getContext(), &comboColorf, NK_RGBA);
+        nk_combo_end(getContext());
+        newComboColor = nk_rgba_cf(comboColorf);
+    }
+
+    if (changed)
+    {
+        uint32_t returnColor = 0;
+        returnColor |= (uint32_t)newComboColor.r << 0x18;
+        returnColor |= (uint32_t)newComboColor.g << 0x10;
+        returnColor |= (uint32_t)newComboColor.b << 0x8;
+        returnColor |= (uint32_t)newComboColor.a;
+
+        *color = returnColor;
+    }
+
+    result.type = WIDGET_INTERACTION_CHANGED;
+    result.changed = changed;
+    result.id = getWidgetId(updateLastWidget("colorslider_rgba8", WIDGET_TYPE_COLOR_RGBA8_SLIDER));
+    return result;
+}
+
+UIWidgetInteraction uiColorSliderRGBA32(float4* color)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+
+    setColorSliderLayout();
+
+    bool             changed = false;
+    struct nk_colorf comboColor;
+    struct nk_colorf newComboColor;
+    comboColor.r = color->x;
+    comboColor.g = color->y;
+    comboColor.b = color->z;
+    comboColor.a = color->w;
+
+    newComboColor.r = nk_propertyf(getContext(), "#R:", 0, comboColor.r, 1, 0.001f, 0.001f);
+    newComboColor.g = nk_propertyf(getContext(), "#G:", 0, comboColor.g, 1, 0.001f, 0.001f);
+    newComboColor.b = nk_propertyf(getContext(), "#B:", 0, comboColor.b, 1, 0.001f, 0.001f);
+    newComboColor.a = nk_propertyf(getContext(), "#A:", 0, comboColor.a, 1, 0.001f, 0.001f);
+    if (comboColor.r != newComboColor.r || comboColor.g != newComboColor.g || comboColor.b != newComboColor.b ||
+        comboColor.a != newComboColor.a)
+    {
+        changed = true;
+    }
+
+    if (nk_combo_begin_color(getContext(), nk_rgba_cf(newComboColor), nk_vec2(200, 400)))
+    {
+        uiLayoutAutoRows(1);
+        changed |= (bool)nk_color_pick(getContext(), &newComboColor, NK_RGBA);
+        nk_combo_end(getContext());
+    }
+
+    if (changed)
+    {
+        color->x = newComboColor.r;
+        color->y = newComboColor.g;
+        color->z = newComboColor.b;
+        color->w = newComboColor.a;
+    }
+
+    result.type = WIDGET_INTERACTION_CHANGED;
+    result.changed = changed;
+    result.id = getWidgetId(updateLastWidget("colorslider_rgba32", WIDGET_TYPE_COLOR_RGBA32_SLIDER));
+    return result;
+}
+
+UIWidgetInteraction uiChartBegin(UIChartType type, int numPoints, float min, float max)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_VISIBLE;
+    result.visible = nk_chart_begin(getContext(), (nk_chart_type)type, numPoints, min, max);
+    result.id = getWidgetId(updateLastWidget("chart", WIDGET_TYPE_CUSTOM_CHART));
+    return result;
+}
+
+UIWidgetInteraction uiChartBeginColored(UIChartType type, float4 color, float4 pointHighlight, int numPoints, float min, float max)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_VISIBLE;
+    result.visible = nk_chart_begin_colored(getContext(), (nk_chart_type)type, nk_rgba_fv(&color[0]), nk_rgba_fv(&pointHighlight[0]),
+                                            numPoints, min, max);
+    result.id = getWidgetId(updateLastWidget("chart", WIDGET_TYPE_CUSTOM_CHART));
+    return result;
+}
+
+UIWidgetInteraction uiChartPush(float val)
+{
+    struct nk_context*  ctx = getContext();
+    UIWidgetInteraction result;
+    result.type = WIDGET_INTERACTION_CHART_EVENTS;
+    result.chartEvents = nk_chart_push(ctx, val);
+    result.id = UINT32_MAX;
+    return result;
+}
+
+void uiChartEnd() { nk_chart_end(getContext()); }
+
+void uiChartSetColor(float4 color, float4 pointHighlight)
+{
+    struct nk_context* ctx = getContext();
+    struct nk_window*  win = ctx->current;
+    struct nk_chart*   chart = &win->layout->chart;
+    chart->slots[0].color = nk_rgba_fv(&color[0]);
+    chart->slots[0].highlight = nk_rgba_fv(&pointHighlight[0]);
+}
+
+void uiChartResetColor()
+{
+    struct nk_context* ctx = getContext();
+    struct nk_window*  win = ctx->current;
+    struct nk_chart*   chart = &win->layout->chart;
+    chart->slots[0].color = ctx->style.chart.color;
+    chart->slots[0].highlight = ctx->style.chart.selected_color;
+}
+
+#if CACHE_WIDGETS
+// TODO: clipped shapes are not recorded into the window command buffer, so need a way to determine how many were skipped.
+// Below code treats all shapes as un-clipped, which won't work for edge cases.
+static ptrdiff_t chartBackgroundSkipOffset()
+{
+    const struct nk_style_chart* style = &getContext()->style.chart;
+    const struct nk_style_item*  background = &style->background;
+    ptrdiff_t                    offset = 0;
+    // added by nk_chart_begin call
+    switch (background->type)
+    {
+    case NK_STYLE_ITEM_IMAGE:
+        offset += sizeof(nk_command_image); // background image
+        break;
+    case NK_STYLE_ITEM_NINE_SLICE:
+        offset += 9 * sizeof(nk_command_image); // background image slices
+        break;
+    case NK_STYLE_ITEM_COLOR:
+        offset += 2 * sizeof(nk_command_rect_filled); // two filled rectangles for colored background
+        break;
+    }
+    return offset;
+}
+
+// static size_t cachedChartValuesCount(nk_window* wnd, UIWidget* widget, nk_chart_type chartType, int slot)
+//{
+//    ptrdiff_t shapesCountStart = widget->mCommandStart;
+//    ptrdiff_t shapesCountEnd = widget->mCommandEnd;
+//
+//    shapesCountStart += chartBackgroundSkipOffset();
+//
+//    size_t rectsCount;
+//    switch (chartType)
+//    {
+//    case NK_CHART_COLUMN:
+//        rectsCount = (shapesCountEnd - 1 - shapesCountStart) / sizeof(nk_command_rect_filled);
+//        break;
+//    case NK_CHART_LINES:
+//        if (shapesCountEnd - shapesCountStart > 1) // has values
+//        {
+//            struct nk_chart* c = &wnd->layout->chart;
+//            bool showMarkers = c->slots[slot].show_markers;
+//            if (showMarkers)
+//            {
+//                rectsCount++;
+//                shapesCountStart += sizeof(nk_command_rect_filled); // first point without connection
+//                rectsCount = (shapesCountEnd - 1 - shapesCountStart) / (sizeof(nk_command_line) + sizeof(nk_command_rect_filled));
+//            }
+//            else
+//            {
+//                rectsCount = (shapesCountEnd - 1 - shapesCountStart) / sizeof(nk_command_line);
+//            }
+//        }
+//        else
+//        {
+//            rectsCount = 0;
+//        }
+//        break;
+//    }
+//
+//    return rectsCount;
+//}
+
+static void updateHistogramColumns(UIWidget* widget, UIWindowCacheEntry* cache, size_t* binValues, size_t binCount, int slot)
+{
+    struct nk_chart* chart = &getContext()->current->layout->chart;
+    char* columnCmds = (char*)pushbackCachedCommands(cache, widget->mCommandStart, widget->mCommandEnd) + chartBackgroundSkipOffset();
+    for (size_t i = 0; i < binCount; i++)
+    {
+        // TODO: consider enabling NK_INCLUDE_COMMAND_USERDATA to pass histogram specific data
+        // which could track current column values, preventing recalculations if values match
+
+        nk_command_rect_filled* column = (nk_command_rect_filled*)columnCmds + i;
+        ASSERT(column && column->header.type == NK_COMMAND_RECT_FILLED);
+        float value = (float)binValues[i];
+        float ratio;
+
+        // update bounds the same way as in nk_chart_push_column
+        column->h = (unsigned short)(chart->h * NK_ABS((value / chart->slots[slot].range)));
+        if (value >= 0)
+        {
+            ratio = (value + NK_ABS(chart->slots[slot].min)) / NK_ABS(chart->slots[slot].range);
+            column->y = (short)((chart->y + chart->h) - chart->h * ratio);
+        }
+        else
+        {
+            ratio = (value - chart->slots[slot].max) / chart->slots[slot].range;
+            column->y = (short)(chart->y + (chart->h * NK_ABS(ratio)) - column->h);
+        }
+
+        // TODO: will also likely need..
+        // clipping based on currently defined layout
+        // update input selection/highlight?
+    }
+    chart->slots[slot].index = (int)binCount;
+}
+
+#endif
+
+UIWidgetInteraction uiHistogram(float start, float end, float binInterval, const float* values, size_t count)
+{
+    UIWidgetInteraction result;
+    result.type = WIDGET_INTERACTION_VISIBLE;
+
+    // fill bins
+    const size_t bins = (size_t)((end - start) / binInterval);
+    ASSERTMSG(bins <= MAX_HISTOGRAM_BINS, "Number of histogram bins exceeds defined maximum, consider increasing MAX_HISTOGRAM_BINS.");
+    ASSERT(binInterval > 0);
+    size_t binValues[MAX_HISTOGRAM_BINS] = { 0 };
+
+    for (size_t i = 0; i < count; i++)
+    {
+        size_t bin = size_t((values[i] - start) / binInterval);
+        binValues[bin]++;
+    }
+
+    UIWindowCacheEntry* cache = pUserInterface->mBlackboard.pWindowCache;
+    UIWidgetId          luId = getNextWidgetId(cache);
+    UIWidget*           widget = getCachedWidget(cache, luId, WIDGET_TYPE_HISTOGRAM);
+    // TODO: test potential performance benefit of modifying histogram column rectangles in place
+    // from cached command buffer instead of recalculating commands every time this function is called
+#if CACHE_WIDGETS
+    bool reconstruct = widget == NULL || ((HistogramWidgetData*)widget->pData)->mBinCount != bins;
+
+    if (!reconstruct)
+    {
+        // TODO: get visibility after implementing layout state tracking
+        result.visible = true;
+        result.id = luId;
+
+        // TODO: slot index may change if we want to support several graphs within the same chart in the future
+        updateHistogramColumns(widget, cache, binValues, bins, 0);
+    }
+    else
+#endif
+    {
+        saveLastWidgetOffset();
+        bool visible = nk_chart_begin(getContext(), NK_CHART_COLUMN, (int)count, start, end);
+        if (visible)
+        {
+            for (size_t i = 0; i < bins; i++)
+            {
+                nk_chart_push(getContext(), (float)binValues[i]);
+            }
+            nk_chart_end(getContext());
+        }
+        widget = updateLastWidget("histogram", WIDGET_TYPE_HISTOGRAM);
+        result.id = getWidgetId(widget);
+        result.visible = visible;
+    }
+#if CACHE_WIDGETS
+    // store number of bins
+    ((HistogramWidgetData*)widget->pData)->mBinCount = bins;
+#endif
+    return result;
+}
+
+UIWidgetInteraction uiPlotLines(const float* values, size_t count, float minValue, float maxValue, bool showPoints)
+{
+    struct nk_context*  ctx = getContext();
+    UIWidgetInteraction result;
+    result.type = WIDGET_INTERACTION_VISIBLE;
+
+    saveLastWidgetOffset();
+
+    struct nk_style_chart* style = &ctx->style.chart;
+    style->show_markers = showPoints;
+
+    bool visible = nk_chart_begin(ctx, NK_CHART_LINES, (int)count, minValue, maxValue);
+    if (visible)
+    {
+        for (size_t i = 0; i < count; ++i)
+            nk_chart_push(ctx, values[i]);
+        nk_chart_end(ctx);
+    }
+    result.id = getWidgetId(updateLastWidget("plot_lines", WIDGET_TYPE_PLOT_LINES));
+    result.visible = visible;
+
+    return result;
+}
+
+static UIWidgetInteraction colorPickerImpl(const char* label, UIWidgetType type, float* r, float* g, float* b, float* a,
+                                           nk_color_format format)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+
+    struct nk_colorf newColor;
+    newColor.r = *r;
+    newColor.g = *g;
+    newColor.b = *b;
+    newColor.a = *a;
+    result.changed = nk_color_pick(getContext(), &newColor, format);
+    if (result.changed)
+    {
+        *r = newColor.r;
+        *g = newColor.g;
+        *b = newColor.b;
+        *a = newColor.a;
+    }
+    result.id = getWidgetId(updateLastWidget(label, type));
+    return result;
+}
+
+UIWidgetInteraction uiColorPicker(float4* color)
+{
+    float               r = color->x;
+    float               g = color->y;
+    float               b = color->z;
+    float               a = color->w;
+    UIWidgetInteraction result = colorPickerImpl("color_picker", WIDGET_TYPE_COLOR_PICKER, &r, &g, &b, &a, NK_RGBA);
+    color->x = r;
+    color->y = g;
+    color->z = b;
+    color->w = a;
+    return result;
+}
+
+UIWidgetInteraction uiColor3Picker(float3* color)
+{
+    float               r = color->x;
+    float               g = color->y;
+    float               b = color->z;
+    float               alpha = 1;
+    UIWidgetInteraction result = colorPickerImpl("color3_picker", WIDGET_TYPE_COLOR3_PICKER, &r, &g, &b, &alpha, NK_RGB);
+    color->x = r;
+    color->y = g;
+    color->z = b;
+    return result;
+}
+
+static nk_plugin_filter getNkFilter(UIWidgetEditFilter textFilter)
+{
+    switch (textFilter)
+    {
+    case WIDGET_EDIT_FILTER_NONE:
+        return nk_filter_default;
+    case WIDGET_EDIT_FILTER_ASCII:
+        return nk_filter_ascii;
+    case WIDGET_EDIT_FILTER_FLOAT:
+        return nk_filter_float;
+    case WIDGET_EDIT_FILTER_DECIMAL:
+        return nk_filter_decimal;
+    case WIDGET_EDIT_FILTER_HEX:
+        return nk_filter_hex;
+    case WIDGET_EDIT_FILTER_OCT:
+        return nk_filter_oct;
+    case WIDGET_EDIT_FILTER_BINARY:
+        return nk_filter_binary;
+    default:
+        return nk_filter_default;
+    }
+}
+
+UIWidgetInteraction uiTextbox(const char* label, bstring* text, UIWidgetEditFilter textFilter)
+{
+    ASSERT(text);
+    ASSERT(bcapacity(text));
+
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_EDIT_EVENTS;
+
+    nk_label(getContext(), label, NK_TEXT_LEFT);
+    result.editEvents = nk_edit_string(getContext(), NK_EDIT_BOX, (char*)text->data, &text->slen, bcapacity(text), getNkFilter(textFilter));
+
+    result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_TEXTBOX));
+    return result;
+}
+
+UIWidgetInteraction uiDynamicText(bstring* text, float4 color, UITextMode mode, UIAlignmentText alignment)
+{
+    ASSERT(text);
+    ASSERT(bcapacity(text));
+
+    struct nk_context*  ctx = getContext();
+    UIWidgetInteraction result;
+    int                 textLen = blength(text);
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_UNUSED;
+    struct nk_color nkColor = float4ToNkColor(color);
+
+    switch (mode)
+    {
+    case TEXT_MODE_WRAPPED:
+        nk_text_wrap_colored(ctx, (char*)text->data, textLen, nkColor);
+        break;
+    case TEXT_MODE_ALIGNED:
+    {
+        constexpr int bufferSize = 1024;
+        ASSERT(textLen < bufferSize);
+        char        currentLineStr[bufferSize] = {};
+        char*       currentTextData = (char*)text->data;
+        const char* endTextData = currentTextData + textLen;
+        while (bufferedGetLine(currentLineStr, &currentTextData, endTextData))
+        {
+            nk_text_colored(ctx, currentLineStr, (int)strlen(currentLineStr), alignmentConvertToNk(alignment), nkColor);
+        }
+        break;
+    }
+    }
+
+    result.id = getWidgetId(updateLastWidget("dynamic_text", WIDGET_TYPE_TEXTBOX));
+    return result;
+}
+
+UIWidgetInteraction uiFilledRect(float4 color, float rounding)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_VISIBLE;
+
+    struct nk_command_buffer*    canvas = nk_window_get_canvas(getContext());
+    struct nk_rect               space;
+    enum nk_widget_layout_states state = nk_widget(&space, getContext());
+    struct nk_color              nkColor = float4ToNkColor(color);
+    nk_fill_rect(canvas, space, rounding, nkColor);
+
+    result.visible = state == NK_WIDGET_ROM || state == NK_WIDGET_VALID;
+    result.id = getWidgetId(updateLastWidget("filled_rect", WIDGET_TYPE_FILLED_RECT));
+    return result;
+}
+
+void uiSpacer(uint32_t widgetCount)
+{
+    for (uint32_t i = 0; i < widgetCount; i++)
+    {
+        nk_spacer(getContext());
+    }
+}
+
+UIWidgetInteraction uiTooltipText(const char* text)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_UNUSED;
+
+    nk_tooltip(getContext(), text);
+
+    result.id = getWidgetId(updateLastWidget("tooltip_text", WIDGET_TYPE_TOOLTIP));
+    return result;
+}
+
+UIWidgetInteraction uiTooltipBegin(float tooltipWidth)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_VISIBLE;
+
+    result.visible = nk_tooltip_begin(getContext(), tooltipWidth);
+
+    result.id = getWidgetId(updateLastWidget("tooltip", WIDGET_TYPE_TOOLTIP));
+    return result;
+}
+
+void uiTooltipEnd() { nk_tooltip_end(getContext()); }
+
+UIWidgetInteraction uiLine(vec2 p0, vec2 p1, float thickness, float4 color)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_UNUSED;
+
+    struct nk_command_buffer* canvas = nk_window_get_canvas(getContext());
+    struct nk_color           nkColor = float4ToNkColor(color);
+    struct nk_rect            offset = nk_window_get_content_region(getContext());
+    uint32_t                  scrollX, scrollY;
+    nk_window_get_scroll(getContext(), &scrollX, &scrollY);
+    offset.x -= scrollX;
+    offset.y -= scrollY;
+    nk_stroke_line(canvas, offset.x + p0[0], offset.y + p0[1], offset.x + p1[0], offset.y + p1[1], thickness, nkColor);
+
+    result.id = getWidgetId(updateLastWidget("line", WIDGET_TYPE_LINE));
+    return result;
+}
+
+UIWidgetInteraction uiCurve(vec2 p0, vec2 ctrl0, vec2 ctrl1, vec2 p1, float thickness, float4 color)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_UNUSED;
+
+    struct nk_command_buffer* canvas = nk_window_get_canvas(getContext());
+    struct nk_color           nkColor = float4ToNkColor(color);
+    struct nk_rect            offset = nk_window_get_content_region(getContext());
+    uint32_t                  scrollX, scrollY;
+    nk_window_get_scroll(getContext(), &scrollX, &scrollY);
+    offset.x -= scrollX;
+    offset.y -= scrollY;
+    nk_stroke_curve(canvas, offset.x + p0[0], offset.y + p0[1], offset.x + ctrl0[0], offset.y + ctrl0[1], offset.x + ctrl1[0],
+                    offset.y + ctrl1[1], offset.x + p1[0], offset.y + p1[1], thickness, nkColor);
+
+    result.id = getWidgetId(updateLastWidget("curve", WIDGET_TYPE_CURVE));
+    return result;
+}
+
+/****************************************************************************/
+// MARK: - Widget Utility Functions
+/****************************************************************************/
+bool uiIsWidgetHovered(UIWidgetId id)
+{
+    // TODO
+    UNREF_PARAM(id);
+
+    return false;
+}
+bool uiIsWidgetActive(UIWidgetId id)
+{
+    // TODO
+    UNREF_PARAM(id);
+
+    return false;
+}
+bool uiIsWidgetFocused(UIWidgetId id)
+{
+    // TODO
+    UNREF_PARAM(id);
+
+    return false;
+}
+bool uiIsWidgetClicked(UIWidgetId id)
+{
+    // TODO
+    UNREF_PARAM(id);
+
+    return false;
+}
+bool uiIsWidgetVisible(UIWidgetId id)
+{
+    // TODO
+    UNREF_PARAM(id);
+
+    return false;
+}
+bool uiIsWidgetEdited(UIWidgetId id)
+{
+    // TODO
+    UNREF_PARAM(id);
+
+    return false;
+}
+bool uiIsWidgetActivated(UIWidgetId id)
+{
+    // TODO
+    UNREF_PARAM(id);
+
+    return false;
+}
+bool uiIsWidgetDeactivated(UIWidgetId id)
+{
+    // TODO
+    UNREF_PARAM(id);
+
+    return false;
+}
+bool uiIsWidgetDeactivatedAfterEdit(UIWidgetId id)
+{
+    // TODO
+    UNREF_PARAM(id);
+
+    return false;
+}
+
+// TODO
+UIWidgetId uiGetWidgetId() { return 0; }
+UIWidget*  uiGetWidgetById(UIWidgetId id)
+{
+    UNREF_PARAM(id);
+
     return NULL;
-#endif
 }
 
-void uiShowDynamicWidgets(const DynamicUIWidgets* pDynamicUI, UIComponent* pGui)
+bool uiIsNextWidgetHovered()
 {
-#ifdef ENABLE_FORGE_UI
-    for (ptrdiff_t i = 0; i < arrlen(pDynamicUI->mDynamicProperties); ++i)
-    {
-        UIWidget* pWidget = pDynamicUI->mDynamicProperties[i];
-        UIWidget* pNewWidget = uiAddComponentWidget(pGui, pWidget->mLabel, pWidget->pWidget, pWidget->mType, false);
-        cloneWidgetBase(pNewWidget, pWidget);
-    }
-#else
-    (void)pDynamicUI;
-    (void)pGui;
-#endif
+    struct nk_context* ctx = getContext();
+    return nk_widget_is_hovered(ctx);
 }
-
-void uiHideDynamicWidgets(const DynamicUIWidgets* pDynamicUI, UIComponent* pGui)
-{
-#ifdef ENABLE_FORGE_UI
-    for (ptrdiff_t i = 0; i < arrlen(pDynamicUI->mDynamicProperties); i++)
-    {
-        // We should not erase the widgets in this for-loop, otherwise the IDs
-        // in mDynamicPropHandles will not match once  UIComponent::mWidgets changes size.
-        uiRemoveComponentWidget(pGui, pDynamicUI->mDynamicProperties[i]);
-    }
-#else
-    (void)pDynamicUI;
-    (void)pGui;
-#endif
-}
-
-void uiRemoveDynamicWidgets(DynamicUIWidgets* pDynamicUI)
-{
-#ifdef ENABLE_FORGE_UI
-    for (ptrdiff_t i = 0; i < arrlen(pDynamicUI->mDynamicProperties); ++i)
-    {
-        removeWidget(pDynamicUI->mDynamicProperties[i], true);
-    }
-
-    arrfree(pDynamicUI->mDynamicProperties);
-#else
-    (void)pDynamicUI;
-#endif
-}
+bool uiIsNextWidgetActive() { return false; }
+bool uiIsNextWidgetFocused() { return false; }
+bool uiIsNextWidgetClicked() { return false; }
+bool uiIsNextWidgetVisible() { return false; }
+bool uiIsNextWidgetEdited() { return false; }
+bool uiIsNextWidgetActivated() { return false; }
+bool uiIsNextWidgetDeactivated() { return false; }
+bool uiIsWidgetDeactivatedAfterEdit() { return false; }
 
 /****************************************************************************/
-// MARK: - UI Component Public Functions
+// MARK: - Window Functions
 /****************************************************************************/
-
-void uiAddComponent(const char* pTitle, const UIComponentDesc* pDesc, UIComponent** ppUIComponent)
+#if CUSTOM_LAYOUT
+static void initPanelLayout(UILayoutPanel* panel)
 {
-#ifdef ENABLE_FORGE_UI
-    ASSERT(ppUIComponent);
-    UIComponent* pComponent = (UIComponent*)(tf_calloc(1, sizeof(UIComponent)));
-    pComponent->mHasCloseButton = false;
-    pComponent->mFlags = GUI_COMPONENT_FLAGS_ALWAYS_AUTO_RESIZE;
-#if defined(TARGET_IOS) || defined(__ANDROID__)
-    pComponent->mFlags |= GUI_COMPONENT_FLAGS_START_COLLAPSED;
+    ASSERT(panel);
+    // copy layout data
+    struct nk_panel* nkPanel = nk_window_get_panel(getContext());
+    panel->mBounds = nkPanel->bounds;
+    panel->mBorder = nkPanel->border;
+    panel->mClip = nkPanel->clip;
+    panel->mFooterHeight = nkPanel->footer_height;
+    panel->mHasScrolling = (bool)nkPanel->has_scrolling;
+    panel->mHeaderHeight = nkPanel->header_height;
+    panel->mFlags = nkPanel->flags;
+    panel->pRows = NULL;
+    panel->mLayoutCursor = { 0, 0 };
+    panel->mRowCursor = { 0, 0 };
+}
 #endif
 
-    bool useDefaultFallbackFont = false;
+UIWindowInteraction uiBeginWidgetWindow(const UIWindowDesc* pDesc)
+{
+    struct nk_context*  ctx = getContext();
+    UIWindowInteraction result;
 
-#ifdef ENABLE_FORGE_FONTS
-    // Functions not accessible via normal interface header
-    extern void*    fntGetRawFontData(uint32_t fontID);
-    extern uint32_t fntGetRawFontDataSize(uint32_t fontID);
-
-    // Use Requested Forge Font
-    void*    pFontBuffer = fntGetRawFontData(pDesc->mFontID);
-    uint32_t fontBufferSize = fntGetRawFontDataSize(pDesc->mFontID);
-    if (pFontBuffer)
+    UIWindowFlags     flags = pDesc->mFlags;
+    struct nk_window* existingWindow = (struct nk_window*)uiFindWindowByTitle(pDesc->pWindowTitle);
+#if defined(TARGET_IOS) || defined(ANDROID)
+    flags |= UI_WINDOW_INIT_MINIMIZED;
+#endif
+    if (!existingWindow)
     {
-        // See if that specific font id and size is already in use, if so just reuse it
-        ptrdiff_t cachedFontIndex = -1;
-        for (ptrdiff_t i = 0; i < arrlen(pUserInterface->pCachedFontsArr); ++i)
+        pUserInterface->mFitCurrentWindowHeight = flags & UI_WINDOW_INIT_HEIGHT_FIT;
+
+        // Check if this new window was previously hidden
+        int     titleLen = (int)nk_strlen(pDesc->pWindowTitle);
+        nk_hash titleHash = nk_murmur_hash(pDesc->pWindowTitle, (int)titleLen, NK_WINDOW_TITLE);
+        for (uint32_t i = 0; i < arrlenu(pUserInterface->pWindowsToHide); i++)
         {
-            if (pUserInterface->pCachedFontsArr[i].mFontId == pDesc->mFontID &&
-                pUserInterface->pCachedFontsArr[i].mFontSize == pDesc->mFontSize)
+            if (titleHash == pUserInterface->pWindowsToHide[i])
             {
-                cachedFontIndex = i;
-
-                pComponent->pFont = pUserInterface->pCachedFontsArr[i].pFont;
-                pComponent->mFontTextureIndex = (uint32_t)i;
-
+                flags |= NK_WINDOW_HIDDEN;
+                arrdelswap(pUserInterface->pWindowsToHide, i);
                 break;
             }
         }
-
-        if (cachedFontIndex == -1) // didn't find that font in the cache
+    }
+    else
+    {
+        if (flags & UI_WINDOW_INIT_MINIMIZED)
         {
-            // Ensure we don't pass max amount of fonts
-            if (arrlen(pUserInterface->pCachedFontsArr) < pUserInterface->mMaxUIFonts)
+            flags &= ~(nk_flags)UI_WINDOW_INIT_MINIMIZED;
+            pUserInterface->mFitCurrentWindowHeight = flags & UI_WINDOW_INIT_HEIGHT_FIT;
+        }
+        else
+        {
+            pUserInterface->mFitCurrentWindowHeight = false;
+        }
+    }
+    pUserInterface->mHaveWindow = true;
+
+    result.panelType = UI_PANEL_WINDOW;
+    result.fillable = nk_begin(ctx, pDesc->pWindowTitle,
+                               nk_rect(pDesc->mStartPos[0], pDesc->mStartPos[1], pDesc->mStartSize[0], pDesc->mStartSize[1]), flags);
+
+    if (result.fillable)
+    {
+        struct nk_window* win = ctx->current;
+        UIBlackboard*     bb = &pUserInterface->mBlackboard;
+
+        if (bb->pWindowCache)
+        {
+            ASSERTFAIL("uiBeginWidgetWindow called before current window has been finished with uiEndWidgetWindow.");
+        }
+
+        // hashed window title that can be used to retrieve the nk_window with nk_find_window
+        result.id = win->name;
+
+        ptrdiff_t cacheIndex = hmgeti(pUserInterface->pWidgetMap, win); //-V::568, 574
+        if (cacheIndex == -1)
+        {
+            bb->pWindowCache = &hmput(pUserInterface->pWidgetMap, win, UIWindowCacheEntry{ 0 });
+        }
+        else
+        {
+            bb->pWindowCache = &pUserInterface->pWidgetMap[cacheIndex].value;
+        }
+
+#if CUSTOM_LAYOUT
+        // set a single column for the root group
+        nk_layout_row_dynamic(ctx, 0, 1);
+
+        // create root group without the title
+        UIWindowFlags groupFlags = flags;
+        groupFlags &= ~UI_WINDOW_TITLE;
+        ASSERT(UI_GROUP_IS_VISIBLE(uiBeginWidgetGroup(pDesc->pWindowTitle, groupFlags)));
+#endif
+    }
+
+    return result;
+}
+
+void uiEndWidgetWindow()
+{
+    UIBlackboard* bb = &pUserInterface->mBlackboard;
+
+#if CUSTOM_LAYOUT
+    uiEndWidgetGroup();
+#endif
+
+    if (bb->pWindowCache)
+    {
+        struct nk_window* win = (struct nk_window*)uiGetCurrentWindow();
+        if (win && pUserInterface->mFitCurrentWindowHeight)
+        {
+            nk_style*      style = &getContext()->style;
+            struct nk_rect windowBounds = nk_window_get_bounds(getContext());
+            struct nk_rect widgetBounds = nk_widget_bounds(getContext());
+            windowBounds.y += win->layout->header_height - style->window.padding.y;
+            widgetBounds.h += 2 * style->window.padding.y + win->layout->footer_height;
+            win->bounds.h = widgetBounds.y - windowBounds.y + widgetBounds.h;
+        }
+
+        bb->pWindowCache->mNextWidgetId = 0;
+        bb->pWindowCache->mTreeCounter = 0;
+        bb->pWindowCache = NULL;
+    }
+
+    nk_end(getContext());
+}
+
+/****************************************************************************/
+// MARK: - Widget Group Functions
+/****************************************************************************/
+#if CUSTOM_LAYOUT
+static bool beginWidgetGroupImpl(UIWidgetGroup* group, bool reconstruct, const char* title, UIWindowFlags flags)
+{
+    UILayoutPanel* panel = &group->mPanel;
+
+    if (reconstruct)
+    {
+        // allocate new group
+        bool fillable = nk_group_scrolled_offset_begin(getContext(), &panel->mOffsetX, &panel->mOffsetY, title, flags);
+        initPanelLayout(panel);
+        return fillable;
+    }
+    else
+    {
+        setPanelLayout(panel, NK_PANEL_GROUP, flags);
+        return panel;
+    }
+}
+#endif
+
+UIWindowInteraction uiBeginWidgetGroup(const char* title, UIWindowFlags flags)
+{
+    UIWindowInteraction result;
+    result.panelType = UI_PANEL_GROUP;
+
+#if CUSTOM_LAYOUT
+    UIBlackboard* bb = &pUserInterface->mBlackboard;
+
+    UIWidgetGroup* childGroup = NULL;
+    if (bb->pCurrentWidgetGroup)
+    {
+        // create new child group
+        if (bb->pCurrentWidgetGroup->ppChildGroups == NULL || arrlenu(bb->pCurrentWidgetGroup->ppChildGroups) == bb->mChildGroupIndex)
+        {
+            UIWidgetGroup newGroup = { 0 };
+            newGroup.pParentGroup = bb->pCurrentWidgetGroup;
+
+            childGroup = &arrput(bb->pCurrentWidgetGroup->ppChildGroups, newGroup);
+
+            result.fillable = beginWidgetGroupImpl(childGroup, true, title, flags);
+
+            createNewLayoutRow(&childGroup->mPanel, LAYOUT_DYNAMIC, 0, 1);
+        }
+        // get cached child group
+        else
+        {
+            childGroup = &bb->pCurrentWidgetGroup->ppChildGroups[bb->mChildGroupIndex];
+            result.fillable = beginWidgetGroupImpl(childGroup, false, title, flags);
+        }
+
+        bb->mGroupIndexStack[bb->mGroupIndexStackSize++] = ++bb->mChildGroupIndex;
+        bb->pCurrentWidgetGroup = childGroup;
+        bb->mChildGroupIndex = 0;
+    }
+    // initialize the root group
+    // this should only be done when starting a new window
+    else
+    {
+        UIWindowCacheEntry* cache = bb->pWindowCache;
+
+        bb->pCurrentWidgetGroup = childGroup = &cache->mRootGroup;
+        bb->mChildGroupIndex = 0;
+        bb->mGroupIndexStackSize = 0;
+
+        result.fillable = beginWidgetGroupImpl(childGroup, true, title, flags);
+    }
+
+    // sets up the starting row
+    layoutSpaceBeginImpl(LAYOUT_DYNAMIC, 0, 1, false);
+
+    // Nuklear friendly id for querying offsets
+    int titleLen = (int)nk_strlen(title);
+    result.id = childGroup->mId = nk_murmur_hash(title, titleLen, NK_PANEL_GROUP);
+#else
+    result.fillable = nk_group_begin(getContext(), title, flags) == 1;
+    // Nuklear friendly id for querying offsets
+    int titleLen = (int)nk_strlen(title);
+    result.id = nk_murmur_hash(title, titleLen, NK_PANEL_GROUP);
+#endif
+    return result;
+}
+
+void uiEndWidgetGroup() //-V::524
+{
+#if CUSTOM_LAYOUT
+    UIBlackboard* bb = &pUserInterface->mBlackboard;
+
+    UILayoutPanel* panel = &bb->pCurrentWidgetGroup->mPanel;
+    panel->mLayoutCursor = vec2(0, 0);
+    panel->mRowCursor = ivec2(0, 0);
+
+    bb->mChildGroupIndex = bb->mGroupIndexStack[bb->mGroupIndexStackSize--];
+    bb->pCurrentWidgetGroup = bb->pCurrentWidgetGroup->pParentGroup;
+
+    if (bb->pCurrentWidgetGroup)
+    {
+        panel = &bb->pCurrentWidgetGroup->mPanel;
+        bb->pCurrentLayoutRow = &panel->pRows[panel->mRowCursor.y];
+    }
+#endif
+    nk_group_end(getContext());
+}
+
+// Window utilities
+
+UIWindowHandle uiFindWindowByTitle(const char* title)
+{
+    int     titleLen = (int)nk_strlen(title);
+    nk_hash titleHash = nk_murmur_hash(title, (int)titleLen, NK_WINDOW_TITLE);
+    return nk_find_window(getContext(), titleHash, title);
+}
+
+UIWindowHandle uiGetCurrentWindow() { return getContext()->current; }
+
+vec2 uiGetWindowSize()
+{
+    const struct nk_window* wnd = (const struct nk_window*)uiGetCurrentWindow();
+    return vec2(wnd->bounds.w, wnd->bounds.h);
+}
+
+void uiPushWindowBackgroundColor(float4 color)
+{
+    struct nk_context* ctx = getContext();
+    struct nk_style*   style = &ctx->style;
+    struct nk_color    backgroundColor = float4ToNkColor(color);
+    nk_style_push_color(ctx, &style->window.background, backgroundColor);
+}
+
+void uiPopWindowBackgroundColor()
+{
+    struct nk_context* ctx = getContext();
+    nk_style_pop_color(ctx);
+}
+
+void uiPushWindowTransparency(float alpha)
+{
+    struct nk_context* ctx = getContext();
+    struct nk_style*   style = &ctx->style;
+    struct nk_color    backgroundColor = style->window.background;
+    backgroundColor.a = (nk_byte)(NK_SATURATE(alpha) * 255.0f);
+    nk_style_push_color(ctx, &style->window.background, backgroundColor);
+}
+
+void uiPopWindowTransparency() //-V::524
+{
+    struct nk_context* ctx = getContext();
+    nk_style_pop_color(ctx);
+}
+
+void uiUpdateWindowVisibilityByTitle(const char* title, bool visible)
+{
+    struct nk_window* win = (struct nk_window*)uiFindWindowByTitle(title);
+    if (!win)
+    {
+        int     titleLen = (int)nk_strlen(title);
+        nk_hash titleHash = nk_murmur_hash(title, (int)titleLen, NK_WINDOW_TITLE);
+        if (visible)
+        {
+            for (uint32_t i = 0; i < arrlenu(pUserInterface->pWindowsToHide); i++)
             {
-                pComponent->mFontTextureIndex =
-                    addImguiFont(pFontBuffer, fontBufferSize, NULL, pDesc->mFontID, pDesc->mFontSize, &pComponent->pFont);
+                if (titleHash == pUserInterface->pWindowsToHide[i])
+                {
+                    arrdelswap(pUserInterface->pWindowsToHide, i);
+                    break;
+                }
             }
-            else
-            {
-                LOGF(eWARNING, "uiAddComponent() has reached fonts capacity.  Consider increasing 'mMaxUIFonts' when initializing the "
-                               "user interface.");
-                useDefaultFallbackFont = true;
-            }
+        }
+        else
+        {
+            arrpush(pUserInterface->pWindowsToHide, titleHash);
+        }
+        return;
+    }
+
+    nk_window_show(getContext(), title, (nk_show_states)visible);
+}
+
+void uiUpdateWindowVisibilityByHandle(UIWindowHandle handle, bool visible)
+{
+    ASSERT(handle && "Attempted to show/hide an invalid window.");
+    nk_window_show(getContext(), ((struct nk_window*)handle)->name_string, (nk_show_states)visible);
+}
+
+/****************************************************************************/
+// MARK: - Layout Manipulation Functions
+/****************************************************************************/
+#if CUSTOM_LAYOUT
+static UILayoutRow* createNewLayoutRow(UILayoutPanel* panel, UILayoutFormat format, float rowHeight, int widgetCount)
+{
+    const struct nk_style* style = &getContext()->style;
+    UILayoutRow            newRow;
+    newRow.mType = format;
+    newRow.mHeight = rowHeight + style->window.spacing.y;
+    newRow.mPos = panel->mLayoutCursor;
+    newRow.mItemCount = widgetCount;
+    newRow.mTotalWidth = 0;
+    newRow.pItems = NULL;
+    return &arrput(panel->pRows, newRow);
+}
+#endif
+
+static void layoutSpaceBeginImpl(UILayoutFormat format, float rowHeight, int widgetCount, bool manualMode)
+{
+    struct nk_context* ctx = getContext();
+#if CUSTOM_LAYOUT
+    const struct nk_style* style = &ctx->style;
+    struct nk_window*      win = ctx->current;
+    UIBlackboard*          bb = &pUserInterface->mBlackboard;
+    UIWidgetGroup*         group = bb->pCurrentWidgetGroup;
+    UILayoutPanel*         panel = &group->mPanel;
+    UILayoutRow*           nextRow = NULL;
+
+    bb->mLayoutRowChanged = false;
+
+    if (panel->pRows && arrlenu(panel->pRows) != 0)
+    {
+        nextRow = &panel->pRows[panel->mRowCursor.getY()];
+        if (nextRow->mPos != panel->mLayoutCursor || nextRow->mType != format || nextRow->mHeight != rowHeight ||
+            nextRow->mItemCount != widgetCount)
+        {
+            nextRow->mPos = panel->mLayoutCursor;
+            nextRow->mType = format;
+            nextRow->mHeight = rowHeight;
+            nextRow->mItemCount = widgetCount;
+            bb->mLayoutRowChanged = true;
         }
     }
     else
     {
-        LOGF(eWARNING, "uiAddComponent() uses an unknown font id (%u).  Will fallback to default UI font.", pDesc->mFontID);
-        useDefaultFallbackFont = true;
-    }
-#else
-    useDefaultFallbackFont = true;
-#endif
-
-    if (useDefaultFallbackFont)
-    {
-        pComponent->pFont = pUserInterface->pDefaultFallbackFont;
-        pComponent->mFontTextureIndex = 0;
+        nextRow = createNewLayoutRow(panel, format, rowHeight, widgetCount);
+        bb->mLayoutRowChanged = true;
     }
 
-    pComponent->mInitialWindowRect = { pDesc->mStartPosition.x, pDesc->mStartPosition.y, pDesc->mStartSize.x, pDesc->mStartSize.y };
-
-    pComponent->mActive = true;
-    strcpy(pComponent->mTitle, pTitle);
-    pComponent->mAlpha = 1.0f;
-    arrpush(pUserInterface->mComponents, pComponent);
-
-    *ppUIComponent = pComponent;
-#else
-    (void)pTitle;
-    (void)pDesc;
-    (void)ppUIComponent;
-#endif
-}
-
-void uiRemoveComponent(UIComponent* pGui)
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pGui);
-
-    uiRemoveAllComponentWidgets(pGui);
-
-    ptrdiff_t componentIndex = 0;
-    for (ptrdiff_t i = 0; i < arrlen(pUserInterface->mComponents); ++i)
+    if (panel->mFlags & NK_WINDOW_DYNAMIC)
     {
-        UIComponent* pComponent = pUserInterface->mComponents[i];
-        if (pComponent == pGui)
-            componentIndex = i;
-    }
-
-    if (componentIndex < arrlen(pUserInterface->mComponents))
-    {
-        uiRemoveAllComponentWidgets(pGui);
-        arrdel(pUserInterface->mComponents, componentIndex);
-        arrfree(pGui->mWidgets);
-    }
-
-    tf_free(pGui);
-#else
-    (void)pGui;
-#endif
-}
-
-void uiSetComponentActive(UIComponent* pUIComponent, bool active)
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pUIComponent);
-    pUIComponent->mActive = active;
-#else
-    (void)pUIComponent;
-    (void)active;
-#endif
-}
-
-/****************************************************************************/
-// MARK: - Public UIWidget Add/Remove Functions
-/****************************************************************************/
-
-UIWidget* uiAddComponentWidget(UIComponent* pGui, const char* pLabel, const void* pWidget, WidgetType type, bool clone /* = true*/)
-{
-#ifdef ENABLE_FORGE_UI
-    UIWidget* pBaseWidget = (UIWidget*)tf_calloc(1, sizeof(UIWidget));
-    pBaseWidget->mType = type;
-    pBaseWidget->pWidget = (void*)pWidget;
-    strcpy(pBaseWidget->mLabel, pLabel);
-
-    arrpush(pGui->mWidgets, clone ? cloneWidget(pBaseWidget) : pBaseWidget);
-    arrpush(pGui->mWidgetsClone, clone);
-
-    if (clone)
-        tf_free(pBaseWidget);
-
-    return pGui->mWidgets[arrlen(pGui->mWidgets) - 1];
-#else
-    (void)pGui;
-    (void)pLabel;
-    (void)pWidget;
-    (void)type;
-    (void)clone;
-    return NULL;
-#endif
-}
-
-void uiRemoveComponentWidget(UIComponent* pGui, UIWidget* pWidget)
-{
-#ifdef ENABLE_FORGE_UI
-    ptrdiff_t i;
-    for (i = 0; i < arrlen(pGui->mWidgets); ++i)
-    {
-        if (pGui->mWidgets[i]->pWidget == pWidget->pWidget)
-            break;
-    }
-    if (i < arrlen(pGui->mWidgets))
-    {
-        UIWidget* iterWidget = pGui->mWidgets[i];
-        removeWidget(iterWidget, pGui->mWidgetsClone[i]);
-        arrdel(pGui->mWidgetsClone, i);
-        arrdel(pGui->mWidgets, i);
-    }
-#else
-    (void)pGui;
-    (void)pWidget;
-#endif
-}
-
-void uiRemoveAllComponentWidgets(UIComponent* pGui)
-{
-#ifdef ENABLE_FORGE_UI
-    for (ptrdiff_t i = 0; i < arrlen(pGui->mWidgets); ++i)
-    {
-        removeWidget(pGui->mWidgets[i], pGui->mWidgetsClone[i]); //-V595
-    }
-
-    arrfree(pGui->mWidgets);
-    arrfree(pGui->mWidgetsClone);
-#else
-    (void)pGui;
-#endif
-}
-
-/****************************************************************************/
-// MARK: - Safe Public Setter Functions
-/****************************************************************************/
-
-void uiSetComponentFlags(UIComponent* pGui, int32_t flags)
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pGui);
-
-    pGui->mFlags = flags;
-#else
-    (void)pGui;
-    (void)flags;
-#endif
-}
-
-void uiSetWidgetDeferred(UIWidget* pWidget, bool deferred)
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pWidget);
-
-    pWidget->mDeferred = deferred;
-#else
-    (void)pWidget;
-    (void)deferred;
-#endif
-}
-
-void uiSetWidgetOnHoverCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback)
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pWidget);
-
-    pWidget->pOnHoverUserData = pUserData;
-    pWidget->pOnHover = callback;
-#else
-    (void)pWidget;
-    (void)pUserData;
-    (void)callback;
-#endif
-}
-
-void uiSetWidgetOnActiveCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback)
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pWidget);
-
-    pWidget->pOnActiveUserData = pUserData;
-    pWidget->pOnActive = callback;
-#else
-    (void)pWidget;
-    (void)pUserData;
-    (void)callback;
-#endif
-}
-
-void uiSetWidgetOnFocusCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback)
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pWidget);
-
-    pWidget->pOnFocusUserData = pUserData;
-    pWidget->pOnFocus = callback;
-#else
-    (void)pWidget;
-    (void)pUserData;
-    (void)callback;
-#endif
-}
-
-void uiSetWidgetOnEditedCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback)
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pWidget);
-
-    pWidget->pOnEditedUserData = pUserData;
-    pWidget->pOnEdited = callback;
-#else
-    (void)pWidget;
-    (void)pUserData;
-    (void)callback;
-#endif
-}
-
-void uiSetWidgetOnDeactivatedCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback)
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pWidget);
-
-    pWidget->pOnDeactivatedUserData = pUserData;
-    pWidget->pOnDeactivated = callback;
-#else
-    (void)pWidget;
-    (void)pUserData;
-    (void)callback;
-#endif
-}
-
-void uiSetWidgetOnDeactivatedAfterEditCallback(UIWidget* pWidget, void* pUserData, WidgetCallback callback)
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pWidget);
-
-    pWidget->pOnDeactivatedAfterEditUserData = pUserData;
-    pWidget->pOnDeactivatedAfterEdit = callback;
-#else
-    (void)pWidget;
-    (void)pUserData;
-    (void)callback;
-#endif
-}
-
-/// Set whether or not a given UI Widget should be on the sameline than the previous one
-FORGE_API void uiSetSameLine(UIWidget* pGuiComponent, bool sameLine)
-{
-#ifdef ENABLE_FORGE_UI
-    pGuiComponent->mSameLine = sameLine;
-#else
-    (void)pGuiComponent;
-    (void)sameLine;
-#endif
-}
-
-void uiNewFrame()
-{
-#ifdef ENABLE_FORGE_UI
-    pUserInterface->mDynamicTexturesCount = 0;
-    ImGui::NewFrame();
-#endif
-}
-
-void uiEndFrame() { ImGui::EndFrame(); }
-
-/****************************************************************************/
-// MARK: - Private Platform Layer Life Cycle Functions
-/****************************************************************************/
-
-#ifdef ENABLE_FORGE_VR_UI
-// VR UI forward declaractions
-void initVRUserInterface();
-void exitVRUserInterface();
-void loadVRUserInterface(const UserInterfaceLoadDesc* pDesc);
-void unloadVRUserInterface(uint32_t unloadType);
-void updateVRUserMarker();
-void drawVRUserMarker();
-#endif
-
-static InputEnum gKeyMap[ImGuiKey_NamedKey_COUNT] = {};
-
-bool platformInitUserInterface()
-{
-#ifdef ENABLE_FORGE_UI
-    UserInterface* pAppUI = tf_new(UserInterface);
-
-    pAppUI->mShowDemoUiWindow = false;
-
-    pAppUI->mActive = true;
-
-    const uint32_t monitorIdx = getActiveMonitorIdx();
-    getMonitorDpiScale(monitorIdx, pAppUI->dpiScale);
-
-    //// init UI (input)
-    ImGui::SetAllocatorFunctions(alloc_func, dealloc_func);
-    pAppUI->context = ImGui::CreateContext();
-    ImGui::SetCurrentContext(pAppUI->context);
-
-    SetDefaultStyle();
-
-    ImGuiIO& io = ImGui::GetIO();
-
-    io.ConfigFlags = ImGuiConfigFlags_NavEnableGamepad | ImGuiConfigFlags_NavEnableKeyboard;
-
-    // Tell ImGui that we support ImDrawCmd::VtxOffset, otherwise ImGui will always set it to 0
-    io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
-
-    extern void InputFillImguiKeyMap(InputEnum * keyMap);
-    InputFillImguiKeyMap(gKeyMap);
-
-    pUserInterface = pAppUI;
-    pUserInterface->mFramePadding = float2(ImGui::GetStyle().FramePadding.x, ImGui::GetStyle().FramePadding.y);
-    pUserInterface->mWindowPadding = float2(ImGui::GetStyle().WindowPadding.x, ImGui::GetStyle().WindowPadding.y);
-
-#if defined(ENABLE_FORGE_VR_UI)
-    initVRUserInterface();
-#endif
-
-#endif
-
-    return true;
-}
-
-void platformExitUserInterface()
-{
-#ifdef ENABLE_FORGE_UI
-
-#if defined(ENABLE_FORGE_VR_UI)
-    exitVRUserInterface();
-#endif
-
-    for (ptrdiff_t i = 0; i < arrlen(pUserInterface->mComponents); ++i)
-    {
-        uiRemoveAllComponentWidgets(pUserInterface->mComponents[i]);
-        tf_free(pUserInterface->mComponents[i]);
-    }
-    arrfree(pUserInterface->mComponents);
-
-    ImGui::DestroyContext(pUserInterface->context);
-
-    tf_delete(pUserInterface);
-#endif
-}
-
-void platformUpdateUserInterface(float deltaTime)
-{
-#ifdef ENABLE_FORGE_UI
-    // Render can me nullptr when initUserInterface wasn't called, this can happen when the build compiled using
-    // ENABLED_FORGE_UI but then in runtime the App decided not to use the UI
-    if (pUserInterface->pRenderer == nullptr)
-    {
-        return;
-    }
-
-    deltaTime = deltaTime == 0.0f ? 0.016f : deltaTime;
-
-    ImGui::SetCurrentContext(pUserInterface->context);
-
-    ImGuiIO& io = ImGui::GetIO();
-    // Always show navigation highlight
-    io.NavActive = true;
-    io.NavVisible = true;
-    io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
-
-    // #TODO: Use window size as render-target size cannot be trusted to be the same as window size
-    io.DisplaySize.x = pUserInterface->mDisplayWidth;
-    io.DisplaySize.y = pUserInterface->mDisplayHeight;
-    io.DisplayFramebufferScale.x = pUserInterface->mWidth / pUserInterface->mDisplayWidth;
-    io.DisplayFramebufferScale.y = pUserInterface->mHeight / pUserInterface->mDisplayHeight;
-
-    float displayScale = min(io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-    io.FontGlobalScale = displayScale;
-    io.DeltaTime = deltaTime;
-
-    ImGuiStyle& style = ImGui::GetStyle();
-    style.FramePadding = { pUserInterface->mFramePadding.x * displayScale, pUserInterface->mFramePadding.y * displayScale };
-    style.WindowPadding = { pUserInterface->mWindowPadding.x * displayScale, pUserInterface->mWindowPadding.y * displayScale };
-
-    for (uint32_t k = ImGuiKey_NamedKey_BEGIN; k <= ImGuiKey_GamepadR3; ++k)
-    {
-        if (!gKeyMap[k - ImGuiKey_NamedKey_BEGIN])
+        if (bb->mLayoutRowChanged)
         {
-            continue;
+            saveLastWidgetOffset();
+            // draw background for dynamic panels
+            struct nk_rect            background;
+            struct nk_command_buffer* out = &win->buffer;
+            background.x = win->bounds.x;
+            background.w = win->bounds.w;
+            background.y = win->bounds.y + nextRow->mHeight - 1.0f;
+            background.h = nextRow->mHeight + 1.0f;
+            nk_fill_rect(out, background, 0, style->window.background);
+            nextRow->mBackgroundStart = getLastWidgetCommandStart();
+            nextRow->mBackgroundEnd = getLastWidgetCommandEnd();
         }
-        io.AddKeyEvent((ImGuiKey)k, inputGetValue(0, gKeyMap[k - ImGuiKey_NamedKey_BEGIN]));
-    }
-
-// On most platorms, the mouse position is retrieved from the actual hardware values.
-// In VR, we raycast the 2D layer to determine the cursor position
-#ifndef ENABLE_FORGE_VR_UI
-    const float x = inputGetValue(0, gKeyMap[ImGuiKey_MouseX1 - ImGuiKey_NamedKey_BEGIN]) * io.DisplayFramebufferScale.x;
-    const float y = inputGetValue(0, gKeyMap[ImGuiKey_MouseX2 - ImGuiKey_NamedKey_BEGIN]) * io.DisplayFramebufferScale.y;
-    const float wheel = inputGetValue(0, gKeyMap[ImGuiKey_MouseWheelX - ImGuiKey_NamedKey_BEGIN]) -
-                        inputGetValue(0, gKeyMap[ImGuiKey_MouseWheelY - ImGuiKey_NamedKey_BEGIN]);
-#if defined(ENABLE_FORGE_TOUCH_INPUT)
-    io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-#endif
-
-    io.AddMousePosEvent(x, y);
-    io.AddMouseWheelEvent(0.0f, wheel);
-    io.AddMouseButtonEvent(ImGuiMouseButton_Left, inputGetValue(0, gKeyMap[ImGuiKey_MouseLeft - ImGuiKey_NamedKey_BEGIN]));
-    io.AddMouseButtonEvent(ImGuiMouseButton_Right, inputGetValue(0, gKeyMap[ImGuiKey_MouseRight - ImGuiKey_NamedKey_BEGIN]));
-    io.AddMouseButtonEvent(ImGuiMouseButton_Middle, inputGetValue(0, gKeyMap[ImGuiKey_MouseMiddle - ImGuiKey_NamedKey_BEGIN]));
-#else
-    updateVRUserMarker();
-    const float x = pUserInterface->mVRLayer.mCursorLocation.x;
-    const float y = pUserInterface->mVRLayer.mCursorLocation.y;
-    if (pUserInterface->mVRLayer.mCursorValid)
-    {
-        io.AddMousePosEvent(x, y);
-        io.AddMouseButtonEvent(ImGuiMouseButton_Left, inputGetValue(0, pUserInterface->mVRInput.mRightTrigger));
-    }
-#endif
-
-    if (io.WantTextInput)
-    {
-        char32_t* chars;
-        uint32_t  charCount;
-        inputGetCharInput(&chars, &charCount);
-        for (uint32_t i = 0; i < charCount; ++i)
+        else
         {
-            io.AddInputCharacter(chars[i]);
+            // copy background command
+            pushbackCachedCommands(bb->pWindowCache, nextRow->mBackgroundStart, nextRow->mBackgroundEnd);
         }
     }
 
-    // (UIComponent*)[dyn_size]
-    UIComponent** activeComponents = NULL;
-    arrsetcap(activeComponents, arrlen(pUserInterface->mComponents));
+    bb->pCurrentLayoutRow = nextRow;
+    bb->mLayoutRowManualMode = manualMode;
 
-    for (ptrdiff_t i = 0; i < arrlen(pUserInterface->mComponents); ++i)
-        if (pUserInterface->mComponents[i]->mActive)
-            arrpush(activeComponents, pUserInterface->mComponents[i]);
-
-    if (arrlen(activeComponents) == 0)
+    // setup Nuklear row layout data
+    struct nk_panel* layout = win->layout;
+    struct nk_vec2   item_spacing = style->window.spacing;
+    switch (nextRow->mType)
     {
-        if (arrcap(activeComponents) > 0)
-            arrfree(activeComponents);
+    case LAYOUT_DYNAMIC:
+        (manualMode) ? layout->row.type = NK_LAYOUT_DYNAMIC_FREE : layout->row.type = NK_LAYOUT_DYNAMIC_FIXED;
+        break;
+    case LAYOUT_STATIC:
+        (manualMode) ? layout->row.type = NK_LAYOUT_STATIC_FREE : layout->row.type = NK_LAYOUT_STATIC_FIXED;
+        break;
     }
-
-    GUIDriverUpdate guiUpdate = {};
-    guiUpdate.pUIComponents = activeComponents;
-    guiUpdate.componentCount = (uint32_t)arrlenu(activeComponents);
-    guiUpdate.deltaTime = deltaTime;
-    guiUpdate.width = pUserInterface->mDisplayWidth;
-    guiUpdate.height = pUserInterface->mDisplayHeight;
-    guiUpdate.showDemoWindow = pUserInterface->mShowDemoUiWindow;
-
-    uiNewFrame();
-
-    if (pUserInterface->mActive)
-    {
-        if (guiUpdate.showDemoWindow)
-            ImGui::ShowDemoWindow();
-
-        pUserInterface->mLastUpdateCount = guiUpdate.componentCount;
-
-        for (uint32_t compIndex = 0; compIndex < guiUpdate.componentCount; ++compIndex)
-        {
-            if (!guiUpdate.pUIComponents)
-                continue;
-
-            UIComponent*          pComponent = guiUpdate.pUIComponents[compIndex];
-            char                  title[MAX_TITLE_STR_LENGTH] = { 0 };
-            int32_t               UIComponentFlags = pComponent->mFlags;
-            bool*                 pCloseButtonActiveValue = pComponent->mHasCloseButton ? &pComponent->mHasCloseButton : NULL;
-            const char* const*    contextualMenuLabels = pComponent->mContextualMenuLabels;
-            const WidgetCallback* contextualMenuCallbacks = pComponent->mContextualMenuCallbacks;
-            const size_t          contextualMenuCount = pComponent->mContextualMenuCount;
-            const float4*         pWindowRect = &pComponent->mInitialWindowRect;
-            float4*               pCurrentWindowRect = &pComponent->mCurrentWindowRect;
-            UIWidget**            pProps = pComponent->mWidgets;
-            ptrdiff_t             propCount = arrlen(pComponent->mWidgets);
-
-            strcpy(title, pComponent->mTitle);
-
-            if (title[0] == '\0')
-                snprintf(title, MAX_TITLE_STR_LENGTH, "##%llu", (unsigned long long)pComponent);
-            // Setup the ImGuiWindowFlags
-            ImGuiWindowFlags guiWinFlags = GUI_COMPONENT_FLAGS_NONE;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_TITLE_BAR)
-                guiWinFlags |= ImGuiWindowFlags_NoTitleBar;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_RESIZE)
-                guiWinFlags |= ImGuiWindowFlags_NoResize;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_MOVE)
-                guiWinFlags |= ImGuiWindowFlags_NoMove;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_SCROLLBAR)
-                guiWinFlags |= ImGuiWindowFlags_NoScrollbar;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_COLLAPSE)
-                guiWinFlags |= ImGuiWindowFlags_NoCollapse;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_ALWAYS_AUTO_RESIZE)
-                guiWinFlags |= ImGuiWindowFlags_AlwaysAutoResize;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_INPUTS)
-                guiWinFlags |= ImGuiWindowFlags_NoInputs;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_MEMU_BAR)
-                guiWinFlags |= ImGuiWindowFlags_MenuBar;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_HORIZONTAL_SCROLLBAR)
-                guiWinFlags |= ImGuiWindowFlags_HorizontalScrollbar;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_FOCUS_ON_APPEARING)
-                guiWinFlags |= ImGuiWindowFlags_NoFocusOnAppearing;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_BRING_TO_FRONT_ON_FOCUS)
-                guiWinFlags |= ImGuiWindowFlags_NoBringToFrontOnFocus;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_ALWAYS_VERTICAL_SCROLLBAR)
-                guiWinFlags |= ImGuiWindowFlags_AlwaysVerticalScrollbar;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_ALWAYS_HORIZONTAL_SCROLLBAR)
-                guiWinFlags |= ImGuiWindowFlags_AlwaysHorizontalScrollbar;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_ALWAYS_USE_WINDOW_PADDING)
-                guiWinFlags |= ImGuiWindowFlags_AlwaysUseWindowPadding;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_NAV_INPUT)
-                guiWinFlags |= ImGuiWindowFlags_NoNavInputs;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_NAV_FOCUS)
-                guiWinFlags |= ImGuiWindowFlags_NoNavFocus;
-            if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_DOCKING)
-                guiWinFlags |= ImGuiWindowFlags_NoDocking;
-
-            ImGui::PushFont((ImFont*)pComponent->pFont);
-            ImGui::PushStyleVar(ImGuiStyleVar_Alpha, pComponent->mAlpha);
-
-            if (pComponent->pPreProcessCallback)
-                pComponent->pPreProcessCallback(pComponent->pUserData);
-
-            bool result = ImGui::Begin(title, pCloseButtonActiveValue, guiWinFlags);
-            if (result)
-            {
-                // Setup the contextual menus
-                if (contextualMenuCount != 0 && ImGui::BeginPopupContextItem()) // <-- This is using IsItemHovered()
-                {
-                    for (size_t i = 0; i < contextualMenuCount; i++)
-                    {
-                        if (ImGui::MenuItem(contextualMenuLabels[i]))
-                        {
-                            if (contextualMenuCallbacks && contextualMenuCallbacks[i])
-                                contextualMenuCallbacks[i](pComponent->pUserData);
-                        }
-                    }
-                    ImGui::EndPopup();
-                }
-
-                bool overrideSize = false;
-                bool overridePos = false;
-
-                if ((UIComponentFlags & GUI_COMPONENT_FLAGS_NO_RESIZE) && !(UIComponentFlags & GUI_COMPONENT_FLAGS_ALWAYS_AUTO_RESIZE))
-                    overrideSize = true;
-
-                if (UIComponentFlags & GUI_COMPONENT_FLAGS_NO_MOVE)
-                    overridePos = true;
-
-                ImGui::SetWindowSize(float2(pWindowRect->z, pWindowRect->w), overrideSize ? ImGuiCond_Always : ImGuiCond_Once);
-                ImGui::SetWindowPos(float2(pWindowRect->x, pWindowRect->y), overridePos ? ImGuiCond_Always : ImGuiCond_Once);
-
-                if (UIComponentFlags & GUI_COMPONENT_FLAGS_START_COLLAPSED)
-                    ImGui::SetWindowCollapsed(true, ImGuiCond_Once);
-
-                for (ptrdiff_t i = 0; i < propCount; ++i)
-                {
-                    if (pProps[i] != nullptr)
-                    {
-                        processWidget(pProps[i]);
-                    }
-                }
-            }
-
-            float2 pos = ImGui::GetWindowPos();
-            float2 size = ImGui::GetWindowSize();
-            pCurrentWindowRect->x = pos.x;
-            pCurrentWindowRect->y = pos.y;
-            pCurrentWindowRect->z = size.x;
-            pCurrentWindowRect->w = size.y;
-            pUserInterface->mLastUpdateMin[compIndex] = pos;
-            pUserInterface->mLastUpdateMax[compIndex] = pos + size;
-
-            // Need to call ImGui::End event if result is false since we called ImGui::Begin
-            ImGui::End();
-
-            if (pComponent->pPostProcessCallback)
-                pComponent->pPostProcessCallback(pComponent->pUserData);
-
-            ImGui::PopStyleVar();
-            ImGui::PopFont();
-        }
-    }
-
-    uiEndFrame();
-
-    if (pUserInterface->mActive)
-    {
-        for (uint32_t compIndex = 0; compIndex < guiUpdate.componentCount; ++compIndex)
-        {
-            if (!guiUpdate.pUIComponents)
-                continue;
-
-            UIComponent* pComponent = guiUpdate.pUIComponents[compIndex];
-            UIWidget**   pProps = pComponent->mWidgets;
-            ptrdiff_t    propCount = arrlen(pComponent->mWidgets);
-
-            for (ptrdiff_t i = 0; i < propCount; ++i)
-            {
-                if (pProps[i] != nullptr)
-                {
-                    processWidgetCallbacks(pProps[i], true);
-                }
-            }
-        }
-    }
-
-    arrfree(activeComponents);
-
-    extern void updateProfilerUI();
-    updateProfilerUI();
+    layout->row.index = 0;
+    layout->row.columns = nextRow->mItemCount;
+    layout->at_y += layout->row.height;
+    if (nextRow->mHeight == 0.0f)
+        layout->row.height = NK_MAX(nextRow->mHeight, layout->row.min_height) + item_spacing.y;
+    else
+        layout->row.height = nextRow->mHeight + item_spacing.y;
 #else
-    (void)deltaTime;
+    UNREF_PARAM(manualMode);
+    nk_layout_space_begin(ctx, (nk_layout_format)format, rowHeight, widgetCount);
 #endif
 }
 
-/****************************************************************************/
-// MARK: - Private Static Reused Draw Functionalities
-/****************************************************************************/
-#if defined(ENABLE_FORGE_UI)
-static void cmdPrepareRenderingForUI(Cmd* pCmd, const float2& displayPos, const float2& displaySize, Pipeline* pPipeline,
-                                     const uint64_t vOffset, const uint64_t iOffset)
+void uiLayoutSpaceBegin(UILayoutFormat format, float rowHeight, int widgetCount)
 {
-    const float                  L = displayPos.x;
-    const float                  R = displayPos.x + displaySize.x;
-    const float                  T = displayPos.y;
-    const float                  B = displayPos.y + displaySize.y;
-    alignas(alignof(mat4)) float mvp[4][4] = {
-        { 2.0f / (R - L), 0.0f, 0.0f, 0.0f },
-        { 0.0f, 2.0f / (T - B), 0.0f, 0.0f },
-        { 0.0f, 0.0f, 0.5f, 0.0f },
-        { (R + L) / (L - R), (T + B) / (B - T), 0.5f, 1.0f },
-    };
-
-    BufferUpdateDesc update = { pUserInterface->pUniformBuffer[pUserInterface->frameIdx] };
-    beginUpdateResource(&update);
-    memcpy(update.pMappedData, &mvp, sizeof(mvp));
-    endUpdateResource(&update);
-
-    const uint32_t vertexStride = sizeof(ImDrawVert);
-
-    cmdSetViewport(pCmd, 0.0f, 0.0f, displaySize.x, displaySize.y, 0.0f, 1.0f);
-    cmdSetScissor(pCmd, (uint32_t)displayPos.x, (uint32_t)displayPos.y, (uint32_t)displaySize.x, (uint32_t)displaySize.y);
-
-    cmdBindPipeline(pCmd, pPipeline);
-    cmdBindIndexBuffer(pCmd, pUserInterface->pIndexBuffer, sizeof(ImDrawIdx) == sizeof(uint16_t) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32,
-                       iOffset);
-    cmdBindVertexBuffer(pCmd, 1, &pUserInterface->pVertexBuffer, &vertexStride, &vOffset);
-    cmdBindDescriptorSet(pCmd, pUserInterface->frameIdx, pUserInterface->pDescriptorSet);
+    layoutSpaceBeginImpl(format, rowHeight, widgetCount, true);
 }
 
-static void cmdDrawUICommand(Cmd* pCmd, const ImDrawCmd* pImDrawCmd, const float2& displayPos, const float2& displaySize,
-                             Pipeline** ppPipelineInOut, Pipeline** ppPrevPipelineInOut, uint32_t& globalVtxOffsetInOut,
-                             uint32_t& globalIdxOffsetInOut, uint32_t& prevSetIndexInOut, int32_t vertexCount, int32_t indexCount)
+void uiLayoutSpacePush(vec2 pos, vec2 size)
 {
-    //{
-    //	const ImDrawCmd* pImDrawCmd = &pCmdList->CmdBuffer[i];
-    //	if (pImDrawCmd->UserCallback)
-    //	{
-    //		// User callback (registered via ImDrawList::AddCallback)
-    //		pImDrawCmd->UserCallback(pCmdList, pImDrawCmd);
-    //	}
-    //	else
-    //	{
-    //  Clamp to viewport as cmdSetScissor() won't accept values that are off bounds
-    float2 clipMin = { clamp(pImDrawCmd->ClipRect.x - displayPos.x, 0.0f, displaySize.x),
-                       clamp(pImDrawCmd->ClipRect.y - displayPos.y, 0.0f, displaySize.y) };
-    float2 clipMax = { clamp(pImDrawCmd->ClipRect.z - displayPos.x, 0.0f, displaySize.x),
-                       clamp(pImDrawCmd->ClipRect.w - displayPos.y, 0.0f, displaySize.y) };
-    if (clipMax.x <= clipMin.x || clipMax.y <= clipMin.y)
+    struct nk_context* ctx = getContext();
+#if CUSTOM_LAYOUT
+    UIBlackboard*    bb = &pUserInterface->mBlackboard;
+    UILayoutPanel*   panel = &bb->pCurrentWidgetGroup->mPanel;
+    UILayoutRow*     row = bb->pCurrentLayoutRow;
+    UILayoutRowItem* item = row->pItems && arrlenu(row->pItems) > panel->mRowCursor[0] ? &row->pItems[panel->mRowCursor[0]] : NULL;
+
+    ASSERT(bb->mLayoutRowManualMode);
+
+    if (!item)
     {
-        return;
+        UILayoutRowItem newItem;
+        item = &arrput(row->pItems, newItem);
+        bb->mLayoutRowChanged = true;
     }
-    if (!pImDrawCmd->ElemCount)
+    else if (item->mOffset != pos || item->mWidth != size[0] || item->mHeight != size[1])
     {
-        return;
+        bb->mLayoutRowChanged = true;
     }
 
-    uint2 offset = { (uint32_t)clipMin.x, (uint32_t)clipMin.y };
-    uint2 ext = { (uint32_t)(clipMax.x - clipMin.x), (uint32_t)(clipMax.y - clipMin.y) };
-    cmdSetScissor(pCmd, offset.x, offset.y, ext.x, ext.y);
-
-    ptrdiff_t id = (ptrdiff_t)pImDrawCmd->TextureId;
-    uint32_t  setIndex = (uint32_t)id;
-    if (id >= pUserInterface->mMaxUIFonts)
+    if (bb->mLayoutRowChanged)
     {
-        if (pUserInterface->mDynamicTexturesCount >= pUserInterface->mMaxDynamicUIUpdatesPerBatch)
+        item->mWidth = size[0];
+        item->mHeight = size[1];
+        item->mOffset = pos;
+    }
+
+    struct nk_panel* layout = ctx->current->layout;
+    ASSERT(layout);
+    layout->row.item = nk_rect(item->mOffset[0], item->mOffset[1], item->mWidth, item->mHeight);
+    layout->row.index = panel->mRowCursor[0];
+
+    panel->mRowCursor[0]++;
+    panel->mLayoutCursor = pos;
+#else
+    nk_layout_space_push(ctx, nk_rect(pos.x, pos.y, size.x, size.y));
+#endif
+}
+
+void uiLayoutSpaceEnd()
+{
+    struct nk_context* ctx = getContext();
+#if CUSTOM_LAYOUT
+    UIBlackboard*  bb = &pUserInterface->mBlackboard;
+    UILayoutPanel* panel = &bb->pCurrentWidgetGroup->mPanel;
+    UILayoutRow*   row = bb->pCurrentLayoutRow;
+
+    if (bb->mLayoutRowChanged)
+    {
+        float totalHeight = 0;
+        float totalWidth = 0;
+        for (int i = 0; i < row->mItemCount; i++)
         {
-            LOGF(eWARNING,
-                 "Too many dynamic UIs.  Consider increasing 'mMaxDynamicUIUpdatesPerBatch' when initializing the user interface.");
-            return;
+            UILayoutRowItem* item = &row->pItems[i];
+            totalHeight += item->mHeight;
+            totalWidth += item->mWidth;
         }
-        Texture* tex = hmgetp(pUserInterface->pTextureHashmap, id)->value;
+        row->mHeight = max(totalHeight, row->mHeight);
+        row->mTotalWidth = totalWidth;
+    }
 
-        DescriptorData params[2] = {};
-        params[0].mIndex = SRT_RES_IDX(ImguiSrtData, PerBatch, gTexture);
-        params[0].ppTextures = &tex;
-        params[1].mIndex = SRT_RES_IDX(ImguiSrtData, PerBatch, gUniformBlock);
-        params[1].ppBuffers = &pUserInterface->pUniformBuffer[0];
-        updateDescriptorSet(pUserInterface->pRenderer, setIndex, pUserInterface->pDescriptorSet, 2, params);
+    panel->mLayoutCursor[0] = 0.0f;
+    panel->mLayoutCursor[1] = row->mPos[1] + row->mHeight;
 
-        uint32_t pipelineIndex = (uint32_t)log2((float)params[0].ppTextures[0]->mSampleCount);
-        *ppPipelineInOut = pUserInterface->pPipelineTextured[pipelineIndex];
+    struct nk_panel* layout = ctx->current->layout;
+    ASSERT(layout);
+    nk_zero(&layout->row.item, sizeof(layout->row.item));
+
+    panel->mRowCursor[1]++;
+    panel->mRowCursor[0] = 0;
+#else
+    nk_layout_space_end(ctx);
+#endif
+}
+
+void uiLayoutRow(UILayoutFormat format, float rowHeight, int widgetCount, const float* widgetWidths)
+{
+    nk_layout_row(getContext(), (nk_layout_format)format, rowHeight, widgetCount, widgetWidths);
+}
+
+void uiLayoutAutoRows(int colsPerRow) { uiLayoutDynamicRows(0, colsPerRow); }
+
+void uiLayoutAutoTextRows(int colsPerRow) { uiLayoutDynamicTextRows(0, colsPerRow); }
+
+void uiLayoutDynamicRows(float rowHeight, int colsPerRow) { nk_layout_row_dynamic(getContext(), rowHeight, colsPerRow); }
+
+void uiLayoutDynamicTextRows(float rowHeight, int colsPerRow)
+{
+    uiLayoutDynamicRows(NK_MAX(pUserInterface->mFontHeight + 0.01f, rowHeight), colsPerRow);
+}
+
+void uiLayoutSetMinRowHeight(float minHeight) { nk_layout_set_min_row_height(getContext(), minHeight); }
+
+void uiLayoutHorizontalSpace(int cols) { nk_spacing(getContext(), cols); }
+
+// Layout helpers
+vec2 uiLayoutGetTextSize(const char* text, int textLength)
+{
+    const struct nk_style* style = &getContext()->style;
+    struct nk_vec2         padding = style->text.padding;
+
+    float textWidth = style->font->width(style->font->userdata, style->font->height, text, textLength);
+    textWidth += (4 * padding.x);
+    float textHeight = (style->font->height + 2 * padding.y);
+
+    return vec2(textWidth, textHeight);
+}
+
+float uiLayoutGetFontHeight() { return pUserInterface->mFontHeight; }
+
+vec2 uiLayoutGetPadding()
+{
+    const struct nk_style* style = &getContext()->style;
+    return { style->window.padding.x, style->window.padding.y };
+}
+
+float4 uiLayoutSpaceBounds()
+{
+    struct nk_rect spaceBounds = nk_layout_space_bounds(getContext());
+    struct nk_rect windowBounds = nk_window_get_bounds(getContext());
+    return { spaceBounds.x - windowBounds.x, spaceBounds.y - windowBounds.y, spaceBounds.w, spaceBounds.h };
+}
+
+#if CUSTOM_LAYOUT
+// automatically provides widget bounds and advances the layout row if manual mode is not enabled
+static struct nk_rect layoutWidgetSpace()
+{
+    UIBlackboard* bb = &pUserInterface->mBlackboard;
+
+    ASSERT(!bb->mLayoutRowManualMode);
+
+    UILayoutPanel*   panel = &bb->pCurrentWidgetGroup->mPanel;
+    UILayoutRow*     row = bb->pCurrentLayoutRow;
+    UILayoutRowItem* item = row->pItems && arrlenu(row->pItems) > panel->mRowCursor[0] ? &row->pItems[panel->mRowCursor[0]] : NULL;
+
+    if (!item)
+    {
+        UILayoutRowItem newItem;
+        item = &arrput(row->pItems, newItem);
+        bb->mLayoutRowChanged = true;
+    }
+    else if (item->mOffset.getX() != panel->mLayoutCursor.getX() || item->mOffset.getY() != panel->mLayoutCursor.getY())
+    {
+        bb->mLayoutRowChanged = true;
+    }
+
+    if (!bb->mLayoutRowChanged)
+    {
+        return nk_rect(item->mOffset.getX(), item->mOffset.getY(), item->mWidth, item->mHeight);
+    }
+
+    struct nk_rect     newBounds;
+    struct nk_context* ctx = getContext();
+    struct nk_window*  wnd = ctx->current;
+    nk_layout_widget_space(&newBounds, ctx, wnd, true);
+    return newBounds;
+}
+
+static void advanceLayoutRow(UILayoutPanel* panel, struct nk_rect extent)
+{
+    UIBlackboard* bb = &pUserInterface->mBlackboard;
+
+    panel->mRowCursor[0]++;
+
+    if (panel->mRowCursor[0] > bb->pCurrentLayoutRow->mItemCount)
+    {
+        UILayoutRow* row = bb->pCurrentLayoutRow;
+        uiLayoutSpaceEnd();
+        if (panel->pRows && arrlenu(panel->pRows) != 0)
+        {
+            row = &panel->pRows[panel->mRowCursor.getY()];
+        }
+        layoutSpaceBeginImpl(row->mType, row->mHeight, row->mItemCount, false);
     }
     else
     {
-        *ppPipelineInOut = pUserInterface->pPipelineTextured[0];
-    }
+        panel->mLayoutCursor[0] = extent.x;
+        panel->mLayoutCursor[1] = extent.y;
 
-    if (*ppPrevPipelineInOut != *ppPipelineInOut)
+        struct nk_panel* layout = getContext()->current->layout;
+        ASSERT(layout);
+        layout->row.item = extent;
+        layout->row.index = panel->mRowCursor[0];
+    }
+}
+
+static struct nk_rect getNextWidgetBounds()
+{
+    struct nk_context* ctx = getContext();
+    struct nk_rect     nextBounds;
+
+    UIBlackboard*    bb = &pUserInterface->mBlackboard;
+    struct nk_panel* layout = ctx->current->layout;
+    UILayoutPanel*   panel = &bb->pCurrentWidgetGroup->mPanel;
+    ASSERT(layout);
+    if (bb->mLayoutRowManualMode)
     {
-        cmdBindPipeline(pCmd, *ppPipelineInOut);
-        *ppPrevPipelineInOut = *ppPipelineInOut;
+        nextBounds = layout->row.item;
     }
-
-    if (setIndex != prevSetIndexInOut)
+    else
     {
-        cmdBindDescriptorSet(pCmd, setIndex, pUserInterface->pDescriptorSet);
-        prevSetIndexInOut = setIndex;
+        nextBounds = layoutWidgetSpace();
     }
 
-    const uint32_t vtxSize = round_up(vertexCount * sizeof(ImDrawVert), pCmd->pRenderer->pGpu->mUploadBufferAlignment);
-    const uint32_t idxSize = round_up(indexCount * sizeof(ImDrawIdx), pCmd->pRenderer->pGpu->mUploadBufferAlignment);
-    cmdDrawIndexed(pCmd, pImDrawCmd->ElemCount, pImDrawCmd->IdxOffset + globalIdxOffsetInOut, pImDrawCmd->VtxOffset + globalVtxOffsetInOut);
-    globalIdxOffsetInOut += idxSize / sizeof(ImDrawIdx);
-    globalVtxOffsetInOut += round_up(vtxSize, sizeof(ImDrawVert)) / sizeof(ImDrawVert);
+    advanceLayoutRow(panel, nextBounds);
+
+    return nextBounds;
+}
+#endif
+
+/****************************************************************************/
+// MARK: - Font Public Functions
+/****************************************************************************/
+
+/****************************************************************************/
+// MARK: - Nuklear Font Callbacks
+/****************************************************************************/
+
+void queryGlyphData(nk_handle handle, float font_height, struct nk_user_font_glyph* glyph, nk_rune codepoint, nk_rune next_codepoint)
+{
+    uint32_t fontId = handle.id;
+
+    // TODO: Get rid of stb_truetype, unicode, font atlas in nuklear
+
+    FontGlyphQueryDesc queryDesc{};
+    queryDesc.mFontID = fontId;
+    queryDesc.mFontSize = font_height / pUserInterface->mFontDpiScale;
+    queryDesc.mFontAlignmentVertical = FONT_ALIGN_TOP;
+    queryDesc.mCodepoint = codepoint;
+    queryDesc.mAdditionalCodepoint = next_codepoint;
+    queryDesc.mAdditionalCodepointIsNext = true;
+
+    FontGlyphData glyphData = fntQueryGlyph(&queryDesc);
+
+    glyph->width = glyphData.mWidth;
+    glyph->height = glyphData.mHeight;
+    glyph->xadvance = glyphData.mXAdvance;
+    glyph->uv[0].x = glyphData.mUv[0].x;
+    glyph->uv[0].y = glyphData.mUv[0].y;
+    glyph->uv[1].x = glyphData.mUv[1].x;
+    glyph->uv[1].y = glyphData.mUv[1].y;
+    glyph->offset.x = glyphData.mOffset.x;
+    glyph->offset.y = glyphData.mOffset.y;
+}
+
+float queryTextWidth(nk_handle handle, float h, const char* text, int len)
+{
+    uint32_t fontId = handle.id;
+
+    FontGlyphQueryDesc queryDesc = {};
+    queryDesc.mFontID = fontId;
+    queryDesc.mFontSize = h / pUserInterface->mFontDpiScale;
+    queryDesc.mAdditionalCodepointIsNext = false;
+
+    float width = 0.0f;
+
+    // Optimization specific to text wrapping. Queries are done repeatedly after
+    // adding a single codepoint. If this is the case, reuse the previous result.
+    bool                                  optimizedMeasure = false;
+    struct UserInterface::LastWidthQuery* lastQuery = &pUserInterface->mLastWidthQuery;
+    if (text == lastQuery->pStr && len > 0 && queryDesc.mFontID == lastQuery->mFontID && queryDesc.mFontSize == lastQuery->mFontSize)
+    {
+        if (len == lastQuery->mLength)
+        {
+            width = lastQuery->mWidth;
+            optimizedMeasure = true;
+        }
+        else if (len > lastQuery->mLength)
+        {
+            // Consume a single codepoint, then check whether that was all that was added
+            const char*    current = &text[lastQuery->mLength];
+            uint32_t       utf8State = 0;
+            GlyphCodepoint codepoint = 0;
+            while (fntConsumeByte(&utf8State, &codepoint, *current++))
+            {
+                continue;
+            }
+
+            if (current == text + len)
+            {
+                queryDesc.mCodepoint = codepoint;
+                queryDesc.mAdditionalCodepoint = lastQuery->mCodepoint;
+                FontGlyphData glyphData = fntQueryGlyph(&queryDesc);
+                width = lastQuery->mWidth + glyphData.mXAdvance;
+                lastQuery->mCodepoint = codepoint;
+                optimizedMeasure = true;
+            }
+        }
+    }
+
+    if (!optimizedMeasure)
+    {
+        const char*    current = text;
+        uint32_t       utf8State = 0;
+        GlyphCodepoint codepoint = 0, lastCodepoint = 0;
+        while (current < text + len)
+        {
+            if (fntConsumeByte(&utf8State, &codepoint, *current++))
+            {
+                continue;
+            }
+
+            queryDesc.mCodepoint = codepoint;
+            queryDesc.mAdditionalCodepoint = lastCodepoint;
+            FontGlyphData glyphData = fntQueryGlyph(&queryDesc);
+            width += glyphData.mXAdvance;
+
+            lastCodepoint = codepoint;
+        }
+        lastQuery->mCodepoint = lastCodepoint;
+    }
+
+    lastQuery->pStr = text;
+    lastQuery->mLength = len;
+    lastQuery->mFontID = queryDesc.mFontID;
+    lastQuery->mFontSize = queryDesc.mFontSize;
+    lastQuery->mWidth = width;
+
+    return width;
 }
 
 #endif // ENABLE_FORGE_UI
 
 /****************************************************************************/
-// MARK: - Public App Layer Life Cycle Functions
+// MARK: - Application Life Cycle
 /****************************************************************************/
 
-void initUserInterface(UserInterfaceDesc* pDesc)
+FORGE_API void initUserInterface(UserInterfaceDesc* pDesc)
 {
 #ifdef ENABLE_FORGE_UI
     pUserInterface->pRenderer = pDesc->pRenderer;
     pUserInterface->pPipelineCache = pDesc->pCache;
-    pUserInterface->mMaxDynamicUIUpdatesPerBatch = pDesc->mMaxDynamicUIUpdatesPerBatch;
-    pUserInterface->mMaxUIFonts = pDesc->mMaxUIFonts + 1; // +1 to account for a default fallback font
+    pUserInterface->mMaxUserTextures = pDesc->mMaxUserTextures;
     pUserInterface->mFrameCount = pDesc->mFrameCount;
     pUserInterface->mCompactLayout = pDesc->mCompactLayout;
     ASSERT(pUserInterface->mFrameCount <= MAX_FRAMES);
-    /************************************************************************/
+
     // Rendering resources
-    /************************************************************************/
     BufferLoadDesc vbDesc = {};
     vbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
     vbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
@@ -3287,8 +2202,10 @@ void initUserInterface(UserInterfaceDesc* pDesc)
 
     BufferLoadDesc ibDesc = vbDesc;
     ibDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_INDEX_BUFFER;
+    ibDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
     ibDesc.mDesc.mSize = INDEX_BUFFER_SIZE * pDesc->mFrameCount;
-    vbDesc.mDesc.pName = "UI Index Buffer";
+    ibDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+    ibDesc.mDesc.pName = "UI Index Buffer";
     ibDesc.ppBuffer = &pUserInterface->pIndexBuffer;
     addResource(&ibDesc, NULL);
 
@@ -3297,7 +2214,7 @@ void initUserInterface(UserInterfaceDesc* pDesc)
     ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
     ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
     ubDesc.mDesc.mSize = sizeof(mat4);
-    vbDesc.mDesc.pName = "UI Uniform Buffer";
+    ubDesc.mDesc.pName = "UI Uniform Buffer";
     for (uint32_t i = 0; i < pDesc->mFrameCount; ++i)
     {
         ubDesc.ppBuffer = &pUserInterface->pUniformBuffer[i];
@@ -3324,47 +2241,139 @@ void initUserInterface(UserInterfaceDesc* pDesc)
     vertexLayout->mAttribs[2].mOffset =
         vertexLayout->mAttribs[1].mOffset + TinyImageFormat_BitSizeOfBlock(pUserInterface->mVertexLayoutTextured.mAttribs[1].mFormat) / 8;
 
-    ImGuiIO& io = ImGui::GetIO();
-    io.IniFilename = pDesc->mSettingsFilename;
+    // 1x2 white texture for Nuklear convert config
+    TextureDesc nullTexDesc = {};
+    nullTexDesc.mArraySize = 1;
+    nullTexDesc.mDepth = 1;
+    nullTexDesc.mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+    nullTexDesc.mHeight = 2; // needs to be 2 to prevent treating the texture as 1D
+    nullTexDesc.mWidth = 1;
+    nullTexDesc.mMipLevels = 1;
+    nullTexDesc.mSampleCount = SAMPLE_COUNT_1;
+    nullTexDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    nullTexDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+    nullTexDesc.pName = "uiNullTex";
 
-    if (pDesc->mEnableDocking)
-        io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    TextureLoadDesc nullTexLoadDesc = {};
+    nullTexLoadDesc.pDesc = &nullTexDesc;
+    nullTexLoadDesc.ppTexture = &pUserInterface->pNullTexture;
+    addResource(&nullTexLoadDesc, NULL);
 
-    // Add a default fallback font (at index 0)
-    uint32_t fallbackFontTexId = addImguiFont(NULL, 0, NULL, UINT_MAX, 0.f, &pUserInterface->pDefaultFallbackFont);
-    ASSERT(fallbackFontTexId == FALLBACK_FONT_TEXTURE_INDEX);
+    TextureUpdateDesc texUpdateDesc = { pUserInterface->pNullTexture, 0, 1, 0, 1, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+    beginUpdateResource(&texUpdateDesc);
+    TextureSubresourceUpdate subresource = texUpdateDesc.getSubresourceUpdateDesc(0, 0);
+    for (uint32_t r = 0; r < subresource.mRowCount; ++r)
+    {
+        const float4 whiteColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+        memcpy(subresource.pMappedData + r * subresource.mSrcRowStride, &whiteColor, subresource.mSrcRowStride);
+    }
+    endUpdateResource(&texUpdateDesc);
+
+    // init internal allocator for Nuklear
+    pUserInterface->mAllocator.alloc = alloc_func;
+    pUserInterface->mAllocator.free = free_func;
+    pUserInterface->mAllocator.userdata.ptr = NULL;
+
+    nk_buffer_init(&pUserInterface->mCmdBuffer, &pUserInterface->mAllocator, NK_BUFFER_DEFAULT_INITIAL_SIZE);
+    nk_buffer_init(&pUserInterface->mLastBuffer, &pUserInterface->mAllocator, NK_BUFFER_DEFAULT_INITIAL_SIZE);
+
+    static const struct nk_draw_vertex_layout_element vertex_layout[] = {
+        { NK_VERTEX_POSITION, NK_FORMAT_FLOAT, NK_OFFSETOF(UIVertex, pos) },
+        { NK_VERTEX_TEXCOORD, NK_FORMAT_FLOAT, NK_OFFSETOF(UIVertex, uv) },
+        { NK_VERTEX_COLOR, NK_FORMAT_R8G8B8A8, NK_OFFSETOF(UIVertex, color) },
+        { NK_VERTEX_LAYOUT_END }
+    };
+
+    // setup Nuklear's convert config for converting draw commands to vertex output
+    pUserInterface->mConvertCfg.shape_AA = NK_ANTI_ALIASING_ON;
+    pUserInterface->mConvertCfg.line_AA = NK_ANTI_ALIASING_ON;
+    pUserInterface->mConvertCfg.vertex_layout = vertex_layout;
+    pUserInterface->mConvertCfg.vertex_size = sizeof(UIVertex);
+    pUserInterface->mConvertCfg.vertex_alignment = NK_ALIGNOF(UIVertex);
+    // TODO: parameterize these
+    pUserInterface->mConvertCfg.circle_segment_count = 22;
+    pUserInterface->mConvertCfg.curve_segment_count = 22;
+    pUserInterface->mConvertCfg.arc_segment_count = 22;
+    pUserInterface->mConvertCfg.global_alpha = 1.0f;
+    pUserInterface->mConvertCfg.tex_null.texture.ptr = pUserInterface->pNullTexture;
+    pUserInterface->mConvertCfg.tex_null.texture.id = -1;
+    pUserInterface->mConvertCfg.tex_null.uv = { 0, 0 };
+
+    pUserInterface->mFontHeight = pDesc->mFontHeight;
+    pUserInterface->mFontAtlasSize = int2(0);
+    pUserInterface->mFontAtlasUpdated = false;
+    pUserInterface->mFontDpiScale = min(pUserInterface->dpiScale[0], pUserInterface->dpiScale[1]);
+
+    // cache provided font ids and initialize Nuklear
+    ASSERT(pDesc->pFontIds);
+    ASSERT(pDesc->mSelectedFontIdIndex < pDesc->mFontIdsCount && pDesc->mFontIdsCount > 0);
+    bool nuklearInitialized = false;
+    arrsetlen(pUserInterface->pCachedFonts, 0);
+    for (uint32_t i = 0; i < pDesc->mFontIdsCount; i++)
+    {
+        arrput(pUserInterface->pCachedFonts, UIFontCache{});
+        UIFontCache* fontCache = &arrlast(pUserInterface->pCachedFonts);
+        fontCache->mFontId = pDesc->pFontIds[i];
+
+        nk_user_font* font = &fontCache->mFont;
+        font->userdata.id = i;
+        font->height = pUserInterface->mFontHeight * pUserInterface->mFontDpiScale;
+        font->width = queryTextWidth;
+        font->query = queryGlyphData;
+        font->texture.id = i;
+
+        if (i == pDesc->mSelectedFontIdIndex)
+        {
+            pUserInterface->mCurrentFontIndex = i;
+            nk_init(getContext(), &pUserInterface->mAllocator, font);
+
+            nuklearInitialized = true;
+        }
+    }
+    if (!nuklearInitialized)
+    {
+        ASSERTFAIL("Could not initialize UI system with provided mSelectedFontIdIndex. Defaulting to the first provided font ID.");
+        if (!arrempty(pUserInterface->pCachedFonts))
+        {
+            nk_init(getContext(), &pUserInterface->mAllocator, &pUserInterface->pCachedFonts[0].mFont);
+        }
+        else
+        {
+            ASSERTFAIL("No font IDs were provided to initUserInterface. Make sure mFontIdsCount is non-zero.");
+        }
+    }
+
+    fillDefaultInputKeyMap(pUserInterface->mInputKeyMap, pUserInterface->mInputButtonMap, &pUserInterface->mInputCursorBindings.x,
+                           &pUserInterface->mInputCursorBindings.y, &pUserInterface->mInputScrollBindings.down,
+                           &pUserInterface->mInputScrollBindings.up);
+
+    setDefaultStyle();
+
+    pUserInterface->mInitialized = true;
 #else
     (void)pDesc;
 #endif
 }
 
-void exitUserInterface()
+FORGE_API void exitUserInterface()
 {
-#ifdef ENABLE_FORGE_UI
+    arrfree(pUserInterface->pWindowsToHide);
+    arrfree(pUserInterface->pCachedFonts);
+    hmfree(pUserInterface->pWidgetMap);
+
     removeResource(pUserInterface->pVertexBuffer);
     removeResource(pUserInterface->pIndexBuffer);
-    for (uint32_t i = 0; i < pUserInterface->mFrameCount; ++i)
+    for (uint32_t s = 0; s < pUserInterface->mFrameCount; ++s)
     {
-        if (pUserInterface->pUniformBuffer[i])
-        {
-            removeResource(pUserInterface->pUniformBuffer[i]);
-            pUserInterface->pUniformBuffer[i] = NULL;
-        }
+        removeResource(pUserInterface->pUniformBuffer[s]);
     }
+    removeResource(pUserInterface->pNullTexture);
 
-    for (ptrdiff_t i = 0; i < arrlen(pUserInterface->pCachedFontsArr); ++i)
-        removeResource(pUserInterface->pCachedFontsArr[i].pFontTex);
+    nk_buffer_free(&pUserInterface->mCmdBuffer);
+    nk_buffer_free(&pUserInterface->mLastBuffer);
+    nk_free(&pUserInterface->mContext);
 
-    arrfree(pUserInterface->pCachedFontsArr);
-    hmfree(pUserInterface->pTextureHashmap);
-
-    // Resources can no longer be used. Force ImGui to clear all use:
-    {
-        ImGui::SetCurrentContext(pUserInterface->context);
-        uiNewFrame();
-        uiEndFrame();
-    }
-#endif
+    pUserInterface->mInitialized = false;
 }
 
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
@@ -3831,37 +2840,92 @@ void drawVRUserMarker(Cmd* pCmd)
 
 #endif
 
-void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
+FORGE_API void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 {
 #ifdef ENABLE_FORGE_UI
+    if (pDesc->mLoadType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
+    {
+        pUserInterface->mWidth = (float)pDesc->mWidth;
+        pUserInterface->mHeight = (float)pDesc->mHeight;
+        pUserInterface->mDisplayWidth = pDesc->mDisplayWidth == 0 ? pUserInterface->mWidth : (float)pDesc->mDisplayWidth;
+        pUserInterface->mDisplayHeight = pDesc->mDisplayHeight == 0 ? pUserInterface->mHeight : (float)pDesc->mDisplayHeight;
+
+        RenderTargetDesc rtDesc = {};
+        rtDesc.mWidth = pDesc->mWidth;
+        rtDesc.mHeight = pDesc->mHeight;
+        rtDesc.mFormat = (TinyImageFormat)pDesc->mColorFormat;
+        rtDesc.mArraySize = 1;
+        rtDesc.mClearValue = ClearValue{ { 0.0f, 0.0f, 0.0f, 0.0f } };
+        rtDesc.mDepth = 1;
+        rtDesc.mSampleCount = SAMPLE_COUNT_1;
+        rtDesc.mSampleQuality = 0;
+        rtDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        rtDesc.mFlags = TEXTURE_CREATION_FLAG_NONE;
+        rtDesc.mStartState = RESOURCE_STATE_RENDER_TARGET;
+        addRenderTarget(pUserInterface->pRenderer, &rtDesc, &pUserInterface->pDrawCacheRt);
+
+        pUserInterface->mDrawCacheRtState = RESOURCE_STATE_RENDER_TARGET;
+
+        if (pUserInterface->pDescriptorSetPerBatch)
+        {
+            for (uint32_t i = 0; i < pUserInterface->mFrameCount; i++)
+            {
+                DescriptorData params[1] = {};
+                params[0].mIndex = SRT_RES_IDX(NkSrtData, PerBatch, gUITexture);
+                params[0].ppTextures = &pUserInterface->pDrawCacheRt->pTexture;
+                updateDescriptorSet(pUserInterface->pRenderer, i, pUserInterface->pDescriptorSetPerBatch, 1, params);
+            }
+        }
+    }
+
     if (pDesc->mLoadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
         if (pDesc->mLoadType & RELOAD_TYPE_SHADER)
         {
-            const char* imguiFrag[SAMPLE_COUNT_COUNT] = {
-                "imgui_SAMPLE_COUNT_1.frag", "imgui_SAMPLE_COUNT_2.frag",  "imgui_SAMPLE_COUNT_4.frag",
-                "imgui_SAMPLE_COUNT_8.frag", "imgui_SAMPLE_COUNT_16.frag",
+            const char* nuklearFrag[SAMPLE_COUNT_COUNT + 1] = {
+                "nuklear_DRAW_FONT.frag",      "nuklear_SAMPLE_COUNT_1.frag", "nuklear_SAMPLE_COUNT_2.frag",
+                "nuklear_SAMPLE_COUNT_4.frag", "nuklear_SAMPLE_COUNT_8.frag", "nuklear_SAMPLE_COUNT_16.frag",
             };
             ShaderLoadDesc texturedShaderDesc = {};
-            texturedShaderDesc.mVert = { "imgui.vert" };
-            for (uint32_t s = 0; s < TF_ARRAY_COUNT(imguiFrag); ++s)
+            texturedShaderDesc.mVert = { "nuklear.vert" };
+            for (uint32_t s = 0; s < TF_ARRAY_COUNT(nuklearFrag); ++s)
             {
-                texturedShaderDesc.mFrag = { imguiFrag[s] };
+                texturedShaderDesc.mFrag = { nuklearFrag[s] };
                 addShader(pUserInterface->pRenderer, &texturedShaderDesc, &pUserInterface->pShaderTextured[s]);
             }
 
-            // deduction of set index from frequency
-            const uint32_t maxSets =
-                pUserInterface->mMaxUIFonts + (pUserInterface->mMaxDynamicUIUpdatesPerBatch * pUserInterface->mFrameCount);
-            DescriptorSetDesc setDesc = SRT_SET_DESC(ImguiSrtData, PerBatch, maxSets, 0);
-            addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSet);
-
-            for (uint32_t i = 0; i < pUserInterface->mFrameCount; ++i)
+            // Texture descriptor set
             {
+                DescriptorSetDesc setDesc = SRT_SET_DESC(
+                    NkSrtData, PerDraw, DRAW_TEXTURE_SET_INDEX + pUserInterface->mMaxUserTextures * pUserInterface->mFrameCount, 0);
+                addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetPerDraw);
                 DescriptorData params[1] = {};
-                params[0].mIndex = SRT_RES_IDX(ImguiSrtData, PerBatch, gUniformBlock);
-                params[0].ppBuffers = &pUserInterface->pUniformBuffer[i];
-                updateDescriptorSet(pUserInterface->pRenderer, i, pUserInterface->pDescriptorSet, 1, params);
+                params[0].mIndex = SRT_RES_IDX(NkSrtData, PerDraw, gTexture);
+                params[0].ppTextures = &pUserInterface->pNullTexture;
+                updateDescriptorSet(pUserInterface->pRenderer, DRAW_UI_SET_INDEX, pUserInterface->pDescriptorSetPerDraw, 1, params);
+            }
+
+            // Uniforms descriptor set
+            {
+                DescriptorSetDesc setDesc = SRT_SET_DESC(NkSrtData, PerBatch, pUserInterface->mFrameCount, 0);
+                addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetPerBatch);
+                for (uint32_t i = 0; i < pUserInterface->mFrameCount; ++i)
+                {
+                    DescriptorData params[2] = {};
+                    params[0].mIndex = SRT_RES_IDX(NkSrtData, PerBatch, gUITexture);
+                    params[0].ppTextures = &pUserInterface->pDrawCacheRt->pTexture;
+                    params[1].mIndex = SRT_RES_IDX(NkSrtData, PerBatch, gUniformBlock);
+                    params[1].ppBuffers = &pUserInterface->pUniformBuffer[i];
+                    updateDescriptorSet(pUserInterface->pRenderer, i, pUserInterface->pDescriptorSetPerBatch, 2, params);
+                }
+            }
+
+            // Load for cache draw
+            {
+                ShaderLoadDesc swapchainDrawShaderDesc = {};
+                swapchainDrawShaderDesc.mVert = { "swapchain_draw.vert" };
+                swapchainDrawShaderDesc.mFrag = { "swapchain_draw.frag" };
+                addShader(pUserInterface->pRenderer, &swapchainDrawShaderDesc, &pUserInterface->pDrawCacheShader);
             }
         }
 
@@ -3883,8 +2947,8 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
         rasterizerStateDesc.mScissor = true;
 
         PipelineDesc desc = {};
-        PIPELINE_LAYOUT_DESC(desc, NULL, NULL, SRT_LAYOUT_DESC(ImguiSrtData, PerBatch), NULL);
-        desc.pCache = pUserInterface->pPipelineCache;
+        PIPELINE_LAYOUT_DESC(desc, NULL, NULL, SRT_LAYOUT_DESC(NkSrtData, PerBatch), SRT_LAYOUT_DESC(NkSrtData, PerDraw));
+        desc.pCache = pDesc->pCache ? pDesc->pCache : pUserInterface->pPipelineCache;
         desc.mType = PIPELINE_TYPE_GRAPHICS;
         GraphicsPipelineDesc& pipelineDesc = desc.mGraphicsDesc;
         pipelineDesc.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
@@ -3903,22 +2967,11 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
             pipelineDesc.pShaderProgram = pUserInterface->pShaderTextured[s];
             addPipeline(pUserInterface->pRenderer, &desc, &pUserInterface->pPipelineTextured[s]);
         }
-    }
 
-    if (pDesc->mLoadType & RELOAD_TYPE_RESIZE)
-    {
-        pUserInterface->mWidth = (float)pDesc->mWidth;
-        pUserInterface->mHeight = (float)pDesc->mHeight;
-        pUserInterface->mDisplayWidth = pDesc->mDisplayWidth == 0 ? pUserInterface->mWidth : (float)pDesc->mDisplayWidth;
-        pUserInterface->mDisplayHeight = pDesc->mDisplayHeight == 0 ? pUserInterface->mHeight : (float)pDesc->mDisplayHeight;
-    }
-
-    for (ptrdiff_t tex = 0; tex < arrlen(pUserInterface->pCachedFontsArr); ++tex)
-    {
-        DescriptorData params[1] = {};
-        params[0].mIndex = SRT_RES_IDX(ImguiSrtData, PerBatch, gTexture);
-        params[0].ppTextures = &pUserInterface->pCachedFontsArr[tex].pFontTex;
-        updateDescriptorSet(pUserInterface->pRenderer, (uint32_t)tex, pUserInterface->pDescriptorSet, 1, params);
+        PIPELINE_LAYOUT_DESC(desc, NULL, NULL, SRT_LAYOUT_DESC(NkSrtData, PerBatch), NULL);
+        pipelineDesc.pVertexLayout = NULL;
+        pipelineDesc.pShaderProgram = pUserInterface->pDrawCacheShader;
+        addPipeline(pUserInterface->pRenderer, &desc, &pUserInterface->pDrawCachePipeline);
     }
 
 #ifdef ENABLE_FORGE_VR_UI
@@ -3934,7 +2987,7 @@ void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 #endif
 }
 
-void unloadUserInterface(uint32_t unloadType)
+FORGE_API void unloadUserInterface(uint32_t unloadType)
 {
 #ifdef ENABLE_FORGE_UI
 
@@ -3946,24 +2999,48 @@ void unloadUserInterface(uint32_t unloadType)
     unloadVRUserInterface(unloadType);
 #endif
 
+    pUserInterface->mFontAtlasSize = int2(0);
+    pUserInterface->mFontAtlasUpdated = false;
+
     if (unloadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
         for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
         {
             removePipeline(pUserInterface->pRenderer, pUserInterface->pPipelineTextured[s]);
         }
+        removePipeline(pUserInterface->pRenderer, pUserInterface->pDrawCachePipeline);
+    }
 
-        if (unloadType & RELOAD_TYPE_SHADER)
+    if (unloadType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
+    {
+        removeRenderTarget(pUserInterface->pRenderer, pUserInterface->pDrawCacheRt);
+    }
+
+    if (unloadType & RELOAD_TYPE_SHADER)
+    {
+        for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
         {
-            for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
-            {
-                removeShader(pUserInterface->pRenderer, pUserInterface->pShaderTextured[s]);
-            }
-            removeDescriptorSet(pUserInterface->pRenderer, pUserInterface->pDescriptorSet);
+            removeShader(pUserInterface->pRenderer, pUserInterface->pShaderTextured[s]);
         }
+        removeDescriptorSet(pUserInterface->pRenderer, pUserInterface->pDescriptorSetPerDraw);
+        removeDescriptorSet(pUserInterface->pRenderer, pUserInterface->pDescriptorSetPerBatch);
+
+        removeShader(pUserInterface->pRenderer, pUserInterface->pDrawCacheShader);
     }
 #else
     (void)unloadType;
+#endif
+}
+
+void clearUserInterface()
+{
+#ifdef ENABLE_FORGE_UI
+    if (pUserInterface->mHaveWindow)
+    {
+        nk_clear(getContext());
+        nk_buffer_clear(&pUserInterface->mCmdBuffer);
+        pUserInterface->mHaveWindow = false;
+    }
 #endif
 }
 
@@ -4000,119 +3077,354 @@ RenderTarget* cmdBeginDrawingUserInterface(Cmd* pCmd, SwapChain* pSwapchain, Ren
 #endif // ENABLE_FORGE_UI
 }
 
-void cmdDrawUserInterface(Cmd* pCmd)
+static bool uiPreDraw()
 {
 #ifdef ENABLE_FORGE_UI
 
+    // if draw command buffer contents are not identical, we want to redraw UI cache
+#if CACHE_WIDGETS
+    if (pUserInterface->mCommandsChanged)
+#endif
+    {
+        nk_context* ctx = getContext();
+        void*       cmds = nk_buffer_memory(&getContext()->memory);
+        size_t      cmdsAllocated = ctx->memory.allocated;
+        void*       last = nk_buffer_memory(&pUserInterface->mLastBuffer);
+#if CACHE_WIDGETS
+        ASSERTMSG(memcmp(cmds, last, cmdsAllocated), "The command buffers are identical, but UI was marked for redraw");
+
+        arrsetlen(pUserInterface->pWindowsToDraw, 0);
+
+        // copy current commands to last buffer
+        nk_buffer_push(&pUserInterface->mLastBuffer, NK_BUFFER_FRONT, cmds, cmdsAllocated, 0);
+
+        // gather windows that need to be redrawn
+        for (nk_window* iter = ctx->begin; iter != NULL; iter = iter->next)
+        {
+            UIWindowCacheEntry* cache = &hmget(pUserInterface->pWidgetMap, iter);
+
+            // TODO: Nuklear windows store the same pointer to commands as the context.
+            // We can add our own window struct later that would keep track of the offsets into this buffer
+            // when we add support for converting commands for individual UI windows
+            if (cache->mRedraw)
+            {
+                cache->pLastCmdBuffer = pUserInterface->mLastBuffer.memory.ptr;
+                cache->mLastCmdBufferAllocated = cmdsAllocated;
+                cache->mRedraw = false;
+                // arrpush(pUserInterface->pWindowsToDraw, iter);
+            }
+        }
+        pUserInterface->mCommandsChanged = false;
+#else
+        if (!pUserInterface->mFontAtlasUpdated && cmdsAllocated == pUserInterface->mLastBuffer.allocated &&
+            memcmp(cmds, last, cmdsAllocated) == 0)
+        {
+            // nk__begin here to workaround hangs where nk_convert may never return
+            nk__begin(getContext());
+            clearUserInterface();
+            return false;
+        }
+
+        // copy current commands to last buffer
+        nk_buffer_clear(&pUserInterface->mLastBuffer);
+        nk_buffer_push(&pUserInterface->mLastBuffer, NK_BUFFER_FRONT, cmds, cmdsAllocated, 0);
+#endif
+        return true;
+    }
+
+#if CACHE_WIDGETS
+    return false;
+#endif
+#else
+    return false;
+#endif
+}
+
+static void uiPostDraw(Cmd* pCmd, ProfileToken profileToken, RenderTarget* pRt)
+{
+#ifdef ENABLE_FORGE_UI
+    // draw UI to swapchain
+    {
+        bool updateRtState = pUserInterface->mDrawCacheRtState != RESOURCE_STATE_SHADER_RESOURCE;
+
+        if (profileToken != (ProfileToken)-1)
+        {
+            cmdBeginGpuTimestampQuery(pCmd, profileToken, "Copy UI Cache to Swapchain");
+        }
+
+        if (updateRtState)
+        {
+            RenderTargetBarrier uiRtBarrier = {};
+            uiRtBarrier.pRenderTarget = pUserInterface->pDrawCacheRt;
+            uiRtBarrier.mCurrentState = pUserInterface->mDrawCacheRtState;
+            uiRtBarrier.mNewState = RESOURCE_STATE_SHADER_RESOURCE;
+            cmdResourceBarrier(pCmd, 0, NULL, 0, NULL, 1, &uiRtBarrier);
+            pUserInterface->mDrawCacheRtState = RESOURCE_STATE_SHADER_RESOURCE;
+        }
+
+        BindRenderTargetsDesc desc = {};
+        desc.mRenderTargetCount = 1;
+        desc.mRenderTargets[0] = { pRt, LOAD_ACTION_LOAD };
+        cmdBindRenderTargets(pCmd, &desc);
+        cmdSetViewport(pCmd, 0.0f, 0.0f, (float)pRt->mWidth, (float)pRt->mHeight, 0.0f, 1.0f);
+        cmdSetScissor(pCmd, 0, 0, pRt->mWidth, pRt->mHeight);
+        cmdBindPipeline(pCmd, pUserInterface->pDrawCachePipeline);
+        cmdBindDescriptorSet(pCmd, pUserInterface->frameIdx, pUserInterface->pDescriptorSetPerBatch);
+        cmdDraw(pCmd, 3, 0);
+
+        if (profileToken != (ProfileToken)-1)
+        {
+            cmdEndGpuTimestampQuery(pCmd, profileToken);
+        }
+    }
+
+#endif
+}
+
+#if defined(ENABLE_FORGE_UI)
+static void cmdPrepareRenderingForUI(Cmd* pCmd, ProfileToken profileToken, const vec2* displaySize, Pipeline* pPipeline,
+                                     const uint64_t vOffset, const uint64_t iOffset)
+{
+    fntUpdateAtlasTexture(pCmd);
+
+    int2 fontAtlasSize = fntGetFontAtlasSize();
+    if (pUserInterface->mFontAtlasSize != fontAtlasSize)
+    {
+        Texture* fontAtlasTex = (Texture*)fntGetFontAtlasTexture();
+        ASSERT(fontAtlasTex);
+        pUserInterface->mFontAtlasSize = fontAtlasSize;
+
+        // update the descriptor with font atlas here since it isn't available during load.
+        DescriptorData params[1] = {};
+        params[0].mIndex = SRT_RES_IDX(NkSrtData, PerDraw, gTexture);
+        if (arrlenu(pUserInterface->pCachedFonts))
+        {
+            params[0].ppTextures = &fontAtlasTex;
+        }
+        updateDescriptorSet(pUserInterface->pRenderer, DRAW_FONT_SET_INDEX, pUserInterface->pDescriptorSetPerDraw, 1, params);
+        pUserInterface->mFontAtlasUpdated = true;
+    }
+    else if (pUserInterface->mFontAtlasUpdated)
+    {
+        pUserInterface->mFontAtlasUpdated = false;
+    }
+
+    if (profileToken != (ProfileToken)-1)
+    {
+        cmdBeginGpuTimestampQuery(pCmd, profileToken, "Draw UI Cache");
+    }
+
+    if (pUserInterface->mDrawCacheRtState != RESOURCE_STATE_RENDER_TARGET)
+    {
+        RenderTargetBarrier uiRtBarrier = {};
+        uiRtBarrier.pRenderTarget = pUserInterface->pDrawCacheRt;
+        uiRtBarrier.mCurrentState = pUserInterface->mDrawCacheRtState;
+        uiRtBarrier.mNewState = RESOURCE_STATE_RENDER_TARGET;
+        cmdResourceBarrier(pCmd, 0, NULL, 0, NULL, 1, &uiRtBarrier);
+        pUserInterface->mDrawCacheRtState = RESOURCE_STATE_RENDER_TARGET;
+    }
+
+    BindRenderTargetsDesc desc = {};
+    desc.mRenderTargetCount = 1;
+    desc.mRenderTargets[0] = { pUserInterface->pDrawCacheRt, LOAD_ACTION_CLEAR };
+    desc.mRenderTargets[0].mClearValue = pUserInterface->pDrawCacheRt->mClearValue;
+    cmdBindRenderTargets(pCmd, &desc);
+
+    alignas(alignof(mat4)) float mvp[4][4] = {
+        { 2.0f, 0.0f, 0.0f, 0.0f },
+        { 0.0f, -2.0f, 0.0f, 0.0f },
+        { 0.0f, 0.0f, -1.0f, 0.0f },
+        { -1.0f, 1.0f, 0.0f, 1.0f },
+    };
+    mvp[0][0] /= (*displaySize)[0];
+    mvp[1][1] /= (*displaySize)[1];
+
+    BufferUpdateDesc update = { pUserInterface->pUniformBuffer[pUserInterface->frameIdx] };
+    beginUpdateResource(&update);
+    memcpy(update.pMappedData, &mvp, sizeof(mvp));
+    endUpdateResource(&update);
+
+    const uint32_t vertexStride = sizeof(UIVertex);
+
+    cmdSetViewport(pCmd, 0.0f, 0.0f, (*displaySize)[0], (*displaySize)[1], 0.0f, 1.0f);
+
+    cmdBindPipeline(pCmd, pPipeline);
+    cmdBindIndexBuffer(pCmd, pUserInterface->pIndexBuffer,
+                       sizeof(DRAW_INDEX_TYPE) == sizeof(uint16_t) ? INDEX_TYPE_UINT16 : INDEX_TYPE_UINT32, iOffset);
+    cmdBindVertexBuffer(pCmd, 1, &pUserInterface->pVertexBuffer, &vertexStride, &vOffset);
+    cmdBindDescriptorSet(pCmd, pUserInterface->frameIdx, pUserInterface->pDescriptorSetPerBatch);
+}
+
+static void cmdDrawUICommand(Cmd* pCmd, const nk_draw_command* pNkDrawCmd, const vec2* displaySize, uint32_t* globalIdxOffsetInOut,
+                             Pipeline** ppPipeline, Pipeline** ppPrevPipeline, uint32_t* prevSetIndex)
+{
+    if (!pNkDrawCmd->elem_count)
+    {
+        return;
+    }
+
+    //  Clamp to viewport as cmdSetScissor() won't accept values that are off bounds
+    vec2 clipMin = { clamp(pNkDrawCmd->clip_rect.x, 0.0f, (*displaySize)[0]), clamp(pNkDrawCmd->clip_rect.y, 0.0f, (*displaySize)[1]) };
+    vec2 clipMax = { clamp(pNkDrawCmd->clip_rect.x + pNkDrawCmd->clip_rect.w, 0.0f, (*displaySize)[0]),
+                     clamp(pNkDrawCmd->clip_rect.y + pNkDrawCmd->clip_rect.h, 0.0f, (*displaySize)[1]) };
+    if (clipMax[0] <= clipMin[0] || clipMax[1] <= clipMin[1])
+    {
+        *globalIdxOffsetInOut += pNkDrawCmd->elem_count;
+        return;
+    }
+
+    uint2 offset = { (uint32_t)clipMin[0], (uint32_t)clipMin[1] };
+    uint2 ext = { (uint32_t)(clipMax[0] - clipMin[0]), (uint32_t)(clipMax[1] - clipMin[1]) };
+    cmdSetScissor(pCmd, offset.x, offset.y, ext.x, ext.y);
+
+    int      fontCount = (int)arrlenu(pUserInterface->pCachedFonts);
+    uint32_t setIndex = UINT_MAX;
+    if (pNkDrawCmd->texture.id >= 0 && pNkDrawCmd->texture.id < fontCount)
+    {
+        // font texture provided
+        setIndex = DRAW_FONT_SET_INDEX + pNkDrawCmd->texture.id;
+        *ppPipeline = pUserInterface->pPipelineTextured[0];
+    }
+    else if (pNkDrawCmd->texture.ptr == pUserInterface->mConvertCfg.tex_null.texture.ptr)
+    {
+        // drawing UI shapes
+        setIndex = DRAW_UI_SET_INDEX;
+        *ppPipeline = pUserInterface->pPipelineTextured[1];
+    }
+    else
+    {
+        // custom textures
+        if (pUserInterface->mUserTexturesCount >= pUserInterface->mMaxUserTextures)
+        {
+            LOGF(eWARNING, "Too many UI user textures.  Consider increasing 'mMaxUserTextures' when initializing the user interface.");
+            return;
+        }
+        setIndex =
+            DRAW_TEXTURE_SET_INDEX + pUserInterface->mUserTexturesCount + pUserInterface->frameIdx * pUserInterface->mMaxUserTextures;
+
+        DescriptorData params[1] = {};
+        params[0].mIndex = SRT_RES_IDX(NkSrtData, PerDraw, gTexture);
+        params[0].ppTextures = (Texture**)&pNkDrawCmd->texture.ptr;
+        updateDescriptorSet(pUserInterface->pRenderer, setIndex, pUserInterface->pDescriptorSetPerDraw, 1, params);
+
+        uint32_t pipelineIndex = (uint32_t)log2((float)params[0].ppTextures[0]->mSampleCount);
+        *ppPipeline = pUserInterface->pPipelineTextured[pipelineIndex + 1];
+
+        pUserInterface->mUserTexturesCount++;
+    }
+
+    if (*ppPrevPipeline != *ppPipeline)
+    {
+        cmdBindPipeline(pCmd, *ppPipeline);
+        *ppPrevPipeline = *ppPipeline;
+    }
+
+    if (setIndex != *prevSetIndex)
+    {
+        cmdBindDescriptorSet(pCmd, setIndex, pUserInterface->pDescriptorSetPerDraw);
+        *prevSetIndex = setIndex;
+    }
+
+    cmdDrawIndexed(pCmd, pNkDrawCmd->elem_count, *globalIdxOffsetInOut, 0);
+    *globalIdxOffsetInOut += pNkDrawCmd->elem_count;
+}
+
+#endif // ENABLE_FORGE_UI
+
+FORGE_API void cmdDrawUserInterface(Cmd* pCmd, RenderTarget* pRt, ProfileToken profileToken)
+{
+#ifdef ENABLE_FORGE_UI
     // Early return if UI rendering has been disabled
     if (!pUserInterface->mEnableRendering)
     {
         return;
     }
 
-    ImGui::SetCurrentContext(pUserInterface->context);
-    ImGui::Render();
-    ImDrawData* pImDrawData = ImGui::GetDrawData();
+    cmdBindRenderTargets(pCmd, NULL);
 
-    float2 displayPos(0.f, 0.f);
-    float2 displaySize(0.f, 0.f);
-
-    displayPos = pImDrawData->DisplayPos;
-    displaySize = pImDrawData->DisplaySize;
-
-    uint64_t vSize = pImDrawData->TotalVtxCount * sizeof(ImDrawVert);
-    uint64_t iSize = pImDrawData->TotalIdxCount * sizeof(ImDrawIdx);
-
-    vSize = min(vSize, VERTEX_BUFFER_SIZE);
-    iSize = min(iSize, INDEX_BUFFER_SIZE);
-
-    uint64_t vOffset = pUserInterface->frameIdx * VERTEX_BUFFER_SIZE;
-    uint64_t iOffset = pUserInterface->frameIdx * INDEX_BUFFER_SIZE;
-
-    if (pImDrawData->TotalVtxCount > FORGE_UI_MAX_VERTEXES || pImDrawData->TotalIdxCount > FORGE_UI_MAX_INDEXES)
+    if (uiPreDraw())
     {
-        LOGF(eWARNING, "UI exceeds amount of verts/inds.  Consider updating FORGE_UI_MAX_VERTEXES/FORGE_UI_MAX_INDEXES defines.");
-        LOGF(eWARNING, "Num verts: %d (max %d) | Num inds: %d (max %d)", pImDrawData->TotalVtxCount, FORGE_UI_MAX_VERTEXES,
-             pImDrawData->TotalIdxCount, FORGE_UI_MAX_INDEXES);
-        pImDrawData->TotalVtxCount =
-            pImDrawData->TotalVtxCount > FORGE_UI_MAX_VERTEXES ? FORGE_UI_MAX_VERTEXES : pImDrawData->TotalVtxCount;
-        pImDrawData->TotalIdxCount = pImDrawData->TotalIdxCount > FORGE_UI_MAX_INDEXES ? FORGE_UI_MAX_INDEXES : pImDrawData->TotalIdxCount;
-    }
+        struct nk_context* ctx = getContext();
 
-    uint64_t vtxDst = vOffset;
-    uint64_t idxDst = iOffset;
+        // ASSERT(arrlenu(pUserInterface->pWindowsToDraw));
 
-    // Use regular draws for client
+        // get vertex output from Nuklear
+        nk_buffer vertexBuffer;
+        nk_buffer indexBuffer;
 
-    for (int32_t i = 0; i < pImDrawData->CmdListsCount; i++)
-    {
-        const ImDrawList* pCmdList = pImDrawData->CmdLists[i];
-        const uint64_t    vtxSize =
-            round_up_64(pCmdList->VtxBuffer.size() * sizeof(ImDrawVert), pCmd->pRenderer->pGpu->mUploadBufferAlignment);
-        const uint64_t idxSize = round_up_64(pCmdList->IdxBuffer.size() * sizeof(ImDrawIdx), pCmd->pRenderer->pGpu->mUploadBufferAlignment);
-        BufferUpdateDesc update = { pUserInterface->pVertexBuffer, vtxDst, vtxSize };
-        beginUpdateResource(&update);
-        memcpy(update.pMappedData, pCmdList->VtxBuffer.Data, pCmdList->VtxBuffer.size() * sizeof(ImDrawVert));
-        endUpdateResource(&update);
+        // wrap current frame's persistently mapped buffer ranges
+        uint64_t         vOffset = pUserInterface->frameIdx * VERTEX_BUFFER_SIZE;
+        uint64_t         iOffset = pUserInterface->frameIdx * INDEX_BUFFER_SIZE;
+        BufferUpdateDesc vtxUpdate = { pUserInterface->pVertexBuffer, vOffset };
+        BufferUpdateDesc idxUpdate = { pUserInterface->pIndexBuffer, iOffset };
+        beginUpdateResource(&vtxUpdate);
+        beginUpdateResource(&idxUpdate);
+        nk_buffer_init_fixed(&vertexBuffer, vtxUpdate.pMappedData, VERTEX_BUFFER_SIZE);
+        nk_buffer_init_fixed(&indexBuffer, idxUpdate.pMappedData, INDEX_BUFFER_SIZE);
 
-        update = { pUserInterface->pIndexBuffer, idxDst, idxSize };
-        beginUpdateResource(&update);
-        memcpy(update.pMappedData, pCmdList->IdxBuffer.Data, pCmdList->IdxBuffer.size() * sizeof(ImDrawIdx));
-        endUpdateResource(&update);
+        // output vertex data and indices to the mapped buffers based on the draw commands gathered this frame
+        // NOTE: this converts all of the draw commands to vertex output, even windows that have not been changed.
+        // Nuklear does not support converting commands for specific windows, which is something we will probably have to
+        // extend ourselves in the future if the need for even more performant render policy arises. The issue with that would
+        // be transparent windows though.
 
-        // Round up in case the buffer alignment is not a multiple of vertex/index size
-        vtxDst += round_up_64(vtxSize, sizeof(ImDrawVert));
-        idxDst += round_up_64(idxSize, sizeof(ImDrawIdx));
-    }
+        nk_flags ret = nk_convert(ctx, &pUserInterface->mCmdBuffer, &vertexBuffer, &indexBuffer, &pUserInterface->mConvertCfg);
+        endUpdateResource(&idxUpdate);
+        endUpdateResource(&vtxUpdate);
 
-    Pipeline* pPipeline = pUserInterface->pPipelineTextured[0];
-    Pipeline* pPreviousPipeline = pPipeline;
-    uint32_t  prevSetIndex = UINT32_MAX;
-
-    cmdPrepareRenderingForUI(pCmd, displayPos, displaySize, pPipeline, vOffset, iOffset);
-
-    // Render command lists
-    uint32_t globalVtxOffset = 0;
-    uint32_t globalIdxOffset = 0;
-
-    {
-        for (int n = 0; n < pImDrawData->CmdListsCount; n++)
+        switch (ret)
         {
-            const ImDrawList* pCmdList = pImDrawData->CmdLists[n];
+        case NK_CONVERT_INVALID_PARAM:
+            ASSERTFAIL("An invalid argument was passed in the nk_convert function call");
+            break;
+        case NK_CONVERT_COMMAND_BUFFER_FULL:
+            ASSERTFAIL("The provided buffer for storing draw commands is full or failed to allocate more memory");
+            break;
+        case NK_CONVERT_VERTEX_BUFFER_FULL:
+            ASSERTFAIL("The provided buffer for storing vertices is full or failed to allocate more memory");
+            break;
+        case NK_CONVERT_ELEMENT_BUFFER_FULL:
+            ASSERTFAIL("The provided buffer for storing indices is full or failed to allocate more memory");
+            break;
+        default:
+            break;
+        }
 
-            for (int c = 0; c < pCmdList->CmdBuffer.size(); c++)
-            {
-                const ImDrawCmd* pImDrawCmd = &pCmdList->CmdBuffer[c];
+        // redraw UI
+        vec2 displaySize{ pUserInterface->mWidth, pUserInterface->mHeight };
 
-                if (pImDrawCmd->UserCallback)
-                {
-                    // User callback (registered via ImDrawList::AddCallback)
-                    pImDrawCmd->UserCallback(pCmdList, pImDrawCmd);
-                    continue;
-                }
+        Pipeline* pPipeline = pUserInterface->pPipelineTextured[0];
+        Pipeline* pPreviousPipeline = pPipeline;
+        uint32_t  prevSetIndex = UINT32_MAX;
 
-                int32_t vertexCount, indexCount;
-                if (c == pCmdList->CmdBuffer.size() - 1)
-                {
-                    vertexCount = pCmdList->VtxBuffer.size();
-                    indexCount = pCmdList->IdxBuffer.size();
-                }
-                else
-                {
-                    vertexCount = 0;
-                    indexCount = 0;
-                }
-                cmdDrawUICommand(pCmd, pImDrawCmd, displayPos, displaySize, &pPipeline, &pPreviousPipeline, globalVtxOffset,
-                                 globalIdxOffset, prevSetIndex, vertexCount, indexCount);
-            }
+        cmdPrepareRenderingForUI(pCmd, profileToken, &displaySize, pPipeline, vOffset, iOffset);
+
+        const nk_draw_command* cmd;
+        uint32_t               globalIdxOffset = 0;
+        nk_draw_foreach(cmd, ctx, &pUserInterface->mCmdBuffer)
+        {
+            cmdDrawUICommand(pCmd, cmd, &displaySize, &globalIdxOffset, &pPipeline, &pPreviousPipeline, &prevSetIndex);
+        }
+
+        pUserInterface->mUserTexturesCount = 0;
+
+        cmdBindRenderTargets(pCmd, NULL);
+
+        if (profileToken != (ProfileToken)-1)
+        {
+            cmdEndGpuTimestampQuery(pCmd, profileToken);
         }
     }
+
+    // draws the updated/cached UI texture to the original swapchain and clears Nuklear context
+    uiPostDraw(pCmd, profileToken, pRt);
 
     pUserInterface->frameIdx = (pUserInterface->frameIdx + 1) % pUserInterface->mFrameCount;
 
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
-    float4 color{ 1.0f, 1.0f, 1.0f, 1.0f };
-    drawVirtualJoystick(pCmd, &color, vtxDst);
+    // TODO:
+    // float4 color{ 1.0f, 1.0f, 1.0f, 1.0f };
+    // drawVirtualJoystick(pCmd, &color, vtxDst);
 #endif
 
 #if defined(ENABLE_FORGE_VR_UI)
@@ -4140,403 +3452,790 @@ void cmdEndDrawingUserInterface(Cmd* pCmd, SwapChain* pSwapchain)
 #endif
 }
 
-void uiOnText(const wchar_t* pText)
+/****************************************************************************/
+// MARK: - Other User Interface Functionality
+/****************************************************************************/
+
+FORGE_API bool uiIsRenderingEnabled()
 {
 #ifdef ENABLE_FORGE_UI
-    ImGui::SetCurrentContext(pUserInterface->context);
-    ImGuiIO& io = ImGui::GetIO();
-    uint32_t len = (uint32_t)wcslen(pText);
-    for (uint32_t i = 0; i < len; ++i)
-        io.AddInputCharacter(pText[i]);
-#else
-    (void)pText;
-#endif
-}
-
-uint8_t uiWantTextInput()
-{
-#ifdef ENABLE_FORGE_UI
-    ImGui::SetCurrentContext(pUserInterface->context);
-    // The User flags are not what I expect them to be.
-    // We need access to Per-Component InputFlags
-    ImGuiContext*       guiContext = (ImGuiContext*)pUserInterface->context;
-    ImGuiInputTextFlags currentInputFlags = guiContext->InputTextState.Flags;
-
-    // 0 -> Not pressed
-    // 1 -> Digits Only keyboard
-    // 2 -> Full Keyboard (Chars + Digits)
-    int inputState = ImGui::GetIO().WantTextInput ? 2 : 0;
-    // keyboard only Numbers
-    if (inputState > 0 && (currentInputFlags & ImGuiInputTextFlags_CharsDecimal))
-    {
-        inputState = 1;
-    }
-
-    return (uint8_t)inputState;
-#else
-    return 0;
-#endif
-}
-
-bool uiIsFocused()
-{
-#ifdef ENABLE_FORGE_UI
-    if (!pUserInterface->mActive)
-    {
-        return false;
-    }
-    ImGui::SetCurrentContext(pUserInterface->context);
-    ImGuiIO& io = ImGui::GetIO();
-    return io.WantCaptureMouse || io.NavVisible;
-#else
-    return false;
-#endif
-}
-
-void uiToggleActive()
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pUserInterface);
-    pUserInterface->mActive = !pUserInterface->mActive;
-#endif
-}
-
-void uiToggleRendering(bool enabled)
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pUserInterface);
-    pUserInterface->mEnableRendering = enabled;
-#else
-    (void)enabled;
-#endif
-}
-
-bool uiIsRenderingEnabled()
-{
-#ifdef ENABLE_FORGE_UI
-    ASSERT(pUserInterface);
     return pUserInterface->mEnableRendering;
 #else
     return false;
 #endif
 }
 
-static void measureReflectedWidgetsRecursive(ReflectedWidget* reflectedWidget, TypeInfoStruct* typeInfo)
+FORGE_API void uiToggleRendering(bool enabled)
 {
-    for (uint32_t i = 0; i < typeInfo->mMemberCount; i += 1)
-    {
-        TypeInfoStructMember member = typeInfo->pMembers[i];
+#ifdef ENABLE_FORGE_UI
+    pUserInterface->mEnableRendering = enabled;
+#else
+    (void)enabled;
+#endif
+}
 
-        if (!member.pType)
+FORGE_API bool uiIsFocused()
+{
+#ifdef ENABLE_FORGE_UI
+    return nk_item_is_any_active(getContext());
+#endif
+}
+
+FORGE_API bool uiIsInitialized()
+{
+#ifdef ENABLE_FORGE_UI
+    return pUserInterface->mInitialized;
+#endif
+}
+
+/****************************************************************************/
+// MARK: - Private Platform Layer Life Cycle Functions
+/****************************************************************************/
+
+bool platformInitUserInterface()
+{
+#ifdef ENABLE_FORGE_UI
+    UserInterface* pAppUI = tf_new(UserInterface);
+
+    pAppUI->mShowDemoUiWindow = false;
+
+    const uint32_t monitorIdx = getActiveMonitorIdx();
+    getMonitorDpiScale(monitorIdx, pAppUI->dpiScale);
+
+    pAppUI->pWidgetMap = NULL;
+    pAppUI->pWindowsToDraw = NULL;
+
+    pUserInterface = pAppUI;
+#endif
+
+    return true;
+}
+
+void platformExitUserInterface()
+{
+#ifdef ENABLE_FORGE_UI
+    tf_delete(pUserInterface);
+#endif
+}
+
+void platformUpdateUserInterface(float deltaTime)
+{
+#ifdef ENABLE_FORGE_UI
+    // Render can me nullptr when initUserInterface wasn't called, this can happen when the build compiled using
+    // ENABLED_FORGE_UI but then in runtime the App decided not to use the UI
+    if (pUserInterface->pRenderer == NULL)
+    {
+        return;
+    }
+
+    clearUserInterface();
+
+    deltaTime = deltaTime == 0.0f ? 0.016f : deltaTime;
+
+    // mirror input state to Nuklear
+    nk_input_begin(getContext());
+
+    for (uint32_t i = NK_KEY_SHIFT; i < NK_KEY_MAX; i++)
+    {
+        nk_input_key(getContext(), (enum nk_keys)i, (nk_bool)(inputGetValue(0, pUserInterface->mInputKeyMap[i]) >= 1.0f));
+    }
+
+    // On most platorms, the mouse position is retrieved from the actual hardware values.
+    // In VR, we raycast the 2D layer to determine the cursor position
+#ifndef ENABLE_FORGE_VR_UI
+    int mouseX = (int)inputGetValue(0, pUserInterface->mInputCursorBindings.x);
+    int mouseY = (int)inputGetValue(0, pUserInterface->mInputCursorBindings.y);
+#else
+    updateVRUserMarker();
+    int mouseX = 0;
+    int mouseY = 0;
+    if (pUserInterface->mVRLayer.mCursorValid)
+    {
+        mouseX = (int)pUserInterface->mVRLayer.mCursorLocation.x;
+        mouseY = (int)pUserInterface->mVRLayer.mCursorLocation.y;
+    }
+#endif
+    nk_input_motion(getContext(), mouseX, mouseY);
+
+    for (uint32_t i = NK_BUTTON_LEFT; i < NK_BUTTON_MAX; i++)
+    {
+        nk_input_button(getContext(), (enum nk_buttons)i, mouseX, mouseY,
+                        (nk_bool)(inputGetValue(0, pUserInterface->mInputButtonMap[i]) >= 1.0f));
+    }
+
+    nk_input_scroll(getContext(), { 0.0f, inputGetValue(0, pUserInterface->mInputScrollBindings.up) -
+                                              inputGetValue(0, pUserInterface->mInputScrollBindings.down) });
+
+    if (inputGetValue(0, pUserInterface->mInputKeyMap[NK_KEY_CTRL]) < 1.0f)
+    {
+        char32_t* pTyped;
+        uint32_t  mNumTyped;
+        inputGetCharInput(&pTyped, &mNumTyped);
+        for (uint32_t i = 0; i < mNumTyped; i++)
         {
-            reflectedWidget->mWidgetMemSize += sizeof(DynamicTextWidget);
-            reflectedWidget->mWidgetCount += 1;
+            nk_input_char(getContext(), (char)pTyped[i]);
         }
-        else
+    }
+
+    nk_input_end(getContext());
+#else
+    (void)deltaTime;
+#endif
+}
+
+/****************************************************************************/
+// MARK: - Macro function definitions
+/****************************************************************************/
+
+UIWidgetInteraction uiWidgetAssertType(UIWidgetInteraction result, UIWidgetInteractionType type)
+{
+#ifdef ENABLE_FORGE_UI
+    ASSERT(result.type == type);
+    return result;
+#else
+    UNREF_PARAM(result);
+    UNREF_PARAM(type);
+    ASSERTFAIL("Attempting to use Forge UI without a define.");
+    ASSERTFAIL("Make sure to define 'ENABLE_FORGE_UI' for UI to work.");
+    return UIWidgetInteraction{};
+#endif
+}
+
+bool uiPanelAssertTypeGetFillable(UIWindowInteraction result, UIPanelType type)
+{
+#ifdef ENABLE_FORGE_UI
+    ASSERT(result.panelType == type);
+    return result.fillable;
+#else
+    UNREF_PARAM(result);
+    UNREF_PARAM(type);
+    ASSERTFAIL("Attempting to use Forge UI without a define.");
+    ASSERTFAIL("Make sure to define 'ENABLE_FORGE_UI' for UI to work.");
+    return false;
+#endif
+}
+
+/****************************************************************************/
+// MARK: - Static Function Definitions
+/****************************************************************************/
+#ifdef ENABLE_FORGE_UI
+static void* alloc_func(nk_handle user_data, void* old, size_t size)
+{
+    UNREF_PARAM(user_data);
+    UNREF_PARAM(old);
+    return tf_malloc(size);
+}
+
+static void free_func(nk_handle user_data, void* old)
+{
+    UNREF_PARAM(user_data);
+    tf_free(old);
+}
+
+#if CACHE_WIDGETS
+static UIWidget createNewWidget(UIWidgetId id, UIWidgetType type)
+{
+    UIWidget newWidget = { 0 };
+    newWidget.mId = id;
+    newWidget.mType = type;
+    return newWidget;
+}
+
+static bool compareWidgetCommands(UIWindowCacheEntry* cache, ptrdiff_t start, ptrdiff_t end)
+{
+    return memcmp((char*)cache->pLastCmdBuffer + start, (char*)getCurrentCommandBufferPointer(start), end - start);
+}
+#endif
+
+static UIWidgetId getWidgetId(UIWidget* widget)
+{
+#if CACHE_WIDGETS
+    return widget->mId;
+#else
+    UNREF_PARAM(widget);
+    return 0;
+#endif
+}
+
+#if CACHE_WIDGETS
+static void* pushbackCachedCommands(UIWindowCacheEntry* cache, ptrdiff_t start, ptrdiff_t end)
+{
+    size_t lastCmdSize = end - start;
+    void*  src = (char*)cache->pLastCmdBuffer + start;
+    void*  dst = getCurrentCommandBufferPointer(getLastWidgetCommandEnd());
+    // TODO: handle new command buffer not having enough space
+    return memcpy(dst, src, lastCmdSize);
+}
+#endif
+
+static void saveLastWidgetOffset()
+{
+#if CACHE_WIDGETS
+    pUserInterface->mBlackboard.mLastWidgetOffset = (ptrdiff_t)getContext()->current->buffer.end;
+#endif
+}
+
+static UIWidget* updateLastWidget(const char* label, UIWidgetType type)
+{
+#if !defined(FORGE_DEBUG)
+    UNREF_PARAM(label);
+#endif
+    // Get cache for the current window
+    UIBlackboard*       bb = &pUserInterface->mBlackboard;
+    UIWindowCacheEntry* entry = bb->pWindowCache;
+
+#if CACHE_WIDGETS
+    UIWidget* widget = NULL;
+    bool      needsUpdate = false;
+
+    if (!entry)
+    {
+        ASSERTFAIL("Failed to identify current window. Call uiBeginWidgetWindow and confirm that the window is fillable.");
+        return widget;
+    }
+
+    if (arrlenu(entry->pWidgets) == entry->mNextWidgetId)
+    {
+        // new widget was added
+        widget = &arrput(entry->pWidgets, createNewWidget(entry->mNextWidgetId, type));
+        needsUpdate = true;
+    }
+    else
+    {
+        widget = &entry->pWidgets[entry->mNextWidgetId];
+    }
+
+    ASSERT(widget);
+    entry->mNextWidgetId++;
+
+    // offsets into the current window's command buffer for the last added widget
+    ptrdiff_t lastStartOffset = getLastWidgetCommandStart();
+    ptrdiff_t lastEndOffset = getLastWidgetCommandEnd();
+    // related widget data changed, so update the widget and mark UI and it's root window for redraw
+    if (needsUpdate || widget->mType != type || lastStartOffset != widget->mCommandStart || lastEndOffset != widget->mCommandEnd ||
+        compareWidgetCommands(entry, lastStartOffset, lastEndOffset))
+    {
+#if defined(FORGE_DEBUG)
+        // add widget id at the end
+        snprintf(widget->mLabel, MAX_LABEL_STR_LENGTH, "%s##%d", label, entry->mNextWidgetId - 1);
+#endif
+        widget->mCommandStart = lastStartOffset;
+        widget->mCommandEnd = lastEndOffset;
+        widget->mWidgetState = (UIWidgetState)getContext()->last_widget_state;
+        entry->mRedraw = true;
+
+        // TODO: update bounds
+        // ..
+        // TODO: rewire parent/children pointers if needed
+        // ..
+
+        if (!pUserInterface->mCommandsChanged)
         {
-            if (member.pType->mKind == TYPE_INFO_TAG_FLOAT)
+            pUserInterface->mCommandsChanged = true;
+        }
+    }
+
+    return widget;
+#else
+    UNREF_PARAM(label);
+    UNREF_PARAM(type);
+
+    entry->mRedraw = true;
+    pUserInterface->mCommandsChanged = true;
+
+    return NULL;
+#endif
+}
+
+static UIWidgetId getNextWidgetId(UIWindowCacheEntry* curWndCache) { return curWndCache->mNextWidgetId; }
+
+static UIWidget* getCachedWidget(UIWindowCacheEntry* cache, UIWidgetId id, UIWidgetType type)
+{
+#if CACHE_WIDGETS
+    if (arrlenu(cache) <= id)
+        return NULL;
+    UIWidget* widget = &cache->pWidgets[id];
+    bool      sameType = widget->mType == type;
+    ASSERT(sameType);
+    return (sameType) ? widget : NULL;
+#else
+    UNREF_PARAM(cache);
+    UNREF_PARAM(id);
+    UNREF_PARAM(type);
+    return NULL;
+#endif
+}
+
+static void setDefaultStyle()
+{
+    struct nk_color table[NK_COLOR_COUNT];
+    table[NK_COLOR_TEXT] = nk_rgba_f(1.00f, 1.00f, 1.00f, 1.00f);
+    table[NK_COLOR_WINDOW] = nk_rgba_f(0.06f, 0.06f, 0.06f, 1.0f);
+    table[NK_COLOR_HEADER] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
+    table[NK_COLOR_BORDER] = nk_rgba_f(0.43f, 0.43f, 0.50f, 1.00f);
+    table[NK_COLOR_BUTTON] = nk_rgba_f(0.44f, 0.44f, 0.44f, 0.40f);
+    table[NK_COLOR_BUTTON_HOVER] = nk_rgba_f(0.46f, 0.47f, 0.48f, 1.00f);
+    table[NK_COLOR_BUTTON_ACTIVE] = nk_rgba_f(0.42f, 0.42f, 0.42f, 1.00f);
+    table[NK_COLOR_TOGGLE] = nk_rgba_f(0.44f, 0.44f, 0.44f, 0.40f);
+    table[NK_COLOR_TOGGLE_HOVER] = nk_rgba_f(0.46f, 0.47f, 0.48f, 1.00f);
+    table[NK_COLOR_TOGGLE_CURSOR] = nk_rgba_f(0.94f, 0.94f, 0.94f, 1.00f);
+    table[NK_COLOR_SELECT] = nk_rgba_f(0.70f, 0.70f, 0.70f, 0.31f);
+    table[NK_COLOR_SELECT_ACTIVE] = nk_rgba_f(0.48f, 0.50f, 0.52f, 1.00f);
+    table[NK_COLOR_SLIDER] = nk_rgba_f(0.02f, 0.02f, 0.02f, 0.53f);
+    table[NK_COLOR_SLIDER_CURSOR] = nk_rgba_f(0.51f, 0.51f, 0.51f, 1.00f);
+    table[NK_COLOR_SLIDER_CURSOR_HOVER] = nk_rgba_f(0.45f, 0.45f, 0.45f, 1.00f);
+    table[NK_COLOR_SLIDER_CURSOR_ACTIVE] = nk_rgba_f(0.86f, 0.86f, 0.86f, 1.00f);
+    table[NK_COLOR_PROPERTY] = nk_rgba_f(0.44f, 0.44f, 0.44f, 0.40f);
+    table[NK_COLOR_EDIT] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
+    table[NK_COLOR_EDIT_CURSOR] = nk_rgba_f(0.86f, 0.86f, 0.86f, 1.00f);
+    table[NK_COLOR_COMBO] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
+    table[NK_COLOR_CHART] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
+    table[NK_COLOR_CHART_COLOR] = nk_rgba_f(0.61f, 0.61f, 0.61f, 1.00f);
+    table[NK_COLOR_CHART_COLOR_HIGHLIGHT] = nk_rgba_f(1.00f, 0.43f, 0.35f, 1.00f);
+    table[NK_COLOR_SCROLLBAR] = nk_rgba_f(0.02f, 0.02f, 0.02f, 0.53f);
+    table[NK_COLOR_SCROLLBAR_CURSOR] = nk_rgba_f(0.31f, 0.31f, 0.31f, 1.00f);
+    table[NK_COLOR_SCROLLBAR_CURSOR_HOVER] = nk_rgba_f(0.41f, 0.41f, 0.41f, 1.00f);
+    table[NK_COLOR_SCROLLBAR_CURSOR_ACTIVE] = nk_rgba_f(0.51f, 0.51f, 0.51f, 1.00f);
+    table[NK_COLOR_TAB_HEADER] = nk_rgba_f(0.70f, 0.70f, 0.70f, 0.31f);
+    table[NK_COLOR_KNOB] = table[NK_COLOR_SLIDER];
+    table[NK_COLOR_KNOB_CURSOR] = table[NK_COLOR_SLIDER_CURSOR];
+    table[NK_COLOR_KNOB_CURSOR_HOVER] = table[NK_COLOR_SLIDER_CURSOR_HOVER];
+    table[NK_COLOR_KNOB_CURSOR_ACTIVE] = table[NK_COLOR_SLIDER_CURSOR_ACTIVE];
+    nk_style_from_table(getContext(), table);
+    // nk_style_default(getContext());
+}
+
+static nk_text_alignment alignmentConvertToNk(UIAlignmentText flag)
+{
+    switch (flag)
+    {
+    case ALIGN_LEFT:
+        return NK_TEXT_LEFT;
+    case ALIGN_CENTER:
+        return NK_TEXT_CENTERED;
+    case ALIGN_RIGHT:
+        return NK_TEXT_RIGHT;
+    case ALIGN_WRAPPED:
+    default:
+        ASSERTFAIL("Invalid UIAlignmentText flag provided.");
+        return (nk_text_alignment)0;
+    }
+}
+
+static nk_color float4ToNkColor(float4 color) { return nk_rgba_fv((const float*)&color[0]); }
+
+#if CACHE_WIDGETS || CUSTOM_LAYOUT
+static ptrdiff_t getLastWidgetCommandStart() { return pUserInterface->mBlackboard.mLastWidgetOffset; }
+
+static ptrdiff_t getLastWidgetCommandEnd() { return (ptrdiff_t)getContext()->current->buffer.end; }
+
+static void* getCurrentCommandBufferPointer(ptrdiff_t offset) { return (nk_byte*)getContext()->current->buffer.base->memory.ptr + offset; }
+#endif
+#if CUSTOM_LAYOUT
+static struct nk_rect calculatePanelBounds(UILayoutPanel* panel, nk_panel_type panelType)
+{
+    (void)panelType;
+
+    // TODO: if layout matches
+    if (false)
+    {
+        return panel->mBounds;
+    }
+    else
+    {
+        struct nk_rect bounds;
+        nk_panel_alloc_space(&bounds, getContext());
+        return bounds;
+    }
+}
+
+static void setPanelLayout(UILayoutPanel* panel, nk_panel_type panelType, nk_flags flags)
+{
+    struct nk_rect     bounds;
+    struct nk_window   fakeWin;
+    struct nk_context* ctx = getContext();
+    struct nk_window*  win = ctx->current;
+
+    bounds = calculatePanelBounds(panel, panelType);
+    {
+        const struct nk_rect* c = &win->layout->clip;
+        if (!NK_INTERSECT(c->x, c->y, c->w, c->h, bounds.x, bounds.y, bounds.w, bounds.h) && !(flags & NK_WINDOW_MOVABLE))
+        {
+            return;
+        }
+    }
+    if (win->flags & NK_WINDOW_ROM)
+    {
+        flags |= NK_WINDOW_ROM;
+    }
+
+    if (flags != panel->mFlags)
+    {
+        // TODO: account for changed flags
+    }
+
+    nk_zero(&fakeWin, sizeof(fakeWin));
+    fakeWin.bounds = bounds;
+    fakeWin.flags = panel->mFlags;
+    fakeWin.scrollbar.x = panel->mOffsetX;
+    fakeWin.scrollbar.y = panel->mOffsetY;
+    fakeWin.buffer = win->buffer;
+    fakeWin.layout = (struct nk_panel*)nk_create_panel(ctx);
+    nk_zero(fakeWin.layout, sizeof(struct nk_panel));
+    fakeWin.layout->type = panelType;
+    ctx->current = &fakeWin;
+
+    if (!(fakeWin.flags & NK_WINDOW_HIDDEN) && !(fakeWin.flags & NK_WINDOW_CLOSED))
+    {
+        struct nk_vec2 panel_padding = nk_panel_get_padding(&ctx->style, panelType);
+
+        fakeWin.layout->flags = panel->mFlags;
+        fakeWin.layout->bounds = bounds;
+        fakeWin.layout->border = panel->mBorder;
+        fakeWin.layout->at_y = fakeWin.layout->bounds.y;
+        fakeWin.layout->at_x = fakeWin.layout->bounds.x;
+        nk_layout_reset_min_row_height(ctx);
+        fakeWin.layout->row.height = panel_padding.y;
+        fakeWin.layout->has_scrolling = panel->mHasScrolling;
+        fakeWin.layout->clip = panel->mClip;
+    }
+
+    /* TODO: figure out how to handle input for the panel */
+}
+#endif
+static void fillDefaultInputKeyMap(InputEnum* keyMap, InputEnum* buttonMap, InputEnum* mouseX, InputEnum* mouseY, InputEnum* scrollDown,
+                                   InputEnum* scrollUp)
+{
+    // Keyboard + Mouse
+    inputAddCustomBindings(R"(
+uiKeyShift; button; K_LSHIFT; pressed
+uiKeyCtrl; button; K_LCTRL; pressed
+uiKeyDel; button; K_DEL; pressed
+uiKeyEnter; button; K_ENTER; pressed
+uiKeyTab; button; K_TAB; pressed
+uiKeyBackspace; button; K_BACKSPACE; pressed
+uiKeyCopy; button; K_C; pressed; cond; K_LCTRL; pressed
+uiKeyCut; button; K_X; pressed; cond; K_LCTRL; pressed
+uiKeyPaste; button; K_V; pressed; cond; K_LCTRL; pressed
+uiKeyUp; button; K_UPARROW; pressed
+uiKeyDown; button; K_DOWNARROW; pressed
+uiKeyLeft; button; K_LEFTARROW; pressed
+uiKeyRight; button; K_RIGHTARROW; pressed)"
+                           /* text shortcuts */
+                           R"(
+uiKeyTextInsertMode; button; K_INS; pressed
+uiKeyTextReplaceMode; button; K_F11; pressed
+uiKeyTextResetMode; button; K_F12; pressed
+uiKeyTextLineStart; button; K_HOME; pressed
+uiKeyTextLineEnd; button; K_END; pressed
+uiKeyTextStart; button; K_HOME; pressed; cond; K_LCTRL; pressed
+uiKeyTextEnd; button; K_END; pressed; cond; K_LCTRL; pressed
+uiKeyTextUndo; button; K_Z; pressed; cond; K_LCTRL; pressed
+uiKeyTextRedo; button; K_Y; pressed; cond; K_LCTRL; pressed
+uiKeyTextSelectAll; button; K_A; pressed; cond; K_LCTRL; pressed
+uiKeyTextWordLeft; button; K_LEFTARROW; pressed; cond; K_LCTRL; pressed
+uiKeyTextWordRight; button; K_RIGHTARROW; pressed; cond; K_LCTRL; pressed)"
+                           /* scrollbar shortcuts*/
+                           R"(
+uiKeyScrollStart; button; MOUSE_WHEEL_UP; pressed; cond; K_LCTRL; pressed
+uiKeyScrollEnd; button; MOUSE_WHEEL_DOWN; pressed; cond; K_LCTRL; pressed
+uiKeyScrollDown; button; MOUSE_WHEEL_DOWN; pressed
+uiKeyScrollUp; button; MOUSE_WHEEL_UP; pressed
+uiKeyScrollPageDown; button; K_PGDN; pressed
+uiKeyScrollPageUp; button; K_PGUP; pressed
+uiButtonLeft; button; MOUSE_1; pressed
+uiButtonMiddle; button; MOUSE_3; pressed
+uiButtonRight; button; MOUSE_2; pressed
+uiButtonDouble; button; MOUSE_1; released; cond; MOUSE_1; released)"
+                           /* cursor bindings */
+                           R"(
+uiCursorX; analog; MOUSE_X; 1.0f
+uiCursorY; analog; MOUSE_Y; 1.0f)");
+
+    // Gamepad
+    inputAddCustomBindings(R"(
+uiKeyEnter; button; GPAD_A; pressed
+uiKeyBackspace; button; GPAD_B; pressed
+uiKeyUp; button; GPAD_UP; pressed
+uiKeyDown; button; GPAD_DOWN; pressed
+uiKeyLeft; button; GPAD_LEFT; pressed
+uiKeyRight; button; GPAD_RIGHT; pressed)"
+                           /* scrollbar shortcuts*/
+                           R"(
+uiKeyScrollDown; button; GPAD_DOWN; pressed; cond; GPAD_X; pressed
+uiKeyScrollUp; button; GPAD_UP; pressed; cond; GPAD_X; pressed)"
+                           /* cursor bindings */
+                           R"(
+uiCursorX; analog; GPAD_LX; 1.0f
+uiCursorY; analog; GPAD_LY; 1.0f)");
+
+    // VR
+    /*
+    TODO: left click for pUserInterface->mVRInput.mRightTrigger
+    inputAddCustomBindings(R"(
+uiKeyLeft; button; )")
+    */
+
+    keyMap[NK_KEY_NONE] = (InputEnum)0;
+    keyMap[NK_KEY_SHIFT] = inputGetCustomBindingEnum("uiKeyShift");
+    keyMap[NK_KEY_CTRL] = inputGetCustomBindingEnum("uiKeyCtrl");
+    keyMap[NK_KEY_DEL] = inputGetCustomBindingEnum("uiKeyDel");
+    keyMap[NK_KEY_ENTER] = inputGetCustomBindingEnum("uiKeyEnter");
+    keyMap[NK_KEY_TAB] = inputGetCustomBindingEnum("uiKeyTab");
+    keyMap[NK_KEY_BACKSPACE] = inputGetCustomBindingEnum("uiKeyBackspace");
+    keyMap[NK_KEY_COPY] = inputGetCustomBindingEnum("uiKeyCopy");
+    keyMap[NK_KEY_CUT] = inputGetCustomBindingEnum("uiKeyCut");
+    keyMap[NK_KEY_PASTE] = inputGetCustomBindingEnum("uiKeyPaste");
+    keyMap[NK_KEY_UP] = inputGetCustomBindingEnum("uiKeyUp");
+    keyMap[NK_KEY_DOWN] = inputGetCustomBindingEnum("uiKeyDown");
+    keyMap[NK_KEY_LEFT] = inputGetCustomBindingEnum("uiKeyLeft");
+    keyMap[NK_KEY_RIGHT] = inputGetCustomBindingEnum("uiKeyRight");
+    /* text shortcuts */
+    keyMap[NK_KEY_TEXT_INSERT_MODE] = inputGetCustomBindingEnum("uiKeyTextInsertMode");
+    keyMap[NK_KEY_TEXT_REPLACE_MODE] = inputGetCustomBindingEnum("uiKeyTextReplaceMode");
+    keyMap[NK_KEY_TEXT_RESET_MODE] = inputGetCustomBindingEnum("uiKeyTextResetMode");
+    keyMap[NK_KEY_TEXT_LINE_START] = inputGetCustomBindingEnum("uiKeyTextLineStart");
+    keyMap[NK_KEY_TEXT_LINE_END] = inputGetCustomBindingEnum("uiKeyTextLineEnd");
+    keyMap[NK_KEY_TEXT_START] = inputGetCustomBindingEnum("uiKeyTextStart");
+    keyMap[NK_KEY_TEXT_END] = inputGetCustomBindingEnum("uiKeyTextEnd");
+    keyMap[NK_KEY_TEXT_UNDO] = inputGetCustomBindingEnum("uiKeyTextUndo");
+    keyMap[NK_KEY_TEXT_REDO] = inputGetCustomBindingEnum("uiKeyTextRedo");
+    keyMap[NK_KEY_TEXT_SELECT_ALL] = inputGetCustomBindingEnum("uiKeyTextSelectAll");
+    keyMap[NK_KEY_TEXT_WORD_LEFT] = inputGetCustomBindingEnum("uiKeyTextWordLeft");
+    keyMap[NK_KEY_TEXT_WORD_RIGHT] = inputGetCustomBindingEnum("uiKeyTextWordRight");
+    /* scrollbar shortcuts*/
+    keyMap[NK_KEY_SCROLL_START] = inputGetCustomBindingEnum("uiKeyScrollStart");
+    keyMap[NK_KEY_SCROLL_END] = inputGetCustomBindingEnum("uiKeyScrollEnd");
+    keyMap[NK_KEY_SCROLL_DOWN] = inputGetCustomBindingEnum("uiKeyScrollPageDown");
+    keyMap[NK_KEY_SCROLL_UP] = inputGetCustomBindingEnum("uiKeyScrollPageUp");
+    /* mouse button simulation */
+    buttonMap[NK_BUTTON_LEFT] = inputGetCustomBindingEnum("uiButtonLeft");
+    buttonMap[NK_BUTTON_MIDDLE] = inputGetCustomBindingEnum("uiButtonMiddle");
+    buttonMap[NK_BUTTON_RIGHT] = inputGetCustomBindingEnum("uiButtonRight");
+    buttonMap[NK_BUTTON_DOUBLE] = inputGetCustomBindingEnum("uiButtonDouble");
+
+    /* mouse position */
+    *mouseX = inputGetCustomBindingEnum("uiCursorX");
+    *mouseY = inputGetCustomBindingEnum("uiCursorY");
+
+    /* scroll */
+    *scrollDown = inputGetCustomBindingEnum("uiKeyScrollDown");
+    *scrollUp = inputGetCustomBindingEnum("uiKeyScrollUp");
+}
+
+static inline void measureReflectedWidgetDataRecursive(ReflectedWidgetData* result, TypeInfoStruct* structType)
+{
+    for (uint32_t i = 0; i < structType->mMemberCount; i += 1)
+    {
+        TypeInfoStructMember member = structType->pMembers[i];
+
+        result->mWidgetCount++;
+        if (member.pType && member.pType->mKind == TYPE_INFO_TAG_STRUCT)
+        {
+            if (strcmp(member.pType->pName, "float2") != 0 && strcmp(member.pType->pName, "float3") != 0 &&
+                strcmp(member.pType->pName, "float4") != 0)
             {
-                reflectedWidget->mWidgetCount += 1;
-                reflectedWidget->mWidgetMemSize += sizeof(SliderFloatWidget);
-            }
-            else if (member.pType->mKind == TYPE_INFO_TAG_ENUM || (member.pType->mKind == TYPE_INFO_TAG_INT && member.pEnumType != NULL))
-            {
-                reflectedWidget->mWidgetCount += 1;
-                reflectedWidget->mWidgetMemSize += sizeof(DropdownWidget);
-            }
-            else if (member.pType->mKind == TYPE_INFO_TAG_INT)
-            {
-                reflectedWidget->mWidgetCount += 1;
-                if (member.mIsBool)
-                {
-                    reflectedWidget->mWidgetMemSize += sizeof(CheckboxWidget);
-                }
-                else
-                    reflectedWidget->mWidgetMemSize += member.pType->mSize == 4 ? sizeof(SliderIntWidget) : sizeof(DynamicTextWidget);
-            }
-            else if (member.pType->mKind == TYPE_INFO_TAG_STRUCT)
-            {
-                if (strcmp(member.pType->pName, "float2") == 0)
-                {
-                    reflectedWidget->mWidgetCount += 1;
-                    reflectedWidget->mWidgetMemSize += sizeof(SliderFloat2Widget);
-                }
-                else if (strcmp(member.pType->pName, "float3") == 0)
-                {
-                    reflectedWidget->mWidgetCount += 1;
-                    reflectedWidget->mWidgetMemSize += sizeof(SliderFloat3Widget);
-                }
-                else if (strcmp(member.pType->pName, "float4") == 0)
-                {
-                    reflectedWidget->mWidgetCount += 1;
-                    reflectedWidget->mWidgetMemSize += sizeof(SliderFloat4Widget);
-                }
-                else
-                {
-                    reflectedWidget->mWidgetCount += 1;
-                    reflectedWidget->mWidgetMemSize += sizeof(DynamicTextWidget);
-                    reflectedWidget->mInternalDepth += 1;
-                    measureReflectedWidgetsRecursive(reflectedWidget, (TypeInfoStruct*)member.pType);
-                    reflectedWidget->mInternalDepth -= 1;
-                }
-            }
-            else
-            {
-                reflectedWidget->mWidgetCount += 1;
-                reflectedWidget->mWidgetMemSize += sizeof(DynamicTextWidget);
+                result->mInternalDepth += 1;
+                measureReflectedWidgetDataRecursive(result, (TypeInfoStruct*)member.pType);
+                result->mInternalDepth -= 1;
             }
         }
 
         if (member.pDescription != NULL)
         {
-            reflectedWidget->mWidgetCount += 1;
-            reflectedWidget->mWidgetMemSize += sizeof(DrawTooltipWidget);
+            result->mWidgetCount++;
         }
     }
 }
 
-static void createReflectedWidgetsRecursive(ReflectedWidget* reflectedWidget, TypeInfoStruct* typeInfo, void* data)
+void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* structType, void* structData)
 {
-    for (uint32_t i = 0; i < typeInfo->mMemberCount; i += 1)
+    ASSERT(result && structType && structData);
+    memset(result->pWidgetChanged, 0, result->mWidgetCount * sizeof(bool));
+    result->mInternalCurrWidgetIndex = 0;
+
+    for (uint32_t i = 0; i < structType->mMemberCount; i += 1)
     {
-        TypeInfoStructMember member = typeInfo->pMembers[i];
+        TypeInfoStructMember member = structType->pMembers[i];
 
-        UIWidget w = UIWidget();
-
-#define GET_WIDGET_MEM(WidgetType, Pointer)                                                                           \
-    *Pointer = (WidgetType*)reflectedWidget->pInternalWidgetMemNext;                                                  \
-    **Pointer = WidgetType();                                                                                         \
-    reflectedWidget->pInternalWidgetMemNext = (uint8_t*)reflectedWidget->pInternalWidgetMemNext + sizeof(WidgetType); \
-    ASSERT((uintptr_t)reflectedWidget->pInternalWidgetMemNext <=                                                      \
-           (uintptr_t)reflectedWidget->pInternalWidgetMem + (uintptr_t)reflectedWidget->mWidgetMemSize);
-
-#define MAKE_TEXT_WIDGET(Literal, Name)                     \
-    {                                                       \
-        static bstring  text = {};                          \
-        static bstring* pText = NULL;                       \
-        static float4   color = { 1.0f, 1.0f, 1.0f, 1.0f }; \
-        if (!pText)                                         \
-        {                                                   \
-            text = bconstfromcstr(Literal);                 \
-            pText = &text;                                  \
-        }                                                   \
-        DynamicTextWidget* wDesc = NULL;                    \
-        GET_WIDGET_MEM(DynamicTextWidget, &wDesc);          \
-        wDesc->pText = pText;                               \
-        wDesc->pColor = &color;                             \
-        w.mType = WIDGET_TYPE_DYNAMIC_TEXT;                 \
-        w.pWidget = wDesc;                                  \
+#define MAKE_TEXT_WIDGET(Literal, Name)                                \
+    {                                                                  \
+        static bstring  text = {};                                     \
+        static bstring* pText = NULL;                                  \
+        static float4   color = { 1.0f, 1.0f, 1.0f, 1.0f };            \
+        if (!pText)                                                    \
+        {                                                              \
+            text = bconstfromcstr(Literal);                            \
+            pText = &text;                                             \
+        }                                                              \
+        uiDynamicText(pText, color, TEXT_MODE_WRAPPED, ALIGN_WRAPPED); \
+        *isWidgetChanged = false;                                      \
     }
+
+        result->mInternalCurrWidgetIndex++;
+        bool* isWidgetChanged = &result->pWidgetChanged[result->mInternalCurrWidgetIndex - 1];
+        bool  isWidgetHovered = false;
 
         if (!member.pType)
         {
-            // PVS performance warning calling strlen in loop. This function is not in hot path
-            MAKE_TEXT_WIDGET("<Unreflected member type>", member.pName); // -V814
+            uiLayoutAutoRows(1);
+            MAKE_TEXT_WIDGET("<Unreflected member type>", member.pName);
         }
         else
         {
-            void* pMember = ((uint8_t*)data + member.mOffsetInStruct);
-            ASSERT(reflectedWidget->mInternalCurrWidgetIndex < reflectedWidget->mWidgetCount);
-            uint32_t widgetIndex = reflectedWidget->mInternalCurrWidgetIndex++;
-
-            // #Volatile
-            // #Volatile
-            // #Volatile
-            // Each branch for a widget kind here needs to be reflected in the previous
-            // loop to correctly estimate the memory usage.
+            static char labelBuf[256] = {};
+            void*       pMember = ((uint8_t*)structData + member.mOffsetInStruct);
+            strcpy(labelBuf, member.pDisplayName ? member.pDisplayName : member.pName);
             if (member.pType->mKind == TYPE_INFO_TAG_FLOAT)
             {
-                SliderFloatWidget* wDesc = NULL;
-                GET_WIDGET_MEM(SliderFloatWidget, &wDesc);
+                float min, max;
+                getMemberMinMax(member, &min, &max);
 
-                getMemberMinMax(member, &wDesc->mMin, &wDesc->mMax);
-                wDesc->mStep = member.mStepRate;
-                wDesc->pData = (float*)pMember;
-
-                w.mType = WIDGET_TYPE_SLIDER_FLOAT;
-                w.pWidget = wDesc;
+                uiLayoutAutoRows(2);
+                if (uiIsNextWidgetHovered())
+                    isWidgetHovered = true;
+                uiLabel(labelBuf, ALIGN_LEFT);
+                *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat((float*)pMember, min, max, member.mStepRate));
             }
             else if (member.pType->mKind == TYPE_INFO_TAG_ENUM || (member.pType->mKind == TYPE_INFO_TAG_INT && member.pEnumType != NULL))
             {
                 TypeInfoEnum* enumType = member.pType->mKind == TYPE_INFO_TAG_ENUM ? (TypeInfoEnum*)member.pType : member.pEnumType;
-                ASSERT(enumType);
 
-                DropdownWidget* wDesc = NULL;
-                GET_WIDGET_MEM(DropdownWidget, &wDesc);
-                wDesc->pData = (uint32_t*)pMember;
-                wDesc->pNames = enumType->pDisplayNames;
-                wDesc->mCount = (uint32_t)enumType->mMemberCount;
-
-                w.mType = WIDGET_TYPE_DROPDOWN;
-                w.pWidget = wDesc;
+                uiLayoutAutoRows(2);
+                if (uiIsNextWidgetHovered())
+                    isWidgetHovered = true;
+                uiLabel(labelBuf, ALIGN_LEFT);
+                int* v = (int*)pMember;
+                int  selected = *v;
+                selected = UI_WIDGET_GET_SELECTED(uiDropdown(enumType->pDisplayNames, (int)enumType->mMemberCount, selected));
+                *isWidgetChanged = selected != *v;
+                *v = selected;
             }
             else if (member.pType->mKind == TYPE_INFO_TAG_INT)
             {
                 if (member.mIsBool)
                 {
-                    CheckboxWidget* wDesc = NULL;
-                    GET_WIDGET_MEM(CheckboxWidget, &wDesc);
-
-                    wDesc->pData = (bool*)pMember;
-
-                    w.mType = WIDGET_TYPE_CHECKBOX;
-                    w.pWidget = wDesc;
+                    uiLayoutAutoRows(1);
+                    if (uiIsNextWidgetHovered())
+                        isWidgetHovered = true;
+                    *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiCheckbox(labelBuf, (bool*)pMember));
                 }
                 else if (member.pType->mSize != 4)
                 {
-                    // PVS performance warning calling strlen in loop. This function is not in hot path
-                    MAKE_TEXT_WIDGET("<Integer bit width was not 32, not supported>", member.pType->pName); // -V814
+                    MAKE_TEXT_WIDGET("<Integer bit width was not 32, not supported>", member.pType->pName);
                 }
                 else
                 {
-                    SliderIntWidget* wDesc = NULL;
-                    GET_WIDGET_MEM(SliderIntWidget, &wDesc);
+                    int32_t min, max;
+                    getMemberMinMax(member, &min, &max);
 
-                    getMemberMinMax(member, &wDesc->mMin, &wDesc->mMax);
-                    wDesc->mStep = 1;
-                    wDesc->pData = (int32_t*)pMember;
-
-                    w.mType = WIDGET_TYPE_SLIDER_INT;
-                    w.pWidget = wDesc;
+                    uiLayoutAutoRows(2);
+                    if (uiIsNextWidgetHovered())
+                        isWidgetHovered = true;
+                    uiLabel(labelBuf, ALIGN_LEFT);
+                    *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderInt((int32_t*)pMember, min, max, 1));
                 }
             }
             else if (member.pType->mKind == TYPE_INFO_TAG_STRUCT)
             {
                 if (strcmp(member.pType->pName, "float2") == 0)
                 {
-                    SliderFloat2Widget* wDesc = NULL;
-                    GET_WIDGET_MEM(SliderFloat2Widget, &wDesc);
+                    float2 min, max;
+                    getMemberMinMax(member, &min, &max);
 
-                    getMemberMinMax(member, &wDesc->mMin, &wDesc->mMax);
-                    wDesc->mStep = float2(member.mStepRate);
-                    wDesc->pData = (float2*)pMember;
-
-                    w.mType = WIDGET_TYPE_SLIDER_FLOAT2;
-                    w.pWidget = wDesc;
+                    uiLayoutAutoRows(3);
+                    if (uiIsNextWidgetHovered())
+                        isWidgetHovered = true;
+                    uiLabel(labelBuf, ALIGN_LEFT);
+                    *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat2((float2*)pMember, min, max, float2(member.mStepRate)));
                 }
                 else if (strcmp(member.pType->pName, "float3") == 0)
                 {
                     if (member.mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
                     {
-                        Color3PickerWidget* wDesc = NULL;
-                        GET_WIDGET_MEM(Color3PickerWidget, &wDesc);
-                        wDesc->pData = (float3*)pMember;
-
-                        w.mType = WIDGET_TYPE_COLOR3_PICKER;
-                        w.pWidget = wDesc;
+                        uiLayoutAutoRows(2);
+                        if (uiIsNextWidgetHovered())
+                            isWidgetHovered = true;
+                        uiLabel(labelBuf, ALIGN_LEFT);
+                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColor3Picker((float3*)pMember));
                     }
                     else
                     {
-                        SliderFloat3Widget* wDesc = NULL;
-                        GET_WIDGET_MEM(SliderFloat3Widget, &wDesc);
+                        float3 min, max;
+                        getMemberMinMax(member, &min, &max);
 
-                        getMemberMinMax(member, &wDesc->mMin, &wDesc->mMax);
-                        wDesc->mStep = float3(member.mStepRate);
-                        wDesc->pData = (float3*)pMember;
-
-                        w.mType = WIDGET_TYPE_SLIDER_FLOAT3;
-                        w.pWidget = wDesc;
+                        uiLayoutAutoRows(4);
+                        if (uiIsNextWidgetHovered())
+                            isWidgetHovered = true;
+                        uiLabel(labelBuf, ALIGN_LEFT);
+                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat3((float3*)pMember, min, max, float3(member.mStepRate)));
                     }
                 }
                 else if (strcmp(member.pType->pName, "float4") == 0)
                 {
                     if (member.mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
                     {
-                        ColorPickerWidget* wDesc = NULL;
-                        GET_WIDGET_MEM(ColorPickerWidget, &wDesc);
-                        wDesc->pData = (float4*)pMember;
-
-                        w.mType = WIDGET_TYPE_COLOR_PICKER;
-                        w.pWidget = wDesc;
+                        uiLayoutAutoRows(2);
+                        if (uiIsNextWidgetHovered())
+                            isWidgetHovered = true;
+                        uiLabel(labelBuf, ALIGN_LEFT);
+                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColorPicker((float4*)pMember));
                     }
                     else
                     {
-                        SliderFloat4Widget* wDesc = NULL;
-                        GET_WIDGET_MEM(SliderFloat4Widget, &wDesc);
+                        float4 min, max;
+                        getMemberMinMax(member, &min, &max);
 
-                        getMemberMinMax(member, &wDesc->mMin, &wDesc->mMax);
-                        wDesc->mStep = float4(member.mStepRate);
-                        wDesc->pData = (float4*)pMember;
-
-                        w.mType = WIDGET_TYPE_SLIDER_FLOAT4;
-                        w.pWidget = wDesc;
+                        uiLayoutAutoRows(5);
+                        uiLabel(labelBuf, ALIGN_LEFT);
+                        if (uiIsNextWidgetHovered())
+                            isWidgetHovered = true;
+                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat4((float4*)pMember, min, max, float4(member.mStepRate)));
                     }
                 }
                 else
                 {
                     MAKE_TEXT_WIDGET(member.pName, member.pName);
-                    reflectedWidget->mInternalDepth += 1;
-                    createReflectedWidgetsRecursive(reflectedWidget, (TypeInfoStruct*)member.pType, pMember);
-                    reflectedWidget->mInternalDepth -= 1;
+                    uiUpdateReflectedWidgets(result, (TypeInfoStruct*)member.pType, pMember);
                 }
             }
             else
             {
-                // PVS performance warning calling strlen in loop. This function is not in hot path
-                MAKE_TEXT_WIDGET("<Unhandled member type>", member.pName); // -V814
+                MAKE_TEXT_WIDGET("<Unhandled member type>", member.pName);
             }
-
-            strcpy(w.mLabel, member.pDisplayName ? member.pDisplayName : member.pName);
-
-            reflectedWidget->pWidgets[widgetIndex] = w;
         }
 
         if (member.pDescription != NULL)
         {
-            DrawTooltipWidget* wDesc = NULL;
-            GET_WIDGET_MEM(DrawTooltipWidget, &wDesc);
-
-            // result->mInternalCurrWidgetIndex-1 because the tooltip is for the widget we just created
-            wDesc->mShowTooltip = &reflectedWidget->pShowTooltipFlags[reflectedWidget->mInternalCurrWidgetIndex - 1];
-            // #Hack
-            // I assume UI system doesn't mutate mText, so this should be fine ?
-            // It seems like a mistake that mText is not const char* ..
-            wDesc->mText = (char*)member.pDescription;
-
-            w.mType = WIDGET_TYPE_DRAW_TOOLTIP;
-            strcpy(w.mLabel, "Tooltip");
-            w.pWidget = wDesc;
-
-            reflectedWidget->pWidgets[reflectedWidget->mInternalCurrWidgetIndex++] = w;
+            result->mInternalCurrWidgetIndex++;
+            if (isWidgetHovered)
+            {
+                uiTooltipText((const char*)member.pDescription);
+            }
+            *(isWidgetChanged + 1) = false;
         }
 
 #undef MAKE_TEXT_WIDGET
-#undef GET_WIDGET
     }
+
+    ASSERT(result->mInternalCurrWidgetIndex == result->mWidgetCount);
 }
 
-ReflectedWidget uiAddReflectedWidget(TypeInfoStruct* typeInfo, void* data)
+ReflectedWidgetData uiAddReflectedWidgetData(TypeInfoStruct* typeType, void* data)
 {
-    ReflectedWidget result;
-    memset(&result, 0, sizeof(ReflectedWidget));
+    UNREF_PARAM(data);
+    ReflectedWidgetData result;
+    memset(&result, 0, sizeof(ReflectedWidgetData));
 
-    // We need to do one loop first to find out how much memory we need.
-    // This is quite #Volatile because we need to make sure both loops
-    // handle each supported type correctly.
-    measureReflectedWidgetsRecursive(&result, typeInfo);
+    // We need to do one loop first to find out how many widgets we need.
+    measureReflectedWidgetDataRecursive(&result, typeType);
 
-    result.pWidgets = (UIWidget*)tf_calloc(result.mWidgetCount, sizeof(UIWidget));
-    for (uint32_t i = 0; i < result.mWidgetCount; ++i)
-    {
-        tf_placement_new<UIWidget>(&result.pWidgets[i]);
-    }
-
-    result.pShowTooltipFlags = (bool*)tf_malloc(result.mWidgetCount * sizeof(bool));
-    memset(result.pShowTooltipFlags, 0, result.mWidgetCount * sizeof(bool));
-
-    result.pInternalWidgetMem = tf_malloc(result.mWidgetMemSize);
-    result.pInternalWidgetMemNext = result.pInternalWidgetMem;
-
-    createReflectedWidgetsRecursive(&result, typeInfo, data);
-
-    ASSERT(result.mInternalCurrWidgetIndex == result.mWidgetCount);
+    result.pWidgetChanged = (bool*)tf_malloc(result.mWidgetCount * sizeof(bool));
+    memset(result.pWidgetChanged, 0, result.mWidgetCount * sizeof(bool));
 
     return result;
 }
 
-void uiRemoveReflectedWidget(ReflectedWidget reflectedWidget)
-{
-    tf_free(reflectedWidget.pWidgets);
-    tf_free(reflectedWidget.pInternalWidgetMem);
-    tf_free(reflectedWidget.pShowTooltipFlags);
-}
+void uiRemoveReflectedWidgetData(ReflectedWidgetData result) { tf_free(result.pWidgetChanged); }
+
+#endif

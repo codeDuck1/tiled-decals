@@ -294,7 +294,14 @@ uint32_t     gFrameIndex = 0;
 ProfileToken gGpuProfileToken = PROFILE_INVALID_TOKEN;
 
 /// UI
-UIComponent* pGuiWindow = NULL;
+UIWindowDesc       gWindowDesc;
+static const char* gEnumNames[] = {
+    "Gamepad",
+    "Keyboard+Mouse",
+#if defined(ENABLE_FORGE_TOUCH_INPUT)
+    "Touch",
+#endif
+};
 
 uint32_t gFontID = 0;
 
@@ -654,6 +661,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         // Initialize micro profiler and its UI.
@@ -733,46 +742,38 @@ public:
         {
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition += vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
+            gWindowDesc = {};
+            gWindowDesc.mStartPos += vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gWindowDesc.pWindowTitle = GetName();
+            gWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                                 UI_WINDOW_INIT_HEIGHT_FIT;
+            gWindowDesc.mStartSize = vec2(600.0f, 300.0f);
 
-            static const char* enumNames[] = {
-                "Gamepad",
-                "Keyboard+Mouse",
-#if defined(ENABLE_FORGE_TOUCH_INPUT)
-                "Touch",
-#endif
-            };
+            LuaWidgetVariableDesc luaVarDesc = {};
+            LuaWidgetFunctionDesc luaFuncDesc = {};
 
-            DropdownWidget deviceDropdown;
-            deviceDropdown.pData = &gChosenDeviceType;
-            deviceDropdown.pNames = enumNames;
-            deviceDropdown.mCount = TF_ARRAY_COUNT(enumNames);
+            luaVarDesc.pLabel = "Device Type: ";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pInt = (int*)&gChosenDeviceType;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaFuncDesc.pLabel = luaVarDesc.pLabel;
+            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+            luaFuncDesc.pFunc = OnDeviceSwitch;
+            luaRegisterWidgetFunction(&luaFuncDesc);
 
-            UIWidget* pRunScript = uiAddComponentWidget(pGuiWindow, "Device Type: ", &deviceDropdown, WIDGET_TYPE_DROPDOWN);
-            uiSetWidgetOnEditedCallback(pRunScript, nullptr, OnDeviceSwitch);
-            luaRegisterWidget(pRunScript);
+            luaVarDesc.pLabel = "Enable Rumble and Lights Test Sequence:";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gEnableRumbleAndLights;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaFuncDesc.pLabel = luaVarDesc.pLabel;
+            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+            luaFuncDesc.pFunc = OnLightsAndRumbleSwitch;
+            luaRegisterWidgetFunction(&luaFuncDesc);
 
-            CheckboxWidget lightsAndRumbleCheckbox;
-            lightsAndRumbleCheckbox.pData = &gEnableRumbleAndLights;
-
-            UIWidget* pLARWidget =
-                uiAddComponentWidget(pGuiWindow, "Enable Rumble and Lights Test Sequence:", &lightsAndRumbleCheckbox, WIDGET_TYPE_CHECKBOX);
-            uiSetWidgetOnEditedCallback(pLARWidget, nullptr, OnLightsAndRumbleSwitch);
-            luaRegisterWidget(pRunScript);
-
-            static const char* gamepadNames[MAX_GAMEPADS] = {};
-            for (uint32_t i = 0; i < TF_ARRAY_COUNT(gamepadNames); ++i)
-            {
-                gamepadNames[i] = gGamepadNames[i];
-                snprintf(gGamepadNames[i], TF_ARRAY_COUNT(gGamepadNames[i]), "Gamepad[%u]", i);
-            }
-            DropdownWidget gamepadDropdown = {};
-            gamepadDropdown.mCount = MAX_GAMEPADS;
-            gamepadDropdown.pData = (uint32_t*)&gGamepadIndex;
-            gamepadDropdown.pNames = gamepadNames;
-            uiAddComponentWidget(pGuiWindow, "Gamepad", &gamepadDropdown, WIDGET_TYPE_DROPDOWN);
+            luaVarDesc.pLabel = "Gamepad";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pInt = (int*)&gGamepadIndex;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
             if (!addSwapChain())
                 return false;
@@ -819,7 +820,6 @@ public:
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
             removeSwapChain(pRenderer, pSwapChain);
-            uiRemoveComponent(pGuiWindow);
             unloadProfilerUI();
         }
 
@@ -837,6 +837,32 @@ public:
             snprintf(gGamepadNames[i], TF_ARRAY_COUNT(gGamepadNames[i]), "Gamepad[%u] %s", i,
                      (inputGamepadIsActive(i) ? inputGamepadName(i) : "Not connected"));
         }
+
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gWindowDesc)))
+        {
+            uiLayoutAutoRows(2);
+            uiLabel("Device Type: ", ALIGN_LEFT);
+            uint32_t deviceTypeBefore = gChosenDeviceType;
+            gChosenDeviceType = UI_WIDGET_GET_SELECTED(uiDropdown(gEnumNames, TF_ARRAY_COUNT(gEnumNames), gChosenDeviceType));
+            if (gChosenDeviceType != deviceTypeBefore)
+            {
+                OnDeviceSwitch(NULL);
+            }
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_CHANGED(uiCheckbox("Enable Rumble and Lights Test Sequence:", &gEnableRumbleAndLights)))
+            {
+                OnLightsAndRumbleSwitch(NULL);
+            }
+            uiLayoutAutoRows(2);
+            uiLabel("Gamepad", ALIGN_LEFT);
+            static const char* gamepadNames[MAX_GAMEPADS] = {};
+            for (uint32_t i = 0; i < TF_ARRAY_COUNT(gamepadNames); ++i)
+            {
+                gamepadNames[i] = gGamepadNames[i];
+            }
+            gGamepadIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gamepadNames, MAX_GAMEPADS, gGamepadIndex));
+        }
+        uiEndWidgetWindow();
 
         InputChecker();
 
@@ -897,7 +923,7 @@ public:
         barrier = { pRenderTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 1, &barrier);
 
-        cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
+        RenderTarget* pUiRt = cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
         {
             cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Basic Draw");
 
@@ -910,13 +936,12 @@ public:
             cmdDrawIndexed(cmd, 6, 0, 0);
 
             cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
-
             cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
 
+#if defined(ENABLE_FORGE_TOUCH_INPUT)
             gFrameTimeDraw.mFontColor = 0xff00ffff;
             gFrameTimeDraw.mFontID = gFontID;
 
-#if defined(ENABLE_FORGE_TOUCH_INPUT)
             float  yTxtOffset = 12.f;
             float  xTxtOffset = 8.f;
             float  yTxtOrig = yTxtOffset;
@@ -950,10 +975,9 @@ public:
             }
 #endif
 
-            cmdDrawUserInterface(cmd);
+            cmdDrawUserInterface(cmd, pUiRt, gGpuProfileToken);
         }
         cmdEndDrawingUserInterface(cmd, pSwapChain);
-
         cmdEndGpuTimestampQuery(cmd, gGpuProfileToken);
 
         barrier = { pRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };

@@ -155,8 +155,9 @@ const char* pModelFileName[] = { "matBall.bin" };
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 
-UIComponent* pGui_TextData = NULL;
-UIComponent* pGui_OcclusionData = NULL;
+UIWindowDesc gGuiTextDataDesc = {};
+UIWindowDesc gGuiOcclusionDataDesc = {};
+bool         gGuiActive = true;
 
 // Zip file for testing
 const char* pZipReadFile = "ZipFiles/28-ArchiveFileSystem.buny";
@@ -732,6 +733,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         // Initialize micro profiler and its UI.
@@ -1019,33 +1022,22 @@ public:
         {
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-
-            //--------------------------------
-
-            // Gui for Showing the Text of the File
-            uiAddComponent("Opened Document", &guiDesc, &pGui_TextData);
-
-            LabelWidget textWidget;
-            luaRegisterWidget(uiAddComponentWidget(pGui_TextData, (const char*)gText.data, &textWidget, WIDGET_TYPE_LABEL));
-
-            //--------------------------------
+            gGuiTextDataDesc = {};
+            gGuiTextDataDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiTextDataDesc.mStartSize = vec2(450, 600);
+            gGuiTextDataDesc.pWindowTitle = "Opened Document";
+            gGuiTextDataDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                                      UI_WINDOW_INIT_HEIGHT_FIT;
 
             if (pRenderer->pGpu->mOcclusionQueries)
             {
-                UIComponentDesc guiOcclusionDesc = {};
-                guiOcclusionDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * .3f);
-                uiAddComponent("Occlusion Test", &guiOcclusionDesc, &pGui_OcclusionData);
-
-                DynamicTextWidget occlusionRedWidget;
-                occlusionRedWidget.pText = &gOcclusionbstr;
-                occlusionRedWidget.pColor = &gOcclusion1Color;
-                UIWidget* pOcclusionWidget =
-                    uiAddComponentWidget(pGui_OcclusionData, "Sphere Occlusion:", &occlusionRedWidget, WIDGET_TYPE_DYNAMIC_TEXT);
-                luaRegisterWidget(pOcclusionWidget);
+                gGuiOcclusionDataDesc = {};
+                gGuiOcclusionDataDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * .3f);
+                gGuiOcclusionDataDesc.mStartSize = vec2(450, 600);
+                gGuiOcclusionDataDesc.pWindowTitle = "Occlusion Test";
+                gGuiOcclusionDataDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE |
+                                               UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
             }
-            //--------------------------------
 
             if (!addSwapChain())
                 return false;
@@ -1096,11 +1088,6 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTarget(pRenderer, pDepthBuffer);
-            uiRemoveComponent(pGui_TextData);
-            if (pGui_OcclusionData)
-            {
-                uiRemoveComponent(pGui_OcclusionData);
-            }
             unloadProfilerUI();
         }
 
@@ -1113,6 +1100,27 @@ public:
 
     void Update(float deltaTime)
     {
+        if (gGuiActive)
+        {
+            // Gui for Showing the Text of the File
+            if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiTextDataDesc)))
+            {
+                uiLayoutAutoRows(1);
+                uiLabel((const char*)gText.data, ALIGN_LEFT);
+            }
+            uiEndWidgetWindow();
+
+            if (pRenderer->pGpu->mOcclusionQueries)
+            {
+                if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiOcclusionDataDesc)))
+                {
+                    uiLayoutAutoRows(1);
+                    uiDynamicText(&gOcclusionbstr, gOcclusion1Color, TEXT_MODE_WRAPPED, ALIGN_WRAPPED);
+                }
+                uiEndWidgetWindow();
+            }
+        }
+
         if (!uiIsFocused())
         {
             pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
@@ -1128,7 +1136,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -1307,7 +1315,7 @@ public:
         }
 
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
-        cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
+        RenderTarget* pUIRenderTarget = cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
         {
             gFrameTimeDraw.mFontColor = 0xff00ffff;
             gFrameTimeDraw.mFontSize = 18.0f;
@@ -1315,7 +1323,7 @@ public:
             float2 txtSize = cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
             cmdDrawGpuProfile(cmd, float2(8.f, txtSize.y + 75.f), gGpuProfileToken, &gFrameTimeDraw);
 
-            cmdDrawUserInterface(cmd);
+            cmdDrawUserInterface(cmd, pUIRenderTarget, gGpuProfileToken);
             cmdBindRenderTargets(cmd, NULL);
         }
         cmdEndDrawingUserInterface(cmd, pSwapChain);

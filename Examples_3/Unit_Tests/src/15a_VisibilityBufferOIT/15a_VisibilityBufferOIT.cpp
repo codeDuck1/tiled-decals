@@ -46,7 +46,6 @@
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/ClipController.h"
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/Rig.h"
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/SkeletonBatcher.h"
-#include "../../../../Common_3/Utilities/CustomUIWidgets.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
 
@@ -321,20 +320,16 @@ typedef struct AppSettings
 
     float4 mLightColor = { 1.0f, 0.8627f, 0.78f, 2.5f };
 
-    UIWidget*        pOutputSupportsHDRWidget = NULL;
-    DynamicUIWidgets mDynamicUIWidgetsGR;
+    UIWidget* pOutputSupportsHDRWidget = NULL;
 
     bool     mEnableGodray = true;
     uint32_t mFilterRadius = 3;
 
     float mEsmControl = 225.0f;
 
-    DynamicUIWidgets mLinearScale;
-    float            LinearScale = 260.0f;
+    float LinearScale = 260.0f;
 
     // HDR10
-    DynamicUIWidgets mDisplaySetting;
-
     DisplayColorSpace  mCurrentSwapChainColorSpace = ColorSpace_Rec2020;
     DisplayColorRange  mDisplayColorRange = ColorRange_RGB;
     DisplaySignalRange mDisplaySignalRange = Display_SIGNAL_RANGE_FULL;
@@ -633,17 +628,25 @@ PreSkinContainer gPreSkinContainers[gMaxAnimatedInstances] = {};
 BufferChunk      gPreSkinGeometryChunks[2] = {}; // Position, Normal
 uint32_t         gMaxMeshCount = 0;              // gMainSceneMeshCount + gMaxMeshInstances
 uint32_t         gMaterialCount = 0;
-UIComponent*     pGuiWindow = NULL;
-UIComponent*     pDebugTexturesWindow = NULL;
+UIWindowDesc     gGuiWindowDesc;
+UIWindowDesc     gDebugTexturesWindowDesc;
+bool             gGuiActive = true;
+const char*      pGuiOutputSupportsHDRLabel = NULL;
 FontDrawDesc     gFrameTimeDraw;
 uint32_t         gFontID = 0;
 
-UIComponent*              pHistogramWindow = NULL;
-bool                      gScaleGeometryPlots = false;
-UIWidget*                 pPlotSelector = NULL;
-UIWidget*                 pIndicesPlot = NULL;
-UIWidget*                 pVerticesPlot[MAX_VERTEX_BINDINGS] = {};
-BufferAllocatorPlotWidget mBufferChunkAllocatorPlots[1 + TF_ARRAY_COUNT(pVerticesPlot)];
+UIWindowDesc gHistogramWindowDesc;
+bool         gScaleGeometryPlots = false;
+UIWidget*    pPlotSelector = NULL;
+UIWidget*    pIndicesPlot = NULL;
+UIWidget*    pVerticesPlot[MAX_VERTEX_BINDINGS] = {};
+typedef struct BufferAllocatorPlotData
+{
+    float2      mSize = float2(0.f, 0.f);
+    const char* pName = NULL;
+    int64_t*    pValues = NULL;
+} BufferAllocatorPlotData;
+BufferAllocatorPlotData mBufferChunkAllocatorPlots[1 + TF_ARRAY_COUNT(pVerticesPlot)];
 
 Semaphore* gPrevGraphicsSemaphore = NULL;
 Semaphore* gComputeSemaphores[gDataBufferCount] = {};
@@ -986,47 +989,11 @@ void SetupDebugTexturesWindow()
     float2 screenSize = { (float)pRenderTargetVBPass->mWidth * gDivider, (float)pRenderTargetVBPass->mHeight * gDivider };
     float2 texSize = screenSize * scale;
 
-    if (!pDebugTexturesWindow)
-    {
-        UIComponentDesc UIComponentDesc = {};
-        UIComponentDesc.mStartSize = vec2(UIComponentDesc.mStartSize.x, UIComponentDesc.mStartSize.y);
-        UIComponentDesc.mStartPosition.y = (screenSize.y - texSize.y - 50.f);
-        uiAddComponent("DEBUG RTs", &UIComponentDesc, &pDebugTexturesWindow);
-
-        DebugTexturesWidget widget;
-        luaRegisterWidget(uiAddComponentWidget(pDebugTexturesWindow, "Debug RTs", &widget, WIDGET_TYPE_DEBUG_TEXTURES));
-    }
-
-    static const Texture* VBRTs[6];
-    uint32_t              textureCount = 0;
-
-    VBRTs[textureCount++] = pRenderTargetShadow->pTexture;
-
-    // VRS debug textures
-    if (gAppSettings.mEnableVRS)
-    {
-        VBRTs[textureCount++] = pDebugVRSRenderTarget->pTexture;
-    }
-
-    // Prog MSAA debug textures
-    if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS)
-    {
-        if (gAppSettings.mEnableGodray)
-        {
-            VBRTs[textureCount++] = pRenderTargetDebugGodRayMSAA->pTexture;
-        }
-        VBRTs[textureCount++] = pRenderTargetDebugMSAA->pTexture;
-    }
-    ASSERT(textureCount <= TF_ARRAY_COUNT(VBRTs));
-
-    if (pDebugTexturesWindow)
-    {
-        ASSERT(pDebugTexturesWindow->mWidgets[0]->mType == WIDGET_TYPE_DEBUG_TEXTURES);
-        DebugTexturesWidget* pTexturesWidget = (DebugTexturesWidget*)pDebugTexturesWindow->mWidgets[0]->pWidget;
-        pTexturesWidget->pTextures = VBRTs;
-        pTexturesWidget->mTexturesCount = textureCount;
-        pTexturesWidget->mTextureDisplaySize = texSize;
-    }
+    gDebugTexturesWindowDesc = {};
+    gDebugTexturesWindowDesc.mStartPos = vec2(0.0f, screenSize.y - texSize.y - 50.f);
+    gDebugTexturesWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+    gDebugTexturesWindowDesc.pWindowTitle = "DEBUG RTs";
+    gDebugTexturesWindowDesc.mFlags = gGuiWindowDesc.mFlags;
 }
 
 const char* gTestScripts[] = { "Test_MSAA.lua", "Test_VRS.lua" };
@@ -1037,6 +1004,38 @@ void        RunScript(void* pUserData)
     LuaScriptDesc runDesc = {};
     runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
     luaQueueScriptToRun(&runDesc);
+}
+
+static void requestReloadRT(void* pUserData)
+{
+    UNREF_PARAM(pUserData);
+    ReloadDesc reloadDescriptor;
+    reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
+    requestReload(&reloadDescriptor);
+}
+
+void MSAARequestReloadOnChanged(void* pUserData)
+{
+    if (gAppSettings.mEnableVRS)
+        gAppSettings.mMsaaIndexRequested = 2;
+    else
+    {
+        requestReloadRT(pUserData);
+    }
+}
+
+void VRSRequestReloadOnChanged(void* pUserData)
+{
+    if (pRenderer->pGpu->mSoftwareVRSSupported && gAppSettings.mMaxMsaaLevel >= SAMPLE_COUNT_4)
+    {
+        gAppSettings.mMsaaIndexRequested = gAppSettings.mEnableVRS ? 2 : 0;
+        requestReloadRT(pUserData);
+    }
+    else
+    {
+        LOGF(LogLevel::eWARNING, "Programmable sample locations are not supported on this device");
+        gAppSettings.mEnableVRS = false;
+    }
 }
 
 class VisibilityBufferOIT: public IApp
@@ -1151,6 +1150,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.mFontIdsCount = 1;
+        uiRenderDesc.pFontIds = &gFontID;
         initUserInterface(&uiRenderDesc);
 
         // Initialize micro profiler and its UI.
@@ -1718,6 +1719,11 @@ public:
         exitProfiler();
 
         exitUserInterface();
+        tf_free(mBufferChunkAllocatorPlots[0].pValues);
+        for (uint32_t i = 0; i < MAX_VERTEX_BINDINGS; ++i)
+        {
+            tf_free(mBufferChunkAllocatorPlots[1 + i].pValues);
+        }
 
         exitFontSystem();
 
@@ -1842,311 +1848,36 @@ public:
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
-            UIComponentDesc UIComponentDesc = {};
-            UIComponentDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent(GetName(), &UIComponentDesc, &pGuiWindow);
-            uiSetComponentFlags(pGuiWindow, GUI_COMPONENT_FLAGS_NO_RESIZE);
 
-            DropdownWidget ddTestScripts;
-            ddTestScripts.pData = &gCurrentScriptIndex;
-            ddTestScripts.pNames = gTestScripts;
-            ddTestScripts.mCount = TF_ARRAY_COUNT(gTestScripts);
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+            gGuiWindowDesc = {};
+            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+            gGuiWindowDesc.pWindowTitle = GetName();
+            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
-            ButtonWidget bRunScript;
-            UIWidget*    pRunScript = uiAddComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-            uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-            luaRegisterWidget(pRunScript);
+            gHistogramWindowDesc = {};
+            gHistogramWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f + 800.0f, mSettings.mHeight * 0.2f);
+            gHistogramWindowDesc.mStartSize = vec2(516.0f, 400.0f);
+            gHistogramWindowDesc.pWindowTitle = "Geometry Buffer";
+            gHistogramWindowDesc.mFlags =
+                UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
-            // Buffer chunk allocator stats
             {
-                UIComponentDesc.mStartPosition[0] += 800;
-                UIComponentDesc.mStartSize[0] = 516;
-                UIComponentDesc.mStartSize[1] = 400;
-                uiAddComponent("Geometry Buffer", &UIComponentDesc, &pHistogramWindow);
-                uiSetComponentFlags(pHistogramWindow, GUI_COMPONENT_FLAGS_ALWAYS_AUTO_RESIZE);
-
-                CheckboxWidget checkbox{ &gScaleGeometryPlots };
-                pPlotSelector = uiAddComponentWidget(pHistogramWindow, "Width relative to size", &checkbox, WIDGET_TYPE_CHECKBOX);
-                uiSetWidgetOnEditedCallback(pPlotSelector, &gGeometryBufferVertexBufferCount, recreateGeometryBufferPlots);
-
-                const float2 defaultSize = { float(500), float(40) }; // Create with default size, actual size will be computed later
                 mBufferChunkAllocatorPlots[0].pName = gGeometryBufferLoadDesc.pNameIndexBuffer;
-                mBufferChunkAllocatorPlots[0].mSize = defaultSize;
-                pIndicesPlot = uiAddBufferChunkAllocatorPlotWidget(pHistogramWindow, "", &mBufferChunkAllocatorPlots[0]);
-
                 uint32_t vertexBufferCount = 0;
                 for (uint32_t i = 0; i < TF_ARRAY_COUNT(pVerticesPlot); ++i)
                 {
                     if (gGeometryBufferLoadDesc.pNamesVertexBuffers[i] == NULL)
                         break;
-
-                    mBufferChunkAllocatorPlots[1 + i].pName = gGeometryBufferLoadDesc.pNamesVertexBuffers[i];
-                    mBufferChunkAllocatorPlots[1 + i].mSize = defaultSize;
-                    pVerticesPlot[i] = uiAddBufferChunkAllocatorPlotWidget(pHistogramWindow, "", &mBufferChunkAllocatorPlots[1 + i]);
-
                     vertexBufferCount++;
+                    mBufferChunkAllocatorPlots[i + 1].pName = gGeometryBufferLoadDesc.pNamesVertexBuffers[i];
                 }
-                recreateGeometryBufferPlots(&vertexBufferCount);
+                recreateGeometryBufferPlots(vertexBufferCount);
 
                 gGeometryBufferVertexBufferCount = vertexBufferCount;
             }
 
-            /************************************************************************/
-            // Most important options
-            /************************************************************************/
-
-            SliderFloatWidget transparencyAlphaWidgets[4] = {};
-            transparencyAlphaWidgets[0].mMin = 0.0f;
-            transparencyAlphaWidgets[0].mMax = 1.0f;
-            transparencyAlphaWidgets[0].pData = &gFlagAlphaPurple;
-            transparencyAlphaWidgets[1].mMin = 0.0f;
-            transparencyAlphaWidgets[1].mMax = 1.0f;
-            transparencyAlphaWidgets[1].pData = &gFlagAlphaBlue;
-            transparencyAlphaWidgets[2].mMin = 0.0f;
-            transparencyAlphaWidgets[2].mMax = 1.0f;
-            transparencyAlphaWidgets[2].pData = &gFlagAlphaGreen;
-            transparencyAlphaWidgets[3].mMin = 0.0f;
-            transparencyAlphaWidgets[3].mMax = 1.0f;
-            transparencyAlphaWidgets[3].pData = &gFlagAlphaRed;
-
-            UIWidget  widgetBases[4] = {};
-            UIWidget* widgets[4] = {};
-            for (uint32_t i = 0; i < TF_ARRAY_COUNT(widgetBases); ++i)
-                widgets[i] = &widgetBases[i];
-
-            widgets[0]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-            widgets[0]->pWidget = &transparencyAlphaWidgets[0];
-            strcpy(widgets[0]->mLabel, "Purple Flag");
-            widgets[1]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-            widgets[1]->pWidget = &transparencyAlphaWidgets[1];
-            strcpy(widgets[1]->mLabel, "Blue Flag");
-            widgets[2]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-            widgets[2]->pWidget = &transparencyAlphaWidgets[2];
-            strcpy(widgets[2]->mLabel, "Green Flag");
-            widgets[3]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-            widgets[3]->pWidget = &transparencyAlphaWidgets[3];
-            strcpy(widgets[3]->mLabel, "Red Flag");
-
-            CollapsingHeaderWidget collapsingAlphaControlOptions;
-            collapsingAlphaControlOptions.mCollapsed = false;
-            collapsingAlphaControlOptions.pGroupedWidgets = widgets;
-            collapsingAlphaControlOptions.mWidgetsCount = TF_ARRAY_COUNT(widgets);
-
-            luaRegisterWidget(
-                uiAddComponentWidget(pGuiWindow, "Transparent Alphas", &collapsingAlphaControlOptions, WIDGET_TYPE_COLLAPSING_HEADER));
-
-            static const char* msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
-
-            DropdownWidget ddMSAA = {};
-            ddMSAA.pData = &gAppSettings.mMsaaIndexRequested;
-            ddMSAA.pNames = msaaSampleNames;
-            uint32_t msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMsaaLevel) >> 1);
-            ddMSAA.mCount = msaaOptionsCount;
-            UIWidget* msaaWidget = uiAddComponentWidget(pGuiWindow, "MSAA", &ddMSAA, WIDGET_TYPE_DROPDOWN);
-            uiSetWidgetOnEditedCallback(msaaWidget, nullptr,
-                                        [](void* pUserData)
-                                        {
-                                            UNREF_PARAM(pUserData);
-                                            if (gAppSettings.mEnableVRS)
-                                                gAppSettings.mMsaaIndexRequested = 2;
-                                            else
-                                            {
-                                                ReloadDesc reloadDescriptor;
-                                                reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
-                                                requestReload(&reloadDescriptor);
-                                            }
-                                        });
-            luaRegisterWidget(msaaWidget);
-
-            CheckboxWidget checkbox;
-
-#ifdef ENABLE_STREAMING
-            checkbox.pData = &gAppSettings.mDrawDebugBoxes;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Draw Debug Boxes", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-            CheckboxWidget pxCoverage;
-            pxCoverage.pData = &gAppSettings.mUsePixelCoverage;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Use Pixel Coverage", &pxCoverage, WIDGET_TYPE_CHECKBOX));
-
-            Scene*           pScene = gWorldSectors[0].pScene;
-            SliderUintWidget liveTexturesProp;
-            liveTexturesProp.pData = &gAppSettings.mLiveTexturesMaxCount;
-            liveTexturesProp.mMin = 0;
-            liveTexturesProp.mMax = pScene->materialCount * 3;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Max live Textures", &liveTexturesProp, WIDGET_TYPE_SLIDER_UINT));
-
-#endif
-            checkbox.pData = &gAppSettings.mEnableVRS;
-            UIWidget* vrsWidget = uiAddComponentWidget(pGuiWindow, "Enable Variable Rate Shading", &checkbox, WIDGET_TYPE_CHECKBOX);
-            uiSetWidgetOnEditedCallback(vrsWidget, nullptr,
-                                        [](void* pUserData)
-                                        {
-                                            UNREF_PARAM(pUserData);
-                                            if (pRenderer->pGpu->mSoftwareVRSSupported && gAppSettings.mMaxMsaaLevel >= SAMPLE_COUNT_4)
-                                            {
-                                                gAppSettings.mMsaaIndexRequested = gAppSettings.mEnableVRS ? 2 : 0;
-                                                ReloadDesc reloadDescriptor;
-                                                reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
-                                                requestReload(&reloadDescriptor);
-                                            }
-                                            else
-                                            {
-                                                LOGF(LogLevel::eWARNING, "Programmable sample locations are not supported on this device");
-                                                gAppSettings.mEnableVRS = false;
-                                            }
-                                        });
-            luaRegisterWidget(vrsWidget);
-
-            checkbox.pData = &gAppSettings.mUpdateSimulation;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Update Simulation", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-            checkbox.pData = &gAppSettings.mHoldFilteredResults;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Hold filtered results", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-            checkbox.pData = &gAppSettings.mAsyncCompute;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Async Compute", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-            checkbox.pData = &gAppSettings.mDrawDebugTargets;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Draw Debug Targets", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-#if defined(ENABLE_WORKGRAPH)
-            if (pRenderer->pGpu->mWorkgraphSupported)
-            {
-                checkbox.pData = &gAppSettings.mGpuPipelineWorkgraph;
-                luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Enable GPU pipeline workgraph", &checkbox, WIDGET_TYPE_CHECKBOX));
-            }
-#endif
-            /************************************************************************/
-            /************************************************************************/
-            if (pRenderer->pGpu->mHDRSupported)
-            {
-                LabelWidget labelWidget = {};
-                gAppSettings.pOutputSupportsHDRWidget =
-                    uiAddComponentWidget(pGuiWindow, "Output Supports HDR", &labelWidget, WIDGET_TYPE_LABEL);
-                REGISTER_LUA_WIDGET(gAppSettings.pOutputSupportsHDRWidget);
-
-                static const char* outputModeNames[] = { "SDR", "HDR10" };
-
-                DropdownWidget outputMode;
-                outputMode.pData = (uint32_t*)&gAppSettings.mOutputMode;
-                outputMode.pNames = outputModeNames;
-                outputMode.mCount = sizeof(outputModeNames) / sizeof(outputModeNames[0]);
-                luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Output Mode", &outputMode, WIDGET_TYPE_DROPDOWN));
-            }
-
-            checkbox.pData = &gAppSettings.cameraWalking;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Cinematic Camera walking", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-            SliderFloatWidget cameraSpeedProp;
-            cameraSpeedProp.pData = &gAppSettings.cameraWalkingSpeed;
-            cameraSpeedProp.mMin = 0.0f;
-            cameraSpeedProp.mMax = 3.0f;
-            luaRegisterWidget(
-                uiAddComponentWidget(pGuiWindow, "Cinematic Camera walking: Speed", &cameraSpeedProp, WIDGET_TYPE_SLIDER_FLOAT));
-
-            // Light Settings
-            //---------------------------------------------------------------------------------
-            // offset max angle for sun control so the light won't bleed with
-            // small glancing angles, i.e., when lightDir is almost parallel to the plane
-
-            SliderFloat2Widget sunX;
-            sunX.pData = &gAppSettings.mSunControl;
-            sunX.mMin = float2(-PI);
-            sunX.mMax = float2(PI);
-            sunX.mStep = float2(0.001f);
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
-
-            SliderFloat4Widget lightColorUI;
-            lightColorUI.pData = &gAppSettings.mLightColor;
-            lightColorUI.mMin = float4(0.0f);
-            lightColorUI.mMax = float4(30.0f);
-            lightColorUI.mStep = float4(0.01f);
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Light Color & Intensity", &lightColorUI, WIDGET_TYPE_SLIDER_FLOAT4));
-
-            SliderFloatWidget esmControl;
-            esmControl.pData = &gAppSettings.mEsmControl;
-            esmControl.mMin = 0.0f;
-            esmControl.mMax = 400.0f;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "ESM Control", &esmControl, WIDGET_TYPE_SLIDER_FLOAT));
-
-            checkbox.pData = &gAppSettings.mEnableGodray;
-            UIWidget* pGRSelector = uiAddComponentWidget(pGuiWindow, "Enable Godray", &checkbox, WIDGET_TYPE_CHECKBOX);
-            uiSetWidgetOnEditedCallback(pGRSelector, nullptr,
-                                        [](void* pUserData)
-                                        {
-                                            UNREF_PARAM(pUserData);
-                                            ReloadDesc reloadDescriptor;
-                                            reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
-                                            requestReload(&reloadDescriptor);
-                                        });
-            luaRegisterWidget(pGRSelector);
-
-            SliderFloatWidget sliderFloat;
-            sliderFloat.pData = &gGodRayConstant.mScatterFactor;
-            sliderFloat.mMin = 0.0f;
-            sliderFloat.mMax = 1.0f;
-            uiAddDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray : Scatter Factor", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            SliderUintWidget sliderUint;
-            sliderUint.pData = &gAppSettings.mFilterRadius;
-            sliderUint.mMin = 1u;
-            sliderUint.mMax = 8u;
-            sliderUint.mStep = 1u;
-            uiAddDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray : Gaussian Blur Kernel Size", &sliderUint,
-                                WIDGET_TYPE_SLIDER_UINT);
-
-            sliderFloat.pData = &gGaussianBlurSigma[0];
-            sliderFloat.mMin = 0.1f;
-            sliderFloat.mMax = 5.0f;
-            uiAddDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray : Gaussian Blur Sigma", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            if (gAppSettings.mEnableGodray)
-                uiShowDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, pGuiWindow);
-
-            checkbox.pData = &gAppSettings.mRenderLocalLights;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Enable Random Point Lights", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-            /************************************************************************/
-            // Rendering Settings
-            /************************************************************************/
-
-            /************************************************************************/
-            // Display Settings
-            /************************************************************************/
-            static const char* displayColorRangeNames[] = { "RGB" };
-
-            static const char* displaySignalRangeNames[] = { "Range Full", "Range Limited" };
-
-            static const char* displayColorSpaceNames[] = { "ColorSpace Rec709", "ColorSpace Rec2020", "ColorSpace P3D65" };
-
-            DropdownWidget ddColor;
-            ddColor.pData = (uint32_t*)&gAppSettings.mDisplayColorRange;
-            ddColor.pNames = displayColorRangeNames;
-            ddColor.mCount = sizeof(displayColorRangeNames) / sizeof(displayColorRangeNames[0]);
-            uiAddDynamicWidgets(&gAppSettings.mDisplaySetting, "Display Color Range", &ddColor, WIDGET_TYPE_DROPDOWN);
-
-            DropdownWidget ddRange;
-            ddRange.pData = (uint32_t*)&gAppSettings.mDisplaySignalRange;
-            ddRange.pNames = displaySignalRangeNames;
-            ddRange.mCount = sizeof(displaySignalRangeNames) / sizeof(displaySignalRangeNames[0]);
-            uiAddDynamicWidgets(&gAppSettings.mDisplaySetting, "Display Signal Range", &ddRange, WIDGET_TYPE_DROPDOWN);
-
-            DropdownWidget ddSpace;
-            ddSpace.pData = (uint32_t*)&gAppSettings.mCurrentSwapChainColorSpace;
-            ddSpace.pNames = displayColorSpaceNames;
-            ddSpace.mCount = sizeof(displayColorSpaceNames) / sizeof(displayColorSpaceNames[0]);
-            uiAddDynamicWidgets(&gAppSettings.mDisplaySetting, "Display Color Space", &ddSpace, WIDGET_TYPE_DROPDOWN);
-
-            sliderFloat.pData = &gAppSettings.LinearScale;
-            sliderFloat.mMin = 80.0f;
-            sliderFloat.mMax = 400.0f;
-            uiAddDynamicWidgets(&gAppSettings.mLinearScale, "Linear Scale", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            if (gAppSettings.mOutputMode != OutputMode::OUTPUT_MODE_SDR)
-            {
-                uiShowDynamicWidgets(&gAppSettings.mLinearScale, pGuiWindow);
-            }
+            luaRegisterUI();
 
             if (!addSwapChain())
                 return false;
@@ -2226,12 +1957,6 @@ public:
         {
             removeRenderTargets();
 
-            if (pDebugTexturesWindow)
-            {
-                uiRemoveComponent(pDebugTexturesWindow);
-                pDebugTexturesWindow = NULL;
-            }
-
             if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SCENE_RESOLUTION))
             {
                 removeOrderIndependentTransparencyResources();
@@ -2243,12 +1968,6 @@ public:
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
             removeSwapChain(pRenderer, pSwapChain);
-
-            uiRemoveComponent(pHistogramWindow);
-            uiRemoveComponent(pGuiWindow);
-            uiRemoveDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
-            uiRemoveDynamicWidgets(&gAppSettings.mLinearScale);
-            uiRemoveDynamicWidgets(&gAppSettings.mDisplaySetting);
 
             unloadProfilerUI();
         }
@@ -2277,7 +1996,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -3265,8 +2984,7 @@ public:
         const bool      supportsHDR = TinyImageFormat_UNDEFINED != hdrFormat;
         if (pRenderer->pGpu->mHDRSupported)
         {
-            strcpy(gAppSettings.pOutputSupportsHDRWidget->mLabel,
-                   supportsHDR ? "Current Output Supports HDR" : "Current Output Does Not Support HDR");
+            pGuiOutputSupportsHDRLabel = supportsHDR ? "Current Output Supports HDR" : "Current Output Does Not Support HDR";
         }
 
         if (wantsHDR)
@@ -4803,9 +4521,282 @@ public:
     /************************************************************************/
     // UI
     /************************************************************************/
+    void updateUI()
+    {
+        if (!gGuiActive)
+        {
+            return;
+        }
+
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
+        {
+            uiLayoutAutoRows(2);
+            uiLabel("Test Scripts", ALIGN_LEFT);
+            gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, TF_ARRAY_COUNT(gTestScripts), gCurrentScriptIndex));
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
+            {
+                RunScript(NULL);
+            }
+            if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Transparent Alphas", true)))
+            {
+                uiLayoutAutoRows(2);
+                uiLabel("Purple Flag", ALIGN_LEFT);
+                uiSliderFloat(&gFlagAlphaPurple, 0.0f, 1.0f, 0.01f);
+                uiLabel("Blue Flag", ALIGN_LEFT);
+                uiSliderFloat(&gFlagAlphaBlue, 0.0f, 1.0f, 0.01f);
+                uiLabel("Green Flag", ALIGN_LEFT);
+                uiSliderFloat(&gFlagAlphaGreen, 0.0f, 1.0f, 0.01f);
+                uiLabel("Red Flag", ALIGN_LEFT);
+                uiSliderFloat(&gFlagAlphaRed, 0.0f, 1.0f, 0.01f);
+                uiCollapsingHeaderEnd();
+            }
+
+            {
+                static const char* msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
+                uint32_t           msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMsaaLevel) >> 1);
+                uiLayoutAutoRows(2);
+                uiLabel("MSAA", ALIGN_LEFT);
+                uint32_t numSamples =
+                    UI_WIDGET_GET_SELECTED(uiDropdown(msaaSampleNames, msaaOptionsCount, gAppSettings.mMsaaIndexRequested));
+                if (numSamples != gAppSettings.mMsaaIndexRequested)
+                {
+                    gAppSettings.mMsaaIndexRequested = numSamples;
+                    MSAARequestReloadOnChanged(NULL);
+                }
+            }
+#ifdef ENABLE_STREAMING
+            {
+                Scene* pScene = gWorldSectors[0].pScene;
+                uiLayoutAutoRows(1);
+                uiCheckbox("Draw Debug Boxes", &gAppSettings.mDrawDebugBoxes);
+                uiCheckbox("Use Pixel Coverage", &gAppSettings.mUsePixelCoverage);
+                uiLayoutAutoRows(2);
+                uiLabel("Max live Textures", ALIGN_LEFT);
+                uiSliderUint(&gAppSettings.mLiveTexturesMaxCount, 0, pScene->materialCount * 3, 1);
+            }
+#endif
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_CHANGED(uiCheckbox("Enable Variable Rate Shading", &gAppSettings.mEnableVRS)))
+            {
+                VRSRequestReloadOnChanged(NULL);
+            }
+            uiCheckbox("Update Simulation", &gAppSettings.mUpdateSimulation);
+            uiCheckbox("Hold filtered results", &gAppSettings.mHoldFilteredResults);
+            uiCheckbox("Async Compute", &gAppSettings.mAsyncCompute);
+            uiCheckbox("Draw Debug Targets", &gAppSettings.mDrawDebugTargets);
+#if defined(ENABLE_WORKGRAPH)
+            if (pRenderer->pGpu->mWorkgraphSupported)
+            {
+                uiCheckbox("Enable GPU pipeline workgraph", &gAppSettings.mGpuPipelineWorkgraph);
+            }
+#endif
+            /************************************************************************/
+            /************************************************************************/
+            if (pRenderer->pGpu->mHDRSupported)
+            {
+                static const char* outputModeNames[] = { "SDR", "HDR10" };
+                static const int   outputModeNamesCount = sizeof(outputModeNames) / sizeof(outputModeNames[0]);
+
+                uiLabel(pGuiOutputSupportsHDRLabel, ALIGN_LEFT);
+                uiLayoutAutoRows(2);
+                uiLabel("Output Mode", ALIGN_LEFT);
+                int selected = gAppSettings.mOutputMode;
+                gAppSettings.mOutputMode = (OutputMode)UI_WIDGET_GET_SELECTED(uiDropdown(outputModeNames, outputModeNamesCount, selected));
+            }
+            uiLayoutAutoRows(1);
+            uiCheckbox("Cinematic Camera walking", &gAppSettings.cameraWalking);
+            uiLayoutAutoRows(2);
+            uiLabel("Cinematic Camera walking: Speed", ALIGN_LEFT);
+            uiSliderFloat(&gAppSettings.cameraWalkingSpeed, 0.0f, 3.0f, 0.01f);
+
+            // Light Settings
+            //---------------------------------------------------------------------------------
+            // offset max angle for sun control so the light won't bleed with
+            // small glancing angles, i.e., when lightDir is almost parallel to the plane
+
+            uiLayoutAutoRows(3);
+            uiLabel("Sun Control", ALIGN_LEFT);
+            uiSliderFloat2(&gAppSettings.mSunControl, float2(-PI), float2(PI), float2(0.001f));
+            uiLayoutAutoRows(5);
+            uiLabel("Light Color & Intensity", ALIGN_LEFT);
+            uiSliderFloat4(&gAppSettings.mLightColor, float4(0.0f), float4(30.0f), float4(0.01f));
+            uiLayoutAutoRows(2);
+            uiLabel("ESM Control", ALIGN_LEFT);
+            uiSliderFloat(&gAppSettings.mEsmControl, 0.0f, 400.0f, 0.01f);
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_CHANGED(uiCheckbox("Enable Godray", &gAppSettings.mEnableGodray)))
+            {
+                requestReloadRT(NULL);
+            }
+            if (gAppSettings.mEnableGodray)
+            {
+                uiLayoutAutoRows(2);
+                uiLabel("God Ray : Scatter Factor", ALIGN_LEFT);
+                uiSliderFloat(&gGodRayConstant.mScatterFactor, 0.0f, 1.0f, 0.01f);
+                uiLabel("God Ray : Gaussian Blur Kernel Size", ALIGN_LEFT);
+                uiSliderUint(&gAppSettings.mFilterRadius, 1u, 8u, 1u);
+                uiLabel("God Ray : Gaussian Blur Sigma", ALIGN_LEFT);
+                uiSliderFloat(&gGaussianBlurSigma[0], 0.1f, 5.0f, 0.01f);
+            }
+            uiLayoutAutoRows(1);
+            uiCheckbox("Enable Random Point Lights", &gAppSettings.mRenderLocalLights);
+
+            /************************************************************************/
+            // Rendering Settings
+            /************************************************************************/
+
+            /************************************************************************/
+            // Display Settings
+            /************************************************************************/
+            {
+                static const char* displayColorRangeNames[] = { "RGB" };
+                static const int   displayColorRangeNamesCount = sizeof(displayColorRangeNames) / sizeof(displayColorRangeNames[0]);
+                static const char* displaySignalRangeNames[] = { "Range Full", "Range Limited" };
+                static const int   displaySignalRangeNamesCount = sizeof(displaySignalRangeNames) / sizeof(displaySignalRangeNames[0]);
+                static const char* displayColorSpaceNames[] = { "ColorSpace Rec709", "ColorSpace Rec2020", "ColorSpace P3D65" };
+                static const int   displayColorSpaceNamesCount = sizeof(displayColorSpaceNames) / sizeof(displayColorSpaceNames[0]);
+
+                uiLayoutAutoRows(2);
+                uiLabel("Display Color Range", ALIGN_LEFT);
+                int selected = gAppSettings.mDisplayColorRange;
+                gAppSettings.mDisplayColorRange =
+                    (DisplayColorRange)UI_WIDGET_GET_SELECTED(uiDropdown(displayColorRangeNames, displayColorRangeNamesCount, selected));
+
+                uiLabel("Display Signal Range", ALIGN_LEFT);
+                selected = gAppSettings.mDisplaySignalRange;
+                gAppSettings.mDisplaySignalRange =
+                    (DisplaySignalRange)UI_WIDGET_GET_SELECTED(uiDropdown(displaySignalRangeNames, displaySignalRangeNamesCount, selected));
+
+                uiLabel("Display Color Space", ALIGN_LEFT);
+                selected = gAppSettings.mCurrentSwapChainColorSpace;
+                gAppSettings.mCurrentSwapChainColorSpace =
+                    (DisplayColorSpace)UI_WIDGET_GET_SELECTED(uiDropdown(displayColorSpaceNames, displayColorSpaceNamesCount, selected));
+
+                if (gAppSettings.mOutputMode != OutputMode::OUTPUT_MODE_SDR)
+                {
+                    uiLabel("Linear Scale", ALIGN_LEFT);
+                    uiSliderFloat(&gAppSettings.LinearScale, 80.0f, 400.0f, 0.1f);
+                }
+            }
+        }
+        uiEndWidgetWindow();
+
+        // Buffer chunk allocator stats
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gHistogramWindowDesc)))
+        {
+            const uint32_t vtxPlotCount = gGeometryBufferVertexBufferCount;
+
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_CHANGED(uiCheckbox("Width relative to size", &gScaleGeometryPlots)))
+            {
+                recreateGeometryBufferPlots(vtxPlotCount);
+            }
+
+            int64_t*    intData = NULL;
+            uint32_t    hoveredIdx = 0;
+            const float rowHeight = 30.0f;
+            float2      size = mBufferChunkAllocatorPlots[0].mSize;
+            vec2        sizeRatio = { size.x / gHistogramWindowDesc.mStartSize[0], size.y / rowHeight };
+            uiLayoutSpaceBegin(LAYOUT_DYNAMIC, rowHeight, 3);
+            uiLayoutSpacePush({ 0.0f, 0.0f }, { sizeRatio });
+            uiChartBegin(UI_CHART_COLUMN, (int)mBufferChunkAllocatorPlots[0].mSize[0], 0.0f, 1.0f);
+            for (uint32_t i = 0; i < (uint32_t)mBufferChunkAllocatorPlots[0].mSize[0]; i++)
+            {
+                uiChartColumnCalcColor(mBufferChunkAllocatorPlots[0].pValues + 2, i);
+                if (UI_WIDGET_IS_CHART_POINT_HOVERED(uiChartPush(1.0f)))
+                {
+                    intData = mBufferChunkAllocatorPlots[0].pValues + 2;
+                    hoveredIdx = i;
+                }
+            }
+            uiLayoutSpacePush({ 0.0f, 0.2f }, { sizeRatio[0], 0.3f });
+            uiLabelBufferAllocatorPlot(&mBufferChunkAllocatorPlots[0]);
+            uiLayoutSpacePush({ sizeRatio[0], 0.3f }, { 1.0f - sizeRatio[0], 0.3f });
+            uiLabel(gGeometryBufferLoadDesc.pNameIndexBuffer, ALIGN_LEFT);
+            uiLayoutSpaceEnd();
+
+            for (uint32_t i = 0; i < vtxPlotCount; ++i)
+            {
+                if (gGeometryBufferLoadDesc.pNamesVertexBuffers[i] == NULL)
+                    break;
+
+                uint32_t vIdx = i + 1;
+                size = mBufferChunkAllocatorPlots[vIdx].mSize;
+                sizeRatio = { size.x / gHistogramWindowDesc.mStartSize[0], size.y / rowHeight };
+                uiLayoutSpaceBegin(LAYOUT_DYNAMIC, rowHeight, 3);
+                uiLayoutSpacePush({ 0.0f, 0.0f }, { sizeRatio });
+                uiChartBegin(UI_CHART_COLUMN, (int)mBufferChunkAllocatorPlots[vIdx].mSize[0], 0.0f, 1.0f);
+                for (uint32_t j = 0; j < (uint32_t)mBufferChunkAllocatorPlots[vIdx].mSize[0]; j++)
+                {
+                    uiChartColumnCalcColor(mBufferChunkAllocatorPlots[vIdx].pValues + 2, j);
+                    if (UI_WIDGET_IS_CHART_POINT_HOVERED(uiChartPush(1.0f)))
+                    {
+                        intData = mBufferChunkAllocatorPlots[vIdx].pValues + 2;
+                        hoveredIdx = j;
+                    }
+                }
+                uiLayoutSpacePush({ 0.0f, 0.2f }, { sizeRatio[0], 0.3f });
+                uiLabelBufferAllocatorPlot(&mBufferChunkAllocatorPlots[vIdx]);
+                uiLayoutSpacePush({ sizeRatio[0], 0.3f }, { 1.0f - sizeRatio[0], 0.3f });
+                uiLabel(gGeometryBufferLoadDesc.pNamesVertexBuffers[i], ALIGN_LEFT);
+                uiLayoutSpaceEnd();
+            }
+            uiChartResetColor();
+
+            uiTooltipBufferAllocatorPlot(intData, hoveredIdx);
+        }
+        uiEndWidgetWindow();
+
+        if (gAppSettings.mDrawDebugTargets)
+        {
+            if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gDebugTexturesWindowDesc)))
+            {
+                const float  scale = 0.15f;
+                const float2 screenSize = { (float)pRenderTargetVBPass->mWidth * gDivider, (float)pRenderTargetVBPass->mHeight * gDivider };
+                const float2 texSize = screenSize * scale;
+
+                static const Texture* VBRTs[6];
+                uint32_t              textureCount = 0;
+
+                VBRTs[textureCount++] = pRenderTargetShadow->pTexture;
+
+                // VRS debug textures
+                if (gAppSettings.mEnableVRS)
+                {
+                    VBRTs[textureCount++] = pDebugVRSRenderTarget->pTexture;
+                }
+
+                // Prog MSAA debug textures
+                if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS)
+                {
+                    if (gAppSettings.mEnableGodray)
+                    {
+                        VBRTs[textureCount++] = pRenderTargetDebugGodRayMSAA->pTexture;
+                    }
+                    VBRTs[textureCount++] = pRenderTargetDebugMSAA->pTexture;
+                }
+                ASSERT(textureCount <= TF_ARRAY_COUNT(VBRTs));
+
+                uiLayoutAutoRows(1);
+                uiLabel("Debug RTs", ALIGN_LEFT);
+                uiLayoutSpaceBegin(LAYOUT_STATIC, 0, textureCount);
+                float startPosX = 0.0f;
+                for (uint32_t i = 0; i < textureCount; i++)
+                {
+                    uiLayoutSpacePush(vec2(startPosX, 0), texSize);
+                    uiDebugTexture(VBRTs[i], texSize);
+                    startPosX += texSize.x + 10.0f;
+                }
+                uiLayoutSpaceEnd();
+            }
+            uiEndWidgetWindow();
+        }
+    }
+
     void updateDynamicUIElements()
     {
-        uiSetComponentActive(pDebugTexturesWindow, gAppSettings.mDrawDebugTargets);
+        updateUI();
 
         // Async compute
         {
@@ -4820,6 +4811,135 @@ public:
                 memset(gComputeSemaphores, 0, sizeof(gComputeSemaphores));
             }
         }
+    }
+    void luaRegisterUI()
+    {
+        LuaWidgetVariableDesc luaVarDesc = {};
+        LuaWidgetFunctionDesc luaFuncDesc = {};
+
+        // dropdowns
+        luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+        luaVarDesc.pLabel = "Test Scripts";
+        luaVarDesc.pUint = &gCurrentScriptIndex;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "MSAA";
+        luaVarDesc.pUint = &gAppSettings.mMsaaIndexRequested;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        if (pRenderer->pGpu->mHDRSupported)
+        {
+            luaVarDesc.pLabel = "Output Mode";
+            luaVarDesc.pUint = (uint32_t*)&gAppSettings.mOutputMode;
+            luaRegisterWidgetVariable(&luaVarDesc);
+        }
+
+        // float sliders
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pLabel = "Purple Flag";
+        luaVarDesc.pFloat = &gFlagAlphaPurple;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Blue Flag";
+        luaVarDesc.pFloat = &gFlagAlphaBlue;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Green Flag";
+        luaVarDesc.pFloat = &gFlagAlphaGreen;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Red Flag";
+        luaVarDesc.pFloat = &gFlagAlphaRed;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Cinematic Camera walking: Speed";
+        luaVarDesc.pFloat = &gAppSettings.cameraWalkingSpeed;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "ESM Control";
+        luaVarDesc.pFloat = &gAppSettings.mEsmControl;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "God Ray : Scatter Factor";
+        luaVarDesc.pFloat = &gGodRayConstant.mScatterFactor;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "God Ray : Gaussian Blur Sigma";
+        luaVarDesc.pFloat = &gGaussianBlurSigma[0];
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        // float2 sliders
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT2;
+        luaVarDesc.pLabel = "Sun Control";
+        luaVarDesc.pFloat2 = &gAppSettings.mSunControl;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        // float4 sliders
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT4;
+        luaVarDesc.pLabel = "Light Color & Intensity";
+        luaVarDesc.pFloat4 = &gAppSettings.mLightColor;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        // uint sliders
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+#ifdef ENABLE_STREAMING
+        luaVarDesc.pLabel = "Max live Textures";
+        luaVarDesc.pUint = &gAppSettings.mLiveTexturesMaxCount;
+        luaRegisterWidgetVariable(&luaVarDesc);
+#endif
+        luaVarDesc.pLabel = "God Ray : Gaussian Blur Kernel Size";
+        luaVarDesc.pUint = &gAppSettings.mFilterRadius;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        // checkboxes
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+#ifdef ENABLE_STREAMING
+        luaVarDesc.pLabel = "Draw Debug Boxes";
+        luaVarDesc.pBool = &gAppSettings.mDrawDebugBoxes;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Use Pixel Coverage";
+        luaVarDesc.pBool = &gAppSettings.mUsePixelCoverage;
+        luaRegisterWidgetVariable(&luaVarDesc);
+#endif
+        luaVarDesc.pLabel = "Enable Variable Rate Shading";
+        luaVarDesc.pBool = &gAppSettings.mEnableVRS;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Update Simulation";
+        luaVarDesc.pBool = &gAppSettings.mUpdateSimulation;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Hold filtered results";
+        luaVarDesc.pBool = &gAppSettings.mHoldFilteredResults;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Async Compute";
+        luaVarDesc.pBool = &gAppSettings.mAsyncCompute;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Draw Debug Targets";
+        luaVarDesc.pBool = &gAppSettings.mDrawDebugTargets;
+        luaRegisterWidgetVariable(&luaVarDesc);
+#if defined(ENABLE_WORKGRAPH)
+        if (pRenderer->pGpu->mWorkgraphSupported)
+        {
+            luaVarDesc.pLabel = "Enable GPU pipeline workgraph";
+            luaVarDesc.pBool = &gAppSettings.mGpuPipelineWorkgraph;
+            luaRegisterWidgetVariable(&luaVarDesc);
+        }
+#endif
+        luaVarDesc.pLabel = "Cinematic Camera walking";
+        luaVarDesc.pBool = &gAppSettings.cameraWalking;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Enable Godray";
+        luaVarDesc.pBool = &gAppSettings.mEnableGodray;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Enable Random Point Lights";
+        luaVarDesc.pBool = &gAppSettings.mRenderLocalLights;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        // functions
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFuncData = NULL;
+        luaFuncDesc.pLabel = "Run";
+        luaFuncDesc.pFunc = RunScript;
+        luaRegisterWidgetFunction(&luaFuncDesc);
+        luaFuncDesc.pLabel = "MSAA";
+        luaFuncDesc.pFunc = MSAARequestReloadOnChanged;
+        luaRegisterWidgetFunction(&luaFuncDesc);
+        luaFuncDesc.pLabel = "Enable Variable Rate Shading";
+        luaFuncDesc.pFunc = VRSRequestReloadOnChanged;
+        luaRegisterWidgetFunction(&luaFuncDesc);
+        luaFuncDesc.pLabel = "Enable Godray";
+        luaFuncDesc.pFunc = requestReloadRT;
+        luaRegisterWidgetFunction(&luaFuncDesc);
     }
     /************************************************************************/
     // Rendering
@@ -5466,27 +5586,25 @@ public:
 
 #endif
 
-        cmdDrawUserInterface(cmd);
+        cmdDrawUserInterface(cmd, rt, gGraphicsProfileToken);
 
         cmdBindRenderTargets(cmd, NULL);
     }
 
-    static void recreateGeometryBufferPlots(void* data)
+    static void recreateGeometryBufferPlots(uint32_t plotCount)
     {
-        uint32_t plotCount = *(uint32_t*)data;
+        const float2 defaultSize(400.f, 30.f);
+        size_t       maxSize = pGeometryBuffer->mIndex.mSize;
+        float2       size = defaultSize;
 
-        size_t maxSize = pGeometryBuffer->mIndex.mSize;
         for (uint32_t i = 0; i < plotCount; ++i)
             if (pGeometryBuffer->mVertex[i].mSize > maxSize)
                 maxSize = pGeometryBuffer->mVertex[i].mSize;
 
-        const float2 defaultSize(500.f, 40.f);
-        float2       size = defaultSize;
-
         if (gScaleGeometryPlots)
             size[0] = ((float)pGeometryBuffer->mIndex.mSize * defaultSize.x) / (float)maxSize;
 
-        uiSetWidgetAllocatorPlotBufferChunkAllocatorData(pIndicesPlot, size, &pGeometryBuffer->mIndex);
+        fillGeometryBufferPlot(0, size, &pGeometryBuffer->mIndex);
 
         for (uint32_t i = 0; i < plotCount; ++i)
         {
@@ -5494,8 +5612,174 @@ public:
             if (gScaleGeometryPlots)
                 size[0] = ((float)pGeometryBuffer->mVertex[i].mSize * defaultSize.x) / (float)maxSize;
 
-            uiSetWidgetAllocatorPlotBufferChunkAllocatorData(pVerticesPlot[i], size, &pGeometryBuffer->mVertex[i]);
+            fillGeometryBufferPlot(i + 1, size, &pGeometryBuffer->mVertex[i]);
         }
+    }
+
+    static inline uint64_t histogramPointOffsetAproximation(uint32_t point, uint32_t pointCount, uint64_t bufferSize)
+    {
+        return (point * bufferSize) / pointCount;
+    }
+
+    static void fillGeometryBufferPlot(uint32_t index, float2 size, BufferChunkAllocator* data)
+    {
+        BufferAllocatorPlotData* pPlotData = &mBufferChunkAllocatorPlots[index];
+
+        if (pPlotData->mSize.x != size.x || pPlotData->pValues == NULL)
+        {
+            tf_free(pPlotData->pValues);
+
+            const uint32_t nValues = (uint32_t)size[0];
+            const size_t   allocSize = sizeof(int64_t) * 2 * (nValues + 2);
+            pPlotData->pValues = (int64_t*)tf_calloc(1, allocSize);
+            memset(pPlotData->pValues, 0, allocSize);
+        }
+
+        pPlotData->mSize = size;
+
+        uint32_t nValues = (uint32_t)pPlotData->mSize[0];
+        int64_t* values = pPlotData->pValues;
+
+        uint32_t unusedChunkCount = (uint32_t)arrlenu(data->mUnusedChunks);
+
+        values[0] = (int64_t)data->mSize;
+        ++values;
+
+        int64_t* fragmentCount = values;
+        ++values;
+
+        uint32_t point = 0;
+        int64_t  intensity = 0;
+
+        int64_t floatingOccupiedChunks = unusedChunkCount + 1;
+
+        for (uint32_t ci = 0; ci < unusedChunkCount; ++ci)
+        {
+            BufferChunk* freeChunk = data->mUnusedChunks + ci;
+
+            if (ci == 0 && freeChunk->mOffset == 0)
+                floatingOccupiedChunks -= 1;
+            if (ci == unusedChunkCount - 1 && freeChunk->mOffset + freeChunk->mSize == data->mSize)
+                floatingOccupiedChunks -= 1;
+
+            uint64_t point_beg = 0;
+
+            // while we are on occupied zone
+            for (; point < nValues; ++point)
+            {
+                point_beg = histogramPointOffsetAproximation(point, nValues, data->mSize);
+
+                if (point_beg >= freeChunk->mOffset)
+                    break;
+
+                values[2 * point] = (int64_t)point_beg;
+                values[2 * point + 1] = intensity;
+
+                intensity = 0;
+            }
+
+            // we hit free zone, add free chunk in a point
+            ++intensity;
+
+            // while we are in the free chunk
+            for (uint64_t point_end = point_beg; point < nValues; ++point)
+            {
+                point_beg = point_end;
+                point_end = histogramPointOffsetAproximation(point + 1, nValues, data->mSize);
+
+                if (point_end > freeChunk->mOffset + freeChunk->mSize)
+                    break;
+
+                values[2 * point] = -(int64_t)point_beg;
+                values[2 * point + 1] = intensity;
+
+                intensity = 1;
+            }
+        }
+
+        *fragmentCount = floatingOccupiedChunks;
+
+        // fill remaining space as occupied
+        while (point < nValues)
+        {
+            values[2 * point] = (int64_t)histogramPointOffsetAproximation(point, nValues, data->mSize);
+            values[2 * point + 1] = intensity;
+            ++point;
+            intensity = 0;
+        }
+    }
+
+    static void uiLabelBufferAllocatorPlot(BufferAllocatorPlotData* data)
+    {
+        const int64_t* values = data->pValues;
+
+        if (!values)
+            return;
+
+        unsigned char labelBuf[MAX_LABEL_STR_LENGTH];
+        bstring       label = bemptyfromarr(labelBuf);
+        bformat(&label, "%s##%p", data->pName, values);
+        ASSERT(!bownsdata(&label));
+
+        char title[1024];
+
+        size_t tlen = strlen(data->pName);
+
+        if (tlen > 1023)
+            tlen = 1023;
+        memcpy(title, data->pName, tlen);
+        title[tlen] = 0;
+
+        if (tlen < 900)
+        {
+            snprintf(title + tlen, TF_ARRAY_COUNT(title) - tlen, " %s; fragments: %lli", humanReadableSize((size_t)values[0]).str,
+                     (long long)values[1]);
+            title[tlen++] = ' ';
+        }
+        uiLabel(title, ALIGN_CENTER);
+    }
+
+    static void uiTooltipBufferAllocatorPlot(int64_t* intData, uint32_t pointIdx)
+    {
+        if (!intData)
+        {
+            return;
+        }
+
+        char      tooltipBuf[1024];
+        long long lb = intData[pointIdx * 2];
+        long long intensity = intData[pointIdx * 2 + 1];
+        long long rb = intData[pointIdx * 2 + 2];
+
+        if (lb < 0)
+            lb = -lb;
+        if (rb < 0)
+            rb = -rb;
+
+        long long size = rb - lb;
+        snprintf(tooltipBuf, TF_ARRAY_COUNT(tooltipBuf), "[%lli;%lli) %lli; [%s;%s) %s; free chunk count: %lli", lb, rb, size,
+                 humanReadableSize(lb).str, humanReadableSize(rb).str, humanReadableSize(size).str, intensity);
+        uiTooltipText(tooltipBuf);
+    }
+
+    static void uiChartColumnCalcColor(int64_t* intData, uint32_t pointIdx)
+    {
+        int64_t intensity = intData[pointIdx * 2 + 1];
+
+        // set redness based on intensity
+        uint8_t blue = 0x33;
+        uint8_t green = 0x99;
+        uint8_t red = 0xff;
+        while (intensity > 0 && red > 0)
+        {
+            red /= 2;
+            blue /= 2;
+            green /= 2;
+            --intensity;
+        }
+        red = 255 - red;
+
+        uiChartSetColor({ red / 255.f, green / 255.f, blue / 255.f, 1.0f }, float4(1.0f));
     }
 };
 

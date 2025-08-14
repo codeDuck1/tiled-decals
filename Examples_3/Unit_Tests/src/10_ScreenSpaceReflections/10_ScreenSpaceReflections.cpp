@@ -494,9 +494,8 @@ ICamera* pCamera = NULL;
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 
-UIComponent*     pGui = NULL;
-DynamicUIWidgets PPR_Widgets;
-DynamicUIWidgets SSSR_Widgets;
+UIWindowDesc gGuiDesc;
+bool         gGuiActive = true;
 
 SyncToken gResourceSyncStartToken = {};
 SyncToken gResourceSyncToken = {};
@@ -517,6 +516,9 @@ mat4      gSanMiguelModelMat;
 const char* gTestScripts[] = { "Test_RenderScene.lua", "Test_RenderReflections.lua", "Test_RenderSceneReflections.lua",
                                "Test_RenderSceneExReflections.lua" };
 uint32_t    gCurrentScriptIndex = 0;
+
+void LuaRegisterUI();
+void UpdateUI();
 
 void RunScript(void* pUserData)
 {
@@ -606,6 +608,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
@@ -1487,182 +1491,14 @@ public:
         {
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent("Screen Space Reflections", &guiDesc, &pGui);
+            LuaRegisterUI();
 
-            static const char* enumRenderModeNames[] = { "Render Scene Only", "Render Reflections Only", "Render Scene with Reflections",
-                                                         "Render Scene with exclusive Reflections" };
-
-            static const char* enumReflectionTypeNames[] = { "Pixel Projected Reflections", "Stochastic Screen Space Reflections" };
-
-            DropdownWidget ddRenderMode;
-            ddRenderMode.pData = &gRenderMode;
-            ddRenderMode.pNames = enumRenderModeNames;
-            ddRenderMode.mCount = sizeof(enumRenderModeNames) / sizeof(enumRenderModeNames[0]);
-            luaRegisterWidget(uiAddComponentWidget(pGui, "Render Mode", &ddRenderMode, WIDGET_TYPE_DROPDOWN));
-
-            DropdownWidget ddReflType;
-            ddReflType.pData = &gReflectionType;
-            ddReflType.pNames = enumReflectionTypeNames;
-            ddReflType.mCount = sizeof(enumReflectionTypeNames) / sizeof(enumReflectionTypeNames[0]);
-            luaRegisterWidget(uiAddComponentWidget(pGui, "Reflection Type", &ddReflType, WIDGET_TYPE_DROPDOWN));
-
-            SliderFloatWidget ground;
-            ground.pData = &gUniformDataExtenedCamera.mGroundRoughness;
-            ground.mMax = 1.0f;
-            ground.mMin = 0.0f;
-            luaRegisterWidget(uiAddComponentWidget(pGui, "Ground roughness", &ground, WIDGET_TYPE_SLIDER_FLOAT));
-            ground.pData = &gUniformDataExtenedCamera.mGroundMetallic;
-            luaRegisterWidget(uiAddComponentWidget(pGui, "Ground metallic", &ground, WIDGET_TYPE_SLIDER_FLOAT));
-
-            CheckboxWidget useEnvMap;
-            useEnvMap.pData = &gUseEnvMap;
-            luaRegisterWidget(uiAddComponentWidget(pGui, "Use Env map", &useEnvMap, WIDGET_TYPE_CHECKBOX));
-
-            Color3PickerWidget envColor;
-            envColor.pData = &gUniformDataExtenedCamera.mEnvColor;
-            luaRegisterWidget(uiAddComponentWidget(pGui, "Env color", &envColor, WIDGET_TYPE_COLOR3_PICKER));
-
-            CheckboxWidget holePatchCheck;
-            holePatchCheck.pData = &gUseHolePatching;
-            luaRegisterWidget(uiAddDynamicWidgets(&PPR_Widgets, "Use Holepatching", &holePatchCheck, WIDGET_TYPE_CHECKBOX));
-
-            CheckboxWidget holePatchExpCheck;
-            holePatchExpCheck.pData = &gUseExpensiveHolePatching;
-            luaRegisterWidget(uiAddDynamicWidgets(&PPR_Widgets, "Use Expensive Holepatching", &holePatchExpCheck, WIDGET_TYPE_CHECKBOX));
-
-            // pGui->AddWidget(CheckboxWidget("Use Normalmap", &gUseNormalMap));
-
-            CheckboxWidget fadeCheck;
-            fadeCheck.pData = &gUseFadeEffect;
-            luaRegisterWidget(uiAddDynamicWidgets(&PPR_Widgets, "Use Fade Effect", &fadeCheck, WIDGET_TYPE_CHECKBOX));
-
-            SliderFloatWidget pprIntensitySlider;
-            pprIntensitySlider.pData = &gRRP_Intensity;
-            pprIntensitySlider.mMin = 0.0f;
-            pprIntensitySlider.mMax = 1.0f;
-            luaRegisterWidget(uiAddDynamicWidgets(&PPR_Widgets, "Intensity of PPR", &pprIntensitySlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-            SliderUintWidget numPlanesSlider;
-            numPlanesSlider.pData = &gPlaneNumber;
-            numPlanesSlider.mMin = 1;
-            numPlanesSlider.mMax = 4;
-            luaRegisterWidget(uiAddDynamicWidgets(&PPR_Widgets, "Number of Planes", &numPlanesSlider, WIDGET_TYPE_SLIDER_UINT));
-
-            SliderFloatWidget mainPlaneSizeSlider;
-            mainPlaneSizeSlider.pData = &gPlaneSize;
-            mainPlaneSizeSlider.mMin = 5.0f;
-            mainPlaneSizeSlider.mMax = 500.0;
-            luaRegisterWidget(uiAddDynamicWidgets(&PPR_Widgets, "Size of Main Plane", &mainPlaneSizeSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-            SliderFloatWidget nonMainPlaneRotSlider;
-            nonMainPlaneRotSlider.pData = &gPlaneRotationOffset;
-            nonMainPlaneRotSlider.mMin = -180.0f;
-            nonMainPlaneRotSlider.mMax = 180.0f;
-            luaRegisterWidget(
-                uiAddDynamicWidgets(&PPR_Widgets, "Rotation of Non-Main Planes", &nonMainPlaneRotSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-            CheckboxWidget debugNonProjected;
-            debugNonProjected.pData = &gDebugNonProjectedPixels;
-            luaRegisterWidget(uiAddDynamicWidgets(&PPR_Widgets, "Debug Non Projected Pixels", &debugNonProjected, WIDGET_TYPE_CHECKBOX));
-
-            if (gSSSRSupported)
-            {
-                OneLineCheckboxWidget olCheckbox;
-                olCheckbox.pData = &gUseSPD;
-                olCheckbox.mColor = float4(1.f);
-                luaRegisterWidget(
-                    uiAddDynamicWidgets(&SSSR_Widgets, "Use Singlepass Downsampler", &olCheckbox, WIDGET_TYPE_ONE_LINE_CHECKBOX));
-
-                olCheckbox.pData = &gSSSR_SkipDenoiser;
-                olCheckbox.mColor = float4(1.f);
-                luaRegisterWidget(
-                    uiAddDynamicWidgets(&SSSR_Widgets, "Show Intersection Results", &olCheckbox, WIDGET_TYPE_ONE_LINE_CHECKBOX));
-
-                SliderUintWidget uintSlider;
-                uintSlider.pData = &gSSSR_MaxTravelsalIntersections;
-                uintSlider.mMin = 0;
-                uintSlider.mMax = 256;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "Max Traversal Iterations", &uintSlider, WIDGET_TYPE_SLIDER_UINT));
-
-                uintSlider.pData = &gSSSR_MinTravelsalOccupancy;
-                uintSlider.mMin = 0;
-                uintSlider.mMax = 32;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "Min Traversal Occupancy", &uintSlider, WIDGET_TYPE_SLIDER_UINT));
-
-                uintSlider.pData = &gSSSR_MostDetailedMip;
-                uintSlider.mMin = 0;
-                uintSlider.mMax = 5;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "Most Detailed Level", &uintSlider, WIDGET_TYPE_SLIDER_UINT));
-
-                SliderFloatWidget floatSlider;
-                floatSlider.pData = &gSSSR_DepthThickness;
-                floatSlider.mMin = 0.0f;
-                floatSlider.mMax = 0.3f;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "Depth Buffer Thickness", &floatSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-                floatSlider.pData = &gSSSR_RougnessThreshold;
-                floatSlider.mMin = 0.0f;
-                floatSlider.mMax = 1.0f;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "Roughness Threshold", &floatSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-                floatSlider.pData = &pSSSR_TemporalStability;
-                floatSlider.mMin = 0.0f;
-                floatSlider.mMax = 1.0f;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "Temporal Stability", &floatSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-                olCheckbox.pData = &gSSSR_TemporalVarianceEnabled;
-                olCheckbox.mColor = float4(1.f);
-                luaRegisterWidget(
-                    uiAddDynamicWidgets(&SSSR_Widgets, "Enable Variance Guided Tracing", &olCheckbox, WIDGET_TYPE_ONE_LINE_CHECKBOX));
-
-                RadioButtonWidget radiobutton;
-                radiobutton.pData = &gSSSR_SamplesPerQuad;
-                radiobutton.mRadioId = 1;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "1 Sample Per Quad", &radiobutton, WIDGET_TYPE_RADIO_BUTTON));
-
-                radiobutton.pData = &gSSSR_SamplesPerQuad;
-                radiobutton.mRadioId = 2;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "2 Sample Per Quad", &radiobutton, WIDGET_TYPE_RADIO_BUTTON));
-
-                radiobutton.pData = &gSSSR_SamplesPerQuad;
-                radiobutton.mRadioId = 4;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "4 Sample Per Quad", &radiobutton, WIDGET_TYPE_RADIO_BUTTON));
-
-                radiobutton.pData = &gSSSR_EAWPassCount;
-                radiobutton.mRadioId = 1;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "1 EAW Pass", &radiobutton, WIDGET_TYPE_RADIO_BUTTON));
-
-                radiobutton.pData = &gSSSR_EAWPassCount;
-                radiobutton.mRadioId = 3;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "3 EAW Pass", &radiobutton, WIDGET_TYPE_RADIO_BUTTON));
-            }
-            else
-            {
-                LabelWidget notSupportedLabel;
-                luaRegisterWidget(uiAddDynamicWidgets(&SSSR_Widgets, "Not supported by your GPU", &notSupportedLabel, WIDGET_TYPE_LABEL));
-            }
-
-            DropdownWidget ddTestScripts;
-            ddTestScripts.pData = &gCurrentScriptIndex;
-            ddTestScripts.pNames = gTestScripts;
-            ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-            luaRegisterWidget(uiAddComponentWidget(pGui, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
-
-            ButtonWidget bRunScript;
-            UIWidget*    pRunScript = uiAddComponentWidget(pGui, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-            uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-            luaRegisterWidget(pRunScript);
-
-            if (gReflectionType == PP_REFLECTION)
-            {
-                uiShowDynamicWidgets(&PPR_Widgets, pGui);
-            }
-            else if (gReflectionType == SSS_REFLECTION)
-            {
-                uiShowDynamicWidgets(&SSSR_Widgets, pGui);
-            }
+            gGuiDesc = {};
+            gGuiDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiDesc.mStartSize = vec2(450, 600);
+            gGuiDesc.pWindowTitle = "Screen Space Reflections";
+            gGuiDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                              UI_WINDOW_INIT_HEIGHT_FIT;
 
             if (!addSwapChain())
                 return false;
@@ -1737,10 +1573,6 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
 
-            uiRemoveComponent(pGui);
-            uiRemoveDynamicWidgets(&PPR_Widgets);
-            uiRemoveDynamicWidgets(&SSSR_Widgets);
-
             unloadProfilerUI();
         }
 
@@ -1752,6 +1584,8 @@ public:
 
     void Update(float deltaTime)
     {
+        UpdateUI();
+
         if (!uiIsFocused())
         {
             pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
@@ -1767,7 +1601,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -1872,16 +1706,6 @@ public:
 
         if (gReflectionType != gLastReflectionType)
         {
-            if (gReflectionType == PP_REFLECTION)
-            {
-                uiShowDynamicWidgets(&PPR_Widgets, pGui);
-                uiHideDynamicWidgets(&SSSR_Widgets, pGui);
-            }
-            else if (gReflectionType == SSS_REFLECTION)
-            {
-                uiShowDynamicWidgets(&SSSR_Widgets, pGui);
-                uiHideDynamicWidgets(&PPR_Widgets, pGui);
-            }
             gLastReflectionType = gReflectionType;
         }
     }
@@ -2356,7 +2180,7 @@ public:
         float2 txtSize = cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
         cmdDrawGpuProfile(cmd, float2(8.f, txtSize.y + 75.f), gCurrentGpuProfileToken, &gFrameTimeDraw);
 
-        cmdDrawUserInterface(cmd);
+        cmdDrawUserInterface(cmd, pRenderTarget, gCurrentGpuProfileToken);
         cmdEndDebugMarker(cmd);
 
         cmdBindRenderTargets(cmd, NULL);
@@ -3425,3 +3249,239 @@ public:
 };
 
 DEFINE_APPLICATION_MAIN(ScreenSpaceReflections)
+
+void UpdateUI()
+{
+    if (!gGuiActive)
+    {
+        return;
+    }
+
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiDesc)))
+    {
+        static const char* enumRenderModeNames[] = { "Render Scene Only", "Render Reflections Only", "Render Scene with Reflections",
+                                                     "Render Scene with exclusive Reflections" };
+
+        static const char* enumReflectionTypeNames[] = { "Pixel Projected Reflections", "Stochastic Screen Space Reflections" };
+
+        const int enumRenderModeNamesCount = sizeof(enumRenderModeNames) / sizeof(enumRenderModeNames[0]);
+        const int enumReflectionTypeNamesCount = sizeof(enumReflectionTypeNames) / sizeof(enumReflectionTypeNames[0]);
+        const int testScriptsCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+
+        uiLayoutAutoRows(2);
+        uiLabel("Render Mode", ALIGN_LEFT);
+        gRenderMode = UI_WIDGET_GET_SELECTED(uiDropdown(enumRenderModeNames, enumRenderModeNamesCount, gRenderMode));
+
+        uiLabel("Reflection Type", ALIGN_LEFT);
+        gReflectionType = UI_WIDGET_GET_SELECTED(uiDropdown(enumReflectionTypeNames, enumReflectionTypeNamesCount, gReflectionType));
+
+        uiLabel("Ground roughness", ALIGN_LEFT);
+        uiSliderFloat(&gUniformDataExtenedCamera.mGroundRoughness, 0.0f, 1.0f, 0.01f);
+        uiLabel("Ground metallic", ALIGN_LEFT);
+        uiSliderFloat(&gUniformDataExtenedCamera.mGroundMetallic, 0.0f, 1.0f, 0.01f);
+
+        uiLayoutAutoRows(1);
+        uiCheckbox("Use Env map", &gUseEnvMap);
+        uiLayoutAutoRows(2);
+        uiLabel("Env color", ALIGN_LEFT);
+        uiColor3Picker(&gUniformDataExtenedCamera.mEnvColor);
+
+        if (gReflectionType == PP_REFLECTION)
+        {
+            uiLayoutAutoRows(1);
+            uiCheckbox("Use Holepatching", &gUseHolePatching);
+            uiCheckbox("Use Expensive Holepatching", &gUseExpensiveHolePatching);
+            uiCheckbox("Use Fade Effect", &gUseFadeEffect);
+
+            uiLayoutAutoRows(2);
+            uiLabel("Intensity of PPR", ALIGN_LEFT);
+            uiSliderFloat(&gRRP_Intensity, 0.0f, 1.0f, 0.01f);
+
+            uiLabel("Number of Planes", ALIGN_LEFT);
+            uiSliderUint(&gPlaneNumber, 1, 4, 1);
+            uiLabel("Size of Main Plane", ALIGN_LEFT);
+            uiSliderFloat(&gPlaneSize, 5.0f, 500.0f, 1.0f);
+            uiLabel("Rotation of Non-Main Planes", ALIGN_LEFT);
+            uiSliderFloat(&gPlaneRotationOffset, -180.0f, 180.0f, 1.0f);
+
+            uiLayoutAutoRows(1);
+            uiCheckbox("Debug Non Projected Pixels", &gDebugNonProjectedPixels);
+        }
+        else if (gReflectionType == SSS_REFLECTION)
+        {
+            if (gSSSRSupported)
+            {
+                uiLayoutAutoRows(1);
+                uiCheckbox("Use Singlepass Downsampler", &gUseSPD);
+                uiCheckbox("Use Singlepass Downsampler", &gSSSR_SkipDenoiser);
+
+                uiLayoutAutoRows(2);
+                uiLabel("Max Traversal Iterations", ALIGN_LEFT);
+                uiSliderUint(&gSSSR_MaxTravelsalIntersections, 0, 256, 1);
+                uiLabel("Min Traversal Occupancy", ALIGN_LEFT);
+                uiSliderUint(&gSSSR_MinTravelsalOccupancy, 0, 32, 1);
+                uiLabel("Most Detailed Level", ALIGN_LEFT);
+                uiSliderUint(&gSSSR_MostDetailedMip, 0, 5, 1);
+
+                uiLabel("Depth Buffer Thickness", ALIGN_LEFT);
+                uiSliderFloat(&gSSSR_DepthThickness, 0.0f, 0.3f, 0.01f);
+                uiLabel("Roughness Threshold", ALIGN_LEFT);
+                uiSliderFloat(&gSSSR_RougnessThreshold, 0.0f, 1.0f, 0.01f);
+                uiLabel("Temporal Stability", ALIGN_LEFT);
+                uiSliderFloat(&pSSSR_TemporalStability, 0.0f, 1.0f, 0.01f);
+
+                uiLayoutAutoRows(1);
+                uiCheckbox("Enable Variance Guided Tracing", &gSSSR_TemporalVarianceEnabled);
+
+                bool is1Sample = gSSSR_SamplesPerQuad == 1;
+                uiRadioButton("1 Sample Per Quad", &is1Sample);
+                bool is2Sample = gSSSR_SamplesPerQuad == 2;
+                uiRadioButton("2 Sample Per Quad", &is2Sample);
+                bool is4Sample = gSSSR_SamplesPerQuad == 4;
+                uiRadioButton("4 Sample Per Quad", &is4Sample);
+                if (is1Sample)
+                    gSSSR_SamplesPerQuad = 1;
+                else if (is2Sample)
+                    gSSSR_SamplesPerQuad = 2;
+                else if (is4Sample)
+                    gSSSR_SamplesPerQuad = 4;
+
+                bool is1EAWPass = gSSSR_EAWPassCount == 1;
+                uiRadioButton("1 EAW Pass", &is1EAWPass);
+                bool is3EAWPass = gSSSR_EAWPassCount == 3;
+                uiRadioButton("3 EAW Pass", &is3EAWPass);
+                if (is1EAWPass)
+                    gSSSR_EAWPassCount = 1;
+                else if (is3EAWPass)
+                    gSSSR_EAWPassCount = 3;
+            }
+            else
+            {
+                uiLayoutAutoRows(1);
+                uiLabel("Not supported by your GPU", ALIGN_LEFT);
+            }
+        }
+
+        uiLayoutAutoRows(2);
+        uiLabel("Test Scripts", ALIGN_LEFT);
+        gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, testScriptsCount, gCurrentScriptIndex));
+
+        if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
+        {
+            RunScript(NULL);
+        }
+    }
+    uiEndWidgetWindow();
+}
+
+void LuaRegisterUI()
+{
+    LuaWidgetVariableDesc luaVarDesc = {};
+    LuaWidgetFunctionDesc luaFuncDesc = {};
+
+    // dropdowns
+    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+    luaVarDesc.pLabel = "Render Mode";
+    luaVarDesc.pUint = &gRenderMode;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Reflection Type";
+    luaVarDesc.pUint = &gReflectionType;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Test Scripts";
+    luaVarDesc.pUint = &gCurrentScriptIndex;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // float sliders
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+    luaVarDesc.pLabel = "Ground roughness";
+    luaVarDesc.pFloat = &gUniformDataExtenedCamera.mGroundRoughness;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Ground metallic";
+    luaVarDesc.pFloat = &gUniformDataExtenedCamera.mGroundMetallic;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Intensity of PPR";
+    luaVarDesc.pFloat = &gRRP_Intensity;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Size of Main Plane";
+    luaVarDesc.pFloat = &gPlaneSize;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Rotation of Non-Main Planes";
+    luaVarDesc.pFloat = &gPlaneRotationOffset;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // uint sliders
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+    luaVarDesc.pLabel = "Number of Planes";
+    luaVarDesc.pUint = &gPlaneNumber;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // checkboxes
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pLabel = "Use Env map";
+    luaVarDesc.pBool = &gUseEnvMap;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Use Holepatching";
+    luaVarDesc.pBool = &gUseHolePatching;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Use Expensive Holepatching";
+    luaVarDesc.pBool = &gUseExpensiveHolePatching;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Use Fade Effect";
+    luaVarDesc.pBool = &gUseFadeEffect;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Debug Non Projected Pixels";
+    luaVarDesc.pBool = &gDebugNonProjectedPixels;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // color3 pickers
+    luaVarDesc.mWidgetType = WIDGET_TYPE_COLOR3_PICKER;
+    luaVarDesc.pLabel = "Env color";
+    luaVarDesc.pFloat3 = &gUniformDataExtenedCamera.mEnvColor;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    if (gSSSRSupported)
+    {
+        // checkboxes
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pLabel = "Use Singlepass Downsampler";
+        luaVarDesc.pBool = &gUseSPD;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Show Intersection Results";
+        luaVarDesc.pBool = &gSSSR_SkipDenoiser;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Enable Variance Guided Tracing";
+        luaVarDesc.pBool = &gSSSR_TemporalVarianceEnabled;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        // uint sliders
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+        luaVarDesc.pLabel = "Max Traversal Iterations";
+        luaVarDesc.pUint = &gSSSR_MaxTravelsalIntersections;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Min Traversal Occupancy";
+        luaVarDesc.pUint = &gSSSR_MinTravelsalOccupancy;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Most Detailed Level";
+        luaVarDesc.pUint = &gSSSR_MostDetailedMip;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        // float sliders
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pLabel = "Depth Buffer Thickness";
+        luaVarDesc.pFloat = &gSSSR_DepthThickness;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Roughness Threshold";
+        luaVarDesc.pFloat = &gSSSR_RougnessThreshold;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Temporal Stability";
+        luaVarDesc.pFloat = &pSSSR_TemporalStability;
+        luaRegisterWidgetVariable(&luaVarDesc);
+    }
+
+    // button functions
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pLabel = "Run"; // script
+    luaFuncDesc.pFuncData = NULL;
+    luaFuncDesc.pFunc = RunScript;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+}

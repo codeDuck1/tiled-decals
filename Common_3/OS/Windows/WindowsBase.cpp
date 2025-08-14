@@ -76,15 +76,18 @@ static CpuInfo     gCpu;
 static OSInfo      gOsInfo = {};
 
 // UI
-static UIComponent* pGPUSwitchingComponent = NULL;
-static UIComponent* pToggleVSyncComponent = NULL;
+static UIWindowDesc gVSyncWindowDesc;
+static const char*  pVSyncWindowTitle = "VSync Control";
+static const char*  pVSyncCheckboxLabel = "Toggle VSync";
+#if defined(ENABLE_FORGE_RELOAD_SHADER)
+static const char* pReloadControlWindowTitle = "Reload Control";
+#endif
+static UIWindowDesc gGPUSwitchingWindowDesc;
+static const char*  pGPUSwitchingWindowTitle = "GPU Switching";
+static const char*  pSelectCardDropdownLable = "Select Graphics Card";
 
 static UIWidget* pSwitchComponentLabelWidget = NULL;
 static UIWidget* pSelectGraphicCardWidget = NULL;
-
-#if defined(ENABLE_FORGE_RELOAD_SHADER)
-static UIComponent* pReloadShaderComponent = NULL;
-#endif
 
 extern GPUSelection gGpuSelection;
 // WindowsWindow.cpp
@@ -254,6 +257,14 @@ void exitBaseSubsystems()
 //------------------------------------------------------------------------
 // PLATFORM LAYER USER INTERFACE
 //------------------------------------------------------------------------
+#ifdef ENABLE_FORGE_UI
+static void selectGraphicsCardOnEditedDropdown(void* pUserData)
+{
+    UNREF_PARAM(pUserData);
+    ResetDesc resetDescriptor{ RESET_TYPE_GRAPHIC_CARD_SWITCH };
+    requestReset(&resetDescriptor);
+}
+#endif
 
 // Must be called after Graphics::initRenderer()
 void setupPlatformUI(const IApp::Settings* pSettings)
@@ -265,49 +276,48 @@ void setupPlatformUI(const IApp::Settings* pSettings)
     platformSetupWindowSystemUI(pApp);
 
     // VSYNC CONTROL
-    UIComponentDesc uiDesc = {};
-    uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.8f);
-    uiAddComponent("VSync Control", &uiDesc, &pToggleVSyncComponent);
+    gVSyncWindowDesc.pWindowTitle = pVSyncWindowTitle;
+    gVSyncWindowDesc.mStartPos = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.8f);
+    gVSyncWindowDesc.mStartSize = vec2(200.0f, 100.0f);
+    gVSyncWindowDesc.mFlags = UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_SCALABLE | UI_WINDOW_INIT_HEIGHT_FIT;
 
-    CheckboxWidget checkbox;
-    checkbox.pData = &pApp->mSettings.mVSyncEnabled;
-    UIWidget* pCheckbox = uiAddComponentWidget(pToggleVSyncComponent, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
-    REGISTER_LUA_WIDGET(pCheckbox);
+    LuaWidgetVariableDesc luaVarDesc;
+    luaVarDesc.pLabel = pVSyncCheckboxLabel;
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = &pApp->mSettings.mVSyncEnabled;
+    luaRegisterWidgetVariable(&luaVarDesc);
 
     // MICROPROFILER UI
     toggleProfilerMenuUI(true);
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
     // RELOAD CONTROL
-    uiDesc = {};
-    uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.9f);
-    uiAddComponent("Reload Control", &uiDesc, &pReloadShaderComponent);
+    UIWindowDesc uiDesc = {};
+    uiDesc.pWindowTitle = pReloadControlWindowTitle;
+    uiDesc.mStartPos = vec2(pSettings->mWidth * 0.7f, pSettings->mHeight * 0.9f);
+    uiDesc.mStartSize = vec2(600.0f, 550.0f);
+    uiDesc.mFlags = UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_SCALABLE | UI_WINDOW_INIT_HEIGHT_FIT;
 
-    platformSetupReloadClientUI(pReloadShaderComponent);
+    platformSetupReloadClientUI(&uiDesc);
 #endif
 
     // GPU SWITCHING
-    uiDesc = {};
-    uiDesc.mStartPosition = vec2(pSettings->mWidth * 0.6f, pSettings->mHeight * 0.01f);
-    uiAddComponent("GPU Switching", &uiDesc, &pGPUSwitchingComponent);
+    gGPUSwitchingWindowDesc.pWindowTitle = pGPUSwitchingWindowTitle;
+    gGPUSwitchingWindowDesc.mStartPos = vec2(pSettings->mWidth * 0.6f, pSettings->mHeight * 0.01f);
+    gGPUSwitchingWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+    gGPUSwitchingWindowDesc.mFlags = UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_SCALABLE | UI_WINDOW_INIT_HEIGHT_FIT;
 
-    static const char* gpuNames[] = { gGpuSelection.ppAvailableGpuNames[0], gGpuSelection.ppAvailableGpuNames[1],
-                                      gGpuSelection.ppAvailableGpuNames[2], gGpuSelection.ppAvailableGpuNames[3] };
+    LuaWidgetFunctionDesc luaFuncDesc;
+    luaFuncDesc.pLabel = pSelectCardDropdownLable;
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pFunc = selectGraphicsCardOnEditedDropdown;
+    luaFuncDesc.pFuncData = NULL;
+    luaRegisterWidgetFunction(&luaFuncDesc);
 
-    DropdownWidget selectGraphicCardUIWidget = {};
-    selectGraphicCardUIWidget.pData = &gGpuSelection.mSelectedGpuIndex;
-    selectGraphicCardUIWidget.pNames = gpuNames;
-    selectGraphicCardUIWidget.mCount = gGpuSelection.mAvailableGpuCount;
-
-    pSelectGraphicCardWidget =
-        uiAddComponentWidget(pGPUSwitchingComponent, "Select Graphics Card", &selectGraphicCardUIWidget, WIDGET_TYPE_DROPDOWN);
-    pSelectGraphicCardWidget->pOnEdited = [](void* pUserData)
-    {
-        UNREF_PARAM(pUserData);
-        ResetDesc resetDescriptor{ RESET_TYPE_GRAPHIC_CARD_SWITCH };
-        requestReset(&resetDescriptor);
-    };
-    REGISTER_LUA_WIDGET(pSelectGraphicCardWidget);
+    luaVarDesc.pLabel = pSelectCardDropdownLable;
+    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+    luaVarDesc.pUint = &gGpuSelection.mSelectedGpuIndex;
+    luaRegisterWidgetVariable(&luaVarDesc);
 
 #if defined(ENABLE_FORGE_SCRIPTING) && defined(AUTOMATED_TESTING)
     // Tests below are executed last, after tests registered in IApp::Init have executed
@@ -325,21 +335,62 @@ void setupPlatformUI(const IApp::Settings* pSettings)
 #endif
 }
 
-void togglePlatformUI()
-{
-    gShowPlatformUI = pApp->mSettings.mShowPlatformUI;
-
 #ifdef ENABLE_FORGE_UI
-    extern void platformToggleWindowSystemUI(bool);
-    platformToggleWindowSystemUI(gShowPlatformUI);
+static void updatePlatformUI()
+{
+    if (!uiIsInitialized())
+    {
+        return;
+    }
 
-    uiSetComponentActive(pToggleVSyncComponent, gShowPlatformUI);
-    uiSetComponentActive(pGPUSwitchingComponent, gShowPlatformUI);
+    if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
+    {
+        gShowPlatformUI = pApp->mSettings.mShowPlatformUI;
+
+        extern void platformToggleWindowSystemUI(bool);
+        platformToggleWindowSystemUI(gShowPlatformUI);
+
+        uiUpdateWindowVisibilityByTitle(pVSyncWindowTitle, gShowPlatformUI);
+        uiUpdateWindowVisibilityByTitle(pGPUSwitchingWindowTitle, gShowPlatformUI);
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
-    uiSetComponentActive(pReloadShaderComponent, gShowPlatformUI);
+        uiUpdateWindowVisibilityByTitle(pReloadControlWindowTitle, gShowPlatformUI);
 #endif
+    }
+
+    extern void platformUpdateWindowSystemUI();
+    platformUpdateWindowSystemUI();
+
+    // VSYNC CONTROL
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gVSyncWindowDesc)))
+    {
+        uiLayoutAutoRows(1);
+        uiCheckbox(pVSyncCheckboxLabel, &pApp->mSettings.mVSyncEnabled);
+    }
+    uiEndWidgetWindow();
+
+    // GPU SWITCHING
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGPUSwitchingWindowDesc)))
+    {
+        uiLayoutAutoRows(1);
+        static const char* gpuNames[] = { gGpuSelection.ppAvailableGpuNames[0], gGpuSelection.ppAvailableGpuNames[1],
+                                          gGpuSelection.ppAvailableGpuNames[2], gGpuSelection.ppAvailableGpuNames[3] };
+
+        uiLabel(pSelectCardDropdownLable, ALIGN_LEFT);
+        int selectedCard = UI_WIDGET_GET_SELECTED(uiDropdown(gpuNames, gGpuSelection.mAvailableGpuCount, gGpuSelection.mSelectedGpuIndex));
+        if ((uint32_t)selectedCard != gGpuSelection.mSelectedGpuIndex)
+        {
+            ASSERT(selectedCard >= 0);
+            gGpuSelection.mSelectedGpuIndex = (uint32_t)selectedCard;
+            selectGraphicsCardOnEditedDropdown(NULL);
+        }
+    }
+    uiEndWidgetWindow();
+
+#if defined(ENABLE_FORGE_RELOAD_SHADER)
+    platformUpdateReloadClientUI();
 #endif
 }
+#endif
 
 //------------------------------------------------------------------------
 // APP ENTRY POINT
@@ -635,6 +686,12 @@ int WindowsMain(int argc, char** argv, IApp* app)
             continue;
         }
 
+#ifdef ENABLE_FORGE_UI
+        updatePlatformUI();
+        extern void updateProfilerUI();
+        updateProfilerUI();
+#endif
+
         // If window is minimized let other processes take over
         if (gWindow->minimized)
         {
@@ -652,10 +709,6 @@ int WindowsMain(int argc, char** argv, IApp* app)
         pApp->Draw();
         baseSubsystemAppDrawn = true;
 
-        if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
-        {
-            togglePlatformUI();
-        }
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
         platformUpdateReloadClient();
 #endif

@@ -31,10 +31,8 @@
 #include "../Scripting/LuaManager.h"
 
 #ifdef ENABLE_FORGE_SCRIPTING
-#define REGISTER_LUA_WIDGET(x)   luaRegisterWidget((x))
 #define DEFINE_LUA_SCRIPTS(x, y) luaDefineScripts((x), (y))
 #else
-#define REGISTER_LUA_WIDGET(x) (void)(x)
 #define DEFINE_LUA_SCRIPTS(x, y) \
     {                            \
         (void)(x);               \
@@ -51,6 +49,45 @@ typedef struct LuaScriptDesc
     const char* pScriptFileName = NULL;
     const bool* pWaitCondition = NULL; // if pWaitCondition is not NULL, the script will not be executed until *pWaitCondition == true
 } LuaScriptDesc;
+
+typedef enum LuaWidgetFunctionType
+{
+    LUA_WIDGET_FUNCTION_NONE,
+    LUA_WIDGET_FUNCTION_ON_HOVER,
+    LUA_WIDGET_FUNCTION_ON_ACTIVE,
+    LUA_WIDGET_FUNCTION_ON_FOCUS,
+    LUA_WIDGET_FUNCTION_ON_EDITED,
+    LUA_WIDGET_FUNCTION_ON_DEACTIVATED,
+    LUA_WIDGET_FUNCTION_ON_DEACTIVATED_AFTER_EDIT
+} LuaWidgetFunctionType;
+
+typedef void (*LuaWidgetFunctionCallback)(void*);
+
+typedef struct LuaWidgetFunctionDesc
+{
+    const char*               pLabel;
+    LuaWidgetFunctionType     mType;
+    LuaWidgetFunctionCallback pFunc;
+    void*                     pFuncData;
+} LuaWidgetFunctionDesc;
+
+typedef struct LuaWidgetVariableDesc
+{
+    const char* pLabel;
+    uint32_t    mWidgetType; // should match a value from UIWidgetType enum
+    union
+    {
+        float*    pFloat;
+        float2*   pFloat2;
+        float3*   pFloat3;
+        float4*   pFloat4;
+        int32_t*  pInt;
+        uint32_t* pUint;
+        size_t*   pSize;
+        bool*     pBool;
+        bstring*  pText;
+    };
+} LuaWidgetVariableDesc;
 
 /****************************************************************************/
 // MARK: - Lua Scripting System Functionality
@@ -72,7 +109,8 @@ FORGE_API void luaDefineScripts(LuaScriptDesc* pDescs, uint32_t count);
 /// Script execution will occur on next platform layer system update
 FORGE_API void luaQueueScriptToRun(LuaScriptDesc* pDesc);
 
-/// Register a Forge UI Widget for modification via a Lua script
-FORGE_API void luaRegisterWidget(const void* pWidgetHandle);
+FORGE_API void luaRegisterWidgetFunction(LuaWidgetFunctionDesc* pDesc);
+
+FORGE_API void luaRegisterWidgetVariable(LuaWidgetVariableDesc* pDesc);
 
 #endif // ISCRIPTING_H

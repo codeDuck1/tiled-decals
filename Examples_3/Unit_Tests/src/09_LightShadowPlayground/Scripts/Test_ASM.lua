@@ -3,7 +3,6 @@ loader.SetShadowType(1) -- ASM
 loader.SetParallaxcorrected((loader.GetParallaxcorrected()+1) % 2)
 
 loader.SetDisplayASMDebugTextures((loader.GetDisplayASMDebugTextures()+1) % 2)
-loader.DisplayASMDebugTexturesOnDeactivatedAfterEdit()
 
 loader.ResetLightDirOnEdited()
 

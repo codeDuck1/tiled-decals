@@ -21,20 +21,29 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+ 
+#include "NuklearResources.h"
 
-#ifndef IMGUI_SRT_H
-#define IMGUI_SRT_H
+STRUCT(PsIn)
+{
+    DATA(float4, position, SV_Position);
+    DATA(float2, texCoord, TEXCOORD);
+};
 
-BEGIN_SRT(ImguiSrtData)
-	BEGIN_SRT_SET(PerBatch)
-		DECL_CBUFFER(PerBatch, CBUFFER(UniformBlock), gUniformBlock)
-#if SAMPLE_COUNT == 1
-		DECL_TEXTURE(PerBatch, Tex2D(float4), gTexture)
-#else
-		DECL_TEXTURE(PerBatch, Tex2DMS(float4, SAMPLE_COUNT), gTexture)
-#endif
-    END_SRT_SET(PerBatch)
-END_SRT(ImguiSrtData)
+ROOT_SIGNATURE(DefaultRootSignature)
+PsIn VS_MAIN( SV_VertexID(uint) VertexID )
+{
+    INIT_MAIN;
+    PsIn Out;
 
+	// Produce a fullscreen triangle
+	float4 position;
+	position.x = (VertexID == 2) ? 3.0 : -1.0;
+	position.y = (VertexID == 0) ? -3.0 : 1.0;
+	position.zw = f2(1.0);
 
-#endif
+	Out.position = position;
+	Out.texCoord = position.xy * float2(0.5, -0.5) + 0.5;
+
+    RETURN(Out);
+}

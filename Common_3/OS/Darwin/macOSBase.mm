@@ -63,10 +63,10 @@
 
 static IApp*                  pApp = NULL;
 WindowDesc                    gCurrentWindow;
+static bool                   gShowPlatformUI = true;
 extern CustomMessageProcessor sCustomProc;
 
 static ReloadDesc gReloadDescriptor = { RELOAD_TYPE_ALL };
-static bool       gShowPlatformUI = true;
 static bool       gBaseSubsystemAppDrawn = false;
 
 /// CPU
@@ -78,9 +78,11 @@ extern uint32_t     gMonitorCount;
 extern float (*gDPIScales)[2];
 
 /// VSync Toggle
-static UIComponent* pToggleVSyncWindow = NULL;
+static UIWindowDesc gVSyncWindowDesc;
+static const char*  pVSyncWindowTitle = "VSync Control";
+static const char*  pVSyncCheckboxLabel = "Toggle VSync";
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
-static UIComponent* pReloadShaderComponent = NULL;
+static const char* pReloadControlWindowTitle = "Reload Control";
 #endif
 
 bool gCaptureCursorOnMouseDown = true;
@@ -328,21 +330,26 @@ void setupPlatformUI(int32_t width, int32_t height)
     platformSetupWindowSystemUI(pApp);
 
     // VSYNC CONTROL
-    UIComponentDesc UIComponentDesc = {};
-    UIComponentDesc.mStartPosition = vec2(width * 0.4f, height * 0.90f);
-    uiAddComponent("VSync Control", &UIComponentDesc, &pToggleVSyncWindow);
+    gVSyncWindowDesc.pWindowTitle = pVSyncWindowTitle;
+    gVSyncWindowDesc.mStartPos = vec2(width * 0.4f, height * 0.9f);
+    gVSyncWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+    gVSyncWindowDesc.mFlags =
+        UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_SCALABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_INIT_HEIGHT_FIT;
 
-    CheckboxWidget checkbox;
-    checkbox.pData = &pApp->mSettings.mVSyncEnabled;
-    UIWidget* pCheckbox = uiAddComponentWidget(pToggleVSyncWindow, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
-    REGISTER_LUA_WIDGET(pCheckbox);
+    LuaWidgetVariableDesc luaVarDesc;
+    luaVarDesc.pLabel = pVSyncCheckboxLabel;
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = &pApp->mSettings.mVSyncEnabled;
+    luaRegisterWidgetVariable(&luaVarDesc);
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
     // RELOAD CONTROL
-    UIComponentDesc = {};
-    UIComponentDesc.mStartPosition = vec2(width * 0.6f, height * 0.90f);
-    uiAddComponent("Reload Control", &UIComponentDesc, &pReloadShaderComponent);
-    platformSetupReloadClientUI(pReloadShaderComponent);
+    UIWindowDesc uiDesc = {};
+    uiDesc.pWindowTitle = pReloadControlWindowTitle;
+    uiDesc.mStartPos = vec2(width * 0.6f, height * 0.9f);
+    uiDesc.mStartSize = vec2(600.0f, 550.0f);
+    uiDesc.mFlags = UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_SCALABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_INIT_HEIGHT_FIT;
+    platformSetupReloadClientUI(&uiDesc);
 #endif
 
     // MICROPROFILER UI
@@ -365,20 +372,43 @@ void setupPlatformUI(int32_t width, int32_t height)
 #endif
 }
 
-void togglePlatformUI()
-{
-    gShowPlatformUI = pApp->mSettings.mShowPlatformUI;
-
 #ifdef ENABLE_FORGE_UI
-    extern void platformToggleWindowSystemUI(bool);
-    platformToggleWindowSystemUI(gShowPlatformUI);
+static void updatePlatformUI()
+{
+    if (!uiIsInitialized())
+    {
+        return;
+    }
 
-    uiSetComponentActive(pToggleVSyncWindow, gShowPlatformUI);
+    if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
+    {
+        gShowPlatformUI = pApp->mSettings.mShowPlatformUI;
+
+        extern void platformToggleWindowSystemUI(bool);
+        platformToggleWindowSystemUI(gShowPlatformUI);
+
+        uiUpdateWindowVisibilityByTitle(pVSyncWindowTitle, gShowPlatformUI);
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
-    uiSetComponentActive(pReloadShaderComponent, gShowPlatformUI);
+        uiUpdateWindowVisibilityByTitle(pReloadControlWindowTitle, gShowPlatformUI);
 #endif
+    }
+
+    extern void platformUpdateWindowSystemUI();
+    platformUpdateWindowSystemUI();
+
+    // VSync Control
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gVSyncWindowDesc)))
+    {
+        uiLayoutAutoRows(1);
+        uiCheckbox(pVSyncCheckboxLabel, &pApp->mSettings.mVSyncEnabled);
+    }
+    uiEndWidgetWindow();
+
+#if defined(ENABLE_FORGE_RELOAD_SHADER)
+    platformUpdateReloadClientUI();
 #endif
 }
+#endif
 
 //------------------------------------------------------------------------
 // MARK: APP ENTRY POINT
@@ -755,16 +785,16 @@ char     benchmarkOutput[1024] = { "\0" };
         return;
     }
 
+#ifdef ENABLE_FORGE_UI
+    updatePlatformUI();
+    extern void updateProfilerUI();
+    updateProfilerUI();
+#endif
+
     // UPDATE APP
     pApp->Update(deltaTime);
-
     pApp->Draw();
     gBaseSubsystemAppDrawn = true;
-
-    if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
-    {
-        togglePlatformUI();
-    }
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
     platformUpdateReloadClient();

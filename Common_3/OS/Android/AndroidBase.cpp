@@ -68,14 +68,6 @@ static errorMessagePopupCallbackFn gErrorMessagePopupCallback = NULL;
 static CpuInfo gCpu;
 static OSInfo  gOsInfo = {};
 
-/// UI
-static UIComponent* pToggleVSyncWindow = NULL;
-UIWidget*           pSwitchWindowLabel = NULL;
-UIWidget*           pSelectGraphicCardWidget = NULL;
-#if defined(ENABLE_FORGE_RELOAD_SHADER)
-static UIComponent* pReloadShaderComponent = NULL;
-#endif
-
 RendererApi gRendererApis[RENDERER_API_COUNT] = {};
 
 static const uint32_t MAX_REFRESH_RATE_COUNT = 32;
@@ -83,6 +75,17 @@ bool                  gRefreshRateChanged = false;
 uint32_t              gSelectedRefreshRateIndex = 0;
 uint32_t              gSupportedRefreshRatesCount;
 float                 gSupportedRefreshRates[MAX_REFRESH_RATE_COUNT] = {};
+
+/// UI
+static UIWindowDesc gVSyncWindowDesc;
+static const char*  pVSyncWindowTitle = "VSync Control";
+static const char*  pVSyncCheckboxLabel = "Toggle VSync";
+static const char*  pRefreshRateDrpdwnLabel = "Refresh Rate";
+static const char*  gRefreshRatesNamesPtr[MAX_REFRESH_RATE_COUNT] = {};
+static char         gRefreshRatesNames[MAX_REFRESH_RATE_COUNT][10] = {};
+#if defined(ENABLE_FORGE_RELOAD_SHADER)
+static const char* pReloadControlWindowTitle = "Reload Control";
+#endif
 
 // AndroidWindow.cpp
 extern IApp* pWindowAppRef;
@@ -414,25 +417,54 @@ void exitBaseSubsystems()
 //------------------------------------------------------------------------
 // PLATFORM LAYER USER INTERFACE
 //------------------------------------------------------------------------
-static void togglePlatformUI()
-{
-    gShowPlatformUI = pApp->mSettings.mShowPlatformUI;
+#ifdef ENABLE_FORGE_UI
+static void toggleRefreshRateChanged(void* userData) { gRefreshRateChanged = true; }
+#endif
 
 #ifdef ENABLE_FORGE_UI
-    extern void platformToggleWindowSystemUI(bool);
-    platformToggleWindowSystemUI(gShowPlatformUI);
+static void updatePlatformUI()
+{
+    if (!uiIsInitialized())
+    {
+        return;
+    }
 
-    uiSetComponentActive(pToggleVSyncWindow, gShowPlatformUI);
+    if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
+    {
+        gShowPlatformUI = pApp->mSettings.mShowPlatformUI;
+
+        uiUpdateWindowVisibilityByTitle(pVSyncWindowTitle, gShowPlatformUI);
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
-    uiSetComponentActive(pReloadShaderComponent, gShowPlatformUI);
+        uiUpdateWindowVisibilityByTitle(pReloadControlWindowTitle, gShowPlatformUI);
 #endif
+    }
 
-    // toggleProfilerMenuUI(gShowPlatformUI);
+    extern void platformUpdateWindowSystemUI();
+    platformUpdateWindowSystemUI();
 
-    // if (pAPISwitchingWindow)
-    //    uiSetComponentActive(pAPISwitchingWindow, gShowPlatformUI);
+    // VSYNC CONTROL
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gVSyncWindowDesc)))
+    {
+        uiLayoutAutoRows(1);
+        uiCheckbox(pVSyncCheckboxLabel, &pApp->mSettings.mVSyncEnabled);
+
+        uiLabel(pRefreshRateDrpdwnLabel, ALIGN_LEFT);
+        int selectedRefreshRate =
+            UI_WIDGET_GET_SELECTED(uiDropdown(gRefreshRatesNamesPtr, gSupportedRefreshRatesCount, gSelectedRefreshRateIndex));
+        if (gSelectedRefreshRateIndex != (uint32_t)selectedRefreshRate)
+        {
+            ASSERT(selectedRefreshRate >= 0);
+            gSelectedRefreshRateIndex = (uint32_t)selectedRefreshRate;
+            toggleRefreshRateChanged(NULL);
+        }
+    }
+    uiEndWidgetWindow();
+
+#if defined(ENABLE_FORGE_RELOAD_SHADER)
+    platformUpdateReloadClientUI();
 #endif
 }
+#endif
 
 void setupPlatformUI(int32_t width, int32_t height)
 {
@@ -442,38 +474,44 @@ void setupPlatformUI(int32_t width, int32_t height)
     platformSetupWindowSystemUI(pApp);
 
     // VSYNC CONTROL
-    UIComponentDesc UIComponentDesc = {};
-    UIComponentDesc.mStartPosition = vec2(width * 0.4f, height * 0.90f);
-    uiAddComponent("VSync Control", &UIComponentDesc, &pToggleVSyncWindow);
+    gVSyncWindowDesc.pWindowTitle = pVSyncWindowTitle;
+    gVSyncWindowDesc.mStartPos = vec2(width * 0.4f, height * 0.90f);
+    gVSyncWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+    gVSyncWindowDesc.mFlags = UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_SCALABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
 
-    CheckboxWidget checkbox;
-    checkbox.pData = &pApp->mSettings.mVSyncEnabled;
-    UIWidget* pCheckbox = uiAddComponentWidget(pToggleVSyncWindow, "Toggle VSync\t\t\t\t\t", &checkbox, WIDGET_TYPE_CHECKBOX);
-    REGISTER_LUA_WIDGET(pCheckbox);
+    LuaWidgetVariableDesc luaVarDesc;
+    luaVarDesc.pLabel = pVSyncCheckboxLabel;
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = &pApp->mSettings.mVSyncEnabled;
+    luaRegisterWidgetVariable(&luaVarDesc);
 
-    static const char* refreshRatesNamesPtr[MAX_REFRESH_RATE_COUNT] = {};
-    static char        refreshRatesNames[MAX_REFRESH_RATE_COUNT][10] = {};
+    luaVarDesc.pLabel = pRefreshRateDrpdwnLabel;
+    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+    luaVarDesc.pUint = &gSelectedRefreshRateIndex;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    LuaWidgetFunctionDesc luaFuncDesc;
+    luaFuncDesc.pLabel = pRefreshRateDrpdwnLabel;
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pFunc = toggleRefreshRateChanged;
+    luaFuncDesc.pFuncData = NULL;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+
     for (uint32_t i = 0; i < gSupportedRefreshRatesCount; ++i)
     {
-        snprintf(refreshRatesNames[i], TF_ARRAY_COUNT(refreshRatesNames[0]), "%f", gSupportedRefreshRates[i]);
-        refreshRatesNamesPtr[i] = refreshRatesNames[i];
+        snprintf(gRefreshRatesNames[i], TF_ARRAY_COUNT(gRefreshRatesNames[0]), "%f", gSupportedRefreshRates[i]);
+        gRefreshRatesNamesPtr[i] = gRefreshRatesNames[i];
     }
-
-    DropdownWidget selectRefreshRateWidget;
-    selectRefreshRateWidget.pData = &gSelectedRefreshRateIndex;
-    selectRefreshRateWidget.pNames = refreshRatesNamesPtr;
-    selectRefreshRateWidget.mCount = gSupportedRefreshRatesCount;
-    UIWidget* pRefreshRateSwitchingWidget =
-        uiAddComponentWidget(pToggleVSyncWindow, "Refresh Rate", &selectRefreshRateWidget, WIDGET_TYPE_DROPDOWN);
-    pRefreshRateSwitchingWidget->pOnEdited = [](void* pUserData) { gRefreshRateChanged = true; };
-    REGISTER_LUA_WIDGET(pRefreshRateSwitchingWidget);
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
     // RELOAD CONTROL
-    UIComponentDesc = {};
-    UIComponentDesc.mStartPosition = vec2(width * 0.6f, height * 0.90f);
-    uiAddComponent("Reload Control", &UIComponentDesc, &pReloadShaderComponent);
-    platformSetupReloadClientUI(pReloadShaderComponent);
+    UIWindowDesc uiDesc = {};
+    uiDesc.pWindowTitle = pReloadControlWindowTitle;
+    uiDesc.mStartPos = vec2(width * 0.6f, height * 0.90f);
+    uiDesc.mStartSize = vec2(600.0f, 550.0f);
+    uiDesc.mFlags = UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_SCALABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                    UI_WINDOW_INIT_HEIGHT_FIT;
+
+    platformSetupReloadClientUI(&uiDesc);
 #endif
 
     // MICROPROFILER UI
@@ -501,6 +539,9 @@ void setupPlatformUI(int32_t width, int32_t height)
     }
     luaDefineScripts(scriptDescs, numScripts);
 #endif
+#else
+    UNREF_PARAM(width);
+    UNREF_PARAM(height);
 #endif
 }
 
@@ -936,6 +977,12 @@ int AndroidMain(void* param, IApp* app)
 
         if (windowReady)
         {
+#ifdef ENABLE_FORGE_UI
+            updatePlatformUI();
+            extern void updateProfilerUI();
+            updateProfilerUI();
+#endif
+
             // UPDATE APP
             pApp->Update(deltaTime);
             // Skip the frame we are changing refresh rate...
@@ -943,11 +990,6 @@ int AndroidMain(void* param, IApp* app)
             {
                 pApp->Draw();
                 baseSubsystemAppDrawn = true;
-            }
-
-            if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
-            {
-                togglePlatformUI();
             }
         }
 

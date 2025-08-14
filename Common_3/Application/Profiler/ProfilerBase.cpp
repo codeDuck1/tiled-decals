@@ -61,9 +61,10 @@
 #define MAX_TEMP_BUFFER_SIZE     30
 
 // Must be initialized with application's ui before drawing.
-Renderer*    pRendererRef = NULL;
-UIComponent* pWidgetUIComponent = NULL;
-UIComponent* pMenuUIComponent = NULL;
+Renderer* pRendererRef = NULL;
+
+UIWindowDesc mProfilerWindowDesc;
+UIWindowDesc mMenuWindowDesc;
 
 float gGuiTransparency = 0.1f;
 
@@ -71,13 +72,35 @@ bool gProfilerWidgetUIEnabled = false;
 bool gProfilerWidgetMenuUIEnabled = false;
 bool gProfilerDrawingEnabled = true;
 
+#if defined(GFX_DRIVER_MEMORY_TRACKING) || defined(GFX_DEVICE_MEMORY_TRACKING)
+extern "C"
+{
+    extern uint32_t    GetTrackedObjectTypeCount();
+    extern const char* GetTrackedObjectName(uint32_t obj);
+}
+#endif
+
 #if defined(GFX_DRIVER_MEMORY_TRACKING)
-UIComponent* pDriverMemTrackerUIComponent = NULL;
-bool         gDriverMemoryWidgetUIEnabled = false;
+bool gDriverMemoryWidgetUIEnabled = false;
+// Driver memory getters
+extern "C"
+{
+    extern uint64_t GetDriverAllocationsCount();
+    extern uint64_t GetDriverMemoryAmount();
+    extern uint64_t GetDriverAllocationsPerObject(uint32_t obj);
+    extern uint64_t GetDriverMemoryPerObject(uint32_t obj);
+}
 #endif
 #if defined(GFX_DEVICE_MEMORY_TRACKING)
-UIComponent* pDeviceMemTrackerUIComponent = NULL;
-bool         gDeviceMemoryWidgetUIEnabled = false;
+bool gDeviceMemoryWidgetUIEnabled = false;
+// Device memory getters
+extern "C"
+{
+    extern uint64_t GetDeviceAllocationsCount();
+    extern uint64_t GetDeviceMemoryAmount();
+    extern uint64_t GetDeviceAllocationsPerObject(uint32_t obj);
+    extern uint64_t GetDeviceMemoryPerObject(uint32_t obj);
+}
 #endif
 
 // UI.cpp
@@ -118,17 +141,6 @@ struct ProfileDetailedModeFrame
     float                    mFrameTime;
     // ProfileDetailedModeTime[dyn_size]
     ProfileDetailedModeTime* mTimers;
-};
-
-struct ProfileDetailedModeTooltip
-{
-    ProfileDetailedModeTooltip() = default; //-V730
-    ProfileDetailedModeTooltip(const ProfileDetailedModeTime& detailedLogTimer, UIWidget* widget): mTimer(detailedLogTimer), mWidget(widget)
-    {
-    }
-
-    ProfileDetailedModeTime mTimer;
-    UIWidget*               mWidget;
 };
 
 enum ProfileModes
@@ -210,6 +222,7 @@ ProfileReferenceTimes         gReferenceTime = PROFILE_REFTIME_MS_15;
 ProfileDumpFramesFile         gDumpFramesToFile = PROFILE_DUMPFILE_NUM_32;
 ProfileDumpFramesDetailedMode gDumpFramesDetailedMode = PROFILE_DUMPFRAME_NUM_4;
 bool                          gProfilerPaused = false;
+bool                          gInitNewModeUi;
 float                         gMinPlotReferenceTime = 0.f;
 float                         gFrameTime = 0.f;
 float                         gFrameTimeData[FRAME_HISTORY_LEN] = { 0.f };
@@ -261,20 +274,16 @@ struct PlotModeData
 
 // stb_ds array
 PlotModeData* gPlotModeData = NULL;
-// stb_ds array of UIWidget*
-UIWidget**    gPlotModeWidgets = NULL;
 bool          gUpdatePlotModeGUI = false;
 
 // Detailed mode data.
 // stb_ds array
-ProfileDetailedModeFrame*   gDetailedModeDump = NULL;
+ProfileDetailedModeFrame* gDetailedModeDump = NULL;
 // stb_ds array
-ProfileDetailedModeTooltip* gDetailedModeTooltips = NULL;
-// stb_ds array of UIWidget*
-UIWidget**                  gDetailedModeWidgets = NULL;
-bool                        gDumpFramesNow = true;
-bool                        gShowTooltip = true;
-char                        gTooltipData[MAX_TOOLTIP_STR_LEN] = "0";
+ProfileDetailedModeTime*  gDetailedModeTooltipTimers = NULL;
+
+bool gDumpFramesNow = true;
+char gTooltipData[MAX_TOOLTIP_STR_LEN] = "0";
 
 /////////////////////////////////////////////////////////////////////////////
 // PROFILER DECLARATIONS
@@ -387,6 +396,10 @@ P_THREAD_LOCAL ForceProfileThreadExit g_ForceProfileThreadExit;
 /////////////////////////////////////////////////////////////////////////////
 // PROFILER UI FUNCTIONS
 
+#if defined(ENABLE_FORGE_UI) && defined(ENABLE_FORGE_SCRIPTING)
+static void registerLuaWidgets();
+#endif
+
 // Utility functions.
 float profileUtilRoundFloatByPrecision(float number, float precision = 2.f)
 {
@@ -466,7 +479,7 @@ uint32_t profileUtilDumpFramesFromFileEnum(ProfileDumpFramesFile dumpFrames)
     }
 }
 
-uint32_t profileUtilDumpFramesDetailedModeEnum(ProfileDumpFramesDetailedMode dumpFrames)
+constexpr uint32_t profileUtilDumpFramesDetailedModeEnum(ProfileDumpFramesDetailedMode dumpFrames)
 {
     switch (dumpFrames)
     {
@@ -555,14 +568,8 @@ void profileDrawDetailedModeGrid(float startHeightPixels, float startWidthPixels
             color = float4(0.125f);
         }
 
-        DrawLineWidget lineWidget;
-        lineWidget.mPos1 = float2(x, startHeightPixels);
-        lineWidget.mPos2 = float2(x, lineHeight);
-        lineWidget.mColor = color;
-        lineWidget.mAddItem = false;
-        UIWidget* pLineWidget = uiAddComponentWidget(pWidgetUIComponent, "", &lineWidget, WIDGET_TYPE_DRAW_LINE);
-        arrpush(gDetailedModeWidgets, pLineWidget);
-        REGISTER_LUA_WIDGET(pLineWidget);
+        uiLine(vec2(x, startHeightPixels), vec2(x, startHeightPixels + lineHeight), 1.0f, color);
+
         x += interLineDistance;
     }
 #else
@@ -613,36 +620,36 @@ void profileGetDetailedModeFrameTimeBetweenTicks(int64_t nTicks, int64_t nTicksE
 }
 
 /// Get data for detailed mode UI from the microprofiler.
-void profileUpdateDetailedModeData(Profile& S)
+void profileUpdateDetailedModeData(Profile* S)
 {
     int64_t nTicksPerSecondCpu = ProfileTicksPerSecondCpu();
     float   fToMsCpu = ProfileTickToMsMultiplier(nTicksPerSecondCpu);
     float   fDetailedRange = profileUtilReferenceTimeFromEnum(gReferenceTime);
-    int64_t nBaseTicksCpu = S.Frames[S.nFrameCurrent].nFrameStartCpu;
+    int64_t nBaseTicksCpu = S->Frames[S->nFrameCurrent].nFrameStartCpu;
     int64_t nBaseTicksEndCpu = nBaseTicksCpu + ProfileMsToTick(fDetailedRange, nTicksPerSecondCpu);
 
-    uint64_t                 nActiveGroup = S.nAllGroupsWanted ? S.nGroupMask : S.nActiveGroupWanted;
+    uint64_t                 nActiveGroup = S->nAllGroupsWanted ? S->nGroupMask : S->nActiveGroupWanted;
     ProfileDetailedModeFrame frameLog = { 0 };
     frameLog.mFrameTime = fDetailedRange;
 
     // Go over each active thread to profile.
     for (uint32_t i = 0; i < PROFILE_MAX_THREADS; ++i)
     {
-        ProfileThreadLog* pLog = S.Pool[i];
+        ProfileThreadLog* pLog = S->Pool[i];
         if (!pLog)
             continue;
 
         bool    bGpu = pLog->nGpu != 0;
         float   fToMs = bGpu ? ProfileTickToMsMultiplier(getGpuProfileTicksPerSecond(pLog->nGpuToken)) : fToMsCpu;
-        int64_t nBaseTicks = bGpu ? S.Frames[S.nFrameCurrent].nFrameStartGpu[i] : nBaseTicksCpu;
+        int64_t nBaseTicks = bGpu ? S->Frames[S->nFrameCurrent].nFrameStartGpu[i] : nBaseTicksCpu;
         int64_t nBaseTicksEnd =
             bGpu ? nBaseTicks + ProfileMsToTick(fDetailedRange, (int64_t)getGpuProfileTicksPerSecond(pLog->nGpuToken)) : nBaseTicksEndCpu;
         int64_t  nGapTime = 0;
         uint32_t nLogFrameBegin, nLogFrameEnd;
         profileGetDetailedModeFrameTimeBetweenTicks(nBaseTicks - nGapTime, nBaseTicksEnd + nGapTime, i, &nLogFrameBegin, &nLogFrameEnd);
 
-        uint32_t nGet = S.Frames[nLogFrameBegin].nLogStart[i];
-        uint32_t nPut = nLogFrameEnd == S.nFrameCurrent ? tfrg_atomic32_load_relaxed(&pLog->nPut) : S.Frames[nLogFrameEnd].nLogStart[i];
+        uint32_t nGet = S->Frames[nLogFrameBegin].nLogStart[i];
+        uint32_t nPut = nLogFrameEnd == S->nFrameCurrent ? tfrg_atomic32_load_relaxed(&pLog->nPut) : S->Frames[nLogFrameEnd].nLogStart[i];
         if (nPut == nGet)
             continue;
 
@@ -686,7 +693,7 @@ void profileUpdateDetailedModeData(Profile& S)
                     uint64_t nTimerIndex = ProfileLogTimerIndex(*pEntry);
 
                     // Make sure the timer is in the groups being processed.
-                    if (!(nActiveGroup & (1ull << S.TimerInfo[nTimerIndex].nGroupIndex)))
+                    if (!(nActiveGroup & (1ull << S->TimerInfo[nTimerIndex].nGroupIndex)))
                     {
                         nStackPos--;
                         continue;
@@ -721,185 +728,177 @@ void profileUpdateDetailedModeData(Profile& S)
 }
 
 /// Get data to display as a tooltip in detailed mode. To enable tooltop just hover over any text in detailed mode.
-void profileUpdateDetailedModeTooltip(Profile& S)
+void profileUpdateDetailedModeTooltip(Profile* S, const ProfileDetailedModeTime& timer)
 {
-    gShowTooltip = false;
+    // Update tooltip data for this frame.
+    memset(gTooltipData, 0, MAX_TOOLTIP_STR_LEN);
+    const ProfileTimerInfo& timerInfo = S->TimerInfo[timer.mTimerInfoIndex];
 
-    for (ptrdiff_t i = 0; i < arrlen(gDetailedModeTooltips); ++i)
-    {
-        // Need tooltip.
-        if (gDetailedModeTooltips[i].mWidget->mHovered)
-        {
-            // Update tooltip data for this frame.
-            memset(gTooltipData, 0, MAX_TOOLTIP_STR_LEN);
-            const ProfileDetailedModeTime& timer = gDetailedModeTooltips[i].mTimer;
-            const ProfileTimerInfo&        timerInfo = S.TimerInfo[timer.mTimerInfoIndex];
+    strcat(gTooltipData, timerInfo.pName);
+    strcat(gTooltipData, "\n------------------------------\n");
 
-            strcat(gTooltipData, timerInfo.pName);
-            strcat(gTooltipData, "\n------------------------------\n");
+    strcat(gTooltipData, "Group Name: ");
+    strcat(gTooltipData, S->GroupInfo[timerInfo.nGroupIndex].pName);
+    strcat(gTooltipData, "\n");
 
-            strcat(gTooltipData, "Group Name: ");
-            strcat(gTooltipData, S.GroupInfo[timerInfo.nGroupIndex].pName);
-            strcat(gTooltipData, "\n");
+    strcat(gTooltipData, "Thread: ");
+    strcat(gTooltipData, timer.mThreadName);
+    strcat(gTooltipData, "\n");
 
-            strcat(gTooltipData, "Thread: ");
-            strcat(gTooltipData, timer.mThreadName);
-            strcat(gTooltipData, "\n");
+    char buffer[MAX_TEMP_BUFFER_SIZE]{};
 
-            char buffer[MAX_TEMP_BUFFER_SIZE]{};
+    snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%u", timer.mFrameNum);
+    strcat(gTooltipData, "Frame Number: ");
+    strcat(gTooltipData, buffer);
+    strcat(gTooltipData, "\n");
 
-            snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%u", timer.mFrameNum);
-            strcat(gTooltipData, "Frame Number: ");
-            strcat(gTooltipData, buffer);
-            strcat(gTooltipData, "\n");
+    snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", timer.mCurrFrameTime + timer.mStartTime);
+    strcat(gTooltipData, "Start Time(ms): ");
+    strcat(gTooltipData, buffer);
+    strcat(gTooltipData, "\n");
 
-            snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", timer.mCurrFrameTime + timer.mStartTime);
-            strcat(gTooltipData, "Start Time(ms): ");
-            strcat(gTooltipData, buffer);
-            strcat(gTooltipData, "\n");
+    snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", timer.mCurrFrameTime + timer.mEndTime);
+    strcat(gTooltipData, "End Time(ms)  : ");
+    strcat(gTooltipData, buffer);
+    strcat(gTooltipData, "\n");
 
-            snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", timer.mCurrFrameTime + timer.mEndTime);
-            strcat(gTooltipData, "End Time(ms)  : ");
-            strcat(gTooltipData, buffer);
-            strcat(gTooltipData, "\n");
-
-            snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", timer.mEndTime - timer.mStartTime);
-            strcat(gTooltipData, "Total Time(ms): ");
-            strcat(gTooltipData, buffer);
-            strcat(gTooltipData, "\n");
-
-            gShowTooltip = true;
-        }
-    }
+    snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", timer.mEndTime - timer.mStartTime);
+    strcat(gTooltipData, "Total Time(ms): ");
+    strcat(gTooltipData, buffer);
+    strcat(gTooltipData, "\n");
 }
 
 /// Main functionality to draw the horizontal UI for detailed mode.
-void profileDrawDetailedMode(Profile& S)
+void profileDrawDetailedMode(Profile* S)
 {
 #ifdef ENABLE_FORGE_UI
-    // Remove any tooltip widgets.
-    for (ptrdiff_t i = 0; i < arrlen(gDetailedModeTooltips); ++i)
+    if (arrlen(gDetailedModeDump) == 0)
     {
-        uiRemoveComponentWidget(pWidgetUIComponent, gDetailedModeTooltips[i].mWidget);
+        return;
     }
-    arrsetlen(gDetailedModeTooltips, 0);
 
-    // Remove all other widgets.
-    for (ptrdiff_t i = 0; i < arrlen(gDetailedModeWidgets); ++i)
-    {
-        uiRemoveComponentWidget(pWidgetUIComponent, gDetailedModeWidgets[i]);
-    }
-    arrsetlen(gDetailedModeWidgets, 0);
-
-    const float startHeightPixels = gCurrWindowSize.y * 0.2f;
-    const float startWidthPixels = gCurrWindowSize.x * 0.02f;
-    const float interTimerHeight = gCurrWindowSize.y * 0.01f;
-    const float msToPixels = gCurrWindowSize.y * 0.1f;
-    const float timerHeight = gCurrWindowSize.y * 0.025f;
-    float       frameTime = 0.0f;
-    float       frameHeight = 0.f;
-    uint32_t    timerCount = 0;
-    // Draw all frames in the dump into a timeline.
+    float              referenceTime = profileUtilReferenceTimeFromEnum(gReferenceTime);
+    constexpr uint32_t maxFrames = profileUtilDumpFramesDetailedModeEnum(PROFILE_DUMPFRAME_NUM_16);
+    float              frameTimeOffset[maxFrames + 1] = { 0.0f };
+    uint32_t           maxTimersPerInfo = 0;
+    uint32_t           maxTimersPerFrame = 0;
+    uint32_t           maxTimerInfo = 0;
+    // Preparation to draw UI row-wise
+    ASSERT(arrlen(gDetailedModeDump) <= maxFrames);
     for (ptrdiff_t frameIndex = 0; frameIndex < arrlen(gDetailedModeDump); ++frameIndex)
     {
-        ProfileDetailedModeFrame& frameToDraw = gDetailedModeDump[frameIndex];
-        if (timerCount > MAX_DETAILED_TIMERS_DRAW)
+        frameTimeOffset[frameIndex + 1] = frameTimeOffset[frameIndex] + gDetailedModeDump[frameIndex].mFrameTime;
+        sort(
+            gDetailedModeDump[frameIndex].mTimers, arrlen(gDetailedModeDump[frameIndex].mTimers), sizeof(ProfileDetailedModeTime),
+            +[](const void* lhs, const void* rhs, void*)
+            {
+                ProfileDetailedModeTime* left = (ProfileDetailedModeTime*)lhs;
+                ProfileDetailedModeTime* right = (ProfileDetailedModeTime*)rhs;
+                return left->mTimerInfoIndex <= right->mTimerInfoIndex;
+            },
+            NULL);
+        uint32_t lastInfo = (uint32_t)-1;
+        uint32_t infoCount = 0;
+        for (ptrdiff_t timerIndex = 0; timerIndex < arrlen(gDetailedModeDump[frameIndex].mTimers); ++timerIndex)
         {
-            LOGF(LogLevel::eWARNING, "Reached maximum amount of drawable detailed timers");
-            break;
+            uint32_t info = gDetailedModeDump[frameIndex].mTimers[timerIndex].mTimerInfoIndex;
+            if (info != lastInfo)
+            {
+                lastInfo = info;
+                infoCount = 0;
+            }
+            infoCount++;
+            maxTimersPerInfo = max(maxTimersPerInfo, infoCount);
+            maxTimerInfo = max(maxTimerInfo, info);
         }
-
-        // Draw all timers as rectangles on the timeline.
-        for (uint32_t i = 0; i < (uint32_t)arrlen(frameToDraw.mTimers); ++i)
-        {
-            if (timerCount > MAX_DETAILED_TIMERS_DRAW)
-                break;
-            ProfileDetailedModeTime& timer = frameToDraw.mTimers[i];
-            timer.mCurrFrameTime = frameTime;
-            ProfileTimerInfo& timerInfo = S.TimerInfo[timer.mTimerInfoIndex];
-            // timer.mFrameNum = frameIndex + 1;
-            float height = startHeightPixels + gCurrWindowSize.y * 0.035f + (interTimerHeight + timerHeight) * timer.mTimerInfoIndex;
-
-            // Overall start and end times.
-            float startTime = frameTime + timer.mStartTime;
-            float endTime = frameTime + timer.mEndTime;
-
-            float2 pos = float2(startWidthPixels + startTime * msToPixels, height);
-            float2 scale = float2(max((endTime - startTime), 0.05f) * msToPixels, timerHeight);
-            float4 color = unpackA8B8G8R8(timerInfo.nColor | 0x7D000000);
-
-            // Draw the timer bar and text.
-            FilledRectWidget rectWidget;
-            rectWidget.mPos = pos;
-            rectWidget.mScale = scale;
-            rectWidget.mColor = color;
-
-            UIWidget* pRectWidget = uiAddComponentWidget(pWidgetUIComponent, timerInfo.pName, &rectWidget, WIDGET_TYPE_FILLED_RECT);
-            arrpush(gDetailedModeWidgets, pRectWidget);
-            REGISTER_LUA_WIDGET(pRectWidget);
-
-            // Add data to draw a tooltip for this timer.
-            DrawTextWidget textWidget;
-            textWidget.mPos = pos + float2(scale.x, 0.f);
-            textWidget.mColor = float4(1.f);
-
-            UIWidget* pTextWidget = uiAddComponentWidget(pWidgetUIComponent, timerInfo.pName, &textWidget, WIDGET_TYPE_DRAW_TEXT);
-            arrpush(gDetailedModeTooltips, ProfileDetailedModeTooltip(timer, pTextWidget));
-
-            REGISTER_LUA_WIDGET(pTextWidget);
-            frameHeight = max(frameHeight, height * 1.2f);
-            ++timerCount;
-        }
-        frameTime += frameToDraw.mFrameTime;
+        maxTimersPerFrame = max(maxTimersPerFrame, arrlen(gDetailedModeDump[frameIndex].mTimers));
     }
 
     // Add timeline.
-    for (uint32_t i = 0; i < (uint32_t)ceilf(frameTime); ++i)
+    uiLayoutSpaceBegin(LAYOUT_STATIC, 0, (int)ceilf(frameTimeOffset[arrlen(gDetailedModeDump)]));
+    const float heightPadding = uiLayoutGetPadding().y;
+    const float startHeightPixels = uiLayoutSpaceBounds().y + 2 * heightPadding;
+    const float startWidthPixels = 0.0f;
+    const float msToPixels = gCurrWindowSize.x / referenceTime;
+    const float timerHeight = uiLayoutGetFontHeight() + 2 * heightPadding;
+    const float totalTime = frameTimeOffset[arrlen(gDetailedModeDump)];
+    const float totalHeight = (timerHeight + 2 * heightPadding) * (maxTimerInfo + 1) - heightPadding;
+    for (uint32_t i = 0; i < (uint32_t)ceilf(frameTimeOffset[arrlen(gDetailedModeDump)]); ++i)
     {
         char indexStr[11]; // Increased buffer size to 11 to avoid buffer overflow warning (-Wformat-overflow)
         snprintf(indexStr, 11, "%u", i);
 
-        DrawTextWidget textWidget;
-        textWidget.mPos = float2(startWidthPixels + i * msToPixels, startHeightPixels - gCurrWindowSize.y * 0.03f);
-        textWidget.mColor = float4(1.f);
+        vec2 pos = vec2(startWidthPixels + i * msToPixels, 0.0f);
+        uiLayoutSpacePush(pos, uiLayoutGetTextSize(indexStr, (int)strlen(indexStr)));
+        uiLabel(indexStr, ALIGN_LEFT);
+    }
+    uiLayoutSpaceEnd();
 
-        UIWidget* pTextWidget = uiAddComponentWidget(pWidgetUIComponent, indexStr, &textWidget, WIDGET_TYPE_DRAW_TEXT);
-        arrpush(gDetailedModeWidgets, pTextWidget);
-        REGISTER_LUA_WIDGET(pTextWidget);
+    // Draw all frames in the dump into a timeline.
+    uint32_t widgetsPerRow = 2 * maxTimersPerInfo * (int)arrlen(gDetailedModeDump);
+    for (uint32_t timerInfoIndex = 0; timerInfoIndex <= maxTimerInfo; ++timerInfoIndex)
+    {
+        uiLayoutSpaceBegin(LAYOUT_STATIC, timerHeight, widgetsPerRow);
+
+        uint32_t timerCount = 0;
+        for (ptrdiff_t frameIndex = 0; frameIndex < arrlen(gDetailedModeDump); ++frameIndex)
+        {
+            for (ptrdiff_t timerIndex = 0; timerIndex < maxTimersPerFrame; ++timerIndex)
+            {
+                if (timerIndex >= arrlen(gDetailedModeDump[frameIndex].mTimers) ||
+                    gDetailedModeDump[frameIndex].mTimers[timerIndex].mTimerInfoIndex != timerInfoIndex)
+                {
+                    continue;
+                }
+
+                timerCount++;
+
+                ProfileDetailedModeTime& timer = gDetailedModeDump[frameIndex].mTimers[timerIndex];
+                timer.mCurrFrameTime = frameTimeOffset[frameIndex];
+                ProfileTimerInfo& timerInfo = S->TimerInfo[timer.mTimerInfoIndex];
+
+                // Overall start and end times.
+                float startTime = frameTimeOffset[frameIndex] + timer.mStartTime;
+                float endTime = frameTimeOffset[frameIndex] + timer.mEndTime;
+
+                vec2   pos = vec2(startWidthPixels + startTime * msToPixels, 0.0f);
+                vec2   scale = vec2(max((endTime - startTime) * msToPixels, 2.0f), timerHeight);
+                float4 color = unpackA8B8G8R8(timerInfo.nColor | 0x7D000000);
+
+                // Draw the timer bar and text.
+                uiLayoutSpacePush(pos, scale);
+                uiFilledRect(color, 1.0f);
+                // Add data to draw a tooltip for this timer.
+                bool  timerInfoHovered = uiIsNextWidgetHovered();
+                float textWidth = uiLayoutGetTextSize(timerInfo.pName, (int)strlen(timerInfo.pName)).x;
+                uiLayoutSpacePush(pos, { textWidth, scale.y });
+                uiLabel(timerInfo.pName, ALIGN_LEFT);
+                if (timerInfoHovered)
+                {
+                    // Update mouse hover tooltip for detailed mode.
+                    profileUpdateDetailedModeTooltip(S, timer);
+                    uiTooltipText(gTooltipData);
+                }
+            }
+        }
+        if (timerCount > 0)
+        {
+            uiSpacer(widgetsPerRow - timerCount * 2);
+        }
+        uiLayoutSpaceEnd();
     }
 
     // Backgroud vertical lines.
-    profileDrawDetailedModeGrid(startHeightPixels, startWidthPixels, msToPixels / 2.f, (uint32_t)ceilf(frameTime * 2.f), frameHeight);
-    // Horizontal Separator lines.
-
-    DrawLineWidget topLine;
-    topLine.mPos1 = float2(startWidthPixels, startHeightPixels);
-    topLine.mPos2 = float2(ceilf(frameTime) * msToPixels, startHeightPixels);
-    topLine.mColor = unpackA8B8G8R8(0x64646464);
-    topLine.mAddItem = true;
-
-    UIWidget* pTopLine = uiAddComponentWidget(pWidgetUIComponent, "TopSeparator", &topLine, WIDGET_TYPE_DRAW_LINE);
-    arrpush(gDetailedModeWidgets, pTopLine);
-    REGISTER_LUA_WIDGET(pTopLine);
-
-    DrawLineWidget bottomLine;
-    bottomLine.mPos1 = float2(startWidthPixels, frameHeight);
-    bottomLine.mPos2 = float2(ceilf(frameTime) * msToPixels, frameHeight);
-    bottomLine.mColor = unpackA8B8G8R8(0x64646464);
-    bottomLine.mAddItem = true;
-
-    UIWidget* pBottomLine = uiAddComponentWidget(pWidgetUIComponent, "BottomSeparator", &bottomLine, WIDGET_TYPE_DRAW_LINE);
-    arrpush(gDetailedModeWidgets, pBottomLine);
-    REGISTER_LUA_WIDGET(pBottomLine);
-    // Tooltip widget.
-
-    DrawTooltipWidget tooltip;
-    tooltip.mShowTooltip = &gShowTooltip;
-    tooltip.mText = gTooltipData;
-
-    UIWidget* pTooltip = uiAddComponentWidget(pWidgetUIComponent, "Tooltips", &tooltip, WIDGET_TYPE_DRAW_TOOLTIP);
-    arrpush(gDetailedModeWidgets, pTooltip);
-    REGISTER_LUA_WIDGET(pTooltip);
+    profileDrawDetailedModeGrid(startHeightPixels, startWidthPixels, msToPixels / 2.f, (uint32_t)ceilf(totalTime * 2.f), totalHeight);
+    // Horizontal top separator
+    vec2   pos0 = vec2(startWidthPixels, startHeightPixels);
+    vec2   pos1 = vec2(ceilf(totalTime) * msToPixels, startHeightPixels);
+    float4 separatorColor = unpackA8B8G8R8(0x64646464);
+    uiLine(pos0, pos1, 1.0f, separatorColor);
+    // Horizontal bottom separator
+    pos0 = vec2(startWidthPixels, startHeightPixels + totalHeight);
+    pos1 = vec2(ceilf(totalTime) * msToPixels, startHeightPixels + totalHeight);
+    uiLine(pos0, pos1, 1.0f, separatorColor);
 #else
     (void)S;
 #endif
@@ -907,39 +906,27 @@ void profileDrawDetailedMode(Profile& S)
 
 // Plot mode functions.
 /// Get data for plot mode UI.
-void profileUpdatePlotModeData(Profile& S, int frameNum)
+void profileUpdatePlotModeData(Profile* S, int frameNum)
 {
-    const float timeHeightStart = gCurrWindowSize.y * 0.2f;
-    const float timeHeightEnd = timeHeightStart + gCurrWindowSize.y * 0.4f;
-    const float timeHeight = timeHeightEnd - timeHeightStart;
-    const float widthOffsetLeft = gCurrWindowSize.x * 0.02f;
-    ;
-    const float widthOffsetRight = 0.f;
-
     // Go over all timers and store frame's data into plotData if enabled.
     uint32_t timerLocation = 0;
-    for (uint32_t groupIndex = 0; groupIndex < S.nGroupCount; ++groupIndex)
+    for (uint32_t groupIndex = 0; groupIndex < S->nGroupCount; ++groupIndex)
     {
-        float fToMs = ProfileTickToMsMultiplier(S.GroupInfo[groupIndex].Type == ProfileTokenTypeGpu
-                                                    ? getGpuProfileTicksPerSecond(S.GroupInfo[groupIndex].nGpuProfileToken)
+        float fToMs = ProfileTickToMsMultiplier(S->GroupInfo[groupIndex].Type == ProfileTokenTypeGpu
+                                                    ? getGpuProfileTicksPerSecond(S->GroupInfo[groupIndex].nGpuProfileToken)
                                                     : ProfileTicksPerSecondCpu());
-        for (uint32_t timerIndex = 0; timerIndex < S.nTotalTimers; ++timerIndex)
+        for (uint32_t timerIndex = 0; timerIndex < S->nTotalTimers; ++timerIndex)
         {
-            if (S.TimerInfo[timerIndex].nGroupIndex == groupIndex)
+            if (S->TimerInfo[timerIndex].nGroupIndex == groupIndex)
             {
-                float referenceTime = profileUtilReferenceTimeFromEnum(gReferenceTime);
-                float fTime = profileUtilRoundFloatByPrecision(fToMs * S.Frame[timerIndex].nTicks);
-                float percentY = clamp(fTime / referenceTime, 0.f, 1.f);
-                float x = (float)frameNum / FRAME_HISTORY_LEN * gCurrWindowSize.x;
                 if (gPlotModeData[timerLocation].mEnabled)
                 {
-                    gPlotModeData[timerLocation].mTimeData[frameNum] =
-                        float2(clamp(x, widthOffsetLeft, gCurrWindowSize.x - widthOffsetRight), timeHeightEnd - percentY * timeHeight);
+                    float fTime = profileUtilRoundFloatByPrecision(fToMs * S->Frame[timerIndex].nTicks);
+                    gPlotModeData[timerLocation].mTimeData[frameNum] = float2((float)frameNum, fTime);
                 }
                 else
                 {
-                    // Don't render this value as the timer is not enabled.
-                    gPlotModeData[timerLocation].mTimeData[frameNum] = float2(FLT_MAX, FLT_MAX);
+                    gPlotModeData[timerLocation].mTimeData[frameNum] = float2((float)frameNum, 0.0f);
                 }
                 timerLocation++;
             }
@@ -947,101 +934,102 @@ void profileUpdatePlotModeData(Profile& S, int frameNum)
     }
 }
 
-void profileDrawPlotMode(Profile& S)
+void profileDrawPlotMode(Profile* S)
 {
 #ifdef ENABLE_FORGE_UI
-    // Remove any previous widgets.
-    for (ptrdiff_t i = 0; i < arrlen(gPlotModeWidgets); ++i)
-    {
-        uiRemoveComponentWidget(pWidgetUIComponent, gPlotModeWidgets[i]);
-    }
-    arrsetlen(gPlotModeWidgets, 0);
+    float        referenceTime = profileUtilReferenceTimeFromEnum(gReferenceTime);
+    const float  baseWidthOffset = min(10.0f, gCurrWindowSize.x * 0.02f);
+    const float  timelineCount = min(10.f, referenceTime);
+    const float  timeHeight = clamp(gCurrWindowSize.y - 100.0f, uiLayoutGetFontHeight() * timelineCount, 300.0f);
+    const float4 lineColor = unpackA8B8G8R8(0xFF323232);
 
-    float       referenceTime = profileUtilReferenceTimeFromEnum(gReferenceTime);
-    const float baseWidthOffset = gCurrWindowSize.x * 0.02f;
-    const float timelineCount = min(10.f, referenceTime);
-    const float timeHeightStart = gCurrWindowSize.y * 0.2f;
-    const float timeHeightEnd = timeHeightStart + gCurrWindowSize.y * 0.4f;
-    const float timeHeight = timeHeightEnd - timeHeightStart;
-
-    // Draw Reference Separator.
-    DrawLineWidget lineSeparator;
-    lineSeparator.mPos1 = float2(baseWidthOffset, timeHeightStart);
-    lineSeparator.mPos2 = float2(baseWidthOffset, timeHeightEnd);
-    lineSeparator.mColor = unpackA8B8G8R8(0x64646464);
-    lineSeparator.mAddItem = false;
-
-    UIWidget* pLineSeparator = uiAddComponentWidget(pWidgetUIComponent, "PlotTimelineSeparator", &lineSeparator, WIDGET_TYPE_DRAW_LINE);
-    arrpush(gPlotModeWidgets, pLineSeparator);
-    REGISTER_LUA_WIDGET(pLineSeparator);
-
-    lineSeparator.mPos1 = float2(gCurrWindowSize.x - baseWidthOffset, timeHeightStart);
-    lineSeparator.mPos2 = float2(gCurrWindowSize.x - baseWidthOffset, timeHeightEnd);
-    pLineSeparator = uiAddComponentWidget(pWidgetUIComponent, "PlotTimelineSeparator2", &lineSeparator, WIDGET_TYPE_DRAW_LINE);
-    arrpush(gPlotModeWidgets, pLineSeparator);
-    REGISTER_LUA_WIDGET(pLineSeparator);
+    float timeHeightStart = 0.0f;
 
     // Draw Reference times and reference lines.
     for (uint32_t i = 0; i <= (uint32_t)timelineCount; ++i)
     {
-        float       percentHeight = (float)i / timelineCount;
-        const float xStart = baseWidthOffset;
-        const float xEnd = gCurrWindowSize.x - baseWidthOffset;
-        float       y = timeHeightStart + percentHeight * timeHeight;
-
-        char floatStr[MAX_TEMP_BUFFER_SIZE];
+        // Create string
+        float percentHeight = (float)i / timelineCount;
+        char  floatStr[MAX_TEMP_BUFFER_SIZE];
         snprintf(floatStr, MAX_TEMP_BUFFER_SIZE, "%f", (1.f - percentHeight) * referenceTime);
-
         char resultStr[MAX_TEMP_BUFFER_SIZE]{};
         profileUtilTrimFloatString(floatStr, resultStr, 1);
         strcat(resultStr, "ms");
 
-        char yStr[MAX_TEMP_BUFFER_SIZE];
-        snprintf(yStr, MAX_TEMP_BUFFER_SIZE, "%f", y);
+        // Draw label
+        vec2  size = uiLayoutGetTextSize(resultStr, (int)strlen(resultStr));
+        vec2  pos = vec2(baseWidthOffset + 2.0f, 2.0f);
+        float height = ((timeHeight / timelineCount) - uiLayoutGetPadding().y);
+        if (i == timelineCount)
+        {
+            height = 2 * size.y;
+        }
+        uiLayoutSpaceBegin(LAYOUT_STATIC, height, 1);
+        if (i == 0)
+        {
+            timeHeightStart = uiLayoutSpaceBounds().y + 2 * uiLayoutGetPadding().y;
+        }
+        uiLayoutSpacePush(pos, size);
+        uiLabel(resultStr, ALIGN_LEFT);
+        uiLayoutSpaceEnd();
 
-        lineSeparator.mPos1 = float2(xStart, y);
-        lineSeparator.mPos2 = float2(xEnd, y);
-        lineSeparator.mColor = unpackA8B8G8R8(0x32323232);
-        pLineSeparator = uiAddComponentWidget(pWidgetUIComponent, yStr, &lineSeparator, WIDGET_TYPE_DRAW_LINE);
-        arrpush(gPlotModeWidgets, pLineSeparator);
-        REGISTER_LUA_WIDGET(pLineSeparator);
-
-        DrawTextWidget text;
-        text.mPos = float2(baseWidthOffset, y);
-        text.mColor = float4(1.f);
-        UIWidget* pText = uiAddComponentWidget(pWidgetUIComponent, resultStr, &text, WIDGET_TYPE_DRAW_TEXT);
-        arrpush(gPlotModeWidgets, pText);
-        REGISTER_LUA_WIDGET(pText);
+        // Draw line
+        const float xStart = baseWidthOffset;
+        const float xEnd = gCurrWindowSize.x - baseWidthOffset;
+        float       y = timeHeightStart + percentHeight * timeHeight;
+        uiLine(vec2(xStart, y), vec2(xEnd, y), 1.0f, lineColor);
     }
 
+    const float timeHeightEnd = timeHeightStart + timeHeight;
+
+    // Draw data
+    for (size_t i = 0; i < arrlenu(gPlotModeData); i++)
+    {
+        const PlotModeData* data = &gPlotModeData[i];
+        const uint32_t      timerIndex = data->mTimerInfo;
+        const float4        color = unpackA8B8G8R8(S->TimerInfo[timerIndex].nColor | 0x7D000000);
+
+        if (data->mEnabled)
+        {
+            for (size_t j = 1; j < FRAME_HISTORY_LEN; j++)
+            {
+                float2 p0 = data->mTimeData[j - 1];
+                p0.x = clamp(p0.x / FRAME_HISTORY_LEN * gCurrWindowSize.x, baseWidthOffset, gCurrWindowSize.x - baseWidthOffset);
+                p0.y = timeHeightEnd - (p0.y / referenceTime) * timeHeight;
+                float2 p1 = data->mTimeData[j];
+                p1.x = clamp(p1.x / FRAME_HISTORY_LEN * gCurrWindowSize.x, baseWidthOffset, gCurrWindowSize.x - baseWidthOffset);
+                p1.y = timeHeightEnd - (p1.y / referenceTime) * timeHeight;
+
+                uiLine(vec2(p0.x, p0.y), vec2(p1.x, p1.y), 1.0f, color);
+            }
+        }
+    }
+
+    // Draw Reference Separator.
+    uiLine(vec2(baseWidthOffset, timeHeightStart), vec2(baseWidthOffset, timeHeightEnd), 1.0f, lineColor);
+
+    uiLine(vec2(gCurrWindowSize.x - baseWidthOffset, timeHeightStart), vec2(gCurrWindowSize.x - baseWidthOffset, timeHeightEnd), 1.0f,
+           lineColor);
+
     // Add some space after the graph drawing.
-    CursorLocationWidget cursor;
-    cursor.mLocation = float2(baseWidthOffset, timeHeightEnd * 1.05f);
-    UIWidget* pCursor = uiAddComponentWidget(pWidgetUIComponent, "", &cursor, WIDGET_TYPE_CURSOR_LOCATION);
-    arrpush(gPlotModeWidgets, pCursor);
-    REGISTER_LUA_WIDGET(pCursor);
+    uiLayoutAutoRows(6);
 
     // Draw Timer Infos.
     for (ptrdiff_t i = 0; i < arrlen(gPlotModeData); ++i)
     {
-        ProfileTimerInfo& timerInfo = S.TimerInfo[gPlotModeData[i].mTimerInfo];
-        float4            color = unpackA8B8G8R8(timerInfo.nColor | 0xFF000000);
+        ProfileTimerInfo& timerInfo = S->TimerInfo[gPlotModeData[i].mTimerInfo];
+        // TODO: figure out best way to change color of the text for the UI checkbox
+        // float4            color = unpackA8B8G8R8(timerInfo.nColor | 0xFF000000);
+        uiCheckbox(timerInfo.pName, &gPlotModeData[i].mEnabled);
 
-        OneLineCheckboxWidget oneLineCheckbox;
-        oneLineCheckbox.pData = &gPlotModeData[i].mEnabled;
-        oneLineCheckbox.mColor = color;
-        UIWidget* pOneLineCheckbox =
-            uiAddComponentWidget(pWidgetUIComponent, timerInfo.pName, &oneLineCheckbox, WIDGET_TYPE_ONE_LINE_CHECKBOX);
-        arrpush(gPlotModeWidgets, pOneLineCheckbox);
-        REGISTER_LUA_WIDGET(pOneLineCheckbox);
-
-        // Only 6 timer names in one line to not overflow horizontally.
-        if ((i + 1) % 10 != 0)
+        // register checkboxes for Lua
+        if (gInitNewModeUi)
         {
-            HorizontalSpaceWidget space;
-            UIWidget*             pSpace = uiAddComponentWidget(pWidgetUIComponent, "", &space, WIDGET_TYPE_HORIZONTAL_SPACE);
-            arrpush(gPlotModeWidgets, pSpace);
-            REGISTER_LUA_WIDGET(pSpace);
+            LuaWidgetVariableDesc varDesc = {};
+            varDesc.pLabel = timerInfo.pName;
+            varDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            varDesc.pBool = &gPlotModeData[i].mEnabled;
+            luaRegisterWidgetVariable(&varDesc);
         }
     }
 #else
@@ -1050,105 +1038,69 @@ void profileDrawPlotMode(Profile& S)
 }
 
 // Timer mode functions.
-void profileDrawTimerMode(Profile& S)
+void profileDrawTimerMode(Profile* S)
 {
 #ifdef ENABLE_FORGE_UI
-    const char* headerNames[gColumnsCount] = { "Group/Timer",  "Time",       "Average Time",   "Max Time",          "Min Time",
-                                               "Call Average", "Call Count", "Exclusive Time", "Exclusive Average", "Exclusive Max Time" };
+    uiLayoutAutoRows(1);
+    uiLabel(gFrameTimerTitle, ALIGN_LEFT);
+    uiPlotLines(gFrameTimeData, FRAME_HISTORY_LEN, gMinPlotReferenceTime, S->fReferenceTime, false);
 
-    // Create the table header.
-    UIWidget*        headerWidgets[gColumnsCount];
-    UIWidget         headerWidgetBases[gColumnsCount] = {};
-    ColorLabelWidget headerLabelWidgets[gColumnsCount] = {};
-
-    for (uint32_t i = 0; i < gColumnsCount; ++i)
+    for (uint32_t i = 0; i < S->nGroupCount; ++i)
     {
-        ColorLabelWidget* pColorLabel = &headerLabelWidgets[i];
-        pColorLabel->mColor = gLilacColor;
-
-        UIWidget* pLabel = &headerWidgetBases[i];
-        pLabel->mType = WIDGET_TYPE_COLOR_LABEL;
-        ASSERT(strlen(headerNames[i]) < sizeof(pLabel->mLabel));
-        strcpy(pLabel->mLabel, headerNames[i]);
-
-        pLabel->pWidget = pColorLabel;
-
-        headerWidgets[i] = pLabel;
+        if (S->GroupInfo[i].Type == ProfileTokenTypeGpu)
+        {
+            uiLabel(gGPUTimerTitle[i], ALIGN_LEFT);
+            uiPlotLines(gGPUFrameTimeData[i], FRAME_HISTORY_LEN, gMinPlotReferenceTime, S->fReferenceTime, false);
+        }
     }
 
     // Add the header row
-    ColumnWidget headerRow;
-    headerRow.pPerColumnWidgets = headerWidgets;
-    headerRow.mWidgetsCount = gColumnsCount;
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWidgetUIComponent, "Header", &headerRow, WIDGET_TYPE_COLUMN));
+    const char*  headerNames[gColumnsCount] = { "Group/Timer",  "Time",       "Average Time",   "Max Time",          "Min Time",
+                                               "Call Average", "Call Count", "Exclusive Time", "Exclusive Average", "Exclusive Max Time" };
+    const float4 separatorColor = float4(1.0f);
 
-    SeparatorWidget separator;
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWidgetUIComponent, "", &separator, WIDGET_TYPE_SEPARATOR));
+    uiLayoutAutoRows(gColumnsCount);
+    for (uint32_t i = 0; i < gColumnsCount; ++i)
+    {
+        uiColorLabel(headerNames[i], ALIGN_LEFT, gLilacColor);
+        uiSeparator(separatorColor, 1.0f);
+    }
+
+    uiVerticalSeparator(separatorColor, 1.0f);
 
     // Add other coloumn data.
-    for (uint32_t groupIndex = 0; groupIndex < S.nGroupCount; ++groupIndex)
+    for (uint32_t groupIndex = 0; groupIndex < S->nGroupCount; ++groupIndex)
     {
-        ColorLabelWidget colorLabel;
-        colorLabel.mColor = gFernGreenColor;
-        REGISTER_LUA_WIDGET(uiAddComponentWidget(pWidgetUIComponent, S.GroupInfo[groupIndex].pName, &colorLabel, WIDGET_TYPE_COLOR_LABEL));
-        REGISTER_LUA_WIDGET(uiAddComponentWidget(pWidgetUIComponent, "", &separator, WIDGET_TYPE_SEPARATOR));
+        uiLayoutAutoRows(1);
+        uiColorLabel(S->GroupInfo[groupIndex].pName, ALIGN_LEFT, gFernGreenColor);
+        uiVerticalSeparator(separatorColor, 1.0f);
 
         // Timers are not 1-1 with the groups so search entire list(not very large) every time.
-        for (uint32_t timerIndex = 0; timerIndex < S.nTotalTimers; ++timerIndex)
+        for (uint32_t timerIndex = 0; timerIndex < S->nTotalTimers; ++timerIndex)
         {
-            if (S.TimerInfo[timerIndex].nGroupIndex == groupIndex)
+            if (S->TimerInfo[timerIndex].nGroupIndex == groupIndex)
             {
-                UIWidget* columnWidgets[gColumnsCount];
+                // Add the time data to the column.
+                uiLayoutAutoTextRows(gTimeColumnsCount + 1);
 
-                UIWidget labelBase = {};
-                labelBase.mType = WIDGET_TYPE_LABEL;
-                COMPILE_ASSERT(sizeof(S.TimerInfo[timerIndex].pName) < sizeof(labelBase.mLabel));
-                strcpy(labelBase.mLabel, S.TimerInfo[timerIndex].pName);
+                COMPILE_ASSERT(sizeof(S->TimerInfo[timerIndex].pName) < MAX_LABEL_STR_LENGTH);
+                uiLabel(S->TimerInfo[timerIndex].pName, ALIGN_LEFT);
+                uiSeparator(separatorColor, 1.0f);
 
-                LabelWidget labelWidget = {};
-                labelBase.pWidget = &labelWidget;
-
-                columnWidgets[0] = &labelBase;
-
-                TimerRowData* pTimerRowData = (TimerRowData*)tf_malloc(sizeof(TimerRowData));
-                // Store for dynamic text update.
-                arrpush(gTimerData, pTimerRowData);
-
-                UIWidget          textBases[gTimeColumnsCount];
-                DynamicTextWidget textWidgets[gTimeColumnsCount];
+                TimerRowData* pTimerRowData = gTimerData[timerIndex];
+                ASSERT(pTimerRowData);
 
                 for (uint32_t i = 0; i < gTimeColumnsCount; ++i)
                 {
                     TimerColumnData* pColumnData = &pTimerRowData->mCollumns[i];
-                    pColumnData->mColor = gNormalColor;
-                    pColumnData->mText = bemptyfromarr(pColumnData->mTextBuf);
-                    bassignliteral(&pColumnData->mText, "-");
 
-                    UIWidget* pTextBase = &textBases[i];
-                    *pTextBase = {};
-                    pTextBase->mType = WIDGET_TYPE_DYNAMIC_TEXT;
-
-                    DynamicTextWidget* pTextWidget = &textWidgets[i];
-                    *pTextWidget = {};
-                    pTextWidget->pText = &pColumnData->mText;
-                    pTextWidget->pColor = &pColumnData->mColor;
-
-                    pTextBase->pWidget = pTextWidget;
-
-                    columnWidgets[i + 1] = pTextBase;
+                    uiDynamicText(&pColumnData->mText, pColumnData->mColor, TEXT_MODE_WRAPPED, ALIGN_WRAPPED);
+                    uiSeparator(separatorColor, 1.0f);
                 }
-
-                // Add the time data to the column.
-                ColumnWidget timerColWidget = {};
-                timerColWidget.pPerColumnWidgets = columnWidgets;
-                timerColWidget.mWidgetsCount = gColumnsCount;
-
-                REGISTER_LUA_WIDGET(
-                    uiAddComponentWidget(pWidgetUIComponent, S.TimerInfo[timerIndex].pName, &timerColWidget, WIDGET_TYPE_COLUMN));
             }
         }
 
-        REGISTER_LUA_WIDGET(uiAddComponentWidget(pWidgetUIComponent, "", &separator, WIDGET_TYPE_SEPARATOR));
+        uiVerticalSeparator(separatorColor, 1.0f);
     }
 #else
     (void)S;
@@ -1166,33 +1118,33 @@ void profileResetTimerModeData(uint32_t tableLocation)
 }
 
 /// Get data for timer mode functionality.
-void profileUpdateTimerModeData(Profile& S, uint32_t groupIndex, uint32_t timerIndex, uint32_t tableLocation)
+void profileUpdateTimerModeData(Profile* S, uint32_t groupIndex, uint32_t timerIndex, uint32_t tableLocation)
 {
-    if (!S.Aggregate[timerIndex].nCount)
+    if (!S->Aggregate[timerIndex].nCount)
     {
         profileResetTimerModeData(tableLocation);
         return;
     }
-    bool  bGpu = S.GroupInfo[groupIndex].Type == ProfileTokenTypeGpu;
-    float fToMs = ProfileTickToMsMultiplier(bGpu ? getGpuProfileTicksPerSecond(S.GroupInfo[groupIndex].nGpuProfileToken)
+    bool  bGpu = S->GroupInfo[groupIndex].Type == ProfileTokenTypeGpu;
+    float fToMs = ProfileTickToMsMultiplier(bGpu ? getGpuProfileTicksPerSecond(S->GroupInfo[groupIndex].nGpuProfileToken)
                                                  : ProfileTicksPerSecondCpu());
 
-    uint32_t nAggregateFrames = S.nAggregateFrames ? S.nAggregateFrames : 1;
-    uint32_t nAggregateCount = S.Aggregate[timerIndex].nCount ? S.Aggregate[timerIndex].nCount : 1;
+    uint32_t nAggregateFrames = S->nAggregateFrames ? S->nAggregateFrames : 1;
+    uint32_t nAggregateCount = S->Aggregate[timerIndex].nCount ? S->Aggregate[timerIndex].nCount : 1;
 
     // 6 because we're only showing that much in the UI.
     FORGE_CONSTEXPR float precision = 6.0f;
 
     // Data to append to the horizontal list of times.
-    float    fTime = profileUtilRoundFloatByPrecision(fToMs * S.Frame[timerIndex].nTicks, precision);
-    float    fAverage = profileUtilRoundFloatByPrecision(fToMs * (S.Aggregate[timerIndex].nTicks / nAggregateFrames), precision);
-    float    fCallAverage = profileUtilRoundFloatByPrecision(fToMs * (S.Aggregate[timerIndex].nTicks / nAggregateCount), precision);
-    float    fMax = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateMax[timerIndex]), precision);
-    float    fMin = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateMin[timerIndex]), precision);
-    uint32_t fCallCount = S.Frame[timerIndex].nCount;
-    float    fFrameMsExclusive = profileUtilRoundFloatByPrecision(fToMs * (S.FrameExclusive[timerIndex]), precision);
-    float    fAverageExclusive = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateExclusive[timerIndex] / nAggregateFrames), precision);
-    float    fMaxExclusive = profileUtilRoundFloatByPrecision(fToMs * (S.AggregateMaxExclusive[timerIndex]), precision);
+    float    fTime = profileUtilRoundFloatByPrecision(fToMs * S->Frame[timerIndex].nTicks, precision);
+    float    fAverage = profileUtilRoundFloatByPrecision(fToMs * (S->Aggregate[timerIndex].nTicks / nAggregateFrames), precision);
+    float    fCallAverage = profileUtilRoundFloatByPrecision(fToMs * (S->Aggregate[timerIndex].nTicks / nAggregateCount), precision);
+    float    fMax = profileUtilRoundFloatByPrecision(fToMs * (S->AggregateMax[timerIndex]), precision);
+    float    fMin = profileUtilRoundFloatByPrecision(fToMs * (S->AggregateMin[timerIndex]), precision);
+    uint32_t fCallCount = S->Frame[timerIndex].nCount;
+    float    fFrameMsExclusive = profileUtilRoundFloatByPrecision(fToMs * (S->FrameExclusive[timerIndex]), precision);
+    float fAverageExclusive = profileUtilRoundFloatByPrecision(fToMs * (S->AggregateExclusive[timerIndex] / nAggregateFrames), precision);
+    float fMaxExclusive = profileUtilRoundFloatByPrecision(fToMs * (S->AggregateMaxExclusive[timerIndex]), precision);
 
     TimerRowData* pRow = gTimerData[tableLocation];
 
@@ -1244,11 +1196,6 @@ void profileUpdateTimerModeData(Profile& S, uint32_t groupIndex, uint32_t timerI
 void resetProfilerUI()
 {
 #ifdef ENABLE_FORGE_UI
-    if (pWidgetUIComponent)
-    {
-        uiRemoveAllComponentWidgets(pWidgetUIComponent);
-    }
-
     // Free any allocated timer data mem.
     for (ptrdiff_t i = 0; i < arrlen(gTimerData); ++i)
     {
@@ -1262,14 +1209,11 @@ void resetProfilerUI()
         tf_free(gPlotModeData[i].mTimeData);
     }
     arrsetlen(gPlotModeData, 0);
-    arrsetlen(gDetailedModeTooltips, 0);
-    arrsetlen(gDetailedModeWidgets, 0);
     for (ptrdiff_t i = 0; i < arrlen(gDetailedModeDump); ++i)
     {
         arrfree(gDetailedModeDump[i].mTimers);
     }
     arrsetlen(gDetailedModeDump, 0);
-    arrsetlen(gPlotModeWidgets, 0);
     memset(gFrameTimerTitle, 0, MAX_TITLE_STR_LEN);
 #endif
 }
@@ -1312,7 +1256,7 @@ void drawGpuProfileRecursive(Cmd* pCmd, const GpuProfiler* pGpuProfiler, const F
     {
         float2 pos(origin.x + pGpuDrawDesc->mChildIndent * pRoot->mDepth, origin.y);
         cmdDrawTextWithFont(pCmd, pos, &drawDesc);
-        float2 textSizePx = fntMeasureFontText(printableString, pDrawDesc);
+        float2 textSizePx = fntMeasureFontText(printableString, (int)strlen(printableString), pDrawDesc);
         origin.y += textSizePx.y + pGpuDrawDesc->mHeightOffset;
         textSizePx.x += pGpuDrawDesc->mChildIndent * pRoot->mDepth;
         curTotalTxtSizePx.x = max(textSizePx.x, curTotalTxtSizePx.x);
@@ -1343,7 +1287,7 @@ float2 cmdDrawGpuProfile(Cmd* pCmd, float2 screenCoordsInPx, ProfileToken nProfi
     pDrawDesc->pText = gGpuProfileTitleText;
     cmdDrawTextWithFont(pCmd, gScreenPos, pDrawDesc);
 
-    float2 totalTextSizePx = fntMeasureFontText(gGpuProfileTitleText, pDrawDesc);
+    float2 totalTextSizePx = fntMeasureFontText(gGpuProfileTitleText, (int)strlen(gGpuProfileTitleText), pDrawDesc);
     gScreenPos.y += totalTextSizePx.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
 
     GpuProfiler* pGpuProfiler = getGpuProfiler(nProfileToken);
@@ -1366,7 +1310,7 @@ float2 cmdDrawGpuProfile(Cmd* pCmd, float2 screenCoordsInPx, ProfileToken nProfi
     if (pDrawDesc->pText)
     {
         cmdDrawTextWithFont(pCmd, gScreenPos, pDrawDesc);
-        float2 totalTextSizePx = fntMeasureFontText(gGpuProfileTitleText, pDrawDesc);
+        float2 totalTextSizePx = fntMeasureFontText(gGpuProfileTitleText, (int)strlen(gGpuProfileTitleText), pDrawDesc);
         gScreenPos.y += totalTextSizePx.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
     }
 
@@ -1401,7 +1345,7 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
 #if !defined(NX64)
     snprintf(gCpuProfileText, sizeof(gCpuProfileText), "%s", getCpuInfo()->mName);
     cmdDrawTextWithFont(pCmd, screenCoordsInPx, pDrawDesc);
-    textSize = fntMeasureFontText(gCpuProfileText, pDrawDesc);
+    textSize = fntMeasureFontText(gCpuProfileText, (int)strlen(gCpuProfileText), pDrawDesc);
     totalTextSizePx.x = max(totalTextSizePx.x, textSize.x);
     totalTextSizePx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
     screenCoordsInPx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
@@ -1411,7 +1355,7 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
 
     snprintf(gCpuProfileText, sizeof(gCpuProfileText), "%08.4f ms (avg %08.4f ms)", getCpuFrameTime(), getCpuAvgFrameTime());
     cmdDrawTextWithFont(pCmd, screenCoordsInPx, pDrawDesc);
-    textSize = fntMeasureFontText(gCpuProfileText, pDrawDesc);
+    textSize = fntMeasureFontText(gCpuProfileText, (int)strlen(gCpuProfileText), pDrawDesc);
     totalTextSizePx.x = max(totalTextSizePx.x, textSize.x);
     totalTextSizePx.y += textSize.y;
     screenCoordsInPx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
@@ -1453,7 +1397,7 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
         const char* thermalStr = getThermalStatusString(thermalStatus);
         snprintf(gCpuProfileText, sizeof(gCpuProfileText), "Thermal: %s (%d)", thermalStr, thermalStatus);
         cmdDrawTextWithFont(pCmd, screenCoordsInPx, &thermalStatusFontDrawDesc);
-        textSize = fntMeasureFontText(gCpuProfileText, pDrawDesc);
+        textSize = fntMeasureFontText(gCpuProfileText, (int)strlen(gCpuProfileText), pDrawDesc);
         totalTextSizePx.x = max(totalTextSizePx.x, textSize.x);
         totalTextSizePx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
         screenCoordsInPx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
@@ -1480,7 +1424,7 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
         }
         snprintf(gCpuProfileText, sizeof(gCpuProfileText), "Memory State: %s (%d)", memoryStateString, memoryState);
         cmdDrawTextWithFont(pCmd, screenCoordsInPx, &memoryStateDrawDesc);
-        textSize = fntMeasureFontText(gCpuProfileText, pDrawDesc);
+        textSize = fntMeasureFontText(gCpuProfileText, (int)strlen(gCpuProfileText), pDrawDesc);
         totalTextSizePx.x = max(totalTextSizePx.x, textSize.x);
         totalTextSizePx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
         screenCoordsInPx.y += textSize.y + gDefaultGpuProfileDrawDesc.mHeightOffset;
@@ -1495,208 +1439,152 @@ float2 cmdDrawCpuProfile(Cmd* pCmd, float2 screenCoordsInPx, FontDrawDesc* pDraw
     return float2(0.f, 0.f);
 #endif
 }
-/// Draws the top menu and draws the selected timer mode.
-void profileLoadWidgetUI(Profile& S)
+
+void profileLoadWidgetUI(Profile* S)
 {
 #ifdef ENABLE_FORGE_UI
     resetProfilerUI();
 
-    // enum for indexing widgets
-    enum
-    {
-        PROFILE_MODE,
-        AGGREGATE_FRAMES,
-        REFERENCE,
-        DUMP,
-        PAUSE_CHECKBOX,
-        WIDGETS_MAX
-    };
-
-    UIWidget* columnWidgets[WIDGETS_MAX];
-    UIWidget  columnWidgetBases[WIDGETS_MAX];
-
-    for (uint32_t i = 0; i < WIDGETS_MAX; ++i)
-        columnWidgets[i] = &columnWidgetBases[i];
-
-    // Profile mode
-    UIWidget* pProfileModeBase = &columnWidgetBases[PROFILE_MODE];
-    pProfileModeBase->mType = WIDGET_TYPE_DROPDOWN;
-    strcpy(pProfileModeBase->mLabel, "Select Profile Mode");
-
-    DropdownWidget profileMode = {};
-    profileMode.pData = (uint32_t*)&gProfileMode;
-    profileMode.pNames = pProfileModesNames;
-    profileMode.mCount = PROFILE_MODE_MAX;
-
-    pProfileModeBase->pWidget = &profileMode; //-V506
-
-    // Aggregate frames
-    UIWidget* pAggregateBase = &columnWidgetBases[AGGREGATE_FRAMES];
-    pAggregateBase->mType = WIDGET_TYPE_DROPDOWN;
-    strcpy(pAggregateBase->mLabel, "Aggregate Frames");
-
-    DropdownWidget aggregate = {};
-    aggregate.pData = (uint32_t*)&gAggregateFrames;
-    aggregate.pNames = pAggregateFramesNames;
-    aggregate.mCount = PROFILE_AGGREGATE_FRAMES_MAX;
-
-    pAggregateBase->pWidget = &aggregate; //-V506
-
-    // Reference times
-    UIWidget* pReferenceBase = &columnWidgetBases[REFERENCE];
-    pReferenceBase->mType = WIDGET_TYPE_DROPDOWN;
-    strcpy(pReferenceBase->mLabel, "Reference Times");
-
-    DropdownWidget reference = {};
-    reference.pData = (uint32_t*)&gReferenceTime;
-    reference.pNames = pReferenceTimesNames;
-    reference.mCount = PROFILE_REFTIME_MAX;
-
-    pReferenceBase->pWidget = &reference; //-V506
-
-    uiSetWidgetOnEditedCallback(pReferenceBase, nullptr, ProfileCallbkReferenceTimeUpdated);
-
-    DropdownWidget dump = {};
-
-    // Don't dump frames to disk in detailed mode.
-    if (gProfileMode == PROFILE_MODE_DETAILED)
-    {
-        UIWidget* pDetailedBase = &columnWidgetBases[DUMP];
-        pDetailedBase->mType = WIDGET_TYPE_DROPDOWN;
-        strcpy(pDetailedBase->mLabel, "Dump Frames Detailed View");
-
-        dump.pData = (uint32_t*)&gDumpFramesDetailedMode;
-
-        COMPILE_ASSERT(TF_ARRAY_COUNT(pDumpFramesDetailedViewNames) == PROFILE_DUMPFRAME_MAX);
-        dump.pNames = pDumpFramesDetailedViewNames;
-        dump.mCount = PROFILE_DUMPFRAME_MAX;
-
-        pDetailedBase->pWidget = &dump; //-V506
-
-        uiSetWidgetOnEditedCallback(pDetailedBase, nullptr, profileCallbkDumpFrames);
-
-        gDumpFramesNow = true;
-    }
-    else
-    {
-        UIWidget* pDumpBase = &columnWidgetBases[DUMP];
-        pDumpBase->mType = WIDGET_TYPE_DROPDOWN;
-        strcpy(pDumpBase->mLabel, "Dump Frames Detailed View");
-
-        dump.pData = (uint32_t*)&gDumpFramesToFile;
-        dump.pNames = pDumpFramesToFileNames;
-        dump.mCount = PROFILE_DUMPFILE_MAX;
-
-        pDumpBase->pWidget = &dump; //-V506
-
-        uiSetWidgetOnEditedCallback(pDumpBase, nullptr, profileCallbkDumpFramesToFile);
-    }
-
-    // Pause checkbox
-    UIWidget* pCheckboxBase = &columnWidgetBases[PAUSE_CHECKBOX];
-    pCheckboxBase->mType = WIDGET_TYPE_CHECKBOX;
-    strcpy(pCheckboxBase->mLabel, "Profiler Paused");
-
-    CheckboxWidget checkbox = {};
-    checkbox.pData = &gProfilerPaused;
-
-    pCheckboxBase->pWidget = &checkbox; //-V506
-    pCheckboxBase->pOnEdited = profileCallbkPauseProfiler;
-
-    ColumnWidget topMenuRow = {};
-    topMenuRow.pPerColumnWidgets = columnWidgets;
-    topMenuRow.mWidgetsCount = WIDGETS_MAX;
-
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWidgetUIComponent, "topmenu", &topMenuRow, WIDGET_TYPE_COLUMN));
-
-    SeparatorWidget separator;
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pWidgetUIComponent, "", &separator, WIDGET_TYPE_SEPARATOR));
-
-    if (gProfileMode == PROFILE_MODE_TIMER)
-    {
-        PlotLinesWidget plotLines;
-        plotLines.mValues = gFrameTimeData;
-        plotLines.mNumValues = FRAME_HISTORY_LEN;
-        plotLines.mScaleMin = &gMinPlotReferenceTime;
-        plotLines.mScaleMax = &S.fReferenceTime;
-        plotLines.mPlotScale = &gHistogramSize;
-        plotLines.mTitle = gFrameTimerTitle;
-
-        REGISTER_LUA_WIDGET(uiAddComponentWidget(pWidgetUIComponent, "", &plotLines, WIDGET_TYPE_PLOT_LINES));
-        for (uint32_t i = 0; i < S.nGroupCount; ++i)
-        {
-            if (S.GroupInfo[i].Type == ProfileTokenTypeGpu)
-            {
-                plotLines.mValues = gGPUFrameTimeData[i];
-                plotLines.mNumValues = FRAME_HISTORY_LEN;
-                plotLines.mScaleMin = &gMinPlotReferenceTime;
-                plotLines.mScaleMax = &S.fReferenceTime;
-                plotLines.mPlotScale = &gHistogramSize;
-                plotLines.mTitle = gGPUTimerTitle[i];
-
-                REGISTER_LUA_WIDGET(uiAddComponentWidget(pWidgetUIComponent, "", &plotLines, WIDGET_TYPE_PLOT_LINES));
-            }
-        }
-
-        profileDrawTimerMode(S);
-    }
-    else if (gProfileMode == PROFILE_MODE_DETAILED)
-    {
-        profileDrawDetailedMode(S);
-    }
-    else if (gProfileMode == PROFILE_MODE_PLOT)
+    if (gProfileMode == PROFILE_MODE_PLOT)
     {
         // Allocate plot data for all timers.
-        for (uint32_t groupIndex = 0; groupIndex < S.nGroupCount; ++groupIndex)
+        for (uint32_t groupIndex = 0; groupIndex < S->nGroupCount; ++groupIndex)
         {
-            for (uint32_t timerIndex = 0; timerIndex < S.nTotalTimers; ++timerIndex)
+            for (uint32_t timerIndex = 0; timerIndex < S->nTotalTimers; ++timerIndex)
             {
-                if (S.TimerInfo[timerIndex].nGroupIndex == groupIndex)
+                if (S->TimerInfo[timerIndex].nGroupIndex == groupIndex)
                 {
                     PlotModeData graphTimer;
                     graphTimer.mTimerInfo = timerIndex;
                     graphTimer.mTimeData = (float2*)tf_malloc(FRAME_HISTORY_LEN * sizeof(float2));
                     graphTimer.mEnabled = false;
-                    float4 color = unpackA8B8G8R8(S.TimerInfo[timerIndex].nColor | 0x7D000000);
-
-                    DrawCurveWidget curve;
-                    curve.mPos = graphTimer.mTimeData;
-                    curve.mNumPoints = FRAME_HISTORY_LEN;
-                    curve.mThickness = 1.f;
-                    curve.mColor = color;
-                    UIWidget* pCurve = uiAddComponentWidget(pWidgetUIComponent, "Curves", &curve, WIDGET_TYPE_DRAW_CURVE);
-                    REGISTER_LUA_WIDGET(pCurve);
                     arrpush(gPlotModeData, graphTimer);
                 }
             }
         }
+    }
+    else if (gProfileMode == PROFILE_MODE_TIMER)
+    {
+        for (uint32_t groupIndex = 0; groupIndex < S->nGroupCount; ++groupIndex)
+        {
+            for (uint32_t timerIndex = 0; timerIndex < S->nTotalTimers; ++timerIndex)
+            {
+                if (S->TimerInfo[timerIndex].nGroupIndex == groupIndex)
+                {
+                    if (gInitNewModeUi)
+                    {
+                        TimerRowData* pTimerRowData = (TimerRowData*)tf_malloc(sizeof(TimerRowData));
+                        // Store for dynamic text update.
+                        arrpush(gTimerData, pTimerRowData);
 
-        profileDrawPlotMode(S);
+                        for (uint32_t i = 0; i < gTimeColumnsCount; ++i)
+                        {
+                            TimerColumnData* pColumnData = &pTimerRowData->mCollumns[i];
+                            pColumnData->mColor = gNormalColor;
+                            pColumnData->mText = bemptyfromarr(pColumnData->mTextBuf);
+                            bassignliteral(&pColumnData->mText, "-");
+
+                            LuaWidgetVariableDesc varDesc = {};
+                            varDesc.pLabel = "TimerColumnText";
+                            varDesc.mWidgetType = WIDGET_TYPE_DYNAMIC_TEXT;
+                            varDesc.pText = &pColumnData->mText;
+                            luaRegisterWidgetVariable(&varDesc);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    else if (gProfileMode == PROFILE_MODE_DETAILED)
+    {
+        gDumpFramesNow = true;
     }
 #else
     (void)S;
 #endif
 }
 
-/// Checks for a change in profile mode so we don't have to draw UI widget every frame (expensive).
-void profileUpdateProfileMode(Profile& S)
+/// Draws the top menu
+void profileDrawMenuUI(Profile* S)
 {
-    if (gPrevProfileMode != gProfileMode)
+#ifdef ENABLE_FORGE_UI
+    UNREF_PARAM(S);
+    const float4 separatorColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+
+    uiLayoutAutoRows(9);
+    // Profile mode dropdown
+    uiLabel("Select Profile Mode", ALIGN_LEFT);
+    uiSeparator(separatorColor, 1.0f);
+    gProfileMode = (ProfileModes)UI_WIDGET_GET_SELECTED(uiDropdown(pProfileModesNames, PROFILE_MODE_MAX, (int)gProfileMode));
+
+    // Aggregate frames dropdown
+    uiLabel("Aggregate Frames", ALIGN_LEFT);
+    uiSeparator(separatorColor, 1.0f);
+    gAggregateFrames = (ProfileAggregateFrames)UI_WIDGET_GET_SELECTED(
+        uiDropdown(pAggregateFramesNames, PROFILE_AGGREGATE_FRAMES_MAX, (int)gAggregateFrames));
+
+    // Reference times dropdown
+    uiLabel("Reference Times", ALIGN_LEFT);
+    uiSeparator(separatorColor, 1.0f);
+    int currentReferenceTime = (int)gReferenceTime;
+    int selectedReferenceTime = UI_WIDGET_GET_SELECTED(uiDropdown(pReferenceTimesNames, PROFILE_REFTIME_MAX, currentReferenceTime));
+    if (currentReferenceTime != selectedReferenceTime)
     {
-        profileLoadWidgetUI(S);
-        gPrevProfileMode = gProfileMode;
+        ProfileCallbkReferenceTimeUpdated(NULL);
+        gReferenceTime = (ProfileReferenceTimes)selectedReferenceTime;
     }
+
+    // Don't dump frames to disk in detailed mode.
+    if (gProfileMode == PROFILE_MODE_DETAILED)
+    {
+        uiLabel("Dump Frames Detailed View", ALIGN_LEFT);
+        uiSeparator(separatorColor, 1.0f);
+
+        COMPILE_ASSERT(TF_ARRAY_COUNT(pDumpFramesDetailedViewNames) == PROFILE_DUMPFRAME_MAX);
+        int currentDumpFrames = (int)gDumpFramesDetailedMode;
+        gDumpFramesDetailedMode = (ProfileDumpFramesDetailedMode)UI_WIDGET_GET_SELECTED(
+            uiDropdown(pDumpFramesDetailedViewNames, PROFILE_DUMPFRAME_MAX, gDumpFramesDetailedMode));
+        if (currentDumpFrames != gDumpFramesDetailedMode)
+        {
+            profileCallbkDumpFrames(NULL);
+        }
+    }
+    else
+    {
+        uiLabel("Dump Frames To File", ALIGN_LEFT);
+        uiSeparator(separatorColor, 1.0f);
+
+        int currentDumpFrames = (int)gDumpFramesToFile;
+        gDumpFramesToFile =
+            (ProfileDumpFramesFile)UI_WIDGET_GET_SELECTED(uiDropdown(pDumpFramesToFileNames, PROFILE_DUMPFILE_MAX, currentDumpFrames));
+        if (currentDumpFrames != gDumpFramesToFile)
+        {
+            profileCallbkDumpFramesToFile(NULL);
+        }
+    }
+
+    // Pause checkbox
+    if (UI_WIDGET_IS_CHANGED(uiCheckbox("Profiler Paused", &gProfilerPaused)))
+    {
+        profileCallbkPauseProfiler(NULL);
+    }
+
+    uiVerticalSeparator(separatorColor, 1.0f);
+#else
+    (void)S;
+#endif
 }
 
 /// Get data for the header histograms and updates the plot mode data. Called every frame.
-void profileUpdateWidgetUI(Profile& S)
+void profileUpdateWidgetUI(Profile* S)
 {
 #ifdef ENABLE_FORGE_UI
     float    fToMs = ProfileTickToMsMultiplier(ProfileTicksPerSecondCpu());
-    uint32_t nAggregateFrames = S.nAggregateFrames ? S.nAggregateFrames : 1;
+    uint32_t nAggregateFrames = S->nAggregateFrames ? S->nAggregateFrames : 1;
 
     // Check windowSize change.
-    float2 windowSize = float2(pWidgetUIComponent->mCurrentWindowRect.z, pWidgetUIComponent->mCurrentWindowRect.w);
+    const vec2   windowSizeV2 = uiGetWindowSize();
+    const float2 windowSize = float2(windowSizeV2.x, windowSizeV2.y);
     if (windowSize.x != gCurrWindowSize.x || windowSize.y != gCurrWindowSize.y)
     {
         gCurrWindowSize = windowSize;
@@ -1704,19 +1592,19 @@ void profileUpdateWidgetUI(Profile& S)
     }
 
     gHistogramSize = float2(gCurrWindowSize.x, 0.1f * gCurrWindowSize.y);
-    gFrameTime = fToMs * (S.nFlipTicks);
+    gFrameTime = fToMs * (S->nFlipTicks);
 
     // Currently take gpu ticks per second from first Gpu group found
-    for (uint32_t i = 0; i < S.nGroupCount; ++i)
+    for (uint32_t i = 0; i < S->nGroupCount; ++i)
     {
-        if (S.GroupInfo[i].Type == ProfileTokenTypeGpu)
+        if (S->GroupInfo[i].Type == ProfileTokenTypeGpu)
         {
-            gGPUFrameTime[i] = getGpuProfileTime(S.GroupInfo[i].nGpuProfileToken);
+            gGPUFrameTime[i] = getGpuProfileTime(S->GroupInfo[i].nGpuProfileToken);
         }
     }
 
-    S.fReferenceTime = profileUtilReferenceTimeFromEnum(gReferenceTime);
-    S.nAggregateFlip = profileUtilAggregateFramesFromEnum(gAggregateFrames);
+    S->fReferenceTime = profileUtilReferenceTimeFromEnum(gReferenceTime);
+    S->nAggregateFlip = profileUtilAggregateFramesFromEnum(gAggregateFrames);
 
     static int frameNum = 0;
     frameNum = (frameNum + 1) % FRAME_HISTORY_LEN;
@@ -1734,26 +1622,26 @@ void profileUpdateWidgetUI(Profile& S)
         strcat(gFrameTimerTitle, buffer);
         strcat(gFrameTimerTitle, "ms] Avg[");
 
-        snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", fToMs * (S.nFlipAggregateDisplay / nAggregateFrames));
+        snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", fToMs * (S->nFlipAggregateDisplay / nAggregateFrames));
         strcat(gFrameTimerTitle, buffer);
         strcat(gFrameTimerTitle, "ms] Min[");
 
-        snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", fToMs * S.nFlipMinDisplay);
+        snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", fToMs * S->nFlipMinDisplay);
         strcat(gFrameTimerTitle, buffer);
         strcat(gFrameTimerTitle, "ms] Max[");
 
-        snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", fToMs * S.nFlipMaxDisplay);
+        snprintf(buffer, MAX_TEMP_BUFFER_SIZE, "%f", fToMs * S->nFlipMaxDisplay);
         strcat(gFrameTimerTitle, buffer);
         strcat(gFrameTimerTitle, "ms]");
 
-        for (uint32_t i = 0; i < S.nGroupCount; ++i)
+        for (uint32_t i = 0; i < S->nGroupCount; ++i)
         {
-            if (S.GroupInfo[i].Type == ProfileTokenTypeGpu)
+            if (S->GroupInfo[i].Type == ProfileTokenTypeGpu)
             {
                 gGPUFrameTimeData[i][frameNum] = gGPUFrameTime[i];
 
                 memset(gGPUTimerTitle[i], 0, MAX_TITLE_STR_LEN);
-                strcpy(gGPUTimerTitle[i], S.GroupInfo[i].pName);
+                strcpy(gGPUTimerTitle[i], S->GroupInfo[i].pName);
                 strcat(gGPUTimerTitle[i], ": Time[");
 
                 char buf[MAX_TEMP_BUFFER_SIZE];
@@ -1785,34 +1673,285 @@ void toggleProfilerMenuUI(bool active) { gProfilerWidgetMenuUIEnabled = active; 
 void toggleProfilerDrawing(bool active) { gProfilerDrawingEnabled = active; }
 bool getIsProfilerDrawing() { return gProfilerDrawingEnabled; }
 
+#if defined(GFX_DRIVER_MEMORY_TRACKING)
+static void updateDriverMemoryTrackingUI()
+{
+    if (!gDriverMemoryWidgetUIEnabled)
+    {
+        return;
+    }
+
+    UIWindowDesc driverMemTrackWindowDesc = {};
+    driverMemTrackWindowDesc.pWindowTitle = "Driver memory tracking";
+    driverMemTrackWindowDesc.mStartPos = vec2(0.0f, 150.0f);
+    driverMemTrackWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+    driverMemTrackWindowDesc.mFlags =
+        UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
+
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&driverMemTrackWindowDesc)))
+    {
+        uiLayoutAutoRows(1);
+        uint64_t totDriverMemory = GetDriverMemoryAmount();
+        uint64_t totDriverAllocs = GetDriverAllocationsCount();
+
+        if (totDriverMemory != 0)
+        {
+            struct DriverMemoryEntry
+            {
+                const char* mName;
+                uint64_t    mMemAmount;
+                uint64_t    mMemAllocs;
+            };
+
+            // Add UI components
+            static bool driverMemUsageShowKB = false;
+            uiCheckbox("Driver Memory Show In Kilobytes", &driverMemUsageShowKB);
+            const char* memUnit = driverMemUsageShowKB ? "KB" : "MB";
+            size_t      memDivisor = driverMemUsageShowKB ? TF_KB : TF_MB;
+
+            char groupLabel[MAX_TITLE_STR_LEN];
+            snprintf(groupLabel, MAX_TITLE_STR_LEN, "Total Driver Memory Usage: %zu %s | Alloc Count: %zu",
+                     (size_t)(totDriverMemory / memDivisor), memUnit, (size_t)totDriverAllocs);
+            UIWindowFlags groupFlags = UI_WINDOW_TITLE | UI_WINDOW_BORDER | UI_WINDOW_MINIMIZABLE;
+            if (UI_GROUP_IS_VISIBLE(uiBeginWidgetGroup(groupLabel, groupFlags)))
+            {
+                // Gather all entries
+                DriverMemoryEntry entries[TRACKED_OBJECT_TYPE_COUNT_MAX] = {};
+
+                for (uint32_t i = 0; i < GetTrackedObjectTypeCount(); ++i)
+                {
+                    entries[i].mName = GetTrackedObjectName(i);
+                    entries[i].mMemAmount = GetDriverMemoryPerObject(i);
+                    entries[i].mMemAllocs = GetDriverAllocationsPerObject(i);
+                }
+
+                // Sort entries by amount of memory
+                qsort(
+                    entries, GetTrackedObjectTypeCount(), sizeof(DriverMemoryEntry),
+                    +[](const void* lhs, const void* rhs)
+                    {
+                        DriverMemoryEntry* pLhs = (DriverMemoryEntry*)lhs;
+                        DriverMemoryEntry* pRhs = (DriverMemoryEntry*)rhs;
+                        if (pLhs->mMemAmount == pRhs->mMemAmount)
+                            return (pLhs->mMemAllocs > pRhs->mMemAllocs) ? -1 : 1;
+
+                        return pLhs->mMemAmount > pRhs->mMemAmount ? -1 : 1;
+                    });
+
+                if (UI_WIDGET_IS_VISIBLE(uiColumnBegin("DriverMemoryTrackingTable", false)))
+                {
+                    uiLayoutAutoRows(3);
+                    for (uint32_t type = 0; type < GetTrackedObjectTypeCount(); ++type)
+                    {
+                        char  textBuf[MAX_TEMP_BUFFER_SIZE];
+                        float colors[2] = { 0.05f, 0.4f };
+
+                        uiPushWindowBackgroundColor(float4(colors[type % 2]));
+
+                        snprintf(textBuf, MAX_TEMP_BUFFER_SIZE, "%s", entries[type].mName);
+                        uiLabel(textBuf, ALIGN_LEFT);
+
+                        snprintf(textBuf, MAX_TEMP_BUFFER_SIZE, "Memory: %zu %s", (size_t)(entries[type].mMemAmount / memDivisor), memUnit);
+                        uiLabel(textBuf, ALIGN_LEFT);
+
+                        snprintf(textBuf, MAX_TEMP_BUFFER_SIZE, "Alloc count: %zu", (size_t)entries[type].mMemAllocs);
+                        uiLabel(textBuf, ALIGN_LEFT);
+
+                        uiPopWindowBackgroundColor();
+                    }
+
+                    uiColumnEnd();
+                }
+
+                uiEndWidgetGroup();
+            }
+        }
+    }
+    uiEndWidgetWindow();
+}
+#endif
+
+#if defined(GFX_DEVICE_MEMORY_TRACKING)
+static void updateDeviceMemoryTrackingUI()
+{
+    if (!gDeviceMemoryWidgetUIEnabled)
+    {
+        return;
+    }
+
+    UIWindowDesc deviceMemTrackWindowDesc = {};
+    deviceMemTrackWindowDesc.pWindowTitle = "Device memory tracking";
+    deviceMemTrackWindowDesc.mStartPos = vec2(0.0f, 150.0f);
+    deviceMemTrackWindowDesc.mStartSize = vec2(950.0f, 900.0f);
+    deviceMemTrackWindowDesc.mFlags =
+        UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_NO_SCROLLBAR;
+
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&deviceMemTrackWindowDesc)))
+    {
+        const uint64_t memReportTotalMemory = GetDeviceMemoryAmount();
+        const uint64_t memReportTotalAllocCount = GetDeviceAllocationsCount();
+
+        if (memReportTotalMemory != 0)
+        {
+            struct DeviceMemoryEntry
+            {
+                const char* mName;
+                uint64_t    mMemAmount;
+                uint64_t    mMemAllocs;
+            };
+
+            static bool memReportMemUsageShowKB = false;
+            uiLayoutAutoRows(1);
+            uiCheckbox("Memory Report EXT Memory Show In Kilobytes", &memReportMemUsageShowKB);
+            const char*  memUnit = memReportMemUsageShowKB ? "KB" : "MB";
+            const size_t memDivisor = memReportMemUsageShowKB ? TF_KB : TF_MB;
+
+            char groupLabel[MAX_TITLE_STR_LEN];
+            snprintf(groupLabel, MAX_TITLE_STR_LEN, "Total GPU Memory: %zu %s | Alloc Count: %zu", memReportTotalMemory / memDivisor,
+                     memUnit, memReportTotalAllocCount);
+
+            uint32_t    typeCount = GetTrackedObjectTypeCount();
+            const float heightPerEntry = 25.f;
+            uiLayoutDynamicRows((float)typeCount * heightPerEntry, 1);
+            if (UI_GROUP_IS_VISIBLE(uiBeginWidgetGroup(groupLabel, UI_WINDOW_BORDER | UI_WINDOW_TITLE | UI_WINDOW_NO_SCROLLBAR)))
+            {
+                // Gather all entries
+                DeviceMemoryEntry entries[TRACKED_OBJECT_TYPE_COUNT_MAX] = {};
+                for (uint32_t i = 0; i < typeCount; ++i)
+                {
+                    entries[i].mName = GetTrackedObjectName(i);
+                    entries[i].mMemAmount = GetDeviceMemoryPerObject(i);
+                    entries[i].mMemAllocs = GetDeviceAllocationsPerObject(i);
+                }
+
+                // Sort entries by amount of memory
+                qsort(
+                    entries, typeCount, sizeof(DeviceMemoryEntry),
+                    +[](const void* lhs, const void* rhs)
+                    {
+                        DeviceMemoryEntry* pLhs = (DeviceMemoryEntry*)lhs;
+                        DeviceMemoryEntry* pRhs = (DeviceMemoryEntry*)rhs;
+                        if (pLhs->mMemAmount == pRhs->mMemAmount)
+                            return (pLhs->mMemAllocs > pRhs->mMemAllocs) ? -1 : 1;
+
+                        return pLhs->mMemAmount > pRhs->mMemAmount ? -1 : 1;
+                    });
+                uiLayoutDynamicRows((float)typeCount * heightPerEntry, 1);
+                if (UI_WIDGET_IS_VISIBLE(uiColumnBegin("DeviceMemoryTrackingTable", false)))
+                {
+                    const float rowSizeRatios[] = { 0.5f, 0.25f, 0.25f };
+                    uiLayoutRow(LAYOUT_DYNAMIC, 0, 3, rowSizeRatios);
+                    for (uint32_t type = 0; type < typeCount; ++type)
+                    {
+                        char  textBuf[MAX_TEMP_BUFFER_SIZE];
+                        float colors[2] = { 0.05f, 0.4f };
+
+                        uiPushWindowBackgroundColor(float4(colors[type % 2]));
+
+                        snprintf(textBuf, MAX_TEMP_BUFFER_SIZE, "%s", entries[type].mName);
+                        uiLabel(textBuf, ALIGN_LEFT);
+
+                        snprintf(textBuf, MAX_TEMP_BUFFER_SIZE, "Memory: %lu %s", entries[type].mMemAmount / memDivisor, memUnit);
+                        uiLabel(textBuf, ALIGN_LEFT);
+
+                        snprintf(textBuf, MAX_TEMP_BUFFER_SIZE, "Alloc count: %lu", entries[type].mMemAllocs);
+                        uiLabel(textBuf, ALIGN_LEFT);
+
+                        uiPopWindowBackgroundColor();
+                    }
+
+                    uiColumnEnd();
+                }
+
+                uiEndWidgetGroup();
+            }
+        }
+    }
+    uiEndWidgetWindow();
+}
+#endif
+
 void updateProfilerUI()
 {
 #ifdef ENABLE_FORGE_UI
-    if (!pMenuUIComponent || !pWidgetUIComponent)
+    if (!uiIsInitialized())
+    {
         return;
+    }
 
     PROFILER_SET_CPU_SCOPE("MicroProfilerUI", "WidgetsUI", 0x737373);
 
-    pMenuUIComponent->mAlpha = 1.0f - gGuiTransparency;
-
-    Profile& S = *ProfileGet();
-    uiSetComponentActive(pWidgetUIComponent, gProfilerWidgetUIEnabled);
-    uiSetComponentActive(pMenuUIComponent, gProfilerWidgetMenuUIEnabled);
-
-    // Profiler enabled.
-    if (gProfilerWidgetUIEnabled)
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&mMenuWindowDesc)))
     {
-        // New groups or timers were found. Create the widget table.
-        if (S.nGroupCount != gTotalGroups || S.nTotalTimers != gTotalTimers || gUnloaded)
+        uiLayoutAutoRows(1);
+        uiCheckbox("Toggle Profiler", &gProfilerWidgetUIEnabled);
+
+#if defined(GFX_DRIVER_MEMORY_TRACKING)
+        if (GetDriverMemoryAmount())
         {
-            profileLoadWidgetUI(S);
-            gTotalGroups = S.nGroupCount;
-            gTotalTimers = S.nTotalTimers;
-            gUnloaded = false;
+            uiCheckbox("Toggle Driver Memory tracker", &gDriverMemoryWidgetUIEnabled);
+        }
+#endif
+
+#if defined(GFX_DEVICE_MEMORY_TRACKING)
+        if (GetDeviceMemoryAmount())
+        {
+            uiCheckbox("Toggle Device Memory tracker", &gDeviceMemoryWidgetUIEnabled);
+        }
+#endif
+
+        if (UI_WIDGET_IS_PRESSED(uiButton("Dump Profile")))
+        {
+            profileCallbkDumpFramesToFile(NULL);
         }
 
+        uiLabel("Transparency", ALIGN_LEFT);
+        uiSliderFloat(&gGuiTransparency, 0.0f, 0.9f, 0.01f);
+    }
+    uiEndWidgetWindow();
+
+#if defined(GFX_DRIVER_MEMORY_TRACKING)
+    updateDriverMemoryTrackingUI();
+#endif
+
+#if defined(GFX_DEVICE_MEMORY_TRACKING)
+    updateDeviceMemoryTrackingUI();
+#endif
+
+    if (!gProfilerWidgetUIEnabled)
+    {
+        return;
+    }
+
+    Profile* S = ProfileGet();
+    float    uiAlpha = 1.0f - gGuiTransparency;
+    uiPushWindowTransparency(uiAlpha);
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&mProfilerWindowDesc)))
+    {
+        gInitNewModeUi = false;
+        // New groups or timers were found. Create the widget table.
+        if (S->nGroupCount != gTotalGroups || S->nTotalTimers != gTotalTimers || gUnloaded)
+        {
+            gTotalGroups = S->nGroupCount;
+            gTotalTimers = S->nTotalTimers;
+            gUnloaded = false;
+            gInitNewModeUi = true;
+        }
+
+        // Draw top menu
+        profileDrawMenuUI(S);
+
         // Select profile mode to display.
-        profileUpdateProfileMode(S);
+        if (gPrevProfileMode != gProfileMode)
+        {
+            gInitNewModeUi = true;
+        }
+
+        if (gInitNewModeUi)
+        {
+            profileLoadWidgetUI(S);
+        }
+
         // Update frame history, etc.
         profileUpdateWidgetUI(S);
 
@@ -1820,21 +1959,21 @@ void updateProfilerUI()
         if (gProfileMode == PROFILE_MODE_TIMER)
         {
             uint32_t timerTableLocation = 0;
-            for (uint32_t groupIndex = 0; groupIndex < S.nGroupCount; ++groupIndex)
+            for (uint32_t groupIndex = 0; groupIndex < S->nGroupCount; ++groupIndex)
             {
                 // Timers are not 1-1 with the groups so search entire list every time.
-                for (uint32_t timerIndex = 0; timerIndex < S.nTotalTimers; ++timerIndex)
+                for (uint32_t timerIndex = 0; timerIndex < S->nTotalTimers; ++timerIndex)
                 {
-                    if (S.TimerInfo[timerIndex].nGroupIndex == groupIndex)
+                    if (S->TimerInfo[timerIndex].nGroupIndex == groupIndex)
                     {
                         profileUpdateTimerModeData(S, groupIndex, timerIndex, timerTableLocation++);
                     }
                 }
             }
+            profileDrawTimerMode(S);
         }
-
         // Accumulate frames for detailed view.
-        if (gProfileMode == PROFILE_MODE_DETAILED)
+        else if (gProfileMode == PROFILE_MODE_DETAILED)
         {
             if (gDumpFramesNow)
             {
@@ -1844,28 +1983,25 @@ void updateProfilerUI()
                 if (arrlenu(gDetailedModeDump) >= profileUtilDumpFramesDetailedModeEnum(gDumpFramesDetailedMode))
                 {
                     gDumpFramesNow = false;
-                    profileDrawDetailedMode(S);
                 }
             }
 
-            // Update mouse hover tooltip for detailed mode.
-            profileUpdateDetailedModeTooltip(S);
-        }
-
-        // Update plot mode GUI.
-        if (gProfileMode == PROFILE_MODE_PLOT)
-        {
-            // Recreate Plot mode GUI if reference settings are changed.
-            if (gUpdatePlotModeGUI)
+            if (!gDumpFramesNow)
             {
-                profileDrawPlotMode(S);
-                gUpdatePlotModeGUI = false;
+                profileDrawDetailedMode(S);
             }
         }
+        // Update plot mode GUI.
+        else if (gProfileMode == PROFILE_MODE_PLOT)
+        {
+            profileDrawPlotMode(S);
+        }
+    }
+    uiEndWidgetWindow();
 
-        pWidgetUIComponent->mAlpha = 1.0f - gGuiTransparency;
+    uiPopWindowTransparency();
 
-    } // profiler enabled.
+    gPrevProfileMode = gProfileMode;
 #endif
 }
 
@@ -2008,26 +2144,14 @@ void initProfiler(ProfilerDesc* pDesc)
 #endif
 }
 
-#if defined(GFX_DRIVER_MEMORY_TRACKING)
-extern "C" uint64_t GetDriverMemoryAmount();
-#endif
-#if defined(GFX_DEVICE_MEMORY_TRACKING)
-extern "C" uint64_t GetDeviceMemoryAmount();
-#endif
-
 void loadProfilerUI(uint32_t widthUI, uint32_t heightUI)
 {
 #ifdef ENABLE_FORGE_UI
-    UIComponentDesc profilerComponentDesc = {};
-    profilerComponentDesc.mStartSize = profileUtilCalcWindowSize(widthUI, heightUI);
-    profilerComponentDesc.mStartPosition = vec2(PROFILER_WINDOW_X, PROFILER_WINDOW_Y);
-    uiAddComponent(" Micro Profiler ", &profilerComponentDesc, &pWidgetUIComponent);
-
-    // Disable auto resize and enable manual re-size for the profiler window with scrollbars.
-    pWidgetUIComponent->mFlags |= GUI_COMPONENT_FLAGS_ALWAYS_HORIZONTAL_SCROLLBAR;
-    pWidgetUIComponent->mFlags |= GUI_COMPONENT_FLAGS_ALWAYS_VERTICAL_SCROLLBAR;
-    pWidgetUIComponent->mFlags &= (~GUI_COMPONENT_FLAGS_ALWAYS_AUTO_RESIZE);
-    pWidgetUIComponent->mFlags &= (~GUI_COMPONENT_FLAGS_NO_RESIZE);
+    mProfilerWindowDesc = {};
+    mProfilerWindowDesc.pWindowTitle = " Micro Profiler ";
+    mProfilerWindowDesc.mStartSize = profileUtilCalcWindowSize(widthUI, heightUI);
+    mProfilerWindowDesc.mStartPos = vec2(PROFILER_WINDOW_X, PROFILER_WINDOW_Y);
+    mProfilerWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_BORDER;
 
     gUnloaded = true;
 
@@ -2035,84 +2159,20 @@ void loadProfilerUI(uint32_t widthUI, uint32_t heightUI)
     Profile& S = *ProfileGet();
     S.nDisplay = P_DRAW_OFF;
 
-    UIComponentDesc guiMenuDesc = {};
-    float           dpiScale;
+    float dpiScale;
     {
         float          dpiScaleArr[2];
         const uint32_t monitorIdx = getActiveMonitorIdx();
         getMonitorDpiScale(monitorIdx, dpiScaleArr);
         dpiScale = dpiScaleArr[0];
     }
+    mMenuWindowDesc = {};
+    mMenuWindowDesc.pWindowTitle = "Micro Profiler";
+    mMenuWindowDesc.mStartPos = vec2(widthUI - 300.0f * dpiScale, heightUI * 0.8f);
+    mMenuWindowDesc.mStartSize = vec2(250.0f, 190.0f);
+    mMenuWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_BORDER;
 
-    guiMenuDesc.mStartPosition = vec2(widthUI - 300.0f * dpiScale, heightUI * 0.8f);
-
-    uiAddComponent("Micro Profiler", &guiMenuDesc, &pMenuUIComponent);
-
-    CheckboxWidget checkbox;
-    checkbox.pData = &gProfilerWidgetUIEnabled;
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pMenuUIComponent, "Toggle Profiler", &checkbox, WIDGET_TYPE_CHECKBOX));
-
-#if defined(GFX_DRIVER_MEMORY_TRACKING)
-    if (GetDriverMemoryAmount())
-    {
-        CheckboxWidget driverMemoryCheckbox;
-        driverMemoryCheckbox.pData = &gDriverMemoryWidgetUIEnabled;
-        UIWidget* widget =
-            uiAddComponentWidget(pMenuUIComponent, "Toggle Driver Memory tracker", &driverMemoryCheckbox, WIDGET_TYPE_CHECKBOX);
-        uiSetWidgetOnEditedCallback(widget, NULL,
-                                    [](void*) { pDriverMemTrackerUIComponent->mActive = !pDriverMemTrackerUIComponent->mActive; });
-
-        UIComponentDesc guiMenuDescMemTracking = {};
-        uiAddComponent("Driver memory tracking", &guiMenuDescMemTracking, &pDriverMemTrackerUIComponent);
-        pDriverMemTrackerUIComponent->mActive = gDriverMemoryWidgetUIEnabled;
-        pDriverMemTrackerUIComponent->mFlags &= ~GUI_COMPONENT_FLAGS_START_COLLAPSED;
-        extern void  DrawDriverMemoryTrackingUI(void*);
-        CustomWidget trackerWidget = {};
-        trackerWidget.pCallback = DrawDriverMemoryTrackingUI;
-        uiAddComponentWidget(pDriverMemTrackerUIComponent, "Custom", &trackerWidget, WIDGET_TYPE_CUSTOM);
-    }
-#endif
-
-#if defined(GFX_DEVICE_MEMORY_TRACKING)
-    if (GetDeviceMemoryAmount())
-    {
-        // Vulkan.cpp
-        CheckboxWidget deviceMemoryCheckbox;
-        deviceMemoryCheckbox.pData = &gDeviceMemoryWidgetUIEnabled;
-        UIWidget* widget =
-            uiAddComponentWidget(pMenuUIComponent, "Toggle Device Memory tracker", &deviceMemoryCheckbox, WIDGET_TYPE_CHECKBOX);
-        uiSetWidgetOnEditedCallback(widget, NULL,
-                                    [](void*) { pDeviceMemTrackerUIComponent->mActive = !pDeviceMemTrackerUIComponent->mActive; });
-
-        UIComponentDesc guiMenuDescMemTracking = {};
-        uiAddComponent("Device memory tracking", &guiMenuDescMemTracking, &pDeviceMemTrackerUIComponent);
-        pDeviceMemTrackerUIComponent->mActive = gDeviceMemoryWidgetUIEnabled;
-        pDeviceMemTrackerUIComponent->mFlags &= ~GUI_COMPONENT_FLAGS_START_COLLAPSED;
-        extern void  DrawDeviceMemoryReportUI(void*);
-        CustomWidget trackerWidget = {};
-        trackerWidget.pCallback = DrawDeviceMemoryReportUI;
-        uiAddComponentWidget(pDeviceMemTrackerUIComponent, "Custom", &trackerWidget, WIDGET_TYPE_CUSTOM);
-    }
-#endif
-
-    SeparatorWidget separator;
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pMenuUIComponent, "", &separator, WIDGET_TYPE_SEPARATOR));
-
-    ButtonWidget dumpButtonWidget;
-    UIWidget*    pDumpButton = uiAddComponentWidget(pMenuUIComponent, "Dump Profile", &dumpButtonWidget, WIDGET_TYPE_BUTTON);
-    pDumpButton->pOnEdited = profileCallbkDumpFramesToFile;
-    REGISTER_LUA_WIDGET(pDumpButton);
-
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pMenuUIComponent, "", &separator, WIDGET_TYPE_SEPARATOR));
-
-    SliderFloatWidget sliderFloat;
-    sliderFloat.pData = &gGuiTransparency;
-    sliderFloat.mMin = 0.f;
-    sliderFloat.mMax = 0.9f;
-    sliderFloat.mStep = 0.01f;
-    memset(sliderFloat.mFormat, 0, MAX_FORMAT_STR_LENGTH);
-    strcpy(sliderFloat.mFormat, "%.2f");
-    REGISTER_LUA_WIDGET(uiAddComponentWidget(pMenuUIComponent, "Transparency", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT));
+    registerLuaWidgets();
 #else
     (void)widthUI;
     (void)heightUI;
@@ -2124,37 +2184,14 @@ void unloadProfilerUI()
 #ifdef ENABLE_FORGE_UI
     resetProfilerUI();
 
-    // Remove previous GUI components.
-    uiRemoveComponent(pWidgetUIComponent);
-    uiRemoveComponent(pMenuUIComponent);
-
-#if defined(GFX_DRIVER_MEMORY_TRACKING)
-    if (pDriverMemTrackerUIComponent)
-    {
-        uiRemoveComponent(pDriverMemTrackerUIComponent);
-    }
-#endif
-
-#if defined(GFX_DEVICE_MEMORY_TRACKING)
-    if (pDeviceMemTrackerUIComponent)
-    {
-        uiRemoveComponent(pDeviceMemTrackerUIComponent);
-    }
-#endif
-
     arrfree(gTimerData);
     arrfree(gPlotModeData);
-    arrfree(gDetailedModeTooltips);
-    arrfree(gDetailedModeWidgets);
     arrfree(gDetailedModeDump);
-    arrfree(gPlotModeWidgets);
     memset(gFrameTimerTitle, 0, MAX_TITLE_STR_LEN);
     for (uint32_t i = 0; i < PROFILE_MAX_GROUPS; ++i)
     {
         memset(gGPUTimerTitle[i], 0, MAX_TITLE_STR_LEN);
     }
-    pWidgetUIComponent = 0;
-    pMenuUIComponent = 0;
     gTotalGroups = 0;
     gTotalTimers = 0;
     gUnloaded = true;
@@ -5200,6 +5237,30 @@ const char* ProfileGetProcessName(ProfileProcessIdType nId, char* Buffer, uint32
 #if PROFILE_EMBED_HTML
 #include "ProfilerHTML.h"
 #endif // PROFILE_EMBED_HTML
+
+#if defined(ENABLE_FORGE_UI) && defined(ENABLE_FORGE_SCRIPTING)
+static void registerLuaWidgets()
+{
+    LuaWidgetFunctionDesc luaFuncDesc = {};
+    LuaWidgetVariableDesc luaVarDesc = {};
+
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pLabel = "Toggle Profiler";
+    luaVarDesc.pBool = &gProfilerWidgetUIEnabled;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pLabel = "Dump Profile";
+    luaFuncDesc.pFunc = profileCallbkDumpFramesToFile;
+    luaFuncDesc.pFuncData = NULL;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+    luaVarDesc.pLabel = "Transparency";
+    luaVarDesc.pFloat = &gGuiTransparency;
+    luaRegisterWidgetVariable(&luaVarDesc);
+}
+#endif
 
 #else
 

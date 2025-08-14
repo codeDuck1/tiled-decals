@@ -50,36 +50,40 @@
 struct Fontstash
 {
     // FONS
-    FONScontext* pContext;
+    FONScontext* pContext = nullptr;
     // stb_ds dynamic arrays
-    void**       mFontBuffers;
-    uint32_t*    mFontBufferSizes;
-    float        mFontMaxSize;
-    uint32_t     mWidth;
-    uint32_t     mHeight;
+    void**       mFontBuffers = nullptr;
+    uint32_t*    mFontBufferSizes = nullptr;
+    float        mFontMaxSize = 0.0f;
+    uint32_t     mWidth = 0;
+    uint32_t     mHeight = 0;
 
     // Renderer
-    Renderer*      pRenderer;
-    Texture*       pAtlasTexture;
-    Shader*        pShaders[2];
-    DescriptorSet* pDescriptorSet;
-    Pipeline*      pPipelines[2];
-    GPURingBuffer  mUniformRingBuffer;
-    GPURingBuffer  mMeshRingBuffer;
+    Renderer*      pRenderer = nullptr;
+    Texture*       pAtlasTexture = nullptr;
+    Shader*        pShaders[2] = { nullptr };
+    DescriptorSet* pDescriptorSet = nullptr;
+    Pipeline*      pPipelines[2] = { nullptr };
+    GPURingBuffer  mUniformRingBuffer = {};
+    GPURingBuffer  mMeshRingBuffer = {};
 
     static const uint32_t gMaxPerDrawSets = 512;
-    uint32_t              mPerDrawSetIndex;
+    uint32_t              mPerDrawSetIndex = 0;
 
     // Fontstash generation
-    const uint8_t* pPixels;
-    bool           mUpdateTexture;
+    const uint8_t* pPixels = nullptr;
+    bool           mUpdateTexture = false;
 
     // Render size
-    float2 mScaleBias;
-    float2 mDpiScale;
-    float  mDpiScaleMin;
+    float2 mScaleBias = float2(0.0f);
+    float2 mDpiScale = float2(0.0f);
+    float  mDpiScaleMin = 0.0f;
 
-    bool mRenderInitialized;
+    bool mRenderInitialized = false;
+
+    // Cache of single queried glyph (current or next)
+    uint32_t   mQueryCodepoint = 0;
+    FONSglyph* pQueryGlyph = NULL;
 
 #if defined(TARGET_IOS) || defined(ANDROID)
     static const int TextureAtlasDimension = 512;
@@ -106,7 +110,6 @@ static int fonsImplementationGenerateTexture(void* userPtr, int width, int heigh
     UNREF_PARAM(userPtr);
     gFontstash.mWidth = width;
     gFontstash.mHeight = height;
-    gFontstash.mUpdateTexture = true;
     return 1;
 }
 
@@ -128,24 +131,7 @@ static void fonsImplementationRenderText(void* userPtr, const float* verts, cons
     FontstashDrawData* draw = (FontstashDrawData*)userPtr;
     Cmd*               pCmd = draw->pCmd;
 
-    if (gFontstash.mUpdateTexture)
-    {
-        // #TODO: Investigate - Causes hang on low-mid end Android phones (tested on Samsung Galaxy A50s)
-#ifndef __ANDROID__
-        waitQueueIdle(pCmd->pQueue);
-#endif
-        TextureUpdateDesc updateDesc = { gFontstash.pAtlasTexture, 0, 1, 0, 1, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
-        beginUpdateResource(&updateDesc);
-        TextureSubresourceUpdate subresource = updateDesc.getSubresourceUpdateDesc(0, 0);
-        for (uint32_t r = 0; r < subresource.mRowCount; ++r)
-        {
-            memcpy(subresource.pMappedData + r * subresource.mDstRowStride, gFontstash.pPixels + r * subresource.mSrcRowStride,
-                   subresource.mSrcRowStride);
-        }
-        endUpdateResource(&updateDesc);
-
-        gFontstash.mUpdateTexture = false;
-    }
+    fntUpdateAtlasTexture(pCmd);
 
     GPURingBufferOffset buffer = getGPURingBufferOffset(&gFontstash.mMeshRingBuffer, nverts * sizeof(float4));
     BufferUpdateDesc    update = { buffer.pBuffer, buffer.mOffset };
@@ -497,6 +483,7 @@ void cmdDrawTextWithFont(Cmd* pCmd, float2 screenCoordsInPx, const FontDrawDesc*
     float       size = pDesc->mFontSize;
     float       spacing = pDesc->mFontSpacing;
     float       blur = pDesc->mFontBlur;
+    int         align = pDesc->mFontAlignmentHorizontal | pDesc->mFontAlignmentVertical;
 
     FontstashDrawData draw = {};
     draw.mText3D = false;
@@ -512,7 +499,7 @@ void cmdDrawTextWithFont(Cmd* pCmd, float2 screenCoordsInPx, const FontDrawDesc*
     fonsSetColor(fs, color);
     fonsSetSpacing(fs, spacing * gFontstash.mDpiScaleMin);
     fonsSetBlur(fs, blur);
-    fonsSetAlign(fs, FONS_ALIGN_LEFT | FONS_ALIGN_TOP);
+    fonsSetAlign(fs, align); // FONT_ALIGN maps to FONS_ALIGN
 
     // considering the retina scaling:
     // the render target is already scaled up (w/ retina) and the (x,y) position given to this function
@@ -685,6 +672,13 @@ void fntExpandAtlas(int2 additionalSize)
 #endif
 }
 
+const Texture* fntGetFontAtlasTexture()
+{
+#ifdef ENABLE_FORGE_FONTS
+    return gFontstash.pAtlasTexture;
+#endif
+}
+
 void* fntGetRawFontData(uint32_t fontID)
 {
 #ifdef ENABLE_FORGE_FONTS
@@ -711,30 +705,174 @@ uint32_t fntGetRawFontDataSize(uint32_t fontID)
 #endif
 }
 
-float2 fntMeasureFontText(const char* pText, const FontDrawDesc* pDrawDesc)
+float2 fntMeasureFontText(const char* pText, int textLength, const FontDrawDesc* pDrawDesc)
 {
 #ifdef ENABLE_FORGE_FONTS
 
     float textBounds[4] = {};
 
-    const int    messageLength = (int)strlen(pText);
     FONScontext* fs = gFontstash.pContext;
     fonsSetSize(fs, pDrawDesc->mFontSize * gFontstash.mDpiScaleMin);
     fonsSetFont(fs, pDrawDesc->mFontID);
     fonsSetColor(fs, pDrawDesc->mFontColor);
     fonsSetSpacing(fs, pDrawDesc->mFontSpacing * gFontstash.mDpiScaleMin);
     fonsSetBlur(fs, pDrawDesc->mFontBlur);
-    fonsSetAlign(fs, FONS_ALIGN_LEFT | FONS_ALIGN_TOP);
+    fonsSetAlign(fs, pDrawDesc->mFontAlignmentHorizontal | pDrawDesc->mFontAlignmentVertical); // FONT_ALIGN maps to FONS_ALIGN
 
     // considering the retina scaling:
     // the render target is already scaled up (w/ retina) and the (x,y) position given to this function
     // is expected to be in the render target's area. Hence, we don't scale up the position again.
-    fonsTextBounds(fs, 0.0f /** gFontstash.mDpiScale.x*/, 0.0f /** gFontstash.mDpiScale.y*/, pText, pText + messageLength, textBounds);
+    fonsTextBounds(fs, 0.0f /** gFontstash.mDpiScale.x*/, 0.0f /** gFontstash.mDpiScale.y*/, pText, pText + textLength, textBounds);
 
     return float2(textBounds[2] - textBounds[0], textBounds[3] - textBounds[1]);
 #else
     UNREF_PARAM(pText);
     UNREF_PARAM(pDrawDesc);
     return float2(0, 0);
+#endif
+}
+
+void fntUpdateAtlasTexture(Cmd* pCmd)
+{
+    if (gFontstash.mUpdateTexture)
+    {
+        // #TODO: Investigate - Causes hang on low-mid end Android phones (tested on Samsung Galaxy A50s)
+#ifndef __ANDROID__
+        waitQueueIdle(pCmd->pQueue);
+#endif
+        TextureUpdateDesc updateDesc = { gFontstash.pAtlasTexture, 0, 1, 0, 1, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+        beginUpdateResource(&updateDesc);
+        TextureSubresourceUpdate subresource = updateDesc.getSubresourceUpdateDesc(0, 0);
+        for (uint32_t r = 0; r < subresource.mRowCount; ++r)
+        {
+            memcpy(subresource.pMappedData + r * subresource.mDstRowStride, gFontstash.pPixels + r * subresource.mSrcRowStride,
+                   subresource.mSrcRowStride);
+        }
+        endUpdateResource(&updateDesc);
+
+        gFontstash.mUpdateTexture = false;
+    }
+}
+
+void fntBakeAtlas(const char* pText, const uint32_t fontID, const float fontSize, const float fontBlur)
+{
+#ifdef ENABLE_FORGE_FONTS
+    unsigned int utf8state = 0, codepoint;
+    short        isize = (short)(fontSize * gFontstash.mDpiScaleMin * 10.0f);
+    short        iblur = (short)fontBlur;
+
+    FONScontext* fs = gFontstash.pContext;
+    ASSERT((int)fontID < fs->nfonts && "Invalid font ID");
+    FONSfont* pFont = fs->fonts[fontID];
+
+    while (char c = *pText++)
+    {
+        if (fons__decutf8(&utf8state, &codepoint, c))
+            continue;
+
+        fons__getGlyph(fs, pFont, codepoint, isize, iblur);
+    }
+#else
+    UNREF_PARAM(pText);
+    UNREF_PARAM(pDrawDesc);
+#endif
+}
+
+bool fntConsumeByte(uint32_t* state, GlyphCodepoint* codepoint, char byte) { return fons__decutf8(state, codepoint, byte); }
+
+FontGlyphData fntQueryGlyph(const FontGlyphQueryDesc* pQueryDesc)
+{
+#ifdef ENABLE_FORGE_FONTS
+    ASSERT(pQueryDesc);
+    ASSERT(pQueryDesc->mFontAlignmentVertical >= FONT_ALIGN_TOP && pQueryDesc->mFontAlignmentVertical <= FONT_ALIGN_BASELINE);
+
+    short isize = (short)(pQueryDesc->mFontSize * gFontstash.mDpiScaleMin * 10.0f);
+    short iblur = (short)pQueryDesc->mFontBlur;
+
+    FONScontext* fs = gFontstash.pContext;
+    ASSERT((int)pQueryDesc->mFontID < fs->nfonts && "Invalid font ID");
+    FONSfont* pFont = fs->fonts[pQueryDesc->mFontID];
+
+    FONSglyph* pGlyph;
+    if (gFontstash.mQueryCodepoint == pQueryDesc->mCodepoint)
+    {
+        pGlyph = gFontstash.pQueryGlyph;
+    }
+    else
+    {
+        pGlyph = fons__getGlyph(fs, pFont, pQueryDesc->mCodepoint, isize, iblur);
+    }
+    ASSERT(pGlyph);
+
+    // If the font atlas was modified, trigger an update
+    if (fs->dirtyRect[0] < fs->dirtyRect[2] && fs->dirtyRect[1] < fs->dirtyRect[3])
+    {
+        fonsImplementationModifyTexture(NULL, NULL, fs->texData);
+        fs->dirtyRect[0] = fs->params.width;
+        fs->dirtyRect[1] = fs->params.height;
+        fs->dirtyRect[2] = 0;
+        fs->dirtyRect[3] = 0;
+    }
+
+    // Kerning
+    float      kerningOffset = 0.0f, kerningAdvance = 0.0f;
+    FONSglyph* pAdditionalGlyph = NULL;
+    if (pQueryDesc->mAdditionalCodepoint > 0)
+    {
+        if (gFontstash.mQueryCodepoint == pQueryDesc->mAdditionalCodepoint)
+        {
+            pAdditionalGlyph = gFontstash.pQueryGlyph;
+        }
+        else
+        {
+            pAdditionalGlyph = fons__getGlyph(fs, pFont, pQueryDesc->mAdditionalCodepoint, isize, iblur);
+        }
+        int firstGlyph = pQueryDesc->mAdditionalCodepointIsNext ? pGlyph->index : pAdditionalGlyph->index;
+        int secondGlyph = pQueryDesc->mAdditionalCodepointIsNext ? pAdditionalGlyph->index : pGlyph->index;
+
+        float scale = fons__tt_getPixelHeightScale(&pFont->font, (float)isize / 10.0f);
+
+        float kernAdvance = fons__tt_getGlyphKernAdvance(&pFont->font, firstGlyph, secondGlyph) * scale;
+        float kerning = kernAdvance + pQueryDesc->mFontSpacing;
+        int   kerningPx = (int)(kerning + (kerning < 0 ? -0.5f : 0.5f));
+        if (pQueryDesc->mAdditionalCodepointIsNext)
+        {
+            kerningAdvance += kerningPx;
+        }
+        else
+        {
+            kerningOffset += kerningPx;
+        }
+    }
+
+    FONSquad quad{};
+    float    x = kerningOffset;
+    float    y = fons__getVertAlign(fs, pFont, pQueryDesc->mFontAlignmentVertical, isize); // FONT_ALIGN maps to FONS_ALIGN
+    fons__getQuad(fs, pFont, -1, pGlyph, 0.0f, 0.0f, &x, &y, &quad);
+
+    FontGlyphData glyphData = {};
+    glyphData.mWidth = quad.x1 - quad.x0;
+    glyphData.mHeight = quad.y1 - quad.y0;
+    glyphData.mOffset = float2(quad.x0, quad.y0);
+    glyphData.mXAdvance = x + kerningAdvance;
+    glyphData.mUv[0] = float2(quad.s0, quad.t0);
+    glyphData.mUv[1] = float2(quad.s1, quad.t1);
+
+    // Cache to reduce glyph queries when querying all codepoints in a continuous string
+    if (pQueryDesc->mAdditionalCodepoint && pQueryDesc->mAdditionalCodepointIsNext)
+    {
+        gFontstash.mQueryCodepoint = pQueryDesc->mAdditionalCodepoint;
+        gFontstash.pQueryGlyph = pAdditionalGlyph;
+    }
+    else
+    {
+        gFontstash.mQueryCodepoint = pQueryDesc->mCodepoint;
+        gFontstash.pQueryGlyph = pGlyph;
+    }
+
+    return glyphData;
+#else
+    UNREF_PARAM(pQueryDesc);
+    return FontGlyphData{};
 #endif
 }

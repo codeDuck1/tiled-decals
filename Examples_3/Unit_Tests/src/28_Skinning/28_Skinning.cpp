@@ -147,7 +147,8 @@ Buffer* pPlaneUniformBuffer[gDataBufferCount] = { NULL };
 //--------------------------------------------------------------------------------------------
 
 ICamera*     pCamera = NULL;
-UIComponent* pStandaloneControlsGUIWindow = NULL;
+UIWindowDesc gStandaloneControlsDesc;
+bool         gEnableUIRendering = true;
 
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
@@ -337,6 +338,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         // Initialize micro profiler and its UI.
@@ -574,12 +577,11 @@ public:
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
             // Add the GUI Panels/Windows
-            UIComponentDesc guiDesc;
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            guiDesc.mStartSize = vec2(650.0f, 1000.0f);
-            guiDesc.mFontID = 0;
-            guiDesc.mFontSize = 16.0f;
-            uiAddComponent("Animation", &guiDesc, &pStandaloneControlsGUIWindow);
+            gStandaloneControlsDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gStandaloneControlsDesc.mStartSize = vec2(650.0f, 500.0f);
+            gStandaloneControlsDesc.pWindowTitle = "Animation";
+            gStandaloneControlsDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE |
+                                             UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
 
             // SET UP GUI BASED ON gUIData STRUCT
             //
@@ -613,111 +615,52 @@ public:
                     GENERAL_PARAM_COUNT
                 };
 
-                static const uint32_t maxWidgetCount = max((uint32_t)CLIP_PARAM_COUNT, (uint32_t)GENERAL_PARAM_COUNT);
+                LuaWidgetVariableDesc luaVarDesc = {};
+                LuaWidgetFunctionDesc luaFuncDesc = {};
 
-                UIWidget  widgetBases[maxWidgetCount] = {};
-                UIWidget* widgets[maxWidgetCount];
-                for (uint32_t i = 0; i < maxWidgetCount; ++i)
-                    widgets[i] = &widgetBases[i];
+                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+                luaVarDesc.pLabel = "Play";
+                luaVarDesc.pBool = gUIData.mClip.mPlay;
+                luaRegisterWidgetVariable(&luaVarDesc);
 
-                // Set all separators
-                SeparatorWidget separator;
-                for (uint32_t i = 0; i < maxWidgetCount; i += 2)
-                {
-                    widgets[i]->mType = WIDGET_TYPE_SEPARATOR;
-                    widgets[i]->mLabel[0] = '\0';
-                    widgets[i]->pWidget = &separator;
-                }
+                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+                luaVarDesc.pLabel = "Loop";
+                luaVarDesc.pBool = gUIData.mClip.mLoop;
+                luaRegisterWidgetVariable(&luaVarDesc);
 
-                // STAND CLIP
-                //
-                CollapsingHeaderWidget collapsingClipWidgets;
-                collapsingClipWidgets.pGroupedWidgets = widgets;
-                collapsingClipWidgets.mWidgetsCount = CLIP_PARAM_COUNT;
+                luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+                luaVarDesc.pLabel = "Animation Time";
+                luaVarDesc.pFloat = &gUIData.mClip.mAnimationTime;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_ACTIVE;
+                luaFuncDesc.pLabel = luaVarDesc.pLabel;
+                luaFuncDesc.pFunc = ClipTimeChangeCallback;
+                luaRegisterWidgetFunction(&luaFuncDesc);
 
-                // Play/Pause - Checkbox
-                CheckboxWidget playCheckbox = {};
-                playCheckbox.pData = gUIData.mClip.mPlay;
-                widgets[CLIP_PARAM_PLAY]->mType = WIDGET_TYPE_CHECKBOX;
-                strcpy(widgets[CLIP_PARAM_PLAY]->mLabel, "Play");
-                widgets[CLIP_PARAM_PLAY]->pWidget = &playCheckbox;
+                luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+                luaVarDesc.pLabel = "Playback Speed";
+                luaVarDesc.pFloat = gUIData.mClip.mPlaybackSpeed;
+                luaRegisterWidgetVariable(&luaVarDesc);
 
-                // Loop - Checkbox
-                CheckboxWidget loopCheckbox = {};
-                loopCheckbox.pData = gUIData.mClip.mLoop;
-                widgets[CLIP_PARAM_LOOP]->mType = WIDGET_TYPE_CHECKBOX;
-                strcpy(widgets[CLIP_PARAM_LOOP]->mLabel, "Loop");
-                widgets[CLIP_PARAM_LOOP]->pWidget = &loopCheckbox;
+                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+                luaVarDesc.pLabel = "Show Bind Pose";
+                luaVarDesc.pBool = &gUIData.mGeneralSettings.mShowBindPose;
+                luaRegisterWidgetVariable(&luaVarDesc);
 
-                // Animation Time - Slider
-                float fValMin = 0.0f;
-                float fValMax = gClipController.mDuration;
-                float sliderStepSize = 0.01f;
+                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+                luaVarDesc.pLabel = "Draw Bones";
+                luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawBones;
+                luaRegisterWidgetVariable(&luaVarDesc);
 
-                SliderFloatWidget animationTime;
-                animationTime.pData = &gUIData.mClip.mAnimationTime;
-                animationTime.mMin = fValMin;
-                animationTime.mMax = fValMax;
-                animationTime.mStep = sliderStepSize;
-                widgets[CLIP_PARAM_ANIMATION_TIME]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(widgets[CLIP_PARAM_ANIMATION_TIME]->mLabel, "Animation Time");
-                widgets[CLIP_PARAM_ANIMATION_TIME]->pWidget = &animationTime;
-                uiSetWidgetOnActiveCallback(widgets[CLIP_PARAM_ANIMATION_TIME], nullptr, ClipTimeChangeCallback);
+                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+                luaVarDesc.pLabel = "Draw Plane";
+                luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawPlane;
+                luaRegisterWidgetVariable(&luaVarDesc);
 
-                // Playback Speed - Slider
-                fValMin = -5.0f;
-                fValMax = 5.0f;
-                sliderStepSize = 0.1f;
-
-                SliderFloatWidget playbackSpeed;
-                playbackSpeed.pData = gUIData.mClip.mPlaybackSpeed;
-                playbackSpeed.mMin = fValMin;
-                playbackSpeed.mMax = fValMax;
-                playbackSpeed.mStep = sliderStepSize;
-                widgets[CLIP_PARAM_PLAYBACK_SPEED]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-                strcpy(widgets[CLIP_PARAM_PLAYBACK_SPEED]->mLabel, "Playback Speed");
-                widgets[CLIP_PARAM_PLAYBACK_SPEED]->pWidget = &playbackSpeed;
-
-                luaRegisterWidget(
-                    uiAddComponentWidget(pStandaloneControlsGUIWindow, "Clip", &collapsingClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
-
-                // GENERAL SETTINGS
-                //
-                CollapsingHeaderWidget collapsingGeneralSettingsWidgets;
-                collapsingGeneralSettingsWidgets.pGroupedWidgets = widgets;
-                collapsingGeneralSettingsWidgets.mWidgetsCount = GENERAL_PARAM_COUNT;
-
-                // ShowBindPose - Checkbox
-                CheckboxWidget showBindPose;
-                showBindPose.pData = &gUIData.mGeneralSettings.mShowBindPose;
-                widgets[GENERAL_PARAM_SHOW_BIND_POS]->mType = WIDGET_TYPE_CHECKBOX;
-                strcpy(widgets[GENERAL_PARAM_SHOW_BIND_POS]->mLabel, "Show Bind Pose");
-                widgets[GENERAL_PARAM_SHOW_BIND_POS]->pWidget = &showBindPose;
-
-                // DrawBones - Checkbox
-                CheckboxWidget drawBones;
-                drawBones.pData = &gUIData.mGeneralSettings.mDrawBones;
-                widgets[GENERAL_PARAM_DRAW_BONES]->mType = WIDGET_TYPE_CHECKBOX;
-                strcpy(widgets[GENERAL_PARAM_DRAW_BONES]->mLabel, "DrawBones");
-                widgets[GENERAL_PARAM_DRAW_BONES]->pWidget = &drawBones;
-
-                // DrawPlane - Checkbox
-                CheckboxWidget drawPlane;
-                drawPlane.pData = &gUIData.mGeneralSettings.mDrawPlane;
-                widgets[GENERAL_PARAM_DRAW_PLANE]->mType = WIDGET_TYPE_CHECKBOX;
-                strcpy(widgets[GENERAL_PARAM_DRAW_PLANE]->mLabel, "Draw Plane");
-                widgets[GENERAL_PARAM_DRAW_PLANE]->pWidget = &drawPlane;
-                widgets[GENERAL_PARAM_DRAW_PLANE]->pOnActive = NULL; // Clear pointer to &ClipTimeChangeCallback
-
-                // DrawShadows - Checkbox
-                CheckboxWidget drawShadows;
-                drawShadows.pData = &gUIData.mGeneralSettings.mDrawShadows;
-                widgets[GENERAL_PARAM_DRAW_SHADOWS]->mType = WIDGET_TYPE_CHECKBOX;
-                strcpy(widgets[GENERAL_PARAM_DRAW_SHADOWS]->mLabel, "Draw Shadows");
-                widgets[GENERAL_PARAM_DRAW_SHADOWS]->pWidget = &drawShadows;
-
-                luaRegisterWidget(uiAddComponentWidget(pStandaloneControlsGUIWindow, "General Settings", &collapsingGeneralSettingsWidgets,
-                                                       WIDGET_TYPE_COLLAPSING_HEADER));
+                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+                luaVarDesc.pLabel = "Draw Shadows";
+                luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawShadows;
+                luaRegisterWidgetVariable(&luaVarDesc);
             }
 
             if (!addSwapChain())
@@ -781,7 +724,6 @@ public:
             removeRenderTarget(pRenderer, pDepthBuffer);
 
             unloadProfilerUI();
-            uiRemoveComponent(pStandaloneControlsGUIWindow);
         }
 
         if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
@@ -793,6 +735,38 @@ public:
 
     void Update(float deltaTime)
     {
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gStandaloneControlsDesc)))
+        {
+            if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Clip", true)))
+            {
+                uiLayoutAutoRows(1);
+                uiCheckbox("Play", gUIData.mClip.mPlay);
+                uiCheckbox("Loop", gUIData.mClip.mLoop);
+                uiLayoutAutoRows(2);
+                uiLabel("Animation Time", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mClip.mAnimationTime, 0.0f, gClipController.mDuration, 0.01f)))
+                {
+                    ClipTimeChangeCallback(NULL);
+                }
+                uiLabel("Playback Speed", ALIGN_LEFT);
+                uiSliderFloat(gUIData.mClip.mPlaybackSpeed, -5.0f, 5.0f, 0.1f);
+
+                uiCollapsingHeaderEnd();
+            }
+            uiVerticalSeparator({ 1.0f, 1.0f, 1.0f, 1.0f }, 1.0f);
+            if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("General Settings", true)))
+            {
+                uiLayoutAutoRows(1);
+                uiCheckbox("Show Bind Pose", &gUIData.mGeneralSettings.mShowBindPose);
+                uiCheckbox("Draw Bones", &gUIData.mGeneralSettings.mDrawBones);
+                uiCheckbox("Draw Plane", &gUIData.mGeneralSettings.mDrawPlane);
+                uiCheckbox("Draw Shadows", &gUIData.mGeneralSettings.mDrawShadows);
+
+                uiCollapsingHeaderEnd();
+            }
+        }
+        uiEndWidgetWindow();
+
         if (!uiIsFocused())
         {
             pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
@@ -808,7 +782,8 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gEnableUIRendering = !gEnableUIRendering;
+                uiToggleRendering(gEnableUIRendering);
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -1031,7 +1006,7 @@ public:
 
         //// draw the UI
         cmdBeginDebugMarker(cmd, 0, 1, 0, "Draw UI");
-        cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
+        RenderTarget* pUiRt = cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
         {
             gFrameTimeDraw.mFontColor = 0xff00ffff;
             gFrameTimeDraw.mFontSize = 18.0f;
@@ -1049,9 +1024,8 @@ public:
 
             cmdDrawGpuProfile(cmd, float2(8.f, txtSize.y * 2.f + 100.f), gGpuProfileToken, &gFrameTimeDraw);
 
-            cmdDrawUserInterface(cmd);
+            cmdDrawUserInterface(cmd, pUiRt, gGpuProfileToken);
 
-            cmdBindRenderTargets(cmd, NULL);
             cmdEndDebugMarker(cmd);
         }
         cmdEndDrawingUserInterface(cmd, pSwapChain);
