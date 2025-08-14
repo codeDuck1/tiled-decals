@@ -35,6 +35,9 @@ typedef struct Renderer      Renderer;
 typedef struct Cmd           Cmd;
 typedef struct RenderTarget  RenderTarget;
 typedef struct PipelineCache PipelineCache;
+typedef struct Texture       Texture;
+
+typedef uint32_t GlyphCodepoint;
 
 /****************************************************************************/
 // MARK: - Public Font System Structs
@@ -68,19 +71,62 @@ typedef struct FontDesc
 
 } FontDesc;
 
+/// Horizontal and vertical text alignment
+enum FontAlign
+{
+    // Horizontal align
+    FONT_ALIGN_LEFT = 1 << 0,
+    FONT_ALIGN_CENTER = 1 << 1,
+    FONT_ALIGN_RIGHT = 1 << 2,
+    // Vertical align
+    FONT_ALIGN_TOP = 1 << 3,
+    FONT_ALIGN_MIDDLE = 1 << 4,
+    FONT_ALIGN_BOTTOM = 1 << 5,
+    FONT_ALIGN_BASELINE = 1 << 6
+};
+
 /// Aggregation of information necessary for drawing text with The Forge
 typedef struct FontDrawDesc
 {
     const char* pText = NULL;
 
-    uint32_t mFontID = 0;
+    uint32_t  mFontID = 0;
     // Provided color should be A8B8G8R8_SRGB
-    uint32_t mFontColor = 0xffffffff;
-    float    mFontSize = 16.0f;
-    float    mFontSpacing = 0.0f;
-    float    mFontBlur = 0.0f;
+    uint32_t  mFontColor = 0xffffffff;
+    float     mFontSize = 16.0f;
+    float     mFontSpacing = 0.0f;
+    float     mFontBlur = 0.0f;
+    FontAlign mFontAlignmentHorizontal = FONT_ALIGN_LEFT;
+    FontAlign mFontAlignmentVertical = FONT_ALIGN_TOP;
 
 } FontDrawDesc;
+
+/// Information necessary for querying a glyph
+typedef struct FontGlyphQueryDesc
+{
+    uint32_t  mFontID = 0;
+    float     mFontSize = 16.0f;
+    float     mFontSpacing = 0.0f;
+    float     mFontBlur = 0.0f;
+    FontAlign mFontAlignmentVertical = FONT_ALIGN_TOP;
+
+    GlyphCodepoint mCodepoint = 0;
+
+    // Provide either the previous or next codepoint for kerning (optional)
+    GlyphCodepoint mAdditionalCodepoint = 0;
+    // When querying multiple subsequent codepoints keep this consistent
+    bool           mAdditionalCodepointIsNext = false;
+} FontGlyphQuery;
+
+/// Glyph metrics, the data here is necessary for working with Nuklear font API
+typedef struct FontGlyphData
+{
+    float2 mUv[2];
+    float2 mOffset;
+    float  mWidth;
+    float  mHeight;
+    float  mXAdvance;
+} FontGlyphData;
 
 /****************************************************************************/
 // MARK: - Application Life Cycle
@@ -130,7 +176,23 @@ FORGE_API void fntResetFontAtlas(int2 newAtlasSize);
 /// Expands the font atlas size by given size without clearing the contents
 FORGE_API void fntExpandAtlas(int2 additionalSize);
 
+/// Returns the internal Texture pointer to the font atlas.
+FORGE_API const Texture* fntGetFontAtlasTexture();
+
 /// Returns the bounds of text that would be drawn to supplied specification
-FORGE_API float2 fntMeasureFontText(const char* pText, const FontDrawDesc* pDrawDesc);
+FORGE_API float2 fntMeasureFontText(const char* pText, int textLength, const FontDrawDesc* pDrawDesc);
+
+/// Update the atlas texture to draw new glyphs
+FORGE_API void fntUpdateAtlasTexture(Cmd* pCmd);
+
+/// Bake all contained characters into the atlas texture
+FORGE_API void fntBakeAtlas(const char* pText, const FontDrawDesc* pDrawDesc);
+
+/// Consume a byte in a string to create a codepoint. Returns true for codepoints that
+/// don't have a glyph associated with them (consume more bytes).
+FORGE_API bool fntConsumeByte(uint32_t* state, GlyphCodepoint* codepoint, char byte);
+
+/// Returns the glyph metrics for a given code point.
+FORGE_API FontGlyphData fntQueryGlyph(const FontGlyphQueryDesc* pQueryDesc);
 
 #endif // IFONT_H

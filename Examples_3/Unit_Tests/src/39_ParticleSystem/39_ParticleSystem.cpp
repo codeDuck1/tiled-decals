@@ -191,7 +191,8 @@ float  gESMControl = 225.0f;
 uint32_t gShadowPushConstsIndex = 0;
 uint32_t gShadowFilteringPushConstsIndex = 0;
 
-UIComponent* pGuiWindow = NULL;
+UIWindowDesc gWindowDesc;
+bool         gEnableUIRendering = true;
 float4       gTextColor = { 1, 1, 1, 1 };
 
 // True on the first frame
@@ -507,6 +508,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         // Setup scripts
@@ -1226,51 +1229,44 @@ public:
             loadProfilerUI(gAppResolution.x, gAppResolution.y);
 
             // Setup the UI components
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2((float)(gAppResolution.x - 500.0f), 0.0f);
-            guiDesc.mStartSize = vec2(600, 200);
-            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
-            uiSetComponentFlags(pGuiWindow, GUI_COMPONENT_FLAGS_NO_COLLAPSE | GUI_COMPONENT_FLAGS_NO_RESIZE);
+            gWindowDesc = {};
+            gWindowDesc.mStartPos = vec2((float)(gAppResolution.x - 600.0f), 0.0f);
+            gWindowDesc.mStartSize = vec2(600, 600);
+            gWindowDesc.pWindowTitle = GetName();
+            gWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                                 UI_WINDOW_INIT_HEIGHT_FIT;
 
-#if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
-            DynamicTextWidget textWidget;
-            textWidget.pText = &gParticleStatsText;
-            textWidget.pColor = &gTextColor;
-            uiAddComponentWidget(pGuiWindow, "Particle System stats", &textWidget, WIDGET_TYPE_DYNAMIC_TEXT);
-#endif
-            SliderFloat2Widget sunControls;
-            sunControls.pData = &gSunControl;
-            sunControls.mMin = float2(-PI);
-            sunControls.mMax = float2(PI);
-            sunControls.mStep = float2(0.00001f);
-            uiAddComponentWidget(pGuiWindow, "Sun Controls", &sunControls, WIDGET_TYPE_SLIDER_FLOAT2);
+            LuaWidgetVariableDesc luaVarDesc = {};
 
-            CheckboxWidget enableDayCycle;
-            enableDayCycle.pData = &gEnableDayNightCycle;
-            uiAddComponentWidget(pGuiWindow, "Enable day cycle", &enableDayCycle, WIDGET_TYPE_CHECKBOX);
+            luaVarDesc.pLabel = "Sun Controls";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT2;
+            luaVarDesc.pFloat2 = &gSunControl;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            SliderFloatWidget dayCycleSpeed;
-            dayCycleSpeed.pData = &gDayNightCycleSpeed;
-            dayCycleSpeed.mMin = 0.0f;
-            dayCycleSpeed.mMax = 1.0f;
-            dayCycleSpeed.mStep = 0.01f;
-            uiAddComponentWidget(pGuiWindow, "Day cycle speed", &dayCycleSpeed, WIDGET_TYPE_SLIDER_FLOAT);
+            luaVarDesc.pLabel = "Enable day cycle";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gEnableDayNightCycle;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            CheckboxWidget cameraWalkingCheckbox;
-            cameraWalkingCheckbox.pData = &gCameraWalking;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Cinematic Camera walking", &cameraWalkingCheckbox, WIDGET_TYPE_CHECKBOX));
+            luaVarDesc.pLabel = "Day cycle speed";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pFloat = &gDayNightCycleSpeed;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            SliderFloatWidget cameraWalkingSpeedSlider;
-            cameraWalkingSpeedSlider.pData = &gCameraWalkingSpeed;
-            cameraWalkingSpeedSlider.mMin = 0.0f;
-            cameraWalkingSpeedSlider.mMax = 20.0f;
-            luaRegisterWidget(
-                uiAddComponentWidget(pGuiWindow, "Cinematic Camera walking: Speed", &cameraWalkingSpeedSlider, WIDGET_TYPE_SLIDER_FLOAT));
+            luaVarDesc.pLabel = "Cinematic Camera walking";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gCameraWalking;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            CheckboxWidget asyncCompute;
-            asyncCompute.pData = &gAsyncComputeEnabled;
-            UIWidget* pAsyncCompute = uiAddComponentWidget(pGuiWindow, "Enable async compute", &asyncCompute, WIDGET_TYPE_CHECKBOX);
-            REGISTER_LUA_WIDGET(pAsyncCompute);
+            luaVarDesc.pLabel = "Cinematic Camera walking: Speed";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pFloat = &gCameraWalkingSpeed;
+            luaRegisterWidgetVariable(&luaVarDesc);
+
+            luaVarDesc.pLabel = "Enable async compute";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gAsyncComputeEnabled;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
             if (!addSwapChain())
                 return false;
@@ -1464,7 +1460,6 @@ public:
 
             removeSwapChain(pRenderer, pSwapChain);
 
-            uiRemoveComponent(pGuiWindow);
             unloadProfilerUI();
 
             exitParticleSystem();
@@ -1478,6 +1473,33 @@ public:
             removeDescriptorSets();
             removeShaders();
         }
+    }
+
+    void updateGUI()
+    {
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gWindowDesc)))
+        {
+#if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
+            uiLayoutAutoRows(1);
+            uiDynamicText(&gParticleStatsText, { 1.0f, 1.0f, 1.0f, 1.0f }, TEXT_MODE_WRAPPED, ALIGN_LEFT);
+#endif
+            uiLayoutAutoRows(3);
+            uiLabel("Sun Controls", ALIGN_LEFT);
+            uiSliderFloat2(&gSunControl, float2(-PI), float2(PI), float2(0.00001f));
+            uiLayoutAutoRows(1);
+            uiCheckbox("Enable day cycle", &gEnableDayNightCycle);
+            uiLayoutAutoRows(2);
+            uiLabel("Day cycle speed", ALIGN_LEFT);
+            uiSliderFloat(&gDayNightCycleSpeed, 0.0f, 1.0f, 0.01f);
+            uiLayoutAutoRows(1);
+            uiCheckbox("Cinematic Camera walking", &gCameraWalking);
+            uiLayoutAutoRows(2);
+            uiLabel("Cinematic Camera walking: Speed", ALIGN_LEFT);
+            uiSliderFloat(&gCameraWalkingSpeed, 0.0f, 20.0f, 0.01f);
+            uiLayoutAutoRows(1);
+            uiCheckbox("Enable async compute", &gAsyncComputeEnabled);
+        }
+        uiEndWidgetWindow();
     }
 
     void Update(float deltaTime)
@@ -1498,6 +1520,8 @@ public:
             gFirefliesLoaded = true;
         }
 #endif
+
+        updateGUI();
 
 #ifdef REMOTE_SERVER
         bool userInput = false;
@@ -1525,7 +1549,8 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gEnableUIRendering = !gEnableUIRendering;
+                uiToggleRendering(gEnableUIRendering);
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -2020,15 +2045,7 @@ public:
                 // Draw UI
                 /***********************************/
                 cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Draw UI");
-                BindRenderTargetsDesc bindDesc = {};
-                bindDesc.mRenderTargetCount = 1;
-                bindDesc.mRenderTargets[0].mLoadAction = LOAD_ACTION_LOAD;
-                bindDesc.mRenderTargets[0].pRenderTarget = finalTarget;
-
-                cmdBindRenderTargets(graphicsCmd, &bindDesc);
-                cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)finalTarget->mWidth, (float)finalTarget->mHeight, 0.0f, 1.0f);
-                cmdSetScissor(graphicsCmd, 0, 0, finalTarget->mWidth, finalTarget->mHeight);
-                drawGUI(graphicsCmd);
+                drawGUI(graphicsCmd, finalTarget);
                 cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
                 RenderTargetBarrier rtBarrier = { finalTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PRESENT };
@@ -3508,8 +3525,10 @@ public:
     }
 
     // Draw GUI / 2D elements
-    void drawGUI(Cmd* cmd)
+    void drawGUI(Cmd* cmd, RenderTarget* pRenderTarget)
     {
+        RenderTarget* pUiRt = cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
+
         gFrameTimeDraw.mFontColor = 0xff00ffff;
 #if defined(ANDROID) || defined(IOS)
         gFrameTimeDraw.mFontSize = 10.0f;
@@ -3522,9 +3541,10 @@ public:
         cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &gFrameTimeDraw);
         cmdDrawGpuProfile(cmd, float2(8.0f, 100.0f), gGraphicsProfileToken, &gFrameTimeDraw);
         cmdDrawGpuProfile(cmd, float2(8.0f, 700.0f), gComputeProfileToken, &gFrameTimeDraw);
-        cmdDrawUserInterface(cmd);
 
-        cmdBindRenderTargets(cmd, NULL);
+        cmdDrawUserInterface(cmd, pUiRt, gGraphicsProfileToken);
+
+        cmdEndDrawingUserInterface(cmd, pSwapChain);
     }
 
     // Skybox preparation funcs

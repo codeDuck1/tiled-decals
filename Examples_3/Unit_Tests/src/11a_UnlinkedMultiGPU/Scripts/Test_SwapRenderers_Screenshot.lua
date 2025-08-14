@@ -7,4 +7,6 @@ if loader.GetSelectAPI ~= nil then
 	selectedAPIIndex = loader.GetSelectAPI()
 end
 
-loader.RequestScreenshotCapture("API" .. selectedAPIIndex .. "_" .. "Test_SwapRenderers")
+if loader.RequestScreenshotCapture ~= nil then
+	loader.RequestScreenshotCapture("API" .. selectedAPIIndex .. "_" .. "Test_SwapRenderers")
+end

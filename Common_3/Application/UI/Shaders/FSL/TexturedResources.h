@@ -22,8 +22,8 @@
  * under the License.
  */
 
-#ifndef RESOURCES_H
-#define RESOURCES_H
+#ifndef TEXTURED_RESOURCES_H
+#define TEXTURED_RESOURCES_H
 
 
 STRUCT(TexturedConstants)

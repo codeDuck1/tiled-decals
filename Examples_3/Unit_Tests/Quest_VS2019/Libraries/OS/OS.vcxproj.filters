@@ -85,15 +85,6 @@
     <Filter Include="OS\ThirdParty">
       <UniqueIdentifier>{fc9c4500-4a3f-4c81-99cf-4d3cdd820cd2}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Application\ThirdParty\OpenSource\imgui">
-      <UniqueIdentifier>{ec090bb0-6c1b-4e79-9aec-378415eb0492}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Application\ThirdParty\OpenSource">
-      <UniqueIdentifier>{c946674c-f7c5-494f-84db-68613a7bd417}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Application\ThirdParty">
-      <UniqueIdentifier>{bb521924-fe34-46fa-a20a-e34c9b21db78}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Game\ThirdParty\OpenSource\lua-5.3.5\src">
       <UniqueIdentifier>{96b92630-a501-4089-9ac0-95a6b17c8ebe}</UniqueIdentifier>
     </Filter>
@@ -159,6 +150,15 @@
     </Filter>
     <Filter Include="Graphics">
       <UniqueIdentifier>{db649c93-97d4-4fc1-b5c3-4759c349e28e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Application\ThirdParty\OpenSource\nuklear">
+      <UniqueIdentifier>{96fdf39d-9c1f-4271-bab3-93e9736a8e95}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Application\ThirdParty\OpenSource">
+      <UniqueIdentifier>{c515ade4-d88e-4940-ae96-11dc21cfa719}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Application\ThirdParty">
+      <UniqueIdentifier>{85624ca9-0d9b-4005-916d-8ddd4ddba106}</UniqueIdentifier>
     </Filter>
     <Filter Include="Utilities\ThirdParty\OpenSource\Nothings">
       <UniqueIdentifier>{57fe3538-3f7a-4571-a87e-f2ded292106a}</UniqueIdentifier>
@@ -300,21 +300,6 @@
     <ClCompile Include="..\..\..\..\..\Common_3\OS\ThirdParty\OpenSource\cpu_features\src\impl_aarch64_linux_or_android.c">
       <Filter>OS\ThirdParty\OpenSource\cpu_features\src</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui.cpp">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_demo.cpp">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_draw.cpp">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_widgets.cpp">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_tables.cpp">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Game\ThirdParty\OpenSource\lua-5.3.5\src\lapi.c">
       <Filter>Game\ThirdParty\OpenSource\lua-5.3.5\src</Filter>
     </ClCompile>
@@ -450,10 +435,10 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Screenshot\Shaders\FSL\Copy.comp.srt.h">
       <Filter>Application\Screenshot\Shaders\FSL</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\ImGui.srt.h">
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\Nuklear.srt.h">
       <Filter>Application\UI\Shaders\FSL</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\ImGuiResources.h">
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\NuklearResources.h">
       <Filter>Application\UI\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\Textured.srt.h">
@@ -567,14 +552,8 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\bstrlib\bstrlib.h">
       <Filter>Utilities\ThirdParty\OpenSource\bstrlib</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imconfig.h">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui.h">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_internal.h">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\nuklear\nuklear.h">
+      <Filter>Application\ThirdParty\OpenSource\nuklear</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\Nothings\stb_ds.h">
       <Filter>Utilities\ThirdParty\OpenSource\Nothings</Filter>
@@ -624,10 +603,10 @@
     <FSLShader Include="..\..\..\..\..\Common_3\Application\Screenshot\Shaders\FSL\ScreenshotShaders.list">
       <Filter>Application\Screenshot\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\ImGui.frag.fsl">
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\Nuklear.frag.fsl">
       <Filter>Application\UI\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\ImGui.vert.fsl">
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\Nuklear.vert.fsl">
       <Filter>Application\UI\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\TexturedMesh.frag.fsl">

@@ -22,19 +22,22 @@
  * under the License.
  */
 
-#ifndef RESOURCES_H
-#define RESOURCES_H
+#ifndef NUKLEAR_SRT_H
+#define NUKLEAR_SRT_H
 
-#ifndef SAMPLE_COUNT
-#define SAMPLE_COUNT 1
+BEGIN_SRT(NkSrtData)
+	BEGIN_SRT_SET(PerBatch)
+		DECL_TEXTURE(PerBatch, Tex2D(float4), gUITexture)
+		DECL_CBUFFER(PerBatch, CBUFFER(UniformBlock), gUniformBlock)
+    END_SRT_SET(PerBatch)
+	BEGIN_SRT_SET(PerDraw)
+#if SAMPLE_COUNT == 1
+		DECL_TEXTURE(PerDraw, Tex2D(float4), gTexture)
+#else
+		DECL_TEXTURE(PerDraw, Tex2DMS(float4, SAMPLE_COUNT), gTexture)
 #endif
-
-STRUCT(UniformBlock)
-{
-	DATA(float4x4, ProjectionMatrix, None);
-};
-
-#include "ImGui.srt.h"
+    END_SRT_SET(PerDraw)
+END_SRT(NkSrtData)
 
 
 #endif

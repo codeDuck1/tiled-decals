@@ -204,7 +204,8 @@ const uint SpriteEntityCount = MaxSpriteCount - AvoidCount;
 
 static bool gMultiThread = true;
 
-UIComponent* pGUIWindow = nullptr;
+UIWindowDesc gGuiWindowDesc;
+bool         gGuiActive = true;
 
 uint32_t gFontID = 0;
 
@@ -462,6 +463,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         // Initialize micro profiler and its UI.
@@ -683,113 +686,47 @@ public:
         {
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent("CodeHotReload", &guiDesc, &pGUIWindow);
+            gGuiWindowDesc = {};
+            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+            gGuiWindowDesc.pWindowTitle = "CodeHotReload";
+            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                                    UI_WINDOW_INIT_HEIGHT_FIT;
 
+            // register UI functionality for Lua
+            {
+                LuaWidgetVariableDesc luaVarDesc = {};
 #if FORGE_CODE_HOT_RELOAD
 #if !defined(__APPLE__)
-            const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-            LuaScriptDesc  scriptDescs[numScripts] = {};
-            for (uint32_t i = 0; i < numScripts; ++i)
-                scriptDescs[i].pScriptFileName = gTestScripts[i];
-            luaDefineScripts(scriptDescs, numScripts);
+                const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+                LuaScriptDesc  scriptDescs[numScripts] = {};
+                for (uint32_t i = 0; i < numScripts; ++i)
+                    scriptDescs[i].pScriptFileName = gTestScripts[i];
+                luaDefineScripts(scriptDescs, numScripts);
 
-            DropdownWidget ddTestScripts;
-            ddTestScripts.pData = &gCurrentScriptIndex;
-            ddTestScripts.pNames = gTestScripts;
-            ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-            luaRegisterWidget(uiAddComponentWidget(pGUIWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+                LuaWidgetFunctionDesc luaFuncDesc = {};
 
-            ButtonWidget bRunScript;
-            UIWidget*    pRunScript = uiAddComponentWidget(pGUIWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-            uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-            luaRegisterWidget(pRunScript);
+                luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+                luaVarDesc.pLabel = "Test Scripts";
+                luaVarDesc.pUint = &gCurrentScriptIndex;
+                luaRegisterWidgetVariable(&luaVarDesc);
+
+                luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+                luaFuncDesc.pLabel = "Run";
+                luaFuncDesc.pFuncData = NULL;
+                luaFuncDesc.pFunc = RunScript;
+                luaRegisterWidgetFunction(&luaFuncDesc);
+                luaFuncDesc.pLabel = "Rebuild Game";
+                luaFuncDesc.pFuncData = pWindow;
+                luaFuncDesc.pFunc = RebuildGame;
+                luaRegisterWidgetFunction(&luaFuncDesc);
 #endif
 #endif
-
-            CheckboxWidget Checkbox;
-            Checkbox.pData = &gMultiThread;
-            luaRegisterWidget(uiAddComponentWidget(pGUIWindow, "Threading", &Checkbox, WIDGET_TYPE_CHECKBOX));
-
-#if FORGE_CODE_HOT_RELOAD
-#if defined(__APPLE__)
-            LabelWidget labelWidget;
-            uiAddComponentWidget(pGUIWindow, "Use Command+B in XCode to rebuild CodeHotReload_Main.", &labelWidget, WIDGET_TYPE_LABEL);
-#else
-            ButtonWidget       button;
-            UIWidget*          widget = uiAddComponentWidget(pGUIWindow, "Rebuild Game", &button, WIDGET_TYPE_BUTTON);
-            static WindowDesc* pWindowDesc = pWindow;
-            widget->pOnEdited = [](void* pUserData)
-            {
-                UNREF_PARAM(pUserData);
-
-                const char* buildCommand = NULL;
-                const char* args[4] = {};
-                size_t      buildArgUsed;
-
-#if defined(_WINDOWS)
-                buildCommand = findMsBuildPath();
-
-                if (buildCommand == nullptr) // -V547
-                {
-                    errorMessagePopup(
-                        "Couldn't find vswhere.exe",
-                        "We couldn't find the Visual Studio installer in the default installation path. Without that we can't "
-                        "locate msbuild.exe",
-                        &pWindowDesc->handle, NULL);
-                    return;
-                }
-
-                // The build settup for The Forge for PC contains all project files in the same directory,
-                // this is why we don't need any path in here, Visual Studio uses the project directory as
-                // the Working Directory when launching programs. Use relative path from executable during automated testing.
-                args[0] = "../../../" GAME_PLUGIN_NAME ".vcxproj";
-                args[1] = "-property:Platform=x64";
-#ifdef FORGE_DEBUG
-                args[2] = "-property:Configuration=Debug";
-#else
-                args[2] = "-property:Configuration=Release";
-#endif
-                buildArgUsed = 3;
-#elif defined(__linux__)
-
-                // No need to set the configuration in linux CodeLite updates the makefile based on the configuration,
-                // running with this makefile will compile for the same configuration we are currently working on.
-
-                buildCommand = "make";
-                args[0] = "all";
-                args[1] = "--jobs=8";
-                // args[0] = "all -j 8";                      // Build using 8 jobs (magic number)
-#if defined(AUTOMATED_TESTING)
-                args[2] = "--directory=19_CodeHotReload/"; // Makefile is stored one down the codelite directory
-#else
-                args[2] = "--directory=../"; // Makefile is stored one up the debug directory
-#endif
-                args[3] = "--file=" GAME_PLUGIN_NAME ".mk";
-                buildArgUsed = 4;
-#endif
-
-                char       buildLogFile[FS_MAX_PATH] = "CodeReloadBuild.log";
-                FileStream fs{};
-                fsOpenStreamFromPath(RD_DEBUG, buildLogFile, FM_WRITE, &fs);
-                const int buildResult = systemRun(buildCommand, args, buildArgUsed, &fs);
-                fsCloseStream(&fs);
-
-                if (buildResult != 0)
-                {
-                    LOGF(eWARNING, "Couldn't rebuild the project. Build log file is RD_DEBUG/'%s'", buildLogFile);
-
-                    char message[1024] = {};
-                    snprintf(message, sizeof(message),
-                             "Compilation of the Hot Reloadable module failed.\nPlease check the log file in: RD_DEBUG/%s", buildLogFile);
-
-                    errorMessagePopup("Build Failed", message, &pWindowDesc->handle, NULL);
-                }
-            };
-            luaRegisterWidget(widget);
-#endif // defined(__APPLE__)
-#endif // FORGE_CODE_HOT_RELOAD
+                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+                luaVarDesc.pLabel = "Threading";
+                luaVarDesc.pBool = &gMultiThread;
+                luaRegisterWidgetVariable(&luaVarDesc);
+            }
 
             if (!addSwapChain())
                 return false;
@@ -836,7 +773,6 @@ public:
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
             removeSwapChain(pRenderer, pSwapChain);
-            uiRemoveComponent(pGUIWindow);
             unloadProfilerUI();
         }
 
@@ -858,6 +794,42 @@ public:
         tfMainCodeReload(&gCrGamePlugin, CR_STEP);
 #endif
 
+        if (gGuiActive)
+        {
+            if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
+            {
+#if FORGE_CODE_HOT_RELOAD
+#if !defined(__APPLE__)
+                int testScriptCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+
+                uiLayoutAutoRows(2);
+                uiLabel("Test Scripts", ALIGN_LEFT);
+                gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, testScriptCount, gCurrentScriptIndex));
+
+                uiLayoutAutoRows(1);
+                if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
+                {
+                    RunScript(NULL);
+                }
+#endif // !defined(__APPLE__)
+#else
+                uiLayoutAutoRows(1);
+#endif // FORGE_CODE_HOT_RELOAD
+                uiCheckbox("Threading", &gMultiThread);
+#if FORGE_CODE_HOT_RELOAD
+#if defined(__APPLE__)
+                uiLabel("Use Command+B in XCode to rebuild CodeHotReload_Main.", ALIGN_LEFT);
+#else
+                if (UI_WIDGET_IS_PRESSED(uiButton("Rebuild Game")))
+                {
+                    RebuildGame(pWindow);
+                }
+#endif // defined(__APPLE__)
+#endif // FORGE_CODE_HOT_RELOAD
+            }
+            uiEndWidgetWindow();
+        }
+
         if (!uiIsFocused())
         {
             gGamePlugin.mAppData->cameraMovementDir = { inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) };
@@ -868,7 +840,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -953,7 +925,7 @@ public:
         cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTarget->mWidth, (float)pRenderTarget->mHeight, 0.0f, 1.0f);
         cmdSetScissor(cmd, 0, 0, pRenderTarget->mWidth, pRenderTarget->mHeight);
 
-        cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
+        RenderTarget* pUIRenderTarget = cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
         {
             // Draw Sprites
             if (gDrawSpriteCount > 0)
@@ -978,7 +950,7 @@ public:
             float2 txtSize = cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &uiTextDesc);
             cmdDrawGpuProfile(cmd, float2(8.0f, txtSize.y + 75.f), gGpuProfileToken, &uiTextDesc);
 
-            cmdDrawUserInterface(cmd);
+            cmdDrawUserInterface(cmd, pUIRenderTarget, gGpuProfileToken);
             cmdBindRenderTargets(cmd, NULL);
             cmdEndDebugMarker(cmd);
         }
@@ -1126,6 +1098,76 @@ public:
             updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 1, params);
         }
     }
+
+#if FORGE_CODE_HOT_RELOAD
+#if !defined(__APPLE__)
+    static void RebuildGame(void* pUserData)
+    {
+        WindowDesc* pWindow = (WindowDesc*)pUserData;
+        const char* buildCommand = NULL;
+        const char* args[4] = {};
+        size_t      buildArgUsed;
+
+#if defined(_WINDOWS)
+        buildCommand = findMsBuildPath();
+
+        if (buildCommand == nullptr) // -V547
+        {
+            errorMessagePopup("Couldn't find vswhere.exe",
+                              "We couldn't find the Visual Studio installer in the default installation path. Without that we can't "
+                              "locate msbuild.exe",
+                              &pWindow->handle, NULL);
+            return;
+        }
+
+        // The build settup for The Forge for PC contains all project files in the same directory,
+        // this is why we don't need any path in here, Visual Studio uses the project directory as
+        // the Working Directory when launching programs. Use relative path from executable during automated testing.
+        args[0] = "../../../" GAME_PLUGIN_NAME ".vcxproj";
+        args[1] = "-property:Platform=x64";
+#ifdef FORGE_DEBUG
+        args[2] = "-property:Configuration=Debug";
+#else
+        args[2] = "-property:Configuration=Release";
+#endif
+        buildArgUsed = 3;
+#elif defined(__linux__)
+
+        // No need to set the configuration in linux CodeLite updates the makefile based on the configuration,
+        // running with this makefile will compile for the same configuration we are currently working on.
+
+        buildCommand = "make";
+        args[0] = "all";
+        args[1] = "--jobs=8";
+        // args[0] = "all -j 8";                      // Build using 8 jobs (magic number)
+#if defined(AUTOMATED_TESTING)
+        args[2] = "--directory=19_CodeHotReload/"; // Makefile is stored one down the codelite directory
+#else
+        args[2] = "--directory=../"; // Makefile is stored one up the debug directory
+#endif
+        args[3] = "--file=" GAME_PLUGIN_NAME ".mk";
+        buildArgUsed = 4;
+#endif
+
+        char       buildLogFile[FS_MAX_PATH] = "CodeReloadBuild.log";
+        FileStream fs{};
+        fsOpenStreamFromPath(RD_DEBUG, buildLogFile, FM_WRITE, &fs);
+        const int buildResult = systemRun(buildCommand, args, buildArgUsed, &fs);
+        fsCloseStream(&fs);
+
+        if (buildResult != 0)
+        {
+            LOGF(eWARNING, "Couldn't rebuild the project. Build log file is RD_DEBUG/'%s'", buildLogFile);
+
+            char message[1024] = {};
+            snprintf(message, sizeof(message),
+                     "Compilation of the Hot Reloadable module failed.\nPlease check the log file in: RD_DEBUG/%s", buildLogFile);
+
+            errorMessagePopup("Build Failed", message, &pWindow->handle, NULL);
+        }
+    }
+#endif
+#endif
 };
 
 DEFINE_APPLICATION_MAIN(CodeHotReload)

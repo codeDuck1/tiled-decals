@@ -76,7 +76,7 @@ static bool       gBaseSubsystemAppDrawn = false;
 
 static ThermalStatus gThermalStatus = THERMAL_STATUS_NONE;
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
-static UIComponent* pReloadShaderComponent = NULL;
+static const char* pReloadControlWindowTitle = "Reload Control";
 #endif
 
 /// CPU
@@ -322,10 +322,12 @@ void setupPlatformUI()
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
     // RELOAD CONTROL
-    UIComponentDesc desc = {};
-    desc.mStartPosition = vec2(pApp->mSettings.mWidth * 0.6f, pApp->mSettings.mHeight * 0.90f);
-    uiAddComponent("Reload Control", &desc, &pReloadShaderComponent);
-    platformSetupReloadClientUI(pReloadShaderComponent);
+    UIWindowDesc uiDesc = {};
+    uiDesc.pWindowTitle = pReloadControlWindowTitle;
+    uiDesc.mStartPos = vec2(pApp->mSettings.mWidth * 0.6f, pApp->mSettings.mHeight * 0.9f);
+    uiDesc.mStartSize = vec2(600.0f, 550.0f);
+    uiDesc.mFlags = UI_WINDOW_MOVABLE | UI_WINDOW_SCALABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_INIT_HEIGHT_FIT;
+    platformSetupReloadClientUI(&uiDesc);
 #endif
 
     // MICROPROFILER UI
@@ -348,15 +350,31 @@ void setupPlatformUI()
 #endif
 }
 
-void togglePlatformUI()
-{
-    gShowPlatformUI = pApp->mSettings.mShowPlatformUI;
-
 #ifdef ENABLE_FORGE_UI
-    extern void platformToggleWindowSystemUI(bool);
-    platformToggleWindowSystemUI(gShowPlatformUI);
+static void updatePlatformUI()
+{
+    if (!uiIsInitialized())
+    {
+        return;
+    }
+
+    if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
+    {
+        gShowPlatformUI = pApp->mSettings.mShowPlatformUI;
+
+#if defined(ENABLE_FORGE_RELOAD_SHADER)
+        uiUpdateWindowVisibilityByTitle(pReloadControlWindowTitle, gShowPlatformUI);
+#endif
+    }
+
+    extern void platformUpdateWindowSystemUI();
+    platformUpdateWindowSystemUI();
+
+#if defined(ENABLE_FORGE_RELOAD_SHADER)
+    platformUpdateReloadClientUI();
 #endif
 }
+#endif
 
 //------------------------------------------------------------------------
 // MARK: APP ENTRY POINT
@@ -672,16 +690,16 @@ char     benchmarkOutput[1024] = { "\0" };
         return;
     }
 
+#ifdef ENABLE_FORGE_UI
+    updatePlatformUI();
+    extern void updateProfilerUI();
+    updateProfilerUI();
+#endif
+
     // UPDATE APP
     pApp->Update(deltaTime);
-
     pApp->Draw();
     gBaseSubsystemAppDrawn = true;
-
-    if (gShowPlatformUI != pApp->mSettings.mShowPlatformUI)
-    {
-        togglePlatformUI();
-    }
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
     platformUpdateReloadClient();

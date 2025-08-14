@@ -195,7 +195,7 @@ float gTotalElpasedTime;
 #endif
 
 typedef struct AppSettings
-{
+{ //-V802
     OutputMode mOutputMode = OUTPUT_MODE_SDR;
 
     // Set this variable to true to bypass triangle filtering calculations, holding and representing the last filtered data.
@@ -219,34 +219,21 @@ typedef struct AppSettings
     float4 mLightColor = { 1.0f, 0.8627f, 0.78f, 2.5f };
     float  mGodrayAttenuation = 0.3f;
 
-    DynamicUIWidgets mDynamicUIWidgetsGR;
-    bool             mEnableGodray = true;
-    uint32_t         mFilterRadius = 3;
+    bool     mEnableGodray = true;
+    uint32_t mFilterRadius = 3;
 
     float mEsmControl = 200.0f;
 
     // AO data
-    DynamicUIWidgets mDynamicUIWidgetsAO;
-    bool             mEnableAO = true;
-    bool             mVisualizeAO = false;
-    float            mAOIntensity = 3.0f;
-    int              mAOQuality = 2;
+    bool  mEnableAO = true;
+    bool  mVisualizeAO = false;
+    float mAOIntensity = 3.0f;
+    int   mAOQuality = 2;
 
-    DynamicUIWidgets mSCurve;
-    float            SCurveScaleFactor = 2.6f;
-    float            SCurveSMin = 0.00f;
-    float            SCurveSMid = 12.0f;
-    float            SCurveSMax = 99.0f;
-    float            SCurveTMin = 0.0f;
-    float            SCurveTMid = 11.0f;
-    float            SCurveTMax = 400.0f;
-    float            SCurveSlopeFactor = 1.475f;
-
-    DynamicUIWidgets mLinearScale;
-    float            LinearScale = 260.0f;
+    float LinearScale = 260.0f;
 
     // HDR10
-    DynamicUIWidgets mDisplaySetting;
+    // DynamicUIWidgets mDisplaySetting;
 
     DisplayColorSpace  mCurrentSwapChainColorSpace = ColorSpace_Rec2020;
     DisplayColorRange  mDisplayColorRange = ColorRange_RGB;
@@ -414,7 +401,6 @@ DisplaySignalRange gWasDisplaySignalRange = gAppSettings.mDisplaySignalRange;
 /************************************************************************/
 Shader*   pShaderPresentPass = nullptr;
 Pipeline* pPipelinePresentPass = nullptr;
-uint32_t  gSCurveRootConstantIndex = 0;
 
 /************************************************************************/
 // Debug View pipeline
@@ -480,9 +466,10 @@ uint64_t        gFrameCount = 0;
 VBMeshInstance* pVBMeshInstances = NULL;
 uint32_t        gMeshCount = 0;
 uint32_t        gMaterialCount = 0;
-UIComponent*    pGuiWindow = NULL;
-UIComponent*    pDebugTexturesWindow = NULL;
-UIWidget*       pOutputSupportsHDRWidget = NULL;
+UIWindowDesc    gGuiWindowDesc;
+UIWindowDesc    gDebugTexturesWindowDesc;
+bool            gGuiActive = true;
+bstring         gOutputSupportsHDRText = bempty();
 FontDrawDesc    gFrameTimeDraw;
 uint32_t        gFontID = 0;
 
@@ -529,83 +516,12 @@ void SetupDebugTexturesWindow()
     float2 screenSize = { (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight };
     float2 texSize = screenSize * scale;
 
-    if (!pDebugTexturesWindow)
-    {
-        UIComponentDesc UIComponentDesc = {};
-        UIComponentDesc.mStartSize = vec2(UIComponentDesc.mStartSize.x, UIComponentDesc.mStartSize.y);
-        UIComponentDesc.mStartPosition.y = (screenSize.y - texSize.y - 50.f);
-        uiAddComponent("DEBUG RTs", &UIComponentDesc, &pDebugTexturesWindow);
-
-        DebugTexturesWidget widget;
-        luaRegisterWidget(uiAddComponentWidget(pDebugTexturesWindow, "Debug RTs", &widget, WIDGET_TYPE_DEBUG_TEXTURES));
-    }
-
-    static const Texture* pVBRTs[6];
-    uint32_t              textureCount = 0;
-
-    pVBRTs[textureCount++] = pRenderTargetShadow->pTexture;
-    if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
-    {
-        if (gAppSettings.mEnableGodray)
-        {
-            pVBRTs[textureCount++] = pRenderTargetDebugGodRayMSAA->pTexture;
-        }
-        pVBRTs[textureCount++] = pRenderTargetDebugMSAA->pTexture;
-    }
-
-    if (pDebugTexturesWindow)
-    {
-        ((DebugTexturesWidget*)pDebugTexturesWindow->mWidgets[0]->pWidget)->pTextures = pVBRTs;
-        ((DebugTexturesWidget*)pDebugTexturesWindow->mWidgets[0]->pWidget)->mTexturesCount = textureCount;
-        ((DebugTexturesWidget*)pDebugTexturesWindow->mWidgets[0]->pWidget)->mTextureDisplaySize = texSize;
-    }
-}
-
-UIWidget* addResolutionProperty(UIComponent* pUIManager, uint32_t& resolutionIndex, uint32_t resCount, Resolution* pResolutions,
-                                WidgetCallback onResolutionChanged)
-{
-#if defined(_WINDOWS)
-    if (pUIManager)
-    {
-        ResolutionData& data = gGuiResolution;
-
-        static const uint32_t maxResNameLength = 16;
-        arrsetlen(data.mResNameContainer, 0);
-        arrsetcap(data.mResNameContainer, maxResNameLength * resCount);
-        arrsetlen(data.mResNamePointers, resCount);
-
-        char* pBuf = data.mResNameContainer;
-        int   remainingLen = (int)arrcap(data.mResNameContainer);
-
-        for (uint32_t i = 0; i < resCount; ++i)
-        {
-            int res = snprintf(pBuf, remainingLen, "%ux%u", pResolutions[i].mWidth, pResolutions[i].mHeight);
-            ASSERT(res >= 0 && res < remainingLen);
-
-            data.mResNamePointers[i] = pBuf;
-
-            pBuf += res + 1;
-            remainingLen -= res + 1;
-        }
-
-        DropdownWidget control;
-        control.pData = &resolutionIndex;
-        control.pNames = data.mResNamePointers;
-        control.mCount = resCount;
-
-        UIWidget* pControl = uiAddComponentWidget(pUIManager, "Screen Resolution", &control, WIDGET_TYPE_DROPDOWN);
-        pControl->pOnEdited = onResolutionChanged;
-        return pControl;
-    }
-#else
-    UNREF_PARAM(pUIManager);
-    UNREF_PARAM(resolutionIndex);
-    UNREF_PARAM(resCount);
-    UNREF_PARAM(pResolutions);
-    UNREF_PARAM(onResolutionChanged);
-#endif
-
-    return NULL;
+    gDebugTexturesWindowDesc = {};
+    gDebugTexturesWindowDesc.mStartPos.y = (screenSize.y - texSize.y - 50.f);
+    gDebugTexturesWindowDesc.mStartSize = { 650, 500 };
+    gDebugTexturesWindowDesc.pWindowTitle = "DEBUG RTs";
+    gDebugTexturesWindowDesc.mFlags =
+        UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
 }
 
 const char* gTestScripts[] = { "Test_MSAA_0.lua", "Test_MSAA_2.lua", "Test_MSAA_4.lua" };
@@ -719,6 +635,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         /************************************************************************/
@@ -1046,21 +964,24 @@ public:
         {
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc UIComponentDesc = {};
-            UIComponentDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent(GetName(), &UIComponentDesc, &pGuiWindow);
-            uiSetComponentFlags(pGuiWindow, GUI_COMPONENT_FLAGS_NO_RESIZE);
+            gGuiWindowDesc = {};
+            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+            gGuiWindowDesc.pWindowTitle = GetName();
+            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
-            DropdownWidget ddTestScripts;
-            ddTestScripts.pData = &gCurrentScriptIndex;
-            ddTestScripts.pNames = gTestScripts;
-            ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+            LuaWidgetVariableDesc luaVarDesc = {};
+            LuaWidgetFunctionDesc luaFuncDesc = {};
 
-            ButtonWidget bRunScript;
-            UIWidget*    pRunScript = uiAddComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-            uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-            luaRegisterWidget(pRunScript);
+            luaVarDesc.pLabel = "Test Scripts";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pUint = &gCurrentScriptIndex;
+            luaRegisterWidgetVariable(&luaVarDesc);
+
+            luaFuncDesc.pLabel = "Run";
+            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+            luaFuncDesc.pFunc = RunScript;
+            luaRegisterWidgetFunction(&luaFuncDesc);
 
             /************************************************************************/
             // Most important options
@@ -1068,108 +989,100 @@ public:
 
             gAppSettings.mHoldFilteredResults = false;
 
-            CheckboxWidget checkbox;
-            checkbox.pData = &gAppSettings.mHoldFilteredResults;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Hold filtered results", &checkbox, WIDGET_TYPE_CHECKBOX));
+            luaVarDesc.pLabel = "Hold filtered results";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gAppSettings.mHoldFilteredResults;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            checkbox.pData = &gAppSettings.mAsyncCompute;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Async Compute", &checkbox, WIDGET_TYPE_CHECKBOX));
+            luaVarDesc.pLabel = "Async Compute";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gAppSettings.mAsyncCompute;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            checkbox.pData = &gAppSettings.mDrawDebugTargets;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Draw Debug Targets", &checkbox, WIDGET_TYPE_CHECKBOX));
+            luaVarDesc.pLabel = "Draw Debug Targets";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gAppSettings.mDrawDebugTargets;
+            luaRegisterWidgetVariable(&luaVarDesc);
+
             /************************************************************************/
             /************************************************************************/
             if (pRenderer->pGpu->mHDRSupported)
             {
-                LabelWidget labelWidget = {};
-                pOutputSupportsHDRWidget = uiAddComponentWidget(pGuiWindow, "Output Supports HDR", &labelWidget, WIDGET_TYPE_LABEL);
-                REGISTER_LUA_WIDGET(pOutputSupportsHDRWidget);
-
-                static const char* outputModeNames[] = { "SDR", "HDR10" };
-
-                DropdownWidget outputMode;
-                outputMode.pData = (uint32_t*)&gAppSettings.mOutputMode;
-                outputMode.pNames = outputModeNames;
-                outputMode.mCount = sizeof(outputModeNames) / sizeof(outputModeNames[0]);
-                luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Output Mode", &outputMode, WIDGET_TYPE_DROPDOWN));
+                luaVarDesc.pLabel = "Output Mode";
+                luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+                luaVarDesc.pUint = (uint32_t*)&gAppSettings.mOutputMode;
+                luaRegisterWidgetVariable(&luaVarDesc);
             }
 
-            checkbox.pData = &gAppSettings.cameraWalking;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Cinematic Camera walking", &checkbox, WIDGET_TYPE_CHECKBOX));
+            luaVarDesc.pLabel = "Cinematic Camera walking";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gAppSettings.cameraWalking;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            SliderFloatWidget cameraSpeedProp;
-            cameraSpeedProp.pData = &gAppSettings.cameraWalkingSpeed;
-            cameraSpeedProp.mMin = 0.0f;
-            cameraSpeedProp.mMax = 3.0f;
-            luaRegisterWidget(
-                uiAddComponentWidget(pGuiWindow, "Cinematic Camera walking: Speed", &cameraSpeedProp, WIDGET_TYPE_SLIDER_FLOAT));
+            luaVarDesc.pLabel = "Cinematic Camera walking: Speed";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pFloat = &gAppSettings.cameraWalkingSpeed;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
             // Light Settings
             //---------------------------------------------------------------------------------
             // offset max angle for sun control so the light won't bleed with
             // small glancing angles, i.e., when lightDir is almost parallel to the plane
 
-            SliderFloat2Widget sunX;
-            sunX.pData = &gAppSettings.mSunControl;
-            sunX.mMin = float2(-PI);
-            sunX.mMax = float2(PI);
-            sunX.mStep = float2(0.001f);
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Sun Control", &sunX, WIDGET_TYPE_SLIDER_FLOAT2));
+            luaVarDesc.pLabel = "Sun Control";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT2;
+            luaVarDesc.pFloat2 = &gAppSettings.mSunControl;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            SliderFloat4Widget lightColorUI;
-            lightColorUI.pData = &gAppSettings.mLightColor;
-            lightColorUI.mMin = float4(0.0f);
-            lightColorUI.mMax = float4(30.0f);
-            lightColorUI.mStep = float4(0.01f);
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Light Color & Intensity", &lightColorUI, WIDGET_TYPE_SLIDER_FLOAT4));
+            luaVarDesc.pLabel = "Light Color & Intensity";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT4;
+            luaVarDesc.pFloat4 = &gAppSettings.mLightColor;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            SliderFloatWidget esmControl;
-            esmControl.pData = &gAppSettings.mEsmControl;
-            esmControl.mMin = 0.0f;
-            esmControl.mMax = 400.0f;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "ESM Control", &esmControl, WIDGET_TYPE_SLIDER_FLOAT));
+            luaVarDesc.pLabel = "ESM Control";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pFloat = &gAppSettings.mEsmControl;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            checkbox.pData = &gAppSettings.mEnableGodray;
-            UIWidget* pGRSelector = uiAddComponentWidget(pGuiWindow, "Enable Godray", &checkbox, WIDGET_TYPE_CHECKBOX);
-            uiSetWidgetOnEditedCallback(pGRSelector, nullptr,
-                                        [](void* pUserData)
-                                        {
-                                            UNREF_PARAM(pUserData);
-                                            ReloadDesc reloadDescriptor;
-                                            reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
-                                            requestReload(&reloadDescriptor);
-                                        });
-            luaRegisterWidget(pGRSelector);
+            luaVarDesc.pLabel = "Enable Godray";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gAppSettings.mEnableGodray;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaFuncDesc.pLabel = luaVarDesc.pLabel;
+            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+            luaFuncDesc.pFunc = [](void* pUserData)
+            {
+                UNREF_PARAM(pUserData);
+                ReloadDesc reloadDescriptor;
+                reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
+                requestReload(&reloadDescriptor);
+            };
+            luaRegisterWidgetFunction(&luaFuncDesc);
 
-            SliderFloatWidget sliderFloat;
-            sliderFloat.pData = &gAppSettings.mSunSize;
-            sliderFloat.mMin = 1.0f;
-            sliderFloat.mMax = 1000.0f;
-            uiAddDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray : Sun Size", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
+            luaVarDesc.pLabel = "God Ray : Sun Size";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pFloat = &gAppSettings.mSunSize;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            sliderFloat.pData = &gGodRayConstant.mScatterFactor;
-            sliderFloat.mMin = 0.0f;
-            sliderFloat.mMax = 1.0f;
-            uiAddDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray: Scatter Factor", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
+            luaVarDesc.pLabel = "God Ray: Scatter Factor";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pFloat = &gGodRayConstant.mScatterFactor;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            SliderUintWidget sliderUint;
-            sliderUint.pData = &gAppSettings.mFilterRadius;
-            sliderUint.mMin = 1u;
-            sliderUint.mMax = 8u;
-            sliderUint.mStep = 1u;
-            uiAddDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray : Gaussian Blur Kernel Size", &sliderUint,
-                                WIDGET_TYPE_SLIDER_UINT);
+            luaVarDesc.pLabel = "God Ray : Gaussian Blur Kernel Size";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+            luaVarDesc.pUint = &gAppSettings.mFilterRadius;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            sliderFloat.pData = &gGaussianBlurSigma[0];
-            sliderFloat.mMin = 0.1f;
-            sliderFloat.mMax = 5.0f;
-            uiAddDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, "God Ray : Gaussian Blur Sigma", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
+            luaVarDesc.pLabel = "God Ray : Gaussian Blur Sigma";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pFloat = &gGaussianBlurSigma[0];
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            if (gAppSettings.mEnableGodray)
-                uiShowDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, pGuiWindow);
-
-            checkbox.pData = &gAppSettings.mRenderLocalLights;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Enable Random Point Lights", &checkbox, WIDGET_TYPE_CHECKBOX));
+            luaVarDesc.pLabel = "Enable Random Point Lights";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gAppSettings.mRenderLocalLights;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
             /************************************************************************/
             // Rendering Settings
@@ -1177,84 +1090,66 @@ public:
             /************************************************************************/
             // MSAA Settings
             /************************************************************************/
-            static const char* msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
-
-            DropdownWidget ddMSAA;
-            ddMSAA.pData = &gAppSettings.mMsaaIndexRequested;
-            ddMSAA.pNames = msaaSampleNames;
-            uint32_t msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMsaaLevel) >> 1);
-            ddMSAA.mCount = msaaOptionsCount;
-
-            UIWidget* msaaWidget = uiAddComponentWidget(pGuiWindow, "MSAA", &ddMSAA, WIDGET_TYPE_DROPDOWN);
-            uiSetWidgetOnEditedCallback(msaaWidget, nullptr,
-                                        [](void* pUserData)
-                                        {
-                                            UNREF_PARAM(pUserData);
-                                            ReloadDesc reloadDescriptor;
-                                            reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
-                                            requestReload(&reloadDescriptor);
-                                        });
-            luaRegisterWidget(msaaWidget);
+            luaVarDesc.pLabel = "MSAA";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pUint = &gAppSettings.mMsaaIndexRequested;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaFuncDesc.pLabel = luaVarDesc.pLabel;
+            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+            luaFuncDesc.pFunc = [](void* pUserData)
+            {
+                UNREF_PARAM(pUserData);
+                ReloadDesc reloadDescriptor;
+                reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
+                requestReload(&reloadDescriptor);
+            };
+            luaRegisterWidgetFunction(&luaFuncDesc);
 
             /************************************************************************/
             // Display Settings
             /************************************************************************/
-            static const char* displayColorRangeNames[] = { "RGB" };
+            luaVarDesc.pLabel = "Display Color Range";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pUint = (uint32_t*)&gAppSettings.mDisplayColorRange;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            static const char* displaySignalRangeNames[] = { "Range Full", "Range Limited" };
+            luaVarDesc.pLabel = "Display Signal Range";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pUint = (uint32_t*)&gAppSettings.mDisplaySignalRange;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            static const char* displayColorSpaceNames[] = { "ColorSpace Rec709", "ColorSpace Rec2020", "ColorSpace P3D65" };
-
-            DropdownWidget ddColor;
-            ddColor.pData = (uint32_t*)&gAppSettings.mDisplayColorRange;
-            ddColor.pNames = displayColorRangeNames;
-            ddColor.mCount = sizeof(displayColorRangeNames) / sizeof(displayColorRangeNames[0]);
-            uiAddDynamicWidgets(&gAppSettings.mDisplaySetting, "Display Color Range", &ddColor, WIDGET_TYPE_DROPDOWN);
-
-            DropdownWidget ddRange;
-            ddRange.pData = (uint32_t*)&gAppSettings.mDisplaySignalRange;
-            ddRange.pNames = displaySignalRangeNames;
-            ddRange.mCount = sizeof(displaySignalRangeNames) / sizeof(displaySignalRangeNames[0]);
-            uiAddDynamicWidgets(&gAppSettings.mDisplaySetting, "Display Signal Range", &ddRange, WIDGET_TYPE_DROPDOWN);
-
-            DropdownWidget ddSpace;
-            ddSpace.pData = (uint32_t*)&gAppSettings.mCurrentSwapChainColorSpace;
-            ddSpace.pNames = displayColorSpaceNames;
-            ddSpace.mCount = sizeof(displayColorSpaceNames) / sizeof(displayColorSpaceNames[0]);
-            uiAddDynamicWidgets(&gAppSettings.mDisplaySetting, "Display Color Space", &ddSpace, WIDGET_TYPE_DROPDOWN);
+            luaVarDesc.pLabel = "Display Color Space";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pUint = (uint32_t*)&gAppSettings.mCurrentSwapChainColorSpace;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
             /************************************************************************/
             // AO Settings
             /************************************************************************/
-            checkbox.pData = &gAppSettings.mEnableAO;
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Enable AO", &checkbox, WIDGET_TYPE_CHECKBOX));
+            luaVarDesc.pLabel = "Enable AO";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gAppSettings.mEnableAO;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            checkbox.pData = &gAppSettings.mVisualizeAO;
-            uiAddDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, "Visualize AO", &checkbox, WIDGET_TYPE_CHECKBOX);
+            luaVarDesc.pLabel = "Visualize AO";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gAppSettings.mVisualizeAO;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            sliderFloat.pData = &gAppSettings.mAOIntensity;
-            sliderFloat.mMin = 0.0f;
-            sliderFloat.mMax = 10.0f;
-            uiAddDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, "AO Intensity", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
+            luaVarDesc.pLabel = "AO Intensity";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pFloat = &gAppSettings.mAOIntensity;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            SliderIntWidget sliderInt;
-            sliderInt.pData = &gAppSettings.mAOQuality;
-            sliderInt.mMin = 1;
-            sliderInt.mMax = 4;
-            uiAddDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, "AO Quality", &sliderInt, WIDGET_TYPE_SLIDER_INT);
+            luaVarDesc.pLabel = "AO Quality";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_INT;
+            luaVarDesc.pInt = &gAppSettings.mAOQuality;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            if (gAppSettings.mEnableAO)
-                uiShowDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, pGuiWindow);
-
-            sliderFloat.pData = &gAppSettings.LinearScale;
-            sliderFloat.mMin = 80.0f;
-            sliderFloat.mMax = 400.0f;
-            uiAddDynamicWidgets(&gAppSettings.mLinearScale, "Linear Scale", &sliderFloat, WIDGET_TYPE_SLIDER_FLOAT);
-
-            if (gAppSettings.mOutputMode != OutputMode::OUTPUT_MODE_SDR)
-            {
-                uiShowDynamicWidgets(&gAppSettings.mLinearScale, pGuiWindow);
-            }
+            luaVarDesc.pLabel = "Linear Scale";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pFloat = &gAppSettings.LinearScale;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
             if (pReloadDesc->mType & RELOAD_TYPE_RENDERTARGET)
             {
@@ -1333,26 +1228,13 @@ public:
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
             removeSwapChain(pRenderer, pSwapChain);
-
-            uiRemoveDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR);
-            uiRemoveDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO);
-            uiRemoveDynamicWidgets(&gAppSettings.mLinearScale);
-            uiRemoveDynamicWidgets(&gAppSettings.mSCurve);
-            uiRemoveDynamicWidgets(&gAppSettings.mDisplaySetting);
-            uiRemoveComponent(pGuiWindow);
+            bdestroy(&gOutputSupportsHDRText);
             unloadProfilerUI();
         }
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
         {
             removeRenderTargets();
-
-            if (pDebugTexturesWindow)
-            {
-                uiRemoveComponent(pDebugTexturesWindow);
-                pDebugTexturesWindow = NULL;
-            }
-
             ESRAM_RESET_ALLOCS(pRenderer);
         }
 
@@ -1363,8 +1245,170 @@ public:
         }
     }
 
+    void UpdateGui()
+    {
+        if (!gGuiActive)
+        {
+            return;
+        }
+
+        uiUpdateWindowVisibilityByTitle(gDebugTexturesWindowDesc.pWindowTitle, gAppSettings.mDrawDebugTargets);
+
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gDebugTexturesWindowDesc)))
+        {
+            float  scale = 0.15f;
+            float2 screenSize = { (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight };
+            float2 texSize = screenSize * scale;
+
+            static const Texture* textures[3];
+            uint32_t              texturesCount = 0;
+            textures[texturesCount++] = pRenderTargetShadow->pTexture;
+            if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+            {
+                if (gAppSettings.mEnableGodray)
+                {
+                    textures[texturesCount++] = pRenderTargetDebugGodRayMSAA->pTexture;
+                }
+                textures[texturesCount++] = pRenderTargetDebugMSAA->pTexture;
+            }
+
+            uiLayoutAutoRows(1);
+            uiLabel("Debug RTs", ALIGN_CENTER);
+            uiLayoutAutoRows(texturesCount);
+            for (uint32_t i = 0; i < texturesCount; i++)
+            {
+                uiDebugTexture(textures[i], texSize);
+            }
+        }
+        uiEndWidgetWindow();
+
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
+        {
+            uiLayoutAutoRows(2);
+            uiLabel("Test Scripts", ALIGN_LEFT);
+            gCurrentScriptIndex =
+                UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, sizeof(gTestScripts) / sizeof(gTestScripts[0]), gCurrentScriptIndex));
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
+            {
+                RunScript(NULL);
+            }
+
+            uiCheckbox("Hold filtered results", &gAppSettings.mHoldFilteredResults);
+            uiCheckbox("Async Compute", &gAppSettings.mAsyncCompute);
+            uiCheckbox("Draw Debug Targets", &gAppSettings.mDrawDebugTargets);
+
+            if (pRenderer->pGpu->mHDRSupported)
+            {
+                uiText(&gOutputSupportsHDRText, ALIGN_LEFT);
+
+                uiLayoutAutoRows(2);
+                static const char* outputModeNames[] = { "SDR", "HDR10" };
+                uiLabel("Output Mode", ALIGN_LEFT);
+                gAppSettings.mOutputMode = (OutputMode)UI_WIDGET_GET_SELECTED(
+                    uiDropdown(outputModeNames, sizeof(outputModeNames) / sizeof(outputModeNames[0]), gAppSettings.mOutputMode));
+                uiLayoutAutoRows(1);
+            }
+
+            uiCheckbox("Cinematic Camera walking", &gAppSettings.cameraWalking);
+            uiLayoutAutoRows(2);
+            uiLabel("Cinematic Camera walking: Speed", ALIGN_LEFT);
+            uiSliderFloat(&gAppSettings.cameraWalkingSpeed, 0.0f, 3.0f, 0.1f);
+
+            uiLayoutAutoRows(3);
+            uiLabel("Sun Control", ALIGN_LEFT);
+            uiSliderFloat2(&gAppSettings.mSunControl, float2(-PI), float2(PI), float2(0.001f));
+            uiLayoutAutoRows(5);
+            uiLabel("Light Color & Intensity", ALIGN_LEFT);
+            uiSliderFloat4(&gAppSettings.mLightColor, float4(0.0f), float4(30.0f), float4(0.01f));
+            uiLayoutAutoRows(2);
+            uiLabel("ESM Control", ALIGN_LEFT);
+            uiSliderFloat(&gAppSettings.mEsmControl, 0.0f, 400.0f, 0.1f);
+
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_CHANGED(uiCheckbox("Enable Godray", &gAppSettings.mEnableGodray)))
+            {
+                ReloadDesc reloadDescriptor;
+                reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
+                requestReload(&reloadDescriptor);
+            }
+
+            if (gAppSettings.mEnableGodray)
+            {
+                uiLayoutAutoRows(2);
+                uiLabel("God Ray : Sun Size", ALIGN_LEFT);
+                uiSliderFloat(&gAppSettings.mSunSize, 1.0f, 1000.0f, 0.1f);
+                uiLabel("God Ray: Scatter Factor", ALIGN_LEFT);
+                uiSliderFloat(&gGodRayConstant.mScatterFactor, 0.0f, 1.0f, 0.1f);
+                uiLabel("God Ray : Gaussian Blur Kernel Size", ALIGN_LEFT);
+                uiSliderUint(&gAppSettings.mFilterRadius, 1u, 8u, 1u);
+                uiLabel("God Ray : Gaussian Blur Sigma", ALIGN_LEFT);
+                uiSliderFloat(&gGaussianBlurSigma[0], 0.1f, 5.0f, 0.1f);
+                uiLayoutAutoRows(1);
+            }
+
+            uiCheckbox("Enable Random Point Lights", &gAppSettings.mRenderLocalLights);
+
+            uiLayoutAutoRows(2);
+            static const char* msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
+            uint32_t           msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMsaaLevel) >> 1);
+            uiLabel("MSAA", ALIGN_LEFT);
+            uint32_t prevMsaaIndex = gAppSettings.mMsaaIndexRequested;
+            gAppSettings.mMsaaIndexRequested =
+                UI_WIDGET_GET_SELECTED(uiDropdown(msaaSampleNames, msaaOptionsCount, gAppSettings.mMsaaIndexRequested));
+            if (gAppSettings.mMsaaIndexRequested != prevMsaaIndex)
+            {
+                ReloadDesc reloadDescriptor;
+                reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
+                requestReload(&reloadDescriptor);
+            }
+
+            static const char* displayColorRangeNames[] = { "RGB" };
+            uiLabel("Display Color Range", ALIGN_LEFT);
+            gAppSettings.mDisplayColorRange = (DisplayColorRange)UI_WIDGET_GET_SELECTED(
+                uiDropdown(displayColorRangeNames, sizeof(displayColorRangeNames) / sizeof(displayColorRangeNames[0]),
+                           gAppSettings.mDisplayColorRange));
+
+            static const char* displaySignalRangeNames[] = { "Range Full", "Range Limited" };
+            uiLabel("Display Signal Range", ALIGN_LEFT);
+            gAppSettings.mDisplaySignalRange = (DisplaySignalRange)UI_WIDGET_GET_SELECTED(
+                uiDropdown(displaySignalRangeNames, sizeof(displaySignalRangeNames) / sizeof(displaySignalRangeNames[0]),
+                           gAppSettings.mDisplaySignalRange));
+
+            static const char* displayColorSpaceNames[] = { "ColorSpace Rec709", "ColorSpace Rec2020", "ColorSpace P3D65" };
+            uiLabel("Display Color Space", ALIGN_LEFT);
+            gAppSettings.mCurrentSwapChainColorSpace = (DisplayColorSpace)UI_WIDGET_GET_SELECTED(
+                uiDropdown(displayColorSpaceNames, sizeof(displayColorSpaceNames) / sizeof(displayColorSpaceNames[0]),
+                           gAppSettings.mCurrentSwapChainColorSpace));
+
+            uiLayoutAutoRows(1);
+            uiCheckbox("Enable AO", &gAppSettings.mEnableAO);
+
+            if (gAppSettings.mEnableAO)
+            {
+                uiCheckbox("Visualize AO", &gAppSettings.mVisualizeAO);
+                uiLayoutAutoRows(2);
+                uiLabel("AO Intensity", ALIGN_LEFT);
+                uiSliderFloat(&gAppSettings.mAOIntensity, 0.0f, 10.0f, 0.1f);
+                uiLabel("AO Quality", ALIGN_LEFT);
+                uiSliderInt(&gAppSettings.mAOQuality, 1, 4, 1);
+                uiLayoutAutoRows(1);
+            }
+
+            if (gAppSettings.mOutputMode != OutputMode::OUTPUT_MODE_SDR)
+            {
+                uiLayoutAutoRows(2);
+                uiLabel("Linear Scale", ALIGN_LEFT);
+                uiSliderFloat(&gAppSettings.LinearScale, 80.0f, 400.0f, 0.1f);
+            }
+        }
+        uiEndWidgetWindow();
+    }
+
     void Update(float deltaTime)
     {
+        UpdateGui();
+
         if (!uiIsFocused())
         {
             pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
@@ -1380,7 +1424,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -1962,7 +2006,14 @@ public:
         const bool      supportsHDR = TinyImageFormat_UNDEFINED != hdrFormat;
         if (pRenderer->pGpu->mHDRSupported)
         {
-            strcpy(pOutputSupportsHDRWidget->mLabel, supportsHDR ? "Current Output Supports HDR" : "Current Output Does Not Support HDR");
+            if (supportsHDR)
+            {
+                bassignliteral(&gOutputSupportsHDRText, "Current Output Supports HDR");
+            }
+            else
+            {
+                bassignliteral(&gOutputSupportsHDRText, "Current Output Does Not Support HDR");
+            }
         }
 
         if (wantsHDR)
@@ -3012,36 +3063,6 @@ public:
     /************************************************************************/
     void updateDynamicUIElements()
     {
-        static bool wasAOEnabled = gAppSettings.mEnableAO;
-
-        if (gAppSettings.mEnableAO != wasAOEnabled)
-        {
-            wasAOEnabled = gAppSettings.mEnableAO;
-            if (wasAOEnabled)
-            {
-                uiShowDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, pGuiWindow);
-            }
-            else
-            {
-                uiHideDynamicWidgets(&gAppSettings.mDynamicUIWidgetsAO, pGuiWindow);
-            }
-        }
-
-        static bool wasGREnabled = gAppSettings.mEnableGodray;
-
-        if (gAppSettings.mEnableGodray != wasGREnabled)
-        {
-            wasGREnabled = gAppSettings.mEnableGodray;
-            if (wasGREnabled)
-            {
-                uiShowDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, pGuiWindow);
-            }
-            else
-            {
-                uiHideDynamicWidgets(&gAppSettings.mDynamicUIWidgetsGR, pGuiWindow);
-            }
-        }
-
         // God Ray
         {
             static bool gPrevEnableGodRay = gAppSettings.mEnableGodray;
@@ -3068,8 +3089,6 @@ public:
                 loadFontSystem(&fontLoad);
             }
         }
-
-        uiSetComponentActive(pDebugTexturesWindow, gAppSettings.mDrawDebugTargets);
 
         // Async compute
         {
@@ -3516,7 +3535,7 @@ public:
         UNREF_PARAM(frameIdx);
 
         RenderTarget* rt = pSwapChain->ppRenderTargets[frameIdx];
-        cmdBeginDrawingUserInterface(cmd, pSwapChain, rt);
+        rt = cmdBeginDrawingUserInterface(cmd, pSwapChain, rt);
         {
             gFrameTimeDraw.mFontColor = gAppSettings.mVisualizeAO ? 0xff000000 : 0xff00ffff;
             gFrameTimeDraw.mFontSize = 18.0f;
@@ -3540,7 +3559,7 @@ public:
                 cmdDrawGpuProfile(cmd, float2(8.0f, 100.0f), gGraphicsProfileToken, &gFrameTimeDraw);
             }
 
-            cmdDrawUserInterface(cmd);
+            cmdDrawUserInterface(cmd, rt, gGraphicsProfileToken);
         }
         cmdEndDrawingUserInterface(cmd, pSwapChain);
     }

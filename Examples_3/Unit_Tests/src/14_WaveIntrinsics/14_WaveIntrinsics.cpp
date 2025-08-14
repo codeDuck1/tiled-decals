@@ -98,7 +98,8 @@ float2              gMovePosition = {};
 ProfileToken gGpuProfileToken;
 
 /// UI
-UIComponent* pGui = NULL;
+UIWindowDesc gGuiDesc;
+bool         gGuiActive = true;
 
 enum RenderMode
 {
@@ -241,6 +242,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         const char* ppGpuProfilerName[1] = { "Graphics" };
@@ -348,36 +351,18 @@ public:
         {
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent("Render Modes", &guiDesc, &pGui);
+            gGuiDesc = {};
+            gGuiDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiDesc.mStartSize = vec2(450, 400);
+            gGuiDesc.pWindowTitle = "Render Modes";
+            gGuiDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                              UI_WINDOW_INIT_HEIGHT_FIT;
 
-            for (uint32_t i = 0; i < RenderModeCount; ++i)
-            {
-                if ((pRenderer->pGpu->mWaveOpsSupportFlags & gRequiredWaveFlags[i]) != gRequiredWaveFlags[i])
-                {
-                    continue;
-                }
-
-                RadioButtonWidget modeToggle;
-                modeToggle.pData = &gRenderModeToggles;
-                modeToggle.mRadioId = i;
-                luaRegisterWidget(uiAddComponentWidget(pGui, gLabels[i], &modeToggle, WIDGET_TYPE_RADIO_BUTTON));
-            }
-
-            // Radio button doesn't register any function to set it.
-            // Also radio buttons label is unusable in Lua script.
-#ifdef AUTOMATED_TESTING
-            DropdownWidget     ddRenderMode;
-            static const char* shorterLabels[RenderModeCount] = {
-                "Normal",        "WaveGetLaneIndex", "WaveIsFirstLane", "WaveGetMaxActiveIndex", "WaveActiveBallot", "WaveReadLaneFirst",
-                "WaveActiveSum", "WavePrefixSum",    "QuadReadAcross",
-            };
-            ddRenderMode.pData = (uint32_t*)&gRenderModeToggles;
-            ddRenderMode.pNames = shorterLabels;
-            ddRenderMode.mCount = sizeof(shorterLabels) / sizeof(shorterLabels[0]);
-            luaRegisterWidget(uiAddComponentWidget(pGui, "Render Mode", &ddRenderMode, WIDGET_TYPE_DROPDOWN));
-#endif
+            LuaWidgetVariableDesc luaVarDesc = {};
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pLabel = "Render Mode";
+            luaVarDesc.pUint = (uint32_t*)&gRenderModeToggles;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
             if (!addSwapChain())
                 return false;
@@ -428,7 +413,6 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTarget(pRenderer, pRenderTargetIntermediate);
-            uiRemoveComponent(pGui);
             unloadProfilerUI();
         }
 
@@ -441,6 +425,28 @@ public:
 
     void Update(float deltaTime)
     {
+        if (gGuiActive)
+        {
+            if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiDesc)))
+            {
+                uiLayoutAutoRows(1);
+                for (uint32_t i = 0; i < RenderModeCount; ++i)
+                {
+                    if ((pRenderer->pGpu->mWaveOpsSupportFlags & gRequiredWaveFlags[i]) != gRequiredWaveFlags[i])
+                    {
+                        continue;
+                    }
+
+                    bool isActiveMode = gRenderModeToggles == (int32_t)i;
+                    if (UI_WIDGET_IS_CHANGED(uiRadioButton(gLabels[i], &isActiveMode)) && isActiveMode)
+                    {
+                        gRenderModeToggles = i;
+                    }
+                }
+            }
+            uiEndWidgetWindow();
+        }
+
         if (!uiIsFocused())
         {
             if (inputGetValue(0, CUSTOM_PT_DOWN))
@@ -453,7 +459,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -577,7 +583,7 @@ public:
         float2 txtSize = cmdDrawCpuProfile(cmd, float2(8.0f, 15.0f), &frameTimeDraw);
         cmdDrawGpuProfile(cmd, float2(8.f, txtSize.y + 75.f), gGpuProfileToken, &frameTimeDraw);
 
-        cmdDrawUserInterface(cmd);
+        cmdDrawUserInterface(cmd, pScreenRenderTarget, gGpuProfileToken);
         cmdBindRenderTargets(cmd, NULL);
         cmdEndDebugMarker(cmd);
 

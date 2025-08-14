@@ -130,7 +130,8 @@ PlanetInfoStruct gPlanetInfoData[gNumPlanets];
 ICamera* pCamera = NULL;
 
 /// UI
-UIComponent* pGui;
+UIWindowDesc gGuiWindowDesc;
+bool         gGuiActive = true;
 
 const char* pSkyBoxImageFileNames[] = {
     "Skybox_right1.tex", "Skybox_left2.tex", "Skybox_top3.tex", "Skybox_bottom4.tex", "Skybox_front5.tex", "Skybox_back6.tex",
@@ -358,6 +359,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
@@ -587,38 +590,45 @@ public:
         {
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent(GetName(), &guiDesc, &pGui);
+            gGuiWindowDesc = {};
+            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+            gGuiWindowDesc.pWindowTitle = GetName();
+            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                                    UI_WINDOW_INIT_HEIGHT_FIT;
 
-            // Reset graphics with a button.
-            // Show this checkbox only when multiple GPUs are present
-            if (gMultiGpuAvailable)
+            // register UI functionality for Lua
             {
-                CheckboxWidget multiGpuCheckbox;
-                multiGpuCheckbox.pData = &gMultiGpuUi;
-                UIWidget* pMultiGPUToggle = uiAddComponentWidget(pGui, "Enable Multi GPU", &multiGpuCheckbox, WIDGET_TYPE_CHECKBOX);
-                uiSetWidgetOnEditedCallback(pMultiGPUToggle, nullptr, SwitchGpuMode);
-                luaRegisterWidget(pMultiGPUToggle);
+                LuaWidgetVariableDesc luaVarDesc = {};
+                LuaWidgetFunctionDesc luaFuncDesc = {};
+
+                if (gMultiGpuAvailable)
+                {
+                    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+                    luaVarDesc.pLabel = "Enable Multi GPU";
+                    luaVarDesc.pBool = &gMultiGPU;
+                    luaRegisterWidgetVariable(&luaVarDesc);
+                    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+                    luaFuncDesc.pLabel = "Enable Multi GPU";
+                    luaFuncDesc.pFuncData = NULL;
+                    luaFuncDesc.pFunc = SwitchGpuMode;
+                    luaRegisterWidgetFunction(&luaFuncDesc);
+                }
+
+                luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+                luaVarDesc.pLabel = "Camera Horizontal FoV";
+                luaVarDesc.pFloat = &gFoVH;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+                luaVarDesc.pLabel = "Test Scripts";
+                luaVarDesc.pUint = &gCurrentScriptIndex;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+                luaFuncDesc.pLabel = "Run";
+                luaFuncDesc.pFuncData = NULL;
+                luaFuncDesc.pFunc = RunScript;
+                luaRegisterWidgetFunction(&luaFuncDesc);
             }
-
-            SliderFloatWidget camHorFovSlider;
-            camHorFovSlider.pData = &gFoVH;
-            camHorFovSlider.mMin = 30.0f;
-            camHorFovSlider.mMax = 179.0f;
-            camHorFovSlider.mStep = 1.0f;
-            luaRegisterWidget(uiAddComponentWidget(pGui, "Camera Horizontal FoV", &camHorFovSlider, WIDGET_TYPE_SLIDER_FLOAT));
-
-            DropdownWidget ddTestScripts;
-            ddTestScripts.pData = &gCurrentScriptIndex;
-            ddTestScripts.pNames = gTestScripts;
-            ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-            luaRegisterWidget(uiAddComponentWidget(pGui, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
-
-            ButtonWidget bRunScript;
-            UIWidget*    pRunScript = uiAddComponentWidget(pGui, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-            uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-            luaRegisterWidget(pRunScript);
 
             if (!addSwapChain())
                 return false;
@@ -674,7 +684,6 @@ public:
             for (uint32_t i = 0; i < gViewCount; ++i)
                 removeRenderTarget(pRenderer, pDepthBuffers[i]);
 
-            uiRemoveComponent(pGui);
             unloadProfilerUI();
         }
 
@@ -687,6 +696,37 @@ public:
 
     void Update(float deltaTime)
     {
+        if (gGuiActive)
+        {
+            if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
+            {
+                // Reset graphics with a button.
+                // Show this checkbox only when multiple GPUs are present
+                if (gMultiGpuAvailable)
+                {
+                    uiLayoutAutoRows(1);
+                    if (UI_WIDGET_IS_CHANGED(uiCheckbox("Enable Multi GPU", &gMultiGpuUi)))
+                    {
+                        SwitchGpuMode(NULL);
+                    }
+                }
+
+                uiLayoutAutoRows(2);
+                uiLabel("Camera Horizontal FoV", ALIGN_LEFT);
+                uiSliderFloat(&gFoVH, 30.0f, 179.0f, 1.0f);
+
+                int testScriptsCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+                uiLabel("Test Scripts", ALIGN_LEFT);
+                gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, testScriptsCount, gCurrentScriptIndex));
+                uiLayoutAutoRows(1);
+                if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
+                {
+                    RunScript(NULL);
+                }
+            }
+            uiEndWidgetWindow();
+        }
+
         if (!uiIsFocused())
         {
             pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
@@ -702,7 +742,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -894,7 +934,7 @@ public:
                     txtOrigY += txtSize.y + txtIndentY;
                 }
 
-                cmdDrawUserInterface(cmd);
+                cmdDrawUserInterface(cmd, pRenderTarget, gGpuProfilerTokens[i]);
 
                 cmdBindRenderTargets(cmd, NULL);
 

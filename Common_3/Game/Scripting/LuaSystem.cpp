@@ -64,6 +64,8 @@ static uint32_t    sRuntimeScriptIter = 0;
 
 #ifdef ENABLE_FORGE_UI
 
+typedef void (*WidgetCallback)(void* pUserData);
+
 //////////////////////////////
 // PRIVATE HELPER FUNCTIONS //
 //////////////////////////////
@@ -88,503 +90,182 @@ static void fixLuaName(bstring* str)
     str->slen = (int)(left - (const char*)&str->data[0]);
 }
 
-void registerCollapsingHeaderWidgetLua(const UIWidget* pWidget)
+void registerWidgetFloat(bstring* functionName, float* var)
 {
-    const CollapsingHeaderWidget* pOriginalWidget = (const CollapsingHeaderWidget*)(pWidget->pWidget);
-    for (uint32_t i = 0; i < pOriginalWidget->mWidgetsCount; ++i)
-        REGISTER_LUA_WIDGET(pOriginalWidget->pGroupedWidgets[i]);
-}
-
-void registerSliderFloatWidgetLua(const UIWidget* pWidget)
-{
-    const SliderFloatWidget* pOriginalWidget = (const SliderFloatWidget*)(pWidget->pWidget);
-
-    float*        data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 *data = (float)state->GetNumberArg(1);
+                                 *var = (float)state->GetNumberArg(1);
                                  return 0;
                              });
 
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    functionName->data[0] = 'G';
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 state->PushResultNumber((double)*data);
+                                 state->PushResultNumber((double)*var);
                                  return 1;
                              });
-    bdestroy(&functionName);
 }
 
-void registerSliderFloat2WidgetLua(const UIWidget* pWidget)
+void registerWidgetFloat2(bstring* functionName, float2* var)
 {
-    const SliderFloat2Widget* pOriginalWidget = (const SliderFloat2Widget*)(pWidget->pWidget);
-
-    float2*       data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 data->x = (float)state->GetNumberArg(1);
-                                 data->y = (float)state->GetNumberArg(2);
+                                 var->x = (float)state->GetNumberArg(1);
+                                 var->y = (float)state->GetNumberArg(2);
                                  return 0;
                              });
 
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    functionName->data[0] = 'G';
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 state->PushResultNumber((double)data->x);
-                                 state->PushResultNumber((double)data->y);
+                                 state->PushResultNumber((double)var->x);
+                                 state->PushResultNumber((double)var->y);
                                  return 2;
                              });
-    bdestroy(&functionName);
 }
 
-void registerSliderFloat3WidgetLua(const UIWidget* pWidget)
+void registerWidgetFloat3(bstring* functionName, float3* var)
 {
-    const SliderFloat3Widget* pOriginalWidget = (const SliderFloat3Widget*)(pWidget->pWidget);
-
-    float3*       data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 data->x = (float)state->GetNumberArg(1);
-                                 data->y = (float)state->GetNumberArg(2);
-                                 data->z = (float)state->GetNumberArg(3);
+                                 var->x = (float)state->GetNumberArg(1);
+                                 var->y = (float)state->GetNumberArg(2);
+                                 var->z = (float)state->GetNumberArg(3);
                                  return 0;
                              });
 
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    functionName->data[0] = 'G';
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 state->PushResultNumber((double)data->x);
-                                 state->PushResultNumber((double)data->y);
-                                 state->PushResultNumber((double)data->z);
+                                 state->PushResultNumber((double)var->x);
+                                 state->PushResultNumber((double)var->y);
+                                 state->PushResultNumber((double)var->z);
                                  return 3;
                              });
-    bdestroy(&functionName);
 }
 
-void registerSliderFloat4WidgetLua(const UIWidget* pWidget)
+void registerWidgetFloat4(bstring* functionName, float4* var)
 {
-    const SliderFloat4Widget* pOriginalWidget = (const SliderFloat4Widget*)(pWidget->pWidget);
-
-    float4*       data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 data->x = (float)state->GetNumberArg(1);
-                                 data->y = (float)state->GetNumberArg(2);
-                                 data->z = (float)state->GetNumberArg(3);
-                                 data->w = (float)state->GetNumberArg(4);
+                                 var->x = (float)state->GetNumberArg(1);
+                                 var->y = (float)state->GetNumberArg(2);
+                                 var->z = (float)state->GetNumberArg(3);
+                                 var->w = (float)state->GetNumberArg(4);
                                  return 0;
                              });
 
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    functionName->data[0] = 'G';
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 state->PushResultNumber((double)data->x);
-                                 state->PushResultNumber((double)data->y);
-                                 state->PushResultNumber((double)data->z);
-                                 state->PushResultNumber((double)data->w);
+                                 state->PushResultNumber((double)var->x);
+                                 state->PushResultNumber((double)var->y);
+                                 state->PushResultNumber((double)var->z);
+                                 state->PushResultNumber((double)var->w);
                                  return 4;
                              });
-    bdestroy(&functionName);
 }
 
-void registerSliderIntWidgetLua(const UIWidget* pWidget)
+void registerWidgetInt(bstring* functionName, int32_t* var)
 {
-    const SliderIntWidget* pOriginalWidget = (const SliderIntWidget*)(pWidget->pWidget);
-
-    int32_t*      data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 *data = (int32_t)state->GetIntegerArg(1);
+                                 *var = (int32_t)state->GetIntegerArg(1);
                                  return 0;
                              });
 
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    functionName->data[0] = 'G';
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 state->PushResultInteger((int)*data);
+                                 state->PushResultInteger((int)*var);
                                  return 1;
                              });
-    bdestroy(&functionName);
 }
 
-void registerSliderUintWidgetLua(const UIWidget* pWidget)
+void registerWidgetUint(bstring* functionName, uint32_t* var)
 {
-    const SliderUintWidget* pOriginalWidget = (const SliderUintWidget*)(pWidget->pWidget);
-
-    uint32_t*     data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 *data = (uint32_t)state->GetIntegerArg(1);
+                                 *var = (uint32_t)state->GetIntegerArg(1);
                                  return 0;
                              });
 
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    functionName->data[0] = 'G';
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 state->PushResultInteger((int)*data);
+                                 state->PushResultInteger((int)*var);
                                  return 1;
                              });
-    bdestroy(&functionName);
 }
 
-void registerCheckboxWidgetLua(const UIWidget* pWidget)
+void registerWidgetSize(bstring* functionName, size_t* var)
 {
-    const CheckboxWidget* pOriginalWidget = (const CheckboxWidget*)(pWidget->pWidget);
-
-    bool*         data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 *data = (bool)state->GetIntegerArg(1);
+                                 *var = (size_t)state->GetIntegerArg(1);
                                  return 0;
                              });
 
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    functionName->data[0] = 'G';
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 state->PushResultInteger((int)*data);
+                                 state->PushResultInteger((int)*var);
                                  return 1;
                              });
-    bdestroy(&functionName);
 }
 
-void registerOneLineCheckboxWidgetLua(const UIWidget* pWidget)
+void registerWidgetBool(bstring* functionName, bool* var)
 {
-    const OneLineCheckboxWidget* pOriginalWidget = (const OneLineCheckboxWidget*)(pWidget->pWidget);
-
-    bool*         data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 *data = (bool)state->GetIntegerArg(1);
+                                 *var = (bool)state->GetIntegerArg(1);
                                  return 0;
                              });
 
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
+    functionName->data[0] = 'G';
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 state->PushResultInteger((int)*data);
+                                 state->PushResultInteger((int)*var);
                                  return 1;
                              });
-    bdestroy(&functionName);
 }
 
-void registerDropdownWidgetLua(const UIWidget* pWidget)
+void registerWidgetText(bstring* functionName, bstring* var)
 {
-    const DropdownWidget* pOriginalWidget = (const DropdownWidget*)(pWidget->pWidget);
-
-    uint32_t*     data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 4];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
-                             {
-                                 *data = (uint32_t)state->GetIntegerArg(1);
-                                 return 0;
-                             });
-
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
-                             {
-                                 state->PushResultInteger((int)*data);
-                                 return 1;
-                             });
-
-    bassignliteral(&functionName, "Size");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [size = pOriginalWidget->mCount](ILuaStateWrap* state) -> int
-                             {
-                                 state->PushResultInteger((int)size);
-                                 return 1;
-                             });
-    bdestroy(&functionName);
-}
-
-void registerProgressBarWidgetLua(const UIWidget* pWidget)
-{
-    const ProgressBarWidget* pOriginalWidget = (const ProgressBarWidget*)(pWidget->pWidget);
-
-    size_t*       data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
-                             {
-                                 *data = (size_t)state->GetIntegerArg(1);
-                                 return 0;
-                             });
-
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
-                             {
-                                 state->PushResultInteger((int)*data);
-                                 return 1;
-                             });
-    bdestroy(&functionName);
-}
-
-void registerColorSliderWidgetLua(const UIWidget* pWidget)
-{
-    const ColorSliderWidget* pOriginalWidget = (const ColorSliderWidget*)(pWidget->pWidget);
-
-    float4*       data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
-                             {
-                                 data->x = (float)state->GetNumberArg(1);
-                                 data->y = (float)state->GetNumberArg(2);
-                                 data->z = (float)state->GetNumberArg(3);
-                                 data->w = (float)state->GetNumberArg(4);
-                                 return 0;
-                             });
-
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
-                             {
-                                 state->PushResultNumber((double)data->x);
-                                 state->PushResultNumber((double)data->y);
-                                 state->PushResultNumber((double)data->z);
-                                 state->PushResultNumber((double)data->w);
-                                 return 4;
-                             });
-    bdestroy(&functionName);
-}
-
-void registerColorPickerWidgetLua(const UIWidget* pWidget)
-{
-    const ColorPickerWidget* pOriginalWidget = (const ColorPickerWidget*)(pWidget->pWidget);
-
-    float4*       data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
-                             {
-                                 data->x = (float)state->GetNumberArg(1);
-                                 data->y = (float)state->GetNumberArg(2);
-                                 data->z = (float)state->GetNumberArg(3);
-                                 data->w = (float)state->GetNumberArg(4);
-                                 return 0;
-                             });
-
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
-                             {
-                                 state->PushResultNumber((double)data->x);
-                                 state->PushResultNumber((double)data->y);
-                                 state->PushResultNumber((double)data->z);
-                                 state->PushResultNumber((double)data->w);
-                                 return 4;
-                             });
-    bdestroy(&functionName);
-}
-
-void registerColor3PickerWidgetLua(const UIWidget* pWidget)
-{
-    const Color3PickerWidget* pOriginalWidget = (const Color3PickerWidget*)(pWidget->pWidget);
-
-    float3*       data = pOriginalWidget->pData;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
-                             {
-                                 data->x = (float)state->GetNumberArg(1);
-                                 data->y = (float)state->GetNumberArg(2);
-                                 data->z = (float)state->GetNumberArg(3);
-                                 return 0;
-                             });
-
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [data](ILuaStateWrap* state) -> int
-                             {
-                                 state->PushResultNumber((double)data->x);
-                                 state->PushResultNumber((double)data->y);
-                                 state->PushResultNumber((double)data->z);
-                                 return 3;
-                             });
-    bdestroy(&functionName);
-}
-
-void registerTextboxWidgetLua(const UIWidget* pWidget)
-{
-    const TextboxWidget* pOriginalWidget = (const TextboxWidget*)(pWidget->pWidget);
-
-    bstring*      pText = pOriginalWidget->pText;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [pText](ILuaStateWrap* state) -> int
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
                                  const char* str;
                                  state->GetStringArg(1, &str);
                                  if (!str)
                                      str = "";
-                                 bassigncstr(pText, str);
+                                 bassigncstr(var, str);
                                  return 0;
                              });
 
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [pText](ILuaStateWrap* state) -> int
+    functionName->data[0] = 'G';
+    pLuaManager->SetFunction((const char*)functionName->data,
+                             [var](ILuaStateWrap* state) -> int
                              {
-                                 state->PushResultString((const char*)pText->data);
+                                 state->PushResultString((const char*)var->data);
                                  return 1;
                              });
-    bdestroy(&functionName);
-}
-
-void registerDynamicTextWidgetLua(const UIWidget* pWidget)
-{
-    const DynamicTextWidget* pOriginalWidget = (const DynamicTextWidget*)(pWidget->pWidget);
-
-    bstring*      pText = pOriginalWidget->pText;
-    float4*       pColor = pOriginalWidget->pColor;
-    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
-    bstring       functionName = bemptyfromarr(buf);
-
-    bcatliteral(&functionName, "Set");
-    bcatcstr(&functionName, pWidget->mLabel);
-    fixLuaName(&functionName);
-
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [pText, pColor](ILuaStateWrap* state) -> int
-                             {
-                                 const char* str;
-                                 state->GetStringArg(1, &str);
-                                 if (!str)
-                                     str = "";
-                                 bassigncstr(pText, str);
-
-                                 pColor->x = (float)state->GetNumberArg(2);
-                                 pColor->y = (float)state->GetNumberArg(3);
-                                 pColor->z = (float)state->GetNumberArg(4);
-                                 pColor->w = (float)state->GetNumberArg(5);
-                                 return 0;
-                             });
-
-    functionName.data[0] = 'G';
-    pLuaManager->SetFunction((const char*)functionName.data,
-                             [pText, pColor](ILuaStateWrap* state) -> int
-                             {
-                                 state->PushResultString((const char*)pText->data);
-                                 state->PushResultNumber(pColor->x);
-                                 state->PushResultNumber(pColor->y);
-                                 state->PushResultNumber(pColor->z);
-                                 state->PushResultNumber(pColor->w);
-                                 return 5;
-                             });
-    bdestroy(&functionName);
 }
 
 #endif
@@ -832,222 +513,165 @@ void luaQueueScriptToRun(LuaScriptDesc* pDesc)
 #endif
 }
 
-void luaRegisterWidget(const void* pWidgetHandle)
+void luaRegisterWidgetFunction(LuaWidgetFunctionDesc* pDesc)
 {
 #if defined(ENABLE_FORGE_UI) && defined(ENABLE_FORGE_SCRIPTING)
-    ASSERT(pWidgetHandle);
-    const UIWidget* pWidget = (const UIWidget*)pWidgetHandle;
+    ASSERT(pDesc);
 
     unsigned char buf[MAX_LABEL_STR_LENGTH + 32];
-    unsigned char labelBuf[MAX_LABEL_STR_LENGTH];
 
     bstring functionName = bemptyfromarr(buf);
-    bstring label = bemptyfromarr(labelBuf);
 
-    bassigncstr(&label, pWidget->mLabel);
+    bassigncstr(&functionName, pDesc->pLabel);
 
-    fixLuaName(&label);
+    fixLuaName(&functionName);
 
-    if (pWidget->pOnHover)
+    // handle post fixes for function names
+    switch (pDesc->mType)
     {
-        bassign(&functionName, &label);
+    case LUA_WIDGET_FUNCTION_NONE:
+        ASSERTFAIL("No function type was provided when registering a Lua widget function with name %s", pDesc->pLabel);
+        break;
+    case LUA_WIDGET_FUNCTION_ON_HOVER:
         bcatliteral(&functionName, "OnHover");
-        pLuaManager->SetFunction((const char*)functionName.data,
-                                 [fn = pWidget->pOnHover, data = pWidget->pOnHoverUserData](ILuaStateWrap* state) -> int
-                                 {
-                                     UNREF_PARAM(state);
-                                     fn(data);
-                                     return 0;
-                                 });
-    }
-    if (pWidget->pOnActive)
-    {
-        bassign(&functionName, &label);
+        break;
+    case LUA_WIDGET_FUNCTION_ON_ACTIVE:
         bcatliteral(&functionName, "OnActive");
-        pLuaManager->SetFunction((const char*)functionName.data,
-                                 [fn = pWidget->pOnActive, data = pWidget->pOnActiveUserData](ILuaStateWrap* state) -> int
-                                 {
-                                     UNREF_PARAM(state);
-                                     fn(data);
-                                     return 0;
-                                 });
-    }
-    if (pWidget->pOnFocus)
-    {
-        bassign(&functionName, &label);
+        break;
+    case LUA_WIDGET_FUNCTION_ON_FOCUS:
         bcatliteral(&functionName, "OnFocus");
-        pLuaManager->SetFunction((const char*)functionName.data,
-                                 [fn = pWidget->pOnFocus, data = pWidget->pOnFocusUserData](ILuaStateWrap* state) -> int
-                                 {
-                                     UNREF_PARAM(state);
-                                     fn(data);
-                                     return 0;
-                                 });
-    }
-    if (pWidget->pOnEdited)
-    {
-        bassign(&functionName, &label);
+        break;
+    case LUA_WIDGET_FUNCTION_ON_EDITED:
         bcatliteral(&functionName, "OnEdited");
-        pLuaManager->SetFunction((const char*)functionName.data,
-                                 [fn = pWidget->pOnEdited, data = pWidget->pOnEditedUserData](ILuaStateWrap* state) -> int
-                                 {
-                                     UNREF_PARAM(state);
-                                     fn(data);
-                                     return 0;
-                                 });
-    }
-    if (pWidget->pOnDeactivated)
-    {
-        bassign(&functionName, &label);
+        break;
+    case LUA_WIDGET_FUNCTION_ON_DEACTIVATED:
         bcatliteral(&functionName, "OnDeactivated");
-        pLuaManager->SetFunction((const char*)functionName.data,
-                                 [fn = pWidget->pOnDeactivated, data = pWidget->pOnDeactivatedUserData](ILuaStateWrap* state) -> int
-                                 {
-                                     UNREF_PARAM(state);
-                                     fn(data);
-                                     return 0;
-                                 });
-    }
-    if (pWidget->pOnDeactivatedAfterEdit)
-    {
-        bassign(&functionName, &label);
+        break;
+    case LUA_WIDGET_FUNCTION_ON_DEACTIVATED_AFTER_EDIT:
         bcatliteral(&functionName, "OnDeactivatedAfterEdit");
-        pLuaManager->SetFunction(
-            (const char*)functionName.data,
-            [fn = pWidget->pOnDeactivatedAfterEdit, data = pWidget->pOnDeactivatedAfterEditUserData](ILuaStateWrap* state) -> int
-            {
-                UNREF_PARAM(state);
-                fn(data);
-                return 0;
-            });
-    }
-    bdestroy(&functionName);
-    bdestroy(&label);
-
-    switch (pWidget->mType)
-    {
-    case WIDGET_TYPE_COLLAPSING_HEADER:
-    {
-        registerCollapsingHeaderWidgetLua(pWidget);
         break;
     }
 
+    pLuaManager->SetFunction((const char*)functionName.data,
+                             [fn = (WidgetCallback)pDesc->pFunc, data = pDesc->pFuncData](ILuaStateWrap* state) -> int
+                             {
+                                 UNREF_PARAM(state);
+                                 fn(data);
+                                 return 0;
+                             });
+
+    bdestroy(&functionName);
+#else
+    (void)pDesc;
+    LOGF(LogLevel::eWARNING, "Attempting to use Forge Lua Scripting without define!");
+    LOGF(LogLevel::eWARNING, "Make sure to define 'ENABLE_FORGE_SCRIPTING' for Scripting to work!");
+#endif
+}
+
+void luaRegisterWidgetVariable(LuaWidgetVariableDesc* pDesc)
+{
+#if defined(ENABLE_FORGE_UI) && defined(ENABLE_FORGE_SCRIPTING)
+    ASSERT(pDesc);
+
+    unsigned char buf[MAX_LABEL_STR_LENGTH + 3];
+    bstring       functionName = bemptyfromarr(buf);
+
+    bcatliteral(&functionName, "Set");
+    bcatcstr(&functionName, pDesc->pLabel);
+    fixLuaName(&functionName);
+
+    UIWidgetType type = (UIWidgetType)pDesc->mWidgetType;
+
+    switch (type)
+    {
     case WIDGET_TYPE_SLIDER_FLOAT:
     {
-        registerSliderFloatWidgetLua(pWidget);
+        registerWidgetFloat(&functionName, pDesc->pFloat);
         break;
     }
 
     case WIDGET_TYPE_SLIDER_FLOAT2:
     {
-        registerSliderFloat2WidgetLua(pWidget);
+        registerWidgetFloat2(&functionName, pDesc->pFloat2);
         break;
     }
 
     case WIDGET_TYPE_SLIDER_FLOAT3:
+    case WIDGET_TYPE_COLOR3_PICKER:
     {
-        registerSliderFloat3WidgetLua(pWidget);
+        registerWidgetFloat3(&functionName, pDesc->pFloat3);
         break;
     }
 
     case WIDGET_TYPE_SLIDER_FLOAT4:
+    case WIDGET_TYPE_COLOR_RGBA32_SLIDER:
+    case WIDGET_TYPE_COLOR_PICKER:
     {
-        registerSliderFloat4WidgetLua(pWidget);
+        registerWidgetFloat4(&functionName, pDesc->pFloat4);
         break;
     }
 
     case WIDGET_TYPE_SLIDER_INT:
+    case WIDGET_TYPE_DROPDOWN:
     {
-        registerSliderIntWidgetLua(pWidget);
+        registerWidgetInt(&functionName, pDesc->pInt);
         break;
     }
 
     case WIDGET_TYPE_SLIDER_UINT:
+    case WIDGET_TYPE_COLOR_RGBA8_SLIDER:
     {
-        registerSliderUintWidgetLua(pWidget);
+        registerWidgetUint(&functionName, pDesc->pUint);
         break;
     }
 
     case WIDGET_TYPE_CHECKBOX:
     {
-        registerCheckboxWidgetLua(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_ONE_LINE_CHECKBOX:
-    {
-        registerOneLineCheckboxWidgetLua(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_DROPDOWN:
-    {
-        registerDropdownWidgetLua(pWidget);
+        registerWidgetBool(&functionName, pDesc->pBool);
         break;
     }
 
     case WIDGET_TYPE_PROGRESS_BAR:
     {
-        registerProgressBarWidgetLua(pWidget);
+        registerWidgetSize(&functionName, pDesc->pSize);
         break;
     }
 
-    case WIDGET_TYPE_COLOR_SLIDER:
-    {
-        registerColorSliderWidgetLua(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLOR_PICKER:
-    {
-        registerColorPickerWidgetLua(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_COLOR3_PICKER:
-    {
-        registerColor3PickerWidgetLua(pWidget);
-        break;
-    }
-
-    case WIDGET_TYPE_TEXTBOX:
-    {
-        registerTextboxWidgetLua(pWidget);
-        break;
-    }
-
+    case WIDGET_TYPE_TEXTBOX: // TODO: do we need to change color?
     case WIDGET_TYPE_DYNAMIC_TEXT:
     {
-        registerDynamicTextWidgetLua(pWidget);
+        registerWidgetText(&functionName, pDesc->pText);
         break;
     }
 
+    case WIDGET_TYPE_COLLAPSING_HEADER:
     case WIDGET_TYPE_RADIO_BUTTON:
-    case WIDGET_TYPE_CURSOR_LOCATION:
     case WIDGET_TYPE_COLUMN:
     case WIDGET_TYPE_HISTOGRAM:
     case WIDGET_TYPE_PLOT_LINES:
     case WIDGET_TYPE_DEBUG_TEXTURES:
     case WIDGET_TYPE_LABEL:
     case WIDGET_TYPE_COLOR_LABEL:
-    case WIDGET_TYPE_HORIZONTAL_SPACE:
     case WIDGET_TYPE_SEPARATOR:
     case WIDGET_TYPE_VERTICAL_SEPARATOR:
     case WIDGET_TYPE_BUTTON:
     case WIDGET_TYPE_FILLED_RECT:
-    case WIDGET_TYPE_DRAW_TEXT:
-    case WIDGET_TYPE_DRAW_TOOLTIP:
-    case WIDGET_TYPE_DRAW_LINE:
-    case WIDGET_TYPE_DRAW_CURVE:
+    case WIDGET_TYPE_TOOLTIP:
+    case WIDGET_TYPE_LINE:
+    case WIDGET_TYPE_CURVE:
     {
+        ASSERTFAIL(
+            "No data will be modified when registering a Widget of the provided type. Please remove this luaRegisterWidgetFunction call.");
         break;
     }
 
     default:
     {
-        ASSERT(0 && "Trying to register a Widget of incompatible type!");
+        ASSERTFAIL("Trying to register a Widget of incompatible type!");
     }
     }
+
+    bdestroy(&functionName);
 #else
     (void)pWidgetHandle;
     LOGF(LogLevel::eWARNING, "Attempting to use Forge Lua Scripting without define!");

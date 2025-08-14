@@ -3,4 +3,6 @@ if loader.GetSelectAPI ~= nil then
 	selectedAPIIndex = loader.GetSelectAPI()
 end
 
-loader.RequestScreenshotCapture("API" .. selectedAPIIndex .. "_ReloadShader")
+if loader.RequestScreenshotCapture ~= nil then
+	loader.RequestScreenshotCapture("API" .. selectedAPIIndex .. "_ReloadShader")
+end

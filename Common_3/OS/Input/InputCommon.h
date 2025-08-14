@@ -486,51 +486,6 @@ look_y; analog; VGPAD_RY; 0.005f; removedt)");
 #endif
 }
 
-#if defined(ENABLE_FORGE_UI)
-#include "../../Application/ThirdParty/OpenSource/imgui/imgui.h"
-void InputFillImguiKeyMap(InputEnum* keyMap)
-{
-    keyMap[ImGuiKey_Tab - ImGuiKey_NamedKey_BEGIN] = K_TAB;
-    keyMap[ImGuiKey_LeftArrow - ImGuiKey_NamedKey_BEGIN] = K_LEFTARROW;
-    keyMap[ImGuiKey_RightArrow - ImGuiKey_NamedKey_BEGIN] = K_RIGHTARROW;
-    keyMap[ImGuiKey_UpArrow - ImGuiKey_NamedKey_BEGIN] = K_UPARROW;
-    keyMap[ImGuiKey_DownArrow - ImGuiKey_NamedKey_BEGIN] = K_DOWNARROW;
-    keyMap[ImGuiKey_PageUp - ImGuiKey_NamedKey_BEGIN] = K_PGUP;
-    keyMap[ImGuiKey_PageDown - ImGuiKey_NamedKey_BEGIN] = K_PGDN;
-    keyMap[ImGuiKey_Home - ImGuiKey_NamedKey_BEGIN] = K_HOME;
-    keyMap[ImGuiKey_End - ImGuiKey_NamedKey_BEGIN] = K_END;
-    keyMap[ImGuiKey_Delete - ImGuiKey_NamedKey_BEGIN] = K_DEL;
-    keyMap[ImGuiKey_Space - ImGuiKey_NamedKey_BEGIN] = K_SPACE;
-    keyMap[ImGuiKey_Backspace - ImGuiKey_NamedKey_BEGIN] = K_BACKSPACE;
-    keyMap[ImGuiKey_Enter - ImGuiKey_NamedKey_BEGIN] = K_ENTER;
-    keyMap[ImGuiKey_Escape - ImGuiKey_NamedKey_BEGIN] = K_ESCAPE;
-
-    keyMap[ImGuiKey_GamepadStart - ImGuiKey_NamedKey_BEGIN] = GPAD_START;
-    keyMap[ImGuiKey_GamepadBack - ImGuiKey_NamedKey_BEGIN] = GPAD_BACK;
-    keyMap[ImGuiKey_GamepadDpadLeft - ImGuiKey_NamedKey_BEGIN] = GPAD_LEFT;
-    keyMap[ImGuiKey_GamepadDpadRight - ImGuiKey_NamedKey_BEGIN] = GPAD_RIGHT;
-    keyMap[ImGuiKey_GamepadDpadUp - ImGuiKey_NamedKey_BEGIN] = GPAD_UP;
-    keyMap[ImGuiKey_GamepadDpadDown - ImGuiKey_NamedKey_BEGIN] = GPAD_DOWN;
-    keyMap[ImGuiKey_GamepadFaceLeft - ImGuiKey_NamedKey_BEGIN] = GPAD_X;
-    keyMap[ImGuiKey_GamepadFaceRight - ImGuiKey_NamedKey_BEGIN] = GPAD_B;
-    keyMap[ImGuiKey_GamepadFaceUp - ImGuiKey_NamedKey_BEGIN] = GPAD_Y;
-    keyMap[ImGuiKey_GamepadFaceDown - ImGuiKey_NamedKey_BEGIN] = GPAD_A;
-    keyMap[ImGuiKey_GamepadL1 - ImGuiKey_NamedKey_BEGIN] = GPAD_L1;
-    keyMap[ImGuiKey_GamepadR1 - ImGuiKey_NamedKey_BEGIN] = GPAD_R1;
-    keyMap[ImGuiKey_GamepadL2 - ImGuiKey_NamedKey_BEGIN] = GPAD_L2;
-    keyMap[ImGuiKey_GamepadR2 - ImGuiKey_NamedKey_BEGIN] = GPAD_R2;
-    keyMap[ImGuiKey_GamepadL3 - ImGuiKey_NamedKey_BEGIN] = GPAD_L3;
-    keyMap[ImGuiKey_GamepadR3 - ImGuiKey_NamedKey_BEGIN] = GPAD_R3;
-
-    keyMap[ImGuiKey_MouseLeft - ImGuiKey_NamedKey_BEGIN] = MOUSE_1;
-    keyMap[ImGuiKey_MouseRight - ImGuiKey_NamedKey_BEGIN] = MOUSE_2;
-    keyMap[ImGuiKey_MouseMiddle - ImGuiKey_NamedKey_BEGIN] = MOUSE_3;
-    keyMap[ImGuiKey_MouseX1 - ImGuiKey_NamedKey_BEGIN] = MOUSE_X;
-    keyMap[ImGuiKey_MouseX2 - ImGuiKey_NamedKey_BEGIN] = MOUSE_Y;
-    keyMap[ImGuiKey_MouseWheelX - ImGuiKey_NamedKey_BEGIN] = MOUSE_WHEEL_UP;
-    keyMap[ImGuiKey_MouseWheelY - ImGuiKey_NamedKey_BEGIN] = MOUSE_WHEEL_DOWN;
-}
-#endif
 /************************************************************************/
 // IInput implementation
 /************************************************************************/

@@ -21,31 +21,24 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+#include "NuklearResources.h"
 
-#include "ImGuiResources.h"
-
-STRUCT(PS_INPUT)
+STRUCT(PsIn)
 {
-	DATA(float4, pos, SV_Position);
-	DATA(float4, col, COLOR0);
-	DATA(float2, uv, TEXCOORD0);
+	DATA(float4, position, SV_Position);
+	DATA(float2, texCoord, TEXCOORD);
+};
+
+STRUCT(FSOutput)
+{
+	DATA(float4, FragmentOutput, SV_Target);
 };
 
 ROOT_SIGNATURE(DefaultRootSignature)
-float4 PS_MAIN( PS_INPUT In )
+FSOutput PS_MAIN( PsIn In )
 {
-	INIT_MAIN;
-	float4 Out = f4(0);
-#if SAMPLE_COUNT == 1
-	Out = In.col * SampleTex2D(gTexture, gSamplerBilinearClamp, In.uv);
-#else
-	GetDimensionsMS(gTexture, texSize);
-	uint2 coord = uint2(float2(texSize) * In.uv);
-	for (int s = 0; s < SAMPLE_COUNT; ++s)
-	{
-		Out += LoadTex2DMS(gTexture, gSamplerBilinearClamp, coord, s);
-	}
-	Out = In.col * (Out / SAMPLE_COUNT);
-#endif
-	RETURN(Out);
+    INIT_MAIN;
+    FSOutput Out;
+	Out.FragmentOutput = SampleTex2D(gUITexture, gSamplerPointClamp, In.texCoord);
+    RETURN(Out);
 }

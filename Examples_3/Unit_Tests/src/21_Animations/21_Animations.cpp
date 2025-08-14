@@ -186,9 +186,10 @@ void RunScript(void* pUserData)
 
 unsigned int gNumRigs = 1; // Determines the number of rigs to update and draw
 
-UIComponent* pStandaloneAnimationsGUIWindow = NULL;
+UIWindowDesc gStandaloneAnimationsDesc;
 // Specific UIComponents for each animation example
-UIComponent* AnimationControlsGUIWindow[ANIMATIONCOUNT];
+UIWindowDesc gAnimationControlsDesc[ANIMATIONCOUNT];
+bool         gEnableUIRendering = true;
 
 // AnimatedObjects
 AnimatedObject gStickFigureAnimObject[MAX_ANIMATED_OBJECTS];
@@ -1084,13 +1085,6 @@ void RunAnimation(void* pUserData)
     ResetAnimations();
     ResetInverseKinematics();
 
-    for (size_t i = 0; i < ANIMATIONCOUNT; i++)
-    {
-        uiSetComponentActive(AnimationControlsGUIWindow[i], false);
-    }
-
-    uiSetComponentActive(AnimationControlsGUIWindow[gCurrentAnimationIndex], true);
-
     for (size_t i = 0; i < gNumRigs; i++)
     {
         gStickFigureAnimObject[i].mAnimation = &gAnimations[gCurrentAnimationIndex][i];
@@ -1142,956 +1136,830 @@ void BlendRatioChangeCallback(void* pUserData)
     }
 }
 
-void SetUpAnimationSpecificGuiWindows()
+void SetUpAnimationSpecificLua()
 {
-    unsigned uintValMin = 1;
-    unsigned uintValMax = gGpuSettings.mMaxRigs;
-    unsigned sliderStepSizeUint = 1;
-    float    sliderStepSizeFloat = 0.001f;
+    LuaWidgetVariableDesc luaVarDesc = {};
+    LuaWidgetFunctionDesc luaFuncDesc = {};
 
-    enum
+    // General Settings
+    luaFuncDesc.pLabel = "Randomize Clips Time";
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pFunc = RandomTimeCallback;
+    luaFuncDesc.pFuncData = NULL;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+
+    luaVarDesc.pLabel = "Number of Rigs";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+    luaVarDesc.pUint = gUIData.mGeneralSettings.mNumberOfRigs;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaFuncDesc.pLabel = luaVarDesc.pLabel;
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pFunc = RunAnimation;
+    luaFuncDesc.pFuncData = NULL;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+
+    luaVarDesc.pLabel = "Show Bind Pose";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = &gUIData.mGeneralSettings.mShowBindPose;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    luaVarDesc.pLabel = "Draw Attached Object";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawAttachedObject;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    luaVarDesc.pLabel = "Draw Plane";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawPlane;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    luaVarDesc.pLabel = "Draw Baked Physics";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawBakedPhysics;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaFuncDesc.pLabel = luaVarDesc.pLabel;
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pFunc = ShatterClipTimeChangeCallback;
+    luaFuncDesc.pFuncData = NULL;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+
+    luaVarDesc.pLabel = "Animate Camera";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = &gUIData.mGeneralSettings.mAnimatedCamera;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaFuncDesc.pLabel = luaVarDesc.pLabel;
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pFunc = AnimatedCameraChangeCallback;
+    luaFuncDesc.pFuncData = NULL;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+
+    // Threading Control
+    luaVarDesc.pLabel = "Enable Threading";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = gUIData.mThreadingControl.mEnableThreading;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    luaVarDesc.pLabel = "Automate Threading";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = gUIData.mThreadingControl.mAutomateThreading;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    luaVarDesc.pLabel = "Grain Size";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+    luaVarDesc.pUint = gUIData.mThreadingControl.mGrainSize;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // Inverse Kinematics
+    luaVarDesc.pLabel = "Aim IK";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = &gUIData.mIKParams.mAim;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    luaVarDesc.pLabel = "Two Bone IK";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+    luaVarDesc.pBool = &gUIData.mIKParams.mTwoBoneIK;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    luaVarDesc.pLabel = "Foot Two Bone IK";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+    luaVarDesc.pFloat = &gUIData.mIKParams.mFoot;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // Attachment
+    luaVarDesc.pLabel = "Joint Index";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+    luaVarDesc.pUint = &gUIData.mAttachedObject.mJointIndex;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    luaVarDesc.pLabel = "Offset";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT3;
+    luaVarDesc.pFloat3 = &gUIData.mAttachedObject.mOffset;
+    luaRegisterWidgetVariable(&luaVarDesc);
+
+    // STAND CLIP
     {
-        GENERAL_PARAM_SLIDER_RIGCOUNT,
-        GENERAL_PARAM_BUTTON_RANDOMIZE,
-        GENERAL_PARAM_CHECKBOX_SHOWBINDPOSE,
-        GENERAL_PARAM_CHECKBOX_DRAWATTACHEDOBJECT,
-        GENERAL_PARAM_CHECKBOX_DRAWPLANE,
-        GENERAL_PARAM_CHECKBOX_DRAWBAKEDPHYSICS,
-        GENERAL_PARAM_CHECKBOX_ANIMATECAMERA,
+        // Play
+        luaVarDesc.pLabel = "Play Stand";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mStandClip.mPlay;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = StandClipPlayCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        GENERAL_PARAM_COUNT
-    };
+        // Loop
+        luaVarDesc.pLabel = "Loop Stand";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mStandClip.mLoop;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = StandClipLoopCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-    enum
-    {
-        THREADING_PARAM_CHECKBOX_ENABLETHREADING,
-        THREADING_PARAM_CHECKBOX_AUTOMATICTHREADING,
-        THREADING_PARAM_SLIDER_GRAINSIZE,
+        // Animation Time
+        luaVarDesc.pLabel = "Animation Time Stand";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mStandClip.mAnimationTime;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = StandClipTimeChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        THREADING_PARAM_COUNT
-    };
-
-    enum
-    {
-        IK_PARAM_CHECKBOX_AIMIK,
-        IK_PARAM_CHECKBOX_TWOBONEIK,
-        IK_PARAM_SLIDER_FOOTTWOBONE,
-
-        IK_PARAM_COUNT
-    };
-
-    enum
-    {
-        ATTACHMENT_PARAM_SLIDER_JOINT_INDEX,
-        ATTACHMENT_PARAM_SLIDER_OFFSET,
-
-        ATTACHMENT_PARAM_COUNT
-    };
-
-    enum
-    {
-        BLEND_PARAM_CHECKBOX_AUTOBLEND,
-        BLEND_PARAM_SLIDER_BLENDRATIO,
-        BLEND_PARAM_SLIDER_WALKCLIPWEIGHT,
-        BLEND_PARAM_SLIDER_JOGCLIPWEIGHT,
-        BLEND_PARAM_SLIDER_RUNCLIPWEIGHT,
-        BLEND_PARAM_SLIDER_THRESHOLD,
-
-        BLEND_PARAM_COUNT
-    };
-
-    enum
-    {
-        // Used when auto blend is enabled
-        PARTIALBLEND_PARAM_CHECKBOX_AUTOBLEND,
-        PARTIALBLEND_PARAM_SLIDER_UPPERBODYWEIGHT,
-
-        // Used when auto blend is disabled.
-        PARTIALBLEND_PARAM_SLIDER_STANDCLIPWEIGHT,
-        PARTIALBLEND_PARAM_SLIDER_STANDJOINTWEIGHT,
-        PARTIALBLEND_PARAM_SLIDER_WALKCLIPWEIGHT,
-        PARTIALBLEND_PARAM_SLIDER_WALKJOINTWEIGHT,
-        PARTIALBLEND_PARAM_SLIDER_THRESHOLD,
-
-        PARTIALBLEND_PARAM_COUNT
-    };
-
-    enum
-    {
-        UPPERBODYROOT_PARAM_SLIDER_UPPERBODYJOINTINDEX,
-
-        UPPERBODYROOT_PARAM_COUNT
-    };
-
-    enum
-    {
-        ADDITIVEBLEND_PARAM_SLIDER_WALKCLIPWEIGHT,
-        ADDITIVEBLEND_PARAM_SLIDER_NECKCRACKCLIPKWEIGHT,
-
-        ADDITIVEBLEND_PARAM_COUNT
-    };
-
-    enum
-    {
-        UPPERBODYMASK_PARAM_CHECKBOX_ENABLEMASK,
-        UPPERBODYMASK_PARAM_SLIDER_NECKCRACKJOINTWEIGHT,
-        UPPERBODYMASK_PARAM_SLIDER_UPPERBODYJOINTWEIGHT,
-
-        UPPERBODYMASK_PARAM_COUNT
-    };
-
-    enum
-    {
-        CLIP_PARAM_CHECKBOX_PLAY,
-        CLIP_PARAM_CHECKBOX_LOOP,
-        CLIP_PARAM_SLIDER_ANIMATIONTIME,
-        CLIP_PARAM_SLIDER_PLAYBACK,
-
-        CLIP_PARAM_COUNT
-    };
-
-    // only way to get statically allocated array. maxWidgetCount need to be a compile time constant b/c cpp does not allow
-    // run-time array.
-    static const uint32_t maxWidgetCount =
-        max((uint32_t)PARTIALBLEND_PARAM_COUNT,
-            max((uint32_t)GENERAL_PARAM_COUNT,
-                max((uint32_t)IK_PARAM_COUNT, max((uint32_t)THREADING_PARAM_COUNT, (uint32_t)CLIP_PARAM_COUNT))));
-
-    UIWidget  widgetBases[maxWidgetCount] = {};
-    UIWidget* widgets[maxWidgetCount];
-    for (uint32_t i = 0; i < maxWidgetCount; ++i)
-        widgets[i] = &widgetBases[i];
-
-    {
-        // GENERAL SETTINGS
-        //
-        CollapsingHeaderWidget CollapsingGeneralSettingsWidgets;
-        CollapsingGeneralSettingsWidgets.pGroupedWidgets = widgets;
-        CollapsingGeneralSettingsWidgets.mWidgetsCount = GENERAL_PARAM_COUNT;
-
-        // Random Button
-        CheckboxWidget randomTime;
-        strcpy(widgets[GENERAL_PARAM_BUTTON_RANDOMIZE]->mLabel, "Randomize Clips Time");
-        widgets[GENERAL_PARAM_BUTTON_RANDOMIZE]->mType = WIDGET_TYPE_BUTTON;
-        widgets[GENERAL_PARAM_BUTTON_RANDOMIZE]->pWidget = &randomTime;
-        widgets[GENERAL_PARAM_BUTTON_RANDOMIZE]->pOnEdited = RandomTimeCallback;
-
-        // NumRigs - Slider
-        SliderUintWidget numRigs;
-        numRigs.pData = gUIData.mGeneralSettings.mNumberOfRigs;
-        numRigs.mMin = uintValMin;
-        numRigs.mMax = uintValMax;
-        numRigs.mStep = sliderStepSizeUint;
-        strcpy(widgets[GENERAL_PARAM_SLIDER_RIGCOUNT]->mLabel, "Number of Rigs");
-        widgets[GENERAL_PARAM_SLIDER_RIGCOUNT]->mType = WIDGET_TYPE_SLIDER_UINT;
-        widgets[GENERAL_PARAM_SLIDER_RIGCOUNT]->pWidget = &numRigs;
-        widgets[GENERAL_PARAM_SLIDER_RIGCOUNT]->pOnEdited = RunAnimation;
-
-        // ShowBindPose - Checkbox
-        CheckboxWidget showBindPose;
-        showBindPose.pData = &gUIData.mGeneralSettings.mShowBindPose;
-        widgets[GENERAL_PARAM_CHECKBOX_SHOWBINDPOSE]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[GENERAL_PARAM_CHECKBOX_SHOWBINDPOSE]->pWidget = &showBindPose;
-        widgets[GENERAL_PARAM_CHECKBOX_SHOWBINDPOSE]->pOnEdited = NULL;
-        strcpy(widgets[GENERAL_PARAM_CHECKBOX_SHOWBINDPOSE]->mLabel, "Show Bind Pose");
-
-        // DrawAttachedObject - Checkbox
-        CheckboxWidget drawAttachedObject;
-        drawAttachedObject.pData = &gUIData.mGeneralSettings.mDrawAttachedObject;
-        widgets[GENERAL_PARAM_CHECKBOX_DRAWATTACHEDOBJECT]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[GENERAL_PARAM_CHECKBOX_DRAWATTACHEDOBJECT]->pWidget = &drawAttachedObject;
-        widgets[GENERAL_PARAM_CHECKBOX_DRAWATTACHEDOBJECT]->pOnEdited = NULL;
-        strcpy(widgets[GENERAL_PARAM_CHECKBOX_DRAWATTACHEDOBJECT]->mLabel, "Draw Attached Object");
-
-        // DrawPlane - Checkbox
-        CheckboxWidget drawPlane;
-        drawPlane.pData = &gUIData.mGeneralSettings.mDrawPlane;
-        widgets[GENERAL_PARAM_CHECKBOX_DRAWPLANE]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[GENERAL_PARAM_CHECKBOX_DRAWPLANE]->pWidget = &drawPlane;
-        widgets[GENERAL_PARAM_CHECKBOX_DRAWPLANE]->pOnEdited = NULL;
-        strcpy(widgets[GENERAL_PARAM_CHECKBOX_DRAWPLANE]->mLabel, "Draw Plane");
-
-        // DrawBakedPhysics - Checkbox
-        CheckboxWidget drawBakedPhysics;
-        drawBakedPhysics.pData = &gUIData.mGeneralSettings.mDrawBakedPhysics;
-        widgets[GENERAL_PARAM_CHECKBOX_DRAWBAKEDPHYSICS]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[GENERAL_PARAM_CHECKBOX_DRAWBAKEDPHYSICS]->pWidget = &drawBakedPhysics;
-        widgets[GENERAL_PARAM_CHECKBOX_DRAWBAKEDPHYSICS]->pOnEdited = ShatterClipTimeChangeCallback;
-        strcpy(widgets[GENERAL_PARAM_CHECKBOX_DRAWBAKEDPHYSICS]->mLabel, "Draw Baked Physics");
-
-        // AnimatedCamera for baked Physics - Checkbox
-        CheckboxWidget animatedCamera;
-        animatedCamera.pData = &gUIData.mGeneralSettings.mAnimatedCamera;
-        widgets[GENERAL_PARAM_CHECKBOX_ANIMATECAMERA]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[GENERAL_PARAM_CHECKBOX_ANIMATECAMERA]->pWidget = &animatedCamera;
-        widgets[GENERAL_PARAM_CHECKBOX_ANIMATECAMERA]->pOnEdited = AnimatedCameraChangeCallback;
-        strcpy(widgets[GENERAL_PARAM_CHECKBOX_ANIMATECAMERA]->mLabel, "Animate Camera");
-
-        luaRegisterWidget(uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "General Settings", &CollapsingGeneralSettingsWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
-
-        // THREADING CONTROL
-        //
-        CollapsingHeaderWidget CollapsingThreadingControlWidgets;
-        CollapsingThreadingControlWidgets.pGroupedWidgets = widgets;
-        CollapsingThreadingControlWidgets.mWidgetsCount = THREADING_PARAM_COUNT;
-
-        // EnableThreading - Checkbox
-        CheckboxWidget enableThreading;
-        enableThreading.pData = gUIData.mThreadingControl.mEnableThreading;
-        widgets[THREADING_PARAM_CHECKBOX_ENABLETHREADING]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[THREADING_PARAM_CHECKBOX_ENABLETHREADING]->pWidget = &enableThreading;
-        widgets[THREADING_PARAM_CHECKBOX_ENABLETHREADING]->pOnEdited = NULL;
-        strcpy(widgets[THREADING_PARAM_CHECKBOX_ENABLETHREADING]->mLabel, "Enable Threading");
-
-        // AutomateThreading - Checkbox
-        CheckboxWidget automaticThreading;
-        automaticThreading.pData = gUIData.mThreadingControl.mAutomateThreading;
-        widgets[THREADING_PARAM_CHECKBOX_AUTOMATICTHREADING]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[THREADING_PARAM_CHECKBOX_AUTOMATICTHREADING]->pWidget = &automaticThreading;
-        strcpy(widgets[THREADING_PARAM_CHECKBOX_AUTOMATICTHREADING]->mLabel, "Automate Threading");
-        widgets[THREADING_PARAM_CHECKBOX_AUTOMATICTHREADING]->pOnEdited = NULL;
-
-        // GrainSize - Slider
-        SliderUintWidget grainSize;
-        grainSize.pData = gUIData.mThreadingControl.mGrainSize;
-        grainSize.mMin = uintValMin;
-        grainSize.mMax = uintValMax;
-        grainSize.mStep = sliderStepSizeUint;
-        strcpy(widgets[THREADING_PARAM_SLIDER_GRAINSIZE]->mLabel, "Grain Size");
-        widgets[THREADING_PARAM_SLIDER_GRAINSIZE]->mType = WIDGET_TYPE_SLIDER_UINT;
-        widgets[THREADING_PARAM_SLIDER_GRAINSIZE]->pWidget = &grainSize;
-        widgets[THREADING_PARAM_SLIDER_GRAINSIZE]->pOnEdited = NULL;
-
-        luaRegisterWidget(uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Threading Control", &CollapsingThreadingControlWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
-
-        // INVERSE KINEMATICS
-        //
-        CollapsingHeaderWidget CollapsingIKWidgets;
-        CollapsingIKWidgets.pGroupedWidgets = widgets;
-        CollapsingIKWidgets.mWidgetsCount = IK_PARAM_COUNT;
-
-        CheckboxWidget aimIK;
-        aimIK.pData = &gUIData.mIKParams.mAim;
-        widgets[IK_PARAM_CHECKBOX_AIMIK]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[IK_PARAM_CHECKBOX_AIMIK]->pWidget = &aimIK;
-        widgets[IK_PARAM_CHECKBOX_AIMIK]->pOnEdited = NULL;
-        strcpy(widgets[IK_PARAM_CHECKBOX_AIMIK]->mLabel, "Aim IK");
-
-        CheckboxWidget twoBoneIK;
-        twoBoneIK.pData = &gUIData.mIKParams.mTwoBoneIK;
-        widgets[IK_PARAM_CHECKBOX_TWOBONEIK]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[IK_PARAM_CHECKBOX_TWOBONEIK]->pWidget = &twoBoneIK;
-        widgets[IK_PARAM_CHECKBOX_TWOBONEIK]->pOnEdited = NULL;
-        strcpy(widgets[IK_PARAM_CHECKBOX_TWOBONEIK]->mLabel, "Two Bone IK");
-
-        SliderFloatWidget footTwoBoneIK;
-        footTwoBoneIK.pData = &gUIData.mIKParams.mFoot;
-        footTwoBoneIK.mMin = 0.0f;
-        footTwoBoneIK.mMax = 0.5f;
-        footTwoBoneIK.mStep = 0.01f;
-        strcpy(widgets[IK_PARAM_SLIDER_FOOTTWOBONE]->mLabel, "Foot two bone IK");
-        widgets[IK_PARAM_SLIDER_FOOTTWOBONE]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[IK_PARAM_SLIDER_FOOTTWOBONE]->pWidget = &footTwoBoneIK;
-        widgets[IK_PARAM_SLIDER_FOOTTWOBONE]->pOnEdited = NULL;
-
-        luaRegisterWidget(uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Inverse Kinematics", &CollapsingIKWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
-
-        // ATTACHMENT
-        CollapsingHeaderWidget CollapsingAttachmentWidgets;
-        CollapsingAttachmentWidgets.pGroupedWidgets = widgets;
-        CollapsingAttachmentWidgets.mWidgetsCount = 2;
-
-        // Joint Index - Slider
-        SliderUintWidget jointIndex;
-        jointIndex.pData = &gUIData.mAttachedObject.mJointIndex;
-        jointIndex.mMin = 0;
-        jointIndex.mMax = gStickFigureRig.mNumJoints - 1;
-        jointIndex.mStep = sliderStepSizeUint;
-        strcpy(widgets[ATTACHMENT_PARAM_SLIDER_JOINT_INDEX]->mLabel, "Joint Index");
-        widgets[ATTACHMENT_PARAM_SLIDER_JOINT_INDEX]->mType = WIDGET_TYPE_SLIDER_UINT;
-        widgets[ATTACHMENT_PARAM_SLIDER_JOINT_INDEX]->pWidget = &jointIndex;
-        widgets[ATTACHMENT_PARAM_SLIDER_JOINT_INDEX]->pOnEdited = NULL;
-
-        // Cubeoid offset (translation) - Slider
-        SliderFloat3Widget offset;
-        offset.pData = &gUIData.mAttachedObject.mOffset;
-        offset.mMin = { -1.0f, -1.0f, -1.0f };
-        offset.mMax = { 1.0f, 1.0f, 1.0f };
-        offset.mStep = { sliderStepSizeFloat, sliderStepSizeFloat, sliderStepSizeFloat };
-        strcpy(widgets[ATTACHMENT_PARAM_SLIDER_OFFSET]->mLabel, "offset");
-        widgets[ATTACHMENT_PARAM_SLIDER_OFFSET]->mType = WIDGET_TYPE_SLIDER_FLOAT3;
-        widgets[ATTACHMENT_PARAM_SLIDER_OFFSET]->pWidget = &offset;
-        widgets[ATTACHMENT_PARAM_SLIDER_OFFSET]->pOnEdited = NULL;
-
-        luaRegisterWidget(uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Attachment", &CollapsingAttachmentWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
+        // Playback Speed
+        luaVarDesc.pLabel = "Playback Speed Stand";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mStandClip.mPlaybackSpeed;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = StandClipPlaybackSpeedChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
     }
 
-    // SET UP GUI FOR PLAYBACK EXAMPLE
-    //
+    // WALK CLIP
     {
-        // STAND CLIP
-        //
-        CollapsingHeaderWidget CollapsingStandClipWidgets;
-        CollapsingStandClipWidgets.pGroupedWidgets = widgets;
-        CollapsingStandClipWidgets.mWidgetsCount = CLIP_PARAM_COUNT;
+        // Play
+        luaVarDesc.pLabel = "Play Walk";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mWalkClip.mPlay;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = WalkClipPlayCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Play/Pause - Checkbox
-        CheckboxWidget playStand;
-        playStand.pData = &gUIData.mStandClip.mPlay;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pWidget = &playStand;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_PLAY]->mLabel, "Play");
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pOnEdited = &StandClipPlayCallback;
+        // Loop
+        luaVarDesc.pLabel = "Loop Walk";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mWalkClip.mLoop;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = WalkClipLoopCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Loop - Checkbox
-        CheckboxWidget loopStand;
-        loopStand.pData = &gUIData.mStandClip.mLoop;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pWidget = &loopStand;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_LOOP]->mLabel, "Loop");
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pOnEdited = &StandClipLoopCallback;
+        // Animation Time
+        luaVarDesc.pLabel = "Animation Time Walk";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mWalkClip.mAnimationTime;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = WalkClipTimeChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Animation Time - Slider
-        SliderFloatWidget animationTime;
-        animationTime.pData = &gUIData.mStandClip.mAnimationTime;
-        animationTime.mMin = 0.0f;
-        animationTime.mMax = gStandClipController[0].mDuration;
-        animationTime.mStep = 0.01f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mLabel, "Animation Time");
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pWidget = &animationTime;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pOnEdited = &StandClipTimeChangeCallback;
-
-        // Playback Speed - Slider
-        SliderFloatWidget playbackTime;
-        playbackTime.pData = &gUIData.mStandClip.mPlaybackSpeed;
-        playbackTime.mMin = -5.0f;
-        playbackTime.mMax = 5.0f;
-        playbackTime.mStep = 0.1f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mLabel, "Playback Speed");
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTime;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &StandClipPlaybackSpeedChangeCallback;
-
-        // Add all widgets to the window
-        luaRegisterWidget(
-            uiAddComponentWidget(AnimationControlsGUIWindow[0], "Stand Clip", &CollapsingStandClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
+        // Playback Speed
+        luaVarDesc.pLabel = "Playback Speed Walk";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mWalkClip.mPlaybackSpeed;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = WalkClipPlaybackSpeedChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
     }
 
-    // SET UP GUI FOR BLENDING EXAMPLE
-    //
+    // JOG CLIP
     {
-        // BLEND PARAMETERS
-        //
-        CollapsingHeaderWidget CollapsingBlendParamsWidgets;
-        CollapsingBlendParamsWidgets.pGroupedWidgets = widgets;
-        CollapsingBlendParamsWidgets.mWidgetsCount = BLEND_PARAM_COUNT;
+        // Play
+        luaVarDesc.pLabel = "Play Jog";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mJogClip.mPlay;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = JogClipPlayCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // AutoSetBlendParams - Checkbox
-        CheckboxWidget autoBlend;
-        autoBlend.pData = &gUIData.mBlendingParams.mAutoSetBlendParams;
-        widgets[BLEND_PARAM_CHECKBOX_AUTOBLEND]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[BLEND_PARAM_CHECKBOX_AUTOBLEND]->pWidget = &autoBlend;
-        strcpy(widgets[BLEND_PARAM_CHECKBOX_AUTOBLEND]->mLabel, "Auto Set Blend Params");
-        widgets[BLEND_PARAM_CHECKBOX_AUTOBLEND]->pOnEdited = &AutoSetBlendParamsCallback;
+        // Loop
+        luaVarDesc.pLabel = "Loop Jog";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mJogClip.mLoop;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = JogClipLoopCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Blend Ration - Slider
-        SliderFloatWidget blendRatio;
-        blendRatio.pData = &gUIData.mBlendingParams.mBlendRatio;
-        blendRatio.mMin = 0.0f;
-        blendRatio.mMax = 1.0f;
-        blendRatio.mStep = 0.01f;
-        strcpy(widgets[BLEND_PARAM_SLIDER_BLENDRATIO]->mLabel, "Blend Ratio");
-        widgets[BLEND_PARAM_SLIDER_BLENDRATIO]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[BLEND_PARAM_SLIDER_BLENDRATIO]->pWidget = &blendRatio;
-        widgets[BLEND_PARAM_SLIDER_BLENDRATIO]->pOnEdited = &BlendRatioChangeCallback;
+        // Animation Time
+        luaVarDesc.pLabel = "Animation Time Jog";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mJogClip.mAnimationTime;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = JogClipTimeChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Walk Clip Weight - Slider
-        SliderFloatWidget walkClipWeight;
-        walkClipWeight.pData = &gUIData.mBlendingParams.mWalkClipWeight;
-        walkClipWeight.mMin = 0.0f;
-        walkClipWeight.mMax = 1.0f;
-        walkClipWeight.mStep = 0.01f;
-        strcpy(widgets[BLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->mLabel, "Clip Weight [Walk]");
-        widgets[BLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[BLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->pWidget = &walkClipWeight;
-        widgets[BLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->pOnEdited = &WalkClipWeightCallback;
-
-        // Jog Clip Weight - Slider
-        SliderFloatWidget jogClipWeight;
-        jogClipWeight.pData = &gUIData.mBlendingParams.mJogClipWeight;
-        jogClipWeight.mMin = 0.0f;
-        jogClipWeight.mMax = 1.0f;
-        jogClipWeight.mStep = 0.01f;
-        strcpy(widgets[BLEND_PARAM_SLIDER_JOGCLIPWEIGHT]->mLabel, "Clip Weight [Jog]");
-        widgets[BLEND_PARAM_SLIDER_JOGCLIPWEIGHT]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[BLEND_PARAM_SLIDER_JOGCLIPWEIGHT]->pWidget = &jogClipWeight;
-        widgets[BLEND_PARAM_SLIDER_JOGCLIPWEIGHT]->pOnEdited = &JogClipWeightCallback;
-
-        // Run Clip Weight - Slider
-        SliderFloatWidget runClipWeight;
-        runClipWeight.pData = &gUIData.mBlendingParams.mRunClipWeight;
-        runClipWeight.mMin = 0.0f;
-        runClipWeight.mMax = 1.0f;
-        runClipWeight.mStep = 0.01f;
-        strcpy(widgets[BLEND_PARAM_SLIDER_RUNCLIPWEIGHT]->mLabel, "Clip Weight [Run]");
-        widgets[BLEND_PARAM_SLIDER_RUNCLIPWEIGHT]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[BLEND_PARAM_SLIDER_RUNCLIPWEIGHT]->pWidget = &runClipWeight;
-        widgets[BLEND_PARAM_SLIDER_RUNCLIPWEIGHT]->pOnEdited = &RunClipWeightCallback;
-
-        // Threshold - Slider
-        SliderFloatWidget threshold;
-        threshold.pData = &gUIData.mBlendingParams.mThreshold;
-        threshold.mMin = 0.01f;
-        threshold.mMax = 1.0f;
-        threshold.mStep = 0.01f;
-        strcpy(widgets[BLEND_PARAM_SLIDER_THRESHOLD]->mLabel, "Threshold");
-        widgets[BLEND_PARAM_SLIDER_THRESHOLD]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[BLEND_PARAM_SLIDER_THRESHOLD]->pWidget = &threshold;
-        widgets[BLEND_PARAM_SLIDER_THRESHOLD]->pOnEdited = &ThresholdChangeCallback;
-
-        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[1], "Blend Parameters", &CollapsingBlendParamsWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
-
-        // WALK CLIP
-        //
-        CollapsingHeaderWidget CollapsingWalkClipWidgets;
-        CollapsingWalkClipWidgets.pGroupedWidgets = widgets;
-        CollapsingWalkClipWidgets.mWidgetsCount = CLIP_PARAM_COUNT;
-
-        // Play/Pause - Checkbox
-        CheckboxWidget playWalk;
-        playWalk.pData = &gUIData.mWalkClip.mPlay;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pWidget = &playWalk;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_PLAY]->mLabel, "Play");
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pOnEdited = &WalkClipPlayCallback;
-
-        // Loop - Checkbox
-        CheckboxWidget loopWalk;
-        loopWalk.pData = &gUIData.mWalkClip.mLoop;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pWidget = &loopWalk;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_LOOP]->mLabel, "Loop");
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pOnEdited = &WalkClipLoopCallback;
-
-        // Animation Time - Slider
-        SliderFloatWidget animationTimeWalk;
-        animationTimeWalk.pData = &gUIData.mWalkClip.mAnimationTime;
-        animationTimeWalk.mMin = 0.01f;
-        animationTimeWalk.mMax = gWalkClipController[0].mDuration;
-        animationTimeWalk.mStep = 0.01f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mLabel, "Animation Time");
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pWidget = &animationTimeWalk;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pOnEdited = &WalkClipTimeChangeCallback;
-
-        // Playback Speed - Slider
-        SliderFloatWidget playbackTimeWalk;
-        playbackTimeWalk.pData = &gUIData.mWalkClip.mPlaybackSpeed;
-        playbackTimeWalk.mMin = -5.0f;
-        playbackTimeWalk.mMax = 5.0f;
-        playbackTimeWalk.mStep = 0.1f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mLabel, "Playback Speed");
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTimeWalk;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &WalkClipPlaybackSpeedChangeCallback;
-
-        luaRegisterWidget(
-            uiAddComponentWidget(AnimationControlsGUIWindow[1], "Walk Clip", &CollapsingWalkClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
-
-        // JOG CLIP
-        //
-        CollapsingHeaderWidget CollapsingJogClipWidgets;
-        CollapsingJogClipWidgets.pGroupedWidgets = widgets;
-        CollapsingJogClipWidgets.mWidgetsCount = CLIP_PARAM_COUNT;
-
-        // Play/Pause - Checkbox
-        CheckboxWidget playJog;
-        playJog.pData = &gUIData.mJogClip.mPlay;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pWidget = &playJog;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_PLAY]->mLabel, "Play");
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pOnEdited = &JogClipPlayCallback;
-
-        // Loop - Checkbox
-        CheckboxWidget loopJog;
-        loopJog.pData = &gUIData.mJogClip.mLoop;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pWidget = &loopJog;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_LOOP]->mLabel, "Loop");
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pOnEdited = &JogClipLoopCallback;
-
-        // Animation Time - Slider
-        SliderFloatWidget animationTimeJog;
-        animationTimeJog.pData = &gUIData.mJogClip.mAnimationTime;
-        animationTimeJog.mMin = 0.01f;
-        animationTimeJog.mMax = gJogClipController[0].mDuration;
-        animationTimeJog.mStep = 0.01f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mLabel, "Animation Time");
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pWidget = &animationTimeJog;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pOnEdited = &JogClipTimeChangeCallback;
-
-        // Playback Speed - Slider
-        SliderFloatWidget playbackTimeJog;
-        playbackTimeJog.pData = &gUIData.mJogClip.mPlaybackSpeed;
-        playbackTimeJog.mMin = -5.0f;
-        playbackTimeJog.mMax = 5.0f;
-        playbackTimeJog.mStep = 0.1f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mLabel, "Playback Speed");
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTimeJog;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &JogClipPlaybackSpeedChangeCallback;
-
-        luaRegisterWidget(
-            uiAddComponentWidget(AnimationControlsGUIWindow[1], "Jog Clip", &CollapsingJogClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
-
-        // RUN CLIP
-        //
-        CollapsingHeaderWidget CollapsingRunClipWidgets;
-        CollapsingRunClipWidgets.pGroupedWidgets = widgets;
-        CollapsingRunClipWidgets.mWidgetsCount = CLIP_PARAM_COUNT;
-
-        // Play/Pause - Checkbox
-        CheckboxWidget playRun;
-        playRun.pData = &gUIData.mRunClip.mPlay;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pWidget = &playRun;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_PLAY]->mLabel, "Play");
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pOnEdited = &RunClipPlayCallback;
-
-        // Loop - Checkbox
-        CheckboxWidget loopRun;
-        loopRun.pData = &gUIData.mRunClip.mLoop;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pWidget = &loopRun;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_LOOP]->mLabel, "Loop");
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pOnEdited = &RunClipLoopCallback;
-
-        // Animation Time - Slider
-        SliderFloatWidget animationTimeRun;
-        animationTimeRun.pData = &gUIData.mRunClip.mAnimationTime;
-        animationTimeRun.mMin = 0.01f;
-        animationTimeRun.mMax = gRunClipController[0].mDuration;
-        animationTimeRun.mStep = 0.01f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mLabel, "Animation Time");
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pWidget = &animationTimeRun;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pOnEdited = &RunClipTimeChangeCallback;
-
-        // Playback Speed - Slider
-        SliderFloatWidget playbackTimeRun;
-        playbackTimeRun.pData = &gUIData.mRunClip.mPlaybackSpeed;
-        playbackTimeRun.mMin = -5.0f;
-        playbackTimeRun.mMax = 5.0f;
-        playbackTimeRun.mStep = 0.1f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mLabel, "Playback Speed");
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTimeRun;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &RunClipPlaybackSpeedChangeCallback;
-
-        luaRegisterWidget(
-            uiAddComponentWidget(AnimationControlsGUIWindow[1], "Run Clip", &CollapsingRunClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
+        // Playback Speed
+        luaVarDesc.pLabel = "Playback Speed Jog";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mJogClip.mPlaybackSpeed;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = JogClipPlaybackSpeedChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
     }
 
-    // SET UP GUI FOR PartialBlending EXAMPLE
-    //
+    // RUN CLIP
     {
-        // BLEND PARAMETERS
-        //
-        CollapsingHeaderWidget CollapsingBlendParamsWidgets;
-        CollapsingBlendParamsWidgets.pGroupedWidgets = widgets;
-        CollapsingBlendParamsWidgets.mWidgetsCount = PARTIALBLEND_PARAM_COUNT;
+        // Play
+        luaVarDesc.pLabel = "Play Run";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mRunClip.mPlay;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = RunClipPlayCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // AutoSetBlendParams - Checkbox
-        CheckboxWidget autoBlend;
-        autoBlend.pData = &gUIData.mPartialBlendingParams.mAutoSetBlendParams;
-        widgets[PARTIALBLEND_PARAM_CHECKBOX_AUTOBLEND]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[PARTIALBLEND_PARAM_CHECKBOX_AUTOBLEND]->pWidget = &autoBlend;
-        strcpy(widgets[PARTIALBLEND_PARAM_CHECKBOX_AUTOBLEND]->mLabel, "Auto Set Blend Params");
-        widgets[PARTIALBLEND_PARAM_CHECKBOX_AUTOBLEND]->pOnEdited = &AutoSetBlendParamsCallback;
+        // Loop
+        luaVarDesc.pLabel = "Loop Run";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mRunClip.mLoop;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = RunClipLoopCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // UpperBodyWeight - Slider
-        SliderFloatWidget upperBodyWeight;
-        upperBodyWeight.pData = &gUIData.mPartialBlendingParams.mUpperBodyWeight;
-        upperBodyWeight.mMin = 0.0f;
-        upperBodyWeight.mMax = 1.0f;
-        upperBodyWeight.mStep = 0.01f;
-        strcpy(widgets[PARTIALBLEND_PARAM_SLIDER_UPPERBODYWEIGHT]->mLabel, "Upper Body Weight");
-        widgets[PARTIALBLEND_PARAM_SLIDER_UPPERBODYWEIGHT]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[PARTIALBLEND_PARAM_SLIDER_UPPERBODYWEIGHT]->pWidget = &upperBodyWeight;
-        widgets[PARTIALBLEND_PARAM_SLIDER_UPPERBODYWEIGHT]->pOnEdited = &UpperBodyWeightCallback;
+        // Animation Time
+        luaVarDesc.pLabel = "Animation Time Run";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mRunClip.mAnimationTime;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = RunClipTimeChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Stand Clip Weight - Slider
-        SliderFloatWidget standClipWeight;
-        standClipWeight.pData = &gUIData.mPartialBlendingParams.mStandClipWeight;
-        standClipWeight.mMin = 0.0f;
-        standClipWeight.mMax = 1.0f;
-        standClipWeight.mStep = 0.01f;
-        strcpy(widgets[PARTIALBLEND_PARAM_SLIDER_STANDCLIPWEIGHT]->mLabel, "Clip Weight [Stand]");
-        widgets[PARTIALBLEND_PARAM_SLIDER_STANDCLIPWEIGHT]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[PARTIALBLEND_PARAM_SLIDER_STANDCLIPWEIGHT]->pWidget = &standClipWeight;
-        widgets[PARTIALBLEND_PARAM_SLIDER_STANDCLIPWEIGHT]->pOnEdited = &StandClipWeightCallback;
-
-        // Stand Joints Weight - Slider
-        SliderFloatWidget standJointsWeight;
-        standJointsWeight.pData = &gUIData.mPartialBlendingParams.mStandJointsWeight;
-        standJointsWeight.mMin = 0.0f;
-        standJointsWeight.mMax = 1.0f;
-        standJointsWeight.mStep = 0.01f;
-        strcpy(widgets[PARTIALBLEND_PARAM_SLIDER_STANDJOINTWEIGHT]->mLabel, "Upper Body Weight");
-        widgets[PARTIALBLEND_PARAM_SLIDER_STANDJOINTWEIGHT]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[PARTIALBLEND_PARAM_SLIDER_STANDJOINTWEIGHT]->pWidget = &standJointsWeight;
-        widgets[PARTIALBLEND_PARAM_SLIDER_STANDJOINTWEIGHT]->pOnEdited = &StandClipJointsWeightCallback;
-
-        // Walk Clip Weight - Slider
-        SliderFloatWidget walkClipWeight;
-        walkClipWeight.pData = &gUIData.mPartialBlendingParams.mWalkClipWeight;
-        walkClipWeight.mMin = 0.0f;
-        walkClipWeight.mMax = 1.0f;
-        walkClipWeight.mStep = 0.01f;
-        strcpy(widgets[PARTIALBLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->mLabel, "Clip Weight [Walk]");
-        widgets[PARTIALBLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[PARTIALBLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->pWidget = &walkClipWeight;
-        widgets[PARTIALBLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->pOnEdited = &WalkClipWeightCallback;
-
-        // Walk Joints Weight - Slider
-        SliderFloatWidget walkJointsWeight;
-        walkJointsWeight.pData = &gUIData.mPartialBlendingParams.mWalkJointsWeight;
-        walkJointsWeight.mMin = 0.0f;
-        walkJointsWeight.mMax = 1.0f;
-        walkJointsWeight.mStep = 0.01f;
-        strcpy(widgets[PARTIALBLEND_PARAM_SLIDER_WALKJOINTWEIGHT]->mLabel, "Lower Body Weight");
-        widgets[PARTIALBLEND_PARAM_SLIDER_WALKJOINTWEIGHT]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[PARTIALBLEND_PARAM_SLIDER_WALKJOINTWEIGHT]->pWidget = &walkJointsWeight;
-        widgets[PARTIALBLEND_PARAM_SLIDER_WALKJOINTWEIGHT]->pOnEdited = &WalkClipJointsWeightCallback;
-
-        // Threshold - Slider
-        SliderFloatWidget threshold;
-        threshold.pData = &gUIData.mPartialBlendingParams.mThreshold;
-        threshold.mMin = 0.01f;
-        threshold.mMax = 1.0f;
-        threshold.mStep = 0.01f;
-        strcpy(widgets[PARTIALBLEND_PARAM_SLIDER_THRESHOLD]->mLabel, "Threshold");
-        widgets[PARTIALBLEND_PARAM_SLIDER_THRESHOLD]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[PARTIALBLEND_PARAM_SLIDER_THRESHOLD]->pWidget = &threshold;
-        widgets[PARTIALBLEND_PARAM_SLIDER_THRESHOLD]->pOnEdited = &ThresholdChangeCallback;
-
-        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[2], "Blend Parameters", &CollapsingBlendParamsWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
-
-        // UPPER BODY ROOT
-        //
-        CollapsingHeaderWidget CollapsingUpperBodyRootWidgets;
-        CollapsingUpperBodyRootWidgets.pGroupedWidgets = widgets;
-        CollapsingUpperBodyRootWidgets.mWidgetsCount = UPPERBODYROOT_PARAM_COUNT;
-
-        // UpperBodyJointIndex - Slider
-        SliderUintWidget upperBodyJointIndex;
-        upperBodyJointIndex.pData = &gUIData.mUpperBodyJointIndex;
-        upperBodyJointIndex.mMin = 0;
-        upperBodyJointIndex.mMax = gStickFigureRig.mNumJoints - 1;
-        upperBodyJointIndex.mStep = 1;
-        strcpy(widgets[UPPERBODYROOT_PARAM_SLIDER_UPPERBODYJOINTINDEX]->mLabel, "UpperBody Joint Index");
-        widgets[UPPERBODYROOT_PARAM_SLIDER_UPPERBODYJOINTINDEX]->mType = WIDGET_TYPE_SLIDER_UINT;
-        widgets[UPPERBODYROOT_PARAM_SLIDER_UPPERBODYJOINTINDEX]->pWidget = &upperBodyJointIndex;
-        widgets[UPPERBODYROOT_PARAM_SLIDER_UPPERBODYJOINTINDEX]->pOnEdited = &UpperBodyJointIndexCallback;
-
-        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[2], "Upper Body Root", &CollapsingUpperBodyRootWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
-
-        // STAND CLIP
-        //
-        CollapsingHeaderWidget CollapsingStandClipWidgets;
-        CollapsingStandClipWidgets.pGroupedWidgets = widgets;
-        CollapsingStandClipWidgets.mWidgetsCount = CLIP_PARAM_COUNT;
-
-        // Play/Pause - Checkbox
-        CheckboxWidget playStand;
-        playStand.pData = &gUIData.mStandClip.mPlay;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pWidget = &playStand;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_PLAY]->mLabel, "Play");
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pOnEdited = &StandClipPlayCallback;
-
-        // Loop - Checkbox
-        CheckboxWidget loopStand;
-        loopStand.pData = &gUIData.mStandClip.mLoop;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pWidget = &loopStand;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_LOOP]->mLabel, "Loop");
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pOnEdited = &StandClipLoopCallback;
-
-        // Animation Time - Slider
-        SliderFloatWidget animationTime;
-        animationTime.pData = &gUIData.mStandClip.mAnimationTime;
-        animationTime.mMin = 0.0f;
-        animationTime.mMax = gStandClipController[0].mDuration;
-        animationTime.mStep = 0.01f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mLabel, "Animation Time");
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pWidget = &animationTime;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pOnEdited = &StandClipTimeChangeCallback;
-
-        // Playback Speed - Slider
-        SliderFloatWidget playbackTime;
-        playbackTime.pData = &gUIData.mStandClip.mPlaybackSpeed;
-        playbackTime.mMin = -5.0f;
-        playbackTime.mMax = 5.0f;
-        playbackTime.mStep = 0.1f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mLabel, "Playback Speed");
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTime;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &StandClipPlaybackSpeedChangeCallback;
-
-        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[2], "StandClip (UpperBody)", &CollapsingStandClipWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
-
-        // WALK CLIP
-        //
-        CollapsingHeaderWidget CollapsingWalkClipWidgets;
-        CollapsingWalkClipWidgets.pGroupedWidgets = widgets;
-        CollapsingWalkClipWidgets.mWidgetsCount = CLIP_PARAM_COUNT;
-
-        // Play/Pause - Checkbox
-        CheckboxWidget playWalk;
-        playWalk.pData = &gUIData.mWalkClip.mPlay;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pWidget = &playWalk;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_PLAY]->mLabel, "Play");
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pOnEdited = &WalkClipPlayCallback;
-
-        // Loop - Checkbox
-        CheckboxWidget loopWalk;
-        loopWalk.pData = &gUIData.mWalkClip.mLoop;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pWidget = &loopWalk;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_LOOP]->mLabel, "Loop");
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pOnEdited = &WalkClipLoopCallback;
-
-        // Animation Time - Slider
-        SliderFloatWidget animationTimeWalk;
-        animationTimeWalk.pData = &gUIData.mWalkClip.mAnimationTime;
-        animationTimeWalk.mMin = 0.01f;
-        animationTimeWalk.mMax = gWalkClipController[0].mDuration;
-        animationTimeWalk.mStep = 0.01f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mLabel, "Animation Time");
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pWidget = &animationTimeWalk;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pOnEdited = &WalkClipTimeChangeCallback;
-
-        // Playback Speed - Slider
-        SliderFloatWidget playbackTimeWalk;
-        playbackTimeWalk.pData = &gUIData.mWalkClip.mPlaybackSpeed;
-        playbackTimeWalk.mMin = -5.0f;
-        playbackTimeWalk.mMax = 5.0f;
-        playbackTimeWalk.mStep = 0.1f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mLabel, "Playback Speed");
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTimeWalk;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &WalkClipPlaybackSpeedChangeCallback;
-
-        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[2], "Walk Clip (Lower Body)", &CollapsingWalkClipWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
+        // Playback Speed
+        luaVarDesc.pLabel = "Playback Speed Run";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mRunClip.mPlaybackSpeed;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = RunClipPlaybackSpeedChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
     }
 
-    // SET UP GUI FOR AdditiveBlending EXAMPLE
-    //
+    // NECK CRACK CLIP
     {
-        // BLEND PARAMETERS
-        //
-        CollapsingHeaderWidget CollapsingBlendParamsWidgets;
-        CollapsingBlendParamsWidgets.pGroupedWidgets = widgets;
-        CollapsingBlendParamsWidgets.mWidgetsCount = ADDITIVEBLEND_PARAM_COUNT;
+        // Play
+        luaVarDesc.pLabel = "Play Neck";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mNeckCrackClip.mPlay;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = NeckClipPlayCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Walk Clip Weight - Slider
-        SliderFloatWidget walkClipWeight;
-        walkClipWeight.pData = &gUIData.mAdditiveBlendingParams.mWalkClipWeight;
-        walkClipWeight.mMin = 0.0f;
-        walkClipWeight.mMax = 1.0f;
-        walkClipWeight.mStep = 0.01f;
-        strcpy(widgets[ADDITIVEBLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->mLabel, "Clip Weight [Walk]");
-        widgets[ADDITIVEBLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[ADDITIVEBLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->pWidget = &walkClipWeight;
-        widgets[ADDITIVEBLEND_PARAM_SLIDER_WALKCLIPWEIGHT]->pOnEdited = &WalkClipWeightCallback;
+        // Loop
+        luaVarDesc.pLabel = "Loop Neck";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mNeckCrackClip.mLoop;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = NeckClipLoopCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // NeckCrack Clip Weight - Slider
-        SliderFloatWidget neckCrackClipWeight;
-        neckCrackClipWeight.pData = &gUIData.mAdditiveBlendingParams.mNeckCrackClipWeight;
-        neckCrackClipWeight.mMin = 0.0f;
-        neckCrackClipWeight.mMax = 1.0f;
-        neckCrackClipWeight.mStep = 0.01f;
-        strcpy(widgets[ADDITIVEBLEND_PARAM_SLIDER_NECKCRACKCLIPKWEIGHT]->mLabel, "Clip Weight [NeckCrack]");
-        widgets[ADDITIVEBLEND_PARAM_SLIDER_NECKCRACKCLIPKWEIGHT]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[ADDITIVEBLEND_PARAM_SLIDER_NECKCRACKCLIPKWEIGHT]->pWidget = &neckCrackClipWeight;
-        widgets[ADDITIVEBLEND_PARAM_SLIDER_NECKCRACKCLIPKWEIGHT]->pOnEdited = &NeckCrackClipWeightCallback;
+        // Animation Time
+        luaVarDesc.pLabel = "Animation Time Neck";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mNeckCrackClip.mAnimationTime;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = NeckCrackClipTimeChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[3], "Blend Parameters", &CollapsingBlendParamsWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
+        // Playback Speed
+        luaVarDesc.pLabel = "Playback Speed Neck";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mNeckCrackClip.mPlaybackSpeed;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = NeckClipPlaybackSpeedChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
+    }
 
-        // UPPER BODY MASK
-        //
-        CollapsingHeaderWidget CollapsingUpperBodyMaskWidgets;
-        CollapsingUpperBodyMaskWidgets.pGroupedWidgets = widgets;
-        CollapsingUpperBodyMaskWidgets.mWidgetsCount = UPPERBODYMASK_PARAM_COUNT;
+    // Blending
+    {
+        luaVarDesc.pLabel = "Auto Set Blend Params Blending";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mBlendingParams.mAutoSetBlendParams;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = AutoSetBlendParamsCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // EnableMask - Checkbox
-        CheckboxWidget enabledMask;
-        enabledMask.pData = &gUIData.mUpperBodyMask.mEnableMask;
-        widgets[UPPERBODYMASK_PARAM_CHECKBOX_ENABLEMASK]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[UPPERBODYMASK_PARAM_CHECKBOX_ENABLEMASK]->pWidget = &enabledMask;
-        strcpy(widgets[UPPERBODYMASK_PARAM_CHECKBOX_ENABLEMASK]->mLabel, "Enable Mask");
-        widgets[UPPERBODYMASK_PARAM_CHECKBOX_ENABLEMASK]->pOnEdited = &EnableMaskCallback;
+        luaVarDesc.pLabel = "Blend Ratio";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mBlendingParams.mBlendRatio;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = BlendRatioChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // NeckCrack Joints Weight - Slider
-        SliderFloatWidget neckCrackJointsWeight;
-        neckCrackJointsWeight.pData = &gUIData.mUpperBodyMask.mNeckCrackJointsWeight;
-        neckCrackJointsWeight.mMin = 0.01f;
-        neckCrackJointsWeight.mMax = 1.0f;
-        neckCrackJointsWeight.mStep = 0.01f;
-        strcpy(widgets[UPPERBODYMASK_PARAM_SLIDER_NECKCRACKJOINTWEIGHT]->mLabel, "Joints Weight [NeckCrack]");
-        widgets[UPPERBODYMASK_PARAM_SLIDER_NECKCRACKJOINTWEIGHT]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[UPPERBODYMASK_PARAM_SLIDER_NECKCRACKJOINTWEIGHT]->pWidget = &neckCrackJointsWeight;
-        widgets[UPPERBODYMASK_PARAM_SLIDER_NECKCRACKJOINTWEIGHT]->pOnEdited = &NeckCrackClipJointsWeightCallback;
+        luaVarDesc.pLabel = "Clip Weight Blending [Walk]";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mBlendingParams.mWalkClipWeight;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = WalkClipWeightCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // UpperBodyJointIndex - Slider
-        SliderUintWidget upperBodyJointIndex;
-        upperBodyJointIndex.pData = &gUIData.mUpperBodyMask.mUpperBodyJointIndex;
-        upperBodyJointIndex.mMin = 0;
-        upperBodyJointIndex.mMax = gStickFigureRig.mNumJoints - 1;
-        upperBodyJointIndex.mStep = 1;
-        strcpy(widgets[UPPERBODYMASK_PARAM_SLIDER_UPPERBODYJOINTWEIGHT]->mLabel, "Root Joint Index");
-        widgets[UPPERBODYMASK_PARAM_SLIDER_UPPERBODYJOINTWEIGHT]->mType = WIDGET_TYPE_SLIDER_UINT;
-        widgets[UPPERBODYMASK_PARAM_SLIDER_UPPERBODYJOINTWEIGHT]->pWidget = &upperBodyJointIndex;
-        widgets[UPPERBODYMASK_PARAM_SLIDER_UPPERBODYJOINTWEIGHT]->pOnEdited = &UpperBodyJointIndexCallback;
+        luaVarDesc.pLabel = "Clip Weight Blending [Jog]";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mBlendingParams.mJogClipWeight;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = JogClipWeightCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[3], "Upper Body Masking", &CollapsingUpperBodyMaskWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
+        luaVarDesc.pLabel = "Clip Weight Blending [Run]";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mBlendingParams.mRunClipWeight;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = RunClipWeightCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // WALK CLIP
-        //
-        CollapsingHeaderWidget CollapsingWalkClipWidgets;
-        CollapsingWalkClipWidgets.pGroupedWidgets = widgets;
-        CollapsingWalkClipWidgets.mWidgetsCount = CLIP_PARAM_COUNT;
+        luaVarDesc.pLabel = "Threshold Blending";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mBlendingParams.mThreshold;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = ThresholdChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
+    }
 
-        // Play/Pause - Checkbox
-        CheckboxWidget playWalk;
-        playWalk.pData = &gUIData.mWalkClip.mPlay;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pWidget = &playWalk;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_PLAY]->mLabel, "Play");
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pOnEdited = &WalkClipPlayCallback;
+    // PartialBlending
+    {
+        luaVarDesc.pLabel = "Auto Set Blend Params PartialBlending";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mPartialBlendingParams.mAutoSetBlendParams;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = AutoSetBlendParamsCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Loop - Checkbox
-        CheckboxWidget loopWalk;
-        loopWalk.pData = &gUIData.mWalkClip.mLoop;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pWidget = &loopWalk;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_LOOP]->mLabel, "Loop");
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pOnEdited = &WalkClipLoopCallback;
+        luaVarDesc.pLabel = "Upper Body Weight";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mPartialBlendingParams.mUpperBodyWeight;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = UpperBodyWeightCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Animation Time - Slider
-        SliderFloatWidget animationTimeWalk;
-        animationTimeWalk.pData = &gUIData.mWalkClip.mAnimationTime;
-        animationTimeWalk.mMin = 0.01f;
-        animationTimeWalk.mMax = gWalkClipController[0].mDuration;
-        animationTimeWalk.mStep = 0.01f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mLabel, "Animation Time");
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pWidget = &animationTimeWalk;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pOnEdited = &WalkClipTimeChangeCallback;
+        luaVarDesc.pLabel = "Clip Weight PartialBlending [Stand]";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mPartialBlendingParams.mStandClipWeight;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = StandClipWeightCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Playback Speed - Slider
-        SliderFloatWidget playbackTimeWalk;
-        playbackTimeWalk.pData = &gUIData.mWalkClip.mPlaybackSpeed;
-        playbackTimeWalk.mMin = -5.0f;
-        playbackTimeWalk.mMax = 5.0f;
-        playbackTimeWalk.mStep = 0.1f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mLabel, "Playback Speed");
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTimeWalk;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &WalkClipPlaybackSpeedChangeCallback;
+        luaVarDesc.pLabel = "Joints Weight PartialBlending [Stand]";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mPartialBlendingParams.mStandJointsWeight;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = StandClipJointsWeightCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        luaRegisterWidget(
-            uiAddComponentWidget(AnimationControlsGUIWindow[3], "Walk Clip", &CollapsingWalkClipWidgets, WIDGET_TYPE_COLLAPSING_HEADER));
+        luaVarDesc.pLabel = "Clip Weight PartialBlending [Walk]";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mPartialBlendingParams.mWalkClipWeight;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = WalkClipWeightCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // NECK CRACK CLIP
-        //
-        CollapsingHeaderWidget CollapsingNeckCrackClipWidgets;
-        CollapsingNeckCrackClipWidgets.pGroupedWidgets = widgets;
-        CollapsingNeckCrackClipWidgets.mWidgetsCount = CLIP_PARAM_COUNT;
+        luaVarDesc.pLabel = "Joints Weight PartialBlending [Walk]";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mPartialBlendingParams.mWalkJointsWeight;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = WalkClipJointsWeightCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Play/Pause - Checkbox
-        CheckboxWidget playNeckCrack;
-        playNeckCrack.pData = &gUIData.mNeckCrackClip.mPlay;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pWidget = &playNeckCrack;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_PLAY]->mLabel, "Play");
-        widgets[CLIP_PARAM_CHECKBOX_PLAY]->pOnEdited = &NeckClipPlayCallback;
+        luaVarDesc.pLabel = "Threshold PartialBlending";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mPartialBlendingParams.mThreshold;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = ThresholdChangeCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Loop - Checkbox
-        CheckboxWidget loopNeck;
-        loopNeck.pData = &gUIData.mNeckCrackClip.mLoop;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->mType = WIDGET_TYPE_CHECKBOX;
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pWidget = &loopNeck;
-        strcpy(widgets[CLIP_PARAM_CHECKBOX_LOOP]->mLabel, "Loop");
-        widgets[CLIP_PARAM_CHECKBOX_LOOP]->pOnEdited = &NeckClipLoopCallback;
+        luaVarDesc.pLabel = "UpperBody Joint Index";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+        luaVarDesc.pUint = &gUIData.mUpperBodyJointIndex;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = UpperBodyJointIndexCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
+    }
 
-        // Animation Time - Slider
-        SliderFloatWidget animationTimeNeck;
-        animationTimeNeck.pData = &gUIData.mNeckCrackClip.mAnimationTime;
-        animationTimeNeck.mMin = 0.01f;
-        animationTimeNeck.mMax = gNeckCrackClipController[0].mDuration;
-        animationTimeNeck.mStep = 0.01f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mLabel, "Animation Time");
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pWidget = &animationTimeNeck;
-        widgets[CLIP_PARAM_SLIDER_ANIMATIONTIME]->pOnEdited = &NeckCrackClipTimeChangeCallback;
+    // AdditiveBlending
+    {
+        luaVarDesc.pLabel = "Clip Weight AdditiveBlending [Walk]";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mAdditiveBlendingParams.mWalkClipWeight;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = WalkClipWeightCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        // Playback Speed - Slider
-        SliderFloatWidget playbackTimeNeck;
-        playbackTimeNeck.pData = &gUIData.mNeckCrackClip.mPlaybackSpeed;
-        playbackTimeNeck.mMin = -5.0f;
-        playbackTimeNeck.mMax = 5.0f;
-        playbackTimeNeck.mStep = 0.1f;
-        strcpy(widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mLabel, "Playback Speed");
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->mType = WIDGET_TYPE_SLIDER_FLOAT;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pWidget = &playbackTimeNeck;
-        widgets[CLIP_PARAM_SLIDER_PLAYBACK]->pOnEdited = &NeckClipPlaybackSpeedChangeCallback;
+        luaVarDesc.pLabel = "Clip Weight AdditiveBlending [NeckCrack]";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mAdditiveBlendingParams.mNeckCrackClipWeight;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = NeckCrackClipWeightCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-        luaRegisterWidget(uiAddComponentWidget(AnimationControlsGUIWindow[3], "NeckCrack Clip (Additive)", &CollapsingNeckCrackClipWidgets,
-                                               WIDGET_TYPE_COLLAPSING_HEADER));
+        luaVarDesc.pLabel = "Enable Mask";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUIData.mUpperBodyMask.mEnableMask;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = EnableMaskCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
+
+        luaVarDesc.pLabel = "Joints Weight AdditiveBlending [NeckCrack]";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gUIData.mUpperBodyMask.mNeckCrackJointsWeight;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = NeckCrackClipJointsWeightCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
+
+        luaVarDesc.pLabel = "Root Joint Index";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+        luaVarDesc.pUint = &gUIData.mUpperBodyMask.mUpperBodyJointIndex;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        luaFuncDesc.pLabel = luaVarDesc.pLabel;
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = UpperBodyJointIndexCallback;
+        luaRegisterWidgetFunction(&luaFuncDesc);
     }
 
     // Animations
-    DropdownWidget ddAnimations;
-    ddAnimations.pData = &gCurrentAnimationIndex;
-    ddAnimations.pNames = gAnimationNames;
-    ddAnimations.mCount = ANIMATIONCOUNT;
-    UIWidget* pDdAnimation = uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Animation", &ddAnimations, WIDGET_TYPE_DROPDOWN);
-    luaRegisterWidget(pDdAnimation);
+    luaVarDesc.pLabel = "Animation";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+    luaVarDesc.pInt = (int32_t*)&gCurrentAnimationIndex;
+    luaRegisterWidgetVariable(&luaVarDesc);
 
-    ButtonWidget bRunAnimation;
-    UIWidget*    pRunAnimation = uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Run Animation", &bRunAnimation, WIDGET_TYPE_BUTTON);
-    uiSetWidgetOnEditedCallback(pRunAnimation, nullptr, RunAnimation);
-    luaRegisterWidget(pRunAnimation);
+    luaFuncDesc.pLabel = "Run Animation";
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pFunc = RunAnimation;
+    luaRegisterWidgetFunction(&luaFuncDesc);
 
     // Scripts
-    DropdownWidget ddTestScripts;
-    ddTestScripts.pData = &gCurrentScriptIndex;
-    ddTestScripts.pNames = gTestScripts;
-    ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-    luaRegisterWidget(uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
+    luaVarDesc.pLabel = "Test Scripts";
+    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+    luaVarDesc.pInt = (int32_t*)&gCurrentScriptIndex;
+    luaRegisterWidgetVariable(&luaVarDesc);
 
-    ButtonWidget bRunScript;
-    UIWidget*    pRunScript = uiAddComponentWidget(pStandaloneAnimationsGUIWindow, "Run Script", &bRunScript, WIDGET_TYPE_BUTTON);
-    uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-    luaRegisterWidget(pRunScript);
+    luaFuncDesc.pLabel = "Run Script";
+    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+    luaFuncDesc.pFunc = RunScript;
+    luaRegisterWidgetFunction(&luaFuncDesc);
+}
+
+void UpdateGuiClip(const char* pLabel, UIData::ClipData* pClip, ClipController* pController, void (**ppCallbacks)(void*))
+{
+    if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(pLabel, true)))
+    {
+        uiLayoutAutoRows(1);
+        if (UI_WIDGET_IS_CHANGED(uiCheckbox("Play", &pClip->mPlay)))
+        {
+            ppCallbacks[0](NULL);
+        }
+        if (UI_WIDGET_IS_CHANGED(uiCheckbox("Loop", &pClip->mLoop)))
+        {
+            ppCallbacks[1](NULL);
+        }
+        uiLayoutAutoRows(2);
+        uiLabel("Animation Time", ALIGN_LEFT);
+        if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&pClip->mAnimationTime, 0.0f, pController->mDuration, 0.01f)))
+        {
+            ppCallbacks[2](NULL);
+        }
+        uiLabel("Playback Speed", ALIGN_LEFT);
+        if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&pClip->mPlaybackSpeed, -5.0f, 5.0f, 0.1f)))
+        {
+            ppCallbacks[3](NULL);
+        }
+
+        uiCollapsingHeaderEnd();
+    }
+}
+
+void UpdateGui()
+{
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gStandaloneAnimationsDesc)))
+    {
+        if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("General Settings", true)))
+        {
+            uiLayoutAutoRows(1);
+            if (UI_WIDGET_IS_PRESSED(uiButton("Randomize Clips Time")))
+            {
+                RandomTimeCallback(NULL);
+            }
+            uiLayoutAutoRows(2);
+            uiLabel("Number of Rigs", ALIGN_LEFT);
+            if (UI_WIDGET_IS_CHANGED(uiSliderUint(gUIData.mGeneralSettings.mNumberOfRigs, 1, gGpuSettings.mMaxRigs, 1)))
+            {
+                RunAnimation(NULL);
+            }
+            uiLayoutAutoRows(1);
+            uiCheckbox("Show Bind Pose", &gUIData.mGeneralSettings.mShowBindPose);
+            uiCheckbox("Draw Attached Object", &gUIData.mGeneralSettings.mDrawAttachedObject);
+            uiCheckbox("Draw Plane", &gUIData.mGeneralSettings.mDrawPlane);
+            if (UI_WIDGET_IS_CHANGED(uiCheckbox("Draw Baked Physics", &gUIData.mGeneralSettings.mDrawBakedPhysics)))
+            {
+                ShatterClipTimeChangeCallback(NULL);
+            }
+            uiCheckbox("Animate Camera", &gUIData.mGeneralSettings.mAnimatedCamera);
+
+            uiCollapsingHeaderEnd();
+        }
+        if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Threading Control", true)))
+        {
+            uiLayoutAutoRows(1);
+            uiCheckbox("Enable Threading", gUIData.mThreadingControl.mEnableThreading);
+            uiCheckbox("Automate Threading", gUIData.mThreadingControl.mAutomateThreading);
+            uiLayoutAutoRows(2);
+            uiLabel("Grain Size", ALIGN_LEFT);
+            uiSliderUint(gUIData.mThreadingControl.mGrainSize, 1, gGpuSettings.mMaxRigs, 1);
+
+            uiCollapsingHeaderEnd();
+        }
+        if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Inverse Kinematics", true)))
+        {
+            uiLayoutAutoRows(1);
+            uiCheckbox("Aim IK", &gUIData.mIKParams.mAim);
+            uiCheckbox("Two Bone IK", &gUIData.mIKParams.mTwoBoneIK);
+            uiLayoutAutoRows(2);
+            uiLabel("Foot Two Bone IK", ALIGN_LEFT);
+            uiSliderFloat(&gUIData.mIKParams.mFoot, 0.0f, 0.5f, 0.01f);
+
+            uiCollapsingHeaderEnd();
+        }
+        if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Attachment", true)))
+        {
+            uiLayoutAutoRows(2);
+            uiLabel("Joint Index", ALIGN_LEFT);
+            uiSliderUint(&gUIData.mAttachedObject.mJointIndex, 0, gStickFigureRig.mNumJoints - 1, 1);
+            uiLayoutAutoRows(4);
+            uiLabel("Offset", ALIGN_LEFT);
+            uiSliderFloat3(&gUIData.mAttachedObject.mOffset, { -1.0f, -1.0f, -1.0f }, { 1.0f, 1.0f, 1.0f }, { 0.001f, 0.001f, 0.001f });
+
+            uiCollapsingHeaderEnd();
+        }
+
+        uiLayoutAutoRows(2);
+        uiLabel("Animation", ALIGN_LEFT);
+        gCurrentAnimationIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gAnimationNames, ANIMATIONCOUNT, gCurrentAnimationIndex));
+        uiLayoutAutoRows(1);
+        if (UI_WIDGET_IS_PRESSED(uiButton("Run Animation")))
+        {
+            RunAnimation(NULL);
+        }
+        uiLayoutAutoRows(2);
+        uiLabel("Test Scripts", ALIGN_LEFT);
+        gCurrentScriptIndex =
+            UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, sizeof(gTestScripts) / sizeof(gTestScripts[0]), gCurrentScriptIndex));
+        uiLayoutAutoRows(1);
+        if (UI_WIDGET_IS_PRESSED(uiButton("Run Script")))
+        {
+            RunAnimation(NULL);
+        }
+    }
+    uiEndWidgetWindow();
+
+    // Playback
+    if (gCurrentAnimationIndex == 0)
+    {
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gAnimationControlsDesc[0])))
+        {
+            void (*callbacks[4])(void*) = { StandClipPlayCallback, StandClipLoopCallback, StandClipTimeChangeCallback,
+                                            StandClipPlaybackSpeedChangeCallback };
+            UpdateGuiClip("Stand Clip", &gUIData.mStandClip, &gStandClipController[0], callbacks);
+        }
+        uiEndWidgetWindow();
+    }
+
+    // Blending
+    if (gCurrentAnimationIndex == 1)
+    {
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gAnimationControlsDesc[1])))
+        {
+            void (*callbacks[4])(void*) = { WalkClipPlayCallback, WalkClipLoopCallback, WalkClipTimeChangeCallback,
+                                            WalkClipPlaybackSpeedChangeCallback };
+            UpdateGuiClip("Walk Clip", &gUIData.mWalkClip, &gWalkClipController[0], callbacks);
+            callbacks[0] = JogClipPlayCallback;
+            callbacks[1] = JogClipLoopCallback;
+            callbacks[2] = JogClipTimeChangeCallback;
+            callbacks[3] = JogClipPlaybackSpeedChangeCallback;
+            UpdateGuiClip("Jog Clip", &gUIData.mJogClip, &gJogClipController[0], callbacks);
+            callbacks[0] = RunClipPlayCallback;
+            callbacks[1] = RunClipLoopCallback;
+            callbacks[2] = RunClipTimeChangeCallback;
+            callbacks[3] = RunClipPlaybackSpeedChangeCallback;
+            UpdateGuiClip("Run Clip", &gUIData.mRunClip, &gRunClipController[0], callbacks);
+
+            if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Blend Parameters", true)))
+            {
+                if (UI_WIDGET_IS_CHANGED(uiCheckbox("Auto Set Blend Params", &gUIData.mBlendingParams.mAutoSetBlendParams)))
+                {
+                    AutoSetBlendParamsCallback(NULL);
+                }
+                uiLayoutAutoRows(2);
+                uiLabel("Blend Ratio", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mBlendingParams.mBlendRatio, 0.0f, 1.0f, 0.01f)))
+                {
+                    BlendRatioChangeCallback(NULL);
+                }
+                uiLabel("Clip Weight [Walk]", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mBlendingParams.mWalkClipWeight, 0.0f, 1.0f, 0.01f)))
+                {
+                    WalkClipWeightCallback(NULL);
+                }
+                uiLabel("Clip Weight [Jog]", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mBlendingParams.mJogClipWeight, 0.0f, 1.0f, 0.01f)))
+                {
+                    JogClipWeightCallback(NULL);
+                }
+                uiLabel("Clip Weight [Run]", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mBlendingParams.mRunClipWeight, 0.0f, 1.0f, 0.01f)))
+                {
+                    RunClipWeightCallback(NULL);
+                }
+                uiLabel("Threshold", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mBlendingParams.mThreshold, 0.01f, 1.0f, 0.01f)))
+                {
+                    ThresholdChangeCallback(NULL);
+                }
+
+                uiCollapsingHeaderEnd();
+            }
+        }
+        uiEndWidgetWindow();
+    }
+
+    // PartialBlending
+    if (gCurrentAnimationIndex == 2)
+    {
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gAnimationControlsDesc[2])))
+        {
+            void (*callbacks[4])(void*) = { StandClipPlayCallback, StandClipLoopCallback, StandClipTimeChangeCallback,
+                                            StandClipPlaybackSpeedChangeCallback };
+            UpdateGuiClip("Stand Clip", &gUIData.mStandClip, &gStandClipController[0], callbacks);
+            callbacks[0] = WalkClipPlayCallback;
+            callbacks[1] = WalkClipLoopCallback;
+            callbacks[2] = WalkClipTimeChangeCallback;
+            callbacks[3] = WalkClipPlaybackSpeedChangeCallback;
+            UpdateGuiClip("Walk Clip", &gUIData.mWalkClip, &gWalkClipController[0], callbacks);
+
+            if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Blend Parameters", true)))
+            {
+                uiLayoutAutoRows(1);
+                if (UI_WIDGET_IS_CHANGED(uiCheckbox("Auto Set Blend Params", &gUIData.mPartialBlendingParams.mAutoSetBlendParams)))
+                {
+                    AutoSetBlendParamsCallback(NULL);
+                }
+                uiLayoutAutoRows(2);
+                uiLabel("Upper Body Weight", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mPartialBlendingParams.mUpperBodyWeight, 0.0f, 1.0f, 0.01f)))
+                {
+                    UpperBodyWeightCallback(NULL);
+                }
+                uiLabel("Clip Weight [Stand]", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mPartialBlendingParams.mStandClipWeight, 0.0f, 1.0f, 0.01f)))
+                {
+                    StandClipWeightCallback(NULL);
+                }
+                uiLabel("Joints Weight [Stand]", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mPartialBlendingParams.mStandJointsWeight, 0.0f, 1.0f, 0.01f)))
+                {
+                    StandClipJointsWeightCallback(NULL);
+                }
+                uiLabel("Clip Weight [Walk]", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mPartialBlendingParams.mWalkClipWeight, 0.0f, 1.0f, 0.01f)))
+                {
+                    WalkClipWeightCallback(NULL);
+                }
+                uiLabel("Joints Weight [Walk]", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mPartialBlendingParams.mWalkJointsWeight, 0.0f, 1.0f, 0.01f)))
+                {
+                    WalkClipJointsWeightCallback(NULL);
+                }
+                uiLabel("Threshold", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mPartialBlendingParams.mThreshold, 0.01f, 1.0f, 0.01f)))
+                {
+                    ThresholdChangeCallback(NULL);
+                }
+
+                uiCollapsingHeaderEnd();
+            }
+            if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Upper Body Root", true)))
+            {
+                uiLayoutAutoRows(2);
+                uiLabel("UpperBody Joint Index", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderUint(&gUIData.mUpperBodyJointIndex, 0, gStickFigureRig.mNumJoints - 1, 1)))
+                {
+                    UpperBodyJointIndexCallback(NULL);
+                }
+
+                uiCollapsingHeaderEnd();
+            }
+        }
+        uiEndWidgetWindow();
+    }
+
+    // AdditiveBlending
+    if (gCurrentAnimationIndex == 3)
+    {
+        if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gAnimationControlsDesc[3])))
+        {
+            void (*callbacks[4])(void*) = { WalkClipPlayCallback, WalkClipLoopCallback, WalkClipTimeChangeCallback,
+                                            WalkClipPlaybackSpeedChangeCallback };
+            UpdateGuiClip("Walk Clip", &gUIData.mWalkClip, &gWalkClipController[0], callbacks);
+            callbacks[0] = NeckClipPlayCallback;
+            callbacks[1] = NeckClipLoopCallback;
+            callbacks[2] = NeckCrackClipTimeChangeCallback;
+            callbacks[3] = NeckClipPlaybackSpeedChangeCallback;
+            UpdateGuiClip("Neck Crack Clip", &gUIData.mNeckCrackClip, &gNeckCrackClipController[0], callbacks);
+
+            if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Blend Parameters", true)))
+            {
+                uiLayoutAutoRows(2);
+                uiLabel("Clip Weight [Walk]", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mAdditiveBlendingParams.mWalkClipWeight, 0.0f, 1.0f, 0.01f)))
+                {
+                    WalkClipWeightCallback(NULL);
+                }
+                uiLabel("Clip Weight [NeckCrack]", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mAdditiveBlendingParams.mNeckCrackClipWeight, 0.0f, 1.0f, 0.01f)))
+                {
+                    NeckCrackClipWeightCallback(NULL);
+                }
+
+                uiCollapsingHeaderEnd();
+            }
+            if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Upper Body Masking", true)))
+            {
+                uiLayoutAutoRows(1);
+                if (UI_WIDGET_IS_CHANGED(uiCheckbox("Enable Mask", &gUIData.mUpperBodyMask.mEnableMask)))
+                {
+                    EnableMaskCallback(NULL);
+                }
+                uiLayoutAutoRows(2);
+                uiLabel("Joints Weight [NeckCrack]", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mUpperBodyMask.mNeckCrackJointsWeight, 0.01f, 1.0f, 0.01f)))
+                {
+                    NeckCrackClipJointsWeightCallback(NULL);
+                }
+                uiLabel("Root Joint Index", ALIGN_LEFT);
+                if (UI_WIDGET_IS_CHANGED(uiSliderUint(&gUIData.mUpperBodyMask.mUpperBodyJointIndex, 0, gStickFigureRig.mNumJoints - 1, 1)))
+                {
+                    UpperBodyJointIndexCallback(NULL);
+                }
+
+                uiCollapsingHeaderEnd();
+            }
+        }
+        uiEndWidgetWindow();
+    }
 }
 
 //--------------------------------------------------------------------------------------------
@@ -2351,6 +2219,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
@@ -2599,32 +2469,32 @@ public:
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
             // Add the GUI Panels/Windows
-            vec2            UIPosition = { mSettings.mWidth * 0.006f, mSettings.mHeight * 0.17f };
-            vec2            UIPanelSize = { 650, 1000 };
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = UIPosition;
-            guiDesc.mStartSize = UIPanelSize;
-            guiDesc.mFontID = 0;
-            uiAddComponent("Animations", &guiDesc, &pStandaloneAnimationsGUIWindow);
+            vec2 UIPosition = { mSettings.mWidth * 0.006f, mSettings.mHeight * 0.17f };
+            vec2 UIPanelSize = { 650, 500 };
+            gStandaloneAnimationsDesc.mStartPos = UIPosition;
+            gStandaloneAnimationsDesc.mStartSize = UIPanelSize;
+            gStandaloneAnimationsDesc.pWindowTitle = "Animations";
+            gStandaloneAnimationsDesc.mFlags =
+                UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
             UIPosition = { mSettings.mWidth * 0.15f, mSettings.mHeight * 0.17f };
-            UIPanelSize = { 650, 1000 };
-            guiDesc = {};
-            guiDesc.mStartPosition = UIPosition;
-            guiDesc.mStartSize = UIPanelSize;
-            guiDesc.mFontID = 0;
-            uiAddComponent("Stand Animation", &guiDesc, &AnimationControlsGUIWindow[0]);
+            UIPanelSize = { 300, 200 };
+            gAnimationControlsDesc[0].mStartPos = UIPosition;
+            gAnimationControlsDesc[0].mStartSize = UIPanelSize;
+            gAnimationControlsDesc[0].pWindowTitle = "Stand Animation";
+            gAnimationControlsDesc[0].mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE |
+                                               UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
 
-            uiAddComponent("Blend Animation", &guiDesc, &AnimationControlsGUIWindow[1]);
-            uiSetComponentActive(AnimationControlsGUIWindow[1], false);
+            gAnimationControlsDesc[1] = gAnimationControlsDesc[0];
+            gAnimationControlsDesc[1].pWindowTitle = "Blend Animation";
 
-            uiAddComponent("PartialBlending Animation", &guiDesc, &AnimationControlsGUIWindow[2]);
-            uiSetComponentActive(AnimationControlsGUIWindow[2], false);
+            gAnimationControlsDesc[2] = gAnimationControlsDesc[0];
+            gAnimationControlsDesc[2].pWindowTitle = "PartialBlending Animation";
 
-            uiAddComponent("AdditiveBlending Animation", &guiDesc, &AnimationControlsGUIWindow[3]);
-            uiSetComponentActive(AnimationControlsGUIWindow[3], false);
+            gAnimationControlsDesc[3] = gAnimationControlsDesc[0];
+            gAnimationControlsDesc[3].pWindowTitle = "AdditiveBlending Animation";
 
-            SetUpAnimationSpecificGuiWindows();
+            SetUpAnimationSpecificLua();
 
             if (!addSwapChain())
                 return false;
@@ -2697,11 +2567,6 @@ public:
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTarget(pRenderer, pDepthBuffer);
 
-            uiRemoveComponent(AnimationControlsGUIWindow[3]);
-            uiRemoveComponent(AnimationControlsGUIWindow[2]);
-            uiRemoveComponent(AnimationControlsGUIWindow[1]);
-            uiRemoveComponent(AnimationControlsGUIWindow[0]);
-            uiRemoveComponent(pStandaloneAnimationsGUIWindow);
             unloadProfilerUI();
         }
 
@@ -2714,6 +2579,8 @@ public:
 
     void Update(float deltaTime) override
     {
+        UpdateGui();
+
         if (!uiIsFocused())
         {
             pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
@@ -2729,7 +2596,8 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gEnableUIRendering = !gEnableUIRendering;
+                uiToggleRendering(gEnableUIRendering);
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -3085,7 +2953,7 @@ public:
 
         //// draw the UI
         cmdBeginDebugMarker(cmd, 0, 1, 0, "Draw UI");
-        cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
+        RenderTarget* pUiRt = cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
         {
             gFrameTimeDraw.mFontColor = 0xff00ffff;
             gFrameTimeDraw.mFontSize = 18.0f;
@@ -3103,9 +2971,7 @@ public:
 
             cmdDrawGpuProfile(cmd, float2(8.f, txtSize.y + 75.0f), gGpuProfileToken, &gFrameTimeDraw);
 
-            cmdDrawUserInterface(cmd);
-
-            cmdBindRenderTargets(cmd, NULL);
+            cmdDrawUserInterface(cmd, pUiRt, gGpuProfileToken);
         }
         cmdEndDrawingUserInterface(cmd, pSwapChain);
         cmdEndDebugMarker(cmd);

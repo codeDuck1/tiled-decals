@@ -10,15 +10,6 @@
     <Filter Include="Application\Screenshot">
       <UniqueIdentifier>{f0897b8a-512f-4d92-a0ee-3da1ee8c8bca}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Application\ThirdParty\OpenSource\imgui">
-      <UniqueIdentifier>{ab65cab0-1cad-45e6-a4d8-7e4349a283d4}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Application\ThirdParty\OpenSource">
-      <UniqueIdentifier>{93b9c773-2067-4cf1-a453-37059c3064f5}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Application\ThirdParty">
-      <UniqueIdentifier>{30b51513-6c69-43bb-9fb9-d2fb6b60010e}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Application\UI">
       <UniqueIdentifier>{1e71e56f-a53e-4dd2-a78c-e96eb767f7b8}</UniqueIdentifier>
     </Filter>
@@ -130,6 +121,15 @@
     <Filter Include="Application\Screenshot\Shaders">
       <UniqueIdentifier>{4f76e41c-3d24-4b1c-b3d6-67cb0c290a18}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Application\ThirdParty\OpenSource\nuklear">
+      <UniqueIdentifier>{ab65cab0-1cad-45e6-a4d8-7e4349a283d4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Application\ThirdParty\OpenSource">
+      <UniqueIdentifier>{93b9c773-2067-4cf1-a453-37059c3064f5}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Application\ThirdParty">
+      <UniqueIdentifier>{30b51513-6c69-43bb-9fb9-d2fb6b60010e}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Application\UI\Shaders\FSL">
       <UniqueIdentifier>{fe23ea6d-a66d-41e2-83d8-2da5646c5b8f}</UniqueIdentifier>
     </Filter>
@@ -170,21 +170,6 @@
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Screenshot\Screenshot.cpp">
       <Filter>Application\Screenshot</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui.cpp">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_demo.cpp">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_draw.cpp">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_widgets.cpp">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_tables.cpp">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Application\UI\UI.cpp">
       <Filter>Application\UI</Filter>
@@ -474,19 +459,13 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Screenshot\Shaders\FSL\Copy.comp.srt.h">
       <Filter>Application\Screenshot\Shaders\FSL</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imconfig.h">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\nuklear\nuklear.h">
+      <Filter>Application\ThirdParty\OpenSource\nuklear</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui.h">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\ThirdParty\OpenSource\imgui\imgui_internal.h">
-      <Filter>Application\ThirdParty\OpenSource\imgui</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\ImGui.srt.h">
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\Nuklearresources.h">
       <Filter>Application\UI\Shaders\FSL</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\ImGuiResources.h">
+    <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\Nuklear.srt.h">
       <Filter>Application\UI\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\Textured.srt.h">
@@ -615,10 +594,10 @@
     <FSLShader Include="..\..\..\..\..\Common_3\Application\Screenshot\Shaders\FSL\ScreenshotShaders.list">
       <Filter>Application\Screenshot\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\ImGui.frag.fsl">
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\Nuklear.frag.fsl">
       <Filter>Application\UI\Shaders\FSL</Filter>
     </FSLShader>
-    <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\ImGui.vert.fsl">
+    <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\Nuklear.vert.fsl">
       <Filter>Application\UI\Shaders\FSL</Filter>
     </FSLShader>
     <FSLShader Include="..\..\..\..\..\Common_3\Application\UI\Shaders\FSL\TexturedMesh.frag.fsl">

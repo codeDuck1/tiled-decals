@@ -126,7 +126,8 @@ VR2DLayerDesc    gVR2DLayer{ { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f, 0.0f, 1.0f }, 
 
 ICamera* pCamera = NULL;
 
-UIComponent* pGuiWindow = NULL;
+UIWindowDesc gGuiWindowDesc;
+bool         gGuiActive = true;
 
 uint32_t gFontID = 0;
 
@@ -531,6 +532,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         // Initialize micro profiler and its UI.
@@ -733,26 +736,12 @@ public:
             // we only need to reload gui when the size of window changed
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
-
-            SliderUintWidget vertexLayoutWidget;
-            vertexLayoutWidget.mMin = 0;
-            vertexLayoutWidget.mMax = 1;
-            vertexLayoutWidget.mStep = 1;
-            vertexLayoutWidget.pData = &gSphereLayoutType;
-            UIWidget* pVLw = uiAddComponentWidget(pGuiWindow, "Vertex Layout", &vertexLayoutWidget, WIDGET_TYPE_SLIDER_UINT);
-            uiSetWidgetOnEditedCallback(pVLw, nullptr, reloadRequest);
-
-            if (pRenderer->pGpu->mPipelineStatsQueries)
-            {
-                static float4     color = { 1.0f, 1.0f, 1.0f, 1.0f };
-                DynamicTextWidget statsWidget;
-                statsWidget.pText = &gPipelineStats;
-                statsWidget.pColor = &color;
-                uiAddComponentWidget(pGuiWindow, "Pipeline Stats", &statsWidget, WIDGET_TYPE_DYNAMIC_TEXT);
-            }
+            gGuiWindowDesc = {};
+            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+            gGuiWindowDesc.pWindowTitle = GetName();
+            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                                    UI_WINDOW_INIT_HEIGHT_FIT;
 
             if (!addSwapChain())
                 return false;
@@ -807,7 +796,6 @@ public:
         {
             removeSwapChain(pRenderer, pSwapChain);
             removeRenderTarget(pRenderer, pDepthBuffer);
-            uiRemoveComponent(pGuiWindow);
             unloadProfilerUI();
         }
 
@@ -820,6 +808,51 @@ public:
 
     void Update(float deltaTime)
     {
+        // UI update
+        if (gGuiActive)
+        {
+            if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
+            {
+                float4 separatorColor = float4(0.3f, 0.3f, 0.3f, 1.0f);
+
+                { // Vertex Layout
+                    uiLayoutSpaceBegin(LAYOUT_DYNAMIC, 0, 2);
+
+                    uiLayoutSpacePush(vec2(0, 0.3f), vec2(0.2f, 0.3f));
+                    uiLabel("Vertex Layout", ALIGN_LEFT);
+
+                    uiSeparator(separatorColor, 1.0f);
+
+                    uiLayoutSpacePush(vec2(0.2f, 0.2f), vec2(0.3f, 0.45f));
+                    if (UI_WIDGET_IS_CHANGED(uiSliderUint(&gSphereLayoutType, 0, 1, 1)))
+                    {
+                        reloadRequest(NULL);
+                    }
+
+                    uiSeparator(separatorColor, 1.0f);
+
+                    uiLayoutSpaceEnd();
+                }
+
+                uiVerticalSeparator(separatorColor, 1.0f);
+
+                if (pRenderer->pGpu->mPipelineStatsQueries)
+                {
+                    static float4 textColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+
+                    uiLayoutAutoRows(1);
+
+                    uiLabel("Pipeline Stats", ALIGN_LEFT);
+
+                    uiLayoutAutoTextRows(1);
+                    uiDynamicText(&gPipelineStats, textColor, TEXT_MODE_WRAPPED, ALIGN_WRAPPED);
+
+                    uiVerticalSeparator(separatorColor, 1.0f);
+                }
+            }
+            uiEndWidgetWindow();
+        }
+
         if (!uiIsFocused())
         {
             pCamera->onMove({ inputGetValue(0, CUSTOM_MOVE_X), inputGetValue(0, CUSTOM_MOVE_Y) });
@@ -835,7 +868,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -942,20 +975,19 @@ public:
             getQueryData(pRenderer, pPipelineStatsQueryPool[gFrameIndex], 0, &data3D);
             getQueryData(pRenderer, pPipelineStatsQueryPool[gFrameIndex], 1, &data2D);
             bformat(&gPipelineStats,
+                    "  Pipeline Stats 3D:\n"
+                    "      VS invocations:      %u\n"
+                    "      PS invocations:      %u\n"
+                    "      Clipper invocations: %u\n"
+                    "      IA primitives:       %u\n"
+                    "      Clipper primitives:  %u\n"
                     "\n"
-                    "Pipeline Stats 3D:\n"
-                    "    VS invocations:      %u\n"
-                    "    PS invocations:      %u\n"
-                    "    Clipper invocations: %u\n"
-                    "    IA primitives:       %u\n"
-                    "    Clipper primitives:  %u\n"
-                    "\n"
-                    "Pipeline Stats 2D UI:\n"
-                    "    VS invocations:      %u\n"
-                    "    PS invocations:      %u\n"
-                    "    Clipper invocations: %u\n"
-                    "    IA primitives:       %u\n"
-                    "    Clipper primitives:  %u\n",
+                    "  Pipeline Stats 2D UI:\n"
+                    "      VS invocations:      %u\n"
+                    "      PS invocations:      %u\n"
+                    "      Clipper invocations: %u\n"
+                    "      IA primitives:       %u\n"
+                    "      Clipper primitives:  %u\n",
                     data3D.mPipelineStats.mVSInvocations, data3D.mPipelineStats.mPSInvocations, data3D.mPipelineStats.mCInvocations,
                     data3D.mPipelineStats.mIAPrimitives, data3D.mPipelineStats.mCPrimitives, data2D.mPipelineStats.mVSInvocations,
                     data2D.mPipelineStats.mPSInvocations, data2D.mPipelineStats.mCInvocations, data2D.mPipelineStats.mIAPrimitives,
@@ -1022,7 +1054,7 @@ public:
 
         cmdBeginGpuTimestampQuery(cmd, gGpuProfileToken, "Draw UI");
 
-        cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
+        RenderTarget* uiRt = cmdBeginDrawingUserInterface(cmd, pSwapChain, pRenderTarget);
         {
             gFrameTimeDraw.mFontColor = 0xff00ffff;
             gFrameTimeDraw.mFontSize = 18.0f;
@@ -1030,7 +1062,7 @@ public:
             float2 txtSizePx = cmdDrawCpuProfile(cmd, float2(8.f, 15.f), &gFrameTimeDraw);
             cmdDrawGpuProfile(cmd, float2(8.f, txtSizePx.y + 75.f), gGpuProfileToken, &gFrameTimeDraw);
 
-            cmdDrawUserInterface(cmd);
+            cmdDrawUserInterface(cmd, uiRt, gGpuProfileToken);
         }
         cmdEndDrawingUserInterface(cmd, pSwapChain);
 
@@ -1092,9 +1124,8 @@ public:
         swapChainDesc.mColorFormat = getSupportedSwapchainFormat(pRenderer, &swapChainDesc, COLOR_SPACE_SDR_SRGB);
         swapChainDesc.mColorSpace = COLOR_SPACE_SDR_SRGB;
         swapChainDesc.mEnableVsync = mSettings.mVSyncEnabled;
-        swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_FOVEATED_RENDERING_VR | SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
+        swapChainDesc.mFlags = SWAP_CHAIN_CREATION_FLAG_ENABLE_2D_VR_LAYER;
         swapChainDesc.mVR.m2DLayer = gVR2DLayer;
-        swapChainDesc.mVR.mFoveationLevel = FOVEATION_LEVEL_DYNAMIC;
 
         ::addSwapChain(pRenderer, &swapChainDesc, &pSwapChain);
 
@@ -1117,8 +1148,7 @@ public:
         depthRT.mSampleCount = SAMPLE_COUNT_1;
         depthRT.mSampleQuality = 0;
         depthRT.mWidth = mSettings.mWidth;
-        depthRT.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_ON_TILE | TEXTURE_CREATION_FLAG_VR_MULTIVIEW |
-                         TEXTURE_CREATION_FLAG_VR_FOVEATED_RENDERING;
+        depthRT.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_ON_TILE | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
 
         ESRAM_END_ALLOC(pRenderer);
@@ -1187,7 +1217,6 @@ public:
         pipelineSettings.pShaderProgram = pSphereShader;
         pipelineSettings.pVertexLayout = &gSphereVertexLayout;
         pipelineSettings.pRasterizerState = &sphereRasterizerStateDesc;
-        pipelineSettings.mVRFoveatedRendering = true;
         addPipeline(pRenderer, &desc, &pSpherePipeline);
 
         // layout and pipeline for skybox draw

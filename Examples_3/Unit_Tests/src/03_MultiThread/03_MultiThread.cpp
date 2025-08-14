@@ -174,7 +174,8 @@ uint         gTextureIndex;
 char gMainThreadTxt[64] = { 0 };
 char gParticleThreadText[64] = { 0 };
 
-UIComponent* pGuiWindow;
+UIWindowDesc gGuiWindowDesc;
+bool         gGuiActive = true;
 ICamera*     pCamera = NULL;
 
 static ThreadSystem gThreadSystem;
@@ -476,6 +477,8 @@ public:
         // Initialize Forge User Interface Rendering
         UserInterfaceDesc uiRenderDesc = {};
         uiRenderDesc.pRenderer = pRenderer;
+        uiRenderDesc.pFontIds = &gFontID;
+        uiRenderDesc.mFontIdsCount = 1;
         initUserInterface(&uiRenderDesc);
 
         const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
@@ -587,29 +590,30 @@ public:
             gGraphHeight = gCoresCount ? (mSettings.mHeight - 30 - gCoresCount * 10) / gCoresCount : 0;
             loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIComponentDesc guiDesc = {};
-            guiDesc.mStartPosition = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            uiAddComponent(GetName(), &guiDesc, &pGuiWindow);
+            gGuiWindowDesc = {};
+            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+            gGuiWindowDesc.pWindowTitle = GetName();
+            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
+                                    UI_WINDOW_INIT_HEIGHT_FIT;
 
+            LuaWidgetVariableDesc luaVarDesc = {};
 #if !defined(TARGET_IOS) && !defined(DURANGO) && !defined(ANDROID)
-
-            CheckboxWidget threadPlotsBox;
-            threadPlotsBox.pData = &bShowThreadsPlot;
-            UIWidget* pThreadPlotsBox = uiAddComponentWidget(pGuiWindow, "Show threads plot", &threadPlotsBox, WIDGET_TYPE_CHECKBOX);
-            luaRegisterWidget(pThreadPlotsBox);
-
+            luaVarDesc.pLabel = "Show threads plot";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &bShowThreadsPlot;
+            luaRegisterWidgetVariable(&luaVarDesc);
 #endif
-            DropdownWidget ddTestScripts;
-            ddTestScripts.pData = &gCurrentScriptIndex;
-            ddTestScripts.pNames = gTestScripts;
-            ddTestScripts.mCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+            luaVarDesc.pLabel = "Test Scripts";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pUint = &gCurrentScriptIndex;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-            luaRegisterWidget(uiAddComponentWidget(pGuiWindow, "Test Scripts", &ddTestScripts, WIDGET_TYPE_DROPDOWN));
-
-            ButtonWidget bRunScript;
-            UIWidget*    pRunScript = uiAddComponentWidget(pGuiWindow, "Run", &bRunScript, WIDGET_TYPE_BUTTON);
-            uiSetWidgetOnEditedCallback(pRunScript, nullptr, RunScript);
-            luaRegisterWidget(pRunScript);
+            LuaWidgetFunctionDesc luaFuncDesc = {};
+            luaFuncDesc.pLabel = "Run";
+            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+            luaFuncDesc.pFunc = RunScript;
+            luaRegisterWidgetFunction(&luaFuncDesc);
 
             if (!addSwapChain())
                 return false;
@@ -656,7 +660,6 @@ public:
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
             removeSwapChain(pRenderer, pSwapChain);
-            uiRemoveComponent(pGuiWindow);
             unloadProfilerUI();
         }
 
@@ -669,6 +672,28 @@ public:
 
     void Update(float deltaTime) override
     {
+        /************************************************************************/
+        // UI
+        /************************************************************************/
+        if (gGuiActive)
+        {
+            if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
+            {
+                uiLayoutAutoRows(1);
+#if !defined(TARGET_IOS) && !defined(DURANGO) && !defined(ANDROID)
+                uiCheckbox("Show threads plot", &bShowThreadsPlot);
+#endif
+                const int scriptCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+                gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, scriptCount, gCurrentScriptIndex));
+
+                if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
+                {
+                    RunScript(NULL);
+                }
+            }
+            uiEndWidgetWindow();
+        }
+
         /************************************************************************/
         // Input
         /************************************************************************/
@@ -687,7 +712,7 @@ public:
             }
             if (inputGetValue(0, CUSTOM_TOGGLE_UI))
             {
-                uiToggleActive();
+                gGuiActive = !gGuiActive;
             }
             if (inputGetValue(0, CUSTOM_DUMP_PROFILE))
             {
@@ -878,7 +903,7 @@ public:
                 }
             }
 
-            cmdDrawUserInterface(cmd);
+            cmdDrawUserInterface(cmd, pUIRenderTarget, gGpuProfiletokens[0]);
             cmdEndDebugMarker(cmd);
 
             cmdEndGpuFrameProfile(cmd, gGpuProfiletokens[0]); // pGpuProfiletokens[0] is reserved for main thread
