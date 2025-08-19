@@ -2865,17 +2865,6 @@ FORGE_API void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
         addRenderTarget(pUserInterface->pRenderer, &rtDesc, &pUserInterface->pDrawCacheRt);
 
         pUserInterface->mDrawCacheRtState = RESOURCE_STATE_RENDER_TARGET;
-
-        if (pUserInterface->pDescriptorSetPerBatch)
-        {
-            for (uint32_t i = 0; i < pUserInterface->mFrameCount; i++)
-            {
-                DescriptorData params[1] = {};
-                params[0].mIndex = SRT_RES_IDX(NkSrtData, PerBatch, gUITexture);
-                params[0].ppTextures = &pUserInterface->pDrawCacheRt->pTexture;
-                updateDescriptorSet(pUserInterface->pRenderer, i, pUserInterface->pDescriptorSetPerBatch, 1, params);
-            }
-        }
     }
 
     if (pDesc->mLoadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
@@ -2972,6 +2961,14 @@ FORGE_API void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
         pipelineDesc.pVertexLayout = NULL;
         pipelineDesc.pShaderProgram = pUserInterface->pDrawCacheShader;
         addPipeline(pUserInterface->pRenderer, &desc, &pUserInterface->pDrawCachePipeline);
+    }
+
+    for (uint32_t i = 0; i < pUserInterface->mFrameCount; i++)
+    {
+        DescriptorData params[1] = {};
+        params[0].mIndex = SRT_RES_IDX(NkSrtData, PerBatch, gUITexture);
+        params[0].ppTextures = &pUserInterface->pDrawCacheRt->pTexture;
+        updateDescriptorSet(pUserInterface->pRenderer, i, pUserInterface->pDescriptorSetPerBatch, 1, params);
     }
 
 #ifdef ENABLE_FORGE_VR_UI

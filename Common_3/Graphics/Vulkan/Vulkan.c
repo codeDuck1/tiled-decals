@@ -484,6 +484,7 @@ typedef enum VkTrackedSystemAllocationScope
     VK_TRACKED_SYSTEM_ALLOCATION_SCOPE_COUNT = VK_SYSTEM_ALLOCATION_SCOPE_INSTANCE + 1
 } VkTrackedSystemAllocationScope;
 
+// Enable to view driver memory stats
 bool gEnableDriverMemoryTracking = false;
 
 typedef struct DriverMemoryStats
@@ -650,7 +651,8 @@ typedef struct VkObjectMemoryNode
     uint64_t value;
 } VkObjectMemoryNode;
 
-bool gEnableDeviceMemoryTracking = true;
+// Enable to view device memory stats
+bool gEnableDeviceMemoryTracking = false;
 
 typedef struct DeviceMemoryStats
 {
