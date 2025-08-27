@@ -4073,6 +4073,11 @@ void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* struc
         bool* isWidgetChanged = &result->pWidgetChanged[result->mInternalCurrWidgetIndex - 1];
         bool  isWidgetHovered = false;
 
+        if (!result->pWidgetActive[i])
+        {
+            continue;
+        }
+
         if (!member.pType)
         {
             uiLayoutAutoRows(1);
@@ -4228,11 +4233,17 @@ ReflectedWidgetData uiAddReflectedWidgetData(TypeInfoStruct* typeType, void* dat
     measureReflectedWidgetDataRecursive(&result, typeType);
 
     result.pWidgetChanged = (bool*)tf_malloc(result.mWidgetCount * sizeof(bool));
+    result.pWidgetActive = (bool*)tf_malloc(result.mWidgetCount * sizeof(bool));
     memset(result.pWidgetChanged, 0, result.mWidgetCount * sizeof(bool));
+    memset(result.pWidgetActive, ~0, result.mWidgetCount * sizeof(bool));
 
     return result;
 }
 
-void uiRemoveReflectedWidgetData(ReflectedWidgetData result) { tf_free(result.pWidgetChanged); }
+void uiRemoveReflectedWidgetData(ReflectedWidgetData result)
+{
+    tf_free(result.pWidgetChanged);
+    tf_free(result.pWidgetActive);
+}
 
 #endif
