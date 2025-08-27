@@ -27,6 +27,12 @@
 STRUCT(VSInput)
 {
     DATA(float4, Position, POSITION);
+    
+    DATA(float4, RowTRS0, TEXCOORD0);  //per instance
+    DATA(float4, RowTRS1, TEXCOORD1);  //per instance
+    DATA(float4, RowTRS2, TEXCOORD2);  //per instance
+    DATA(float4, RowTRS3, TEXCOORD3);  //per instance
+    DATA(float4, Color, COLOR);        //per instance
 };
 
 STRUCT(VSOutput)
@@ -40,17 +46,16 @@ VSOutput VS_MAIN(VSInput In, SV_InstanceID(uint) InstanceID)
 {
     INIT_MAIN;
     VSOutput Out;
-    uint instanceIdx = InstanceID + gGizmoInstanceStart.mInstanceStart;
-    float4x4 instanceM = gGizmoInstance[instanceIdx].mTRS;
-    float4 instanceC = gGizmoInstance[instanceIdx].mColor;
+
+    float4x4 instanceM = float4x4(In.RowTRS0, In.RowTRS1, In.RowTRS2, In.RowTRS3);
 
 #ifdef FRONT_FACE
-    float3 globalPos = mul(instanceM, float4(0, 0, 0, 1)).xyz;
-    float3 scale = mul(instanceM, float4(1, 1, 1, 0)).xyz;
+    float3 globalPos = float3(instanceM[3][0], instanceM[3][1], instanceM[3][2]);
+    float3 scale = float3(instanceM[0][0], instanceM[1][1], instanceM[2][2]);
     float3 localPos = mul(gUniformBlock.mCamera, float4(globalPos, 1)).xyz;
     localPos += float3(In.Position.x * scale.x, In.Position.y * scale.y, In.Position.z * scale.z) * localPos.z; 
     float4 cameraLocal = float4(localPos, 1);
-    Out.Color = instanceC;
+    Out.Color = In.Color;
 #endif
 
 #ifdef GIZMO_LOCAL_INSTANCE
@@ -58,17 +63,17 @@ VSOutput VS_MAIN(VSInput In, SV_InstanceID(uint) InstanceID)
     uint localInstanceIdx = asuint(vert.w);
     
     vert.w = 1;
-    vert = mul(gGizmoLocalInstance[localInstanceIdx].mTRS, vert);
-    vert = mul(instanceM, vert);
+    //vert = mul(gGizmoLocalInstance[localInstanceIdx].mTRS, vert);
+    vert = mul(vert, instanceM);
 
     float4 cameraLocal = mul(gUniformBlock.mCamera, vert); 
     Out.Color = gGizmoLocalInstance[localInstanceIdx].mColor;
 #endif
 
 #ifdef DEFAULT
-    float4 worldGlobal = mul(instanceM, float4(In.Position.xyz, 1)); 
+    float4 worldGlobal = mul(float4(In.Position.xyz, 1), instanceM); 
     float4 cameraLocal = mul(gUniformBlock.mCamera, worldGlobal); 
-    Out.Color = instanceC;
+    Out.Color = In.Color;
 #endif
 
     Out.Position = mul(gUniformBlock.mProjection, cameraLocal);

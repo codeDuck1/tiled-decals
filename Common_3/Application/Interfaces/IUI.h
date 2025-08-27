@@ -366,7 +366,6 @@ FORGE_API void uiUpdateWindowVisibilityByHandle(UIWindowHandle handle, bool visi
 typedef struct ReflectedWidgetData
 {
     bool*    pWidgetChanged;
-    bool*    pWidgetActive;
     uint32_t mWidgetCount;
     uint32_t mInternalDepth;
     uint32_t mInternalCurrWidgetIndex;

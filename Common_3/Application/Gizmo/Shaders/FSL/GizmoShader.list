@@ -1,16 +1,16 @@
 #include "../../../../Graphics/FSL/defaults.h"
 
-#vert FT_VDP gizmo.vert
+#vert gizmo.vert
 #define DEFAULT
 #include "Gizmo.vert.fsl"
 #end
 
-#vert FT_VDP gizmoFace.vert
+#vert gizmoFace.vert
 #define FRONT_FACE
 #include "Gizmo.vert.fsl"
 #end
 
-#vert FT_VDP gizmoLocalInstance.vert
+#vert gizmoLocalInstance.vert
 #define GIZMO_LOCAL_INSTANCE
 #include "Gizmo.vert.fsl"
 #end

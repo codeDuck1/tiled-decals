@@ -93,9 +93,7 @@ inline float2 f2(uint x) { return float2(x, x); }
 #define make_f2x3_rows(R0, R1, R2) f2x3(R0, R1, R2)
 #define make_f2x3_col_elems(E00, E01, E10, E11, E20, E21) f2x3(E00, E10, E20, E01, E11, E21)
 
-#define make_f3x3_row_elems f3x3
-#define make_f4x4_row_elems f4x4
-#define make_f4x4_rows f4x4
+#define make_f3x3_row_elems  f3x3
 
 inline f3x2 make_f3x2_cols(float2 c0, float2 c1, float2 c2)
 { return transpose(f2x3(c0, c1, c2)); }

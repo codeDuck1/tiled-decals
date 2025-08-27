@@ -51,33 +51,6 @@ typedef enum GizmoHandlesState
     GIZMO_HANDLES_STATE_SCALE = 3
 } GizmoHandlesState;
 
-typedef enum GizmoBoundType
-{
-    // pScale x: extend X, y: extend Y, z: extend Z
-    GIZMO_BOUND_TYPE_BOX = 0,
-    // pScale x: extend X, y: 0, z: extend Z
-    GIZMO_BOUND_TYPE_RECT = 1,
-    // pScale x: radius, y: 0, z: radius
-    GIZMO_BOUND_TYPE_CIRCLE = 2,
-    // pScale x: radius, y: height / 2, z: radius
-    GIZMO_BOUND_TYPE_CONE = 3,
-    // pScale x: radius, y: radius, z: radius
-    GIZMO_BOUND_TYPE_SPHERE = 4,
-    // pScale x: radius, y: height / 2, z: radius
-    GIZMO_BOUND_TYPE_CYLINDER = 5,
-    // pScale x: radius, y: height / 2, z: radius
-    GIZMO_BOUND_TYPE_CAPSULE = 6,
-} GizmoBoundType;
-
-typedef enum GizmoHandlesScaleMode
-{
-    GIZMO_HANDLES_SCALE_MODE_NONE = 0,
-    GIZMO_HANDLES_SCALE_MODE_XY_CONNECTED = 1,
-    GIZMO_HANDLES_SCALE_MODE_XZ_CONNECTED = 2,
-    GIZMO_HANDLES_SCALE_MODE_YZ_CONNECTED = 3,
-    GIZMO_HANDLES_SCALE_MODE_XYZ_CONNECTED = 4,
-} GizmoHandlesScaleMode;
-
 typedef void (*GizmoCallback)(void* pUserData);
 typedef void (*GizmoCallbackF3)(void* pUserData, float3 from, float3 to);
 typedef void (*GizmoCallbackQuat)(void* pUserData, quat from, quat to);
@@ -160,10 +133,10 @@ typedef struct GizmoHandlesStyleDesc
 
     // Size of central cube for moving and scaling
     float mSizeCenterCube;
-    // Radius of cone for moving
-    float mRadiusCone;
-    // Height of cone for moving
-    float mHeightCone;
+    // Radius of conus for moving
+    float mRadiusConus;
+    // Height of conus for moving
+    float mHeightConus;
     // Size of cube for scale (on edges)
     float mSizeEdgeCube;
     // Size of plane for moving and scaling
@@ -269,7 +242,7 @@ extern "C"
     FORGE_API bool gizmoUpdate(const GizmoUpdateCameraDesc* pCameraDesc, float2* pMousePosition);
 
     // Update gizmo just by camera position without selecting
-    FORGE_API void gizmoUpdateBackground(const GizmoUpdateCameraDesc* pCameraDesc, bool reset);
+    FORGE_API void gizmoUpdateBackground(const GizmoUpdateCameraDesc* pCameraDesc);
 
     // Try to lock gizmo control
     FORGE_API bool gizmoSelect();
@@ -301,23 +274,11 @@ extern "C"
     // Set gizmo render prioirty
     FORGE_API void gizmoSetRenderPriority(Gizmo* pGizmo, uint16_t order, uint16_t offset);
 
-    // Change gizmo handles state
+    // Change gizmo state
     FORGE_API void gizmoSetHandlesState(Gizmo* pGizmo, GizmoHandlesState state);
 
-    // Get gizmo handles state
+    // Get gizmo state
     FORGE_API GizmoHandlesState gizmoGetHandlesState(const Gizmo* pGizmo);
-
-    // Change gizmo handles scale mode
-    FORGE_API void gizmoSetHandlesScaleMode(Gizmo* pGizmo, GizmoHandlesScaleMode mode);
-
-    // Get gizmo handles scale mode
-    FORGE_API GizmoHandlesScaleMode gizmoGetHandlesScaleMode(const Gizmo* pGizmo);
-
-    // Change gizmo bound type
-    FORGE_API void gizmoSetBoundType(Gizmo* pGizmo, GizmoBoundType type);
-
-    // Get gizmo bound type
-    FORGE_API GizmoBoundType gizmoGetBoundType(const Gizmo* pGizmo);
 
     // Check gizmo locked
     FORGE_API void gizmoSetActive(Gizmo* pGizmo, bool active);
@@ -385,21 +346,6 @@ extern "C"
     // Clear gizmo redenrer data and memory
     FORGE_API void gizmoRendererClear(Gizmo* pGizmo);
 
-    // Get serialization size of pGizmo
-    FORGE_API size_t gizmoGetSerializationSize(Gizmo* pGizmo);
-
-    // Serialize pGizmo into buffer
-    FORGE_API size_t gizmoSerialize(Gizmo* pGizmo, uint8_t* pBuffer, size_t bufferSize);
-
-    // Begin deserialization
-    FORGE_API void gizmoBeginDeserialization();
-
-    // Deserialize gizmo data from pBuffer into pGizmo
-    FORGE_API size_t gizmoDeserialize(Gizmo* pGizmo, const uint8_t* pBuffer, size_t bufferSize);
-
-    // End deserialization
-    FORGE_API void gizmoEndDeserialization();
-
 #if defined(__cplusplus)
 }
 #endif
@@ -430,11 +376,11 @@ FORGE_API inline bool gizmoUpdateFromCamera(const ICamera* pCameraDesc, float2* 
 }
 
 //  The same like main updateGizmoBackground, but take CameraUpdateDesc from ICamera
-FORGE_API inline void gizmoUpdateBackgroundFromCamera(const ICamera* pCameraDesc, bool reset)
+FORGE_API inline void gizmoUpdateBackgroundFromCamera(const ICamera* pCameraDesc)
 {
     GizmoUpdateCameraDesc cameraDesc;
     getCameraUpdateDesc(pCameraDesc, &cameraDesc);
-    gizmoUpdateBackground(&cameraDesc, reset);
+    gizmoUpdateBackground(&cameraDesc);
 }
 #endif
 
