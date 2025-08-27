@@ -53,11 +53,6 @@
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 #include "../../../Visibility_Buffer/src/SanMiguel.h"
 
-// Gizmo system
-#if defined(REMOTE_SERVER)
-#include "../../../../Common_3/Application/Interfaces/IGizmo.h"
-#endif
-
 // fsl
 #define NO_FSL_DEFINITIONS
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
@@ -414,23 +409,6 @@ float        gTotalElpasedTime;
 bool         gCameraWalking = false;
 float        gCameraWalkingSpeed = 1.0;
 
-/************************************************************************/
-// Gizmo system
-/************************************************************************/
-#if defined(REMOTE_SERVER)
-Gizmo* pGizmo = NULL;
-Gizmo* pGizmoBoundSpawn = NULL;
-Gizmo* pGizmoBoundVisibility = NULL;
-
-quat   gGizmoRotation;
-float3 gGizmoPosition;
-float3 gGizmoBoundSpawn;
-float3 gGizmoBoundVisibility;
-
-#define GIZMO_SERIALIZED_BUFFER_SIZE 1024
-uint8_t gGizmoSerializedBuffer[GIZMO_SERIALIZED_BUFFER_SIZE];
-#endif
-
 class Particle_System: public IApp
 {
 public:
@@ -773,14 +751,6 @@ public:
         pCamera = initFpsCamera(startPosition, startLookAt);
         pCamera->setMotionParameters(camParams);
 
-#if defined(REMOTE_SERVER)
-        GizmoSystemDesc gizmoSystemDesc{};
-        gizmoSystemDesc.mFrameCount = gDataBufferCount;
-        gizmoSystemDesc.pRenderer = pRenderer;
-        gizmoSystemDesc.pCache = NULL;
-        initGizmoSystem(&gizmoSystemDesc);
-#endif
-
         // App Actions
         AddCustomInputBindings();
         initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
@@ -813,9 +783,9 @@ public:
         lightSet.LightRadiusAndVelocityNoise = pack2Floats(0.5f, 0.05f);
         lightSet.LightPulseSpeedAndOffset = pack2Floats(1.5f, 0.0f);
         lightSet.SpawnVolume = uint2(pack2Floats(10, 6), pack2Floats(8.0f, 0.01f));
-        lightSet.RotationAndSpawnVolumeType = uint4(pack2Floats(0, 0), pack2Floats(0, 1), PARTICLE_SPAWN_VOLUME_TYPE_BOX, 0);
         lightSet.VisibilityVolume = lightSet.SpawnVolume;
         lightSet.PositionAndInitialAge = float4(2.0f, 8.0f, 5.0f, 6.5f);
+        lightSet.Rotation = float4(0, 0, 0, 1);
         lightSet.MaxSizeAndSpeed = pack2Floats(0.03f, 0.25f);
         lightSet.ParticlesPerSecond = maxLightParticles / lightSet.PositionAndInitialAge.w;
         lightSet.StartSizeAndTime = pack2Floats(0.0f, 0.3f);
@@ -834,8 +804,7 @@ public:
         pParticleSets[particleSetIdx] = lightSet;
         pParticleSets[particleSetIdx].StartIdx = 0;
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(5.0f, 7.0f, 5.0f, 5.0f);
-        pParticleSets[particleSetIdx].RotationAndSpawnVolumeType =
-            uint4(pack2Floats(0, 0), pack2Floats(0, 1), PARTICLE_SPAWN_VOLUME_TYPE_BOX, 0);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticleSetBitfield = PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW;
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.83f, 1.0f, 0.13f, 0.2f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.64f, 1.0f, 0.1f, 0.8f));
@@ -857,8 +826,7 @@ public:
         pParticleSets[particleSetIdx] = lightSet;
         pParticleSets[particleSetIdx].VelocityStretch = 0.0f;
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(2.0f, 3.f, 5.0f, 8.5f);
-        pParticleSets[particleSetIdx].RotationAndSpawnVolumeType =
-            uint4(pack2Floats(0, 0), pack2Floats(0, 1), PARTICLE_SPAWN_VOLUME_TYPE_BOX, 0);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(10.f, 3.0f), pack2Floats(8.0f, 0.01f));
         pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.65f, 0.15f);
         pParticleSets[particleSetIdx].ParticlesPerSecond = maxFakeLightParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
@@ -875,14 +843,13 @@ public:
         {
             pParticleSets[particleSetIdx] = lightSet;
             pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(0.0f, 0.0f), pack2Floats(0.0f, 0.0f));
-            pParticleSets[particleSetIdx].RotationAndSpawnVolumeType =
-                uint4(pack2Floats(0, 0), pack2Floats(0, 1), PARTICLE_SPAWN_VOLUME_TYPE_BOX, 0);
             pParticleSets[particleSetIdx].AlivePeriod = pack2Floats(0.45f, 0.25f);
             pParticleSets[particleSetIdx].MaxSizeAndSpeed = pack2Floats(0.01f, 0.0f);
             pParticleSets[particleSetIdx].SteeringStrengthMinSpeed = pack2Floats(0.0f, 0.0f);
             pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.0f, 0.95f, 0.6f, 0.05f));
             pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(1.0f, 0.95f, 0.6f, 0.95f));
             pParticleSets[particleSetIdx].PositionAndInitialAge = float4(lampPositions[i], 40.0f);
+            pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
             pParticleSets[particleSetIdx].ParticlesPerSecond = 0.025f;
             pParticleSets[particleSetIdx].LightPulseSpeedAndOffset = pack2Floats(0.0f, 1.0f);
             if (i == 0)
@@ -898,8 +865,7 @@ public:
             pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(1.f, 1.f, 1.f, 0.3f));
             pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(1.f, 1.f, 1.f, 0.9f));
             pParticleSets[particleSetIdx].PositionAndInitialAge = float4(lampPositions[i], 0.96f);
-            pParticleSets[particleSetIdx].RotationAndSpawnVolumeType =
-                uint4(pack2Floats(0, 0), pack2Floats(0, 1), PARTICLE_SPAWN_VOLUME_TYPE_BOX, 0);
+            pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
             pParticleSets[particleSetIdx].ParticlesPerSecond =
                 maxFlyParticlesPerLight / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
             pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(0.36f, 0.32f), pack2Floats(0.39f, 0.001f));
@@ -926,8 +892,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 0.1f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 2.1f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(0.9f, 17.3f, 6.8f, 5.0f);
-        pParticleSets[particleSetIdx].RotationAndSpawnVolumeType =
-            uint4(pack2Floats(0, 0), pack2Floats(0, 1), PARTICLE_SPAWN_VOLUME_TYPE_BOX, 0);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond = maxLightRainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(8.0f, 0.5f), pack2Floats(6.85f, 0.001f));
         pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(7.55f, 8.0f), pack2Floats(6.85f, 0.0005f));
@@ -952,8 +917,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 0.1f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 2.1f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(0.9f, 17.3f, 6.8f, 5.0f);
-        pParticleSets[particleSetIdx].RotationAndSpawnVolumeType =
-            uint4(pack2Floats(0, 0), pack2Floats(0, 1), PARTICLE_SPAWN_VOLUME_TYPE_BOX, 0);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond = maxHeavyRainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(8.0f, 0.5f), pack2Floats(6.85f, 0.001f));
         pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(7.55f, 8.0f), pack2Floats(6.85f, 0.0005f));
@@ -979,8 +943,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 0.1f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.8f, 0.8f, 1.0f, 0.95f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(0.9f, 17.3f, 6.8f, 0.5f);
-        pParticleSets[particleSetIdx].RotationAndSpawnVolumeType =
-            uint4(pack2Floats(0, 0), pack2Floats(0, 1), PARTICLE_SPAWN_VOLUME_TYPE_BOX, 0);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond = maxEdgeRainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(8.0f, 0.5f), pack2Floats(6.85f, 0.001f));
         pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(7.55f, 8.0f), pack2Floats(6.85f, 0.0005f));
@@ -1004,8 +967,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.815f, 0.815f, 1.0f, 0.0f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.918f, 0.918f, 1.0f, 0.95f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(1.48821437f, 4.09926796f, 3.91087198f, 1.29f);
-        pParticleSets[particleSetIdx].RotationAndSpawnVolumeType =
-            uint4(pack2Floats(0, 0), pack2Floats(0, 1), PARTICLE_SPAWN_VOLUME_TYPE_BOX, 0);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond = maxFountainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(0.025f, 0.025f), pack2Floats(0.025f, 0.0f));
         pParticleSets[particleSetIdx].VisibilityVolume = uint2(pack2Floats(2.0f, 2.0f), pack2Floats(2.0f, 0.004f));
@@ -1031,8 +993,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.815f, 0.815f, 1.0f, 0.0f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.918f, 0.918f, 1.0f, 0.95f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(1.48821437f, 3.3f, 3.90999f, 1.5f);
-        pParticleSets[particleSetIdx].RotationAndSpawnVolumeType =
-            uint4(pack2Floats(0, 0), pack2Floats(0, 1), PARTICLE_SPAWN_VOLUME_TYPE_BOX, 0);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond =
             maxFountainLowerCupParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(0.54f, 0.015f), pack2Floats(0.54f, 0.0f));
@@ -1057,8 +1018,7 @@ public:
         pParticleSets[particleSetIdx].StartColor = packUnorm4x8(float4(0.4f, 0.4f, 0.5f, 0.0f));
         pParticleSets[particleSetIdx].EndColor = packUnorm4x8(float4(0.2f, 0.2f, 0.5f, 0.95f));
         pParticleSets[particleSetIdx].PositionAndInitialAge = float4(1.48821437f, 2.58f, 3.90999f, 2.5f);
-        pParticleSets[particleSetIdx].RotationAndSpawnVolumeType =
-            uint4(pack2Floats(0, 0), pack2Floats(0, 1), PARTICLE_SPAWN_VOLUME_TYPE_BOX, 0);
+        pParticleSets[particleSetIdx].Rotation = float4(0, 0, 0, 1);
         pParticleSets[particleSetIdx].ParticlesPerSecond =
             maxFountainBottomCupRainParticles / pParticleSets[particleSetIdx].PositionAndInitialAge.w;
         pParticleSets[particleSetIdx].SpawnVolume = uint2(pack2Floats(1.0f, 0.1f), pack2Floats(1.0f, 0.0f));
@@ -1157,10 +1117,6 @@ public:
 #endif
 
         exitScreenshotCapturer();
-
-#ifdef REMOTE_SERVER
-        exitGizmoSystem();
-#endif
         exitCamera(pCamera);
 
         tf_free(gCameraPathData);
@@ -1475,57 +1431,11 @@ public:
         rainScreenDesc.pWaitCondition = &gFirefliesLoaded;
         luaQueueScriptToRun(&firefliesScreenDesc);
 #endif
-
-        CameraProjectionParameters projection;
-        projection.mAspectInverse = (float)gAppResolution.y / (float)gAppResolution.x;
-        projection.mFovxRadians = PI / 2.0f;
-        projection.mZFar = CAMERA_FAR;
-        projection.mZNear = CAMERA_NEAR;
-        pCamera->setProjectionParameters(projection);
-
-#if defined(REMOTE_SERVER)
-        GizmoSystemLoadDesc gizmoLoad = {};
-        gizmoLoad.pCache = NULL;
-        gizmoLoad.mLoadType = pReloadDesc->mType;
-        gizmoLoad.mColorFormat = pResolvedOITTarget->mFormat;
-        gizmoLoad.mSampleCount = pResolvedOITTarget->mSampleCount;
-        gizmoLoad.mSampleQuality = pResolvedOITTarget->mSampleQuality;
-        gizmoLoad.mDepthsFormat = pDepthBuffer->mFormat;
-
-        loadGizmoSystem(&gizmoLoad);
-
-        GizmoHandlesStyleDesc style{};
-        gizmoGetHandlesDefaultStyleDesc(&style);
-        pGizmo = addGizmo(GIZMO_TYPE_HANDLES, &style);
-        gizmoSetHandlesState(pGizmo, GIZMO_HANDLES_STATE_MOVE);
-        gizmoSetRenderPriority(pGizmo, 3, 0);
-
-        GizmoBoundStyleDesc styleBound{};
-        gizmoGetBoundDefaultStyleDesc(&styleBound);
-        pGizmoBoundSpawn = addGizmo(GIZMO_TYPE_BOUND, &styleBound);
-        gizmoSetTouchPriority(pGizmoBoundSpawn, 1);
-        gizmoSetRenderPriority(pGizmoBoundSpawn, 1, 0);
-
-        styleBound.mBoundNoselectedColor = f4Make(0.84f, 0.95f, 0.022f, 1);
-        pGizmoBoundVisibility = addGizmo(GIZMO_TYPE_BOUND, &styleBound);
-        gizmoSetTouchPriority(pGizmoBoundVisibility, 2);
-        gizmoSetRenderPriority(pGizmoBoundVisibility, 2, 0);
-
-        gizmoSetTransform(pGizmo, &gGizmoPosition, &gGizmoRotation, &gGizmoBoundSpawn);
-        gizmoSetTransform(pGizmoBoundSpawn, &gGizmoPosition, &gGizmoRotation, &gGizmoBoundSpawn);
-        gizmoSetTransform(pGizmoBoundVisibility, &gGizmoPosition, &gGizmoRotation, &gGizmoBoundVisibility);
-#endif
         return true;
     }
 
     void Unload(ReloadDesc* pReloadDesc)
     {
-#if defined(REMOTE_SERVER)
-        removeGizmo(pGizmoBoundVisibility);
-        removeGizmo(pGizmoBoundSpawn);
-        removeGizmo(pGizmo);
-        unloadGizmoSystem(pReloadDesc->mType);
-#endif
         waitQueueIdle(pGraphicsQueue);
         waitQueueIdle(pComputeQueue);
 
@@ -1690,21 +1600,6 @@ public:
             }
             streamServerReceiveBuffer(REMOTE_STREAM_BUFFER_TYPE_PARTICLE_SETS, pParticleSetsBuffer);
             streamServerReceiveBuffer(REMOTE_STREAM_BUFFER_TYPE_PARTICLE_BITFIELDS, pParticleBitfields);
-
-            if (streamServerReceiveData(REMOTE_STREAM_DATA_TYPE_GIZMO, &gGizmoSerializedBuffer, GIZMO_SERIALIZED_BUFFER_SIZE))
-            {
-                gizmoBeginDeserialization();
-                size_t offset = gizmoDeserialize(pGizmo, gGizmoSerializedBuffer, GIZMO_SERIALIZED_BUFFER_SIZE);
-                offset += gizmoDeserialize(pGizmoBoundSpawn, gGizmoSerializedBuffer + offset, GIZMO_SERIALIZED_BUFFER_SIZE - offset);
-                offset += gizmoDeserialize(pGizmoBoundVisibility, gGizmoSerializedBuffer + offset, GIZMO_SERIALIZED_BUFFER_SIZE - offset);
-                gizmoEndDeserialization();
-            }
-        }
-        else
-        {
-            gizmoSetActive(pGizmo, false);
-            gizmoSetActive(pGizmoBoundSpawn, false);
-            gizmoSetActive(pGizmoBoundVisibility, false);
         }
 #endif
 
@@ -1730,14 +1625,6 @@ public:
 
         pCamera->update(deltaTime);
         updateUniformData(gFrameCount % gDataBufferCount, deltaTime);
-
-#ifdef REMOTE_SERVER
-
-        if (streamServerIsConnected())
-        {
-            gizmoUpdateBackgroundFromCamera(pCamera, false);
-        }
-#endif
     }
 
     void Draw()
@@ -2132,43 +2019,9 @@ public:
                     cmdBindPipeline(graphicsCmd, pPipelineResolveOIT);
                     cmdDraw(graphicsCmd, 3, 0);
                     cmdBindRenderTargets(graphicsCmd, NULL);
-                }
-                cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
-                // Draw gizmo
-
+                    bindDesc = {};
 #if defined(REMOTE_SERVER)
-                if (streamServerIsConnected())
-                {
-                    rtBarriers[0] = { pDepthBuffer, RESOURCE_STATE_DEPTH_READ, RESOURCE_STATE_DEPTH_WRITE };
-                    cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 1, rtBarriers);
-
-                    cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Draw Gizmo");
-
-                    GizmoRenderTarget gizmoRT{};
-                    gizmoRT.pColorTarget = finalTarget;
-                    gizmoRT.pDepthTarget = pDepthBuffer;
-                    gizmoRT.mMinDepth = 0;
-                    gizmoRT.mMaxDepth = 1;
-                    gizmoRT.mX = 0.0f;
-                    gizmoRT.mY = 0.0f;
-                    gizmoRT.mWidth = (float)finalTarget->mWidth;
-                    gizmoRT.mHeight = (float)finalTarget->mHeight;
-
-                    gizmoDraw(graphicsCmd, &gizmoRT, frameIdx);
-
-                    cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
-
-                    cmdBindRenderTargets(graphicsCmd, NULL);
-                    rtBarriers[0] = { pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_DEPTH_READ };
-                    cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 1, rtBarriers);
-                }
-#endif
-
-                {
-#if defined(REMOTE_SERVER)
-                    BindRenderTargetsDesc bindDesc = {};
-
                     finalTarget = pSwapChain->ppRenderTargets[presentIndex];
                     rtBarriers[0] = { finalTarget, RESOURCE_STATE_PRESENT, RESOURCE_STATE_RENDER_TARGET };
                     rtBarriers[1] = { pResolvedOITTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
@@ -2182,11 +2035,11 @@ public:
                     cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)finalTarget->mWidth, (float)finalTarget->mHeight, 0.0f, 1.0f);
                     cmdSetScissor(graphicsCmd, 0, 0, finalTarget->mWidth, finalTarget->mHeight);
                     cmdBindPipeline(graphicsCmd, pPipelineBlit);
-                    cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
                     cmdDraw(graphicsCmd, 3, 0);
                     cmdBindRenderTargets(graphicsCmd, NULL);
 #endif
                 }
+                cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
                 /***********************************/
                 // Draw UI
@@ -3216,10 +3069,11 @@ public:
     {
         const uint32_t width = gAppResolution.x;
         const uint32_t height = gAppResolution.y;
+        const float    aspectRatioInv = (float)height / width;
         const uint32_t frameIdx = currentFrameIdx;
         PerFrameData*  currentFrame = &gPerFrame[frameIdx];
 
-        CameraMatrix cameraProj = pCamera->getProjectionMatrix();
+        CameraMatrix cameraProj = camMatPerspectiveReverseZ(PI / 2.0f, aspectRatioInv, CAMERA_NEAR, CAMERA_FAR);
 
         /***********************************/
         // Update visibility buffer uniforms

@@ -98,9 +98,8 @@
 #define PARTICLE_BITFIELD_IS_ACCELERATING		0x4000U
 #define PARTICLE_BITFIELD_REQUIRES_INIT			0x8000U
 
-#define PARTICLE_BITFIELD_HAS_COLLIDED				0x10000U
-#define PARTICLE_BITFIELD_LOOP_ANIMATION			0x20000U
-#define PARTICLE_BITFIELD_SPAWN_MODE_SURFACE_ONLY 	0x40000U
+#define PARTICLE_BITFIELD_HAS_COLLIDED			0x10000U
+#define PARTICLE_BITFIELD_LOOP_ANIMATION		0x20000U
 
 #define PARTICLE_BITFIELD_TYPE_BITS_MASK		0x180000U
 #define PARTICLE_BITFIELD_TYPE_NONE				0x0U
@@ -123,14 +122,6 @@
 #define PARTICLE_BITFIELD_MODULATION_TYPE_LIFETIME		0x8000000U
 #define PARTICLE_BITFIELD_MODULATION_TYPE_SPEED			0x0000000U
 
-#define PARTICLE_SPAWN_VOLUME_TYPE_BOX 					0
-#define PARTICLE_SPAWN_VOLUME_TYPE_RECT 				1
-#define PARTICLE_SPAWN_VOLUME_TYPE_CIRCLE 				2
-#define PARTICLE_SPAWN_VOLUME_TYPE_CONE 				3
-#define PARTICLE_SPAWN_VOLUME_TYPE_SPHERE 				4
-#define PARTICLE_SPAWN_VOLUME_TYPE_CYLINDER 			5
-#define PARTICLE_SPAWN_VOLUME_TYPE_CAPSULE 				6
-
 #define PARTICLE_DATA_STRIDE 5
 STRUCT(ParticleData)
 {
@@ -152,9 +143,6 @@ STRUCT(ParticleSet)
 	// Ending color of all particles in the set. float4 packed into a uint: X, Y, Z = color. W = time to begin linear fade out
 	DATA(uint,	EndColor, None);
 
-	// X, Y: Rotation float16, Z: SpawnVolumeType, W - unused
-	DATA(uint4, RotationAndSpawnVolumeType, NONE);
-
 	// Includes type of particle, which establishes its behaviour (flocking, rain...) and light settings, which
 	// describe whether particles should cast shadows or emit lights
 	DATA(uint, ParticleSetBitfield, None);
@@ -164,6 +152,7 @@ STRUCT(ParticleSet)
 
 	// X, Y, Z: Position of the particle set, W: InitialAge
 	DATA(float4, PositionAndInitialAge, None);
+	DATA(float4, Rotation, NONE);
 	
 	// Light radius and intensity of noise on trajectory (float2 packed in a uint)
 	DATA(uint, LightRadiusAndVelocityNoise, None);

@@ -33,8 +33,6 @@
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleRandom.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleUtils.h.fsl"
 
-#define PI 3.14159265358979323846
-#define EPSILON 1e-7f
 
 STATIC const float2 quadUVs[QUAD_VERTEX_COUNT] = 
 {
@@ -60,6 +58,7 @@ INLINE bool IsPointInTriangle(float2 p, float2 a, float2 b, float2 c, inout(floa
     return false;
 }
 
+
 INLINE float3 quatRotateVector(float4 q, float3 v)
 {
 	float tmpX = (q.w * v.x) + (q.y * v.z) - (q.z * v.y);
@@ -70,221 +69,6 @@ INLINE float3 quatRotateVector(float4 q, float3 v)
 	return float3(tmpW * q.x + tmpX * q.w - tmpY * q.z + tmpZ * q.y, 
 				tmpW * q.y + tmpY * q.w - tmpZ * q.x + tmpX * q.z,
 				tmpW * q.z + tmpZ * q.w - tmpX * q.y + tmpY * q.x);
-}
-
-INLINE float3 randBoxPoint(float3 extend, bool surfaceOnly, inout(uint) seed)
-{
-	if(surfaceOnly)
-	{
-		float3 p = float3(randFloat_negOneToPlusOne(seed), randFloat_negOneToPlusOne(seed), randFloat_negOneToPlusOne(seed)); 
-		float3 aP = abs(p);
-		if(aP.x <= EPSILON && aP.y <= EPSILON && aP.z <= EPSILON)
-		{
-			p = float3(1, 0, 0);
-		}
-		else if(aP.x >= aP.y && aP.x >= aP.z)
-		{
-			p /= aP.x;
-		}
-		else if(aP.y >= aP.x && aP.y >= aP.z)
-		{
-			p /= aP.y;
-		}
-		else
-		{
-			p /= aP.z;
-		}
-		
-		return extend * p;
-	}	
-	else
-	{
-		return float3(extend.x * randFloat_negOneToPlusOne(seed), 
-						extend.y * randFloat_negOneToPlusOne(seed), 
-						extend.z * randFloat_negOneToPlusOne(seed));
-	}
-}
-
-INLINE float3 randRectPoint(float2 extend, bool surfaceOnly, inout(uint) seed)
-{
-	if(surfaceOnly)
-	{
-		float2 p = float2(randFloat_negOneToPlusOne(seed), randFloat_negOneToPlusOne(seed)); 
-		float2 aP = abs(p);
-		if(aP.x <= EPSILON && aP.y <= EPSILON)
-		{
-			p = float2(1, 0);
-		}
-		else if(aP.x >= aP.y)
-		{
-			p /= aP.x;
-		}
-		else
-		{
-			p /= aP.y;
-		}
-
-		return float3(extend.x * p.x, 0, extend.y * p.y);
-	}	
-	else
-	{
-		return float3(extend.x * randFloat_negOneToPlusOne(seed), 0, 
-						extend.y * randFloat_negOneToPlusOne(seed));
-	}
-}
-
-INLINE float3 randCirclePoint(float radius, bool surfaceOnly, inout(uint) seed)
-{
-	if(!surfaceOnly)
-	{
-		radius *= sqrt(randFloat_zeroToPlusOne(seed));
-	}
-
-	float theta = 2 * PI * randFloat_zeroToPlusOne(seed);
-	return float3(sin(theta) * radius, 0, cos(theta) * radius);
-}
-
-INLINE float3 randSpherePoint(float radius, bool surfaceOnly, inout(uint) seed)
-{
-	if(!surfaceOnly)
-	{
-		radius *= pow(randFloat_zeroToPlusOne(seed), 1.0 / 3.0);
-	}
-
-	float phi = acos(randFloat_negOneToPlusOne(seed));
-	float theta = 2 * PI * randFloat_zeroToPlusOne(seed);
-	float sinTheta = sin(theta);
-	float cosTheta = cos(theta);
-	float sinPhi = sin(phi);
-	float cosPhi = cos(phi);
-	return float3(radius * sinPhi * cosTheta, radius * sinPhi * sinTheta, radius * cosPhi);
-}
-
-INLINE float3 randConePoint(float radius, float height, bool surfaceOnly, inout(uint) seed)
-{
-	float theta = 2 * PI * randFloat_zeroToPlusOne(seed);
-	float2 rot = float2(sin(theta), cos(theta));
-	float r = radius * sqrt(randFloat_zeroToPlusOne(seed));
-
-	if(surfaceOnly)
-	{
-		float baseSquare = PI * radius * radius;
-		float coneSideSquare = sqrt(height * height + radius * radius) * PI * radius;
-		float useBase = step(coneSideSquare / (baseSquare + coneSideSquare), randFloat_zeroToPlusOne(seed));
-		
-		float r = radius * sqrt(randFloat_zeroToPlusOne(seed)); 
-		float3 randomBasePoint = float3(rot.x * r, height, rot.y * r);
-
-		float randomHeight = sqrt(randFloat_zeroToPlusOne(seed));
-		float h = randomHeight * height;
-		float3 randomConeSidePoint = float3(rot.x * radius * randomHeight, h * 2 - height, rot.y * radius * randomHeight);
-		
-		return lerp(randomConeSidePoint, randomBasePoint, useBase);
-	}	
-	else
-	{
-		float randomHeight = pow(randFloat_zeroToPlusOne(seed), 1.0 / 3.0);
-		float h = randomHeight * height;
-		return float3(rot.x * r * randomHeight, h * 2 - height, rot.y * r * randomHeight);
-	}
-}
-
-INLINE float3 randCylinderPoint(float radius, float height, bool surfaceOnly, inout(uint) seed)
-{
-	float theta = 2 * PI * randFloat_zeroToPlusOne(seed);
-	float2 rot = float2(sin(theta), cos(theta));
-
-	if(surfaceOnly)
-	{
-		float tubeSquare = 2 * PI * radius * height;
-		float caps = PI * radius * radius;
-		float useCaps = step(tubeSquare / (tubeSquare + caps), randFloat_zeroToPlusOne(seed));
-
-		float h = height * randFloat_zeroToPlusOne(seed);
-		float r = radius * sqrt(randFloat_zeroToPlusOne(seed)); 
-		float3 randomTubePoint = float3(rot.x * radius, h, rot.y * radius);
-		float3 randomCapPoint = float3(rot.x * r, height, rot.y * r);
-		
-		float3 randomPoint = lerp(randomTubePoint, randomCapPoint, useCaps);
-		randomPoint.y *= sign(randFloat_negOneToPlusOne(seed));
-		return randomPoint;
-	}
-	else
-	{
-		radius *= sqrt(randFloat_zeroToPlusOne(seed));
-		height *= randFloat_negOneToPlusOne(seed);
-		return float3(rot.x * radius, height, rot.y * radius);
-	}
-}
-
-INLINE float3 randCapsulePoint(float radius, float height, bool surfaceOnly, inout(uint) seed)
-{
-	float r = radius;
-	float h = height - r;
-	if(surfaceOnly)
-	{
-		float sphereSquare = 4 * PI * r * r;
-		float tubeSquare = 4 * PI * r * h;
-		float useTube = step(sphereSquare / (tubeSquare + sphereSquare), randFloat_zeroToPlusOne(seed));
-
-		float tybeH = h * randFloat_negOneToPlusOne(seed);
-		float theta = 2 * PI * randFloat_zeroToPlusOne(seed);
-		float3 randomTubePoint = float3(sin(theta) * r, tybeH, cos(theta) * r);
-
-		float3 randomSpherePoint = randSpherePoint(r, true, seed);
-		randomSpherePoint.y += sign(randomSpherePoint.y) * h;
-		return lerp(randomSpherePoint, randomTubePoint, useTube);
-	}
-	else
-	{
-		float sphereVolume = 4.0 / 3.0 * PI * r * r * r;
-		float cylinderVolume = PI * r * r * h * 2;
-		float useCylinder = step(sphereVolume / (cylinderVolume + sphereVolume), randFloat_zeroToPlusOne(seed));
-
-		float3 randomCylinderPoint = randCylinderPoint(r, h, false, seed);
-		float3 randomSpherePoint = randSpherePoint(r, false, seed);
-		randomSpherePoint.y += sign(randomSpherePoint.y) * h;
-
-		return lerp(randomSpherePoint, randomCylinderPoint, useCylinder);
-	}
-}
-
-
-INLINE float3 randPointInSpawnVolume(const ParticleSet particleSet, inout(uint) seed)
-{
-	float3 spawnVolume = UnpackParticleSetSize(particleSet.SpawnVolume);
-	uint type = particleSet.RotationAndSpawnVolumeType.z;
-	bool surfaceOnly = (particleSet.ParticleSetBitfield & PARTICLE_BITFIELD_SPAWN_MODE_SURFACE_ONLY) != 0 ? true : false;
-
-	if(type == PARTICLE_SPAWN_VOLUME_TYPE_BOX)
-	{
-		return randBoxPoint(spawnVolume, surfaceOnly, seed);
-	}
-	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_RECT)
-	{
-		return randRectPoint(float2(spawnVolume.x, spawnVolume.z), surfaceOnly, seed);
-	}
-	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_CIRCLE)
-	{
-		return randCirclePoint(spawnVolume.x, surfaceOnly, seed);
-	}
-	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_CONE)
-	{
-		return randConePoint(spawnVolume.x, spawnVolume.y, surfaceOnly, seed);
-	}
-	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_SPHERE)
-	{
-		return randSpherePoint(spawnVolume.x, surfaceOnly, seed);
-	}
-	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_CYLINDER)
-	{
-		return randCylinderPoint(spawnVolume.x, spawnVolume.y, surfaceOnly, seed);
-	}
-	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_CAPSULE)
-	{
-		return randCapsulePoint(spawnVolume.x, spawnVolume.y, surfaceOnly, seed);
-	}
-	return float3(0, 0, 0);
 }
 
 // Current batch size is 32x1, each thread simulates and renders 1 particle
@@ -411,15 +195,10 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 #endif
 			// Initialize particle.
 			Age = particleSet.PositionAndInitialAge.w - Age;
-			float4 rotation;
-			rotation.xy = unpack2Floats(particleSet.RotationAndSpawnVolumeType.x);
-			rotation.zw = unpack2Floats(particleSet.RotationAndSpawnVolumeType.y);
-			
-			float3 pos = quatRotateVector(rotation, randPointInSpawnVolume(particleSet, rngSeed));
+			float3 pos = randFloat3_negOneToPlusOne(rngSeed) * UnpackParticleSetSize(particleSet.SpawnVolume);
+			pos = quatRotateVector(particleSet.Rotation, pos);
+
 			Position = (UnpackAttractorIndex(particleSet) != 0 ? gParticleConstantBuffer.SeekPositions[0].xyz : particleSet.PositionAndInitialAge.xyz) + pos; 
-			
-			float3 localVelocity = UnpackStartVelocity(particleSet).xyz + clamp(UnpackStartVelocity(particleSet).w, 0.0, 1000.0) * randFloat3_negOneToPlusOne(rngSeed);
-			velocityAge.xyz = quatRotateVector(rotation, localVelocity);
 
 			if((Bitfield & PARTICLE_BITFIELD_SPAWN_FROM_SHADOW_MAP) > 0)
 			{
@@ -471,6 +250,9 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 					Age = -1.f;
 				}
 			}
+
+			float3 localVelocity = UnpackStartVelocity(particleSet).xyz + clamp(UnpackStartVelocity(particleSet).w, 0.0, 1000.0) * randFloat3_negOneToPlusOne(rngSeed);
+			velocityAge.xyz = quatRotateVector(particleSet.Rotation, localVelocity);
 
 			Bitfield = (Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK) | PARTICLE_BITFIELD_LIGHT_CULLED | PARTICLE_BITFIELD_IS_ALLOCATED | gParticleSetsBuffer[setIndex].ParticleSetBitfield;
 			Bitfield |= length(UnpackAcceleration(particleSet).xyz) > 0.01 ? PARTICLE_BITFIELD_IS_ACCELERATING : 0;

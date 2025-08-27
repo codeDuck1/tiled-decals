@@ -37,19 +37,10 @@ STRUCT(GizmoInstance)
     DATA(float4, mColor, None);
 };
 
-STRUCT(GizmoInstanceStart)
-{ 
-    DATA(uint, mInstanceStart, None); 
-};
-
 BEGIN_SRT(GizmoSrt)
     BEGIN_SRT_SET(PerFrame)
         DECL_CBUFFER(PerFrame, CBUFFER(UniformData), gUniformBlock)
     END_SRT_SET(PerFrame)
-    BEGIN_SRT_SET(PerBatch)
-        DECL_BUFFER(PerBatch, Buffer(GizmoInstance), gGizmoInstance)
-        DECL_CBUFFER(PerBatch, CBUFFER(GizmoInstanceStart), gGizmoInstanceStart)
-    END_SRT_SET(PerBatch)
     BEGIN_SRT_SET(PerDraw)
         DECL_BUFFER(PerDraw, Buffer(GizmoInstance), gGizmoLocalInstance)
     END_SRT_SET(PerDraw)

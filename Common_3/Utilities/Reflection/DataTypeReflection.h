@@ -413,8 +413,6 @@ TypeInfoBase* lookupTypeByIdentifier(const char* identifier);
 const char*   lookupEnumName(TypeInfoEnum* enumInfo, uint64_t valueU64);
 const char*   lookupEnumDisplayName(TypeInfoEnum* enumInfo, uint64_t valueU64);
 
-int32_t lookupMemberByOffset(TypeInfoStruct* type, size_t offset);
-
 void getMemberMinMax(TypeInfoStructMember m, void* pMin, void* pMax);
 
 ///
