@@ -47,6 +47,3 @@
 #BrowserstackReferenceImages : master
 ## BrowserstackReferenceImages Repo next to Forge. Used by Browserstack.
 
-#Art_Source : master
-## Art_Source Repo next to Forge. Used by Jenkins.
-
