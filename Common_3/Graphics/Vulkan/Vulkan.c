@@ -7436,6 +7436,13 @@ static void addGraphicsPipeline(Renderer* pRenderer, const PipelineDesc* pMainDe
         rc.stencilAttachmentFormat = TinyImageFormat_HasStencil(pDesc->mDepthStencilFormat)
                                          ? (VkFormat)TinyImageFormat_ToVkFormat(pDesc->mDepthStencilFormat)
                                          : VK_FORMAT_UNDEFINED;
+#if defined(QUEST_VR)
+        if (pDesc->pShaderProgram->mIsMultiviewVR)
+        {
+            const uint multiViewIndicesMask = 0b11;
+            rc.viewMask = multiViewIndicesMask;
+        }
+#endif
     }
     else
     {
@@ -8261,6 +8268,7 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     renderArea.offset.y = 0;
 
     uint32_t layerCount = 0;
+    uint32_t viewMask = 0;
     if (pDesc->mRenderTargetCount)
     {
         const BindRenderTargetDesc* desc = &pDesc->mRenderTargets[0];
@@ -8275,6 +8283,11 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         {
             layerCount = desc->pRenderTarget->mVRMultiview ? 1 : desc->pRenderTarget->mArraySize;
         }
+
+#if defined(QUEST_VR)
+        const uint multiViewIndicesMask = 0b11;
+        viewMask = desc->pRenderTarget->mVRMultiview ? multiViewIndicesMask : 0;
+#endif
     }
     else if (hasDepthOrStencil)
     {
@@ -8290,6 +8303,11 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
         {
             layerCount = desc->pDepthStencil->mVRMultiview ? 1 : desc->pDepthStencil->mArraySize;
         }
+
+#if defined(QUEST_VR)
+        const uint multiViewIndicesMask = 0b11;
+        viewMask = desc->pDepthStencil->mVRMultiview ? multiViewIndicesMask : 0;
+#endif
     }
     else
     {
@@ -8316,7 +8334,7 @@ void cmdBindRenderTargetsDynamic(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     renderingInfo.pStencilAttachment = hasStencil ? &stencilAttachment : NULL;
     renderingInfo.renderArea = renderArea;
     renderingInfo.layerCount = layerCount;
-
+    renderingInfo.viewMask = viewMask;
     vkCmdBeginRenderingKHR(pCmd->mVk.pCmdBuf, &renderingInfo);
     pCmd->mVk.mIsRendering = true;
 
