@@ -54,7 +54,11 @@ if exist "%Art_Source_Path%" (
 	git checkout master
 	git pull
 	cd AssetPipeline
-	call asset_pipeline.bat	
+	if defined SCE_ORBIS_SDK_DIR if defined SCE_PROSPERO_SDK_DIR if defined GXDKLATEST (
+		call asset_pipeline_all.bat
+	) else (
+		call asset_pipeline.bat	
+	)
 	cd ../../
 ) else (
     echo Folder does not exist.
