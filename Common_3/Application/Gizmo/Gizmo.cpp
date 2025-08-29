@@ -24,8 +24,10 @@
 
 #include "../../Resources/ResourceLoader/Interfaces/IResourceLoader.h"
 #include "../../Graphics/Interfaces/IGraphics.h"
+#include "../../Graphics/FSL/defaults.h"
 
 #include "../Interfaces/IGizmo.h"
+#include "./Shaders/FSL/Gizmo.srt.h"
 
 #include "../../Utilities/Math/Algorithms.h"
 #include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
@@ -37,24 +39,35 @@
 typedef enum GizmoElementsParams
 {
     GIZMO_HANDLES_INSTANCES_COUNT = 17,
-    GIZMO_BOUND_INSTANCES_COUNT = 7,
+    GIZMO_BOUND_INSTANCES_COUNT = 9,
     GIZMO_RENDERER_INSTANCES_COUNT = 1,
-    CONUS_EDGES_COUNT = 32,
+    GIZMO_MAX_INSTANCES_COUNT = GIZMO_HANDLES_INSTANCES_COUNT,
+
+    CONE_EDGES_COUNT = 32,
     CIRCLE_EDGES_COUNT = 32,
 
-    CONUS_VERTICES_COUNT = CONUS_EDGES_COUNT + 2,
-    CONUS_INDEXES_COUNT = CONUS_EDGES_COUNT * 3 * 2,
+    CONE_VERTICES_COUNT = CONE_EDGES_COUNT + 2,
+    CONE_INDEXES_COUNT = CONE_EDGES_COUNT * 3 * 2,
     CYLINDER_VERTICES_COUNT = CIRCLE_EDGES_COUNT * 2,
     CYLINDER_INDEXES_COUNT = CIRCLE_EDGES_COUNT * 2 * 3,
     CUBE_VERTICES_COUNT = 8,
     CUBE_INDEXES_COUNT = 36,
     LINE_CUBE_VERTICES_COUNT = 8,
     LINE_CUBE_INDEXES_COUNT = 24,
+    LINE_CONE_VERTICES_COUNT = CONE_EDGES_COUNT + 1,
+    LINE_CONE_INDEXES_COUNT = CONE_EDGES_COUNT * 2 + 8,
+    LINE_CYLINDER_VERTICES_COUNT = CIRCLE_EDGES_COUNT * 2,
+    LINE_CYLINDER_INDEXES_COUNT = LINE_CYLINDER_VERTICES_COUNT * 2 + 8,
+    LINE_SPHERE_VERTICES_COUNT = CIRCLE_EDGES_COUNT * 3,
+    LINE_SPHERE_INDEXES_COUNT = LINE_SPHERE_VERTICES_COUNT * 2,
+    LINE_HALF_SPHERE_VERTICES_COUNT = CIRCLE_EDGES_COUNT + 2,
+    LINE_HALF_SPHERE_INDEXES_COUNT = LINE_HALF_SPHERE_VERTICES_COUNT * 2,
 
     LINE_VERTICES_COUNT = 2,
     CENTERED_RECT_VERTICES_COUNT = 6,
     RECT_VERTICES_COUNT = 6,
     LINE_RECT_VERTICES_COUNT = 5,
+    LINE_CENTERED_RECT_VERTICES_COUNT = 5,
     CIRCLE_VERTICES_COUNT = CIRCLE_EDGES_COUNT + 1,
 } GizmoElementsParams;
 
@@ -73,11 +86,11 @@ typedef enum GizmoInstances
     H_LINE_Y_IDX = H_LINE_START + 1,
     H_LINE_X_IDX = H_LINE_START + 2,
 
-    H_CONUS_COUNT = 3,
-    H_CONUS_START = 3,
-    H_CONUS_Z_IDX = H_CONUS_START,
-    H_CONUS_Y_IDX = H_CONUS_START + 1,
-    H_CONUS_X_IDX = H_CONUS_START + 2,
+    H_CONE_COUNT = 3,
+    H_CONE_START = 3,
+    H_CONE_Z_IDX = H_CONE_START,
+    H_CONE_Y_IDX = H_CONE_START + 1,
+    H_CONE_X_IDX = H_CONE_START + 2,
 
     H_CENTER_BOX_COUNT = 1,
     H_CENTER_BOX_START = 9,
@@ -95,17 +108,17 @@ typedef enum GizmoInstances
     H_LINE_RECT_XZ_IDX = H_RECT_XZ_IDX,
     H_LINE_RECT_YZ_IDX = H_RECT_YZ_IDX,
 
-    H_SCALE_BOX_COUNT = H_CONUS_COUNT,
-    H_SCALE_BOX_START = H_CONUS_START,
-    H_SCALE_BOX_Z_IDX = H_CONUS_Z_IDX,
-    H_SCALE_BOX_Y_IDX = H_CONUS_Y_IDX,
-    H_SCALE_BOX_X_IDX = H_CONUS_X_IDX,
+    H_SCALE_BOX_COUNT = H_CONE_COUNT,
+    H_SCALE_BOX_START = H_CONE_START,
+    H_SCALE_BOX_Z_IDX = H_CONE_Z_IDX,
+    H_SCALE_BOX_Y_IDX = H_CONE_Y_IDX,
+    H_SCALE_BOX_X_IDX = H_CONE_X_IDX,
 
-    H_CYLINDER_COUNT = H_CONUS_COUNT,
-    H_CYLINDER_START = H_CONUS_START,
-    H_CYLINDER_Z_IDX = H_CONUS_Z_IDX,
-    H_CYLINDER_Y_IDX = H_CONUS_Y_IDX,
-    H_CYLINDER_X_IDX = H_CONUS_X_IDX,
+    H_CYLINDER_COUNT = H_CONE_COUNT,
+    H_CYLINDER_START = H_CONE_START,
+    H_CYLINDER_Z_IDX = H_CONE_Z_IDX,
+    H_CYLINDER_Y_IDX = H_CONE_Y_IDX,
+    H_CYLINDER_X_IDX = H_CONE_X_IDX,
 
     H_CIRCLE_COUNT = 2,
     H_CIRCLE_START = 6,
@@ -113,18 +126,30 @@ typedef enum GizmoInstances
     H_CIRCLE_OUTSIDE_IDX = H_CIRCLE_START + 1,
 
     // Bound
-    B_BOX_COUNT = 1,
-    B_BOX_START = 0,
-    B_BOX_IDX = B_BOX_START,
+    B_POINT_MIN_X_IDX = 0,
+    B_POINT_MIN_Y_IDX = 1,
+    B_POINT_MIN_Z_IDX = 2,
+    B_POINT_MAX_X_IDX = 3,
+    B_POINT_MAX_Y_IDX = 4,
+    B_POINT_MAX_Z_IDX = 5,
 
     B_POINT_COUNT = 6,
-    B_POINT_START = 1,
-    B_POINT_MIN_X_IDX = B_POINT_START,
-    B_POINT_MIN_Y_IDX = B_POINT_START + 1,
-    B_POINT_MIN_Z_IDX = B_POINT_START + 2,
-    B_POINT_MAX_X_IDX = B_POINT_START + 3,
-    B_POINT_MAX_Y_IDX = B_POINT_START + 4,
-    B_POINT_MAX_Z_IDX = B_POINT_START + 5,
+    B_POINT_START = 0,
+
+    B_BOX_POINT_COUNT = B_POINT_COUNT,
+    B_RECT_POINT_COUNT = 4,
+    B_CIRCLE_POINT_COUNT = 4,
+    B_CONE_POINT_COUNT = B_POINT_COUNT,
+    B_SPHERE_POINT_COUNT = B_POINT_COUNT,
+    B_CYLINDER_POINT_COUNT = B_POINT_COUNT,
+    B_CAPSULE_POINT_COUNT = B_POINT_COUNT,
+
+    B_VOLUME_COUNT = 1,
+    B_VOLUME_IDX = B_POINT_COUNT,
+
+    B_CAPSULE_TIP_COUNT = 2,
+    B_CAPSULE_TIP_UP_IDX = B_VOLUME_IDX + B_VOLUME_COUNT,
+    B_CAPSULE_TIP_DOWN_IDX = B_CAPSULE_TIP_UP_IDX + 1,
 } GizmoInstances;
 
 typedef enum GizmoAxis
@@ -139,7 +164,6 @@ typedef enum GizmoAxis
     GIZMO_AXIS_XYZ = GIZMO_AXIS_X | GIZMO_AXIS_Y | GIZMO_AXIS_Z,
     GIZMO_AXIS_GLOBAL = 8,
     GIZMO_AXIS_CAMERA = 16,
-
 } GizmoAxis;
 
 typedef enum GizmoContact
@@ -254,6 +278,8 @@ typedef struct GizmoInnerData GizmoInnerData;
 typedef void (*UpdateDataFunction)(Gizmo* pGizmo, const GizmoUpdateCameraDesc* pCameraDesc, const GizmoUpdateData* pData);
 typedef void (*FillDataFunction)(Gizmo* pGizmo, const GizmoUpdateCameraDesc* pCameraDesc);
 typedef void (*DrawFunction)(GizmoInnerData* pInnerData, Cmd* pCmd, uint32_t frameIdx, GizmoDrawQueue queue);
+typedef size_t (*SerializeFunction)(GizmoInnerData* pInnerData, uint8_t* pBuffer, size_t size);
+typedef size_t (*DeserializeFunction)(GizmoInnerData* pInnerData, const uint8_t* pBuffer, size_t size);
 
 struct GizmoInnerData
 {
@@ -262,11 +288,18 @@ struct GizmoInnerData
         // handles
         struct
         {
-            quat              mStartRotation;
-            float3            mScaleOffset;
-            float3            mStartScale;
-            GizmoHandlesState mState;
-            GizmoAxis         mFrontAxis;
+            quat                  mStartRotation;
+            float3                mScaleOffset;
+            float3                mStartScale;
+            GizmoHandlesState     mState;
+            GizmoHandlesScaleMode mScaleMode;
+            GizmoAxis             mFrontAxis;
+        };
+
+        // bound
+        struct
+        {
+            GizmoBoundType mBoundType;
         };
 
         // renderer
@@ -280,22 +313,27 @@ struct GizmoInnerData
 
     GizmoContactData mContact;
 
-    UpdateDataFunction pUpdateData;
-    FillDataFunction   pFillData;
-    DrawFunction       pDraw;
+    UpdateDataFunction  pUpdateData;
+    FillDataFunction    pFillData;
+    DrawFunction        pDraw;
+    SerializeFunction   pSerialize;
+    DeserializeFunction pDeserialize;
 
-    Buffer*            pGizmoInstanceBuffer;
+    GizmoVisibility mVisibility;
+
+    Buffer**           ppGizmoInstanceBuffer;
     GizmoInstanceData* pWriteInstance;
+    DescriptorSet*     pDescriptorSetPerBatch;
+    uint32_t           mCountInstance;
     uint32_t           mSizeWriteInstance;
-    GizmoVisibility    mVisibility;
 
     bool mHasContact;
 };
 
 typedef struct GizmoHandlesMeshes
 {
-    IndirectDrawArguments      mLine;  // 0 - X, 1 - Y, 2 - Z
-    IndirectDrawIndexArguments mConus; // 0 - X, 1 - Y, 2 - Z
+    IndirectDrawArguments      mLine; // 0 - X, 1 - Y, 2 - Z
+    IndirectDrawIndexArguments mCone; // 0 - X, 1 - Y, 2 - Z
     IndirectDrawIndexArguments mCenterBox;
     IndirectDrawArguments      mRect;     // 0 - XY, 1 - XZ, 2 - ZY
     IndirectDrawArguments      mLineRect; // 0 - XY, 1 - XZ, 2 - ZY
@@ -307,6 +345,12 @@ typedef struct GizmoHandlesMeshes
 typedef struct GizmoBoundMeshes
 {
     IndirectDrawIndexArguments mCube;
+    IndirectDrawIndexArguments mSphere;
+    IndirectDrawIndexArguments mHalfSphere;
+    IndirectDrawIndexArguments mCone;
+    IndirectDrawIndexArguments mCylinder;
+    IndirectDrawArguments      mCircle;
+    IndirectDrawArguments      mLineCenteredRect;
     IndirectDrawArguments      mPoints;
 } GizmoBoundMeshes;
 
@@ -320,7 +364,6 @@ typedef struct GizmoSystem
 {
     GizmoHandlesMeshes mGizmoHandlesMeshes;
     GizmoBoundMeshes   mGizmoBoundMeshes;
-    Descriptor         mDescPerDraw;
 
     Renderer*      pRenderer;
     PipelineCache* pCache;
@@ -339,6 +382,7 @@ typedef struct GizmoSystem
 
     Buffer* pGizmoVertexBuffer;
     Buffer* pGizmoIndexBuffer;
+    Buffer* pInstanceNumberingBuffer;
 
     uint64_t* pGizmoSortingArray;
     Gizmo**   ppGizmoSortedTemp;
@@ -425,13 +469,199 @@ static IndirectDrawIndexArguments generateLineCube(uint32_t maxVertices, uint32_
     return result;
 }
 
-static IndirectDrawIndexArguments generateConus(uint32_t maxVertices, uint32_t maxIndexes, float4* vertices, uint16_t* indexes,
-                                                uint32_t* pVerticesCount, uint32_t* pIndexesCount)
+static IndirectDrawIndexArguments generateLineCone(uint32_t maxVertices, uint32_t maxIndexes, float4* vertices, uint16_t* indexes,
+                                                   uint32_t* pVerticesCount, uint32_t* pIndexesCount)
 {
-    ASSERT((maxVertices - *pVerticesCount) >= CONUS_VERTICES_COUNT);
-    ASSERT((maxIndexes - *pIndexesCount) >= CONUS_INDEXES_COUNT);
+    ASSERT((maxVertices - *pVerticesCount) >= LINE_CONE_VERTICES_COUNT);
+    ASSERT((maxIndexes - *pIndexesCount) >= LINE_CONE_INDEXES_COUNT);
 
-    IndirectDrawIndexArguments result = { CONUS_INDEXES_COUNT, 0, *pIndexesCount, *pVerticesCount, 0 };
+    IndirectDrawIndexArguments result = { LINE_CONE_INDEXES_COUNT, 0, *pIndexesCount, *pVerticesCount, 0 };
+    vertices += result.mVertexOffset;
+    indexes += result.mStartIndex;
+
+    vertices[0] = f4Make(0, -1, 0, 1);
+
+    const float angleStep = 2.0f * PI / CIRCLE_EDGES_COUNT;
+    for (uint16_t i = 0; i < CIRCLE_EDGES_COUNT; i++)
+    {
+        float  angle = i * angleStep;
+        float2 pos = f2Make(cosf(angle), sinf(angle));
+        vertices[i + 1] = f4Make(pos.x, 1, pos.y, 1);
+    }
+
+    indexes[0] = 0;
+    indexes[1] = 1;
+    indexes[2] = 0;
+    indexes[3] = 1 + CIRCLE_EDGES_COUNT / 4;
+    indexes[4] = 0;
+    indexes[5] = 1 + CIRCLE_EDGES_COUNT / 2;
+    indexes[6] = 0;
+    indexes[7] = 1 + (3 * CIRCLE_EDGES_COUNT) / 4;
+
+    for (uint16_t i = 0; i < CIRCLE_EDGES_COUNT; i++)
+    {
+        uint16_t start = i * 2 + 8;
+        uint16_t end = i * 2 + 9;
+
+        indexes[start] = i;
+        if (i == CIRCLE_EDGES_COUNT - 1)
+        {
+            indexes[end] = 1;
+        }
+        else
+        {
+            indexes[end] = i + 1;
+        }
+    }
+
+    *pVerticesCount += LINE_CONE_VERTICES_COUNT;
+    *pIndexesCount += LINE_CONE_INDEXES_COUNT;
+    return result;
+}
+
+static IndirectDrawIndexArguments generateLineCylinder(uint32_t maxVertices, uint32_t maxIndexes, float4* vertices, uint16_t* indexes,
+                                                       uint32_t* pVerticesCount, uint32_t* pIndexesCount)
+{
+    ASSERT((maxVertices - *pVerticesCount) >= LINE_CYLINDER_VERTICES_COUNT);
+    ASSERT((maxIndexes - *pIndexesCount) >= LINE_CYLINDER_INDEXES_COUNT);
+
+    IndirectDrawIndexArguments result = { LINE_CYLINDER_INDEXES_COUNT, 0, *pIndexesCount, *pVerticesCount, 0 };
+    vertices += result.mVertexOffset;
+    indexes += result.mStartIndex;
+
+    const float angleStep = 2.0f * PI / CIRCLE_EDGES_COUNT;
+    for (uint16_t i = 0; i < CIRCLE_EDGES_COUNT; i++)
+    {
+        float  angle = i * angleStep;
+        float2 pos = f2Make(cosf(angle), sinf(angle));
+        vertices[i] = f4Make(pos.x, 1, pos.y, 1);
+        vertices[i + CIRCLE_EDGES_COUNT] = f4Make(pos.x, -1, pos.y, 1);
+    }
+
+    for (uint16_t i = 0; i < 2; i++)
+    {
+        uint16_t circleOffset = i * CIRCLE_EDGES_COUNT;
+        for (uint16_t i2 = 0; i2 < CIRCLE_EDGES_COUNT; i2++)
+        {
+            uint16_t start = (circleOffset + i2) * 2;
+            uint16_t end = start + 1;
+            indexes[start] = circleOffset + i2;
+            if (i2 == CIRCLE_EDGES_COUNT - 1)
+            {
+                indexes[end] = circleOffset;
+            }
+            else
+            {
+                indexes[end] = circleOffset + i2 + 1;
+            }
+        }
+    }
+
+    uint16_t offset = CIRCLE_EDGES_COUNT * 4;
+    indexes[offset] = 0;
+    indexes[offset + 1] = CIRCLE_EDGES_COUNT;
+
+    indexes[offset + 2] = CIRCLE_EDGES_COUNT / 4;
+    indexes[offset + 3] = CIRCLE_EDGES_COUNT + indexes[offset + 2];
+
+    indexes[offset + 4] = CIRCLE_EDGES_COUNT / 2;
+    indexes[offset + 5] = CIRCLE_EDGES_COUNT + indexes[offset + 4];
+
+    indexes[offset + 6] = (3 * CIRCLE_EDGES_COUNT) / 4;
+    indexes[offset + 7] = CIRCLE_EDGES_COUNT + indexes[offset + 6];
+
+    *pVerticesCount += LINE_CYLINDER_VERTICES_COUNT;
+    *pIndexesCount += LINE_CYLINDER_INDEXES_COUNT;
+    return result;
+}
+
+static IndirectDrawIndexArguments generateLineSphere(uint32_t maxVertices, uint32_t maxIndexes, float4* vertices, uint16_t* indexes,
+                                                     uint32_t* pVerticesCount, uint32_t* pIndexesCount)
+{
+    ASSERT((maxVertices - *pVerticesCount) >= LINE_SPHERE_VERTICES_COUNT);
+    ASSERT((maxIndexes - *pIndexesCount) >= LINE_SPHERE_INDEXES_COUNT);
+
+    IndirectDrawIndexArguments result = { LINE_SPHERE_INDEXES_COUNT, 0, *pIndexesCount, *pVerticesCount, 0 };
+    vertices += result.mVertexOffset;
+    indexes += result.mStartIndex;
+
+    const float angleStep = 2.0f * PI / CIRCLE_EDGES_COUNT;
+
+    for (uint16_t i = 0; i < CIRCLE_EDGES_COUNT; i++)
+    {
+        float  angle = i * angleStep;
+        float2 pos = f2Make(cosf(angle), sinf(angle));
+        vertices[i] = f4Make(pos.x, pos.y, 0, 1);
+        vertices[i + CIRCLE_EDGES_COUNT] = f4Make(pos.x, 0, pos.y, 1);
+        vertices[i + CIRCLE_EDGES_COUNT * 2] = f4Make(0, pos.x, pos.y, 1);
+
+        bool     end = i == CIRCLE_EDGES_COUNT - 1;
+        uint16_t idx = i * 2;
+        indexes[idx] = i;
+        indexes[idx + 1] = end ? 0 : i + 1;
+
+        idx = (i + CIRCLE_EDGES_COUNT) * 2;
+        indexes[idx] = i + CIRCLE_EDGES_COUNT;
+        indexes[idx + 1] = end ? CIRCLE_EDGES_COUNT : i + CIRCLE_EDGES_COUNT + 1;
+
+        idx = (i + CIRCLE_EDGES_COUNT * 2) * 2;
+        indexes[idx] = i + CIRCLE_EDGES_COUNT * 2;
+        indexes[idx + 1] = end ? CIRCLE_EDGES_COUNT * 2 : i + CIRCLE_EDGES_COUNT * 2 + 1;
+    }
+
+    *pVerticesCount += LINE_SPHERE_VERTICES_COUNT;
+    *pIndexesCount += LINE_SPHERE_INDEXES_COUNT;
+    return result;
+}
+
+static IndirectDrawIndexArguments generateLineHalfSphere(uint32_t maxVertices, uint32_t maxIndexes, float4* vertices, uint16_t* indexes,
+                                                         uint32_t* pVerticesCount, uint32_t* pIndexesCount)
+{
+    ASSERT((maxVertices - *pVerticesCount) >= LINE_HALF_SPHERE_VERTICES_COUNT);
+    ASSERT((maxIndexes - *pIndexesCount) >= LINE_HALF_SPHERE_INDEXES_COUNT);
+
+    IndirectDrawIndexArguments result = { LINE_HALF_SPHERE_INDEXES_COUNT, 0, *pIndexesCount, *pVerticesCount, 0 };
+    vertices += result.mVertexOffset;
+    indexes += result.mStartIndex;
+
+    const uint16_t halfCircl = CIRCLE_EDGES_COUNT / 2 + 1;
+    const float    angleStep = 2.0f * PI / CIRCLE_EDGES_COUNT;
+
+    for (uint16_t i = 0; i < halfCircl; i++)
+    {
+        float  angle = i * angleStep;
+        float2 pos = f2Make(cosf(angle), sinf(angle));
+        vertices[i] = f4Make(pos.x, pos.y, 0, 1);
+
+        angle += PI / 2;
+        pos = f2Make(cosf(angle), sinf(angle));
+        vertices[i + halfCircl] = f4Make(0, -pos.x, pos.y, 1);
+
+        bool end = i == halfCircl - 1;
+        if (!end)
+        {
+            uint16_t idx = i * 2;
+            indexes[idx] = i;
+            indexes[idx + 1] = i + 1;
+
+            idx = (i + halfCircl) * 2;
+            indexes[idx] = i + halfCircl;
+            indexes[idx + 1] = i + halfCircl + 1;
+        }
+    }
+
+    *pVerticesCount += LINE_HALF_SPHERE_VERTICES_COUNT;
+    *pIndexesCount += LINE_HALF_SPHERE_INDEXES_COUNT;
+    return result;
+}
+
+static IndirectDrawIndexArguments generateCone(uint32_t maxVertices, uint32_t maxIndexes, float4* vertices, uint16_t* indexes,
+                                               uint32_t* pVerticesCount, uint32_t* pIndexesCount)
+{
+    ASSERT((maxVertices - *pVerticesCount) >= CONE_VERTICES_COUNT);
+    ASSERT((maxIndexes - *pIndexesCount) >= CONE_INDEXES_COUNT);
+
+    IndirectDrawIndexArguments result = { CONE_INDEXES_COUNT, 0, *pIndexesCount, *pVerticesCount, 0 };
     vertices += result.mVertexOffset;
     indexes += result.mStartIndex;
 
@@ -439,18 +669,18 @@ static IndirectDrawIndexArguments generateConus(uint32_t maxVertices, uint32_t m
     vertices[1] = f4Make(0, 1, 0, 1); // top
 
     const uint16_t offsetVertex = 2;
-    const float    angleStep = 2.0f * PI / CONUS_EDGES_COUNT;
-    for (uint16_t i = 0; i < CONUS_EDGES_COUNT; i++)
+    const float    angleStep = 2.0f * PI / CONE_EDGES_COUNT;
+    for (uint16_t i = 0; i < CONE_EDGES_COUNT; i++)
     {
         float angle = i * angleStep;
         vertices[i + offsetVertex] = f4Make(cosf(angle), 0, sinf(angle), 1);
     }
 
     uint16_t offsetIndex = 0;
-    for (uint16_t i = 0; i < CONUS_EDGES_COUNT; i++)
+    for (uint16_t i = 0; i < CONE_EDGES_COUNT; i++)
     {
         uint16_t next = offsetVertex + i + 1;
-        if (i == CONUS_EDGES_COUNT - 1)
+        if (i == CONE_EDGES_COUNT - 1)
             next = offsetVertex;
 
         indexes[offsetIndex] = 0;
@@ -463,8 +693,8 @@ static IndirectDrawIndexArguments generateConus(uint32_t maxVertices, uint32_t m
         offsetIndex += 6;
     }
 
-    *pVerticesCount += CONUS_VERTICES_COUNT;
-    *pIndexesCount += CONUS_INDEXES_COUNT;
+    *pVerticesCount += CONE_VERTICES_COUNT;
+    *pIndexesCount += CONE_INDEXES_COUNT;
     return result;
 }
 
@@ -579,6 +809,23 @@ static IndirectDrawArguments generateRect(uint32_t maxVertices, float4* vertices
     return result;
 }
 
+static IndirectDrawArguments generateLineCenteredRect(uint32_t maxVertices, float4* vertices, uint32_t* pVerticesCount)
+{
+    ASSERT((maxVertices - *pVerticesCount) >= LINE_CENTERED_RECT_VERTICES_COUNT);
+
+    IndirectDrawArguments result = { LINE_CENTERED_RECT_VERTICES_COUNT, 0, *pVerticesCount, 0 };
+    vertices += result.mStartVertex;
+
+    vertices[0] = f4Make(-1, 0, -1, 1);
+    vertices[1] = f4Make(1, 0, -1, 1);
+    vertices[2] = f4Make(1, 0, 1, 1);
+    vertices[3] = f4Make(-1, 0, 1, 1);
+    vertices[4] = f4Make(-1, 0, -1, 1);
+
+    *pVerticesCount += LINE_CENTERED_RECT_VERTICES_COUNT;
+    return result;
+}
+
 static IndirectDrawArguments generateLineRect(uint32_t maxVertices, float4* vertices, uint32_t* pVerticesCount)
 {
     ASSERT((maxVertices - *pVerticesCount) >= LINE_RECT_VERTICES_COUNT);
@@ -597,10 +844,14 @@ static IndirectDrawArguments generateLineRect(uint32_t maxVertices, float4* vert
 
 static void addResources()
 {
-    uint32_t maxVertices =
-        (CIRCLE_VERTICES_COUNT + CONUS_VERTICES_COUNT + CUBE_VERTICES_COUNT + CYLINDER_VERTICES_COUNT + LINE_RECT_VERTICES_COUNT +
-         LINE_VERTICES_COUNT + RECT_VERTICES_COUNT + LINE_CUBE_VERTICES_COUNT + CENTERED_RECT_VERTICES_COUNT);
-    uint32_t maxIndexes = (CONUS_INDEXES_COUNT + CYLINDER_INDEXES_COUNT + CUBE_INDEXES_COUNT + LINE_CUBE_INDEXES_COUNT);
+    uint32_t maxVertices = (CIRCLE_VERTICES_COUNT + CONE_VERTICES_COUNT + CUBE_VERTICES_COUNT + CYLINDER_VERTICES_COUNT +
+                            LINE_RECT_VERTICES_COUNT + LINE_VERTICES_COUNT + RECT_VERTICES_COUNT + LINE_CUBE_VERTICES_COUNT +
+                            LINE_CENTERED_RECT_VERTICES_COUNT + CENTERED_RECT_VERTICES_COUNT + LINE_CONE_VERTICES_COUNT +
+                            LINE_CYLINDER_VERTICES_COUNT + LINE_SPHERE_VERTICES_COUNT + LINE_HALF_SPHERE_VERTICES_COUNT);
+
+    uint32_t maxIndexes =
+        (CONE_INDEXES_COUNT + CYLINDER_INDEXES_COUNT + CUBE_INDEXES_COUNT + LINE_CUBE_INDEXES_COUNT + LINE_CONE_INDEXES_COUNT +
+         LINE_CYLINDER_INDEXES_COUNT + LINE_SPHERE_INDEXES_COUNT + LINE_HALF_SPHERE_INDEXES_COUNT);
 
     uint32_t bufferVertexSize = maxVertices * sizeof(float4);
     uint32_t bufferIndexSize = maxIndexes * sizeof(uint16_t);
@@ -611,8 +862,8 @@ static void addResources()
     uint32_t offsetVertexBuffer = 0;
     uint32_t offsetIndexBuffer = 0;
 
-    IndirectDrawIndexArguments conus =
-        generateConus(maxVertices, maxIndexes, bufferVertexData, bufferIndexData, &offsetVertexBuffer, &offsetIndexBuffer);
+    IndirectDrawIndexArguments cone =
+        generateCone(maxVertices, maxIndexes, bufferVertexData, bufferIndexData, &offsetVertexBuffer, &offsetIndexBuffer);
 
     IndirectDrawIndexArguments cube =
         generateCube(maxVertices, maxIndexes, bufferVertexData, bufferIndexData, &offsetVertexBuffer, &offsetIndexBuffer);
@@ -625,17 +876,30 @@ static void addResources()
     IndirectDrawArguments lineRect = generateLineRect(maxVertices, bufferVertexData, &offsetVertexBuffer);
     IndirectDrawArguments lineCircle = generateCircle(maxVertices, bufferVertexData, &offsetVertexBuffer);
 
+    IndirectDrawArguments      lineCenteredRect = generateLineCenteredRect(maxVertices, bufferVertexData, &offsetVertexBuffer);
     IndirectDrawArguments      centeredRect = generateCenteredRect(maxVertices, bufferVertexData, &offsetVertexBuffer);
     IndirectDrawIndexArguments lineCube =
         generateLineCube(maxVertices, maxIndexes, bufferVertexData, bufferIndexData, &offsetVertexBuffer, &offsetIndexBuffer);
+
+    IndirectDrawIndexArguments lineCone =
+        generateLineCone(maxVertices, maxIndexes, bufferVertexData, bufferIndexData, &offsetVertexBuffer, &offsetIndexBuffer);
+
+    IndirectDrawIndexArguments lineCylinder =
+        generateLineCylinder(maxVertices, maxIndexes, bufferVertexData, bufferIndexData, &offsetVertexBuffer, &offsetIndexBuffer);
+
+    IndirectDrawIndexArguments lineSphere =
+        generateLineSphere(maxVertices, maxIndexes, bufferVertexData, bufferIndexData, &offsetVertexBuffer, &offsetIndexBuffer);
+
+    IndirectDrawIndexArguments lineHalfSphere =
+        generateLineHalfSphere(maxVertices, maxIndexes, bufferVertexData, bufferIndexData, &offsetVertexBuffer, &offsetIndexBuffer);
 
     line.mInstanceCount = H_LINE_COUNT;
     line.mStartInstance = H_LINE_START;
     pGizmoSystem->mGizmoHandlesMeshes.mLine = line;
 
-    conus.mInstanceCount = H_CONUS_COUNT;
-    conus.mStartInstance = H_CONUS_START;
-    pGizmoSystem->mGizmoHandlesMeshes.mConus = conus;
+    cone.mInstanceCount = H_CONE_COUNT;
+    cone.mStartInstance = H_CONE_START;
+    pGizmoSystem->mGizmoHandlesMeshes.mCone = cone;
 
     cube.mInstanceCount = H_CENTER_BOX_COUNT;
     cube.mStartInstance = H_CENTER_BOX_START;
@@ -661,9 +925,33 @@ static void addResources()
     lineCircle.mStartInstance = H_CIRCLE_START;
     pGizmoSystem->mGizmoHandlesMeshes.mCircle = lineCircle;
 
-    lineCube.mInstanceCount = B_BOX_COUNT;
-    lineCube.mStartInstance = B_BOX_START;
+    lineCube.mInstanceCount = B_VOLUME_COUNT;
+    lineCube.mStartInstance = B_VOLUME_IDX;
     pGizmoSystem->mGizmoBoundMeshes.mCube = lineCube;
+
+    lineCone.mInstanceCount = B_VOLUME_COUNT;
+    lineCone.mStartInstance = B_VOLUME_IDX;
+    pGizmoSystem->mGizmoBoundMeshes.mCone = lineCone;
+
+    lineCylinder.mInstanceCount = B_VOLUME_COUNT;
+    lineCylinder.mStartInstance = B_VOLUME_IDX;
+    pGizmoSystem->mGizmoBoundMeshes.mCylinder = lineCylinder;
+
+    lineSphere.mInstanceCount = B_VOLUME_COUNT;
+    lineSphere.mStartInstance = B_VOLUME_IDX;
+    pGizmoSystem->mGizmoBoundMeshes.mSphere = lineSphere;
+
+    lineHalfSphere.mInstanceCount = B_CAPSULE_TIP_COUNT;
+    lineHalfSphere.mStartInstance = B_CAPSULE_TIP_UP_IDX;
+    pGizmoSystem->mGizmoBoundMeshes.mHalfSphere = lineHalfSphere;
+
+    lineCenteredRect.mInstanceCount = B_VOLUME_COUNT;
+    lineCenteredRect.mStartInstance = B_VOLUME_IDX;
+    pGizmoSystem->mGizmoBoundMeshes.mLineCenteredRect = lineCenteredRect;
+
+    lineCircle.mInstanceCount = B_VOLUME_COUNT;
+    lineCircle.mStartInstance = B_VOLUME_IDX;
+    pGizmoSystem->mGizmoBoundMeshes.mCircle = lineCircle;
 
     centeredRect.mInstanceCount = B_POINT_COUNT;
     centeredRect.mStartInstance = B_POINT_START;
@@ -697,22 +985,22 @@ static void addResources()
     ubDesc.ppBuffer = &pGizmoSystem->pUniformBuffer;
     addResource_Buffer(&ubDesc, NULL);
 
-    DescriptorSetDesc descPerFrame = { 0 };
-    descPerFrame.mDescriptorCount = 1;
-    descPerFrame.mIndex = 2;
-    descPerFrame.mMaxSets = pGizmoSystem->mFrameCount;
-    descPerFrame.mNodeIndex = 0;
-    Descriptor desc = { 0 };
-    desc.mType = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-    desc.mCount = pGizmoSystem->mFrameCount;
-    IF_VALIDATE_DESCRIPTOR(desc.mSetIndex = 2);
-    desc.mOffset = 0;
-    descPerFrame.pDescriptors = &desc;
+    BufferLoadDesc inbDesc = { 0 };
+    inbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    inbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+    inbDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+    inbDesc.mDesc.mSize = UNIFORM_BUFFER_ALIGNMENT * GIZMO_MAX_INSTANCES_COUNT * pGizmoSystem->mFrameCount;
+    inbDesc.pData = NULL;
+    inbDesc.mDesc.pName = "GizmoInstanceNumberingBuffer";
+    inbDesc.ppBuffer = &pGizmoSystem->pInstanceNumberingBuffer;
+    addResource_Buffer(&inbDesc, NULL);
+
+    DescriptorSetDesc descPerFrame = SRT_SET_DESC(GizmoSrt, PerFrame, pGizmoSystem->mFrameCount, 0);
     addDescriptorSet(pGizmoSystem->pRenderer, &descPerFrame, &pGizmoSystem->pDescriptorSetPerFrame);
 
     DescriptorDataRange range = { 0 };
-    range.mStructStride = sizeof(float4x4);
-    range.mSize = sizeof(float4x4);
+    range.mStructStride = sizeof(float4x4) * 2;
+    range.mSize = range.mStructStride;
 
     DescriptorData param = { 0 };
     param.ppBuffers = &pGizmoSystem->pUniformBuffer;
@@ -727,6 +1015,17 @@ static void addResources()
 
     tf_free(bufferVertexData);
     tf_free(bufferIndexData);
+
+    // fill in GizmoInstanceNumberingBuffer
+    BufferUpdateDesc instanceNumberingBuffer = { pGizmoSystem->pInstanceNumberingBuffer, 0, pGizmoSystem->pInstanceNumberingBuffer->mSize };
+    beginUpdateResource_Buffer(&instanceNumberingBuffer);
+    uint8_t* mem = (uint8_t*)instanceNumberingBuffer.pMappedData;
+    for (uint32_t i = 0; i < GIZMO_MAX_INSTANCES_COUNT; i++)
+    {
+        uint32_t offset = i * UNIFORM_BUFFER_ALIGNMENT;
+        memcpy(mem + offset, &i, sizeof(uint32_t));
+    }
+    endUpdateResource_Buffer(&instanceNumberingBuffer);
 }
 
 static void removeResources()
@@ -735,19 +1034,20 @@ static void removeResources()
     removeResource_Buffer(pGizmoSystem->pGizmoIndexBuffer);
     removeDescriptorSet(pGizmoSystem->pRenderer, pGizmoSystem->pDescriptorSetPerFrame);
     removeResource_Buffer(pGizmoSystem->pUniformBuffer);
+    removeResource_Buffer(pGizmoSystem->pInstanceNumberingBuffer);
 }
 
 static void addShaders()
 {
-    ShaderLoadDesc gizmoShader = { 0 };
+    ShaderLoadDesc gizmoShader{};
     gizmoShader.mVert.pFileName = "gizmo.vert";
     gizmoShader.mFrag.pFileName = "gizmo.frag";
 
-    ShaderLoadDesc gizmoFaceShader = { 0 };
+    ShaderLoadDesc gizmoFaceShader{};
     gizmoFaceShader.mVert.pFileName = "gizmoFace.vert";
     gizmoFaceShader.mFrag.pFileName = "gizmo.frag";
 
-    ShaderLoadDesc gizmoLocalInstanceShader = { 0 };
+    ShaderLoadDesc gizmoLocalInstanceShader{};
     gizmoLocalInstanceShader.mVert.pFileName = "gizmoLocalInstance.vert";
     gizmoLocalInstanceShader.mFrag.pFileName = "gizmo.frag";
 
@@ -768,14 +1068,16 @@ static void addPipelines(const GizmoSystemLoadDesc* pGizmoSystemLoadDesc)
     RasterizerStateDesc rasterizerStateDesc;
     memset(&rasterizerStateDesc, 0, sizeof(RasterizerStateDesc));
 
-    DepthStateDesc depthStateDesc = { 0 };
+    DepthStateDesc depthStateDesc{};
     depthStateDesc.mDepthTest = true;
     depthStateDesc.mDepthWrite = true;
     depthStateDesc.mDepthFunc = CMP_GEQUAL;
 
     TinyImageFormat mainColorFormat = pGizmoSystemLoadDesc->mColorFormat;
 
-    PipelineDesc desc = { 0 };
+    PipelineDesc desc{};
+    PIPELINE_LAYOUT_DESC(desc, NULL, SRT_LAYOUT_DESC(GizmoSrt, PerFrame), SRT_LAYOUT_DESC(GizmoSrt, PerBatch),
+                         SRT_LAYOUT_DESC(GizmoSrt, PerDraw));
     desc.mType = PIPELINE_TYPE_GRAPHICS;
     desc.mGraphicsDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
     desc.mGraphicsDesc.mRenderTargetCount = 1;
@@ -787,32 +1089,18 @@ static void addPipelines(const GizmoSystemLoadDesc* pGizmoSystemLoadDesc)
     desc.mGraphicsDesc.mVRFoveatedRendering = true;
     desc.mGraphicsDesc.pRasterizerState = &rasterizerStateDesc;
 
-    VertexLayout vertexLayout = { 0 };
-    vertexLayout.mBindingCount = 2;
-    vertexLayout.mBindings[0].mStride = sizeof(float3);
+    VertexLayout vertexLayout{};
+    vertexLayout.mBindingCount = 1;
+    vertexLayout.mBindings[0].mStride = sizeof(float4);
     vertexLayout.mBindings[0].mRate = VERTEX_BINDING_RATE_VERTEX;
     vertexLayout.mBindings[1].mStride = sizeof(float4x4) + sizeof(float4);
     vertexLayout.mBindings[1].mRate = VERTEX_BINDING_RATE_INSTANCE;
-    vertexLayout.mAttribCount = 6;
+    vertexLayout.mAttribCount = 1;
     vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
     vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
     vertexLayout.mAttribs[0].mBinding = 0;
     vertexLayout.mAttribs[0].mLocation = 0;
     vertexLayout.mAttribs[0].mOffset = 0;
-
-    for (uint32_t i = 1; i < 5; i++)
-    {
-        vertexLayout.mAttribs[i].mSemantic = (ShaderSemantic)(SEMANTIC_TEXCOORD0 + (i - 1));
-        vertexLayout.mAttribs[i].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
-        vertexLayout.mAttribs[i].mBinding = 1;
-        vertexLayout.mAttribs[i].mLocation = i;
-        vertexLayout.mAttribs[i].mOffset = sizeof(float4) * (i - 1);
-    }
-    vertexLayout.mAttribs[5].mSemantic = SEMANTIC_COLOR;
-    vertexLayout.mAttribs[5].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
-    vertexLayout.mAttribs[5].mBinding = 1;
-    vertexLayout.mAttribs[5].mLocation = 5;
-    vertexLayout.mAttribs[5].mOffset = sizeof(float4) * 4;
 
     desc.mGraphicsDesc.pVertexLayout = &vertexLayout;
 
@@ -877,24 +1165,54 @@ static void removePipelines()
 
 static GizmoInnerData* addGizmoInnerData(uint32_t countInstances)
 {
-    GizmoInnerData* pInnerData = tf_calloc(1, sizeof(GizmoInnerData));
+    GizmoInnerData* pInnerData = (GizmoInnerData*)tf_calloc(1, sizeof(GizmoInnerData));
     memset(pInnerData, 0, sizeof(GizmoInnerData));
 
-    pInnerData->mSizeWriteInstance = sizeof(GizmoInstanceData) * countInstances;
+    pInnerData->mCountInstance = countInstances;
+    pInnerData->mSizeWriteInstance = countInstances * sizeof(GizmoInstanceData);
+
     pInnerData->pWriteInstance = (GizmoInstanceData*)tf_calloc(1, sizeof(GizmoInstanceData) * countInstances);
 
-    BufferLoadDesc gizmoInDesc = { 0 };
-    gizmoInDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
-    gizmoInDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
-    gizmoInDesc.mDesc.pName = "GizmoInstanceBuffer";
-    gizmoInDesc.mDesc.mSize = pInnerData->mSizeWriteInstance * pGizmoSystem->mFrameCount;
-    gizmoInDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-    gizmoInDesc.pData = NULL;
-    gizmoInDesc.ppBuffer = &pInnerData->pGizmoInstanceBuffer;
-    addResource_Buffer(&gizmoInDesc, NULL);
+    pInnerData->ppGizmoInstanceBuffer = (Buffer**)tf_calloc(pGizmoSystem->mFrameCount, sizeof(Buffer*));
+    for (uint32_t i = 0; i < pGizmoSystem->mFrameCount; i++)
+    {
+        BufferLoadDesc gizmoInDesc = { 0 };
+        gizmoInDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
+        gizmoInDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+        gizmoInDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+        gizmoInDesc.mDesc.mSize = countInstances * sizeof(GizmoInstanceData);
+        gizmoInDesc.mDesc.mStructStride = sizeof(GizmoInstanceData);
+        gizmoInDesc.mDesc.mElementCount = countInstances;
+        gizmoInDesc.mDesc.pName = "GizmoInstanceBuffer";
+        gizmoInDesc.ppBuffer = &(pInnerData->ppGizmoInstanceBuffer[i]);
+        gizmoInDesc.pData = NULL;
+        addResource_Buffer(&gizmoInDesc, NULL);
+    }
 
     waitForAllResourceLoads();
 
+    DescriptorSetDesc perBatch = SRT_SET_DESC(GizmoSrt, PerBatch, pGizmoSystem->mFrameCount * countInstances, 0);
+    addDescriptorSet(pGizmoSystem->pRenderer, &perBatch, &pInnerData->pDescriptorSetPerBatch);
+
+    DescriptorDataRange rangeStartInstance{};
+    DescriptorData      params[2] = {};
+    params[1].pRanges = &rangeStartInstance;
+    for (uint32_t i = 0; i < pGizmoSystem->mFrameCount; i++)
+    {
+        params[0].mIndex = SRT_RES_IDX(GizmoSrt, PerBatch, gGizmoInstance);
+        params[0].ppBuffers = &(pInnerData->ppGizmoInstanceBuffer[i]);
+        for (uint32_t i2 = 0; i2 < countInstances; i2++)
+        {
+            params[1].mIndex = SRT_RES_IDX(GizmoSrt, PerBatch, gGizmoInstanceStart);
+            params[1].ppBuffers = &pGizmoSystem->pInstanceNumberingBuffer;
+
+            rangeStartInstance.mOffset = i2 * UNIFORM_BUFFER_ALIGNMENT;
+            rangeStartInstance.mSize = UNIFORM_BUFFER_ALIGNMENT;
+            rangeStartInstance.mStructStride = rangeStartInstance.mSize;
+            updateDescriptorSet(pGizmoSystem->pRenderer, i * countInstances + i2, pInnerData->pDescriptorSetPerBatch,
+                                TF_ARRAY_COUNT(params), params);
+        }
+    }
     return pInnerData;
 }
 
@@ -944,8 +1262,8 @@ static void updateUniformBuffer(uint32_t frameIdx)
 
 static void updateGizmoBuffers(GizmoInnerData* pInnerData, uint32_t frameIdx)
 {
-    BufferUpdateDesc instances = { pInnerData->pGizmoInstanceBuffer, frameIdx * pInnerData->mSizeWriteInstance,
-                                   pInnerData->mSizeWriteInstance };
+    BufferUpdateDesc instances = { pInnerData->ppGizmoInstanceBuffer[frameIdx], 0, pInnerData->mSizeWriteInstance };
+
     beginUpdateResource_Buffer(&instances);
     memcpy(instances.pMappedData, pInnerData->pWriteInstance, pInnerData->mSizeWriteInstance);
     endUpdateResource_Buffer(&instances);
@@ -1026,8 +1344,15 @@ static void finishContactData(const GizmoUpdateData* pData, GizmoContactData* pC
 
 static void transformLocalToWorld(const Gizmo* pGizmo, float3 p, float3* pP)
 {
-    p = f4GetXYZ(f4x4Mulf4(f4x4RotationQuat(*pGizmo->pRotation), f4Fromf3(p, 1)));
+    p = quatRotateVector(*pGizmo->pRotation, p);
     *pP = f3Add(p, *pGizmo->pPosition);
+}
+
+static void transformWorldToLocal(const Gizmo* pGizmo, float3 p, float3* pP)
+{
+    p = f3Sub(p, *pGizmo->pPosition);
+    quat rot = quatInverse(*pGizmo->pRotation);
+    *pP = quatRotateVector(rot, p);
 }
 
 static float3 safeClosestPointSegnemntRay(float3 sOrigin, float3 sDir, float3 sEnd, float3 rOrgin, float3 rDir)
@@ -1153,7 +1478,7 @@ static void gizmoReset(Gizmo* pGizmo)
 {
     GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
     pInnerData->mHasContact = false;
-    pInnerData->mFrontAxis = 0;
+    pInnerData->mFrontAxis = (GizmoAxis)0;
     pInnerData->mScaleOffset = f3Make(1, 1, 1);
 }
 
@@ -1283,7 +1608,6 @@ static bool getActiveMoveScaleAxis(const Gizmo* pGizmo, const GizmoUpdateData* p
         float sizeRect = pStyle->mSizePlaneRect * pData->mGizmoScale;
 
         int    resIndex = -1;
-        float3 directions[3] = { pData->mGizmoRight, pData->mGizmoUp, pData->mGizmoForward };
         float3 contact = f3Make(0, 0, 0);
         for (int i = 0; i < 3; i++)
         {
@@ -1310,6 +1634,8 @@ static bool getActiveMoveScaleAxis(const Gizmo* pGizmo, const GizmoUpdateData* p
 
         if (resIndex != -1)
         {
+            float3 directions[3] = { pData->mGizmoRight, pData->mGizmoUp, pData->mGizmoForward };
+
             pContactData->mContactType = GIZMO_CONTACT_PLANE;
             pContactData->mOrigin = pData->mGizmoPosition;
             pContactData->mDirection = directions[resIndex];
@@ -1389,7 +1715,7 @@ static bool getActiveRotateAxis(const Gizmo* pGizmo, const GizmoUpdateData* pDat
         vecAr[1] = nearPoint.y;
         vecAr[2] = nearPoint.z;
 
-        float3 globalContact = { 0 };
+        float3 globalContact;
         int    planeContact = intersectionRayDistPlane(pData->mRayOrigin, pData->mRayDirection,
                                                     makePlaneAsFloat4(axisesDirections[i], pData->mGizmoPosition), &globalContact);
 
@@ -1527,12 +1853,42 @@ static void scaleGizmoHandles(Gizmo* pGizmo, const GizmoUpdateData* pData)
         float fisrtScale =
             f3Length(f3Sub(pInnerData->mContact.mContactPosition, pInnerData->mContact.mOrigin)) / pInnerData->mContact.mScaleWithDistance;
 
+        float copyScale = 0;
         if (pInnerData->mContact.mAxisType == GIZMO_AXIS_X)
+        {
             scaleOffset.x = segmentScale / fisrtScale;
+            copyScale = scaleOffset.x;
+        }
         else if (pInnerData->mContact.mAxisType == GIZMO_AXIS_Y)
+        {
             scaleOffset.y = segmentScale / fisrtScale;
+            copyScale = scaleOffset.y;
+        }
         else if (pInnerData->mContact.mAxisType == GIZMO_AXIS_Z)
+        {
             scaleOffset.z = segmentScale / fisrtScale;
+            copyScale = scaleOffset.z;
+        }
+
+        if (pInnerData->mScaleMode == GIZMO_HANDLES_SCALE_MODE_XY_CONNECTED && (pInnerData->mContact.mAxisType & GIZMO_AXIS_XY) != 0)
+        {
+            scaleOffset.x = copyScale;
+            scaleOffset.y = copyScale;
+        }
+        else if (pInnerData->mScaleMode == GIZMO_HANDLES_SCALE_MODE_XZ_CONNECTED && (pInnerData->mContact.mAxisType & GIZMO_AXIS_XZ) != 0)
+        {
+            scaleOffset.x = copyScale;
+            scaleOffset.z = copyScale;
+        }
+        else if (pInnerData->mScaleMode == GIZMO_HANDLES_SCALE_MODE_YZ_CONNECTED && (pInnerData->mContact.mAxisType & GIZMO_AXIS_YZ) != 0)
+        {
+            scaleOffset.y = copyScale;
+            scaleOffset.z = copyScale;
+        }
+        else if (pInnerData->mScaleMode == GIZMO_HANDLES_SCALE_MODE_XYZ_CONNECTED)
+        {
+            scaleOffset = f3Make(copyScale, copyScale, copyScale);
+        }
     }
     else
     {
@@ -1578,8 +1934,28 @@ static void scaleGizmoHandles(Gizmo* pGizmo, const GizmoUpdateData* pData)
 
             localContactPoint = f3DivScalar(localContactPoint, f3Length(f3Make(1.0f, 1.0f, 0.0f)));
 
+            if (pInnerData->mScaleMode == GIZMO_HANDLES_SCALE_MODE_XY_CONNECTED)
+            {
+                mask.x = 1.0f;
+                mask.y = 1.0f;
+            }
+            else if (pInnerData->mScaleMode == GIZMO_HANDLES_SCALE_MODE_XZ_CONNECTED)
+            {
+                mask.x = 1.0f;
+                mask.z = 1.0f;
+            }
+            else if (pInnerData->mScaleMode == GIZMO_HANDLES_SCALE_MODE_YZ_CONNECTED)
+            {
+                mask.y = 1.0f;
+                mask.z = 1.0f;
+            }
+            if (pInnerData->mScaleMode == GIZMO_HANDLES_SCALE_MODE_XYZ_CONNECTED)
+            {
+                mask = f3Make(1, 1, 1);
+            }
             float3 inverseMask = f3Sub(f3Make(1.0f, 1.0f, 1.0f), mask);
-            scaleOffset = f3Add(inverseMask, f3MulScalar(mask, f3Length(localContactPoint)));
+            float  scaleCoef = f3Length(localContactPoint);
+            scaleOffset = f3Add(inverseMask, f3MulScalar(mask, scaleCoef));
         }
         else
         {
@@ -1696,8 +2072,8 @@ static void fillMatrixesMoveScaleData(Gizmo* pGizmo)
     float4x4 scaleLine;
     if (pInnerData->mState == GIZMO_HANDLES_STATE_MOVE)
     {
-        float distToConus = 1 - pStyle->mHeightConus;
-        scaleLine = f4x4Scale(f3Make(0, 0, distToConus));
+        float distToCone = 1 - pStyle->mHeightCone;
+        scaleLine = f4x4Scale(f3Make(0, 0, distToCone));
         pWrite[H_LINE_Z_IDX].mTRS = f4x4Mul(gizmoM, scaleLine);
         pWrite[H_LINE_Y_IDX].mTRS = f4x4Mul(gizmoMY, scaleLine);
         pWrite[H_LINE_X_IDX].mTRS = f4x4Mul(gizmoMX, scaleLine);
@@ -1714,17 +2090,17 @@ static void fillMatrixesMoveScaleData(Gizmo* pGizmo)
         pWrite[H_LINE_X_IDX].mTRS = f4x4Mul(gizmoMX, scaleLine);
     }
 
-    // conuses
+    // conees
     if (pInnerData->mState == GIZMO_HANDLES_STATE_MOVE)
     {
-        float    radiusConus = pStyle->mRadiusConus;
-        float    heightConus = pStyle->mHeightConus;
-        float4x4 scaleAndOffsetConus = f4x4Mul(f4x4RotationX(PI / 2), f4x4Translation(f3Make(0, 1 - heightConus, 0)));
-        scaleAndOffsetConus = f4x4Mul(scaleAndOffsetConus, f4x4Scale(f3Make(radiusConus, heightConus, radiusConus)));
+        float    radiusCone = pStyle->mRadiusCone;
+        float    heightCone = pStyle->mHeightCone;
+        float4x4 scaleAndOffsetCone = f4x4Mul(f4x4RotationX(PI / 2), f4x4Translation(f3Make(0, 1 - heightCone, 0)));
+        scaleAndOffsetCone = f4x4Mul(scaleAndOffsetCone, f4x4Scale(f3Make(radiusCone, heightCone, radiusCone)));
 
-        pWrite[H_CONUS_Z_IDX].mTRS = f4x4Mul(gizmoM, scaleAndOffsetConus);
-        pWrite[H_CONUS_Y_IDX].mTRS = f4x4Mul(gizmoMY, scaleAndOffsetConus);
-        pWrite[H_CONUS_X_IDX].mTRS = f4x4Mul(gizmoMX, scaleAndOffsetConus);
+        pWrite[H_CONE_Z_IDX].mTRS = f4x4Mul(gizmoM, scaleAndOffsetCone);
+        pWrite[H_CONE_Y_IDX].mTRS = f4x4Mul(gizmoMY, scaleAndOffsetCone);
+        pWrite[H_CONE_X_IDX].mTRS = f4x4Mul(gizmoMX, scaleAndOffsetCone);
     }
     else
     {
@@ -1779,17 +2155,17 @@ static void fillMatrixesRotateData(Gizmo* pGizmo, const GizmoUpdateCameraDesc* p
     pWrite[H_LINE_Y_IDX].mTRS = f4x4Mul(gizmoMY, scaleLine);
     pWrite[H_LINE_X_IDX].mTRS = f4x4Mul(gizmoMX, scaleLine);
 
-    pWrite[H_CONUS_Z_IDX].mTRS = f4x4Mul(gizmoMY, scaleCylinders);
-    pWrite[H_CONUS_Y_IDX].mTRS = f4x4Mul(gizmoM, scaleCylinders);
-    pWrite[H_CONUS_X_IDX].mTRS = f4x4Mul(f4x4Mul(gizmoM, f4x4RotationZ(PI / 2)), scaleCylinders);
+    pWrite[H_CONE_Z_IDX].mTRS = f4x4Mul(gizmoMY, scaleCylinders);
+    pWrite[H_CONE_Y_IDX].mTRS = f4x4Mul(gizmoM, scaleCylinders);
+    pWrite[H_CONE_X_IDX].mTRS = f4x4Mul(f4x4Mul(gizmoM, f4x4RotationZ(PI / 2)), scaleCylinders);
 
     float4x4 f4x4Zero = f4x4InitRows(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
     if (pInnerData->mFrontAxis == GIZMO_AXIS_Z)
-        pWrite[H_CONUS_Z_IDX].mTRS = f4x4Zero;
+        pWrite[H_CONE_Z_IDX].mTRS = f4x4Zero;
     if (pInnerData->mFrontAxis == GIZMO_AXIS_Y)
-        pWrite[H_CONUS_Y_IDX].mTRS = f4x4Zero;
+        pWrite[H_CONE_Y_IDX].mTRS = f4x4Zero;
     if (pInnerData->mFrontAxis == GIZMO_AXIS_X)
-        pWrite[H_CONUS_X_IDX].mTRS = f4x4Zero;
+        pWrite[H_CONE_X_IDX].mTRS = f4x4Zero;
 
     float3 dirToGizmo = f3Sub(gizmoPos, f4GetXYZ(f4x4Mulf4(pCameraDesc->mCameraLocalToWorld, f4Make(0, 0, 0, 1))));
     dirToGizmo = f3Normalize(dirToGizmo);
@@ -1830,34 +2206,34 @@ static void fillColorData(Gizmo* pGizmo)
     if ((axisType & GIZMO_AXIS_Z) != 0)
     {
         pWrite[H_LINE_Z_IDX].mColor = pStyle->mZAxisSelectedColor;
-        pWrite[H_CONUS_Z_IDX].mColor = pStyle->mZAxisSelectedColor;
+        pWrite[H_CONE_Z_IDX].mColor = pStyle->mZAxisSelectedColor;
     }
     else
     {
         pWrite[H_LINE_Z_IDX].mColor = pStyle->mZAxisNoselectedColor;
-        pWrite[H_CONUS_Z_IDX].mColor = pStyle->mZAxisNoselectedColor;
+        pWrite[H_CONE_Z_IDX].mColor = pStyle->mZAxisNoselectedColor;
     }
 
     if ((axisType & GIZMO_AXIS_Y) != 0)
     {
         pWrite[H_LINE_Y_IDX].mColor = pStyle->mYAxisSelectedColor;
-        pWrite[H_CONUS_Y_IDX].mColor = pStyle->mYAxisSelectedColor;
+        pWrite[H_CONE_Y_IDX].mColor = pStyle->mYAxisSelectedColor;
     }
     else
     {
         pWrite[H_LINE_Y_IDX].mColor = pStyle->mYAxisNoselectedColor;
-        pWrite[H_CONUS_Y_IDX].mColor = pStyle->mYAxisNoselectedColor;
+        pWrite[H_CONE_Y_IDX].mColor = pStyle->mYAxisNoselectedColor;
     }
 
     if ((axisType & GIZMO_AXIS_X) != 0)
     {
         pWrite[H_LINE_X_IDX].mColor = pStyle->mXAxisSelectedColor;
-        pWrite[H_CONUS_X_IDX].mColor = pStyle->mXAxisSelectedColor;
+        pWrite[H_CONE_X_IDX].mColor = pStyle->mXAxisSelectedColor;
     }
     else
     {
         pWrite[H_LINE_X_IDX].mColor = pStyle->mXAxisNoselectedColor;
-        pWrite[H_CONUS_X_IDX].mColor = pStyle->mXAxisNoselectedColor;
+        pWrite[H_CONE_X_IDX].mColor = pStyle->mXAxisNoselectedColor;
     }
 
     if (axisType == GIZMO_AXIS_XY)
@@ -1964,7 +2340,7 @@ static void updateHandles(Gizmo* pGizmo, const GizmoUpdateCameraDesc* pCameraDes
 
             if (pInnerData->mState != GIZMO_HANDLES_STATE_NONE)
             {
-                GizmoContactData newContact = { 0 };
+                GizmoContactData newContact{};
                 if (pInnerData->mState == GIZMO_HANDLES_STATE_ROTATE)
                 {
                     pInnerData->mHasContact = getActiveRotateAxis(pGizmo, pData, &newContact);
@@ -1989,57 +2365,65 @@ static void updateHandles(Gizmo* pGizmo, const GizmoUpdateCameraDesc* pCameraDes
 
 static void drawHandles(GizmoInnerData* pInnerData, Cmd* pCmd, uint32_t frameIdx, GizmoDrawQueue queue)
 {
-    Buffer*  vertexBuffers[2] = { pGizmoSystem->pGizmoVertexBuffer, pInnerData->pGizmoInstanceBuffer };
-    uint32_t strides[2] = { sizeof(float4), sizeof(GizmoInstanceData) };
-    uint64_t offsets[2] = { 0, frameIdx * pInnerData->mSizeWriteInstance };
+    Buffer*  vertexBuffer = pGizmoSystem->pGizmoVertexBuffer;
+    uint32_t stride = sizeof(float4);
+    uint64_t offset = 0;
+    uint32_t startInstanceFrame = frameIdx * pInnerData->mCountInstance;
 
     if (queue == GIZMO_DRAW_QUEUE_OPAQUE)
     {
         if (pInnerData->mState == GIZMO_HANDLES_STATE_MOVE || pInnerData->mState == GIZMO_HANDLES_STATE_SCALE)
         {
             cmdBindPipeline(pCmd, pGizmoSystem->pGizmoStripLinesPipeline);
-            cmdBindVertexBuffer(pCmd, 2, vertexBuffers, strides, offsets);
+            cmdBindVertexBuffer(pCmd, 1, &vertexBuffer, &stride, &offset);
 
             IndirectDrawArguments line = pGizmoSystem->mGizmoHandlesMeshes.mLine;
             IndirectDrawArguments lineRect = pGizmoSystem->mGizmoHandlesMeshes.mLineRect;
-            cmdDrawInstanced(pCmd, line.mVertexCount, line.mStartVertex, line.mInstanceCount, line.mStartInstance);
-            cmdDrawInstanced(pCmd, lineRect.mVertexCount, lineRect.mStartVertex, lineRect.mInstanceCount, lineRect.mStartInstance);
+            cmdBindDescriptorSet(pCmd, startInstanceFrame + line.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+            cmdDrawInstanced(pCmd, line.mVertexCount, line.mStartVertex, line.mInstanceCount, 0);
+
+            cmdBindDescriptorSet(pCmd, startInstanceFrame + lineRect.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+            cmdDrawInstanced(pCmd, lineRect.mVertexCount, lineRect.mStartVertex, lineRect.mInstanceCount, 0);
 
             cmdBindPipeline(pCmd, pGizmoSystem->pGizmoOpaquePipeline);
-            cmdBindVertexBuffer(pCmd, 2, vertexBuffers, strides, offsets);
+            cmdBindVertexBuffer(pCmd, 1, &vertexBuffer, &stride, &offset);
             cmdBindIndexBuffer(pCmd, pGizmoSystem->pGizmoIndexBuffer, INDEX_TYPE_UINT16, 0);
             if (pInnerData->mState == GIZMO_HANDLES_STATE_MOVE)
             {
-                IndirectDrawIndexArguments conus = pGizmoSystem->mGizmoHandlesMeshes.mConus;
-                cmdDrawIndexedInstanced(pCmd, conus.mIndexCount, conus.mStartIndex, conus.mInstanceCount, conus.mVertexOffset,
-                                        conus.mStartInstance);
+                IndirectDrawIndexArguments cone = pGizmoSystem->mGizmoHandlesMeshes.mCone;
+                cmdBindDescriptorSet(pCmd, startInstanceFrame + cone.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+                cmdDrawIndexedInstanced(pCmd, cone.mIndexCount, cone.mStartIndex, cone.mInstanceCount, cone.mVertexOffset, 0);
             }
             else
             {
                 IndirectDrawIndexArguments scaleBox = pGizmoSystem->mGizmoHandlesMeshes.mScaleBox;
+                cmdBindDescriptorSet(pCmd, startInstanceFrame + scaleBox.mStartInstance, pInnerData->pDescriptorSetPerBatch);
                 cmdDrawIndexedInstanced(pCmd, scaleBox.mIndexCount, scaleBox.mStartIndex, scaleBox.mInstanceCount, scaleBox.mVertexOffset,
-                                        scaleBox.mStartInstance);
+                                        0);
             }
 
             IndirectDrawIndexArguments centerBox = pGizmoSystem->mGizmoHandlesMeshes.mCenterBox;
+            cmdBindDescriptorSet(pCmd, startInstanceFrame + centerBox.mStartInstance, pInnerData->pDescriptorSetPerBatch);
             cmdDrawIndexedInstanced(pCmd, centerBox.mIndexCount, centerBox.mStartIndex, centerBox.mInstanceCount, centerBox.mVertexOffset,
-                                    centerBox.mStartInstance);
+                                    0);
         }
         else if (pInnerData->mState == GIZMO_HANDLES_STATE_ROTATE)
         {
             cmdBindPipeline(pCmd, pGizmoSystem->pGizmoStripLinesPipeline);
-            cmdBindVertexBuffer(pCmd, 2, vertexBuffers, strides, offsets);
+            cmdBindVertexBuffer(pCmd, 1, &vertexBuffer, &stride, &offset);
             IndirectDrawArguments line = pGizmoSystem->mGizmoHandlesMeshes.mLine;
-            cmdDrawInstanced(pCmd, line.mVertexCount, line.mStartVertex, line.mInstanceCount, line.mStartInstance);
+            cmdBindDescriptorSet(pCmd, startInstanceFrame + line.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+            cmdDrawInstanced(pCmd, line.mVertexCount, line.mStartVertex, line.mInstanceCount, 0);
             IndirectDrawArguments circle = pGizmoSystem->mGizmoHandlesMeshes.mCircle;
-            cmdDrawInstanced(pCmd, circle.mVertexCount, circle.mStartVertex, circle.mInstanceCount, circle.mStartInstance);
+            cmdBindDescriptorSet(pCmd, startInstanceFrame + circle.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+            cmdDrawInstanced(pCmd, circle.mVertexCount, circle.mStartVertex, circle.mInstanceCount, 0);
 
             cmdBindPipeline(pCmd, pGizmoSystem->pGizmoOpaquePipeline);
-            cmdBindVertexBuffer(pCmd, 2, vertexBuffers, strides, offsets);
+            cmdBindVertexBuffer(pCmd, 1, &vertexBuffer, &stride, &offset);
             cmdBindIndexBuffer(pCmd, pGizmoSystem->pGizmoIndexBuffer, INDEX_TYPE_UINT16, 0);
             IndirectDrawIndexArguments cylinder = pGizmoSystem->mGizmoHandlesMeshes.mCylinder;
-            cmdDrawIndexedInstanced(pCmd, cylinder.mIndexCount, cylinder.mStartIndex, cylinder.mInstanceCount, cylinder.mVertexOffset,
-                                    cylinder.mStartInstance);
+            cmdBindDescriptorSet(pCmd, startInstanceFrame + cylinder.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+            cmdDrawIndexedInstanced(pCmd, cylinder.mIndexCount, cylinder.mStartIndex, cylinder.mInstanceCount, cylinder.mVertexOffset, 0);
         }
     }
     else
@@ -2047,11 +2431,60 @@ static void drawHandles(GizmoInnerData* pInnerData, Cmd* pCmd, uint32_t frameIdx
         if (pInnerData->mState == GIZMO_HANDLES_STATE_MOVE || pInnerData->mState == GIZMO_HANDLES_STATE_SCALE)
         {
             cmdBindPipeline(pCmd, pGizmoSystem->pGizmoTransparentPipeline);
-            cmdBindVertexBuffer(pCmd, 2, vertexBuffers, strides, NULL);
+            cmdBindVertexBuffer(pCmd, 1, &vertexBuffer, &stride, &offset);
             IndirectDrawArguments rect = pGizmoSystem->mGizmoHandlesMeshes.mRect;
-            cmdDrawInstanced(pCmd, rect.mVertexCount, rect.mStartVertex, rect.mInstanceCount, rect.mStartInstance);
+            cmdBindDescriptorSet(pCmd, startInstanceFrame + rect.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+            cmdDrawInstanced(pCmd, rect.mVertexCount, rect.mStartVertex, rect.mInstanceCount, 0);
         }
     }
+}
+
+typedef struct ALIGNAS(8) SerializedHandlesData
+{
+    quat                  mStartRotation;
+    float3                mScaleOffset;
+    float3                mStartScale;
+    GizmoHandlesState     mState;
+    GizmoHandlesScaleMode mScaleMode;
+    GizmoAxis             mFrontAxis;
+} SerializedHandlesData;
+
+static size_t serializeHandles(GizmoInnerData* pInnerData, uint8_t* pBuffer, size_t size)
+{
+    if (!pBuffer)
+    {
+        return sizeof(SerializedHandlesData);
+    }
+    else
+    {
+        ASSERT(size >= sizeof(SerializedHandlesData));
+    }
+
+    SerializedHandlesData data{};
+    data.mStartRotation = pInnerData->mStartRotation;
+    data.mScaleOffset = pInnerData->mScaleOffset;
+    data.mStartScale = pInnerData->mStartScale;
+    data.mState = pInnerData->mState;
+    data.mScaleMode = pInnerData->mScaleMode;
+    data.mFrontAxis = pInnerData->mFrontAxis;
+    memcpy(pBuffer, &data, sizeof(SerializedHandlesData));
+    return sizeof(SerializedHandlesData);
+};
+
+static size_t deserializeHandles(GizmoInnerData* pInnerData, const uint8_t* pBuffer, size_t size)
+{
+    ASSERT(size >= sizeof(SerializedHandlesData));
+
+    SerializedHandlesData data;
+    memcpy(&data, pBuffer, sizeof(SerializedHandlesData));
+    pInnerData->mStartRotation = data.mStartRotation;
+    pInnerData->mScaleOffset = data.mScaleOffset;
+    pInnerData->mStartScale = data.mStartScale;
+    pInnerData->mState = data.mState;
+    pInnerData->mScaleMode = data.mScaleMode;
+    pInnerData->mFrontAxis = data.mFrontAxis;
+
+    return sizeof(SerializedHandlesData);
 }
 
 /****************************************************************************/
@@ -2063,49 +2496,82 @@ static void calculateBoundVisibility(Gizmo* pGizmo, const GizmoUpdateCameraDesc*
     calculateVisibility(pGizmo, pCameraDesc, ((GizmoBoundStyleDesc*)pGizmo->pStyleGizmo)->mBoundPointScale);
 }
 
-static bool getActiveBound(const Gizmo* pGizmo, const GizmoUpdateData* pData, GizmoContactData* pContactData)
+static bool generateContactWithBoundPoint(const Gizmo* pGizmo, const GizmoUpdateData* pData, uint32_t axisType, float3 pointPos,
+                                          float3 pointDir, GizmoContactData* pContactData)
+{
+    GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
+    float           pointScale = ((GizmoBoundStyleDesc*)pGizmo->pStyleGizmo)->mBoundPointScale * 2;
+
+    float3 diff = f3Sub(pointPos, pData->mRayOrigin);
+    float  projT = f3Dot(diff, pData->mRayDirection);
+    float3 projection = f3Add(pData->mRayOrigin, f3MulScalar(pData->mRayDirection, projT));
+    float  dist = f3LengthSqr(f3Sub(pointPos, projection));
+    float  pointSize = pointScale * pInnerData->mVisibility.mFovTangent * f3Length(diff);
+
+    if (pointSize * pointSize >= dist)
+    {
+        float3 segmentStart = f3Add(f3MulScalar(pointDir, -pointSize * 2), pointPos);
+        float3 segmentEnd = f3Add(f3MulScalar(pointDir, pointSize * 2), pointPos);
+
+        float  s = 0.0f;
+        float  t = 0.0f;
+        float3 c1 = f3Make(0, 0, 0);
+        float3 c2 = f3Make(0, 0, 0);
+        closestPointRaySegment(pData->mRayOrigin, pData->mRayDirection, segmentStart, segmentEnd, &s, &t, &c1, &c2);
+
+        pContactData->mContactType = GIZMO_CONTACT_SEGMENT;
+        pContactData->mAxisType = axisType;
+        pContactData->mOrigin = pointPos;
+        pContactData->mDirection = pointDir;
+        pContactData->mMousePosition = pData->mMousePosition;
+        pContactData->mScaleWithDistance = pointSize;
+        pContactData->mScaleWithoutDistance = pointScale;
+        pContactData->mContactPosition = c2;
+        return true;
+    }
+
+    return false;
+}
+
+static bool getBoundPoint(const Gizmo* pGizmo, uint32_t axisType, float3* pPoint, float3* pDirection)
 {
     GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
 
     float3 extend = *pGizmo->pScale;
     float3 pos = *pGizmo->pPosition;
-    float3 directions[3] = { pData->mGizmoRight, pData->mGizmoUp, pData->mGizmoForward };
-    float  pointScale = ((GizmoBoundStyleDesc*)pGizmo->pStyleGizmo)->mBoundPointScale * 2;
+    float3 directions[3] = { f3Make(1, 0, 0), f3Make(0, 1, 0), f3Make(0, 0, 1) };
 
-    for (int32_t i = 0; i < 6; i++)
+    if ((pInnerData->mBoundType == GIZMO_BOUND_TYPE_CIRCLE || pInnerData->mBoundType == GIZMO_BOUND_TYPE_RECT) &&
+        (axisType == B_POINT_MIN_Y_IDX || axisType == B_POINT_MAX_Y_IDX))
     {
-        float3 direction = directions[i % 3];
-        if (i < 3)
+        return false;
+    }
+
+    float3 direction = quatRotateVector(*pGizmo->pRotation, directions[axisType % 3]);
+    if (axisType < B_POINT_MAX_X_IDX)
+    {
+        direction = f3MulScalar(direction, -1);
+    }
+
+    float3 localPos = f3MulScalar(direction, (&extend.x)[axisType % 3]);
+    if (pInnerData->mBoundType == GIZMO_BOUND_TYPE_CONE && axisType != B_POINT_MIN_Y_IDX && axisType != B_POINT_MAX_Y_IDX)
+    {
+        float3 dirUp = quatRotateVector(*pGizmo->pRotation, directions[1]);
+        localPos = f3Add(localPos, f3MulScalar(dirUp, extend.y));
+    }
+    *pDirection = direction;
+    *pPoint = f3Add(pos, localPos);
+    return true;
+}
+
+static bool generateContactBound(Gizmo* pGizmo, const GizmoUpdateData* pData, GizmoContactData* pContactData)
+{
+    for (int32_t i = 0; i < B_POINT_COUNT; i++)
+    {
+        float3 point;
+        float3 direction;
+        if (getBoundPoint(pGizmo, i, &point, &direction) && generateContactWithBoundPoint(pGizmo, pData, i, point, direction, pContactData))
         {
-            direction = f3MulScalar(direction, -1);
-        }
-
-        float3 point = f3Add(pos, f3MulScalar(direction, (&extend.x)[i % 3]));
-        float3 diff = f3Sub(point, pData->mRayOrigin);
-        float  projT = f3Dot(diff, pData->mRayDirection);
-        float3 projection = f3Add(pData->mRayOrigin, f3MulScalar(pData->mRayDirection, projT));
-        float  dist = f3LengthSqr(f3Sub(point, projection));
-        float  pointSize = pointScale * pInnerData->mVisibility.mFovTangent * f3Length(diff);
-
-        if (pointSize * pointSize >= dist)
-        {
-            float3 segmentStart = f3Add(f3MulScalar(direction, -pointSize * 2), point);
-            float3 segmentEnd = f3Add(f3MulScalar(direction, pointSize * 2), point);
-
-            float  s = 0.0f;
-            float  t = 0.0f;
-            float3 c1 = f3Make(0, 0, 0);
-            float3 c2 = f3Make(0, 0, 0);
-            closestPointRaySegment(pData->mRayOrigin, pData->mRayDirection, segmentStart, segmentEnd, &s, &t, &c1, &c2);
-
-            pContactData->mContactType = GIZMO_CONTACT_SEGMENT;
-            pContactData->mAxisType = i;
-            pContactData->mOrigin = point;
-            pContactData->mDirection = direction;
-            pContactData->mMousePosition = pData->mMousePosition;
-            pContactData->mScaleWithDistance = pointSize;
-            pContactData->mScaleWithoutDistance = pointScale;
-            pContactData->mContactPosition = c2;
             return true;
         }
     }
@@ -2113,46 +2579,166 @@ static bool getActiveBound(const Gizmo* pGizmo, const GizmoUpdateData* pData, Gi
     return false;
 }
 
+static void applyNewBoundExtend(const GizmoInnerData* pInnerData, uint32_t axisType, float* pExtend)
+{
+    GizmoBoundType type = pInnerData->mBoundType;
+
+    uint32_t mainAxis = axisType % B_POINT_MAX_X_IDX;
+    float    oppositValue;
+
+    if (axisType >= B_POINT_MAX_X_IDX)
+    {
+        oppositValue = pExtend[axisType - B_POINT_MAX_X_IDX];
+    }
+    else
+    {
+        oppositValue = pExtend[axisType + B_POINT_MAX_X_IDX];
+    }
+
+    float changedValue = pExtend[axisType];
+
+    if ((type == GIZMO_BOUND_TYPE_CIRCLE || type == GIZMO_BOUND_TYPE_CONE || type == GIZMO_BOUND_TYPE_CYLINDER ||
+         type == GIZMO_BOUND_TYPE_CAPSULE || type == GIZMO_BOUND_TYPE_SPHERE))
+    {
+        float radius = (fabsf(changedValue) + fabsf(oppositValue)) / 2.0f;
+        if (type == GIZMO_BOUND_TYPE_SPHERE)
+        {
+            if (mainAxis == B_POINT_MIN_X_IDX)
+            {
+                pExtend[B_POINT_MIN_Z_IDX] = -radius;
+                pExtend[B_POINT_MAX_Z_IDX] = radius;
+                pExtend[B_POINT_MIN_Y_IDX] = -radius;
+                pExtend[B_POINT_MAX_Y_IDX] = radius;
+            }
+            else if (mainAxis == B_POINT_MIN_Y_IDX)
+            {
+                pExtend[B_POINT_MIN_X_IDX] = -radius;
+                pExtend[B_POINT_MAX_X_IDX] = radius;
+                pExtend[B_POINT_MIN_Z_IDX] = -radius;
+                pExtend[B_POINT_MAX_Z_IDX] = radius;
+            }
+            else
+            {
+                pExtend[B_POINT_MIN_X_IDX] = -radius;
+                pExtend[B_POINT_MAX_X_IDX] = radius;
+                pExtend[B_POINT_MIN_Y_IDX] = -radius;
+                pExtend[B_POINT_MAX_Y_IDX] = radius;
+            }
+        }
+        else if (axisType != B_POINT_MIN_Y_IDX && axisType != B_POINT_MAX_Y_IDX)
+        {
+            if (mainAxis == B_POINT_MIN_X_IDX)
+            {
+                pExtend[B_POINT_MIN_Z_IDX] = -radius;
+                pExtend[B_POINT_MAX_Z_IDX] = radius;
+            }
+            else
+            {
+                pExtend[B_POINT_MIN_X_IDX] = -radius;
+                pExtend[B_POINT_MAX_X_IDX] = radius;
+            }
+        }
+    }
+
+    // correct height for capsule
+    if (type == GIZMO_BOUND_TYPE_CAPSULE)
+    {
+        float height = pExtend[B_POINT_MAX_Y_IDX] - pExtend[B_POINT_MIN_Y_IDX];
+        if (mainAxis == B_POINT_MIN_Y_IDX)
+        {
+            float diameter = pExtend[B_POINT_MAX_X_IDX] - pExtend[B_POINT_MIN_X_IDX];
+            if (height < diameter)
+            {
+                if (axisType >= B_POINT_MAX_X_IDX)
+                {
+                    pExtend[axisType] = pExtend[B_POINT_MAX_X_IDX];
+                }
+                else
+                {
+                    pExtend[axisType] = pExtend[B_POINT_MIN_X_IDX];
+                }
+            }
+        }
+        else
+        {
+            float diameter = (fabsf(changedValue) + fabsf(oppositValue));
+            float radius = diameter / 2.0f;
+            if (diameter > height)
+            {
+                pExtend[B_POINT_MAX_Y_IDX] = radius;
+                pExtend[B_POINT_MIN_Y_IDX] = -radius;
+            }
+        }
+    }
+
+    // reset -y & +y
+    if (type == GIZMO_BOUND_TYPE_CIRCLE || type == GIZMO_BOUND_TYPE_RECT)
+    {
+        pExtend[B_POINT_MIN_Y_IDX] = pExtend[B_POINT_MAX_Y_IDX] = 0.0f;
+    }
+}
+
+static void correctBoundExtend(Gizmo* pGizmo)
+{
+    GizmoBoundType type = gizmoGetBoundType(pGizmo);
+    float3         extend = *pGizmo->pScale;
+
+    if (type == GIZMO_BOUND_TYPE_CIRCLE || type == GIZMO_BOUND_TYPE_CONE || type == GIZMO_BOUND_TYPE_CYLINDER ||
+        type == GIZMO_BOUND_TYPE_CAPSULE)
+    {
+        float radius = fmaxf(extend.x, extend.z);
+        extend.x = radius;
+        extend.z = radius;
+
+        if (type == GIZMO_BOUND_TYPE_CAPSULE)
+        {
+            float height = fmaxf(extend.y, radius);
+            extend.y = height;
+        }
+    }
+
+    if (type == GIZMO_BOUND_TYPE_SPHERE)
+    {
+        float radius = fmaxf(extend.x, fmaxf(extend.y, extend.z));
+        extend = f3Make(radius, radius, radius);
+    }
+
+    // reset y
+    if (type == GIZMO_BOUND_TYPE_CIRCLE || type == GIZMO_BOUND_TYPE_RECT)
+    {
+        extend.y = 0.0f;
+    }
+
+    changeGizmoScale(pGizmo, extend);
+}
+
 static void extendGizmoBound(Gizmo* pGizmo, const GizmoUpdateData* pData)
 {
     GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
-
-    float3 directions[3] = { pData->mGizmoRight, pData->mGizmoUp, pData->mGizmoForward };
 
     uint32_t boundSide = pInnerData->mContact.mAxisType;
     float3   newPoint;
     if (moveContact(&pInnerData->mContact, pData, &newPoint))
     {
+        float3 localPoint;
+        transformWorldToLocal(pGizmo, newPoint, &localPoint);
+
         float3 extend = *pGizmo->pScale;
         float3 pos = *pGizmo->pPosition;
 
-        uint32_t indexDirection = boundSide;
-        float3   point;
-        if (indexDirection < 3)
-        {
-            point = f3Add(pos, f3MulScalar(directions[indexDirection], -(&extend.x)[indexDirection]));
-        }
-        else
-        {
-            indexDirection -= 3;
-            point = f3Add(pos, f3MulScalar(directions[indexDirection], (&extend.x)[indexDirection]));
-        }
-
-        float  extends[6] = { -extend.x, -extend.y, -extend.z, extend.x, extend.y, extend.z };
-        float3 diff = f3Sub(newPoint, pos);
-        float  signD = sign(f3Dot(diff, pInnerData->mContact.mDirection));
-        float  length = f3Length(diff);
+        float extends[6] = { -extend.x, -extend.y, -extend.z, extend.x, extend.y, extend.z };
+        extends[boundSide] = (&localPoint.x)[boundSide % 3];
 
         if (boundSide >= 3)
         {
-            extends[boundSide] = length * signD;
             extends[boundSide] = fmaxf(extends[boundSide - 3], extends[boundSide]);
         }
         else
         {
-            extends[boundSide] = -length * signD;
             extends[boundSide] = fminf(extends[boundSide + 3], extends[boundSide]);
         }
+
+        applyNewBoundExtend(pInnerData, boundSide, extends);
 
         float3 min = f3Make(extends[0], extends[1], extends[2]);
         float3 max = f3Make(extends[3], extends[4], extends[5]);
@@ -2174,30 +2760,58 @@ static void fillBoundData(Gizmo* pGizmo, const GizmoUpdateCameraDesc* pCameraDes
     GizmoInstanceData* pWrite = pInnerData->pWriteInstance;
     float3             pos = *pGizmo->pPosition;
     quat               rot = *pGizmo->pRotation;
+    float4x4           rotM = f4x4RotationQuat(rot);
     float3             extend = *pGizmo->pScale;
 
-    pWrite[B_BOX_IDX].mTRS = f4x4Mul(f4x4Translation(pos), f4x4Mul(f4x4RotationQuat(rot), f4x4Scale(extend)));
-    pWrite[B_BOX_IDX].mColor = pStyle->mBoundNoselectedColor;
+    pWrite[B_VOLUME_IDX].mColor = pStyle->mBoundNoselectedColor;
 
-    float pointScale = pStyle->mBoundPointScale * pCameraDesc->mFovTangent;
-
-    float3 points[6] = {
-        f3Make(-extend.x, 0, 0), f3Make(0, -extend.y, 0), f3Make(0, 0, -extend.z),
-        f3Make(extend.x, 0, 0),  f3Make(0, extend.y, 0),  f3Make(0, 0, extend.z),
-    };
-
-    for (uint32_t i = B_POINT_MIN_X_IDX; i <= B_POINT_MAX_Z_IDX; i++)
+    if (pInnerData->mBoundType == GIZMO_BOUND_TYPE_CAPSULE)
     {
-        uint32_t indexPoint = i - B_POINT_MIN_X_IDX;
+        float radius = extend.x;
+        float halfHeight = extend.y;
 
-        pWrite[i].mTRS = makePointInstanceMatrix(f3Add(quatRotateVector(rot, points[indexPoint]), pos), pointScale);
-        if (pInnerData->mHasContact && pInnerData->mContact.mAxisType == indexPoint)
+        float3 cylinderScale = f3Make(radius, halfHeight - radius, radius);
+        pWrite[B_VOLUME_IDX].mTRS = f4x4Mul(f4x4Translation(pos), f4x4Mul(rotM, f4x4Scale(cylinderScale)));
+
+        float3 halfSphereScale = f3Make(radius, radius, radius);
+        float3 up = f3MulScalar(quatRotateVector(rot, f3Make(0, 1, 0)), cylinderScale.y);
+
+        float3 tipUpPos = f3Add(pos, up);
+        pWrite[B_CAPSULE_TIP_UP_IDX].mTRS = f4x4Mul(f4x4Translation(tipUpPos), f4x4Mul(rotM, f4x4Scale(halfSphereScale)));
+        float3 tipDownPos = f3Sub(pos, up);
+
+        float4x4 rotTipDown = f4x4RotationX(PI);
+
+        pWrite[B_CAPSULE_TIP_DOWN_IDX].mTRS =
+            f4x4Mul(f4x4Translation(tipDownPos), f4x4Mul(f4x4Mul(rotM, rotTipDown), f4x4Scale(halfSphereScale)));
+
+        pWrite[B_CAPSULE_TIP_UP_IDX].mColor = pStyle->mBoundNoselectedColor;
+        pWrite[B_CAPSULE_TIP_DOWN_IDX].mColor = pStyle->mBoundNoselectedColor;
+    }
+    else
+    {
+        pWrite[B_VOLUME_IDX].mTRS = f4x4Mul(f4x4Translation(pos), f4x4Mul(rotM, f4x4Scale(extend)));
+    }
+
+    float    pointScale = pStyle->mBoundPointScale * pCameraDesc->mFovTangent;
+    uint32_t offsetIndex = 0;
+    for (uint32_t i = 0; i < B_POINT_COUNT; i++)
+    {
+        float3 point;
+        float3 direction;
+        if (getBoundPoint(pGizmo, i, &point, &direction))
         {
-            pWrite[i].mColor = pStyle->mBoundColorSelected;
-        }
-        else
-        {
-            pWrite[i].mColor = pStyle->mBoundNoselectedColor;
+            pWrite[offsetIndex].mTRS = makePointInstanceMatrix(point, pointScale);
+            if (pInnerData->mHasContact && pInnerData->mContact.mAxisType == i)
+            {
+                pWrite[offsetIndex].mColor = pStyle->mBoundColorSelected;
+            }
+            else
+            {
+                pWrite[offsetIndex].mColor = pStyle->mBoundNoselectedColor;
+            }
+
+            offsetIndex++;
         }
     }
 }
@@ -2207,6 +2821,7 @@ static void updateBound(Gizmo* pGizmo, const GizmoUpdateCameraDesc* pCameraDesc,
     GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
 
     calculateBoundVisibility(pGizmo, pCameraDesc);
+    correctBoundExtend(pGizmo);
 
     if (pData != NULL)
     {
@@ -2217,8 +2832,8 @@ static void updateBound(Gizmo* pGizmo, const GizmoUpdateCameraDesc* pCameraDesc,
         }
         else
         {
-            GizmoContactData newContact = { 0 };
-            pInnerData->mHasContact = getActiveBound(pGizmo, pData, &newContact);
+            GizmoContactData newContact{};
+            pInnerData->mHasContact = generateContactBound(pGizmo, pData, &newContact);
 
             if (pInnerData->mHasContact)
             {
@@ -2234,22 +2849,114 @@ static void drawBound(GizmoInnerData* pInnerData, Cmd* pCmd, uint32_t frameIdx, 
     if (queue != GIZMO_DRAW_QUEUE_OPAQUE)
         return;
 
-    Buffer*  vertexBuffers[2] = { pGizmoSystem->pGizmoVertexBuffer, pInnerData->pGizmoInstanceBuffer };
-    uint32_t strides[2] = { sizeof(float4), sizeof(GizmoInstanceData) };
-    uint64_t offsets[2] = { 0, frameIdx * pInnerData->mSizeWriteInstance };
+    Buffer*  vertexBuffer = pGizmoSystem->pGizmoVertexBuffer;
+    uint32_t stride = sizeof(float4);
+    uint64_t offset = 0;
+    uint32_t startInstanceFrame = frameIdx * pInnerData->mCountInstance;
 
-    IndirectDrawIndexArguments lineCube = pGizmoSystem->mGizmoBoundMeshes.mCube;
-    IndirectDrawArguments      point = pGizmoSystem->mGizmoBoundMeshes.mPoints;
+    if (pInnerData->mBoundType == GIZMO_BOUND_TYPE_CIRCLE || pInnerData->mBoundType == GIZMO_BOUND_TYPE_RECT)
+    {
+        cmdBindPipeline(pCmd, pGizmoSystem->pGizmoStripLinesPipeline);
+    }
+    else
+    {
+        cmdBindPipeline(pCmd, pGizmoSystem->pGizmoListLinesPipeline);
+    }
 
-    cmdBindPipeline(pCmd, pGizmoSystem->pGizmoListLinesPipeline);
-    cmdBindVertexBuffer(pCmd, 2, vertexBuffers, strides, offsets);
     cmdBindIndexBuffer(pCmd, pGizmoSystem->pGizmoIndexBuffer, INDEX_TYPE_UINT16, 0);
-    cmdDrawIndexedInstanced(pCmd, lineCube.mIndexCount, lineCube.mStartIndex, lineCube.mInstanceCount, lineCube.mVertexOffset,
-                            lineCube.mStartInstance);
+    cmdBindVertexBuffer(pCmd, 1, &vertexBuffer, &stride, &offset);
+
+    if (pInnerData->mBoundType == GIZMO_BOUND_TYPE_BOX)
+    {
+        IndirectDrawIndexArguments lineCube = pGizmoSystem->mGizmoBoundMeshes.mCube;
+        cmdBindDescriptorSet(pCmd, startInstanceFrame + lineCube.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+        cmdDrawIndexedInstanced(pCmd, lineCube.mIndexCount, lineCube.mStartIndex, lineCube.mInstanceCount, lineCube.mVertexOffset, 0);
+    }
+    else if (pInnerData->mBoundType == GIZMO_BOUND_TYPE_RECT)
+    {
+        IndirectDrawArguments rect = pGizmoSystem->mGizmoBoundMeshes.mLineCenteredRect;
+        cmdBindDescriptorSet(pCmd, startInstanceFrame + rect.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+        cmdDrawInstanced(pCmd, rect.mVertexCount, rect.mStartVertex, rect.mInstanceCount, 0);
+    }
+    else if (pInnerData->mBoundType == GIZMO_BOUND_TYPE_CIRCLE)
+    {
+        IndirectDrawArguments circle = pGizmoSystem->mGizmoBoundMeshes.mCircle;
+        cmdBindDescriptorSet(pCmd, startInstanceFrame + circle.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+        cmdDrawInstanced(pCmd, circle.mVertexCount, circle.mStartVertex, circle.mInstanceCount, 0);
+    }
+    else if (pInnerData->mBoundType == GIZMO_BOUND_TYPE_CONE)
+    {
+        IndirectDrawIndexArguments lineCone = pGizmoSystem->mGizmoBoundMeshes.mCone;
+        cmdBindDescriptorSet(pCmd, startInstanceFrame + lineCone.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+        cmdDrawIndexedInstanced(pCmd, lineCone.mIndexCount, lineCone.mStartIndex, lineCone.mInstanceCount, lineCone.mVertexOffset, 0);
+    }
+    else if (pInnerData->mBoundType == GIZMO_BOUND_TYPE_SPHERE)
+    {
+        IndirectDrawIndexArguments lineSphere = pGizmoSystem->mGizmoBoundMeshes.mSphere;
+        cmdBindDescriptorSet(pCmd, startInstanceFrame + lineSphere.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+        cmdDrawIndexedInstanced(pCmd, lineSphere.mIndexCount, lineSphere.mStartIndex, lineSphere.mInstanceCount, lineSphere.mVertexOffset,
+                                0);
+    }
+    else if (pInnerData->mBoundType == GIZMO_BOUND_TYPE_CYLINDER)
+    {
+        IndirectDrawIndexArguments lineCylinder = pGizmoSystem->mGizmoBoundMeshes.mCylinder;
+        cmdBindDescriptorSet(pCmd, startInstanceFrame + lineCylinder.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+        cmdDrawIndexedInstanced(pCmd, lineCylinder.mIndexCount, lineCylinder.mStartIndex, lineCylinder.mInstanceCount,
+                                lineCylinder.mVertexOffset, 0);
+    }
+    else
+    {
+        IndirectDrawIndexArguments lineCylinder = pGizmoSystem->mGizmoBoundMeshes.mCylinder;
+        cmdBindDescriptorSet(pCmd, startInstanceFrame + lineCylinder.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+
+        cmdDrawIndexedInstanced(pCmd, lineCylinder.mIndexCount, lineCylinder.mStartIndex, lineCylinder.mInstanceCount,
+                                lineCylinder.mVertexOffset, 0);
+        IndirectDrawIndexArguments lineHalfSphere = pGizmoSystem->mGizmoBoundMeshes.mHalfSphere;
+        cmdBindDescriptorSet(pCmd, startInstanceFrame + lineHalfSphere.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+        cmdDrawIndexedInstanced(pCmd, lineHalfSphere.mIndexCount, lineHalfSphere.mStartIndex, lineHalfSphere.mInstanceCount,
+                                lineHalfSphere.mVertexOffset, 0);
+    }
+
+    IndirectDrawArguments point = pGizmoSystem->mGizmoBoundMeshes.mPoints;
+    static uint32_t       pointsCount[] = { B_BOX_POINT_COUNT,    B_RECT_POINT_COUNT,     B_CIRCLE_POINT_COUNT, B_CONE_POINT_COUNT,
+                                      B_SPHERE_POINT_COUNT, B_CYLINDER_POINT_COUNT, B_CAPSULE_POINT_COUNT };
 
     cmdBindPipeline(pCmd, pGizmoSystem->pGizmoFaceOpaquePipeline);
-    cmdBindVertexBuffer(pCmd, 2, vertexBuffers, strides, offsets);
-    cmdDrawInstanced(pCmd, point.mVertexCount, point.mStartVertex, point.mInstanceCount, point.mStartInstance);
+    cmdBindVertexBuffer(pCmd, 1, &vertexBuffer, &stride, &offset);
+    cmdBindDescriptorSet(pCmd, startInstanceFrame + point.mStartInstance, pInnerData->pDescriptorSetPerBatch);
+    cmdDrawInstanced(pCmd, point.mVertexCount, point.mStartVertex, pointsCount[pInnerData->mBoundType], 0);
+}
+
+typedef struct ALIGNAS(8) SerializedBoundData
+{
+    GizmoBoundType mBoundType;
+} SerializedBoundData;
+
+static size_t serializeBound(GizmoInnerData* pInnerData, uint8_t* pBuffer, size_t size)
+{
+    if (!pBuffer)
+    {
+        return sizeof(SerializedBoundData);
+    }
+    else
+    {
+        ASSERT(size >= sizeof(SerializedBoundData));
+    }
+
+    SerializedBoundData data{};
+    data.mBoundType = pInnerData->mBoundType;
+    memcpy(pBuffer, &data, sizeof(SerializedBoundData));
+    return sizeof(SerializedBoundData);
+};
+
+static size_t deserializeBound(GizmoInnerData* pInnerData, const uint8_t* pBuffer, size_t size)
+{
+    ASSERT(size >= sizeof(SerializedBoundData));
+
+    SerializedBoundData data;
+    memcpy(&data, pBuffer, sizeof(SerializedBoundData));
+    pInnerData->mBoundType = data.mBoundType;
+    return sizeof(SerializedBoundData);
 }
 
 /****************************************************************************/
@@ -2258,15 +2965,10 @@ static void drawBound(GizmoInnerData* pInnerData, Cmd* pCmd, uint32_t frameIdx, 
 
 static void addInnerDataGizmoRenderer(GizmoInnerData* pInnerData)
 {
-    DescriptorSetDesc descPerFrame = { 0 };
-    descPerFrame.mDescriptorCount = 1;
-    descPerFrame.mIndex = 0;
-    descPerFrame.mMaxSets = pGizmoSystem->mFrameCount;
-    descPerFrame.mNodeIndex = 0;
-    descPerFrame.pDescriptors = &pGizmoSystem->mDescPerDraw;
-    addDescriptorSet(pGizmoSystem->pRenderer, &descPerFrame, &pInnerData->mRenderer.pDescriptorSetPerDraw);
+    DescriptorSetDesc perDraw = SRT_SET_DESC(GizmoSrt, PerDraw, pGizmoSystem->mFrameCount, 0);
+    addDescriptorSet(pGizmoSystem->pRenderer, &perDraw, &pInnerData->mRenderer.pDescriptorSetPerDraw);
 
-    pInnerData->mRenderer.pBuffers = tf_calloc(pGizmoSystem->mFrameCount, sizeof(GizmoRendererBuffers));
+    pInnerData->mRenderer.pBuffers = (GizmoRendererBuffers*)tf_calloc(pGizmoSystem->mFrameCount, sizeof(GizmoRendererBuffers));
     memset(pInnerData->mRenderer.pBuffers, 0, pGizmoSystem->mFrameCount * sizeof(GizmoRendererBuffers));
 }
 
@@ -2508,7 +3210,7 @@ static void gizmoRendererUpdateInstance(GizmoRendererCache* pCache)
     if (makeNewInstance)
     {
         uint32_t          instanceIdx = (uint32_t)arrlen(pCache->pInstances);
-        GizmoInstanceData newInstance = { 0 };
+        GizmoInstanceData newInstance{};
         arrpush(pCache->pInstances, newInstance);
 
         if (instanceActive != -1)
@@ -2532,26 +3234,32 @@ static void drawRenderer(GizmoInnerData* pInnerData, Cmd* pCmd, uint32_t frameId
     if (!buffers->mInstanceCount)
         return;
 
-    uint32_t strides[2] = { sizeof(float4), sizeof(GizmoInstanceData) };
-    uint64_t offsets[2] = { 0, frameIdx * pInnerData->mSizeWriteInstance };
+    uint32_t stride = sizeof(float4);
+    uint64_t offset = 0;
+    uint32_t startInstanceFrame = frameIdx * pInnerData->mCountInstance;
 
-    cmdBindDescriptorSet(pCmd, frameIdx, pInnerData->mRenderer.pDescriptorSetPerDraw);
     if (buffers->mVertexLineCount)
     {
-        Buffer* vertexBuffers[2] = { buffers->pGizmoVertexLineBuffer, pInnerData->pGizmoInstanceBuffer };
+        Buffer* vertexBuffer = buffers->pGizmoVertexLineBuffer;
 
         cmdBindPipeline(pCmd, pGizmoSystem->pGizmoLocalInstanceLinesPipeline);
-        cmdBindVertexBuffer(pCmd, 2, vertexBuffers, strides, offsets);
+        cmdBindDescriptorSet(pCmd, frameIdx, pInnerData->mRenderer.pDescriptorSetPerDraw);
+
+        cmdBindVertexBuffer(pCmd, 1, &vertexBuffer, &stride, &offset);
+        cmdBindDescriptorSet(pCmd, startInstanceFrame, pInnerData->pDescriptorSetPerBatch);
         cmdDraw(pCmd, buffers->mVertexLineCount, 0);
     }
 
     if (buffers->mIndexTriangleCount)
     {
-        Buffer* vertexBuffers[2] = { buffers->pGizmoVertexTriangleBuffer, pInnerData->pGizmoInstanceBuffer };
+        Buffer* vertexBuffer = buffers->pGizmoVertexTriangleBuffer;
 
         cmdBindPipeline(pCmd, pGizmoSystem->pGizmoLocalInstancePipeline);
-        cmdBindVertexBuffer(pCmd, 2, vertexBuffers, strides, offsets);
+        cmdBindDescriptorSet(pCmd, frameIdx, pInnerData->mRenderer.pDescriptorSetPerDraw);
+
+        cmdBindVertexBuffer(pCmd, 1, &vertexBuffer, &stride, &offset);
         cmdBindIndexBuffer(pCmd, buffers->pGizmoIndexTriangleBuffer, INDEX_TYPE_UINT16, 0);
+        cmdBindDescriptorSet(pCmd, startInstanceFrame, pInnerData->pDescriptorSetPerBatch);
         cmdDrawIndexed(pCmd, buffers->mIndexTriangleCount, 0, 0);
     }
 }
@@ -2576,6 +3284,7 @@ static void drawRange(Cmd* pCmd, GizmoRenderTarget* pRenderTarget, uint32_t fram
 
     updateUniformBuffer(frameIdx);
 
+    cmdBindPipeline(pCmd, pGizmoSystem->pGizmoStripLinesPipeline); // as pipeline layout for descriptor set
     cmdBindDescriptorSet(pCmd, frameIdx, pGizmoSystem->pDescriptorSetPerFrame);
 
     // start order
@@ -2626,9 +3335,6 @@ void initGizmoSystem(const GizmoSystemDesc* pGizmoSystemDesc)
     pGizmoSystem->pCache = pGizmoSystemDesc->pCache;
     pGizmoSystem->ppGizmo = NULL;
 
-    pGizmoSystem->mDescPerDraw.mType = DESCRIPTOR_TYPE_BUFFER;
-    pGizmoSystem->mDescPerDraw.mCount = pGizmoSystemDesc->mFrameCount;
-
     addResources();
 }
 
@@ -2670,11 +3376,11 @@ void unloadGizmoSystem(uint32_t unloadType)
 void gizmoGetHandlesDefaultStyleDesc(GizmoHandlesStyleDesc* pGizmoHandlesStyleDesc)
 {
     pGizmoHandlesStyleDesc->mSizeCenterCube = 0.05f;
-    pGizmoHandlesStyleDesc->mRadiusConus = 0.035f;
-    pGizmoHandlesStyleDesc->mHeightConus = 0.17f;
+    pGizmoHandlesStyleDesc->mRadiusCone = 0.035f;
+    pGizmoHandlesStyleDesc->mHeightCone = 0.17f;
     pGizmoHandlesStyleDesc->mSizePlaneRect = 0.25f;
     pGizmoHandlesStyleDesc->mOffsetPlaneRect = 0.5f - pGizmoHandlesStyleDesc->mSizePlaneRect / 2.0f;
-    pGizmoHandlesStyleDesc->mSizeEdgeCube = pGizmoHandlesStyleDesc->mRadiusConus;
+    pGizmoHandlesStyleDesc->mSizeEdgeCube = pGizmoHandlesStyleDesc->mRadiusCone;
     pGizmoHandlesStyleDesc->mRadiusMainAxis = 0.8f;
     pGizmoHandlesStyleDesc->mRadiusFrontAxis = 0.82f;
     pGizmoHandlesStyleDesc->mRadiusOutsideAxis = 1.0f;
@@ -2721,7 +3427,7 @@ Gizmo* addGizmo(GizmoType type, const void* pGizmoStyleDesc)
     uint32_t instancesCount[] = { GIZMO_HANDLES_INSTANCES_COUNT, GIZMO_BOUND_INSTANCES_COUNT, GIZMO_RENDERER_INSTANCES_COUNT, 0 };
 
     ASSERT(pGizmoSystem);
-    Gizmo* pGizmo = tf_calloc(1, sizeof(Gizmo));
+    Gizmo* pGizmo = (Gizmo*)tf_calloc(1, sizeof(Gizmo));
     memset(pGizmo, 0, sizeof(Gizmo));
     pGizmo->type = type;
     pGizmo->isActive = true;
@@ -2735,12 +3441,16 @@ Gizmo* addGizmo(GizmoType type, const void* pGizmoStyleDesc)
         pInnerData->pUpdateData = updateHandles;
         pInnerData->pFillData = fillHandlesData;
         pInnerData->pDraw = drawHandles;
+        pInnerData->pSerialize = serializeHandles;
+        pInnerData->pDeserialize = deserializeHandles;
     }
     else if (pGizmo->type == GIZMO_TYPE_BOUND)
     {
         pInnerData->pUpdateData = updateBound;
         pInnerData->pFillData = fillBoundData;
         pInnerData->pDraw = drawBound;
+        pInnerData->pSerialize = serializeBound;
+        pInnerData->pDeserialize = deserializeBound;
     }
     else
     {
@@ -2749,6 +3459,8 @@ Gizmo* addGizmo(GizmoType type, const void* pGizmoStyleDesc)
         pInnerData->pUpdateData = updateRenderer;
         pInnerData->pFillData = fillRendererData;
         pInnerData->pDraw = drawRenderer;
+        pInnerData->pSerialize = NULL;
+        pInnerData->pDeserialize = NULL;
     }
 
     arrins(pGizmoSystem->ppGizmo, 0, pGizmo);
@@ -2766,7 +3478,15 @@ void removeGizmo(Gizmo* pGizmo)
 
     GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
 
-    removeResource_Buffer(pInnerData->pGizmoInstanceBuffer);
+    removeDescriptorSet(pGizmoSystem->pRenderer, pInnerData->pDescriptorSetPerBatch);
+
+    for (uint32_t i = 0; i < pGizmoSystem->mFrameCount; i++)
+    {
+        removeResource_Buffer(pInnerData->ppGizmoInstanceBuffer[i]);
+    }
+
+    tf_free(pInnerData->ppGizmoInstanceBuffer);
+
     if (pGizmo->type == GIZMO_TYPE_RENDERER)
     {
         removeInnerDataGizmoRenderer(pInnerData);
@@ -2796,7 +3516,7 @@ bool gizmoUpdate(const GizmoUpdateCameraDesc* pCameraDesc, float2* pMousePositio
 {
     setupNewCameraMatrixes(pCameraDesc);
 
-    GizmoUpdateData updateData = { 0 };
+    GizmoUpdateData updateData{};
     calculateCameraUpdateData(pCameraDesc, *pMousePosition, &updateData);
 
     int32_t gizmoCount = (int32_t)arrlen(pGizmoSystem->ppGizmo);
@@ -2879,7 +3599,7 @@ bool gizmoUpdate(const GizmoUpdateCameraDesc* pCameraDesc, float2* pMousePositio
     }
 }
 
-void gizmoUpdateBackground(const GizmoUpdateCameraDesc* pCameraDesc)
+void gizmoUpdateBackground(const GizmoUpdateCameraDesc* pCameraDesc, bool reset)
 {
     setupNewCameraMatrixes(pCameraDesc);
 
@@ -2892,7 +3612,10 @@ void gizmoUpdateBackground(const GizmoUpdateCameraDesc* pCameraDesc)
             continue;
         }
 
-        gizmoReset(pGizmo);
+        if (reset)
+        {
+            gizmoReset(pGizmo);
+        }
 
         GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
         pInnerData->pUpdateData(pGizmo, pCameraDesc, NULL);
@@ -3004,6 +3727,18 @@ void gizmoSetHandlesState(Gizmo* pGizmo, GizmoHandlesState state)
 
 GizmoHandlesState gizmoGetHandlesState(const Gizmo* pGizmo) { return ((GizmoInnerData*)pGizmo->pGizmo)->mState; }
 
+void gizmoSetHandlesScaleMode(Gizmo* pGizmo, GizmoHandlesScaleMode mode) { ((GizmoInnerData*)pGizmo->pGizmo)->mScaleMode = mode; }
+
+GizmoHandlesScaleMode gizmoGetHandlesScaleMode(const Gizmo* pGizmo) { return ((GizmoInnerData*)pGizmo->pGizmo)->mScaleMode; }
+
+void gizmoSetBoundType(Gizmo* pGizmo, GizmoBoundType type)
+{
+    gizmoReset(pGizmo);
+    ((GizmoInnerData*)pGizmo->pGizmo)->mBoundType = type;
+}
+
+GizmoBoundType gizmoGetBoundType(const Gizmo* pGizmo) { return ((GizmoInnerData*)pGizmo->pGizmo)->mBoundType; }
+
 void gizmoSetActive(Gizmo* pGizmo, bool active)
 {
     pGizmo->isActive = active;
@@ -3112,7 +3847,7 @@ void gizmoRendererAddLine(float3* start, float3* end)
     int32_t instanceActive = cache->mInstanceActive;
     ASSERT(instanceActive != -1);
 
-    GizmoVertexData vertex[2];
+    GizmoVertexData vertex[2]{};
     vertex[0].mPos = *start;
     vertex[1].mPos = *end;
     for (uint32_t i = 0; i < 2; i++)
@@ -3132,7 +3867,7 @@ void gizmoRendererAddWireRect(float3* center, float2* extend)
     int32_t instanceActive = cache->mInstanceActive;
     ASSERT(instanceActive != -1);
 
-    GizmoVertexData vertex[8];
+    GizmoVertexData vertex[8]{};
     float3          min = f3Sub(*center, f3Make(extend->x, 0, extend->y));
     float3          max = f3Add(*center, f3Make(extend->x, 0, extend->y));
     vertex[0].mPos = f3Make(min.x, min.y, min.z);
@@ -3177,7 +3912,7 @@ void gizmoRendererAddWireCube(float3* center, float3* extend)
         0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7,
     };
 
-    GizmoVertexData vertex;
+    GizmoVertexData vertex{};
     vertex.mInstanceIndex = (uint32_t)instanceActive;
 
     for (uint32_t i = 0; i < 24; i++)
@@ -3197,7 +3932,7 @@ void gizmoRendererAddRect(float3* center, float2* extend)
     int32_t instanceActive = cache->mInstanceActive;
     ASSERT(instanceActive != -1);
 
-    GizmoVertexData vertex[4];
+    GizmoVertexData vertex[4]{};
     float3          min = f3Sub(*center, f3Make(extend->x, 0, extend->y));
     float3          max = f3Add(*center, f3Make(extend->x, 0, extend->y));
     vertex[0].mInstanceIndex = vertex[1].mInstanceIndex = vertex[2].mInstanceIndex = vertex[3].mInstanceIndex = (uint32_t)instanceActive;
@@ -3210,7 +3945,8 @@ void gizmoRendererAddRect(float3* center, float2* extend)
     arrsetlen(cache->pVertexTriangles, vertexIdx + 4);
     memcpy(cache->pVertexTriangles + vertexIdx, vertex, sizeof(vertex));
 
-    uint16_t index[] = { vertexIdx + 2, vertexIdx + 1, vertexIdx, vertexIdx + 3, vertexIdx + 2, vertexIdx };
+    uint16_t index[] = { (uint16_t)(vertexIdx + 2), (uint16_t)(vertexIdx + 1), vertexIdx,
+                         (uint16_t)(vertexIdx + 3), (uint16_t)(vertexIdx + 2), vertexIdx };
 
     uint32_t indexIdx = (uint32_t)arrlen(cache->pIndexTriangles);
     arrsetlen(cache->pIndexTriangles, indexIdx + 6);
@@ -3227,7 +3963,7 @@ void gizmoRendererAddCube(float3* center, float3* extend)
     int32_t instanceActive = cache->mInstanceActive;
     ASSERT(instanceActive != -1);
 
-    GizmoVertexData vertices[8];
+    GizmoVertexData vertices[8]{};
     float3          min = f3Sub(*center, *extend);
     float3          max = f3Add(*center, *extend);
     vertices[0].mPos = f3Make(max.x, min.y, max.z);
@@ -3295,4 +4031,135 @@ void gizmoRendererClear(Gizmo* pGizmo)
     {
         pInnerData->mRenderer.pBuffers[i].mRequiresCleaning = true;
     }
+}
+
+/****************************************************************************/
+// MARK: - Public function for serialize/deserialize
+/****************************************************************************/
+
+typedef struct ALIGNAS(8) SerializedGizmoData
+{
+    GizmoContactData mContact;
+    quat             mRotation;
+    float3           mPosition;
+    float3           mScale;
+
+    GizmoType mType;
+
+    uint32_t mTouchPriority;
+    uint16_t mRenderOrder;
+    uint16_t mRenderOrderOffset;
+
+    bool mHasContact;
+    bool mIsActive;
+    bool mIsSelected;
+} SerializedGizmoData;
+
+size_t gizmoGetSerializationSize(Gizmo* pGizmo)
+{
+    GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
+    ASSERT(pInnerData->pSerialize != NULL);
+
+    size_t size = pInnerData->pSerialize(pInnerData, NULL, 0);
+    size += sizeof(SerializedGizmoData);
+    return size;
+}
+
+size_t gizmoSerialize(Gizmo* pGizmo, uint8_t* pBuffer, size_t bufferSize)
+{
+    GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
+
+    size_t requiredSize = gizmoGetSerializationSize(pGizmo);
+    ASSERT(bufferSize >= requiredSize);
+
+    size_t size = pInnerData->pSerialize(pInnerData, pBuffer, bufferSize);
+
+    SerializedGizmoData data{};
+    if (gizmoIsValid(pGizmo))
+    {
+        data.mRotation = *pGizmo->pRotation;
+        data.mPosition = *pGizmo->pPosition;
+        data.mScale = *pGizmo->pScale;
+    }
+    data.mContact = pInnerData->mContact;
+    data.mType = pGizmo->type;
+    data.mTouchPriority = pGizmo->mTouchPriority;
+    data.mRenderOrder = pGizmo->mRenderOrder;
+    data.mRenderOrderOffset = pGizmo->mRenderOrderOffset;
+    data.mHasContact = pInnerData->mHasContact;
+    data.mIsActive = pGizmo->isActive;
+    data.mIsSelected = pGizmo->isSelected;
+
+    memcpy(pBuffer + size, &data, sizeof(SerializedGizmoData));
+    size += sizeof(SerializedGizmoData);
+
+    return size;
+}
+
+void gizmoBeginDeserialization()
+{
+    pGizmoSystem->pLockedGizmo = NULL;
+    int32_t gizmoCount = (int32_t)arrlen(pGizmoSystem->ppGizmo);
+    for (int32_t i = 0; i < gizmoCount; i++)
+    {
+        Gizmo* pGizmo = pGizmoSystem->ppGizmo[i];
+        pGizmo->isSelected = false;
+        GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
+        pInnerData->mHasContact = false;
+    }
+}
+
+size_t gizmoDeserialize(Gizmo* pGizmo, const uint8_t* pBuffer, size_t bufferSize)
+{
+    GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
+
+    ASSERT(pInnerData->pDeserialize != NULL);
+    size_t size = pInnerData->pDeserialize(pInnerData, pBuffer, bufferSize);
+
+    SerializedGizmoData data;
+    memcpy(&data, pBuffer + size, sizeof(SerializedGizmoData));
+    size += sizeof(SerializedGizmoData);
+
+    ASSERT(pGizmo->type == data.mType);
+
+    pInnerData->mContact = data.mContact;
+    pInnerData->mHasContact = data.mHasContact;
+    pGizmo->isActive = data.mIsActive;
+    pGizmo->isSelected = data.mIsSelected;
+    pGizmo->mTouchPriority = data.mTouchPriority;
+    pGizmo->mRenderOrder = data.mRenderOrder;
+    pGizmo->mRenderOrderOffset = data.mRenderOrderOffset;
+    if (gizmoIsValid(pGizmo))
+    {
+        changeGizmoPosition(pGizmo, data.mPosition);
+        changeGizmoRotation(pGizmo, data.mRotation);
+        changeGizmoScale(pGizmo, data.mScale);
+    }
+    return size;
+}
+
+void gizmoEndDeserialization()
+{
+    pGizmoSystem->pLockedGizmo = NULL;
+
+    int32_t gizmoCount = (int32_t)arrlen(pGizmoSystem->ppGizmo);
+    for (int32_t i = 0; i < gizmoCount; i++)
+    {
+        Gizmo* pGizmo = pGizmoSystem->ppGizmo[i];
+        if (pGizmo->isSelected)
+        {
+            if (pGizmoSystem->pLockedGizmo == NULL)
+            {
+                pGizmoSystem->pLockedGizmo = pGizmo;
+            }
+            else
+            {
+                pGizmo->isSelected = false;
+                GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
+                pInnerData->mHasContact = false;
+            }
+        }
+    }
+
+    sortGizmoByRenderOrder();
 }

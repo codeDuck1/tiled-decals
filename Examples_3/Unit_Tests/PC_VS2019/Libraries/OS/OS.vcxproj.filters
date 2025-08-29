@@ -180,7 +180,7 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Camera.cpp">
       <Filter>Application</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\..\Common_3\Application\Gizmo\Gizmo.c">
+    <ClCompile Include="..\..\..\..\..\Common_3\Application\Gizmo\Gizmo.cpp">
       <Filter>Application\Gizmo</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Application\Profiler\GpuProfiler.cpp">
