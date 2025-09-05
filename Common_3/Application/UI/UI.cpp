@@ -436,6 +436,7 @@ static UIWidget*  getCachedWidget(UIWindowCacheEntry* cache, UIWidgetId id, UIWi
 static void              setDefaultStyle();
 static nk_text_alignment alignmentConvertToNk(UIAlignmentText flag);
 static nk_color          float4ToNkColor(float4 color);
+static float4            nkColorTofloat4(nk_color color);
 #if CACHE_WIDGETS || CUSTOM_LAYOUT
 static ptrdiff_t getLastWidgetCommandStart();
 static ptrdiff_t getLastWidgetCommandEnd();
@@ -473,12 +474,47 @@ UIWidgetInteraction uiCollapsingHeaderBegin(const char* label, bool collapsed)
     saveLastWidgetOffset();
     result.type = WIDGET_INTERACTION_VISIBLE;
     int treeId = bb->pWindowCache->mTreeCounter++;
-    result.visible = nk_tree_push_id(getContext(), NK_TREE_NODE, label, collapsed ? NK_MINIMIZED : NK_MAXIMIZED, treeId);
+    result.visible = nk_tree_push_id(getContext(), NK_TREE_NODE, label, collapsed ? NK_MINIMIZED : NK_MAXIMIZED, NULL, treeId);
     result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_COLLAPSING_HEADER));
     return result;
 }
 
+UIWidgetInteraction uiCollapsingHeaderSelectedBegin(const char* label, bool collapsed, bool* selected)
+{
+    UIWidgetInteraction result;
+    UIBlackboard*       bb = &pUserInterface->mBlackboard;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_VISIBLE;
+    int treeId = bb->pWindowCache->mTreeCounter++;
+#ifndef NK_INCLUDE_STANDARD_BOOL
+    nk_bool internalSelected = (nk_bool)*selected;
+    result.visible = nk_tree_push_id(getContext(), NK_TREE_NODE, label, collapsed ? NK_MINIMIZED : NK_MAXIMIZED, &internalSelected, treeId);
+    *selected = (bool)internalSelected;
+#else
+    result.visible =
+        nk_tree_push_id(getContext(), NK_TREE_NODE, label, collapsed ? NK_MINIMIZED : NK_MAXIMIZED, (nk_bool*)selected, treeId);
+#endif
+    result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_COLLAPSING_SELECTABLE_HEADER));
+    return result;
+}
+
 void uiCollapsingHeaderEnd() { nk_tree_pop(getContext()); }
+
+UIWidgetInteraction uiSelectableLabelBegin(const char* label, bool* selected)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+#ifndef NK_INCLUDE_STANDARD_BOOL
+    nk_bool internalActive = (nk_bool)*selected;
+    result.changed = nk_selectable_symbol_label(getContext(), NK_SYMBOL_PLUS, label, alignmentConvertToNk(ALIGN_LEFT), &internalActive);
+    *selected = (bool)internalActive;
+#else
+    result.changed = nk_selectable_symbol_label(getContext(), NK_SYMBOL_PLUS, label, alignmentConvertToNk(ALIGN_LEFT), (nk_bool*)selected);
+#endif
+    result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_SELECTABLE_LABEL));
+    return result;
+}
 
 UIWidgetInteraction uiDebugTexture(const Texture* handle, float2 textureDisplaySize)
 {
@@ -610,6 +646,15 @@ UIWidgetInteraction uiVerticalSeparator(float4 color, float thickness)
     return result;
 }
 
+UIWidgetInteraction uiSeparatorStyled(float thickness)
+{
+    return uiSeparator(nkColorTofloat4(getContext()->style.window.border_color), thickness);
+}
+UIWidgetInteraction uiVerticalSeparatorStyled(float thickness)
+{
+    return uiVerticalSeparator(nkColorTofloat4(getContext()->style.window.border_color), thickness);
+}
+
 UIWidgetInteraction uiButton(const char* label)
 {
     UIWidgetInteraction result;
@@ -617,6 +662,24 @@ UIWidgetInteraction uiButton(const char* label)
     result.type = WIDGET_INTERACTION_PRESSED;
     result.pressed = nk_button_label(getContext(), label);
     result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_BUTTON));
+    return result;
+}
+
+UIWidgetInteraction uiButtonImage(const char* label, const Texture* handle, uint2 size, uint4 rect)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    struct nk_image tex = nk_image_ptr((void*)handle);
+    tex.w = (nk_short)size.x;
+    tex.h = (nk_short)size.y;
+    tex.region[0] = (nk_short)rect.x;
+    tex.region[1] = (nk_short)rect.y;
+    tex.region[2] = (nk_short)rect.z;
+    tex.region[3] = (nk_short)rect.w;
+    result.type = WIDGET_INTERACTION_PRESSED;
+    result.pressed = nk_button_image(getContext(), tex);
+
+    result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_BUTTON_IMAGE));
     return result;
 }
 
@@ -721,6 +784,30 @@ UIWidgetInteraction uiRadioButton(const char* label, bool* active)
     result.changed = nk_radio_label(getContext(), label, (nk_bool*)active);
 #endif
     result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_RADIO_BUTTON));
+    return result;
+}
+
+FORGE_API UIWidgetInteraction uiCheckboxImage(const Texture* handle, uint2 size, uint4 rect, bool* active)
+{
+    struct nk_image tex = nk_image_ptr((void*)handle);
+    tex.w = (nk_ushort)size.x;
+    tex.h = (nk_ushort)size.y;
+    tex.region[0] = (nk_ushort)rect.x;
+    tex.region[1] = (nk_ushort)rect.y;
+    tex.region[2] = (nk_ushort)rect.z;
+    tex.region[3] = (nk_ushort)rect.w;
+
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+#ifndef NK_INCLUDE_STANDARD_BOOL
+    nk_bool internalActive = (nk_bool)*active;
+    result.changed = (bool)nk_checkbox_image(getContext(), tex, &internalActive);
+    *active = (bool)internalActive;
+#else
+    result.changed = (bool)nk_checkbox_image(getContext(), tex, (nk_bool*)active);
+#endif
+    result.id = getWidgetId(updateLastWidget("checkboximageui", WIDGET_TYPE_CHECKBOX_IMAGE));
     return result;
 }
 
@@ -2285,8 +2372,8 @@ FORGE_API void initUserInterface(UserInterfaceDesc* pDesc)
     };
 
     // setup Nuklear's convert config for converting draw commands to vertex output
-    pUserInterface->mConvertCfg.shape_AA = NK_ANTI_ALIASING_ON;
-    pUserInterface->mConvertCfg.line_AA = NK_ANTI_ALIASING_ON;
+    pUserInterface->mConvertCfg.shape_AA = NK_ANTI_ALIASING_OFF; // NK_ANTI_ALIASING_ON;
+    pUserInterface->mConvertCfg.line_AA = NK_ANTI_ALIASING_OFF;  // NK_ANTI_ALIASING_ON;
     pUserInterface->mConvertCfg.vertex_layout = vertex_layout;
     pUserInterface->mConvertCfg.vertex_size = sizeof(UIVertex);
     pUserInterface->mConvertCfg.vertex_alignment = NK_ALIGNOF(UIVertex);
@@ -2922,7 +3009,7 @@ FORGE_API void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
         blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
         blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
         blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
-        blendStateDesc.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
+        blendStateDesc.mDstAlphaFactors[0] = BC_DST_ALPHA;
         blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
         blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
         blendStateDesc.mIndependentBlend = false;
@@ -3766,25 +3853,26 @@ static UIWidget* getCachedWidget(UIWindowCacheEntry* cache, UIWidgetId id, UIWid
 static void setDefaultStyle()
 {
     struct nk_color table[NK_COLOR_COUNT];
+    struct nk_color active = nk_rgba_f(0.22f, 0.22f, 0.22f, 1.00f);
     table[NK_COLOR_TEXT] = nk_rgba_f(1.00f, 1.00f, 1.00f, 1.00f);
     table[NK_COLOR_WINDOW] = nk_rgba_f(0.06f, 0.06f, 0.06f, 1.0f);
     table[NK_COLOR_HEADER] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
-    table[NK_COLOR_BORDER] = nk_rgba_f(0.43f, 0.43f, 0.50f, 1.00f);
-    table[NK_COLOR_BUTTON] = nk_rgba_f(0.44f, 0.44f, 0.44f, 0.40f);
-    table[NK_COLOR_BUTTON_HOVER] = nk_rgba_f(0.46f, 0.47f, 0.48f, 1.00f);
-    table[NK_COLOR_BUTTON_ACTIVE] = nk_rgba_f(0.42f, 0.42f, 0.42f, 1.00f);
+    table[NK_COLOR_BORDER] = nk_rgba_f(0.23f, 0.23f, 0.23f, 1.00f);
+    table[NK_COLOR_BUTTON] = nk_rgba_f(0.06f, 0.06f, 0.06f, 1.0f);
+    table[NK_COLOR_BUTTON_HOVER] = active;
+    table[NK_COLOR_BUTTON_ACTIVE] = active;
     table[NK_COLOR_TOGGLE] = nk_rgba_f(0.44f, 0.44f, 0.44f, 0.40f);
     table[NK_COLOR_TOGGLE_HOVER] = nk_rgba_f(0.46f, 0.47f, 0.48f, 1.00f);
     table[NK_COLOR_TOGGLE_CURSOR] = nk_rgba_f(0.94f, 0.94f, 0.94f, 1.00f);
-    table[NK_COLOR_SELECT] = nk_rgba_f(0.70f, 0.70f, 0.70f, 0.31f);
-    table[NK_COLOR_SELECT_ACTIVE] = nk_rgba_f(0.48f, 0.50f, 0.52f, 1.00f);
+    table[NK_COLOR_SELECT] = nk_rgba_f(0.06f, 0.06f, 0.06f, 1.0f);
+    table[NK_COLOR_SELECT_ACTIVE] = active;
     table[NK_COLOR_SLIDER] = nk_rgba_f(0.02f, 0.02f, 0.02f, 0.53f);
     table[NK_COLOR_SLIDER_CURSOR] = nk_rgba_f(0.51f, 0.51f, 0.51f, 1.00f);
     table[NK_COLOR_SLIDER_CURSOR_HOVER] = nk_rgba_f(0.45f, 0.45f, 0.45f, 1.00f);
     table[NK_COLOR_SLIDER_CURSOR_ACTIVE] = nk_rgba_f(0.86f, 0.86f, 0.86f, 1.00f);
-    table[NK_COLOR_PROPERTY] = nk_rgba_f(0.44f, 0.44f, 0.44f, 0.40f);
+    table[NK_COLOR_PROPERTY] = nk_rgba_f(0.04f, 0.04f, 0.04f, 0.40f);
     table[NK_COLOR_EDIT] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
-    table[NK_COLOR_EDIT_CURSOR] = nk_rgba_f(0.86f, 0.86f, 0.86f, 1.00f);
+    table[NK_COLOR_EDIT_CURSOR] = active;
     table[NK_COLOR_COMBO] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
     table[NK_COLOR_CHART] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
     table[NK_COLOR_CHART_COLOR] = nk_rgba_f(0.61f, 0.61f, 0.61f, 1.00f);
@@ -3798,7 +3886,45 @@ static void setDefaultStyle()
     table[NK_COLOR_KNOB_CURSOR] = table[NK_COLOR_SLIDER_CURSOR];
     table[NK_COLOR_KNOB_CURSOR_HOVER] = table[NK_COLOR_SLIDER_CURSOR_HOVER];
     table[NK_COLOR_KNOB_CURSOR_ACTIVE] = table[NK_COLOR_SLIDER_CURSOR_ACTIVE];
+
     nk_style_from_table(getContext(), table);
+
+    // Spacing and padding
+    struct nk_style* currStyle = &getContext()->style;
+    currStyle->window.padding = nk_vec2(3, 3);
+    currStyle->window.spacing = nk_vec2(3, 3);
+    currStyle->window.group_padding = nk_vec2(2, 2);
+    currStyle->button.padding = nk_vec2(1, 1);
+    currStyle->selectable.padding = nk_vec2(5, 1);
+    currStyle->option.padding = nk_vec2(1, 1);
+    currStyle->checkbox.padding = nk_vec2(1, 1);
+    currStyle->slider.padding = nk_vec2(1, 1);
+    currStyle->property.padding = nk_vec2(4, 4);
+    currStyle->edit.padding = nk_vec2(3, 3);
+    currStyle->tab.padding = nk_vec2(3, 3);
+
+    // Borders
+    currStyle->slider.border = 1.0f;
+    currStyle->slider.rounding = 0.0f;
+    currStyle->window.border = 1.0f;
+    currStyle->window.rounding = 0.0f;
+    currStyle->button.rounding = 1.0f;
+    currStyle->button.border = 1.0f;
+    currStyle->edit.rounding = 0.0f;
+    currStyle->property.border = 1.0f;
+    currStyle->property.rounding = 0.0f;
+    currStyle->tab.border = 1.0f;
+    currStyle->tab.rounding = 0;
+    currStyle->selectable.border = 1.0;
+    currStyle->selectable.rounding = 0;
+    currStyle->combo.border = 1;
+    currStyle->combo.rounding = 0;
+
+    // Other styling
+    // Disable arrow and replace with our own
+    currStyle->combo.sym_active = NK_SYMBOL_NONE;
+    currStyle->combo.sym_hover = NK_SYMBOL_NONE;
+    currStyle->combo.sym_normal = NK_SYMBOL_NONE;
     // nk_style_default(getContext());
 }
 
@@ -3820,6 +3946,10 @@ static nk_text_alignment alignmentConvertToNk(UIAlignmentText flag)
 }
 
 static nk_color float4ToNkColor(float4 color) { return nk_rgba_fv((const float*)&color[0]); }
+static float4   nkColorTofloat4(nk_color color)
+{
+    return f4Make((float)color.r / 255.0f, (float)color.g / 255.0f, (float)color.b / 255.0f, (float)color.a / 255.0f);
+}
 
 #if CACHE_WIDGETS || CUSTOM_LAYOUT
 static ptrdiff_t getLastWidgetCommandStart() { return pUserInterface->mBlackboard.mLastWidgetOffset; }

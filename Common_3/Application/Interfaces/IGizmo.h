@@ -40,7 +40,8 @@ typedef enum GizmoType
     GIZMO_TYPE_HANDLES = 0,
     GIZMO_TYPE_BOUND = 1,
     GIZMO_TYPE_RENDERER = 2,
-    GIZMO_TYPE_ALL = 3,
+    GIZMO_TYPE_GRID = 3,
+    GIZMO_TYPE_ALL = 4,
 } GizmoType;
 
 typedef enum GizmoHandlesState
@@ -202,6 +203,15 @@ typedef struct GizmoRendererStyleDesc
     float4   mDefaultColor;
 } GizmoRendererStyleDesc;
 
+typedef struct GizmoGridStyleDesc
+{
+    // Color grid
+    float4 mColorGrid;
+    // Fade height multiply
+    float  mFadeHeightMultiply;
+
+} GizmoGridStyleDesc;
+
 typedef struct GizmoUpdateCameraDesc
 {
     // Matrix from local to world
@@ -232,6 +242,7 @@ typedef struct GizmoRenderTarget
     float mHeight;
     float mMinDepth;
     float mMaxDepth;
+    bool  mClearDepth;
 } GizmoRenderTarget;
 
 #if defined(__cplusplus)
@@ -258,6 +269,9 @@ extern "C"
 
     ///  Put default parameters for gizmo renderer to GizmoBoundStyleDesc
     FORGE_API void gizmoGetRendererDefaultStyleDesc(GizmoRendererStyleDesc* pGizmoRendererStyleDesc);
+
+    ///  Put default parameters for gizmo renderer to GizmoGridStyleDesc
+    FORGE_API void gizmoGetGridDefaultStyleDesc(GizmoGridStyleDesc* pGizmoGridStyleDesc);
 
     // Add new gizmo
     FORGE_API Gizmo* addGizmo(GizmoType type, const void* pGizmoStyleDesc);

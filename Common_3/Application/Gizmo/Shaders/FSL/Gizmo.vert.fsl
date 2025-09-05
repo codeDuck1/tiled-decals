@@ -32,6 +32,10 @@ STRUCT(VSInput)
 STRUCT(VSOutput)
 {
     DATA(float4, Position, SV_Position);
+#ifdef GRID
+    DATA(float4, LocalPos, TEXCOORD);
+    DATA(float4, ViewPosAndFadeDist, POSITION);
+#endif
     DATA(float4, Color, COLOR);
 };
 
@@ -68,6 +72,18 @@ VSOutput VS_MAIN(VSInput In, SV_InstanceID(uint) InstanceID)
 #ifdef DEFAULT
     float4 worldGlobal = mul(instanceM, float4(In.Position.xyz, 1)); 
     float4 cameraLocal = mul(gUniformBlock.mCamera, worldGlobal); 
+
+    Out.Color = instanceC;
+#endif
+
+#ifdef GRID
+    float fadeDist = instanceM[3].w;
+    instanceM[3].w = 1.0;
+    float4 worldGlobal = mul(instanceM, float4(In.Position.xyz, 1)); 
+    float4 cameraLocal = mul(gUniformBlock.mCamera, worldGlobal); 
+    
+    Out.LocalPos = In.Position;
+    Out.ViewPosAndFadeDist = float4(cameraLocal.xyz, fadeDist);
     Out.Color = instanceC;
 #endif
 
