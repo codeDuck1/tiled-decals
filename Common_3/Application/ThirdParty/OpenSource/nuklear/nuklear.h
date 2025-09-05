@@ -3117,7 +3117,7 @@ NK_API void nk_group_set_scroll(struct nk_context*, const char *id, nk_uint x_of
  *
  * \returns `true(1)` if visible and fillable with widgets or `false(0)` otherwise
  */
-#define nk_tree_push_id(ctx, type, title, state, id) nk_tree_push_hashed(ctx, type, title, state, NK_FILE_LINE,nk_strlen(NK_FILE_LINE),id)
+#define nk_tree_push_id(ctx, type, title, state, selected, id) nk_tree_push_hashed(ctx, type, title, state, selected, NK_FILE_LINE,nk_strlen(NK_FILE_LINE),id)
 
 /**
  * # # nk_tree_push_hashed
@@ -5204,6 +5204,9 @@ struct nk_style_selectable {
     struct nk_color text_hover_active;
     struct nk_color text_pressed_active;
     struct nk_color text_background;
+
+    struct nk_color border_color;
+
     nk_flags text_alignment;
 
     /* properties */
@@ -5213,6 +5216,7 @@ struct nk_style_selectable {
     struct nk_vec2 image_padding;
     float color_factor;
     float disabled_factor;
+    float border;
 
     /* optional user callbacks */
     nk_handle userdata;
@@ -10733,7 +10737,7 @@ nk_draw_list_fill_rect(struct nk_draw_list *list, struct nk_rect rect,
         nk_draw_list_path_rect_to(list, nk_vec2(rect.x, rect.y),
             nk_vec2(rect.x + rect.w, rect.y + rect.h), rounding);
     } else {
-        nk_draw_list_path_rect_to(list, nk_vec2(rect.x-0.5f, rect.y-0.5f),
+        nk_draw_list_path_rect_to(list, nk_vec2(rect.x+0.5f, rect.y+0.5f),
             nk_vec2(rect.x + rect.w, rect.y + rect.h), rounding);
     } nk_draw_list_path_fill(list,  col);
 }
@@ -10747,7 +10751,7 @@ nk_draw_list_stroke_rect(struct nk_draw_list *list, struct nk_rect rect,
         nk_draw_list_path_rect_to(list, nk_vec2(rect.x, rect.y),
             nk_vec2(rect.x + rect.w, rect.y + rect.h), rounding);
     } else {
-        nk_draw_list_path_rect_to(list, nk_vec2(rect.x-0.5f, rect.y-0.5f),
+        nk_draw_list_path_rect_to(list, nk_vec2(rect.x+0.5f, rect.y+0.5f),
             nk_vec2(rect.x + rect.w, rect.y + rect.h), rounding);
     } nk_draw_list_path_stroke(list,  col, NK_STROKE_CLOSED, thickness);
 }
@@ -18719,12 +18723,14 @@ nk_style_from_table(struct nk_context *ctx, const struct nk_color *table)
     select->text_pressed    = table[NK_COLOR_TEXT];
     select->text_normal_active  = table[NK_COLOR_TEXT];
     select->text_hover_active   = table[NK_COLOR_TEXT];
+    select->border_color =        table[NK_COLOR_BORDER];
     select->text_pressed_active = table[NK_COLOR_TEXT];
     select->padding         = nk_vec2(2.0f,2.0f);
     select->image_padding   = nk_vec2(2.0f,2.0f);
     select->touch_padding   = nk_vec2(0,0);
     select->userdata        = nk_handle_ptr(0);
     select->rounding        = 0.0f;
+    select->border          = 0.0f;
     select->color_factor    = 1.0f;
     select->disabled_factor = NK_WIDGET_DISABLED_FACTOR;
     select->draw_begin      = 0;
@@ -22770,8 +22776,8 @@ nk_spacer(struct nk_context *ctx )
  *
  * ===============================================================*/
 NK_INTERN int
-nk_tree_state_base(struct nk_context *ctx, enum nk_tree_type type,
-    struct nk_image *img, const char *title, enum nk_collapse_states *state)
+nk_tree_state_base(struct nk_context *ctx, enum nk_tree_type type, struct nk_image* img, const char* title,
+                                 enum nk_collapse_states* state, nk_bool* selected)
 {
     struct nk_window *win;
     struct nk_panel *layout;
@@ -22784,7 +22790,9 @@ nk_tree_state_base(struct nk_context *ctx, enum nk_tree_type type,
 
     struct nk_vec2 item_spacing;
     struct nk_rect header = {0,0,0,0};
+    struct nk_rect behaviorSym = {0,0,0,0};
     struct nk_rect sym = {0,0,0,0};
+    struct nk_rect buttonSym = {0,0,0,0};
     struct nk_text text;
 
     nk_flags ws = 0;
@@ -22804,7 +22812,7 @@ nk_tree_state_base(struct nk_context *ctx, enum nk_tree_type type,
     item_spacing = style->window.spacing;
 
     /* calculate header bounds and draw background */
-    row_height = style->font->height + 2 * style->tab.padding.y;
+    row_height = style->font->height + 2 * style->tab.padding.y + style->tab.border * 2;
     nk_layout_set_min_row_height(ctx, row_height);
     nk_layout_row_dynamic(ctx, row_height, 1);
     nk_layout_reset_min_row_height(ctx);
@@ -22831,9 +22839,19 @@ nk_tree_state_base(struct nk_context *ctx, enum nk_tree_type type,
     /* update node state */
     in = (!(layout->flags & NK_WINDOW_ROM)) ? &ctx->input: 0;
     in = (in && widget_state == NK_WIDGET_VALID) ? &ctx->input : 0;
-    if (nk_button_behavior(&ws, header, in, NK_BUTTON_DEFAULT))
-        *state = (*state == NK_MAXIMIZED) ? NK_MINIMIZED : NK_MAXIMIZED;
 
+    {
+        behaviorSym = header;
+        if (selected != NULL)
+        {
+            behaviorSym.w = behaviorSym.h = row_height;
+            behaviorSym.y += style->tab.padding.y;
+            behaviorSym.x += style->tab.padding.x;
+        }
+
+        if (nk_button_behavior(&ws, behaviorSym, in, NK_BUTTON_DEFAULT))
+            *state = (*state == NK_MAXIMIZED) ? NK_MINIMIZED : NK_MAXIMIZED;
+    }
     /* select correct button style */
     if (*state == NK_MAXIMIZED) {
         symbol = style->tab.sym_maximize;
@@ -22848,10 +22866,15 @@ nk_tree_state_base(struct nk_context *ctx, enum nk_tree_type type,
     }
 
     {/* draw triangle button */
-    sym.w = sym.h = style->font->height;
+    sym.w = sym.h = row_height;
     sym.y = header.y + style->tab.padding.y;
     sym.x = header.x + style->tab.padding.x;
-    nk_do_button_symbol(&ws, &win->buffer, sym, symbol, NK_BUTTON_DEFAULT,
+    
+    buttonSym = sym;
+    buttonSym.w = buttonSym.h = row_height / 2;
+    buttonSym.y += buttonSym.h / 2;
+    buttonSym.x += buttonSym.w / 2;
+    nk_do_button_symbol(&ws, &win->buffer, buttonSym, symbol, NK_BUTTON_DEFAULT,
         button, 0, style->font);
 
     if (img) {
@@ -22867,11 +22890,21 @@ nk_tree_state_base(struct nk_context *ctx, enum nk_tree_type type,
     label.x = sym.x + sym.w + item_spacing.x;
     label.y = sym.y;
     label.w = header.w - (sym.w + item_spacing.y + style->tab.indent);
-    label.h = style->font->height;
+    label.h = row_height;
     text.text = nk_rgb_factor(style->tab.text, style->tab.color_factor);
     text.padding = nk_vec2(0,0);
-    nk_widget_text(out, label, title, nk_strlen(title), &text,
-        NK_TEXT_LEFT, style->font);}
+
+    if(selected)
+    {
+        nk_do_selectable(&ctx->last_widget_state, out, label,
+                    title, nk_strlen(title), NK_TEXT_LEFT, selected, &style->selectable, in, style->font);
+    }
+    else
+    {
+        nk_widget_text(out, label, title, nk_strlen(title), &text,
+            NK_TEXT_LEFT, style->font);
+    }
+    }
 
     /* increase x-axis cursor widget position pointer */
     if (*state == NK_MAXIMIZED) {
@@ -22884,7 +22917,7 @@ nk_tree_state_base(struct nk_context *ctx, enum nk_tree_type type,
 }
 NK_INTERN int
 nk_tree_base(struct nk_context *ctx, enum nk_tree_type type,
-    struct nk_image *img, const char *title, enum nk_collapse_states initial_state,
+    struct nk_image *img, const char *title, enum nk_collapse_states initial_state, nk_bool *selected,
     const char *hash, int len, int line)
 {
     struct nk_window *win = ctx->current;
@@ -22902,19 +22935,19 @@ nk_tree_base(struct nk_context *ctx, enum nk_tree_type type,
         state = nk_add_value(ctx, win, tree_hash, 0);
         *state = initial_state;
     }
-    return nk_tree_state_base(ctx, type, img, title, (enum nk_collapse_states*)state);
+    return nk_tree_state_base(ctx, type, img, title, (enum nk_collapse_states*)state, selected);
 }
 NK_API nk_bool
 nk_tree_state_push(struct nk_context *ctx, enum nk_tree_type type,
     const char *title, enum nk_collapse_states *state)
 {
-    return nk_tree_state_base(ctx, type, 0, title, state);
+    return nk_tree_state_base(ctx, type, 0, title, state, NULL);
 }
 NK_API nk_bool
 nk_tree_state_image_push(struct nk_context *ctx, enum nk_tree_type type,
     struct nk_image img, const char *title, enum nk_collapse_states *state)
 {
-    return nk_tree_state_base(ctx, type, &img, title, state);
+    return nk_tree_state_base(ctx, type, &img, title, state, NULL);
 }
 NK_API void
 nk_tree_state_pop(struct nk_context *ctx)
@@ -22937,17 +22970,17 @@ nk_tree_state_pop(struct nk_context *ctx)
 }
 NK_API nk_bool
 nk_tree_push_hashed(struct nk_context *ctx, enum nk_tree_type type,
-    const char *title, enum nk_collapse_states initial_state,
+    const char *title, enum nk_collapse_states initial_state, nk_bool *selected,
     const char *hash, int len, int line)
 {
-    return nk_tree_base(ctx, type, 0, title, initial_state, hash, len, line);
+    return nk_tree_base(ctx, type, 0, title, initial_state, selected, hash, len, line);
 }
 NK_API nk_bool
 nk_tree_image_push_hashed(struct nk_context *ctx, enum nk_tree_type type,
     struct nk_image img, const char *title, enum nk_collapse_states initial_state,
     const char *hash, int len,int seed)
 {
-    return nk_tree_base(ctx, type, &img, title, initial_state, hash, len, seed);
+    return nk_tree_base(ctx, type, &img, title, initial_state, NULL, hash, len, seed);
 }
 NK_API void
 nk_tree_pop(struct nk_context *ctx)
@@ -24482,7 +24515,7 @@ nk_do_button(nk_flags *state, struct nk_command_buffer *out, struct nk_rect r,
     if (!out || !style)
         return nk_false;
 
-    /* calculate button content space */
+    /* calculate button content space */    
     content->x = r.x + style->padding.x + style->border + style->rounding;
     content->y = r.y + style->padding.y + style->border + style->rounding;
     content->w = r.w - (2 * (style->padding.x + style->border + style->rounding));
@@ -24613,13 +24646,13 @@ nk_do_button_image(nk_flags *state,
     NK_ASSERT(out);
     if (!out || !style || !state)
         return nk_false;
-
+    
     ret = nk_do_button(state, out, bounds, style, in, b, &content);
     content.x += style->image_padding.x;
     content.y += style->image_padding.y;
     content.w -= 2 * style->image_padding.x;
     content.h -= 2 * style->image_padding.y;
-
+    
     if (style->draw_begin) style->draw_begin(out, style->userdata);
     nk_draw_button_image(out, &bounds, &content, *state, style, &img);
     if (style->draw_end) style->draw_end(out, style->userdata);
@@ -25263,6 +25296,44 @@ nk_check_text(struct nk_context *ctx, const char *text, int len, nk_bool active)
         text, len, NK_TOGGLE_CHECK, &style->checkbox, in, style->font, NK_WIDGET_LEFT, NK_TEXT_LEFT);
     return active;
 }
+static nk_bool nk_check_image(struct nk_context* ctx, struct nk_image *img, nk_bool* is_active)
+{
+    struct nk_window*             win;
+    struct nk_panel*              layout;
+    const struct nk_input*        in;
+    const struct nk_style_button* style;
+
+    struct nk_rect               bounds;
+    enum nk_widget_layout_states state;
+
+    if (!ctx || !ctx->current || !ctx->current->layout)
+        return *is_active;
+
+    win = ctx->current;
+    style = &ctx->style.button;
+    layout = win->layout;
+
+    state = nk_widget(&bounds, ctx);
+    if (!state)
+        return *is_active;
+    in = (state == NK_WIDGET_ROM || state == NK_WIDGET_DISABLED || layout->flags & NK_WINDOW_ROM) ? 0 : &ctx->input;
+    *is_active = nk_toggle_behavior(in, bounds, &ctx->last_widget_state, *is_active);
+    struct nk_rect content = bounds;
+    content.x += style->padding.x + style->border + style->rounding;
+    content.y += style->padding.y + style->border + style->rounding;
+    content.w -= 2 * (style->padding.x + style->border + style->rounding);
+    content.h -= 2 * (style->padding.y + style->border + style->rounding);
+
+    if (*is_active)
+    {
+        nk_draw_button_image(&win->buffer, &bounds, &content, NK_WIDGET_STATE_ACTIVED, &ctx->style.button, img);
+    }
+    else
+    {
+        nk_draw_button_image(&win->buffer, &bounds, &content, ctx->last_widget_state, &ctx->style.button, img);
+    }
+    return *is_active;
+}
 NK_API nk_bool
 nk_check_text_align(struct nk_context *ctx, const char *text, int len, nk_bool active, nk_flags widget_alignment, nk_flags text_alignment)
 {
@@ -25317,6 +25388,18 @@ nk_checkbox_text(struct nk_context *ctx, const char *text, int len, nk_bool *act
     *active = nk_check_text(ctx, text, len, *active);
     return old_val != *active;
 }
+NK_API nk_bool nk_checkbox_image_only(struct nk_context* ctx, struct nk_image *img, nk_bool* active)
+{
+    int old_val;
+    NK_ASSERT(ctx);
+    NK_ASSERT(img);
+    NK_ASSERT(active);
+    if (!ctx || !img || !active)
+        return 0;
+    old_val = *active;
+    *active = nk_check_image(ctx, img, active);
+    return old_val != *active;
+}
 NK_API nk_bool
 nk_checkbox_text_align(struct nk_context *ctx, const char *text, int len, nk_bool *active, nk_flags widget_alignment, nk_flags text_alignment)
 {
@@ -25369,6 +25452,11 @@ NK_API nk_bool nk_checkbox_flags_label(struct nk_context *ctx, const char *label
 {
     return nk_checkbox_flags_text(ctx, label, nk_strlen(label), flags, value);
 }
+NK_API nk_bool nk_checkbox_image(struct nk_context *ctx, struct nk_image img, nk_bool* is_active)
+{
+    return nk_checkbox_image_only(ctx, &img, is_active);
+}
+
 /*----------------------------------------------------------------
  *
  *                          OPTION
@@ -25535,6 +25623,7 @@ nk_draw_selectable(struct nk_command_buffer *out,
         case NK_STYLE_ITEM_COLOR:
             text.background = background->data.color;
             nk_fill_rect(out, *bounds, style->rounding, background->data.color);
+            nk_stroke_rect(out, *bounds, style->rounding, style->border, style->border_color);
             break;
     }
     if (icon) {

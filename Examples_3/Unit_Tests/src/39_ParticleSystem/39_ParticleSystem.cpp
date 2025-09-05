@@ -365,10 +365,12 @@ Texture**        gSpecularMapsStorage = NULL;
 Geometry*        pGeom = NULL;
 VBMeshInstance*  pVBMeshInstances = NULL;
 VBPreFilterStats gVBPreFilterStats[gDataBufferCount] = {};
+VBPreFilterStats gVBZeroStats[gDataBufferCount] = {};
+
 /************************************************************************/
 // Indirect buffers
 /************************************************************************/
-Buffer*          pPerFrameUniformBuffers[gDataBufferCount] = { NULL };
+Buffer* pPerFrameUniformBuffers[gDataBufferCount] = { NULL };
 enum
 {
     VB_UB_COMPUTE = 0,
@@ -414,6 +416,9 @@ float        gTotalElpasedTime;
 bool         gCameraWalking = false;
 float        gCameraWalkingSpeed = 1.0;
 
+bool gDrawVB = true;
+bool gDrawSkyBox = true;
+
 /************************************************************************/
 // Gizmo system
 /************************************************************************/
@@ -421,11 +426,14 @@ float        gCameraWalkingSpeed = 1.0;
 Gizmo* pGizmo = NULL;
 Gizmo* pGizmoBoundSpawn = NULL;
 Gizmo* pGizmoBoundVisibility = NULL;
+Gizmo* pGizmoGrid = NULL;
 
 quat   gGizmoRotation;
 float3 gGizmoPosition;
 float3 gGizmoBoundSpawn;
 float3 gGizmoBoundVisibility;
+#define GIZMO_MAIN_PRIORITY          0
+#define GIZMO_GRID_PRIORITY          2
 
 #define GIZMO_SERIALIZED_BUFFER_SIZE 1024
 uint8_t gGizmoSerializedBuffer[GIZMO_SERIALIZED_BUFFER_SIZE];
@@ -1498,18 +1506,23 @@ public:
         gizmoGetHandlesDefaultStyleDesc(&style);
         pGizmo = addGizmo(GIZMO_TYPE_HANDLES, &style);
         gizmoSetHandlesState(pGizmo, GIZMO_HANDLES_STATE_MOVE);
-        gizmoSetRenderPriority(pGizmo, 3, 0);
+        gizmoSetRenderPriority(pGizmo, GIZMO_MAIN_PRIORITY, 3);
 
         GizmoBoundStyleDesc styleBound{};
         gizmoGetBoundDefaultStyleDesc(&styleBound);
         pGizmoBoundSpawn = addGizmo(GIZMO_TYPE_BOUND, &styleBound);
         gizmoSetTouchPriority(pGizmoBoundSpawn, 1);
-        gizmoSetRenderPriority(pGizmoBoundSpawn, 1, 0);
+        gizmoSetRenderPriority(pGizmoBoundSpawn, GIZMO_MAIN_PRIORITY, 1);
 
         styleBound.mBoundNoselectedColor = f4Make(0.84f, 0.95f, 0.022f, 1);
         pGizmoBoundVisibility = addGizmo(GIZMO_TYPE_BOUND, &styleBound);
         gizmoSetTouchPriority(pGizmoBoundVisibility, 2);
-        gizmoSetRenderPriority(pGizmoBoundVisibility, 2, 0);
+        gizmoSetRenderPriority(pGizmoBoundVisibility, GIZMO_MAIN_PRIORITY, 2);
+
+        GizmoGridStyleDesc styleGridDesc{};
+        gizmoGetGridDefaultStyleDesc(&styleGridDesc);
+        pGizmoGrid = addGizmo(GIZMO_TYPE_GRID, &styleGridDesc);
+        gizmoSetRenderPriority(pGizmoGrid, GIZMO_GRID_PRIORITY, 0);
 
         gizmoSetTransform(pGizmo, &gGizmoPosition, &gGizmoRotation, &gGizmoBoundSpawn);
         gizmoSetTransform(pGizmoBoundSpawn, &gGizmoPosition, &gGizmoRotation, &gGizmoBoundSpawn);
@@ -1521,6 +1534,7 @@ public:
     void Unload(ReloadDesc* pReloadDesc)
     {
 #if defined(REMOTE_SERVER)
+        removeGizmo(pGizmoGrid);
         removeGizmo(pGizmoBoundVisibility);
         removeGizmo(pGizmoBoundSpawn);
         removeGizmo(pGizmo);
@@ -1657,6 +1671,14 @@ public:
 
         if (streamServerIsConnected())
         {
+            RemoteSceneSettings remoteSceneSettings = {};
+            if (streamServerReceiveData(REMOTE_STREAM_DATA_TYPE_SETTINGS, &remoteSceneSettings, sizeof(RemoteSceneSettings)))
+            {
+                gDrawSkyBox = remoteSceneSettings.mRenderSkybox;
+                gDrawVB = remoteSceneSettings.mRenderVB;
+                gizmoSetActive(pGizmoGrid, remoteSceneSettings.mDrawGizmoGrid);
+            }
+
             if (!userInput)
             {
                 RemoteCameraInput remoteCameraInput = {};
@@ -1705,6 +1727,7 @@ public:
             gizmoSetActive(pGizmo, false);
             gizmoSetActive(pGizmoBoundSpawn, false);
             gizmoSetActive(pGizmoBoundVisibility, false);
+            gizmoSetActive(pGizmoGrid, false);
         }
 #endif
 
@@ -2096,6 +2119,36 @@ public:
                     cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, 0, NULL);
                 }
 
+                // Draw gizmo grid
+#if defined(REMOTE_SERVER)
+                if (streamServerIsConnected())
+                {
+                    rtBarriers[0] = { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE };
+                    cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 1, rtBarriers);
+
+                    cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Draw Gizmo Main");
+
+                    GizmoRenderTarget gizmoRT{};
+                    gizmoRT.pColorTarget = pScreenRenderTarget;
+                    gizmoRT.pDepthTarget = pDepthBuffer;
+                    gizmoRT.mMinDepth = 0;
+                    gizmoRT.mMaxDepth = 1;
+                    gizmoRT.mX = 0.0f;
+                    gizmoRT.mY = 0.0f;
+                    gizmoRT.mWidth = (float)pScreenRenderTarget->mWidth;
+                    gizmoRT.mHeight = (float)pScreenRenderTarget->mHeight;
+                    gizmoRT.mClearDepth = false;
+
+                    gizmoDrawOrderRange(graphicsCmd, &gizmoRT, frameIdx, GIZMO_GRID_PRIORITY, GIZMO_GRID_PRIORITY + 1);
+
+                    cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
+
+                    cmdBindRenderTargets(graphicsCmd, NULL);
+                    rtBarriers[0] = { pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_SHADER_RESOURCE };
+                    cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 1, rtBarriers);
+                }
+#endif
+
                 /***********************************/
                 // Resolve transparency
                 /***********************************/
@@ -2115,8 +2168,8 @@ public:
                 texBarriers[0] = { pShadowCollector, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
                 texBarrierIdx++;
                 rtBarriers[rtBarrierIdx++] = { pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_READ };
-
                 cmdResourceBarrier(graphicsCmd, 0, NULL, texBarrierIdx, texBarriers, rtBarrierIdx, rtBarriers);
+
                 cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "OIT Compose");
                 {
                     BindRenderTargetsDesc bindDesc = {};
@@ -2130,20 +2183,21 @@ public:
                     cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)finalTarget->mWidth, (float)finalTarget->mHeight, 0.0f, 1.0f);
                     cmdSetScissor(graphicsCmd, 0, 0, finalTarget->mWidth, finalTarget->mHeight);
                     cmdBindPipeline(graphicsCmd, pPipelineResolveOIT);
+                    cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPersistent);
+                    cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
                     cmdDraw(graphicsCmd, 3, 0);
                     cmdBindRenderTargets(graphicsCmd, NULL);
                 }
                 cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
-                // Draw gizmo
-
+                // Draw gizmo main
 #if defined(REMOTE_SERVER)
                 if (streamServerIsConnected())
                 {
                     rtBarriers[0] = { pDepthBuffer, RESOURCE_STATE_DEPTH_READ, RESOURCE_STATE_DEPTH_WRITE };
                     cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 1, rtBarriers);
 
-                    cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Draw Gizmo");
+                    cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Draw Gizmo Main");
 
                     GizmoRenderTarget gizmoRT{};
                     gizmoRT.pColorTarget = finalTarget;
@@ -2154,8 +2208,9 @@ public:
                     gizmoRT.mY = 0.0f;
                     gizmoRT.mWidth = (float)finalTarget->mWidth;
                     gizmoRT.mHeight = (float)finalTarget->mHeight;
+                    gizmoRT.mClearDepth = true;
 
-                    gizmoDraw(graphicsCmd, &gizmoRT, frameIdx);
+                    gizmoDrawOrderRange(graphicsCmd, &gizmoRT, frameIdx, GIZMO_MAIN_PRIORITY, GIZMO_MAIN_PRIORITY + 1);
 
                     cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
@@ -3148,6 +3203,14 @@ public:
             gVBPreFilterStats[i] = updateVBMeshFilterGroups(pVisibilityBuffer, &updateVBMeshFilterGroupsDesc);
         }
 
+        UpdateVBMeshFilterGroupsDesc updateVBMeshFilterZeroGroupsDesc = {};
+        updateVBMeshFilterZeroGroupsDesc.mNumMeshInstance = 0;
+        updateVBMeshFilterZeroGroupsDesc.pVBMeshInstances = NULL;
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            gVBZeroStats[i] = updateVBMeshFilterGroups(pVisibilityBuffer, &updateVBMeshFilterZeroGroupsDesc);
+        }
+
         for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
         {
             gPerFrame[frameIdx].gDrawCount[GEOMSET_OPAQUE] = gVBPreFilterStats[frameIdx].mGeomsetMaxDrawCounts[GEOMSET_OPAQUE];
@@ -3462,7 +3525,14 @@ public:
         triangleFilteringDesc.mFrameIndex = frameIndex;
         triangleFilteringDesc.mBuffersIndex = frameIndex;
         triangleFilteringDesc.mGpuProfileToken = profileToken;
-        triangleFilteringDesc.mVBPreFilterStats = gVBPreFilterStats[frameIndex];
+        if (gDrawVB)
+        {
+            triangleFilteringDesc.mVBPreFilterStats = gVBPreFilterStats[frameIndex];
+        }
+        else
+        {
+            triangleFilteringDesc.mVBPreFilterStats = gVBZeroStats[frameIndex];
+        }
         cmdVBTriangleFilteringPass(pVisibilityBuffer, cmd, &triangleFilteringDesc);
     }
 
@@ -3700,6 +3770,16 @@ public:
 
     void precomputeSkybox(PerFrameData* currentFrame, vec4 lightDir)
     {
+        if (!gDrawSkyBox)
+        {
+            currentFrame->gPerFrameUniformData.perezA = f4MakeScalar(0);
+            currentFrame->gPerFrameUniformData.perezB = f4MakeScalar(0);
+            currentFrame->gPerFrameUniformData.perezC = f4MakeScalar(0);
+            currentFrame->gPerFrameUniformData.perezD = f4MakeScalar(0);
+            currentFrame->gPerFrameUniformData.perezE = f4MakeScalar(0);
+            return;
+        }
+
         float       skyTint = lerp(2.5f, 5.0f, powf((lightDir.y + 1.0f) / 2.0f, 8.0f));
         const float horizonBlend = 1.0;
         const float sunIntensity = 4.5;

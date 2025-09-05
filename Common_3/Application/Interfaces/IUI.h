@@ -65,12 +65,15 @@ typedef void*           UIWindowHandle;
 enum UIWidgetType
 {
     WIDGET_TYPE_COLLAPSING_HEADER,
+    WIDGET_TYPE_COLLAPSING_SELECTABLE_HEADER,
+    WIDGET_TYPE_SELECTABLE_LABEL,
     WIDGET_TYPE_DEBUG_TEXTURES,
     WIDGET_TYPE_LABEL,
     WIDGET_TYPE_COLOR_LABEL,
     WIDGET_TYPE_SEPARATOR,
     WIDGET_TYPE_VERTICAL_SEPARATOR,
     WIDGET_TYPE_BUTTON,
+    WIDGET_TYPE_BUTTON_IMAGE,
     WIDGET_TYPE_SLIDER_FLOAT,
     WIDGET_TYPE_SLIDER_FLOAT2,
     WIDGET_TYPE_SLIDER_FLOAT3,
@@ -79,6 +82,7 @@ enum UIWidgetType
     WIDGET_TYPE_SLIDER_UINT,
     WIDGET_TYPE_RADIO_BUTTON,
     WIDGET_TYPE_CHECKBOX,
+    WIDGET_TYPE_CHECKBOX_IMAGE,
     WIDGET_TYPE_DROPDOWN,
     WIDGET_TYPE_COLUMN,
     WIDGET_TYPE_PROGRESS_BAR,
@@ -192,19 +196,25 @@ typedef enum UITextMode
     TEXT_MODE_ALIGNED,
     TEXT_MODE_WRAPPED
 } UITextMode;
+
 void uiText(const bstring* text, UIAlignmentText alignment);
 
 // Widgets: Main
 // Disable unused return value PVS warnings, since using UIWidgetInteraction is optional
 //-V::1071
 FORGE_API UIWidgetInteraction uiCollapsingHeaderBegin(const char* label, bool collapsed);
+FORGE_API UIWidgetInteraction uiCollapsingHeaderSelectedBegin(const char* label, bool collapsed, bool* selected);
 FORGE_API void                uiCollapsingHeaderEnd();
+FORGE_API UIWidgetInteraction uiSelectableLabelBegin(const char* label, bool* selected);
 FORGE_API UIWidgetInteraction uiDebugTexture(const Texture* handle, float2 textureDisplaySize);
 FORGE_API UIWidgetInteraction uiLabel(const char* label, UIAlignmentText alignment);
 FORGE_API UIWidgetInteraction uiColorLabel(const char* label, UIAlignmentText alignment, float4 color);
 FORGE_API UIWidgetInteraction uiSeparator(float4 color, float thickness);
 FORGE_API UIWidgetInteraction uiVerticalSeparator(float4 color, float thickness);
+FORGE_API UIWidgetInteraction uiSeparatorStyled(float thickness);
+FORGE_API UIWidgetInteraction uiVerticalSeparatorStyled(float thickness);
 FORGE_API UIWidgetInteraction uiButton(const char* label);
+FORGE_API UIWidgetInteraction uiButtonImage(const char* label, const Texture* handle, uint2 size, uint4 rect);
 FORGE_API UIWidgetInteraction uiSliderFloat(float* val, float min, float max, float step);
 FORGE_API UIWidgetInteraction uiSliderFloat2(float2* val, float2 min, float2 max, float2 step);
 FORGE_API UIWidgetInteraction uiSliderFloat3(float3* val, float3 min, float3 max, float3 step);
@@ -213,6 +223,7 @@ FORGE_API UIWidgetInteraction uiSliderInt(int32_t* val, int32_t min, int32_t max
 FORGE_API UIWidgetInteraction uiSliderUint(uint32_t* val, uint32_t min, uint32_t max, uint32_t step);
 FORGE_API UIWidgetInteraction uiRadioButton(const char* label, bool* active);
 FORGE_API UIWidgetInteraction uiCheckbox(const char* label, bool* active);
+FORGE_API UIWidgetInteraction uiCheckboxImage(const Texture* handle, uint2 size, uint4 rect, bool* active);
 FORGE_API UIWidgetInteraction uiDropdown(const char* const* items, int count, int selected);
 FORGE_API UIWidgetInteraction uiColumnBegin(const char* label, bool showLabel);
 FORGE_API void                uiColumnEnd();

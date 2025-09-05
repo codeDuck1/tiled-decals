@@ -15,7 +15,17 @@
 #include "Gizmo.vert.fsl"
 #end
 
+#vert FT_VDP gizmoGrid.vert
+#define GRID
+#include "Gizmo.vert.fsl"
+#end
+
 #frag gizmo.frag
+#include "Gizmo.frag.fsl"
+#end
+
+#frag gizmoGrid.frag
+#define GRID
 #include "Gizmo.frag.fsl"
 #end
 

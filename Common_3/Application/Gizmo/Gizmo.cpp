@@ -41,10 +41,12 @@ typedef enum GizmoElementsParams
     GIZMO_HANDLES_INSTANCES_COUNT = 17,
     GIZMO_BOUND_INSTANCES_COUNT = 9,
     GIZMO_RENDERER_INSTANCES_COUNT = 1,
+    GIZMO_GRID_INSTANCES_COUNT = 2,
     GIZMO_MAX_INSTANCES_COUNT = GIZMO_HANDLES_INSTANCES_COUNT,
 
     CONE_EDGES_COUNT = 32,
     CIRCLE_EDGES_COUNT = 32,
+    GRID_LINES_COUNT = 100,
 
     CONE_VERTICES_COUNT = CONE_EDGES_COUNT + 2,
     CONE_INDEXES_COUNT = CONE_EDGES_COUNT * 3 * 2,
@@ -69,6 +71,7 @@ typedef enum GizmoElementsParams
     LINE_RECT_VERTICES_COUNT = 5,
     LINE_CENTERED_RECT_VERTICES_COUNT = 5,
     CIRCLE_VERTICES_COUNT = CIRCLE_EDGES_COUNT + 1,
+    GRID_VERTICES_COUNT = (GRID_LINES_COUNT + 1) * 4,
 } GizmoElementsParams;
 
 typedef enum GizmoDrawQueue
@@ -362,8 +365,9 @@ typedef struct GizmoCameraMatrixes
 
 typedef struct GizmoSystem
 {
-    GizmoHandlesMeshes mGizmoHandlesMeshes;
-    GizmoBoundMeshes   mGizmoBoundMeshes;
+    GizmoHandlesMeshes    mGizmoHandlesMeshes;
+    GizmoBoundMeshes      mGizmoBoundMeshes;
+    IndirectDrawArguments mGizmoGridMesh;
 
     Renderer*      pRenderer;
     PipelineCache* pCache;
@@ -372,6 +376,7 @@ typedef struct GizmoSystem
     Shader*   pGizmoShader;
     Shader*   pGizmoFaceShader;
     Shader*   pGizmoLocalInstanceShader;
+    Shader*   pGizmoGrid;
     Pipeline* pGizmoOpaquePipeline;
     Pipeline* pGizmoFaceOpaquePipeline;
     Pipeline* pGizmoTransparentPipeline;
@@ -379,6 +384,7 @@ typedef struct GizmoSystem
     Pipeline* pGizmoListLinesPipeline;
     Pipeline* pGizmoLocalInstancePipeline;
     Pipeline* pGizmoLocalInstanceLinesPipeline;
+    Pipeline* pGizmoGridPipeline;
 
     Buffer* pGizmoVertexBuffer;
     Buffer* pGizmoIndexBuffer;
@@ -398,7 +404,7 @@ typedef struct GizmoSystem
 
 static GizmoSystem* pGizmoSystem = NULL;
 
-static bool gGizmoTransformIsRequired[GIZMO_TYPE_ALL] = { true, true, false };
+static bool gGizmoTransformIsRequired[GIZMO_TYPE_ALL] = { true, true, false, false };
 
 /****************************************************************************/
 // MARK: - Private Static Load Gizmo Resources
@@ -842,12 +848,36 @@ static IndirectDrawArguments generateLineRect(uint32_t maxVertices, float4* vert
     return result;
 }
 
+static IndirectDrawArguments generateGrid(uint32_t maxVertices, float4* vertices, uint32_t* pVerticesCount)
+{
+    ASSERT((maxVertices - *pVerticesCount) >= GRID_VERTICES_COUNT);
+
+    IndirectDrawArguments result = { GRID_VERTICES_COUNT, 0, *pVerticesCount, 0 };
+    vertices += result.mStartVertex;
+
+    uint32_t idx = 0;
+    float    halfSize = 0.5f;
+    for (uint32_t i = 0; i <= GRID_LINES_COUNT; i++)
+    {
+        float offset = i / (float)GRID_LINES_COUNT - halfSize;
+
+        vertices[idx] = f4Make(-halfSize * 2, 0, offset * 2, 1);
+        vertices[idx + 1] = f4Make(halfSize * 2, 0, offset * 2, 1);
+        vertices[idx + 2] = f4Make(offset * 2, 0, -halfSize * 2, 1);
+        vertices[idx + 3] = f4Make(offset * 2, 0, halfSize * 2, 1);
+        idx += 4;
+    }
+    *pVerticesCount += GRID_VERTICES_COUNT;
+    return result;
+}
+
 static void addResources()
 {
-    uint32_t maxVertices = (CIRCLE_VERTICES_COUNT + CONE_VERTICES_COUNT + CUBE_VERTICES_COUNT + CYLINDER_VERTICES_COUNT +
-                            LINE_RECT_VERTICES_COUNT + LINE_VERTICES_COUNT + RECT_VERTICES_COUNT + LINE_CUBE_VERTICES_COUNT +
-                            LINE_CENTERED_RECT_VERTICES_COUNT + CENTERED_RECT_VERTICES_COUNT + LINE_CONE_VERTICES_COUNT +
-                            LINE_CYLINDER_VERTICES_COUNT + LINE_SPHERE_VERTICES_COUNT + LINE_HALF_SPHERE_VERTICES_COUNT);
+    uint32_t maxVertices =
+        (CIRCLE_VERTICES_COUNT + CONE_VERTICES_COUNT + CUBE_VERTICES_COUNT + CYLINDER_VERTICES_COUNT + LINE_RECT_VERTICES_COUNT +
+         LINE_VERTICES_COUNT + RECT_VERTICES_COUNT + LINE_CUBE_VERTICES_COUNT + LINE_CENTERED_RECT_VERTICES_COUNT +
+         CENTERED_RECT_VERTICES_COUNT + LINE_CONE_VERTICES_COUNT + LINE_CYLINDER_VERTICES_COUNT + LINE_SPHERE_VERTICES_COUNT +
+         LINE_HALF_SPHERE_VERTICES_COUNT + GRID_VERTICES_COUNT);
 
     uint32_t maxIndexes =
         (CONE_INDEXES_COUNT + CYLINDER_INDEXES_COUNT + CUBE_INDEXES_COUNT + LINE_CUBE_INDEXES_COUNT + LINE_CONE_INDEXES_COUNT +
@@ -876,8 +906,10 @@ static void addResources()
     IndirectDrawArguments lineRect = generateLineRect(maxVertices, bufferVertexData, &offsetVertexBuffer);
     IndirectDrawArguments lineCircle = generateCircle(maxVertices, bufferVertexData, &offsetVertexBuffer);
 
-    IndirectDrawArguments      lineCenteredRect = generateLineCenteredRect(maxVertices, bufferVertexData, &offsetVertexBuffer);
-    IndirectDrawArguments      centeredRect = generateCenteredRect(maxVertices, bufferVertexData, &offsetVertexBuffer);
+    IndirectDrawArguments lineCenteredRect = generateLineCenteredRect(maxVertices, bufferVertexData, &offsetVertexBuffer);
+    IndirectDrawArguments centeredRect = generateCenteredRect(maxVertices, bufferVertexData, &offsetVertexBuffer);
+    IndirectDrawArguments grid = generateGrid(maxVertices, bufferVertexData, &offsetVertexBuffer);
+
     IndirectDrawIndexArguments lineCube =
         generateLineCube(maxVertices, maxIndexes, bufferVertexData, bufferIndexData, &offsetVertexBuffer, &offsetIndexBuffer);
 
@@ -956,6 +988,10 @@ static void addResources()
     centeredRect.mInstanceCount = B_POINT_COUNT;
     centeredRect.mStartInstance = B_POINT_START;
     pGizmoSystem->mGizmoBoundMeshes.mPoints = centeredRect;
+
+    grid.mInstanceCount = GIZMO_GRID_INSTANCES_COUNT;
+    grid.mStartInstance = 0;
+    pGizmoSystem->mGizmoGridMesh = grid;
 
     BufferLoadDesc gizmoVbDesc = { 0 };
     gizmoVbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_VERTEX_BUFFER;
@@ -1051,9 +1087,14 @@ static void addShaders()
     gizmoLocalInstanceShader.mVert.pFileName = "gizmoLocalInstance.vert";
     gizmoLocalInstanceShader.mFrag.pFileName = "gizmo.frag";
 
+    ShaderLoadDesc gizmoGridShader{};
+    gizmoGridShader.mVert.pFileName = "gizmoGrid.vert";
+    gizmoGridShader.mFrag.pFileName = "gizmoGrid.frag";
+
     addShader(pGizmoSystem->pRenderer, &gizmoShader, &pGizmoSystem->pGizmoShader);
     addShader(pGizmoSystem->pRenderer, &gizmoFaceShader, &pGizmoSystem->pGizmoFaceShader);
     addShader(pGizmoSystem->pRenderer, &gizmoLocalInstanceShader, &pGizmoSystem->pGizmoLocalInstanceShader);
+    addShader(pGizmoSystem->pRenderer, &gizmoGridShader, &pGizmoSystem->pGizmoGrid);
 }
 
 static void removeShaders()
@@ -1061,6 +1102,7 @@ static void removeShaders()
     removeShader(pGizmoSystem->pRenderer, pGizmoSystem->pGizmoShader);
     removeShader(pGizmoSystem->pRenderer, pGizmoSystem->pGizmoFaceShader);
     removeShader(pGizmoSystem->pRenderer, pGizmoSystem->pGizmoLocalInstanceShader);
+    removeShader(pGizmoSystem->pRenderer, pGizmoSystem->pGizmoGrid);
 }
 
 static void addPipelines(const GizmoSystemLoadDesc* pGizmoSystemLoadDesc)
@@ -1145,6 +1187,15 @@ static void addPipelines(const GizmoSystemLoadDesc* pGizmoSystemLoadDesc)
     desc.mGraphicsDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
     rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
     addPipeline(pGizmoSystem->pRenderer, &desc, &pGizmoSystem->pGizmoTransparentPipeline);
+
+    desc.mGraphicsDesc.mPrimitiveTopo = PRIMITIVE_TOPO_LINE_LIST;
+    depthStateDesc.mDepthWrite = false;
+    depthStateDesc.mDepthFunc = CompareMode::CMP_GEQUAL;
+    desc.mGraphicsDesc.pDepthState = &depthStateDesc;
+    desc.mGraphicsDesc.pRasterizerState->mDepthClampEnable = true;
+    desc.mGraphicsDesc.pShaderProgram = pGizmoSystem->pGizmoGrid;
+
+    addPipeline(pGizmoSystem->pRenderer, &desc, &pGizmoSystem->pGizmoGridPipeline);
 }
 
 static void removePipelines()
@@ -1154,6 +1205,7 @@ static void removePipelines()
     removePipeline(pGizmoSystem->pRenderer, pGizmoSystem->pGizmoListLinesPipeline);
     removePipeline(pGizmoSystem->pRenderer, pGizmoSystem->pGizmoStripLinesPipeline);
     removePipeline(pGizmoSystem->pRenderer, pGizmoSystem->pGizmoTransparentPipeline);
+    removePipeline(pGizmoSystem->pRenderer, pGizmoSystem->pGizmoGridPipeline);
 
     removePipeline(pGizmoSystem->pRenderer, pGizmoSystem->pGizmoLocalInstancePipeline);
     removePipeline(pGizmoSystem->pRenderer, pGizmoSystem->pGizmoLocalInstanceLinesPipeline);
@@ -1482,6 +1534,18 @@ static void gizmoReset(Gizmo* pGizmo)
     pInnerData->mScaleOffset = f3Make(1, 1, 1);
 }
 
+static void updateGizmoDefault(Gizmo* pGizmo, const GizmoUpdateCameraDesc* pCameraDesc, const GizmoUpdateData* pData)
+{
+    UNREF_PARAM(pData);
+
+    GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
+    pInnerData->mHasContact = false;
+    pInnerData->mVisibility.mBasicScale = 1;
+    pInnerData->mVisibility.mScaleForCamera = 1;
+    pInnerData->mVisibility.mIsVisible = true;
+    pInnerData->mVisibility.mFovTangent = pCameraDesc->mFovTangent;
+}
+
 static void drawQueue(Cmd* pCmd, uint32_t frameIdx, GizmoDrawQueue queue, uint32_t start, uint32_t end)
 {
     for (size_t i = start; i < end; i++)
@@ -1493,6 +1557,64 @@ static void drawQueue(Cmd* pCmd, uint32_t frameIdx, GizmoDrawQueue queue, uint32
         }
         GizmoInnerData* innerData = (GizmoInnerData*)pGizmo->pGizmo;
         innerData->pDraw(innerData, pCmd, frameIdx, queue);
+    }
+}
+
+static void drawRange(Cmd* pCmd, GizmoRenderTarget* pRenderTarget, uint32_t frameIdx, uint32_t start, uint32_t end)
+{
+    if (end == start)
+        return;
+
+    BindRenderTargetsDesc bindRenderTargets = { 0 };
+    bindRenderTargets.mRenderTargetCount = 1;
+    bindRenderTargets.mRenderTargets[0].pRenderTarget = pRenderTarget->pColorTarget;
+    bindRenderTargets.mRenderTargets[0].mLoadAction = LOAD_ACTION_LOAD;
+    bindRenderTargets.mDepthStencil.pDepthStencil = pRenderTarget->pDepthTarget;
+    bindRenderTargets.mDepthStencil.mLoadAction = pRenderTarget->mClearDepth ? LOAD_ACTION_CLEAR : LOAD_ACTION_LOAD;
+
+    cmdBindRenderTargets(pCmd, &bindRenderTargets);
+    cmdSetViewport(pCmd, pRenderTarget->mX, pRenderTarget->mY, pRenderTarget->mWidth, pRenderTarget->mHeight, pRenderTarget->mMinDepth,
+                   pRenderTarget->mMaxDepth);
+    cmdSetScissor(pCmd, (uint32_t)pRenderTarget->mX, (uint32_t)pRenderTarget->mY, (uint32_t)pRenderTarget->mWidth,
+                  (uint32_t)pRenderTarget->mHeight);
+
+    updateUniformBuffer(frameIdx);
+
+    cmdBindPipeline(pCmd, pGizmoSystem->pGizmoStripLinesPipeline); // as pipeline layout for descriptor set
+    cmdBindDescriptorSet(pCmd, frameIdx, pGizmoSystem->pDescriptorSetPerFrame);
+
+    // start order
+    uint32_t prevRenderOrder = pGizmoSystem->ppGizmo[start]->mRenderOrder;
+    uint32_t indexStartPrevPriority = start;
+    for (uint32_t i = start; i < end; i++)
+    {
+        Gizmo*          pGizmo = pGizmoSystem->ppGizmo[i];
+        GizmoInnerData* innerData = (GizmoInnerData*)pGizmo->pGizmo;
+        updateGizmoBuffers(innerData, frameIdx);
+
+        bool isEnd = i == end - 1;
+        if (i != start && pGizmo->mRenderOrder != prevRenderOrder)
+        {
+            uint32_t localStart = indexStartPrevPriority;
+            uint32_t localEnd = i;
+            indexStartPrevPriority = i;
+
+            drawQueue(pCmd, frameIdx, GIZMO_DRAW_QUEUE_OPAQUE, localStart, localEnd);
+            drawQueue(pCmd, frameIdx, GIZMO_DRAW_QUEUE_TRANSPARENT, localStart, localEnd);
+
+            // clear depth buffer
+            cmdBindRenderTargets(pCmd, &bindRenderTargets);
+        }
+
+        if (isEnd)
+        {
+            uint32_t localStart = indexStartPrevPriority;
+            uint32_t localEnd = end;
+            drawQueue(pCmd, frameIdx, GIZMO_DRAW_QUEUE_OPAQUE, localStart, localEnd);
+            drawQueue(pCmd, frameIdx, GIZMO_DRAW_QUEUE_TRANSPARENT, localStart, localEnd);
+        }
+
+        prevRenderOrder = pGizmo->mRenderOrder;
     }
 }
 
@@ -3191,18 +3313,6 @@ static void updateGizmoRendererBuffers(GizmoInnerData* pInnerData, uint32_t fram
     }
 }
 
-static void updateRenderer(Gizmo* pGizmo, const GizmoUpdateCameraDesc* pCameraDesc, const GizmoUpdateData* pData)
-{
-    UNREF_PARAM(pData);
-
-    GizmoInnerData* pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
-    pInnerData->mHasContact = false;
-    pInnerData->mVisibility.mBasicScale = 1;
-    pInnerData->mVisibility.mScaleForCamera = 1;
-    pInnerData->mVisibility.mIsVisible = true;
-    pInnerData->mVisibility.mFovTangent = pCameraDesc->mFovTangent;
-}
-
 static void gizmoRendererUpdateInstance(GizmoRendererCache* pCache)
 {
     int32_t instanceActive = pCache->mInstanceActive;
@@ -3264,62 +3374,66 @@ static void drawRenderer(GizmoInnerData* pInnerData, Cmd* pCmd, uint32_t frameId
     }
 }
 
-static void drawRange(Cmd* pCmd, GizmoRenderTarget* pRenderTarget, uint32_t frameIdx, uint32_t start, uint32_t end)
+/****************************************************************************/
+// MARK: - Private Static Gizmo Grid
+/****************************************************************************/
+
+static void fillGridData(Gizmo* pGizmo, const GizmoUpdateCameraDesc* pCameraDesc)
 {
-    if (end == start)
+    GizmoInnerData*     pInnerData = (GizmoInnerData*)pGizmo->pGizmo;
+    GizmoInstanceData*  pWrite = pInnerData->pWriteInstance;
+    GizmoGridStyleDesc* pGridStyle = (GizmoGridStyleDesc*)pGizmo->pStyleGizmo;
+
+    float3 cameraPos = f4GetXYZ(pCameraDesc->mCameraLocalToWorld.v[3]);
+    float  height = fabsf(cameraPos.y);
+    float  main = fmaxf(1.0f, ceilf(log10f(height)));
+    float  second = main - 1.0f;
+
+    float mainHeight = powf(10, main);
+    float secondHeight = powf(10, second);
+
+    const uint32_t sizeGrid = 100;
+    float          stepMain = mainHeight * 2.0f;
+    float          stepSecond = mainHeight * 2.0f;
+
+    float3 gridMainPos = f3Make(ceilf(cameraPos.x / stepMain) * stepMain, 0.0f, ceilf(cameraPos.z / stepMain) * stepMain);
+    float3 gridSecondPos = f3Make(ceilf(cameraPos.x / stepSecond) * stepSecond, 0.0f, ceilf(cameraPos.z / stepSecond) * stepSecond);
+
+    const float gridBias = 0.001f;
+    gridMainPos = f3Add(gridMainPos, f3Make(0, mainHeight * gridBias * sign(cameraPos.y), 0));
+
+    pWrite[0].mTRS = f4x4Mul(f4x4Translation(gridSecondPos),
+                             f4x4Mul(f4x4RotationQuat(quatIdentity()), f4x4Scale(f3MakeScalar(secondHeight * sizeGrid))));
+    pWrite[1].mTRS =
+        f4x4Mul(f4x4Translation(gridMainPos), f4x4Mul(f4x4RotationQuat(quatIdentity()), f4x4Scale(f3MakeScalar(mainHeight * sizeGrid))));
+
+    float fadeDist = sqrtf(height * height * 2) * pGridStyle->mFadeHeightMultiply;
+    pWrite[0].mTRS.v[3].w = fadeDist;
+    pWrite[1].mTRS.v[3].w = fadeDist;
+
+    float intensityMain = (height - secondHeight) / (mainHeight - secondHeight);
+    float intensitySecond = 1.0f - intensityMain;
+
+    pWrite[0].mColor = f4Fromf3(f4GetXYZ(pGridStyle->mColorGrid), intensitySecond * pGridStyle->mColorGrid.w);
+    pWrite[1].mColor = f4Fromf3(f4GetXYZ(pGridStyle->mColorGrid), intensityMain * pGridStyle->mColorGrid.w);
+}
+
+static void drawGrid(GizmoInnerData* pInnerData, Cmd* pCmd, uint32_t frameIdx, GizmoDrawQueue queue)
+{
+    if (queue == GIZMO_DRAW_QUEUE_OPAQUE)
         return;
 
-    BindRenderTargetsDesc bindRenderTargets = { 0 };
-    bindRenderTargets.mRenderTargetCount = 1;
-    bindRenderTargets.mRenderTargets[0].pRenderTarget = pRenderTarget->pColorTarget;
-    bindRenderTargets.mRenderTargets[0].mLoadAction = LOAD_ACTION_LOAD;
-    bindRenderTargets.mDepthStencil.pDepthStencil = pRenderTarget->pDepthTarget;
-    bindRenderTargets.mDepthStencil.mLoadAction = LOAD_ACTION_CLEAR;
+    uint32_t stride = sizeof(float4);
+    uint64_t offset = 0;
+    uint32_t startInstanceFrame = frameIdx * pInnerData->mCountInstance;
 
-    cmdBindRenderTargets(pCmd, &bindRenderTargets);
-    cmdSetViewport(pCmd, pRenderTarget->mX, pRenderTarget->mY, pRenderTarget->mWidth, pRenderTarget->mHeight, pRenderTarget->mMinDepth,
-                   pRenderTarget->mMaxDepth);
-    cmdSetScissor(pCmd, (uint32_t)pRenderTarget->mX, (uint32_t)pRenderTarget->mY, (uint32_t)pRenderTarget->mWidth,
-                  (uint32_t)pRenderTarget->mHeight);
+    Buffer* vertexBuffer = pGizmoSystem->pGizmoVertexBuffer;
 
-    updateUniformBuffer(frameIdx);
-
-    cmdBindPipeline(pCmd, pGizmoSystem->pGizmoStripLinesPipeline); // as pipeline layout for descriptor set
-    cmdBindDescriptorSet(pCmd, frameIdx, pGizmoSystem->pDescriptorSetPerFrame);
-
-    // start order
-    uint32_t prevRenderOrder = pGizmoSystem->ppGizmo[start]->mRenderOrder;
-    uint32_t indexStartPrevPriority = start;
-    for (uint32_t i = start; i < end; i++)
-    {
-        Gizmo*          pGizmo = pGizmoSystem->ppGizmo[i];
-        GizmoInnerData* innerData = (GizmoInnerData*)pGizmo->pGizmo;
-        updateGizmoBuffers(innerData, frameIdx);
-
-        bool isEnd = i == end - 1;
-        if (i != start && pGizmo->mRenderOrder != prevRenderOrder)
-        {
-            uint32_t localStart = indexStartPrevPriority;
-            uint32_t localEnd = i;
-            indexStartPrevPriority = i;
-
-            drawQueue(pCmd, frameIdx, GIZMO_DRAW_QUEUE_OPAQUE, localStart, localEnd);
-            drawQueue(pCmd, frameIdx, GIZMO_DRAW_QUEUE_TRANSPARENT, localStart, localEnd);
-
-            // clear depth buffer
-            cmdBindRenderTargets(pCmd, &bindRenderTargets);
-        }
-
-        if (isEnd)
-        {
-            uint32_t localStart = indexStartPrevPriority;
-            uint32_t localEnd = end;
-            drawQueue(pCmd, frameIdx, GIZMO_DRAW_QUEUE_OPAQUE, localStart, localEnd);
-            drawQueue(pCmd, frameIdx, GIZMO_DRAW_QUEUE_TRANSPARENT, localStart, localEnd);
-        }
-
-        prevRenderOrder = pGizmo->mRenderOrder;
-    }
+    cmdBindPipeline(pCmd, pGizmoSystem->pGizmoGridPipeline);
+    cmdBindVertexBuffer(pCmd, 1, &vertexBuffer, &stride, &offset);
+    cmdBindDescriptorSet(pCmd, startInstanceFrame, pInnerData->pDescriptorSetPerBatch);
+    IndirectDrawArguments grid = pGizmoSystem->mGizmoGridMesh;
+    cmdDrawInstanced(pCmd, grid.mVertexCount, grid.mStartVertex, grid.mInstanceCount, 0);
 }
 
 /****************************************************************************/
@@ -3421,10 +3535,18 @@ void gizmoGetRendererDefaultStyleDesc(GizmoRendererStyleDesc* pGizmoRendererStyl
     pGizmoRendererStyleDesc->mDefaultColor = f4Make(1, 1, 1, 1);
 }
 
+void gizmoGetGridDefaultStyleDesc(GizmoGridStyleDesc* pGizmoGridStyleDesc)
+{
+    pGizmoGridStyleDesc->mColorGrid = f4Make(0.5, 0.5, 0.5, 0.4f);
+    pGizmoGridStyleDesc->mFadeHeightMultiply = 5.0f;
+}
+
 Gizmo* addGizmo(GizmoType type, const void* pGizmoStyleDesc)
 {
-    uint32_t styleSize[] = { sizeof(GizmoHandlesStyleDesc), sizeof(GizmoBoundStyleDesc), sizeof(GizmoRendererStyleDesc), 0 };
-    uint32_t instancesCount[] = { GIZMO_HANDLES_INSTANCES_COUNT, GIZMO_BOUND_INSTANCES_COUNT, GIZMO_RENDERER_INSTANCES_COUNT, 0 };
+    uint32_t styleSize[] = { sizeof(GizmoHandlesStyleDesc), sizeof(GizmoBoundStyleDesc), sizeof(GizmoRendererStyleDesc),
+                             sizeof(GizmoGridStyleDesc), 0 };
+    uint32_t instancesCount[] = { GIZMO_HANDLES_INSTANCES_COUNT, GIZMO_BOUND_INSTANCES_COUNT, GIZMO_RENDERER_INSTANCES_COUNT,
+                                  GIZMO_GRID_INSTANCES_COUNT, 0 };
 
     ASSERT(pGizmoSystem);
     Gizmo* pGizmo = (Gizmo*)tf_calloc(1, sizeof(Gizmo));
@@ -3452,13 +3574,21 @@ Gizmo* addGizmo(GizmoType type, const void* pGizmoStyleDesc)
         pInnerData->pSerialize = serializeBound;
         pInnerData->pDeserialize = deserializeBound;
     }
-    else
+    else if (pGizmo->type == GIZMO_TYPE_RENDERER)
     {
         addInnerDataGizmoRenderer(pInnerData);
 
-        pInnerData->pUpdateData = updateRenderer;
+        pInnerData->pUpdateData = updateGizmoDefault;
         pInnerData->pFillData = fillRendererData;
         pInnerData->pDraw = drawRenderer;
+        pInnerData->pSerialize = NULL;
+        pInnerData->pDeserialize = NULL;
+    }
+    else
+    {
+        pInnerData->pUpdateData = updateGizmoDefault;
+        pInnerData->pFillData = fillGridData;
+        pInnerData->pDraw = drawGrid;
         pInnerData->pSerialize = NULL;
         pInnerData->pDeserialize = NULL;
     }
@@ -3676,7 +3806,8 @@ void gizmoDrawOrderRange(Cmd* pCmd, GizmoRenderTarget* pRenderTarget, uint32_t f
 
     for (uint32_t i = 0; i < len; i++)
     {
-        uint16_t order = pGizmoSystem->ppGizmo[i]->mRenderOrder;
+        Gizmo*   gizmo = pGizmoSystem->ppGizmo[i];
+        uint16_t order = gizmo->mRenderOrder;
         if (start > i && order >= startRenderOrder)
         {
             start = i;
