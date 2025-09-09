@@ -21,6 +21,9 @@
  * specific language governing permissions and limitations
  * under the License.
  */
+
+#include "../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
+
 #include "SanMiguelSDF.h"
 
 #include "../../../Common_3/Utilities/Interfaces/IFileSystem.h"

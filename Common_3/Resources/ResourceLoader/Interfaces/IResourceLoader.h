@@ -67,6 +67,12 @@ typedef enum RegisterMaterialResult
 
 // MARK: - Resource Loading
 
+typedef struct PackagePtr
+{
+    IFileSystem* pPackage;
+    uint32_t     mDataID;
+} PackagePtr;
+
 typedef struct BufferLoadDesc
 {
     Buffer**    ppBuffer;
@@ -106,8 +112,17 @@ typedef struct TextureLoadDesc
         /// Ycbcr sampler to use when loading ycbcr texture from file
         Sampler* pYcbcrSampler;
     };
-    /// Filename without extension. Extension will be determined based on mContainer
-    const char*          pFileName;
+
+    union
+    {
+        // Filename without extension. Extension will be determined based on mContainer
+        const char* pFileName;
+
+        // Pointer to package containing texture data with an ID to access the data.
+        PackagePtr mPackagePtr;
+    };
+    bool mLoadFromPackage;
+
     /// The index of the GPU in SLI/Cross-Fire that owns this texture, or the Renderer index in unlinked mode.
     uint32_t             mNodeIndex;
     /// Following is ignored if pDesc != NULL.  pDesc->mFlags will be considered instead.
@@ -366,8 +381,16 @@ typedef struct GeometryLoadDesc
     Geometry**     ppGeometry;
     GeometryData** ppGeometryData;
 
-    /// Filename of geometry container
-    const char*         pFileName;
+    union
+    {
+        /// Filename of geometry container
+        const char* pFileName;
+
+        // Pointer to a package and an ID to access the data within the package
+        PackagePtr mPackagePtr;
+    };
+    bool mLoadFromPackage;
+
     /// Loading flags
     GeometryLoadFlags   mFlags;
     /// Linked gpu node / Unlinked Renderer index
@@ -544,6 +567,126 @@ typedef struct ResourceLoaderDesc
     bool mUseMaterials;
 #endif
 } ResourceLoaderDesc;
+
+typedef struct StreamZone
+{
+    vec3 mMin;
+    vec3 mMax;
+    vec3 mCenter;
+} StreamZone;
+
+typedef uint16_t TextureID;
+typedef uint64_t TextureBundleID;
+#define MAX_TEXID                    0xFFFF
+#define SPEC_BITSHIFT                16
+#define NORM_BITSHIFT                32
+#define MAT_BITSHIFT                 48
+#define GET_COLOR_TEXID(bundleID)    ((bundleID)&MAX_TEXID)
+#define GET_SPEC_TEXID(bundleID)     (((bundleID) >> SPEC_BITSHIFT) & MAX_TEXID)
+#define GET_NORMAL_TEXID(bundleID)   (((bundleID) >> NORM_BITSHIFT) & MAX_TEXID)
+#define GET_MATERIAL_FLAGS(bundleID) (((bundleID) >> MAT_BITSHIFT) & MAX_TEXID)
+
+typedef struct TexturePackagedDesc
+{
+    // Total number of textures available in the package
+    size_t           mTextureCount;
+    // Names of the textures available in the package
+    char*            pTextureNames;
+    // Number of meshes that each use a different textureBundleID.
+    size_t           mMeshCount;
+    // List of IDs where each ID represents the index of the 3 textures + material flags used in the shader.
+    TextureBundleID* pTextureBundleIDs;
+    // The bounding boxes that will be used for texture streaming
+    StreamZone*      pStreamZones;
+} TexturePackagedDesc;
+
+typedef struct AnimationNodeIDRange
+{
+    size_t mStartNodeId;
+    size_t mAnimationCount;
+} AnimationNodeIDRange;
+
+#define TF_PAK_HEADER_STR  "TF_PAK_00"
+#define TF_PAK_HEADER_SIZE 10
+typedef struct PackageDesc
+{
+    // Header string to verify that the Package being loaded is the same version as was Packaged
+    char                  mHeaderStr[TF_PAK_HEADER_SIZE];
+    // Total number of processed geo binaries in the package
+    size_t                mGeoCount;
+    // NodeIDs of the geo within the final package
+    size_t*               pGeoNodeIds;
+    // NodeIDs of the textureMetadata within the final package
+    size_t*               pTexMetadataNodeIds;
+    // NodeIDs of the animations within the final package
+    AnimationNodeIDRange* pAnimationNodeIDRanges;
+    // The node ID pointing to the first texture available for each geo.
+    size_t*               pTextureStartNodeIds;
+    // Size of the buffer used to store all the geo binary names
+    size_t                mNameBufferSize;
+    // Names of all the geo binaries
+    char*                 pGeoNames;
+
+} PackageDesc;
+
+typedef uint16_t MaterialFlags;
+enum MaterialFlagBits
+{
+    MATERIAL_FLAG_NONE = 0,
+    MATERIAL_FLAG_TWO_SIDED = (1 << 0),
+    MATERIAL_FLAG_ALPHA_TESTED = (1 << 1),
+    MATERIAL_FLAG_TRANSPARENT = (1 << 2),
+    MATERIAL_FLAG_DOUBLE_VOXEL_SIZE = (1 << 3),
+    MATERIAL_FLAG_ALL = MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE
+};
+
+static inline TextureBundleID PackTextureBundle(TextureID baseTexIndex, TextureID specTexIndex, TextureID normTexIndex,
+                                                MaterialFlags matFlags)
+{
+    return ((TextureBundleID)baseTexIndex | ((TextureBundleID)specTexIndex << SPEC_BITSHIFT) |
+            ((TextureBundleID)normTexIndex << NORM_BITSHIFT) | ((TextureBundleID)matFlags << MAT_BITSHIFT));
+}
+
+typedef struct Package
+{
+    // Name of the package to open.
+    const char* packageName;
+
+    // If true, then we will load both the metadata and actual data from the package.
+    // Else, will only load the metadata from the package.
+    bool loadGeoData;
+    bool loadTexData;
+
+    IFileSystem* pPackageHandle;
+
+    // Data read from the package
+    PackageDesc*      pPackageMetadata;
+    GeometryLoadDesc* pGeoData;
+
+    TexturePackagedDesc* pTextureMetadata;
+    TextureLoadDesc*     pTextureData;
+
+    Texture** ppAllTextures;
+} Package;
+
+typedef struct PackageLoadDesc
+{
+    const char* packageName;
+
+    bool loadGeoData;
+    bool loadTexData;
+
+    GeometryBuffer*           pGeometryBuffer;
+    GeometryBufferLayoutDesc* pGeometryBufferLayout;
+    GeometryLoadFlags         geometryLoadFlags;
+    VertexLayout*             pGeoVertexLayout;
+    OnGeometryLoaded          pOnGeometryLoaded;
+    void*                     pOnGeometryLoadedUserData;
+
+    Package** ppOutPackage;
+} PackageLoadDesc;
+
+#define PACKAGE_STRINGS_ENABLED FORGE_DEBUG
 
 #if defined(__cplusplus)
 extern "C"
@@ -727,4 +870,61 @@ FORGE_RENDERER_API void removeResource(Buffer* pBuffer);
 FORGE_RENDERER_API void removeResource(Texture* pTexture);
 FORGE_RENDERER_API void removeResource(Geometry* pGeom);
 FORGE_RENDERER_API void removeResource(GeometryData* pGeom);
+
+FORGE_RENDERER_API void removeGeometryBuffer(GeometryBuffer* pGeomBuffer);
+// Frees pGeom->pShadow in case it was requested with GEOMETRY_LOAD_FLAG_SHADOWED and you are already done with it
+FORGE_RENDERER_API void removeGeometryShadowData(GeometryData* pGeom);
+
+// MARK: Waiting for Loads
+
+/// Returns whether all submitted resource loads and updates have been completed.
+FORGE_RENDERER_API bool allResourceLoadsCompleted();
+
+/// Blocks the calling thread until allResourceLoadsCompleted() returns true.
+/// Note that if more resource loads or updates are submitted from a different thread while
+/// while the calling thread is blocked, those loads or updates are not guaranteed to have
+/// completed when this function returns.
+FORGE_RENDERER_API void waitForAllResourceLoads();
+
+/// Wait for the copy queue to finish all work
+FORGE_RENDERER_API void waitCopyQueueIdle();
+
+/// Returns wheter the resourceloader is single threaded or not
+FORGE_RENDERER_API bool isResourceLoaderSingleThreaded();
+
+/// A SyncToken is an array of monotonically increasing integers.
+/// getLastTokenCompleted() returns the last value for which
+/// isTokenCompleted(token) is guaranteed to return true.
+FORGE_RENDERER_API SyncToken getLastTokenCompleted();
+FORGE_RENDERER_API bool      isTokenCompleted(const SyncToken* token);
+FORGE_RENDERER_API void      waitForToken(const SyncToken* token);
+
+/// Allows clients to synchronize with the submission of copy commands (as opposed to their completion).
+/// This can reduce the wait time for clients but requires using the Semaphore from getLastSemaphoreCompleted() in a wait
+/// operation in a submit that uses the textures just updated.
+FORGE_RENDERER_API SyncToken getLastTokenSubmitted();
+FORGE_RENDERER_API bool      isTokenSubmitted(const SyncToken* token);
+FORGE_RENDERER_API void      waitForTokenSubmitted(const SyncToken* token);
+
+/// Return the semaphore for the last copy operation of a specific GPU.
+/// Could be NULL if no operations have been executed.
+FORGE_RENDERER_API Semaphore* getLastSemaphoreSubmitted(uint32_t nodeIndex);
+
+/// Either loads the cached shader bytecode or compiles the shader to create new bytecode depending on whether source is newer than binary
+FORGE_RENDERER_API void addShader(Renderer* pRenderer, const ShaderLoadDesc* pDesc, Shader** pShader);
+
+/// Save/Load pipeline cache from disk
+FORGE_RENDERER_API void loadPipelineCache(Renderer* pRenderer, const PipelineCacheLoadDesc* pDesc, PipelineCache** ppPipelineCache);
+FORGE_RENDERER_API void savePipelineCache(Renderer* pRenderer, PipelineCache* pPipelineCache, PipelineCacheSaveDesc* pDesc);
+
+FORGE_RENDERER_API void initRootSignature(Renderer* pRenderer, const RootSignatureDesc* pDesc);
+FORGE_RENDERER_API void exitRootSignature(Renderer* pRenderer);
+
+/// Determines whether we are using Uniform Memory Architecture or not.
+/// Do not assume this variable will be the same, if code was compiled with multiple APIs result of this function might change per API.
+FORGE_RENDERER_API UMASupportFlags getUmaFlags();
+
+FORGE_RENDERER_API bool addResourcesFromPackage(PackageLoadDesc* pDesc);
+FORGE_RENDERER_API void removeResourcesFromPackage(Package* pPackage);
+
 #endif

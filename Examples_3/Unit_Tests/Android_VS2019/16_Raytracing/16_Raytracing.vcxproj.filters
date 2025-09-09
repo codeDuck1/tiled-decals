@@ -21,13 +21,7 @@
     <ClCompile Include="..\..\src\16_Raytracing\16_Raytracing.cpp">
       <Filter>Source</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\Visibility_Buffer\src\SanMiguel.cpp">
-      <Filter>Source</Filter>
-    </ClCompile>
     <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h">
-      <Filter>Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h">
       <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\16_Raytracing\Shaders\FSL\Global.srt.h">

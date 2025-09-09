@@ -172,8 +172,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) sampleIndex )
 #endif
 
 	/////////////LOAD///////////////////////////////
-	uint materialID = gIndirectDataBuffer[index0];
-
+	uint meshIdx = gIndirectDataBuffer[index0];
 	// Interpolate texture coordinates and calculate the gradients for texture sampling with mipmapping support
 	GradientInterpolationResults results = Interpolate2DWithDeriv(derivativesOut,texCoords);
 	
@@ -190,10 +189,17 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) sampleIndex )
 	float4 normalMapData;
 	float4 diffuseColor;
 	float4 specularColor;
-	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		normalMapData = SampleGradTex2D(gNormalMaps[materialID],   gTextureSampler, texCoord, texCoordDX, texCoordDY);
-		diffuseColor  = SampleGradTex2D(gDiffuseMaps[materialID],  gTextureSampler, texCoord, texCoordDX, texCoordDY);
-		specularColor = SampleGradTex2D(gSpecularMaps[materialID], gTextureSampler, texCoord, texCoordDX, texCoordDY);
+	const uint diffIndex = meshIdx * 3;
+	BeginNonUniformResourceIndex(diffIndex, MAX_TEXTURE_UNITS);
+		diffuseColor  = SampleGradTex2D(gAllTextures[diffIndex],  gTextureSampler, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	const uint normIndex = diffIndex + 1;
+	BeginNonUniformResourceIndex(normIndex, MAX_TEXTURE_UNITS);
+		normalMapData = SampleGradTex2D(gAllTextures[normIndex], gTextureSampler, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	const uint specIndex = diffIndex + 2;
+	BeginNonUniformResourceIndex(specIndex, MAX_TEXTURE_UNITS);
+		specularColor = SampleGradTex2D(gAllTextures[specIndex], gTextureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
 #if defined(ENABLED_GODRAY)
@@ -247,7 +253,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) sampleIndex )
 	float ao = 1.0f;
 #endif
 
-	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && bool(gMeshConstantsBuffer[materialID].twoSided);
+	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && bool(gMeshConstantsBuffer[meshIdx].twoSided);
 	float3 ViewVec = normalize(gPerFrameConstants.camPos.xyz - position);
 	float NoV = dot(normal, ViewVec);
 	

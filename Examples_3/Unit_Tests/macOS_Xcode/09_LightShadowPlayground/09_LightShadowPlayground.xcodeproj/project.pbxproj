@@ -31,9 +31,7 @@
 		E65C74072B195DFE00505416 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E65C74062B195DFE00505416 /* Assets.xcassets */; };
 		E6E42F962B180E600039E7CC /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2087DD121421A13006F372D /* MetalKit.framework */; };
 		E6E431112B190BCD0039E7CC /* 09_LightShadowPlayground.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E6E431102B190BCD0039E7CC /* 09_LightShadowPlayground.cpp */; };
-		E6E431142B190BDF0039E7CC /* SanMiguel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E6E431122B190BDF0039E7CC /* SanMiguel.cpp */; };
 		E6E431152B190BE00039E7CC /* SanMiguelSDF.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E6E431132B190BDF0039E7CC /* SanMiguelSDF.cpp */; };
-		E6E431162B190C0A0039E7CC /* SanMiguel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E6E431122B190BDF0039E7CC /* SanMiguel.cpp */; };
 		E6E431172B190C0A0039E7CC /* SanMiguelSDF.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E6E431132B190BDF0039E7CC /* SanMiguelSDF.cpp */; };
 		E6E431182B190C0A0039E7CC /* 09_LightShadowPlayground.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E6E431102B190BCD0039E7CC /* 09_LightShadowPlayground.cpp */; };
 		E95891D1234158F000B68D6A /* libThe-Forge.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C55833D21413EE30019960B /* libThe-Forge.a */; };
@@ -111,9 +109,7 @@
 		E65C74062B195DFE00505416 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = ../../../Build_Props/XCode/MacOS/Assets.xcassets; sourceTree = "<group>"; };
 		E65C74082B195E0500505416 /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = ../../../Build_Props/XCode/MacOS/Info.plist; sourceTree = "<group>"; };
 		E6E4310E2B190B6B0039E7CC /* SanMiguelSDF.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SanMiguelSDF.h; sourceTree = "<group>"; };
-		E6E4310F2B190B6B0039E7CC /* SanMiguel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SanMiguel.h; sourceTree = "<group>"; };
 		E6E431102B190BCD0039E7CC /* 09_LightShadowPlayground.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = 09_LightShadowPlayground.cpp; sourceTree = "<group>"; };
-		E6E431122B190BDF0039E7CC /* SanMiguel.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = SanMiguel.cpp; sourceTree = "<group>"; };
 		E6E431132B190BDF0039E7CC /* SanMiguelSDF.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = SanMiguelSDF.cpp; sourceTree = "<group>"; };
 		E967DF68233C36C70032E4BA /* libbz2.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libbz2.tbd; path = usr/lib/libbz2.tbd; sourceTree = SDKROOT; };
 		EA463C8B1EF81E8F005AC8C7 /* 09_LightShadowPlayground.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = 09_LightShadowPlayground.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -286,9 +282,7 @@
 		EC66B8762C9356250004DC3B /* src */ = {
 			isa = PBXGroup;
 			children = (
-				E6E431122B190BDF0039E7CC /* SanMiguel.cpp */,
 				E6E431132B190BDF0039E7CC /* SanMiguelSDF.cpp */,
-				E6E4310F2B190B6B0039E7CC /* SanMiguel.h */,
 				E6E4310E2B190B6B0039E7CC /* SanMiguelSDF.h */,
 			);
 			path = src;
@@ -496,7 +490,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../../../Art\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nSDF=\"$SRCROOT/../../../../Art/SDF\"\n\n# SDF Data\nrsync -u -r \"$SDF/\" \"$DST/SDF\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\" \"TRUE\"\n # Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../../../Art\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nSDF=\"$SRCROOT/../../../../Art/SDF\"\n\n# SDF Data\nrsync -u -r \"$SDF/\" \"$DST/SDF\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\" \"TRUE\"\n\n# Packages\nrsync -u -r \"$ART/Packages/dds/SanMiguelPak.buny\" \"$DST\"\n\n # Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 		E6E430552B181E990039E7CC /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -513,7 +507,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nASSETS=\"$SRCROOT/../../../../Art\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nSDF=\"$SRCROOT/../../../../Art/SDF\"\n\n# Textures\nmkdir -p \"${DST}/Textures/\"\nrsync -u -rv --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs \"$ART/Textures/ktx/SanMiguel_3/\" \"$DST/Textures/SanMiguel_3/\"\n# Meshes\nmkdir -p \"${DST}/Meshes/\"\nrsync -u -r \"$ART/Meshes/SanMiguel_3/\" \"$DST/Meshes/SanMiguel_3\"\n# Fonts\nrsync -u -r \"$ASSETS/Fonts/\" \"$DST/Fonts\"\n# SDF Data\nrsync -u -r \"$SDF/\" \"$DST/SDF\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nASSETS=\"$SRCROOT/../../../../Art\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nSDF=\"$SRCROOT/../../../../Art/SDF\"\n\n# Textures\nmkdir -p \"${DST}/Textures/\"\n\n# Fonts\nrsync -u -r \"$ASSETS/Fonts/\" \"$DST/Fonts\"\n# SDF Data\nrsync -u -r \"$SDF/\" \"$DST/SDF\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n\n# Textures\nrsync -u \"$ART/Textures/ktx/SanMiguel_3/daytime_cube.tex\" \"$DST/Textures/SanMiguel_3/\"\n\n# Meshes\nrsync -u -r \"$ART/Meshes/SanMiguel_3/\" \"$DST/Meshes/SanMiguel_3/\"\n\n# Packages\nrsync -u -r \"$ART/Packages/ktx/SanMiguelPak.buny\" \"$DST\"\n\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 		E6E431322B1911220039E7CC /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -543,7 +537,6 @@
 			files = (
 				5C17300521414D110074EE71 /* iOSAppDelegate.m in Sources */,
 				E6E431182B190C0A0039E7CC /* 09_LightShadowPlayground.cpp in Sources */,
-				E6E431162B190C0A0039E7CC /* SanMiguel.cpp in Sources */,
 				E6E431172B190C0A0039E7CC /* SanMiguelSDF.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -553,7 +546,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				E6E431112B190BCD0039E7CC /* 09_LightShadowPlayground.cpp in Sources */,
-				E6E431142B190BDF0039E7CC /* SanMiguel.cpp in Sources */,
 				5C172F34214147700074EE71 /* macOSAppDelegate.m in Sources */,
 				E6E431152B190BE00039E7CC /* SanMiguelSDF.cpp in Sources */,
 			);

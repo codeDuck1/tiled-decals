@@ -9,8 +9,6 @@
   <Dependencies/>
   <VirtualDirectory Name="src">
     <File Name="../../src/16_Raytracing/16_Raytracing.cpp"/>
-    <File Name="../../../Visibility_Buffer/src/SanMiguel.cpp"/>
-    <File Name="../../../Visibility_Buffer/src/SanMiguel.h"/>
   </VirtualDirectory>
   <Dependencies Name="Debug">
     <Project Name="Renderer"/>
@@ -66,6 +64,8 @@
         <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/PipelineCaches</Command>
         <Command Enabled="no"># Path Statement</Command>
         <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Art/PathStatement.SteamOS.txt $(ProjectPath)/$(ConfigurationName)/PathStatement.txt</Command>
+        <Command Enabled="no"># Packages</Command>
+        <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Art/Packages/dds/SanMiguelPak.buny $(ProjectPath)/$(ConfigurationName)/SanMiguelPak.buny</Command>
         <Command Enabled="no"># Src</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/OSBase/$(ConfigurationName)/Shaders/ $(ProjectPath)/$(ConfigurationName)/Shaders/</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
@@ -97,8 +97,7 @@ fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -
 
 shaders:
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
-</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
@@ -138,6 +137,8 @@ shaders:
         <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/PipelineCaches</Command>
         <Command Enabled="no"># Path Statement</Command>
         <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Art/PathStatement.SteamOS.txt $(ProjectPath)/$(ConfigurationName)/PathStatement.txt</Command>
+        <Command Enabled="no"># Packages</Command>
+        <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Art/Packages/dds/SanMiguelPak.buny $(ProjectPath)/$(ConfigurationName)/SanMiguelPak.buny</Command>
         <Command Enabled="no"># Src</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/OSBase/$(ConfigurationName)/Shaders/ $(ProjectPath)/$(ConfigurationName)/Shaders/</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
@@ -169,7 +170,8 @@ fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -
 
 shaders:
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)</CustomPreBuild>
+	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
+</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>

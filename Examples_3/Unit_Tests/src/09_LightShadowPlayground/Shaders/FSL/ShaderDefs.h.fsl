@@ -31,6 +31,7 @@
 #define GEOMSET_OPAQUE 0
 #define GEOMSET_ALPHA_CUTOUT 1
 
+#define TEXTURES_PER_MESH 3
 
 // ASM can render up to 4 tiles per frame
 #define NUM_CULLING_VIEWPORTS_SHADOW 4

@@ -11,7 +11,6 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\10_ScreenSpaceReflections\10_ScreenSpaceReflections.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -50,7 +49,6 @@
     <FSLShader Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\VisibilityBufferShade.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\PBR.srt.h" />
     <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\CopyDepth.srt.h" />
     <ClInclude Include="..\src\10_ScreenSpaceReflections\Shaders\FSL\DepthDownsample.srt.h" />
@@ -148,6 +146,7 @@
     <PostBuildEvent>
       <Command>
         %(Command)
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <FSLShader>
@@ -200,6 +199,7 @@
     <PostBuildEvent>
       <Command>
         %(Command)
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <FSLShader>

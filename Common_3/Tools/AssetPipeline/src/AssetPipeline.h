@@ -73,6 +73,7 @@ enum AssetPipelineProcess
     PROCESS_TEXTURES,
     PROCESS_WRITE_ZIP,
     PROCESS_WRITE_ZIP_ALL,
+    PROCESS_PACKAGING,
     PROCESS_COUNT
 };
 
@@ -213,6 +214,13 @@ void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, T
 typedef void (*GenerateMipmapsCallback)(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, TextureDesc* pTextureDesc,
                                         uint32_t channelsCount, void* pUserData);
 
+typedef struct TexturePackagingData
+{
+    size_t mTextureCount;
+    size_t mNameBufferSize;
+    char*  pNameBuffer;
+} TexturePackagingData;
+
 typedef struct ProcessTexturesParams
 {
     const char*             mInExt;
@@ -235,6 +243,11 @@ typedef struct ProcessTexturesParams
     // Optional, leave null if you don't want this data
     // User is in charge of freeing the memory of this array and internal elements
     ProcessedTextureData** ppOutProcessedTextureData;
+
+    // Params for Packaging
+    bool   mProcessForPackaging;
+    size_t mTextureNameCount;
+    char*  pInputFileNameList;
 } ProcessTexturesParams;
 
 struct ProcessTressFXParams
@@ -250,6 +263,33 @@ struct WriteZipParams
     int         mFiltersCount;
     const char* mZipFileName;
 };
+
+typedef enum PackageOutputPlatform
+{
+    PACKAGE_PLATFORM_UNDEFINED,
+    PACKAGE_PLATFORM_CONSOLE_BEGIN,
+    PACKAGE_PLATFORM_XBONE = PACKAGE_PLATFORM_CONSOLE_BEGIN,
+    PACKAGE_PLATFORM_SCARLETT,
+    PACKAGE_PLATFORM_ORBIS,
+    PACKAGE_PLATFORM_PROSPERO,
+    PACKAGE_PLATFORM_SWITCH,
+    PACKAGE_PLATFORM_CONSOLE_END = PACKAGE_PLATFORM_SWITCH,
+    PACKAGE_PLATFORM_MOBILE_BEGIN,
+    PACKAGE_PLATFORM_ANDROID = PACKAGE_PLATFORM_MOBILE_BEGIN,
+    PACKAGE_PLATFORM_IOS,
+    PACKAGE_PLATFORM_QUEST,
+    PACKAGE_PLATFORM_MOBILE_END = PACKAGE_PLATFORM_QUEST,
+    PACKAGE_PLATFORM_STEAM_DECK,
+    PACKAGE_PLATFORM_PC,
+    PACKAGE_PLATFORM_MACOS,
+    PACKAGE_PLATFORM_COUNT,
+} PackageOutputPlatform;
+
+typedef struct ProcessPackageParams
+{
+    PackageOutputPlatform outputPlatform;
+    const char*           outputPackageName;
+} ProcessPackageParams;
 
 struct RuntimeAnimationSettings
 {
@@ -302,8 +342,20 @@ typedef enum MeshOptimizerFlags
 } MeshOptimizerFlags;
 MAKE_ENUM_FLAG(uint32_t, MeshOptimizerFlags)
 
-struct ProcessGLTFParams
+struct PackagingData
 {
+    struct PackageDesc*         pPackageMetadata; // Single Output geometry metadata after processing the input assets for packaging
+    struct TexturePackagedDesc* pTextureMetadata; // List of texture metadata after processing the input assets required for packaging
+};
+
+// Used when discovering animations
+struct OnDiscoverAnimationsParam
+{
+    SkeletonAndAnimations* pSkeletonAndAnimations = nullptr;
+};
+
+struct ProcessGLTFParams
+{ //-V802
     VertexLayout* pVertexLayout;
     bool mIgnoreMissingAttributes; // Set to false if asset processing should fail if any attribute specified in pVertexLayout is not
                                    // present in the gltf file
@@ -317,12 +369,17 @@ struct ProcessGLTFParams
     GLTFReadExtrasCallback  pReadExtrasCallback;
     MeshWriteExtrasCallback pWriteExtrasCallback;
     void*                   pCallbackUserData; // User data passed to all the callbacks in this structure
+
+    bool          mProcessForPackaging; // Set to true for additional steps to prepare for packaging
+    PackagingData outPackagingData;     // Output from processing to prepare for packaging
 };
 
 void CheckIfGltfHasAnimations(ResourceDirectory resourceDirInput, const char* gltfFileName, uint32_t& numAnimationsOut);
 
 bool ProcessAnimations(AssetPipelineParams* assetParams, ProcessAnimationsParams* pProcessAnimationsParams);
 void ReleaseSkeletonAndAnimationParams(SkeletonAndAnimations* pStbdsArray);
+
+void OnDiscoverAnimation(ResourceDirectory resourceDir, const char* filename, void* pUserData);
 
 void CreateDirectoryForFile(ResourceDirectory resourceDir, const char* filename);
 
@@ -335,6 +392,15 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
 bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* texturesParams);
 bool WriteZip(AssetPipelineParams* assetParams, WriteZipParams* zipParams);
 bool ZipAllAssets(AssetPipelineParams* assetParams, WriteZipParams* zipParams);
+bool ProcessPackaging(AssetPipelineParams* assetParams, ProcessPackageParams* packageParams);
+
+bool InitPackageMetadataForPackage(uint32_t processedFileCount, struct PackageDesc* outPackageMetadata);
+bool CollectGeoNameForPackage(const char* processedGltfName, struct PackageDesc* outPackageMetadata);
+bool InitTextureMetadataForPackage(struct cgltf_data* pData, struct TexturePackagedDesc* outTextureMetadata);
+bool CollectTextureIndicesForPackage(struct cgltf_data* pData, uint32_t meshIndex, uint32_t primitiveIndex,
+                                     struct TexturePackagedDesc* outTextureMetadata);
+bool GenerateStreamZonesForPackage(struct cgltf_data* pData, uint32_t meshIndex, uint32_t primitiveIndex,
+                                   struct TexturePackagedDesc* outTextureMetadata);
 
 // Error code 0 means success, see AssetPipelineErrorCode for other codes
 int AssetPipelineRun(AssetPipelineParams* assetParams);

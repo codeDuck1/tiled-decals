@@ -40,7 +40,7 @@ PsInVBAlphaTested VS_MAIN( SV_VertexID(uint) vertexID )
 
     Out.position = mul(gPerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, vertexPos);
     Out.texCoord = LoadTexCoord(vertexID);
-	Out.materialID = gIndirectDataBuffer[vertexID]; 
+	Out.meshIdx = gIndirectDataBuffer[vertexID];
 
     RETURN(Out);
 }

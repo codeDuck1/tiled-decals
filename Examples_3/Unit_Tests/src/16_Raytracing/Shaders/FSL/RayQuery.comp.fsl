@@ -226,7 +226,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
                 uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
 
                 BeginNonUniformResourceIndex(geometryIndex, TOTAL_IMGS);
-                matColor = SampleLvlTex2D(gMaterialTextures[geometryIndex], gSamplerTrilinearWrap, uv, 0).rgba;
+					matColor = SampleLvlTex2D(gAllTextures[geometryIndex], gSamplerTrilinearWrap, uv, 0).rgba;
                 EndNonUniformResourceIndex();
 
                 if (matColor.a > 0.5)
@@ -272,9 +272,9 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 			};
 
             uv = uvw.x * uv012[0] + uvw.y * uv012[1] + uvw.z * uv012[2];
-                
+
             BeginNonUniformResourceIndex(geometryIndex, TOTAL_IMGS);
-            matColor = SampleLvlTex2D(gMaterialTextures[geometryIndex], gSamplerTrilinearWrap, uv, 0).rgba;
+				matColor = SampleLvlTex2D(gAllTextures[geometryIndex], gSamplerTrilinearWrap, uv, 0).rgba;
             EndNonUniformResourceIndex();
 		}
 
@@ -342,8 +342,9 @@ void CS_MAIN(SV_DispatchThreadID(uint2) tid)
 
 					float alpha;
 					BeginNonUniformResourceIndex(geometryIndex, TOTAL_IMGS);
-					alpha = SampleLvlTex2D(gMaterialTextures[geometryIndex], gSamplerTrilinearWrap, uv, 0).a;
+						alpha = SampleLvlTex2D(gAllTextures[geometryIndex], gSamplerTrilinearWrap, uv, 0).a;
 					EndNonUniformResourceIndex();
+
 
 					if (alpha > 0.5)
 					{

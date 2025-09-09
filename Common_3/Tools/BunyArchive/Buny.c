@@ -1960,16 +1960,23 @@ static bool bunyArLibCreateArchive(ResourceDirectory rd, const char* dstPath, co
     return success;
 }
 
-bool bunyArLibCreate(ResourceDirectory rd, const char* dstPath, const struct BunyArLibCreateDesc* inDesc)
+bool bunyArLibCreate(ResourceDirectory rd, const char* dstPath, const struct BunyArLibCreateDesc* inDesc, bool skipPreProcess)
 {
     char** strings = NULL;
 
     struct BunyArLibCreateDesc desc;
-    if (!bunyArLibCreatePreprocessDesc(inDesc, &desc, &strings))
+    if (skipPreProcess)
     {
-        LOGF(eERROR, "Failed to preprocess file entries to create archive '%s'", dstPath);
-        bunyArLibCreatePostprocessDesc(&desc, &strings);
-        return false;
+        memcpy(&desc, inDesc, sizeof(struct BunyArLibCreateDesc));
+    }
+    else
+    {
+        if (!bunyArLibCreatePreprocessDesc(inDesc, &desc, &strings))
+        {
+            LOGF(eERROR, "Failed to preprocess file entries to create archive '%s'", dstPath);
+            bunyArLibCreatePostprocessDesc(&desc, &strings);
+            return false;
+        }
     }
 
     struct BunyArLibCreateMetadata md;
@@ -1984,7 +1991,10 @@ bool bunyArLibCreate(ResourceDirectory rd, const char* dstPath, const struct Bun
         success = bunyArLibCreateArchive(rd, dstPath, &desc, &md);
 
     bunyArLibCreateMetadataDestroy(&md);
-    bunyArLibCreatePostprocessDesc(&desc, &strings);
+    if (!skipPreProcess)
+    {
+        bunyArLibCreatePostprocessDesc(&desc, &strings);
+    }
     return success;
 }
 

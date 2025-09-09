@@ -39,11 +39,11 @@ PsOutShadowAlphaTested PS_MAIN( PsInShadowAlphaTested In )
     PsOutShadowAlphaTested Out;
 	Out.depth = 0.0;
 
-	uint materialID = In.materialID;
+	const uint texID = In.meshIdx * TEXTURES_PER_MESH;
 
     float alpha = 0.0f;
-    BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		alpha = SampleTex2D(gDiffuseMaps[materialID], gVBTextureFilter, In.texCoord).a;
+    BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
+		alpha = SampleTex2D(gAllTextures[texID], gVBTextureFilter, In.texCoord).a;
     EndNonUniformResourceIndex();
 	clip(alpha - 0.9);
 

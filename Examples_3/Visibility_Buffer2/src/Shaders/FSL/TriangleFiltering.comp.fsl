@@ -78,8 +78,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 	uint vertexOffset = gMeshConstantsBuffer[batchMeshIndex].vertexOffset;
 	vertexOffset = 0;
 	bool twoSided = (gMeshConstantsBuffer[batchMeshIndex].twoSided == 1);
-	uint matID = gMeshConstantsBuffer[batchMeshIndex].materialID;
-	uint geomSet = gMaterialProps[matID];
+	uint geomSet = gMaterialProps[batchMeshIndex];
 
 	// this is the triangle index, the fetched index still needs to be shifted though...
 	uint triangleIndex = inGroupId.x + batchInputIndexOffset / 3;
@@ -203,9 +202,9 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 									float4 diffuseColor;
 									float  d = 1.5;// max(dot(texCoordDxy.xy, texCoordDxy.xy), dot(texCoordDxy.zw, texCoordDxy.zw));
 									float  lod = log2(d) * 4;// *0.5f;
-
-									BeginNonUniformResourceIndex(matID, MAX_TEXTURE_UNITS);
-									diffuseColor = SampleLvlTex2D(gdiffuseMaps[matID], gSamplerTrilinearWrap, uv, lod);
+									const uint diffuseID  = batchMeshIndex * TEXTURES_PER_MESH;
+									BeginNonUniformResourceIndex(diffuseID, MAX_TEXTURE_UNITS);
+										diffuseColor = SampleLvlTex2D(gAllTextures[diffuseID], gSamplerTrilinearWrap, uv, lod);
 									EndNonUniformResourceIndex();
 									if (diffuseColor.a <= 0.5f)
 										visible = false;

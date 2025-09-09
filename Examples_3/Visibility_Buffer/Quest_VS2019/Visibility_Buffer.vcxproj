@@ -11,7 +11,6 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\src\SanMiguel.h" />
     <ClInclude Include="..\src\Shaders\FSL\GLobal.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\GodrayBlur.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\LightClusters.srt.h" />
@@ -29,7 +28,6 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\Visibility_Buffer.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -113,8 +111,8 @@
       <Command>%(Command)
       set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
-      xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
-      xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
+      xcopy /Y /S /D "$(TheForgeArtDir)Packages\ktx\SanMiguelPak.buny" "%ASSETS%"
+      xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\SanMiguel_3\daytime_cube.tex" "%ASSETS%Textures\SanMiguel_3\"
       xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
       xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
       xcopy /Y /S /D "$(TheForgeRoot)\Common_3\Scripts\*.lua" "%ASSETS%Scripts\"
@@ -160,8 +158,8 @@
       <Command>%(Command)
       set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
-      xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
-      xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
+      xcopy /Y /S /D "$(TheForgeArtDir)Packages\ktx\SanMiguelPak.buny" "%ASSETS%"
+      xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\SanMiguel_3\daytime_cube.tex" "%ASSETS%Textures\SanMiguel_3\"
       xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
       xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
       xcopy /Y /S /D "$(TheForgeRoot)\Common_3\Scripts\*.lua" "%ASSETS%Scripts\"

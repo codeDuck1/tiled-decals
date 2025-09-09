@@ -29,8 +29,8 @@
 const char* gApplicationName = "AssetPipeline";
 
 const AssetPipelineProcessCommand gAssetPipelineCommands[] = {
-    { "-pa", PROCESS_ANIMATIONS }, { "-ptfx", PROCESS_TFX },      { "-pgltf", PROCESS_GLTF },
-    { "-pt", PROCESS_TEXTURES },   { "-pwz", PROCESS_WRITE_ZIP }, { "-pwza", PROCESS_WRITE_ZIP_ALL },
+    { "-pa", PROCESS_ANIMATIONS }, { "-ptfx", PROCESS_TFX },           { "-pgltf", PROCESS_GLTF },   { "-pt", PROCESS_TEXTURES },
+    { "-pwz", PROCESS_WRITE_ZIP }, { "-pwza", PROCESS_WRITE_ZIP_ALL }, { "-pp", PROCESS_PACKAGING },
 };
 COMPILE_ASSERT(TF_ARRAY_COUNT(gAssetPipelineCommands) == PROCESS_COUNT);
 
@@ -72,6 +72,7 @@ void PrintHelp()
     printf("\n\t\t--filter [extension filters]\t: Only zip files with the chosen extensions\n");
     printf("\n\t%s\t(folder to zip)\tProcessWriteZipAll\n", gAssetPipelineCommands[PROCESS_WRITE_ZIP_ALL].mCommandString);
     printf("\n\t\t--filter [subfolders to zip]\t: Only zip folders with the chosen names\n");
+    printf("\n\t%s\t(Assets to package)\tProcessPackaging\n", gAssetPipelineCommands[PROCESS_PACKAGING].mCommandString);
     printf("\nCommon Options:\n");
     printf("\n\t-h | -help\t\t: Print usage information\n");
     printf("\n\t--input [path]\t\t\t: Choose input folder\n");

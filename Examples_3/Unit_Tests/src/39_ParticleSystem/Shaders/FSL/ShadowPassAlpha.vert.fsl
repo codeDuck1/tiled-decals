@@ -61,7 +61,7 @@ PsInShadowAlphaTested VS_MAIN( SV_VertexID(uint) vertexID )
 	}
 
 	Out.texCoord = LoadTexCoord(vertexID);
-	Out.materialID = gIndirectDataBuffer[vertexID]; 
+	Out.meshIdx = gIndirectDataBuffer[vertexID];
 
     RETURN(Out);
 }

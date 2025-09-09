@@ -44,10 +44,10 @@ ROOT_SIGNATURE(DefaultRootSignature)
 PsOut PS_MAIN( PsInAlphaTested In )
 {
 	INIT_MAIN;
-	uint materialID = In.materialID;
 	float4 texColor = f4(0);
-	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-    	texColor = SampleLvlTex2D(gDiffuseMaps[materialID], gSamplerPointClamp, In.texCoord, 0);
+	const uint texID = In.meshIdx * TEXTURES_PER_MESH;
+	BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
+		texColor = SampleLvlTex2D(gAllTextures[texID], gSamplerPointClamp, In.texCoord, 0);
 	EndNonUniformResourceIndex();
 
 	clip(texColor.a < 0.5f ? -1 : 1);

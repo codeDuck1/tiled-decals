@@ -44,6 +44,12 @@
 #define GEOMSET_OPAQUE 0
 #define GEOMSET_ALPHA_CUTOUT 1
 
+#ifndef MAX_TEXTURE_UNITS
+#define MAX_TEXTURE_UNITS 1024U
+#endif
+
+#define TEXTURES_PER_MESH 3
+
 #include "../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferStructs.h.fsl"
 
 #define MAX_BLUR_KERNEL_SIZE 8
@@ -58,7 +64,6 @@ STRUCT(MeshConstants)
 {
 	DATA(uint, indexOffset, None);
 	DATA(uint, vertexOffset, None);
-	DATA(uint, materialID, None);
 	DATA(uint, twoSided, None); //0 or 1
 };
 

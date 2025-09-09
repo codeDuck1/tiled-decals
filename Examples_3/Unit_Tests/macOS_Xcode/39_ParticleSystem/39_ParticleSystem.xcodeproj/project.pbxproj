@@ -33,8 +33,6 @@
 		C95133022010E68A002E584B /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = C95133002010E68A002E584B /* LaunchScreen.storyboard */; };
 		D2E631E11F3472DF005BFBA7 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = D2E631DF1F3472DF005BFBA7 /* MainMenu.xib */; };
 		E6E42F962B180E600039E7CC /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B2087DD121421A13006F372D /* MetalKit.framework */; };
-		E6E431142B190BDF0039E7CC /* SanMiguel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E6E431122B190BDF0039E7CC /* SanMiguel.cpp */; };
-		E6E431162B190C0A0039E7CC /* SanMiguel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = E6E431122B190BDF0039E7CC /* SanMiguel.cpp */; };
 		E95891D1234158F000B68D6A /* libThe-Forge.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C55833D21413EE30019960B /* libThe-Forge.a */; };
 		EC24609E2C94FB790002AE10 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EC24609C2C94FB790002AE10 /* Assets.xcassets */; };
 		EC24609F2C94FB790002AE10 /* Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = EC24609D2C94FB790002AE10 /* Info.plist */; };
@@ -100,8 +98,6 @@
 		C95133012010E68A002E584B /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		C95133032010E68A002E584B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = ../../../Build_Props/XCode/iOS/Info.plist; sourceTree = "<group>"; };
 		D2E631E01F3472DF005BFBA7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
-		E6E4310F2B190B6B0039E7CC /* SanMiguel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SanMiguel.h; sourceTree = "<group>"; };
-		E6E431122B190BDF0039E7CC /* SanMiguel.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = SanMiguel.cpp; sourceTree = "<group>"; };
 		E967DF68233C36C70032E4BA /* libbz2.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libbz2.tbd; path = usr/lib/libbz2.tbd; sourceTree = SDKROOT; };
 		EA463C8B1EF81E8F005AC8C7 /* 39_ParticleSystem.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = 39_ParticleSystem.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		EC24609C2C94FB790002AE10 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = ../../../Build_Props/XCode/MacOS/Assets.xcassets; sourceTree = "<group>"; };
@@ -240,7 +236,6 @@
 		EC66B91F2C9372420004DC3B /* Examples_3 */ = {
 			isa = PBXGroup;
 			children = (
-				EC66B9262C9372B50004DC3B /* Visibility_Buffer */,
 				EC66B9202C9372570004DC3B /* Unit_Tests */,
 			);
 			name = Examples_3;
@@ -270,23 +265,6 @@
 				B2A6E01E2C18373C007992D1 /* 39_ParticleSystem.cpp */,
 			);
 			path = 39_ParticleSystem;
-			sourceTree = "<group>";
-		};
-		EC66B9262C9372B50004DC3B /* Visibility_Buffer */ = {
-			isa = PBXGroup;
-			children = (
-				EC66B9272C9372FC0004DC3B /* src */,
-			);
-			path = Visibility_Buffer;
-			sourceTree = "<group>";
-		};
-		EC66B9272C9372FC0004DC3B /* src */ = {
-			isa = PBXGroup;
-			children = (
-				E6E431122B190BDF0039E7CC /* SanMiguel.cpp */,
-				E6E4310F2B190B6B0039E7CC /* SanMiguel.h */,
-			);
-			path = src;
 			sourceTree = "<group>";
 		};
 		F25E31C52D4933090002574A /* Scripts */ = {
@@ -466,7 +444,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../../../Art\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nSDF=\"$SRCROOT/../../../../Art/SDF\"\n\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n\n# SDF Data\nrsync -u -r \"$SDF/\" \"$DST/SDF\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\" \"TRUE\"\n # Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\" \n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nASSETS=\"$SRCROOT/../../../../Art\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nSDF=\"$SRCROOT/../../../../Art/SDF\"\n\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n\n# SDF Data\nrsync -u -r \"$SDF/\" \"$DST/SDF\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\" \"TRUE\"\n\n# Packages\nrsync -u -r \"$ART/Packages/dds/SanMiguelPak.buny\" \"$DST\"\n\n # Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\" \n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 		E6E430552B181E990039E7CC /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -483,7 +461,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nASSETS=\"$SRCROOT/../../../../Art\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nSDF=\"$SRCROOT/../../../../Art/SDF\"\n\n# Textures\nmkdir \"$DST/Textures/\"\nmkdir \"$DST/Textures/skybox\"\nrsync -u -rv --include '*/' --include '*.tex' --prune-empty-dirs \"$ART/Textures/ktx/SanMiguel_3/\" \"$DST/Textures/SanMiguel_3/\"\nrsync -u \"$ASSETS/Textures/ktx/circlepad.tex\" \"$DST/Textures/\"\nrsync -u -rv --include '*/' --include '*.tex' --prune-empty-dirs \"$ART/Textures/ktx/Particles/\" \"$DST/Textures/Particles/\"\nrsync -u \"$ART/Textures/ktx/PerlinNoise.tex\" \"$DST/Textures/PerlinNoise.tex\"\n\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n\n# Meshes\nmkdir \"$DST/Meshes/\"\nrsync -u -r \"$ART/Meshes/SanMiguel_3/\" \"$DST/Meshes/SanMiguel_3/\"\n\n# Fonts\nrsync -u -r \"$ASSETS/Fonts/\" \"$DST/Fonts\"\n\n# SDF Data\nrsync -u -r \"$SDF/\" \"$DST/SDF\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n\n\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nASSETS=\"$SRCROOT/../../../../Art\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/$PROJECT_NAME\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nSDF=\"$SRCROOT/../../../../Art/SDF\"\n\n# Textures\nmkdir \"$DST/Textures/\"\nmkdir \"$DST/Textures/skybox\"\nrsync -u \"$ASSETS/Textures/ktx/circlepad.tex\" \"$DST/Textures/\"\nrsync -u -rv --include '*/' --include '*.tex' --prune-empty-dirs \"$ART/Textures/ktx/Particles/\" \"$DST/Textures/Particles/\"\nrsync -u \"$ART/Textures/ktx/PerlinNoise.tex\" \"$DST/Textures/PerlinNoise.tex\"\n\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n\n# Fonts\nrsync -u -r \"$ASSETS/Fonts/\" \"$DST/Fonts\"\n\n# SDF Data\nrsync -u -r \"$SDF/\" \"$DST/SDF\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n\n# Packages\nrsync -u -r \"$ART/Packages/ktx/SanMiguelPak.buny\" \"$DST\"\n\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n\n\n";
 		};
 		E6E431322B1911220039E7CC /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -511,7 +489,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E6E431162B190C0A0039E7CC /* SanMiguel.cpp in Sources */,
 				EC2460A62C94FBC80002AE10 /* iOSAppDelegate.m in Sources */,
 				B2E6AD032C1B59C60053251F /* 39_ParticleSystem.cpp in Sources */,
 			);
@@ -522,7 +499,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				EC2460A22C94FB8E0002AE10 /* macOSAppDelegate.m in Sources */,
-				E6E431142B190BDF0039E7CC /* SanMiguel.cpp in Sources */,
 				B2A6E01F2C18373C007992D1 /* 39_ParticleSystem.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

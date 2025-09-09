@@ -47,7 +47,6 @@
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/Rig.h"
 #include "../../../../Common_3/Resources/AnimationSystem/Animation/SkeletonBatcher.h"
 #include "../../../../Common_3/Utilities/RingBuffer.h"
-#include "../../../Visibility_Buffer/src/SanMiguel.h"
 
 // fsl
 
@@ -82,8 +81,6 @@
 #define GENERATE_VALUE(x, y)  y,
 #define INIT_STRUCT(s)        s = { FOREACH_SETTING(GENERATE_VALUE) }
 
-#define ENABLE_STREAMING      1
-
 typedef enum ESettings
 {
     FOREACH_SETTING(GENERATE_ENUM) Count
@@ -98,7 +95,9 @@ struct ConfigSettings
     FOREACH_SETTING(GENERATE_STRUCT)
 } gGpuSettings;
 
-#define SCENE_SCALE 10.0f
+#define SCENE_SCALE      10.0f
+
+#define ENABLE_STREAMING 1
 
 typedef enum OutputMode
 {
@@ -219,7 +218,6 @@ SampleLocations gLocations[4] = { { -4, -4 }, { 4, -4 }, { -4, 4 }, { 4, 4 } };
 //--------------------------------------------------------------------------------------------
 
 // Filenames
-const char* gAnimatedMeshFile = "stormtrooper/riggedMesh.bin"; // Also used for instances
 const char* gSkeletonFile = "stormtrooper/skeleton.ozz";
 const char* gClipFile = "stormtrooper/animations/dance.ozz";
 
@@ -578,21 +576,16 @@ RenderTarget*                   pRenderTargetDebugGodRayMSAA = NULL;
 /************************************************************************/
 Sampler*                        pSamplerTrilinearAniso = NULL;
 Sampler*                        pSamplerPointClamp = NULL;
-/************************************************************************/
 // Bindless texture array
 /************************************************************************/
-Texture**                       gDiffuseMapsStorage = NULL;
-Texture**                       gNormalMapsStorage = NULL;
-Texture**                       gSpecularMapsStorage = NULL;
+size_t                          gAllTexturesCount = 0;
 /************************************************************************/
 // Vertex buffers for the scene
 /************************************************************************/
 static GeometryBufferLoadDesc   gGeometryBufferLoadDesc;
 static uint32_t                 gGeometryBufferVertexBufferCount = 0;
+static Geometry*                pTroopGeometry = NULL;
 static GeometryBuffer*          pGeometryBuffer = NULL;
-static Geometry*                gGeometry[2] = {};
-static Geometry*&               pSanMiguelGeometry = gGeometry[0];
-static Geometry*&               pTroopGeometry = gGeometry[1];
 static GeometryBufferLayoutDesc gGeometryLayout = {};
 #define GET_GEOMETRY_VERTEX_BINDING(semantic) (gGeometryLayout.mSemanticBindings[semantic])
 #define GET_GEOMETRY_VERTEX_BUFFER(semantic)  (pGeometryBuffer->mVertex[GET_GEOMETRY_VERTEX_BINDING(semantic)].pBuffer)
@@ -627,13 +620,16 @@ VBMeshInstance*  pVBMeshInstances = NULL;
 PreSkinContainer gPreSkinContainers[gMaxAnimatedInstances] = {};
 BufferChunk      gPreSkinGeometryChunks[2] = {}; // Position, Normal
 uint32_t         gMaxMeshCount = 0;              // gMainSceneMeshCount + gMaxMeshInstances
-uint32_t         gMaterialCount = 0;
-UIWindowDesc     gGuiWindowDesc;
-UIWindowDesc     gDebugTexturesWindowDesc;
-bool             gGuiActive = true;
-const char*      pGuiOutputSupportsHDRLabel = NULL;
-FontDrawDesc     gFrameTimeDraw;
-uint32_t         gFontID = 0;
+uint32_t         gTextureCount = 0;
+size_t           gTexMeshCount = 0; // Number of meshes using unique textures
+
+UIWindowDesc gGuiWindowDesc;
+UIWindowDesc gDebugTexturesWindowDesc;
+bool         gGuiActive = true;
+const char*  pGuiOutputSupportsHDRLabel = NULL;
+
+FontDrawDesc gFrameTimeDraw;
+uint32_t     gFontID = 0;
 
 UIWindowDesc gHistogramWindowDesc;
 bool         gScaleGeometryPlots = false;
@@ -710,11 +706,14 @@ static FORGE_CONSTEXPR inline uint32_t IndexTypeToSize(uint32_t type)
 /************************************************************************/
 typedef struct WorldSector
 {
-    Scene*    pScene;
-    Geometry* pGeom;
-    int2      mCoords;
-    bool      mGenesisSector;
+    Package*      pPackage;
+    Geometry*     pGeom;
+    GeometryData* pGeomData;
+    int2          mCoords;
+    bool          mGenesisSector;
 } WorldSector;
+
+Package* gGenesisPackage = NULL;
 
 typedef struct WorldLocation
 {
@@ -742,7 +741,7 @@ int firstWorldSectorAvailableIndex()
     int result = -1;
     for (uint32_t i = 0; i < gWorldSectorsCount; i++)
     {
-        if (gWorldSectors[i].pScene == NULL)
+        if (gWorldSectors[i].pPackage == NULL)
         {
             result = i;
             break;
@@ -780,24 +779,24 @@ void calculateWorldLocation(const vec3* cameraLocation, WorldLocation* worldLoca
 }
 void updateWorldSectorMeshConstants(WorldSector* pSector)
 {
-    Geometry* part = gGeometry[0];
-    if (part == NULL)
-    {
-        return;
-    }
-    uint32_t materialID = 0;
-    int      si = pSector->mCoords.x;
-    int      sj = pSector->mCoords.y;
+    Geometry* part = NULL;
+    uint32_t  materialID = 0;
+    int       si = pSector->mCoords.x;
+    int       sj = pSector->mCoords.y;
 
-    Scene* pSharedScene = NULL;
+    Package* pSharedPackage = NULL;
 
     for (uint32_t i = 0; i < gWorldSectorsCount; i++)
     {
-        if (gWorldSectors[i].pScene)
+        if (gWorldSectors[i].pPackage)
         {
-            pSharedScene = gWorldSectors[i].pScene;
-            part = pSharedScene->geom;
+            pSharedPackage = gWorldSectors[i].pPackage;
+            part = gWorldSectors[i].pGeom;
             break;
+        }
+        else
+        {
+            ASSERTMSG(false, "Sector doesn't have a valid Package.");
         }
     }
 
@@ -817,7 +816,11 @@ void updateWorldSectorMeshConstants(WorldSector* pSector)
 
     for (uint32_t di = 0; di < part->mDrawArgCount; ++di)
     {
-        uint32_t flag = pSharedScene ? pSharedScene->materialFlags[di] : 0;
+        uint32_t flag = 0;
+        if (pSharedPackage)
+        {
+            flag = GET_MATERIAL_FLAGS(pSharedPackage->pTextureMetadata->pTextureBundleIDs[di]);
+        }
         uint32_t materialId = materialID++;
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
@@ -861,31 +864,47 @@ void onWorldSectorLoaded(const OnGeometryDataLoadedData* geometryData)
         {
             pvPositions[ii].y += raisedUp;
         }
-        pSector->pGeom = geometryData->geom;
-        /// only genesis sector <first one created> needs to be used to create the bounding boxes used for streaming
-        if (pSector->mGenesisSector)
-        {
-            onStreamingGeometryLoaded(geometryData);
-        }
     }
 }
 
 void loadWorldSector(int si, int sj, bool genesisSector)
 {
-    SyncToken        loadToken = {};
-    Scene*           pSanMiguelScene = NULL;
-    GeometryLoadDesc sceneLoadDesc = {};
-    sceneLoadDesc.pGeometryBuffer = pGeometryBuffer;
-    sceneLoadDesc.pGeometryBufferLayoutDesc = &gGeometryLayout;
-    sceneLoadDesc.pOnGeometryLoaded = onWorldSectorLoaded;
+    Package* pPackage = NULL;
+
     int iSectorIndex = firstWorldSectorAvailableIndex();
     if (iSectorIndex >= 0)
     {
         gWorldSectors[iSectorIndex].mCoords = int2(si, sj);
         gWorldSectors[iSectorIndex].mGenesisSector = genesisSector;
-        sceneLoadDesc.pOnGeometryLoadedUserData = &(gWorldSectors[iSectorIndex]);
-        pSanMiguelScene = initSanMiguel(&sceneLoadDesc, loadToken, true);
-        gWorldSectors[iSectorIndex].pScene = pSanMiguelScene;
+        bool pakLoaded = false;
+
+        PackageLoadDesc packageLoadDesc = {};
+        packageLoadDesc.loadGeoData = false;
+        packageLoadDesc.loadTexData = false;
+        packageLoadDesc.pGeometryBuffer = pGeometryBuffer;
+        packageLoadDesc.pGeometryBufferLayout = &gGeometryLayout;
+        packageLoadDesc.pOnGeometryLoaded = onWorldSectorLoaded;
+        packageLoadDesc.pOnGeometryLoadedUserData = &(gWorldSectors[iSectorIndex]);
+        packageLoadDesc.ppOutPackage = &pPackage;
+        packageLoadDesc.packageName = "SanMiguelPak.buny";
+        pakLoaded = addResourcesFromPackage(&packageLoadDesc);
+
+        if (!pakLoaded)
+        {
+            LOGF(LogLevel::eERROR, "Failed to Load package for sector- %d:%d", si, sj);
+        }
+        else
+        {
+            gWorldSectors[iSectorIndex].pPackage = pPackage;
+
+            const uint32_t    sceneGeoIndex = 0;
+            GeometryLoadDesc* pLoadDesc = &pPackage->pGeoData[sceneGeoIndex];
+            pLoadDesc->ppGeometry = &gWorldSectors[iSectorIndex].pGeom;
+            pLoadDesc->ppGeometryData = &gWorldSectors[iSectorIndex].pGeomData;
+            SyncToken waitToken = {};
+            addResource(pLoadDesc, &waitToken);
+            waitForToken(&waitToken);
+        }
     }
 }
 
@@ -895,17 +914,30 @@ void unloadWorldSector(int si, int sj)
     if (sectorIndex > -1)
     {
         WorldSector* sector = &gWorldSectors[sectorIndex];
-        Scene*       pScene = sector->pScene;
-        if (pScene)
+        Package*     pPackage = sector->pPackage;
+        if (pPackage)
         {
-            removeResource(pScene->geom);
-            removeResource(pScene->geomData);
-            exitSanMiguel(pScene);
-            sector->pScene = NULL;
+            if (sector->pGeom)
+            {
+                removeResource(sector->pGeom);
+                sector->pGeom = NULL;
+            }
+            if (sector->pGeomData)
+            {
+                removeResource(sector->pGeomData);
+                sector->pGeomData = NULL;
+            }
+
+            if (!sector->mGenesisSector)
+            {
+                removeResourcesFromPackage(pPackage);
+            }
+            sector->pPackage = NULL;
         }
     }
 }
 
+#ifdef ENABLE_STREAMING
 static void worldStreamingUpdateThreadFunc(void*)
 {
     acquireMutex(&gWorldStreamingUpdateMutex);
@@ -954,31 +986,7 @@ static void worldStreamingUpdateThreadFunc(void*)
     gWorldStreamingUpdateFinished = true;
     releaseMutex(&gWorldStreamingUpdateMutex);
 }
-
-const char* GetSanMiguelTextureFilename(uint32_t id, StreamingResourceType type)
-{
-    Scene* pSharedScene = NULL;
-    for (uint32_t i = 0; i < gWorldSectorsCount; i++)
-    {
-        if (gWorldSectors[i].pScene)
-        {
-            pSharedScene = gWorldSectors[i].pScene;
-            break;
-        }
-    }
-    ASSERT(pSharedScene);
-
-    switch (type)
-    {
-    case NormalTexture:
-        return pSharedScene->normalMaps[id];
-    case SpecularTexture:
-        return pSharedScene->specularMaps[id];
-    case DiffuseTexture:
-        return pSharedScene->textures[id];
-    }
-    return NULL;
-}
+#endif // ENABLE_STREAMING
 
 /************************************************************************/
 // App implementation
@@ -1243,8 +1251,6 @@ public:
         HiresTimer sceneLoadTimer;
         initHiresTimer(&sceneLoadTimer);
 
-        SyncToken token = {};
-
         /************************************************************************/
         // Allocate Visibility Buffer vertex buffers
         /************************************************************************/
@@ -1364,87 +1370,98 @@ public:
 
         // Main Scene
         gSceneMeshCount = 0;
-        Scene* pSanMiguelScene = NULL;
         initMutex(&gWorldStreamingUpdateMutex);
 
-        int sectorIndex = 0;
+        gWorldSectors[0].mCoords = int2(0, 0);
+        gWorldSectors[0].mGenesisSector = true;
+        gWorldSectors[0].pGeom = NULL;
+        gWorldSectors[0].pGeomData = NULL;
+
+        PackageLoadDesc packageLoadDesc = {};
+        packageLoadDesc.loadGeoData = false;
+#ifdef ENABLE_STREAMING
+        packageLoadDesc.loadTexData = false;
+#else
+        packageLoadDesc.loadTexData = true;
+#endif // ENABLE_STREAMING
+        packageLoadDesc.pGeometryBuffer = pGeometryBuffer;
+        packageLoadDesc.pGeometryBufferLayout = &gGeometryLayout;
+        packageLoadDesc.pOnGeometryLoaded = onWorldSectorLoaded;
+        packageLoadDesc.pOnGeometryLoadedUserData = &(gWorldSectors[0]);
+        packageLoadDesc.ppOutPackage = &gGenesisPackage;
+        packageLoadDesc.packageName = "SanMiguelPak.buny";
+        if (!addResourcesFromPackage(&packageLoadDesc))
+        {
+            LOGF(LogLevel::eERROR, "Failed to Load package for genesis sector");
+            return false;
+        }
+        gWorldSectors[0].pPackage = gGenesisPackage;
+        gSceneMeshCount += (uint32_t)gWorldSectors[0].pPackage->pTextureMetadata[0].mMeshCount;
+
+        const uint32_t    sceneGeoIndex = 0;
+        GeometryLoadDesc* pLoadDesc = &gGenesisPackage->pGeoData[sceneGeoIndex];
+        pLoadDesc->ppGeometry = &gWorldSectors[0].pGeom;
+        pLoadDesc->ppGeometryData = &gWorldSectors[0].pGeomData;
+        SyncToken waitToken = {};
+        addResource(pLoadDesc, &waitToken);
+        waitForToken(&waitToken);
+
+        int sectorIndex = 1;
         for (uint32_t j = 0; j < gWorldSectorsSizeY; j++)
         {
             for (uint32_t i = 0; i < gWorldSectorsSizeX; i++)
             {
+                if (i == 0 && j == 0)
+                    continue;
                 gWorldSectors[sectorIndex].mCoords = int2(i, j);
                 // only first one needs to be used for the debug bound boxes
                 gWorldSectors[sectorIndex].mGenesisSector = (i == 0 && j == 0);
+                gWorldSectors[sectorIndex].pGeom = NULL;
+                gWorldSectors[sectorIndex].pGeomData = NULL;
                 loadWorldSector(i, j, (i == 0 && j == 0));
-                pSanMiguelScene = gWorldSectors[sectorIndex].pScene;
-                gSceneMeshCount += pSanMiguelScene->geom->mDrawArgCount;
+                gSceneMeshCount += (uint32_t)gWorldSectors[sectorIndex].pPackage->pTextureMetadata[0].mMeshCount;
                 sectorIndex++;
             }
         }
+        Geometry* pSanMiguelGeometry = gWorldSectors[0].pGeom;
 
-        Scene* pScene = gWorldSectors[0].pScene;
-        pSanMiguelGeometry = pScene->geom;
+#ifdef ENABLE_STREAMING
+        onStreamingGeometryLoaded(gGenesisPackage);
+#endif
 
         LOGF(LogLevel::eINFO, "Load scene : %f ms", getHiresTimerUSec(&sceneLoadTimer, true) / 1000.0f);
         gMaxMeshCount = gSceneMeshCount + gMaxMeshInstances;
 
-        const uint32_t mainSceneMaterialCount = pScene->materialCount;
-        gMaterialCount = mainSceneMaterialCount + 1; // +1 to store the stormtrooper material too
-        ASSERT(MAX_TEXTURE_UNITS >= gMaterialCount && "Not enough textures slots in the shader to bind all materials");
+        for (uint32_t geoIndex = 0; geoIndex < gGenesisPackage->pPackageMetadata->mGeoCount; geoIndex++)
+        {
+            gTextureCount += (uint32_t)gGenesisPackage->pTextureMetadata[geoIndex].mTextureCount;
+        }
 
-        // Load Instance/Animated Mesh
-        VertexLayout vertexLayout = {};
-        vertexLayout.mAttribCount = 5;
-        vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-        vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-        vertexLayout.mAttribs[0].mBinding = 0;
-        vertexLayout.mAttribs[0].mLocation = 0;
-        vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-        vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
-        vertexLayout.mAttribs[1].mBinding = 1;
-        vertexLayout.mAttribs[1].mLocation = 1;
-        vertexLayout.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
-        vertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_UNORM;
-        vertexLayout.mAttribs[2].mBinding = 2;
-        vertexLayout.mAttribs[2].mLocation = 2;
-        vertexLayout.mAttribs[3].mSemantic = SEMANTIC_WEIGHTS;
-        vertexLayout.mAttribs[3].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
-        vertexLayout.mAttribs[3].mBinding = 3;
-        vertexLayout.mAttribs[3].mLocation = 3;
-        vertexLayout.mAttribs[4].mSemantic = SEMANTIC_JOINTS;
-        vertexLayout.mAttribs[4].mFormat = TinyImageFormat_R16G16B16A16_UINT;
-        vertexLayout.mAttribs[4].mBinding = 4;
-        vertexLayout.mAttribs[4].mLocation = 4;
+        ASSERT(MAX_TEXTURE_UNITS >= gTextureCount && "Not enough textures slots in the shader to bind all materials");
 
-        GeometryLoadDesc instancedMeshDesc = {};
-        instancedMeshDesc.pFileName = gAnimatedMeshFile;
-        instancedMeshDesc.ppGeometryData = &pAnimatedMeshGeomData;
-        instancedMeshDesc.pVertexLayout = &vertexLayout;
-        instancedMeshDesc.ppGeometry = &pTroopGeometry;
-        instancedMeshDesc.pGeometryBuffer = pGeometryBuffer;
-        instancedMeshDesc.pGeometryBufferLayoutDesc = &gGeometryLayout;
-        addResource(&instancedMeshDesc, &token);
-
-        waitForToken(&token);
+        const uint32_t troopGeoIndex = 1;
+        pLoadDesc = &gGenesisPackage->pGeoData[troopGeoIndex];
+        pLoadDesc->ppGeometry = &pTroopGeometry;
+        pLoadDesc->ppGeometryData = &pAnimatedMeshGeomData;
+        waitToken = {};
+        addResource(pLoadDesc, &waitToken);
+        waitForToken(&waitToken);
 
         /************************************************************************/
         // Texture loading
         /************************************************************************/
-        gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
-        gNormalMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
-        gSpecularMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
+        for (uint32_t geoIndex = 0; geoIndex < gGenesisPackage->pPackageMetadata->mGeoCount; geoIndex++)
+        {
+            gTexMeshCount += gGenesisPackage->pTextureMetadata[geoIndex].mMeshCount;
+        }
+
+        gAllTexturesCount = gTexMeshCount * TEXTURES_PER_MESH;
 
 #ifdef ENABLE_STREAMING
-
-        gAppSettings.mLiveTexturesMaxCount = gMaterialCount * 3;
-
+        gAppSettings.mLiveTexturesMaxCount = gTextureCount;
         StreamingDesc streamingDesc = {};
-
-        streamingDesc.getTextureFilename = GetSanMiguelTextureFilename;
-        streamingDesc.ppTextures = gDiffuseMapsStorage;
-        streamingDesc.ppNormalMaps = gNormalMapsStorage;
-        streamingDesc.ppSpecularMaps = gSpecularMapsStorage;
-        streamingDesc.mLiveCountMax = gAppSettings.mLiveTexturesMaxCount;
+        streamingDesc.mTotalTextureCount = (uint32_t)gAllTexturesCount;
+        streamingDesc.mLiveCountMax = gTextureCount;
         streamingDesc.mRemovalDelay = gDataBufferCount + 1;
         streamingDesc.pRenderer = pRenderer;
         // TODO : each platform should be separately investigated what is the optimal heap size
@@ -1459,66 +1476,7 @@ public:
         {
             gStreamingTexturesChanged[i] = false;
         }
-
-        // get the default 1x1 textures to immediately start rendering without loading any textures
-        StreamingState streamingState = {};
-        getStreamingState(&streamingState);
-        for (uint32_t i = 0; i < mainSceneMaterialCount; ++i)
-        {
-            gDiffuseMapsStorage[i] = streamingState.pDefaultDiffuseTexture;
-            gNormalMapsStorage[i] = streamingState.pDefaultNormalTexture;
-            gSpecularMapsStorage[i] = streamingState.pDefaultSpecularTexture;
-        }
-
-#else
-
-        for (uint32_t i = 0; i < mainSceneMaterialCount; ++i)
-        {
-            TextureLoadDesc desc = {};
-            desc.pFileName = pScene->textures[i];
-            desc.ppTexture = &gDiffuseMapsStorage[i];
-            // Textures representing color should be stored in SRGB or HDR format
-            desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-            addResource(&desc, NULL);
-            desc = {};
-
-            desc.pFileName = pScene->normalMaps[i];
-            desc.ppTexture = &gNormalMapsStorage[i];
-            addResource(&desc, NULL);
-            desc = {};
-
-            desc.pFileName = pScene->specularMaps[i];
-            desc.ppTexture = &gSpecularMapsStorage[i];
-            addResource(&desc, NULL);
-        }
 #endif // ENABLE_STREAMING
-       // Load stormtrooper materials and place them at the end of the material texture arrays
-        {
-            const uint32_t materialID = mainSceneMaterialCount; // Place after the main scene materials
-
-            const char* pDiffuseFilename = "Stormtrooper_D.tex";
-            // We don't have normal or specular for the stormtrooper
-            // We use material at index 0 because it's the ones used for the ForgeFlags and contains default normal and specular textures
-            const char* pNormalFilename = pScene->normalMaps[0];
-            const char* pSpecularFilename = pScene->specularMaps[0];
-
-            TextureLoadDesc desc = {};
-            desc.pFileName = pDiffuseFilename;
-            desc.ppTexture = &gDiffuseMapsStorage[materialID];
-            // Textures representing color should be stored in SRGB or HDR format
-            desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-            addResource(&desc, NULL);
-            desc = {};
-
-            desc.pFileName = pNormalFilename; // We don't have a
-            desc.ppTexture = &gNormalMapsStorage[materialID];
-            addResource(&desc, NULL);
-            desc = {};
-
-            desc.pFileName = pSpecularFilename;
-            desc.ppTexture = &gSpecularMapsStorage[materialID];
-            addResource(&desc, NULL);
-        }
 
         /************************************************************************/
         // Init visibility buffer
@@ -1532,9 +1490,11 @@ public:
         initHiresTimer(&vbSetupTimer);
 
         // Get indices count per geomset
-        for (uint32_t i = 0; i < pSanMiguelGeometry->mDrawArgCount; ++i)
+        const uint32_t samMiguelGeoIndex = 0;
+        for (uint32_t meshIndex = 0; meshIndex < pSanMiguelGeometry->mDrawArgCount; ++meshIndex)
         {
-            const MaterialFlags materialFlags = pScene->materialFlags[i];
+            MaterialFlags materialFlags =
+                GET_MATERIAL_FLAGS(gGenesisPackage->pTextureMetadata[samMiguelGeoIndex].pTextureBundleIDs[meshIndex]);
 
             uint32_t geomSet = GEOMSET_OPAQUE;
             if (materialFlags & MATERIAL_FLAG_ALPHA_TESTED)
@@ -1542,10 +1502,8 @@ public:
             if (materialFlags & MATERIAL_FLAG_TRANSPARENT)
                 geomSet = GEOMSET_ALPHA_BLEND;
 
-            visibilityBufferFilteredIndexCount[geomSet] += (pSanMiguelGeometry->pDrawArgs + i)->mIndexCount * gWorldSectorsCount;
+            visibilityBufferFilteredIndexCount[geomSet] += (pSanMiguelGeometry->pDrawArgs + meshIndex)->mIndexCount * gWorldSectorsCount;
         }
-
-        removeGeometryShadowData(pScene->geomData);
 
         // Add  dynamic instances
         for (uint32_t i = 0; i < gStaticMeshInstanceCount; ++i)
@@ -1662,9 +1620,9 @@ public:
         }
         HiresTimer setupBuffersTimer;
         initHiresTimer(&setupBuffersTimer);
-        addTriangleFilteringBuffers(pScene);
+        addTriangleFilteringBuffers();
 
-        addPixelCoverageBuffers(pScene->materialCount);
+        addPixelCoverageBuffers((uint32_t)gTexMeshCount);
 
         UpdateVBMeshFilterGroupsDesc updateVBMeshFilterGroupsDesc = {};
         updateVBMeshFilterGroupsDesc.mNumMeshInstance = gMaxMeshCount;
@@ -1732,13 +1690,12 @@ public:
         /************************************************************************/
         for (uint32_t i = 0; i < gWorldSectorsCount; i++)
         {
-            Scene* pScene = gWorldSectors[i].pScene;
-            if (pScene)
+            Package* pPackage = gWorldSectors[i].pPackage;
+            if (pPackage)
             {
-                // Destroy scene buffers
-                removeResource(pScene->geom);
-                removeResource(pScene->geomData);
-                exitSanMiguel(pScene);
+                removeResource(gWorldSectors[i].pGeom);
+                removeResource(gWorldSectors[i].pGeomData);
+                removeResourcesFromPackage(pPackage);
             }
         }
         exitMutex(&gWorldStreamingUpdateMutex);
@@ -1781,25 +1738,8 @@ public:
 
         exitStreamingInterface();
 
-        // only textures for storm troopers here
-        removeResource(gDiffuseMapsStorage[gMaterialCount - 1]);
-        removeResource(gNormalMapsStorage[gMaterialCount - 1]);
-        removeResource(gSpecularMapsStorage[gMaterialCount - 1]);
-
-#else
-        // Remove Textures
-        for (uint32_t i = 0; i < gMaterialCount; ++i)
-        {
-            removeResource(gDiffuseMapsStorage[i]);
-            removeResource(gNormalMapsStorage[i]);
-            removeResource(gSpecularMapsStorage[i]);
-        }
-
 #endif
 
-        tf_free(gDiffuseMapsStorage);
-        tf_free(gNormalMapsStorage);
-        tf_free(gSpecularMapsStorage);
         tf_free(pVBMeshInstances);
 
         /************************************************************************/
@@ -2115,7 +2055,7 @@ public:
 
         StreamingUpdateDesc streamingUpdate = {};
         streamingUpdate.mCameraPosition = camInSector;
-        streamingUpdate.mMaxLiveMaterials = gAppSettings.mLiveTexturesMaxCount / 3;
+        streamingUpdate.mMaxLiveMaterials = gAppSettings.mLiveTexturesMaxCount;
         streamingUpdate.mMode = (gAppSettings.mUsePixelCoverage) ? StreamingPixelCoverage : StreamingBoundingBoxes;
         uint32_t frameIdx = 1 - (gFrameCount % gDataBufferCount);
 
@@ -2123,11 +2063,10 @@ public:
         {
             streamingUpdate.pPixelCoverageData = (uint32_t*)gPixelCoverageBuffers[frameIdx]->pCpuMappedAddress;
         }
-        updateStreaming(&streamingUpdate);
 
-        StreamingState streamingState = {};
-        getStreamingState(&streamingState);
-        if (streamingState.mState == StreamingActive)
+        bool updateDescriptors = updateStreaming(&streamingUpdate);
+
+        if (updateDescriptors)
         {
             for (uint32_t i = 0; i < gDataBufferCount; i++)
             {
@@ -2168,7 +2107,6 @@ public:
 
             releaseMutex(&gWorldStreamingUpdateMutex);
         }
-
 #endif
         updateUniformData(gFrameCount % gDataBufferCount);
 
@@ -2336,6 +2274,7 @@ public:
                 endUpdateResource(&update);
             }
 
+#ifdef ENABLE_STREAMING
             // Update textures after streaming
             if (gStreamingTexturesChanged[frameIdx])
             {
@@ -2353,19 +2292,16 @@ public:
                 }
 #endif
 
-                DescriptorData perFrameParams[3] = {};
-                perFrameParams[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gDiffuseMaps);
-                perFrameParams[0].mCount = gMaterialCount;
-                perFrameParams[0].ppTextures = gDiffuseMapsStorage;
-                perFrameParams[1].mIndex = SRT_RES_IDX(SrtData, PerFrame, gNormalMaps);
-                perFrameParams[1].mCount = gMaterialCount;
-                perFrameParams[1].ppTextures = gNormalMapsStorage;
-                perFrameParams[2].mIndex = SRT_RES_IDX(SrtData, PerFrame, gSpecularMaps);
-                perFrameParams[2].mCount = gMaterialCount;
-                perFrameParams[2].ppTextures = gSpecularMapsStorage;
-                updateDescriptorSet(pRenderer, frameIdx, pDescriptorSetPerFrame, 3, perFrameParams);
+                StreamingState currState;
+                getStreamingState(&currState);
+                DescriptorData perFrameParams[1] = {};
+                perFrameParams[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gAllTextures);
+                perFrameParams[0].mCount = (uint32_t)gAllTexturesCount;
+                perFrameParams[0].ppTextures = currState.ppOrderedTextures;
+                updateDescriptorSet(pRenderer, frameIdx, pDescriptorSetPerFrame, 1, perFrameParams);
                 gStreamingTexturesChanged[frameIdx] = false;
             }
+#endif
 
             BufferUpdateDesc update = { pPerFrameVBUniformBuffers[VB_UB_GRAPHICS][frameIdx] };
             beginUpdateResource(&update);
@@ -2694,8 +2630,9 @@ public:
     void prepareDescriptorSets()
     {
         // Persistent set
-        Texture*       godrayTextures[] = { pRenderTargetGodRay[0]->pTexture, pRenderTargetGodRay[1]->pTexture };
-        DescriptorData persistentSetParams[19] = {};
+        Texture*           godrayTextures[] = { pRenderTargetGodRay[0]->pTexture, pRenderTargetGodRay[1]->pTexture };
+        constexpr uint32_t PERSIST_PARAM_COUNT = 19;
+        DescriptorData     persistentSetParams[PERSIST_PARAM_COUNT] = {};
         persistentSetParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBTex);
         persistentSetParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
         persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexPositionBuffer);
@@ -2737,7 +2674,7 @@ public:
         persistentSetParams[18].mIndex = SRT_RES_IDX(SrtData, Persistent, gMSAAStencil);
         persistentSetParams[18].ppTextures = &pRenderTargetMSAAEdges->pTexture;
         persistentSetParams[18].mBindStencilResource = true;
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 19, persistentSetParams);
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, PERSIST_PARAM_COUNT, persistentSetParams);
 
         DescriptorData vbPassTransparentParams[3] = {};
         vbPassTransparentParams[0].mIndex = SRT_RES_IDX(SrtVisibilityPassData, PerBatch, gHeadIndexBufferUAV);
@@ -2747,9 +2684,9 @@ public:
         vbPassTransparentParams[2].mIndex = SRT_RES_IDX(SrtVisibilityPassData, PerBatch, gGeometryCountBuffer);
         vbPassTransparentParams[2].ppBuffers = &pGeometryCountBufferOIT;
         updateDescriptorSet(pRenderer, 0, pDescriptorSetVisibilityPassTransparentPerBatch, 3, vbPassTransparentParams);
+
         // PerFrame set
         DescriptorData perFrameParams[19] = {};
-
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             perFrameParams[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gJointMatrixes);
@@ -2784,16 +2721,17 @@ public:
             perFrameParams[14].ppTextures = &pRenderTargetMSAA->pTexture;
             perFrameParams[15].mIndex = SRT_RES_IDX(SrtData, PerFrame, gHistoryTexVBShade);
             perFrameParams[15].ppTextures = &pHistoryRenderTarget[i]->pTexture;
-            perFrameParams[16].mIndex = SRT_RES_IDX(SrtData, PerFrame, gDiffuseMaps);
-            perFrameParams[16].mCount = gMaterialCount;
-            perFrameParams[16].ppTextures = gDiffuseMapsStorage;
-            perFrameParams[17].mIndex = SRT_RES_IDX(SrtData, PerFrame, gNormalMaps);
-            perFrameParams[17].mCount = gMaterialCount;
-            perFrameParams[17].ppTextures = gNormalMapsStorage;
-            perFrameParams[18].mIndex = SRT_RES_IDX(SrtData, PerFrame, gSpecularMaps);
-            perFrameParams[18].mCount = gMaterialCount;
-            perFrameParams[18].ppTextures = gSpecularMapsStorage;
-            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 19, perFrameParams);
+            perFrameParams[16].mIndex = SRT_RES_IDX(SrtData, PerFrame, gAllTextures);
+            perFrameParams[16].mCount = (uint32_t)gAllTexturesCount;
+#ifdef ENABLE_STREAMING
+            StreamingState currState;
+            getStreamingState(&currState);
+            perFrameParams[16].ppTextures = currState.ppOrderedTextures;
+#else
+            perFrameParams[16].ppTextures = gGenesisPackage->ppAllTextures;
+#endif // ENABLE_STREAMING
+
+            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 17, perFrameParams);
         }
 
         // resolve VRS set
@@ -4108,9 +4046,8 @@ public:
     // This method sets the contents of the buffers to indicate the rendering pass that
     // the whole scene triangles must be rendered (no cluster / triangle filtering).
     // This is useful for testing purposes to compare visual / performance results.
-    void addTriangleFilteringBuffers(Scene* pScene_)
+    void addTriangleFilteringBuffers()
     {
-        UNREF_PARAM(pScene_);
         /************************************************************************/
         // Mesh constants
         /************************************************************************/
@@ -4120,12 +4057,12 @@ public:
         }
 
         // create mesh constants buffer
-        Geometry* staticPart = gGeometry[0];
+        Geometry* staticPart = gWorldSectors[0].pGeom;
         uint32_t  materialID = staticPart->mDrawArgCount;
         uint32_t  vertexCount = staticPart->mVertexCount * (gWorldSectorsSizeX * gWorldSectorsSizeY);
         uint32_t  meshCount = staticPart->mDrawArgCount * (gWorldSectorsSizeX * gWorldSectorsSizeY);
 
-        Geometry* skinnedPart = gGeometry[1];
+        Geometry* skinnedPart = pTroopGeometry;
         for (uint32_t instanceIdx = 0; instanceIdx < gMaxMeshInstances; ++instanceIdx)
         {
             for (uint32_t di = 0; di < skinnedPart->mDrawArgCount; ++di)
@@ -4371,7 +4308,7 @@ public:
         const float    aspectRatioInv = (float)height / width;
         const uint32_t frameIdx = currentFrameIdx;
         PerFrameData*  currentFrame = &gPerFrame[frameIdx];
-        Scene*         pScene = gWorldSectors[0].pScene;
+        Package*       pPackage = gWorldSectors[0].pPackage;
 
         mat4         cameraModel = mat4::scale(vec3(SCENE_SCALE));
         CameraMatrix cameraView = pCamera->getViewMatrix();
@@ -4412,9 +4349,9 @@ public:
         currentFrame->gPerFrameUniformData.lightDir = (vec4(lightDir));
         currentFrame->gPerFrameUniformData.twoOverRes = twoOverRes;
         currentFrame->gPerFrameUniformData.esmControl = gAppSettings.mEsmControl;
-        if (pScene)
+        if (pPackage)
         {
-            currentFrame->gPerFrameUniformData.materialCount = pScene->materialCount;
+            currentFrame->gPerFrameUniformData.meshCount = (uint32_t)gTexMeshCount;
         }
         currentFrame->gPerFrameUniformData.mGodRayScatterFactor = gGodRayConstant.mScatterFactor;
         currentFrame->gPerFrameUniformData.drawVRSDebug = gAppSettings.mDrawDebugTargets ? 1.0f : 0.0f;
@@ -4567,13 +4504,12 @@ public:
             }
 #ifdef ENABLE_STREAMING
             {
-                Scene* pScene = gWorldSectors[0].pScene;
                 uiLayoutAutoRows(1);
                 uiCheckbox("Draw Debug Boxes", &gAppSettings.mDrawDebugBoxes);
                 uiCheckbox("Use Pixel Coverage", &gAppSettings.mUsePixelCoverage);
                 uiLayoutAutoRows(2);
                 uiLabel("Max live Textures", ALIGN_LEFT);
-                uiSliderUint(&gAppSettings.mLiveTexturesMaxCount, 0, pScene->materialCount * 3, 1);
+                uiSliderUint(&gAppSettings.mLiveTexturesMaxCount, 0, (uint32_t)gTextureCount, 1);
             }
 #endif
             uiLayoutAutoRows(1);

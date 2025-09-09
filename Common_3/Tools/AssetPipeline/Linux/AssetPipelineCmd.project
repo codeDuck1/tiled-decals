@@ -19,6 +19,7 @@
 	<File Name="../../ThirdParty/OpenSource/TinyTIFF/src/tinytiffreader.c"/>
   </VirtualDirectory>  
   <VirtualDirectory Name="src">
+    <File Name="../src/AssetPipeline_Packaging.cpp"/>
     <File Name="../../../OS/Linux/LinuxToolsFileSystem.c"/>
     <File Name="../../../Utilities/FileSystem/ToolFileSystem.c"/>
     <File Name="../src/AssetPipeline_Textures.cpp"/>

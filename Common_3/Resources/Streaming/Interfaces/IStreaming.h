@@ -47,14 +47,12 @@ enum StreamingMode
 
 typedef struct StreamingState
 {
-    uint64_t mHeapSize;
-    uint64_t mUsedHeapMemory;
-    uint64_t mLiveTexturesCount;
-    uint64_t mFreeChunksCount;
-    Texture* pDefaultDiffuseTexture;
-    Texture* pDefaultNormalTexture;
-    Texture* pDefaultSpecularTexture;
-
+    uint64_t             mHeapSize;
+    uint64_t             mUsedHeapMemory;
+    uint64_t             mLiveTexturesCount;
+    uint64_t             mFreeChunksCount;
+    Texture*             pDefaultTexture;
+    Texture**            ppOrderedTextures;
     StreamingSystemState mState;
 } StreamingState;
 
@@ -62,20 +60,20 @@ typedef const char* (*GetTextureFilenameFn)(uint32_t id, StreamingResourceType t
 
 typedef struct StreamingDesc
 {
+    // Number of stream zones i.e number of meshes.
     uint32_t mZonesCount;
+    // Total number of texture pointers used for the descriptors
+    uint32_t mTotalTextureCount;
+    // Number of textures currently loaded
     uint32_t mLiveCount;
+    // Maximum number of textures that can be loaded
     uint32_t mLiveCountMax;
+    // Number of frames to wait before unloading a texture.
     uint32_t mRemovalDelay;
+    // Size of the texture heap
     uint64_t mTexturesHeapSize;
 
-    Texture** ppTextures;
-    Texture** ppNormalMaps;
-    Texture** ppSpecularMaps;
-
     Renderer* pRenderer;
-
-    GetTextureFilenameFn getTextureFilename;
-
 } StreamingDesc;
 
 typedef struct StreamingUpdateDesc
@@ -88,8 +86,8 @@ typedef struct StreamingUpdateDesc
 } StreamingUpdateDesc;
 
 FORGE_RENDERER_API void initStreamingInterface(StreamingDesc* pDesc);
-FORGE_RENDERER_API void updateStreaming(const StreamingUpdateDesc* pStreamingLocation);
+FORGE_RENDERER_API bool updateStreaming(const StreamingUpdateDesc* pStreamingLocation);
 FORGE_RENDERER_API void getStreamingState(StreamingState* pStreamingState);
 FORGE_RENDERER_API void cmdStreamingDebugDraw(Cmd* cmd);
 FORGE_RENDERER_API void exitStreamingInterface();
-FORGE_RENDERER_API void onStreamingGeometryLoaded(const OnGeometryDataLoadedData* geometryData);
+FORGE_RENDERER_API void onStreamingGeometryLoaded(const Package* pPackage);

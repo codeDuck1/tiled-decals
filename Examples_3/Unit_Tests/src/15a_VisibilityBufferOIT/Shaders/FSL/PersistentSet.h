@@ -53,5 +53,4 @@ BEGIN_SRT_SET(Persistent)
     DECL_TEXTURE(Persistent, Tex2D(uint2), gMSAAStencil)
 #endif
 END_SRT_SET(Persistent)
-
     

@@ -40,8 +40,10 @@
 		B2B33C302980101900A5D377 /* ToolFileSystem.c in Sources */ = {isa = PBXBuildFile; fileRef = B2B33C2D2980101400A5D377 /* ToolFileSystem.c */; };
 		E6E31A612C3C79F4001A8714 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E6E31A582C3C79F4001A8714 /* CoreHaptics.framework */; };
 		ED8E564328F404EF00E83F1F /* AssetPipeline_Textures.cpp in Sources */ = {isa = PBXBuildFile; fileRef = ED8E563C28F404EF00E83F1F /* AssetPipeline_Textures.cpp */; };
+		F22DC2832E2E6CFB000B2865 /* AssetPipeline_Packaging.cpp in Sources */ = {isa = PBXBuildFile; fileRef = F22DC2822E2E6CFB000B2865 /* AssetPipeline_Packaging.cpp */; };
 		F237059F2E411A210095CA67 /* tinytiff_ctools_internal.c in Sources */ = {isa = PBXBuildFile; fileRef = F237059D2E411A210095CA67 /* tinytiff_ctools_internal.c */; };
 		F23705A02E411A210095CA67 /* tinytiffreader.c in Sources */ = {isa = PBXBuildFile; fileRef = F237059E2E411A210095CA67 /* tinytiffreader.c */; };
+
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -168,6 +170,7 @@
 		E6E31A582C3C79F4001A8714 /* CoreHaptics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreHaptics.framework; path = System/Library/Frameworks/CoreHaptics.framework; sourceTree = SDKROOT; };
 		ED1CAE9C28F45666007987B9 /* ispc_texcomp.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = ispc_texcomp.xcodeproj; path = ../../../../Common_3/Tools/ThirdParty/OpenSource/ISPCTextureCompressor/ispc_texcomp.xcodeproj; sourceTree = "<group>"; };
 		ED8E563C28F404EF00E83F1F /* AssetPipeline_Textures.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = AssetPipeline_Textures.cpp; path = ../src/AssetPipeline_Textures.cpp; sourceTree = "<group>"; };
+		F22DC2822E2E6CFB000B2865 /* AssetPipeline_Packaging.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; name = AssetPipeline_Packaging.cpp; path = ../src/AssetPipeline_Packaging.cpp; sourceTree = SOURCE_ROOT; };
 		F237059D2E411A210095CA67 /* tinytiff_ctools_internal.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = tinytiff_ctools_internal.c; path = ../../ThirdParty/OpenSource/TinyTIFF/src/tinytiff_ctools_internal.c; sourceTree = "<group>"; };
 		F237059E2E411A210095CA67 /* tinytiffreader.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = tinytiffreader.c; path = ../../ThirdParty/OpenSource/TinyTIFF/src/tinytiffreader.c; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -295,6 +298,7 @@
 		B231A11523F2DBC3006D7450 /* Source */ = {
 			isa = PBXGroup;
 			children = (
+				F22DC2822E2E6CFB000B2865 /* AssetPipeline_Packaging.cpp */,
 				F237059D2E411A210095CA67 /* tinytiff_ctools_internal.c */,
 				F237059E2E411A210095CA67 /* tinytiffreader.c */,
 				B2B33C2D2980101400A5D377 /* ToolFileSystem.c */,
@@ -460,6 +464,7 @@
 				F23705A02E411A210095CA67 /* tinytiffreader.c in Sources */,
 				AC2BCDF82B616CDC00DB94BE /* vertexcodec.cpp in Sources */,
 				ED8E564328F404EF00E83F1F /* AssetPipeline_Textures.cpp in Sources */,
+				F22DC2832E2E6CFB000B2865 /* AssetPipeline_Packaging.cpp in Sources */,
 				AC2BCDFD2B616CDC00DB94BE /* vertexfilter.cpp in Sources */,
 				AC2BCDF52B616CDC00DB94BE /* vcacheoptimizer.cpp in Sources */,
 				AC2BCDFA2B616CDC00DB94BE /* spatialorder.cpp in Sources */,

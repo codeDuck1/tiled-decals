@@ -21,15 +21,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
-      <Filter>Source</Filter>
-    </ClCompile>
     <ClCompile Include="..\src\39_ParticleSystem\39_ParticleSystem.cpp">
       <Filter>Source</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h">
-      <Filter>Headers</Filter>
-    </ClInclude>
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\LightClusters.srt.h">
       <Filter>Headers</Filter>
     </ClInclude>

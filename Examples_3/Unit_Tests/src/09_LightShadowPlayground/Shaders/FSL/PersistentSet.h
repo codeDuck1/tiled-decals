@@ -86,7 +86,5 @@
 		DECL_TEXTURE(Persistent, Tex3D(float), gSDFVolumeTextureAtlas)
 		DECL_TEXTURE(Persistent, TexCube(float4), gSkyboxTex)
 		DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gIndexTextureArray, 10)
-        DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gDiffuseMaps, MAX_TEXTURE_UNITS)
-        DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gNormalMaps, MAX_TEXTURE_UNITS)
-		DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gSpecularMaps, MAX_TEXTURE_UNITS)
+        DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gAllTextures, MAX_TEXTURE_UNITS)
 	END_SRT_SET(Persistent)

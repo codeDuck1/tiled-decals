@@ -12,12 +12,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\..\Common_3\Renderer\VisibilityBuffer2\VisibilityBuffer2.cpp" />
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\Visibility_Buffer.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Common_3\Renderer\Interfaces\IVisibilityBuffer2.h" />
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\src\Shaders\FSL\Display.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\GodrayBlur.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\LightClusters.srt.h" />
@@ -137,6 +135,7 @@
       <Command>        %(Command)
         xcopy /Y /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
         xcopy /Y /D "..\src\GPUCfg\gpu.cfg" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
@@ -181,6 +180,7 @@
       <Command>        %(Command)
         xcopy /Y /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
         xcopy /Y /D "..\src\GPUCfg\gpu.cfg" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>

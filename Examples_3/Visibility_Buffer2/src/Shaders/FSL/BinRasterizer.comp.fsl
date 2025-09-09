@@ -94,7 +94,6 @@ void CS_MAIN(SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId)
         uint triangleIndex = GetTriIndexFromTriData(triangleData);
         uint geomSet       = GetGeomSetFromTriData(triangleData);
         uint batchID       = GetBatchIdFromTriData(triangleData);
-        uint materialID = gMeshConstantsBuffer[batchID].materialID;
 
         float2 uvs[3];
 
@@ -233,8 +232,9 @@ void CS_MAIN(SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId)
                         float  lod = log2(d)*2;// *0.5f;
 
                         float2 uv = uv1020.xy * texCoord.x + uv1020.zw * texCoord.y + uvs[0];
-                        BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-                        diffuseColor = SampleLvlTex2D(gdiffuseMaps[materialID], gSamplerTrilinearWrap, uv, lod);
+                        const uint diffuseID  = batchID * TEXTURES_PER_MESH;
+                        BeginNonUniformResourceIndex(diffuseID, MAX_TEXTURE_UNITS);
+                            diffuseColor = SampleLvlTex2D(gAllTextures[diffuseID], gSamplerTrilinearWrap, uv, lod);
                         EndNonUniformResourceIndex();
                         if (diffuseColor.a <= 0.5f)
                             visible = false;

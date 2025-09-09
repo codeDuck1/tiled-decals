@@ -84,9 +84,8 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	uint index1 = LoadByte(gFilteredIndexBuffer, triIdx1 << 2);
 	uint index2 = LoadByte(gFilteredIndexBuffer, triIdx2 << 2);
 
-	uint materialID = gIndirectDataBuffer[index0];
-	MeshConstants meshConstant = gMeshConstantsBuffer[materialID];
-
+	uint meshIdx = gIndirectDataBuffer[index0];
+	MeshConstants meshConstant = gMeshConstantsBuffer[meshIdx];
 	// Load vertex data of the 3 vertices
 	float3 v0pos = asfloat(LoadByte4(gVertexPositionBuffer, index0 * 12)).xyz;
 	float3 v1pos = asfloat(LoadByte4(gVertexPositionBuffer, index1 * 12)).xyz;
@@ -151,10 +150,17 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float4 normalMapData;
 	float4 diffuseColor;
 	float4 specularColor;
-	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		diffuseColor  = SampleGradTex2D(gDiffuseMaps[materialID],  gTextureSampler, texCoord, texCoordDX, texCoordDY);
-		normalMapData = SampleGradTex2D(gNormalMaps[materialID],   gTextureSampler, texCoord, texCoordDX, texCoordDY);
-		specularColor = SampleGradTex2D(gSpecularMaps[materialID], gTextureSampler, texCoord, texCoordDX, texCoordDY);
+	uint diffuseID  = meshIdx * TEXTURES_PER_MESH;
+	uint normID		= diffuseID + 1;
+	uint specID		= diffuseID + 2;
+	BeginNonUniformResourceIndex(normID, MAX_TEXTURE_UNITS);
+		normalMapData = SampleGradTex2D(gAllTextures[normID], gTextureSampler, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	BeginNonUniformResourceIndex(diffuseID, MAX_TEXTURE_UNITS);
+		diffuseColor  = SampleGradTex2D(gAllTextures[diffuseID], gTextureSampler, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	BeginNonUniformResourceIndex(specID, MAX_TEXTURE_UNITS);
+		specularColor = SampleGradTex2D(gAllTextures[specID], gTextureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
 	// reconstruct encoded normals...
@@ -183,13 +189,13 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	
 	float Roughness = clamp(specularColor.a, 0.05f, 0.99f);
 	float Metallic = specularColor.b;
-	if (materialID == 203)
+	if (meshIdx == 203)
 	{
 		Roughness = gPerFrameConstants.groundRoughness;
 		Metallic = gPerFrameConstants.groundMetallic;
 	}
 
-	bool isTwoSided =  (geomSet == GEOMSET_ALPHA_CUTOUT) && (gMeshConstantsBuffer[materialID].twoSided == 1);
+	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && (gMeshConstantsBuffer[meshIdx].twoSided == 1);
 
 	float3 ViewVec = normalize(gPerFrameConstants.camPos.xyz - wsPosition.xyz);
 	float NoV = dot(normal, ViewVec);

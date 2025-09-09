@@ -26,36 +26,39 @@
 #include "Interfaces/IStreaming.h"
 #include "../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 
-enum StreamingZoneState
-{
-    StreamStateNotLoaded = 0,
-    StreamStateLoaded
-};
-
 typedef struct StreamingZone
-{
-    vec3               mMin;
-    vec3               mMax;
-    vec3               mCenter;
-    StreamingZoneState mState;
-    HeapChunk          mAllocations[3];
-    uint32_t           mLastLoaded;
+{ //-V802
+    vec3             mMin;
+    vec3             mMax;
+    vec3             mCenter;
+    TextureID        colorTexID;
+    TextureLoadDesc* pColorLoadDesc;
+    TextureID        normTexID;
+    TextureLoadDesc* pNormLoadDesc;
+    TextureID        specTexID;
+    TextureLoadDesc* pSpecTexLoadDesc;
+    uint32_t         mLastLoaded;
 } StreamingZone;
 
 typedef struct RemovalRequest
 {
-    uint32_t delay;
-    int      boxIdx;
-
-    Texture* pTexture;
-    Texture* pNormal;
-    Texture* pSpecular;
+    uint32_t  delay;
+    TextureID texID;
+    Texture*  pTexture;
 } RemovalRequest;
+
+typedef struct LoadRequest
+{
+    TextureID texID;
+    uint32_t  orderedIndex;
+    SyncToken loadToken;
+} LoadRequest;
 
 typedef struct Streamer
 {
     StreamingZone* pZones;
     uint32_t       mZonesCount;
+    uint32_t       mTotalTextureCount;
     uint32_t       mLiveCount;
     uint32_t       mLiveCountMax;
     int            mLastLoadedIndex;
@@ -63,41 +66,36 @@ typedef struct Streamer
 
     StreamingSystemState mState;
 
+    uint8_t*   pTextureReferenceCount;
+    Texture**  ppAllTextures;
+    Texture**  ppOrderedTextures;
+    HeapChunk* pAllocations;
+    bool*      pTexLoadedForMesh;
+
     uint32_t        mRemovalDelay;
     RemovalRequest* pRemovalQueue;
 
-    Texture** ppTextures;
-    Texture** ppNormalMaps;
-    Texture** ppSpecularMaps;
+    LoadRequest* pLoadRequestQueue;
 
     // default 1x1 textures that are used when textures are not loaded
-    Texture* pDefaultDiffuseTexture;
-    Texture* pDefaultNormalTexture;
-    Texture* pDefaultSpecularTexture;
+    Texture* pDefaultTexture;
 
     ResourceHeap*  pTexturesHeap;
     HeapAllocator* pTexturesHeapAllocator;
     Buffer*        pDebugDrawVertexBuffer;
 
     Renderer* pRenderer;
-
-    GetTextureFilenameFn getTextureFilename;
-
-    uint32_t mUpdateCount;
+    uint32_t  mUpdateCount;
 } Streamer;
 
-FORGE_RENDERER_API void addStreamer(const OnGeometryDataLoadedData* desc, Streamer** ppStreamer);
+FORGE_RENDERER_API void addStreamer(const Package* desc, Streamer** ppStreamer);
 FORGE_RENDERER_API void removeStreamer(Streamer* pStreamer);
 void                    processRemovals();
 
-struct StreamingRequest
-{
-    uint32_t              mID;
-    StreamingResourceType mType;
-};
-
 #define STREAMING_MAX_FREE_BLOCKS 1024
 Streamer* gStreamer = NULL;
+
+const uint32_t TEXTURES_PER_MESH = 3;
 
 void prepareStreamingDebugVertexBuffer()
 {
@@ -265,48 +263,38 @@ void prepareStreamingDefaultTextures()
     textureDesc.mFlags = TEXTURE_CREATION_FLAG_FORCE_2D;
     SyncToken       token = {};
     uint32_t        grayRGBA = 0xff808080;
-    uint32_t        normalRGBA = 0xffff8080;
-    uint32_t        whiteRGBA = 0xffffffff;
     uint32_t*       pDestPixel = NULL;
     TextureLoadDesc desc = {};
     desc.pDesc = &textureDesc;
-    desc.ppTexture = &gStreamer->pDefaultDiffuseTexture;
+    desc.ppTexture = &gStreamer->pDefaultTexture;
     addResource(&desc, &token);
-    TextureUpdateDesc updateDesc = { gStreamer->pDefaultDiffuseTexture, 0, 1, 0, 1, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+    TextureUpdateDesc updateDesc = { gStreamer->pDefaultTexture, 0, 1, 0, 1, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
     beginUpdateResource(&updateDesc);
     pDestPixel = (uint32_t*)updateDesc.getSubresourceUpdateDesc(0, 0).pMappedData;
     *pDestPixel = grayRGBA;
     endUpdateResource(&updateDesc);
-    desc.ppTexture = &gStreamer->pDefaultNormalTexture;
-    addResource(&desc, &token);
-    updateDesc = { gStreamer->pDefaultNormalTexture, 0, 1, 0, 1, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
-    beginUpdateResource(&updateDesc);
-    pDestPixel = (uint32_t*)updateDesc.getSubresourceUpdateDesc(0, 0).pMappedData;
-    *pDestPixel = normalRGBA;
-    endUpdateResource(&updateDesc);
-    desc.ppTexture = &gStreamer->pDefaultSpecularTexture;
-    addResource(&desc, &token);
-    updateDesc = { gStreamer->pDefaultSpecularTexture, 0, 1, 0, 1, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
-    beginUpdateResource(&updateDesc);
-    pDestPixel = (uint32_t*)updateDesc.getSubresourceUpdateDesc(0, 0).pMappedData;
-    *pDestPixel = whiteRGBA;
-    endUpdateResource(&updateDesc);
+    waitForToken(&token);
 }
 
 void initStreamingInterface(StreamingDesc* pDesc)
 {
-    gStreamer->getTextureFilename = pDesc->getTextureFilename;
-
-    gStreamer->ppTextures = pDesc->ppTextures;
-    gStreamer->ppNormalMaps = pDesc->ppNormalMaps;
-    gStreamer->ppSpecularMaps = pDesc->ppSpecularMaps;
     gStreamer->mLiveCountMax = pDesc->mLiveCountMax;
+    gStreamer->ppAllTextures = (Texture**)tf_calloc(gStreamer->mLiveCountMax, sizeof(Texture*));
+    gStreamer->mTotalTextureCount = pDesc->mTotalTextureCount;
+    gStreamer->ppOrderedTextures = (Texture**)tf_calloc(gStreamer->mTotalTextureCount, sizeof(Texture*));
     gStreamer->pRenderer = pDesc->pRenderer;
     gStreamer->pRemovalQueue = NULL;
+    gStreamer->pLoadRequestQueue = NULL;
     gStreamer->mRemovalDelay = pDesc->mRemovalDelay;
+    gStreamer->mLiveCount = 0;
 
     prepareStreamingDefaultTextures();
     prepareStreamingDebugVertexBuffer();
+
+    for (uint32_t index = 0; index < gStreamer->mTotalTextureCount; index++)
+    {
+        gStreamer->ppOrderedTextures[index] = gStreamer->pDefaultTexture;
+    }
 
     // create the VRAM heap for textures
     ResourceHeapDesc heapDesc = {};
@@ -352,98 +340,96 @@ void exitStreamingInterface()
     for (uint32_t i = 0; i < gStreamer->mZonesCount; i++)
     {
         StreamingZone* currZone = gStreamer->pZones + i;
-        if (currZone->mState == StreamStateLoaded)
+        if (gStreamer->pTextureReferenceCount[currZone->colorTexID] > 0)
         {
-            removeResource(gStreamer->ppTextures[i]);
-            removeResource(gStreamer->ppNormalMaps[i]);
-            removeResource(gStreamer->ppSpecularMaps[i]);
+            removeResource(gStreamer->ppAllTextures[currZone->colorTexID]);
+            gStreamer->pTextureReferenceCount[currZone->colorTexID] = 0;
+        }
+        if (gStreamer->pTextureReferenceCount[currZone->normTexID] > 0)
+        {
+            removeResource(gStreamer->ppAllTextures[currZone->normTexID]);
+            gStreamer->pTextureReferenceCount[currZone->normTexID] = 0;
+        }
+        if (gStreamer->pTextureReferenceCount[currZone->specTexID] > 0)
+        {
+            removeResource(gStreamer->ppAllTextures[currZone->specTexID]);
+            gStreamer->pTextureReferenceCount[currZone->specTexID] = 0;
         }
     }
     removeResource(gStreamer->pDebugDrawVertexBuffer);
-    removeResource(gStreamer->pDefaultSpecularTexture);
-    removeResource(gStreamer->pDefaultNormalTexture);
-    removeResource(gStreamer->pDefaultDiffuseTexture);
+    removeResource(gStreamer->pDefaultTexture);
     removeStreamer(gStreamer);
 }
 
 void getStreamingState(StreamingState* pStreamingState)
 {
-    pStreamingState->pDefaultDiffuseTexture = gStreamer->pDefaultDiffuseTexture;
-    pStreamingState->pDefaultNormalTexture = gStreamer->pDefaultNormalTexture;
-    pStreamingState->pDefaultSpecularTexture = gStreamer->pDefaultSpecularTexture;
+    pStreamingState->pDefaultTexture = gStreamer->pDefaultTexture;
 
     pStreamingState->mHeapSize = gStreamer->pTexturesHeapAllocator->mTotalSize;
-    pStreamingState->mLiveTexturesCount = gStreamer->mLiveCount * 3;
+    pStreamingState->mLiveTexturesCount = gStreamer->mLiveCount;
     pStreamingState->mUsedHeapMemory = gStreamer->pTexturesHeapAllocator->mUsedMemory;
     pStreamingState->mFreeChunksCount = gStreamer->pTexturesHeapAllocator->mFreeChunksCount;
 
+    pStreamingState->ppOrderedTextures = gStreamer->ppOrderedTextures;
     pStreamingState->mState = gStreamer->mState;
 }
 
-void addStreamer(const OnGeometryDataLoadedData* desc, Streamer** ppStreamer)
+void addStreamer(const Package* pPackage, Streamer** ppStreamer)
 {
-    void*     pVertexPositions = desc->pVertexPositions;
-    void*     pIndexData = desc->pIndexData;
-    Geometry* geom = desc->geom;
-    uint32_t  indexStride = desc->mIndexStride;
-
-    float3*        positions = (float3*)pVertexPositions;
     Streamer*      pStreamer = (Streamer*)tf_calloc(1, sizeof(Streamer));
-    StreamingZone* streamingZones = (StreamingZone*)tf_calloc(geom->mDrawArgCount, sizeof(StreamingZone));
+    StreamingZone* streamingZones = NULL;
+    size_t         streamingZonesSize = 0;
 
-    for (uint32_t i = 0; i < geom->mDrawArgCount; i++)
+    uint32_t zonesCount = 0;
+    uint32_t texCount = 0;
+    for (uint32_t geoIndex = 0; geoIndex < pPackage->pPackageMetadata->mGeoCount; geoIndex++)
     {
-        IndirectDrawIndexArguments* currArgs = geom->pDrawArgs + i;
-        vec3                        zoneMin = { FLT_MAX, FLT_MAX, FLT_MAX };
-        vec3                        zoneMax = { -FLT_MAX, -FLT_MAX, -FLT_MAX };
-
-        if (indexStride == 4 && positions)
+        streamingZonesSize += pPackage->pTextureMetadata[geoIndex].mMeshCount * sizeof(StreamingZone);
+        streamingZones = (StreamingZone*)tf_realloc(streamingZones, streamingZonesSize);
+        for (uint32_t meshIndex = 0; meshIndex < pPackage->pTextureMetadata[geoIndex].mMeshCount; meshIndex++)
         {
-            uint32_t* indices = (uint32_t*)pIndexData;
-            indices += currArgs->mStartIndex;
-
-            for (uint32_t j = 0; j < currArgs->mIndexCount; j++)
-            {
-                // get index from index buffer
-                uint32_t vertex_index = indices[j];
-
-                //  get the vertex position
-                float3* position = positions + vertex_index;
-
-                for (uint32_t k = 0; k < 3; k++)
-                {
-                    if ((&position->x)[k] > zoneMax[k])
-                    {
-                        zoneMax[k] = (&position->x)[k];
-                    }
-                    if ((&position->x)[k] < zoneMin[k])
-                    {
-                        zoneMin[k] = (&position->x)[k];
-                    }
-                }
-            }
+            StreamZone* pCurrZone = pPackage->pTextureMetadata[geoIndex].pStreamZones + meshIndex;
+            streamingZones[zonesCount + meshIndex].mMin = pCurrZone->mMin;
+            streamingZones[zonesCount + meshIndex].mMax = pCurrZone->mMax;
+            streamingZones[zonesCount + meshIndex].mCenter = pCurrZone->mCenter;
+            TextureBundleID texBundleID = pPackage->pTextureMetadata[geoIndex].pTextureBundleIDs[meshIndex];
+            streamingZones[zonesCount + meshIndex].colorTexID = GET_COLOR_TEXID(texBundleID);
+            streamingZones[zonesCount + meshIndex].normTexID = GET_NORMAL_TEXID(texBundleID);
+            streamingZones[zonesCount + meshIndex].specTexID = GET_SPEC_TEXID(texBundleID);
+            streamingZones[zonesCount + meshIndex].pColorLoadDesc =
+                &pPackage->pTextureData[streamingZones[zonesCount + meshIndex].colorTexID];
+            streamingZones[zonesCount + meshIndex].pNormLoadDesc =
+                &pPackage->pTextureData[streamingZones[zonesCount + meshIndex].normTexID];
+            streamingZones[zonesCount + meshIndex].pSpecTexLoadDesc =
+                &pPackage->pTextureData[streamingZones[zonesCount + meshIndex].specTexID];
         }
-        streamingZones[i].mMin = zoneMin;
-        streamingZones[i].mMax = zoneMax;
-        streamingZones[i].mCenter = zoneMin + ((zoneMax - zoneMin) * 0.5f);
-        streamingZones[i].mState = StreamStateNotLoaded;
+        zonesCount += (uint32_t)pPackage->pTextureMetadata[geoIndex].mMeshCount;
+        texCount += (uint32_t)pPackage->pTextureMetadata[geoIndex].mTextureCount;
     }
-
-    pStreamer->mZonesCount = desc->geom->mDrawArgCount;
+    pStreamer->mZonesCount = zonesCount;
+    pStreamer->pTexLoadedForMesh = (bool*)tf_calloc(zonesCount, sizeof(bool));
     pStreamer->pZones = streamingZones;
+    pStreamer->pTextureReferenceCount = (uint8_t*)tf_calloc(texCount, sizeof(uint8_t));
+    pStreamer->pAllocations = (HeapChunk*)tf_calloc(texCount, sizeof(HeapChunk));
     pStreamer->mUpdateCount = 0;
     initMutex(&pStreamer->mMutex);
     *ppStreamer = pStreamer;
 }
 
-void onStreamingGeometryLoaded(const OnGeometryDataLoadedData* geometryData) { addStreamer(geometryData, &gStreamer); }
+void onStreamingGeometryLoaded(const Package* pPackage) { addStreamer(pPackage, &gStreamer); }
 
 void removeStreamer(Streamer* pStreamer)
 {
     ASSERT(pStreamer);
     exitMutex(&pStreamer->mMutex);
     arrfree(gStreamer->pRemovalQueue);
+    arrfree(gStreamer->pLoadRequestQueue);
+    tf_free(pStreamer->ppOrderedTextures);
+    tf_free(pStreamer->ppAllTextures);
     tf_free(pStreamer->pZones);
+    tf_free(pStreamer->pTextureReferenceCount);
+    tf_free(pStreamer->pAllocations);
+    tf_free(pStreamer->pTexLoadedForMesh);
     tf_free(pStreamer);
 }
 
@@ -467,7 +453,7 @@ int closestStreamingBoxIndex(const StreamingUpdateDesc* pStreamingLocation)
         float currDistance = length(currZone->mCenter - pStreamingLocation->mCameraPosition);
         if (currDistance < fClosestDistance)
         {
-            if (currZone->mState == StreamStateNotLoaded)
+            if (gStreamer->pTexLoadedForMesh[i] == false)
             {
                 fClosestDistance = currDistance;
                 closestBoxIndex = i;
@@ -488,7 +474,7 @@ int furthestStreamingBoxIndex(const StreamingUpdateDesc* pStreamingLocation)
         float          currDistance = length(currZone->mCenter - pStreamingLocation->mCameraPosition);
         if (currDistance > fFurthestDistance)
         {
-            if (currZone->mState == StreamStateLoaded)
+            if (gStreamer->pTexLoadedForMesh[i])
             {
                 fFurthestDistance = currDistance;
                 furthestBoxIndex = i;
@@ -507,14 +493,13 @@ int highestPixelCoverageIndex(const StreamingUpdateDesc* pStreamingLocation)
     int      highPixelCoverageIndex = -1;
     for (uint32_t i = 0; i < gStreamer->mZonesCount; i++)
     {
-        uint32_t       currCoverage = pStreamingLocation->pPixelCoverageData[i];
-        StreamingZone* currZone = gStreamer->pZones + i;
+        uint32_t currCoverage = pStreamingLocation->pPixelCoverageData[i];
 
         if (currCoverage > 0)
         {
             if (pixelCoverage <= currCoverage)
             {
-                if (currZone->mState == StreamStateNotLoaded)
+                if (gStreamer->pTexLoadedForMesh[i] == false)
                 {
                     pixelCoverage = currCoverage;
                     highPixelCoverageIndex = i;
@@ -534,7 +519,7 @@ int lowestPixelCoverageIndex(const StreamingUpdateDesc* pStreamingLocation)
     {
         StreamingZone* currZone = gStreamer->pZones + i;
 
-        if (currZone->mState == StreamStateLoaded)
+        if (gStreamer->pTexLoadedForMesh[i])
         {
             uint32_t currCoverage = pStreamingLocation->pPixelCoverageData[i];
             if (pixelCoverage > currCoverage || (pixelCoverage == currCoverage && currZone->mLastLoaded < lastLoaded))
@@ -551,17 +536,15 @@ int lowestPixelCoverageIndex(const StreamingUpdateDesc* pStreamingLocation)
 void OnStreamingTextureLoaded(const OnTextureLoadedData* loadedTexture, ResourcePlacement* pPlacement)
 {
     acquireMutex(&gStreamer->mMutex);
-    StreamingRequest* pRequest = (StreamingRequest*)loadedTexture->pUserData;
+    TextureID* pTexID = (TextureID*)loadedTexture->pUserData;
 
-    if (pRequest)
+    if (pTexID)
     {
-        StreamingZone* requestedZone = gStreamer->pZones + pRequest->mID;
-        uint32_t       typeIndex = pRequest->mType;
-
         HeapChunk heapChunk = {};
+
         heapAllocatorAlloc(gStreamer->pTexturesHeapAllocator, loadedTexture->mSize, &heapChunk);
-        requestedZone->mAllocations[typeIndex].mOffset = heapChunk.mOffset;
-        requestedZone->mAllocations[typeIndex].mSize = loadedTexture->mSize;
+        gStreamer->pAllocations[*pTexID].mOffset = heapChunk.mOffset;
+        gStreamer->pAllocations[*pTexID].mSize = loadedTexture->mSize;
 
         pPlacement->pHeap = gStreamer->pTexturesHeap;
         pPlacement->mOffset = heapChunk.mOffset;
@@ -573,88 +556,161 @@ void OnStreamingTextureLoaded(const OnTextureLoadedData* loadedTexture, Resource
     releaseMutex(&gStreamer->mMutex);
 }
 
-void requestStreamLoad(int closestBoxIndex)
+uint8_t loadTextureWithID(TextureID* pLoadTexID, TextureLoadDesc* pLoadDesc, SyncToken* pOutToken)
 {
-    // Check removal queue for box
+    uint8_t loaded = 0;
+
+    // If this texture hasn't been loaded before, then load it
+    if (gStreamer->pTextureReferenceCount[*pLoadTexID] == 0)
+    {
+        pLoadDesc->mOnTextureLoaded = OnStreamingTextureLoaded;
+        pLoadDesc->pUserData = pLoadTexID;
+        pLoadDesc->ppTexture = &gStreamer->ppAllTextures[*pLoadTexID];
+        addResource(pLoadDesc, pOutToken);
+        loaded = 1;
+    }
+
+    // Increase the reference count for this texture
+    gStreamer->pTextureReferenceCount[*pLoadTexID]++;
+    return loaded;
+}
+
+void requestStreamLoad(uint32_t closestBoxIndex)
+{
+    // Check removal queue for texture
     bool haveTextures = false;
+    bool haveNorms = false;
+    bool haveSpecs = false;
     acquireMutex(&gStreamer->mMutex);
+    StreamingZone* requestedZone = gStreamer->pZones + closestBoxIndex;
+    uint8_t        numLoaded = 0;
+    const uint32_t loadTexID = closestBoxIndex * TEXTURES_PER_MESH;
+
+    gStreamer->pTexLoadedForMesh[closestBoxIndex] = true;
     for (uint32_t i = 0; i < arrlenu(gStreamer->pRemovalQueue); i++)
     {
         RemovalRequest* pRequest = gStreamer->pRemovalQueue + i;
-        if (pRequest->boxIdx == closestBoxIndex)
+        if (pRequest->texID == requestedZone->colorTexID)
         {
-            gStreamer->ppTextures[closestBoxIndex] = pRequest->pTexture;
-            gStreamer->ppNormalMaps[closestBoxIndex] = pRequest->pNormal;
-            gStreamer->ppSpecularMaps[closestBoxIndex] = pRequest->pSpecular;
+            ASSERT(pRequest->pTexture);
+            gStreamer->ppAllTextures[requestedZone->colorTexID] = pRequest->pTexture;
             arrdelswap(gStreamer->pRemovalQueue, i);
+            i -= 1;
             haveTextures = true;
-            break;
+            numLoaded++;
+            LoadRequest loadRequest = { requestedZone->colorTexID, loadTexID, 0 };
+            arrput(gStreamer->pLoadRequestQueue, loadRequest);
+        }
+        else if (pRequest->texID == requestedZone->normTexID)
+        {
+            ASSERT(pRequest->pTexture);
+            gStreamer->ppAllTextures[requestedZone->normTexID] = pRequest->pTexture;
+            arrdelswap(gStreamer->pRemovalQueue, i);
+            i -= 1;
+            haveNorms = true;
+            numLoaded++;
+            LoadRequest loadRequest = { requestedZone->normTexID, loadTexID + 1, 0 };
+            arrput(gStreamer->pLoadRequestQueue, loadRequest);
+        }
+        else if (pRequest->texID == requestedZone->specTexID)
+        {
+            ASSERT(pRequest->pTexture);
+            gStreamer->ppAllTextures[requestedZone->specTexID] = pRequest->pTexture;
+            arrdelswap(gStreamer->pRemovalQueue, i);
+            i -= 1;
+            haveSpecs = true;
+            numLoaded++;
+            LoadRequest loadRequest = { requestedZone->specTexID, loadTexID + 2, 0 };
+            arrput(gStreamer->pLoadRequestQueue, loadRequest);
         }
     }
-    releaseMutex(&gStreamer->mMutex);
 
     if (!haveTextures)
     {
-        SyncToken token = {};
-
         // request loading a material ( 3 textures )
-        StreamingRequest textureRequest = {};
-        textureRequest.mID = closestBoxIndex;
-        textureRequest.mType = DiffuseTexture;
-        TextureLoadDesc desc = {};
-        desc.pFileName = gStreamer->getTextureFilename(closestBoxIndex, DiffuseTexture);
-        desc.ppTexture = &gStreamer->ppTextures[closestBoxIndex];
+        TextureLoadDesc* pDesc = requestedZone->pColorLoadDesc;
         // Textures representing color should be stored in SRGB or HDR format
-        desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-        desc.mOnTextureLoaded = OnStreamingTextureLoaded;
-        desc.pUserData = &textureRequest;
-        addResource(&desc, &token);
-
-        StreamingRequest normalMapRequest = {};
-        normalMapRequest.mID = closestBoxIndex;
-        normalMapRequest.mType = NormalTexture;
-        desc.pFileName = gStreamer->getTextureFilename(closestBoxIndex, NormalTexture);
-        desc.ppTexture = &gStreamer->ppNormalMaps[closestBoxIndex];
-        desc.pUserData = &normalMapRequest;
-        addResource(&desc, &token);
-
-        StreamingRequest specularMapRequest = {};
-        specularMapRequest.mID = closestBoxIndex;
-        specularMapRequest.mType = SpecularTexture;
-        desc.pFileName = gStreamer->getTextureFilename(closestBoxIndex, SpecularTexture);
-        desc.ppTexture = &gStreamer->ppSpecularMaps[closestBoxIndex];
-        desc.pUserData = &specularMapRequest;
-        addResource(&desc, &token);
-        waitForToken(&token);
+        pDesc->mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
+        LoadRequest loadRequest = { requestedZone->colorTexID, loadTexID, 0 };
+        numLoaded += loadTextureWithID(&requestedZone->colorTexID, pDesc, &loadRequest.loadToken);
+        arrput(gStreamer->pLoadRequestQueue, loadRequest);
     }
 
-    acquireMutex(&gStreamer->mMutex);
-    StreamingZone* requestedZone = gStreamer->pZones + closestBoxIndex;
-    requestedZone->mState = StreamStateLoaded;
-    gStreamer->mLiveCount++;
+    if (!haveNorms)
+    {
+        TextureLoadDesc* pDesc = requestedZone->pNormLoadDesc;
+        LoadRequest      loadRequest = { requestedZone->normTexID, loadTexID + 1, 0 };
+        numLoaded += loadTextureWithID(&requestedZone->normTexID, pDesc, &loadRequest.loadToken);
+        arrput(gStreamer->pLoadRequestQueue, loadRequest);
+    }
+
+    if (!haveSpecs)
+    {
+        TextureLoadDesc* pDesc = requestedZone->pSpecTexLoadDesc;
+        LoadRequest      loadRequest = { requestedZone->specTexID, loadTexID + 2, 0 };
+        numLoaded += loadTextureWithID(&requestedZone->specTexID, pDesc, &loadRequest.loadToken);
+        arrput(gStreamer->pLoadRequestQueue, loadRequest);
+    }
+
+    gStreamer->mLiveCount += numLoaded;
+
     releaseMutex(&gStreamer->mMutex);
+}
+
+uint8_t unloadTextureWithID(TextureID unloadTexID, uint32_t orderedIndex, Texture* pTexture)
+{
+    uint8_t unloaded = 0;
+
+    if (pTexture == gStreamer->pDefaultTexture)
+    {
+        // Attempting to unload default texture. Skip this.
+        return 0;
+    }
+
+    if (gStreamer->pTextureReferenceCount[unloadTexID] > 1)
+    {
+        // Decrease the reference count for this texture
+        gStreamer->pTextureReferenceCount[unloadTexID]--;
+    }
+    else if (gStreamer->pTextureReferenceCount[unloadTexID] == 1)
+    {
+        // If this texture only has one reference remaining we can remove it
+        RemovalRequest request;
+        request.delay = gStreamer->mRemovalDelay;
+        request.pTexture = pTexture;
+        request.texID = unloadTexID;
+        arrput(gStreamer->pRemovalQueue, request);
+        unloaded = 1;
+        gStreamer->pTextureReferenceCount[unloadTexID]--;
+
+        gStreamer->ppAllTextures[unloadTexID] = gStreamer->pDefaultTexture;
+        LoadRequest loadRequest = { unloadTexID, orderedIndex, 0 };
+        arrput(gStreamer->pLoadRequestQueue, loadRequest);
+    }
+
+    return unloaded;
 }
 
 void requestStreamUnload(int furthestBoxIndex)
 {
     acquireMutex(&gStreamer->mMutex);
     StreamingZone* requestedZone = gStreamer->pZones + furthestBoxIndex;
+    uint32_t       unloadID = furthestBoxIndex * TEXTURES_PER_MESH;
+    uint8_t        unloadedCount = 0;
+    gStreamer->pTexLoadedForMesh[furthestBoxIndex] = false;
 
-    RemovalRequest request;
-    request.delay = gStreamer->mRemovalDelay;
-    request.boxIdx = furthestBoxIndex;
-    request.pTexture = gStreamer->ppTextures[furthestBoxIndex];
-    request.pNormal = gStreamer->ppNormalMaps[furthestBoxIndex];
-    request.pSpecular = gStreamer->ppSpecularMaps[furthestBoxIndex];
-    arrput(gStreamer->pRemovalQueue, request);
+    Texture* pRemoveTexture = gStreamer->ppAllTextures[requestedZone->colorTexID];
+    unloadedCount += unloadTextureWithID(requestedZone->colorTexID, unloadID, pRemoveTexture);
 
-    gStreamer->ppTextures[furthestBoxIndex] = gStreamer->pDefaultDiffuseTexture;
-    gStreamer->ppNormalMaps[furthestBoxIndex] = gStreamer->pDefaultNormalTexture;
-    gStreamer->ppSpecularMaps[furthestBoxIndex] = gStreamer->pDefaultSpecularTexture;
+    pRemoveTexture = gStreamer->ppAllTextures[requestedZone->normTexID];
+    unloadedCount += unloadTextureWithID(requestedZone->normTexID, unloadID + 1, pRemoveTexture);
 
-    requestedZone->mState = StreamStateNotLoaded;
+    pRemoveTexture = gStreamer->ppAllTextures[requestedZone->specTexID];
+    unloadedCount += unloadTextureWithID(requestedZone->specTexID, unloadID + 2, pRemoveTexture);
+
+    gStreamer->mLiveCount -= unloadedCount;
+
     requestedZone->mLastLoaded = gStreamer->mUpdateCount;
-    gStreamer->mLiveCount--;
     releaseMutex(&gStreamer->mMutex);
 }
 
@@ -667,20 +723,41 @@ void processRemovals()
         pRequest->delay--;
         if (pRequest->delay == 0)
         {
-            StreamingZone* zone = gStreamer->pZones + pRequest->boxIdx;
+            // If this texture only has one reference remaining we can remove it
             removeResource(pRequest->pTexture);
-            heapAllocatorFree(gStreamer->pTexturesHeapAllocator, zone->mAllocations[0].mOffset, zone->mAllocations[0].mSize);
-            removeResource(pRequest->pNormal);
-            heapAllocatorFree(gStreamer->pTexturesHeapAllocator, zone->mAllocations[1].mOffset, zone->mAllocations[1].mSize);
-            removeResource(pRequest->pSpecular);
-            heapAllocatorFree(gStreamer->pTexturesHeapAllocator, zone->mAllocations[2].mOffset, zone->mAllocations[2].mSize);
+            heapAllocatorFree(gStreamer->pTexturesHeapAllocator, gStreamer->pAllocations[pRequest->texID].mOffset,
+                              gStreamer->pAllocations[pRequest->texID].mSize);
             arrdelswap(gStreamer->pRemovalQueue, i);
+            i -= 1;
         }
     }
     releaseMutex(&gStreamer->mMutex);
 }
 
-void updateStreaming(const StreamingUpdateDesc* pDesc)
+bool updateOrderedTextureList()
+{
+    bool updatedTextureList = false;
+    acquireMutex(&gStreamer->mMutex);
+    for (uint32_t i = 0; i < arrlenu(gStreamer->pLoadRequestQueue); i++)
+    {
+        LoadRequest* pLoadReq = gStreamer->pLoadRequestQueue + i;
+
+        if (pLoadReq->loadToken == 0 || isTokenCompleted(&pLoadReq->loadToken))
+        {
+            if (gStreamer->ppAllTextures[pLoadReq->texID])
+            {
+                updatedTextureList = true;
+                gStreamer->ppOrderedTextures[pLoadReq->orderedIndex] = gStreamer->ppAllTextures[pLoadReq->texID];
+            }
+            arrdelswap(gStreamer->pLoadRequestQueue, i);
+            i -= 1;
+        }
+    }
+    releaseMutex(&gStreamer->mMutex);
+    return updatedTextureList;
+}
+
+bool updateStreaming(const StreamingUpdateDesc* pDesc)
 {
     processRemovals();
 
@@ -729,4 +806,7 @@ void updateStreaming(const StreamingUpdateDesc* pDesc)
 
     gStreamer->mState = isIdle ? StreamingIdle : StreamingActive;
     gStreamer->mUpdateCount++;
+
+    bool updatedOrderedList = updateOrderedTextureList();
+    return updatedOrderedList;
 }

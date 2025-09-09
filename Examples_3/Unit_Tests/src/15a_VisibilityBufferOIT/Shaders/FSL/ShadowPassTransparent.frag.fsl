@@ -34,11 +34,11 @@ void PS_MAIN( PsInAlphaTested In )
 {
 	INIT_MAIN;
 
-    uint materialID = In.materialID;
+    const uint texID = In.meshIdx * TEXTURES_PER_MESH;
 
 	float alpha = 0.0f;
-	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		alpha = SampleTex2D(gDiffuseMaps[materialID], gVBTextureFilter, In.texCoord).a;
+	BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
+		alpha = SampleTex2D(gAllTextures[texID], gVBTextureFilter, In.texCoord).a;
 	EndNonUniformResourceIndex();
 
 	clip(alpha - 0.5f);

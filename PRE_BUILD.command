@@ -68,11 +68,9 @@ set -e  # optional: stop on error
 
 echo "Syncing Art_Source"
 
-cd Art_Source_3 || { echo "Art_Source_3 not found, and you should have been given access to it."; exit 1; }
+git submodule update --init --recursive --remote "Art_Source_3"
 
-git fetch
-git checkout master
-git pull
+cd Art_Source_3 || { echo "Art_Source_3 not found, and you should have been given access to it."; exit 1; }
 
 cd AssetPipeline
 

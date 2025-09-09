@@ -38,7 +38,7 @@ PsInAlphaTested VS_MAIN( SV_VertexID(uint) vertexID )
 	Out.position = mul(gObjectUniformBlockPerDraw.mWorldViewProjMat, vertexPos);
 	Out.texCoord = LoadTexCoord(vertexID);
 	// IndirectDataBuffer stores mesh index, which in this case is the same as material ID
-	Out.materialID = gIndirectDataBuffer[vertexID]; 
+	Out.meshIdx = gIndirectDataBuffer[vertexID];
 
 	RETURN(Out);
 }

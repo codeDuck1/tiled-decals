@@ -11,11 +11,9 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\15a_VisibilityBufferOIT\15a_VisibilityBufferOIT.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\LightClusters.srt.h" />
     <ClInclude Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\Display.srt.h" />
     <ClInclude Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\GodrayBlur.srt.h" />
@@ -150,6 +148,7 @@
       <Command>
         %(Command)
         xcopy /Y /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -206,6 +205,7 @@
       <Command>
         %(Command)
         xcopy /Y /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>

@@ -12,15 +12,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\src\SanMiguel.cpp">
-      <Filter>Source</Filter>
-    </ClCompile>
     <ClCompile Include="..\src\Visibility_Buffer.cpp">
       <Filter>Source</Filter>
     </ClCompile>
-    <ClInclude Include="..\src\SanMiguel.h">
-      <Filter>Headers</Filter>
-    </ClInclude>
     <ClInclude Include="..\src\Shaders\FSL\display.srt.h">
       <Filter>Headers</Filter>
     </ClInclude>

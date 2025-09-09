@@ -11,12 +11,10 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\16_Raytracing\16_Raytracing.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\src\16_Raytracing\Shaders\FSL\Shared.fsl.h" />
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\src\16_Raytracing\Shaders\FSL\Global.srt.h" />
   </ItemGroup>
   <ItemGroup>
@@ -135,6 +133,7 @@
     <PostBuildEvent>
       <Command>
         %(Command)
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -187,6 +186,7 @@
     <PostBuildEvent>
       <Command>
         %(Command)
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>

@@ -35,7 +35,9 @@
 #define LIGHT_CLUSTER_COUNT_POS(ix, iy) ( ((iy)*LIGHT_CLUSTER_WIDTH)+(ix) )
 #define LIGHT_CLUSTER_DATA_POS(il, ix, iy) ( LIGHT_CLUSTER_COUNT_POS(ix, iy)*LIGHT_COUNT + (il) )
 
-#define MAX_TEXTURE_UNITS 256
+#define MAX_TEXTURE_UNITS 1024u
+
+#define TEXTURES_PER_MESH 3
 
 #define MESH_CONSTANT_FLAG_TWO_SIDED (1u << 0)
 
@@ -91,7 +93,7 @@ STRUCT(PerFrameConstantsData)
 	DATA(float, esmControl, None);
 	DATA(uint, screenWidth, None); 
 	DATA(uint, screenHeight, None);
-	DATA(uint, materialCount, None);
+	DATA(uint, meshCount, None);
 	DATA(float4, transAlphaPerFlag, None); // TheForge UnitTest specific, stores the alpha of each of the flags in the SanMiguel scene
 	DATA(Transform, transform[NUM_CULLING_VIEWPORTS], None);
 	DATA(CullingViewPort, cullingViewports[NUM_CULLING_VIEWPORTS], None);

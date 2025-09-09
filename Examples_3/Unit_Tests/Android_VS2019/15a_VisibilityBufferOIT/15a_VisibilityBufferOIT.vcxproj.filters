@@ -21,9 +21,6 @@
     <ClCompile Include="..\..\src\15a_VisibilityBufferOIT\15a_VisibilityBufferOIT.cpp">
       <Filter>Source</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\Visibility_Buffer\src\SanMiguel.cpp">
-      <Filter>Source</Filter>
-    </ClCompile>
     <ClInclude Include="..\..\src\15a_VisibilityBufferOIT\Shaders\FSL\BatchCompaction.comp.srt.h">
       <Filter>Headers</Filter>
     </ClInclude>

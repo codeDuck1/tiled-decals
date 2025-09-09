@@ -103,7 +103,7 @@ extern "C"
 
     void bunyArLibCompressionLevelLimits(enum BunyArFileFormat format, int* min, int* max);
 
-    bool bunyArLibCreate(ResourceDirectory rd, const char* dstPath, const struct BunyArLibCreateDesc* desc);
+    bool bunyArLibCreate(ResourceDirectory rd, const char* dstPath, const struct BunyArLibCreateDesc* desc, bool skipPreProcess);
 
     struct BunyArLibExtractDesc
     {
