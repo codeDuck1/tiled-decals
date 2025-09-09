@@ -353,7 +353,7 @@ static inline bool bufferedGetLine(char* lineStrOut, char** bufferCursorInOut, c
     {
         size_t lineIndex = 0;
         // copy current line, memcpy seems to make it slower
-        while (*(*bufferCursorInOut) != '\n' && *(*bufferCursorInOut) != '\r' && *bufferCursorInOut != bufferEnd)
+        while (*bufferCursorInOut != bufferEnd && *(*bufferCursorInOut) != '\n' && *(*bufferCursorInOut) != '\r')
         {
             lineStrOut[lineIndex] = *(*bufferCursorInOut);
             lineIndex++;
@@ -361,7 +361,7 @@ static inline bool bufferedGetLine(char* lineStrOut, char** bufferCursorInOut, c
         }
         lineStrOut[lineIndex] = '\0';
         // skip /r/n
-        if (*(*bufferCursorInOut) == '\r' && *bufferCursorInOut != bufferEnd && *((*bufferCursorInOut) + 1) == '\n')
+        if (*bufferCursorInOut != bufferEnd && *(*bufferCursorInOut) == '\r' && *((*bufferCursorInOut) + 1) == '\n')
         {
             (*bufferCursorInOut)++;
         }

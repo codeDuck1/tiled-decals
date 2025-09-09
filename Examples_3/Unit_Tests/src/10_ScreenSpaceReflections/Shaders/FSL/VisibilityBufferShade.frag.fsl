@@ -98,7 +98,7 @@ PsOut PS_MAIN( PsIn In )
 	float3 WorldPos = mul(gCBExtendCamera.InvViewProjMat, float4(In.ScreenPos * interpolatedW, zVal, interpolatedW)).xyz;
 
 	/////////////LOAD///////////////////////////////
-	uint materialID = gIndirectDataBuffer[index0];
+	uint meshIdx = gIndirectDataBuffer[index0];
 
 	//Texture coord interpolation
 	f3x2 texCoords = make_f3x2_cols(
@@ -121,10 +121,17 @@ PsOut PS_MAIN( PsIn In )
 	float4 normalMapData = f4(0);
 	float4 diffuseColor  = f4(0);
 	float4 specularColor = f4(0);
-	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		normalMapData = SampleGradTex2D(gNormalMaps[materialID],   gDefaultSampler, texCoord, texCoordDX, texCoordDY);
-		diffuseColor  = SampleGradTex2D(gDiffuseMaps[materialID],  gDefaultSampler, texCoord, texCoordDX, texCoordDY);
-		specularColor = SampleGradTex2D(gSpecularMaps[materialID], gDefaultSampler, texCoord, texCoordDX, texCoordDY);
+	uint diffuseID  = meshIdx * TEXTURES_PER_MESH;
+	uint normID		= diffuseID + 1;
+	uint specID		= diffuseID + 2;
+	BeginNonUniformResourceIndex(normID, MAX_TEXTURE_UNITS);
+		normalMapData = SampleGradTex2D(gAllTextures[normID], gDefaultSampler, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	BeginNonUniformResourceIndex(diffuseID, MAX_TEXTURE_UNITS);
+		diffuseColor  = SampleGradTex2D(gAllTextures[diffuseID], gDefaultSampler, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	BeginNonUniformResourceIndex(specID, MAX_TEXTURE_UNITS);
+		specularColor = SampleGradTex2D(gAllTextures[specID], gDefaultSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
 	// reconstruct encoded normals...
@@ -138,7 +145,7 @@ PsOut PS_MAIN( PsIn In )
 		decodeDir(unpackUnorm2x16(LoadByte(gVertexNormalBuffer, index1 << 2))) ,
 		decodeDir(unpackUnorm2x16(LoadByte(gVertexNormalBuffer, index2 << 2))) 
 	);
-	float3 normal = normalize(InterpolateWithDeriv_float3x3(derivativesOut, normals));;
+	float3 normal = normalize(InterpolateWithDeriv_float3x3(derivativesOut, normals));
 	
 	//Calculate pixel normal and tangent vectors
 	f3x3 wPositions = make_f3x3_cols(
@@ -155,7 +162,7 @@ PsOut PS_MAIN( PsIn In )
 	float Metallic = specularColor.b;
 
 	// a hack to make the San Miguel floor reflective
-	if(materialID == 203)
+	if(meshIdx == 203)
 	{
 		Roughness = gCBExtendCamera.mGroundRoughness;
 		Metallic = gCBExtendCamera.mGroundMetallic;
@@ -166,7 +173,7 @@ PsOut PS_MAIN( PsIn In )
 	float3 V = normalize(camPos.xyz - WorldPos.xyz);
 	float NoV = dot(normal, V);
 
-	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && (gMeshConstantsBuffer[materialID].twoSided == 1);
+	bool isTwoSided = (gMeshConstantsBuffer[meshIdx].twoSided == 1);
 	if(isTwoSided && NoV < 0.0)
 	{
 		//flip normal

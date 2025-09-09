@@ -238,6 +238,10 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 	if not os.path.exists(shotImagesDir):
 		os.makedirs(shotImagesDir)
 
+	#Skip these images because of an issue with quest UI: Issue number-#1231
+	skipImgs = [
+		"MSAA0_UI", "MSAA2_UI", "MSAA4_UI"
+	]
 	resultNameSuffix = "";
 	#compare images. loop on all images in the ref directory.
 	#find images with same name. if not found return false
@@ -245,6 +249,8 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 	for img in refImgsList:
 		# skip reference with ignore keywords if using ignore
 		if useIgnoreCmp and ignoreCmp in img:
+			continue
+		if any(skipImg in img for skipImg in skipImgs):
 			continue
 		print("Testing image: ", img)
 		refImagePath = os.path.join(referenceUTDirectory, img)

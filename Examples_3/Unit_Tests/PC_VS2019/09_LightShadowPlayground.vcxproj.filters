@@ -21,18 +21,12 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
-      <Filter>Source</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguelSDF.cpp">
       <Filter>Source</Filter>
     </ClCompile>
     <ClCompile Include="..\src\09_LightShadowPlayground\09_LightShadowPlayground.cpp">
       <Filter>Source</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h">
-      <Filter>Headers</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguelSDF.h">
       <Filter>Headers</Filter>
     </ClInclude>

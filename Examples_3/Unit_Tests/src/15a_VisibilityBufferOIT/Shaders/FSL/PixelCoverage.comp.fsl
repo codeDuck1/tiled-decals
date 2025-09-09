@@ -36,7 +36,7 @@ NUM_THREADS(1, 1, 1)
 void CS_MAIN( SV_DispatchThreadID(uint3) threadID )
 {
 	INIT_MAIN;
-  for ( uint i = 0; i < gPerFrameConstants.materialCount; i++)
+  for ( uint i = 0; i < gPerFrameConstants.meshCount; i++)
   {
 		StoreByte(gPixelCoverageBufferRW, i << 2, 0);
   }
@@ -63,10 +63,8 @@ void CS_MAIN( SV_DispatchThreadID(uint3) threadID )
 
 				uint triIdx0 = INDEXBUFFER_OFFSET(geomSet) + primitiveID * 3 + 0;
 				uint indirectIndex0 = LoadByte(gFilteredIndexBuffer, (triIdx0 << 2));
-				int meshIndex = int(gIndirectDataBuffer[indirectIndex0]);
-
-				meshIndex = int(meshIndex % gPerFrameConstants.materialCount);
-
+				uint meshIndex = gIndirectDataBuffer[indirectIndex0];
+				meshIndex = int(meshIndex % gPerFrameConstants.meshCount);
 				uint value = LoadByte(gPixelCoverageBufferRW, meshIndex << 2);
 				StoreByte(gPixelCoverageBufferRW, meshIndex << 2, value + 1);
 			}

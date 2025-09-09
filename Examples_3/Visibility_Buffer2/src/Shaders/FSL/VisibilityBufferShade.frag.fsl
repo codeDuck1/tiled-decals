@@ -138,9 +138,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float3 position = mul(gVBViewConstants.transform[VIEW_CAMERA].invVP, float4(In.screenPos * w, z, w)).xyz;
 
 	// Get the material id from the per batch indirection data buffer. 
-	uint materialID = gMeshConstantsBuffer[batchID].materialID;
 	// uint batchData = gIndirectFilteredBatches[BATCH_DISPATCH_ARGUMENTS_OFFSET + batchID];
-	// uint materialID = (batchData & MATERIAL_ID_MASK);
 
 	// Interpolate texture coordinates and calculate the gradients for texture sampling with mipmapping support
 	GradientInterpolationResults results = Interpolate2DWithDeriv(derivativesOut,texCoords);
@@ -158,10 +156,17 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float4 normalMapData;
 	float4 diffuseColor;
 	float4 specularColor;
-	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		normalMapData = SampleGradTex2D(gNormalMaps[materialID],   gSamplerTrilinearWrap, texCoord, texCoordDX, texCoordDY);
-		diffuseColor  = SampleGradTex2D(gdiffuseMaps[materialID],  gSamplerTrilinearWrap, texCoord, texCoordDX, texCoordDY);
-		specularColor = SampleGradTex2D(gSpecularMaps[materialID], gSamplerTrilinearWrap, texCoord, texCoordDX, texCoordDY);
+	uint diffuseID  = batchID * TEXTURES_PER_MESH;
+	uint normID		= diffuseID + 1;
+	uint specID		= diffuseID + 2;
+	BeginNonUniformResourceIndex(normID, MAX_TEXTURE_UNITS);
+		normalMapData = SampleGradTex2D(gAllTextures[normID],   gSamplerTrilinearWrap, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	BeginNonUniformResourceIndex(diffuseID, MAX_TEXTURE_UNITS);
+		diffuseColor  = SampleGradTex2D(gAllTextures[diffuseID],  gSamplerTrilinearWrap, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	BeginNonUniformResourceIndex(specID, MAX_TEXTURE_UNITS);
+		specularColor = SampleGradTex2D(gAllTextures[specID], gSamplerTrilinearWrap, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
 	float3 reconstructedNormalMap;
@@ -201,7 +206,8 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		gDepthTex,
 		gSamplerTrilinearClamp);
 
-	bool isTwoSided = (alpha1_opaque0 == 1) && bool(gMeshConstantsBuffer[materialID].twoSided);
+	bool isTwoSided = (alpha1_opaque0 == 1) && bool(gMeshConstantsBuffer[batchID].twoSided);
+
 	float3 ViewVec = normalize(gPerFrameConstants.camPos.xyz - position.xyz);
 	float NoV = dot(normal, ViewVec);
 	

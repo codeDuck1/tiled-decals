@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		64A4D57B2C98AECE00B6B629 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64A4D57A2C98AECE00B6B629 /* UIKit.framework */; };
 		64A4D57D2C98AEE200B6B629 /* CoreVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64A4D57C2C98AEE200B6B629 /* CoreVideo.framework */; };
-		64E7CB5E2BA315F7001228C4 /* SanMiguel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CC1F1394F10099B68D /* SanMiguel.cpp */; };
 		64E7CB5F2BA315F7001228C4 /* 15a_VisibilityBufferOIT.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CA1F138C410099B68D /* 15a_VisibilityBufferOIT.cpp */; };
 		64E7CB612BA315F7001228C4 /* CoreHaptics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE5182A37F50200FB75C1 /* CoreHaptics.framework */; };
 		64E7CB642BA315F7001228C4 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE5112A37F4FC00FB75C1 /* GameController.framework */; };
@@ -31,7 +30,6 @@
 		B2AE336D29AE10470039BEC0 /* ozz_animation.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2AE335E29AE101D0039BEC0 /* ozz_animation.a */; };
 		B2AE336E29AE10470039BEC0 /* ozz_base.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2AE336029AE101D0039BEC0 /* ozz_base.a */; };
 		D2B157271F1CD2CA0037A8C8 /* 15a_VisibilityBufferOIT.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CA1F138C410099B68D /* 15a_VisibilityBufferOIT.cpp */; };
-		D2C8A3CE1F1394F10099B68D /* SanMiguel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CC1F1394F10099B68D /* SanMiguel.cpp */; };
 		E9A43928233DD6B0005BF1C7 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9A43927233DD6B0005BF1C7 /* CoreGraphics.framework */; };
 		E9A4392A233DD6BE005BF1C7 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9A43929233DD6BE005BF1C7 /* IOKit.framework */; };
 		E9A4392C233DD6CC005BF1C7 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9A4392B233DD6CC005BF1C7 /* AppKit.framework */; };
@@ -156,8 +154,6 @@
 		B235DC7F20EC387C00592362 /* ModelIO.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ModelIO.framework; path = System/Library/Frameworks/ModelIO.framework; sourceTree = SDKROOT; };
 		B2AE335229AE101D0039BEC0 /* ozz.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = ozz.xcodeproj; path = "../../../../Common_3/Resources/AnimationSystem/ThirdParty/OpenSource/ozz-animation/MacOS/ozz.xcodeproj"; sourceTree = "<group>"; };
 		D2C8A3CA1F138C410099B68D /* 15a_VisibilityBufferOIT.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; name = 15a_VisibilityBufferOIT.cpp; path = ../../src/15a_VisibilityBufferOIT/15a_VisibilityBufferOIT.cpp; sourceTree = SOURCE_ROOT; };
-		D2C8A3CC1F1394F10099B68D /* SanMiguel.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp.preprocessed; fileEncoding = 4; path = SanMiguel.cpp; sourceTree = "<group>"; };
-		D2C8A3CD1F1394F10099B68D /* SanMiguel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SanMiguel.h; sourceTree = "<group>"; };
 		E9A43919233DD588005BF1C7 /* The-Forge.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = "The-Forge.xcodeproj"; path = "../The-Forge/The-Forge.xcodeproj"; sourceTree = "<group>"; };
 		E9A43925233DD6A5005BF1C7 /* libbz2.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libbz2.tbd; path = usr/lib/libbz2.tbd; sourceTree = SDKROOT; };
 		E9A43927233DD6B0005BF1C7 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
@@ -331,7 +327,6 @@
 			isa = PBXGroup;
 			children = (
 				EC66B8C32C935D870004DC3B /* Unit_Tests */,
-				EC66B8C42C935D980004DC3B /* Visibility_Buffer */,
 			);
 			name = Examples_3;
 			path = ../../..;
@@ -345,27 +340,10 @@
 			path = Unit_Tests;
 			sourceTree = "<group>";
 		};
-		EC66B8C42C935D980004DC3B /* Visibility_Buffer */ = {
-			isa = PBXGroup;
-			children = (
-				EC66B8C62C935DC90004DC3B /* src */,
-			);
-			path = Visibility_Buffer;
-			sourceTree = "<group>";
-		};
 		EC66B8C52C935DB70004DC3B /* src */ = {
 			isa = PBXGroup;
 			children = (
 				EC66B8C72C935DDB0004DC3B /* 15a_VisibilityBufferOIT */,
-			);
-			path = src;
-			sourceTree = "<group>";
-		};
-		EC66B8C62C935DC90004DC3B /* src */ = {
-			isa = PBXGroup;
-			children = (
-				D2C8A3CC1F1394F10099B68D /* SanMiguel.cpp */,
-				D2C8A3CD1F1394F10099B68D /* SanMiguel.h */,
 			);
 			path = src;
 			sourceTree = "<group>";
@@ -593,7 +571,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nART=\"$SRCROOT/../../../../Art\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/15a_VisibilityBufferOIT\"\nMID=\"$SRCROOT/../../../Middleware_3\"\n\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\" \"TRUE\"\n\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nART=\"$SRCROOT/../../../../Art\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/15a_VisibilityBufferOIT\"\nMID=\"$SRCROOT/../../../Middleware_3\"\n\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\" \"TRUE\"\n\n# Packages\nrsync -u -r \"$ART/Packages/dds/SanMiguelPak.buny\" \"$DST\"\n\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 		64E7CB752BA315F7001228C4 /* Run Script */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -611,7 +589,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nART=\"$SRCROOT/../../../../Art\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/15a_VisibilityBufferOIT\"\nMID=\"$SRCROOT/../../../Middleware_3\"\n\n# Textures\nmkdir -p \"${DST}/Textures/\"\nrsync -u -rv --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs \"$ART/Textures/ktx/SanMiguel_3/\" \"$DST/Textures/SanMiguel_3\"\n\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n\n# Meshes\nmkdir -p \"${DST}/Meshes/\"\nrsync -u -r \"$ART/Meshes/SanMiguel_3/\" \"$DST/Meshes/SanMiguel_3\"\n\n# Stormtrooper\nmkdir -p \"$DST/Animation/stormtrooper/\"\nmkdir -p \"$DST/Meshes/stormtrooper/\"\nrsync -u -r \"$ART/Animation/stormtrooper\" \"$DST/Animation/\"\nrsync -u \"$ASSETS/Meshes/stormtrooper/riggedMesh.bin\" \"$DST/Meshes/stormtrooper/\"\nrsync -u \"$ASSETS/Textures/ktx/Stormtrooper_D.tex\" \"$DST/Textures/\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nART=\"$SRCROOT/../../../../Art\"\nASSETS=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src/15a_VisibilityBufferOIT\"\nMID=\"$SRCROOT/../../../Middleware_3\"\n\n# Textures\nmkdir -p \"${DST}/Textures/\"\nrsync -u \"$ART/Textures/ktx/SanMiguel_3/daytime_cube.tex\" \"$DST/Textures/SanMiguel_3/\"\n\n# Packages\nrsync -u -r \"$ART/Packages/ktx/SanMiguelPak.buny\" \"$DST\"\n\n# Camera Path\nrsync -u -r \"$ASSETS/cameraPath.txt\" \"$DST\"\n\n# Stormtrooper\nmkdir -p \"$DST/Animation/stormtrooper/\"\nmkdir -p \"$DST/Meshes/stormtrooper/\"\nrsync -u -r \"$ART/Animation/stormtrooper\" \"$DST/Animation/\"\nrsync -u \"$ASSETS/Meshes/stormtrooper/riggedMesh.bin\" \"$DST/Meshes/stormtrooper/\"\nrsync -u \"$ASSETS/Textures/ktx/Stormtrooper_D.tex\" \"$DST/Textures/\"\n\n# Common resources (Shaders, Fonts, Scripts, GPUCfg)\n# Path is The-Forge/Examples_3/Unit_Tests/macOS_Xcode/common_post_build.command\n/bin/sh \"$SRCROOT/../common_post_build.command\" \"$SRC\" \"$SRCROOT\" \"$ASSETS\" \"$DST\" \"$PROJECT_NAME\"\n\n# Necessary because ReloadServer.py expect to be executed with cwd = \"The-Forge\"\ncd \"$SRCROOT/../../../../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 		64E7CB762BA315F7001228C4 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -639,7 +617,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				64E7CB5E2BA315F7001228C4 /* SanMiguel.cpp in Sources */,
 				EC417E162C94F0BC00950982 /* iOSAppDelegate.m in Sources */,
 				64E7CB5F2BA315F7001228C4 /* 15a_VisibilityBufferOIT.cpp in Sources */,
 			);
@@ -650,7 +627,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				EC417E072C94F05800950982 /* macOSAppDelegate.m in Sources */,
-				D2C8A3CE1F1394F10099B68D /* SanMiguel.cpp in Sources */,
 				D2B157271F1CD2CA0037A8C8 /* 15a_VisibilityBufferOIT.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

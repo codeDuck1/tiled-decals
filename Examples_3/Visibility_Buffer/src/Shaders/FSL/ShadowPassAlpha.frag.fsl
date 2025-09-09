@@ -31,12 +31,12 @@ ROOT_SIGNATURE(DefaultRootSignature)
 void PS_MAIN( PsInAlphaTested In)
 {
 	INIT_MAIN;
-	uint materialID = In.materialID;
 	float4 texColor = f4(0);
 
     float alpha = 0.0f;
-	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-    	alpha = SampleTex2D(gDiffuseMaps[materialID], gTextureFilter, In.texCoord).a;
+	const uint texID = In.meshIdx * 3;
+	BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
+    	alpha = SampleTex2D(gAllTextures[texID], gTextureFilter, In.texCoord).a;
 	EndNonUniformResourceIndex();
 
     clip(alpha - 0.5f);

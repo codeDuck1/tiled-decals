@@ -11,11 +11,9 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\Visibility_Buffer.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\src\Shaders\FSL\GLobal.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\GodrayBlur.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\LightClusters.srt.h" />
@@ -109,12 +107,12 @@
         %(Command)
         set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
-        xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
-        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\ktx\SanMiguelPak.buny" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
 
         xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\SanMiguel_3\daytime_cube.tex" "%ASSETS%Textures\SanMiguel_3\"
 
         if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"
@@ -156,12 +154,12 @@
         %(Command)
         set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
-        xcopy /Y /S /D "$(TheForgeArtDir)Meshes\*" "%ASSETS%Meshes\"
-        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\*.tex" "%ASSETS%Textures\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\ktx\SanMiguelPak.buny" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
 
         xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\circlepad.tex" "%ASSETS%Textures\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Textures\ktx\SanMiguel_3\daytime_cube.tex" "%ASSETS%Textures\SanMiguel_3\"
 
         if not exist "$(OutDir)PipelineCaches\VULKAN\" mkdir "%ASSETS%PipelineCaches\VULKAN\"
         xcopy /E /Y /S /D "$(SolutionDir)$(Platform)\$(Configuration)\OS\Shaders\" "%ASSETS%Shaders\"

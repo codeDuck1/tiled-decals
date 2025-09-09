@@ -57,6 +57,7 @@
     <ClCompile Include="..\..\ThirdParty\OpenSource\TinyTIFF\src\tinytiff_ctools_internal.c" />
     <ClCompile Include="..\src\AssetPipeline.cpp" />
     <ClCompile Include="..\src\AssetPipelineCmd.cpp" />
+    <ClCompile Include="..\src\AssetPipeline_Packaging.cpp" />
     <ClCompile Include="..\src\AssetPipeline_Textures.cpp" />
   </ItemGroup>
   <ItemGroup>

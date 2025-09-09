@@ -89,12 +89,17 @@
 
 #define SKYBOX_INTENSITY	2.0
 
+#define MATERIAL_FLAG_TWO_SIDED 1
+
+#define TEXTURES_PER_MESH 3
+
+#define MAX_TEXTURE_UNITS (220 * TEXTURES_PER_MESH) // number of texture descriptors for san miguel (mesh count * textures per mesh)
+
 STRUCT(MeshConstants)
 {
 	DATA(uint, indexOffset, None);
 	DATA(uint, vertexOffset, None);
-	DATA(uint, materialID, None);
-	DATA(uint, twoSided, None); // 0 or 1
+	DATA(uint, twoSided, None);
 };
 
 STRUCT(PerFrameConstantsData)

@@ -41,7 +41,7 @@
 #define DEBUG_OUTPUT_MODE_WAVE_INDEX 3
 #endif
 
-#define MAX_TEXTURE_UNITS 256U
+#define MAX_TEXTURE_UNITS 1024U
 #define QUADS_ARRAY_REGS 512
 
 #define MAX_BLUR_KERNEL_SIZE 16
@@ -90,7 +90,7 @@ STRUCT(PsInAlphaTested)
 {
 	DATA(float4, position,     SV_Position);
 	DATA(float2, texCoord,     TEXCOORD0);
-	DATA(FLAT(uint), materialID, TEXCOORD1);
+	DATA(FLAT(uint), meshIdx, TEXCOORD1);
 };
 
 STRUCT(MeshSDFUniformBlock)

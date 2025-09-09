@@ -31,14 +31,20 @@
 #define GEOMSET_OPAQUE 0
 #define GEOMSET_ALPHA_CUTOUT 1
 
+#define MATERIAL_FLAG_TWO_SIDED 1
+
 #define MAX_PLANES 4
+
+#define MATERIAL_FLAG_TWO_SIDED 1
+
+#define MAX_TEXTURE_UNITS 1024U
+#define TEXTURES_PER_MESH 3
 
 STRUCT(MeshConstants)
 {
 	DATA(uint, indexOffset, None);
 	DATA(uint, vertexOffset, None);
-	DATA(uint, materialID, None);
-	DATA(uint, twoSided, None); //0 or 1
+	DATA(uint, twoSided, None);
 };
 
 // this is used for mipgeneration

@@ -692,7 +692,9 @@ static uint64_t archiveHashMurmur2_64(void const* key, size_t len, uint64_t seed
 
     while (data != end)
     {
-        uint64_t k = *data++;
+        uint64_t k;
+        memcpy(&k, (void const*)data, sizeof(uint64_t));
+        data++;
 
         k *= m;
         k ^= k >> r;

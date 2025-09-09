@@ -9,7 +9,6 @@
   <Dependencies/>
   <VirtualDirectory Name="src">
     <File Name="../../src/39_ParticleSystem/39_ParticleSystem.cpp"/>
-    <File Name="../../../Visibility_Buffer/src/SanMiguel.cpp"/>
   </VirtualDirectory>
   <VirtualDirectory Name="Shaders">
     <VirtualDirectory Name="ParticleSystem">
@@ -116,91 +115,8 @@ LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSourc
         <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/PipelineCaches</Command>
         <Command Enabled="no"># Path Statement</Command>
         <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Art/PathStatement.SteamOS.txt $(ProjectPath)/$(ConfigurationName)/PathStatement.txt</Command>
-        <Command Enabled="no"># Src</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/OSBase/$(ConfigurationName)/Shaders/ $(ProjectPath)/$(ConfigurationName)/Shaders/</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
-        <Command Enabled="no"># GpuConfig</Command>
-        <Command Enabled="yes">rsync -u $(WorkspacePath)/../src/$(ProjectName)/GPUCfg/gpu.cfg $(ProjectPath)/$(ConfigurationName)/gpu.cfg</Command>
-        <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Common_3/OS/Linux/steamdeck_gpu.data $(ProjectPath)/$(ConfigurationName)/gpu.data</Command>
-        <Command Enabled="no"># Textures</Command>
-        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
-        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Textures/skybox/</Command>
-        <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/Textures/dds/SanMiguel_3/ $(ProjectPath)/$(ConfigurationName)/Textures/SanMiguel_3/</Command>
-        <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/Textures/dds/Particles/ $(ProjectPath)/$(ConfigurationName)/Textures/Particles/</Command>
-        <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Art/Textures/dds/PerlinNoise.tex $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
-        <Command Enabled="no"># Meshes</Command>
-        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Meshes/SanMiguel_3/ $(ProjectPath)/$(ConfigurationName)/Meshes/SanMiguel_3/</Command>
-        <Command Enabled="no"># Fonts</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
-        <Command Enabled="no"># Other</Command>
-        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/cameraPath.txt $(ProjectPath)/$(ConfigurationName)</Command>
-        <Command Enabled="no"># Scripts</Command>
-        <Command Enabled="yes">rsync -u -r --exclude='*/' $(WorkspacePath)/../../../Common_3/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
-        <Command Enabled="yes">rsync -u -r --exclude='*/' $(WorkspacePath)/../src/$(ProjectName)/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
-        <Command Enabled="no"># Misc</Command>
-        <Command Enabled="yes">rsync -u -r --include '*.so' --include '*.json' --exclude '*' $(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/ $(ProjectPath)/$(ConfigurationName)/</Command>
-      </PostBuild>
-      <CustomBuild Enabled="no">
-        <RebuildCommand/>
-        <CleanCommand/>
-        <BuildCommand/>
-        <PreprocessFileCommand/>
-        <SingleFileCommand/>
-        <MakefileGenerationCommand/>
-        <ThirdPartyToolName>None</ThirdPartyToolName>
-        <WorkingDirectory/>
-      </CustomBuild>
-      <AdditionalRules>
-        <CustomPostBuild/>
-        <CustomPreBuild>shaders
-SRC = $(WorkspacePath)/../src/$(ProjectName)/Shaders/FSL/
-DST = $(ProjectPath)/$(ConfigurationName)/
-fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -t linux -a x86_64 -i $(DST) -d $(DST)/Shaders --verbose --debug -b $(DST)/CompiledShaders --cache-args --incremental --compile
-
-shaders:
-	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)</CustomPreBuild>
-      </AdditionalRules>
-      <Completion EnableCpp11="no" EnableCpp14="no">
-        <ClangCmpFlagsC/>
-        <ClangCmpFlags/>
-        <ClangPP/>
-        <SearchPaths/>
-      </Completion>
-    </Configuration>
-    <Configuration Name="Release" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Executable" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-fno-rtti;-fno-exceptions;-g;-O2;-Wno-ignored-attributes;-std=gnu++14;-fno-strict-aliasing;-Wno-strict-aliasing;-Wall;-Wno-comment;-Wno-unknown-pragmas;-Werror;-msse4.1; " C_Options="-g;-O2;-Wall;-Werror;-Wno-ignored-attributes;-Wno-strict-aliasing;-fno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
-        <IncludePath Value="."/>
-        <IncludePath Value="${WorkspacePath}/OSBase/${ConfigurationName}/Headers/C"/>
-      </Compiler>
-      <Linker Options="-ludev;-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
-        <LibraryPath Value="$(ProjectPath)/../OSBase/Release/"/>
-        <LibraryPath Value="$(ProjectPath)/../Renderer/Release/"/>
-        <Library Value="libRenderer.a"/>
-        <Library Value="libOS.a"/>
-        <Library Value="libX11.a"/>
-        <Library Value="libvulkan.so"/>
-      </Linker>
-      <ResourceCompiler Options="" Required="no"/>
-      <General OutputFile="$(IntermediateDirectory)/$(ProjectName)" IntermediateDirectory="./Release" Command="./$(ProjectName)" CommandArguments="" UseSeparateDebugArgs="no" DebugArguments="" WorkingDirectory="$(IntermediateDirectory)" PauseExecWhenProcTerminates="yes" IsGUIProgram="no" IsEnabled="yes"/>
-      <BuildSystem Name="Default"/>
-      <Environment EnvVarSetName="&lt;Use Defaults&gt;" DbgSetName="&lt;Use Defaults&gt;">
-        <![CDATA[VK_LAYER_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/
-LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/:$LD_LIBRARY_PATH]]>
-      </Environment>
-      <Debugger IsRemote="no" RemoteHostName="" RemoteHostPort="" DebuggerPath="" IsExtended="no">
-        <DebuggerSearchPaths/>
-        <PostConnectCommands/>
-        <StartupCommands/>
-      </Debugger>
-      <PreBuild/>
-      <PostBuild>
-        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Screenshots</Command>
-        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Debug</Command>
-        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/PipelineCaches</Command>
-        <Command Enabled="no"># Path Statement</Command>
-        <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Art/PathStatement.SteamOS.txt $(ProjectPath)/$(ConfigurationName)/PathStatement.txt</Command>
+        <Command Enabled="no"># Packages</Command>
+        <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Art/Packages/dds/SanMiguelPak.buny $(ProjectPath)/$(ConfigurationName)/SanMiguelPak.buny</Command>
         <Command Enabled="no"># Src</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/OSBase/$(ConfigurationName)/Shaders/ $(ProjectPath)/$(ConfigurationName)/Shaders/</Command>
         <Command Enabled="yes">rsync -u -r $(WorkspacePath)/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
@@ -247,6 +163,93 @@ shaders:
 	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)
 </CustomPreBuild>
+      </AdditionalRules>
+      <Completion EnableCpp11="no" EnableCpp14="no">
+        <ClangCmpFlagsC/>
+        <ClangCmpFlags/>
+        <ClangPP/>
+        <SearchPaths/>
+      </Completion>
+    </Configuration>
+    <Configuration Name="Release" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Executable" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
+      <Compiler Options="-fno-rtti;-fno-exceptions;-g;-O2;-Wno-ignored-attributes;-std=gnu++14;-fno-strict-aliasing;-Wno-strict-aliasing;-Wall;-Wno-comment;-Wno-unknown-pragmas;-Werror;-msse4.1; " C_Options="-g;-O2;-Wall;-Werror;-Wno-ignored-attributes;-Wno-strict-aliasing;-fno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+        <IncludePath Value="."/>
+        <IncludePath Value="${WorkspacePath}/OSBase/${ConfigurationName}/Headers/C"/>
+      </Compiler>
+      <Linker Options="-ludev;-ldl;-pthread;-lXrandr;$(shell pkg-config --libs gtk+-3.0)" Required="yes">
+        <LibraryPath Value="$(ProjectPath)/../OSBase/Release/"/>
+        <LibraryPath Value="$(ProjectPath)/../Renderer/Release/"/>
+        <Library Value="libRenderer.a"/>
+        <Library Value="libOS.a"/>
+        <Library Value="libX11.a"/>
+        <Library Value="libvulkan.so"/>
+      </Linker>
+      <ResourceCompiler Options="" Required="no"/>
+      <General OutputFile="$(IntermediateDirectory)/$(ProjectName)" IntermediateDirectory="./Release" Command="./$(ProjectName)" CommandArguments="" UseSeparateDebugArgs="no" DebugArguments="" WorkingDirectory="$(IntermediateDirectory)" PauseExecWhenProcTerminates="yes" IsGUIProgram="no" IsEnabled="yes"/>
+      <BuildSystem Name="Default"/>
+      <Environment EnvVarSetName="&lt;Use Defaults&gt;" DbgSetName="&lt;Use Defaults&gt;">
+        <![CDATA[VK_LAYER_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/
+LD_LIBRARY_PATH=$(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/:$LD_LIBRARY_PATH]]>
+      </Environment>
+      <Debugger IsRemote="no" RemoteHostName="" RemoteHostPort="" DebuggerPath="" IsExtended="no">
+        <DebuggerSearchPaths/>
+        <PostConnectCommands/>
+        <StartupCommands/>
+      </Debugger>
+      <PreBuild/>
+      <PostBuild>
+        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Screenshots</Command>
+        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Debug</Command>
+        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/PipelineCaches</Command>
+        <Command Enabled="no"># Path Statement</Command>
+        <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Art/PathStatement.SteamOS.txt $(ProjectPath)/$(ConfigurationName)/PathStatement.txt</Command>
+        <Command Enabled="no"># Packages</Command>
+        <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Art/Packages/dds/SanMiguelPak.buny $(ProjectPath)/$(ConfigurationName)/SanMiguelPak.buny</Command>
+        <Command Enabled="no"># Src</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/OSBase/$(ConfigurationName)/Shaders/ $(ProjectPath)/$(ConfigurationName)/Shaders/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/OSBase/$(ConfigurationName)/CompiledShaders/ $(ProjectPath)/$(ConfigurationName)/CompiledShaders/</Command>
+        <Command Enabled="no"># GpuConfig</Command>
+        <Command Enabled="yes">rsync -u $(WorkspacePath)/../src/$(ProjectName)/GPUCfg/gpu.cfg $(ProjectPath)/$(ConfigurationName)/gpu.cfg</Command>
+        <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Common_3/OS/Linux/steamdeck_gpu.data $(ProjectPath)/$(ConfigurationName)/gpu.data</Command>
+        <Command Enabled="no"># Textures</Command>
+        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
+        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Textures/skybox/</Command>
+        <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/Textures/dds/SanMiguel_3/ $(ProjectPath)/$(ConfigurationName)/Textures/SanMiguel_3/</Command>
+        <Command Enabled="yes">rsync -u -r  --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs $(WorkspacePath)/../../../Art/Textures/dds/Particles/ $(ProjectPath)/$(ConfigurationName)/Textures/Particles/</Command>
+        <Command Enabled="yes">rsync -u $(WorkspacePath)/../../../Art/Textures/dds/PerlinNoise.tex $(ProjectPath)/$(ConfigurationName)/Textures/</Command>
+        <Command Enabled="no"># Meshes</Command>
+        <Command Enabled="yes">mkdir -p $(ProjectPath)/$(ConfigurationName)/Meshes/</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Meshes/SanMiguel_3/ $(ProjectPath)/$(ConfigurationName)/Meshes/SanMiguel_3/</Command>
+        <Command Enabled="no"># Fonts</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/Fonts/ $(ProjectPath)/$(ConfigurationName)/Fonts/</Command>
+        <Command Enabled="no"># Other</Command>
+        <Command Enabled="yes">rsync -u -r $(WorkspacePath)/../../../Art/cameraPath.txt $(ProjectPath)/$(ConfigurationName)</Command>
+        <Command Enabled="no"># Scripts</Command>
+        <Command Enabled="yes">rsync -u -r --exclude='*/' $(WorkspacePath)/../../../Common_3/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
+        <Command Enabled="yes">rsync -u -r --exclude='*/' $(WorkspacePath)/../src/$(ProjectName)/Scripts/ $(ProjectPath)/$(ConfigurationName)/Scripts/</Command>
+        <Command Enabled="no"># Misc</Command>
+        <Command Enabled="yes">rsync -u -r --include '*.so' --include '*.json' --exclude '*' $(WorkspacePath)/../../../Common_3/Graphics/ThirdParty/OpenSource/VulkanSDK/bin/Linux/ $(ProjectPath)/$(ConfigurationName)/</Command>
+      </PostBuild>
+      <CustomBuild Enabled="no">
+        <RebuildCommand/>
+        <CleanCommand/>
+        <BuildCommand/>
+        <PreprocessFileCommand/>
+        <SingleFileCommand/>
+        <MakefileGenerationCommand/>
+        <ThirdPartyToolName>None</ThirdPartyToolName>
+        <WorkingDirectory/>
+      </CustomBuild>
+      <AdditionalRules>
+        <CustomPostBuild/>
+        <CustomPreBuild>shaders
+SRC = $(WorkspacePath)/../src/$(ProjectName)/Shaders/FSL/
+DST = $(ProjectPath)/$(ConfigurationName)/
+fsl = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l VULKAN -t linux -a x86_64 -i $(DST) -d $(DST)/Shaders --verbose --debug -b $(DST)/CompiledShaders --cache-args --incremental --compile
+
+shaders:
+	$(foreach file, $(wildcard $(SRC)/*.fsl), $(fsl) $(file);)
+	$(foreach file, $(wildcard $(SRC)/*.list), $(fsl) $(file);)</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>

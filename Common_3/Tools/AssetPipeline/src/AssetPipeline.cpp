@@ -98,12 +98,6 @@ bool CreateRuntimeAnimations(ResourceDirectory resourceDirInput, const char* ani
                              ozz::animation::Skeleton* skeleton, RuntimeAnimationSettings* animationSettings,
                              ProcessAssetsSettings* settings);
 
-// Used when discovering animations
-struct OnDiscoverAnimationsParam
-{
-    SkeletonAndAnimations* pSkeletonAndAnimations = nullptr;
-};
-
 static void BeginAssetPipelineSection(const char* section) { LOGF(eINFO, "========== %s ==========", section); }
 
 static void EndAssetPipelineSection(const char* section) { LOGF(eINFO, "========== !%s ==========", section); }
@@ -1638,10 +1632,17 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
     }
 
     gltfFileCount = (uint32_t)arrlenu(gltfFiles);
-
-    for (uint32_t i = 0; i < gltfFileCount; ++i)
+    if (glTFParams->mProcessForPackaging)
     {
-        const char* fileName = (char*)gltfFiles[i].data;
+        glTFParams->outPackagingData.pPackageMetadata = (PackageDesc*)tf_malloc(sizeof(PackageDesc));
+        InitPackageMetadataForPackage(gltfFileCount, glTFParams->outPackagingData.pPackageMetadata);
+
+        glTFParams->outPackagingData.pTextureMetadata = (TexturePackagedDesc*)tf_calloc(gltfFileCount, sizeof(TexturePackagedDesc));
+    }
+
+    for (uint32_t gltfFileIndex = 0; gltfFileIndex < gltfFileCount; ++gltfFileIndex)
+    {
+        const char* fileName = (char*)gltfFiles[gltfFileIndex].data;
 
         char newFileName[FS_MAX_PATH] = { 0 };
         if (assetParams->mOutSubdir)
@@ -1655,6 +1656,11 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
         else
         {
             fsReplacePathExtension(fileName, "bin", newFileName);
+        }
+
+        if (glTFParams->mProcessForPackaging)
+        {
+            CollectGeoNameForPackage(newFileName, glTFParams->outPackagingData.pPackageMetadata);
         }
 
         if (!assetParams->mSettings.force && fsFileExist(assetParams->mRDOutput, newFileName))
@@ -1753,6 +1759,11 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
             continue;
         }
 
+        if (glTFParams->mProcessForPackaging)
+        {
+            InitTextureMetadataForPackage(data, &glTFParams->outPackagingData.pTextureMetadata[gltfFileIndex]);
+        }
+
         cgltf_attribute* vertexAttribs[MAX_SEMANTICS] = {};
 
         uint32_t indexCount = 0;
@@ -1763,19 +1774,19 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
 
         // Find number of traditional draw calls required to draw this piece of geometry
         // Find total index count, total vertex count
-        for (uint32_t j = 0; j < data->meshes_count; ++j)
+        for (uint32_t meshIndex = 0; meshIndex < data->meshes_count; ++meshIndex)
         {
-            const cgltf_mesh* mesh = &data->meshes[j];
+            const cgltf_mesh* mesh = &data->meshes[meshIndex];
             const uint32_t    meshExtrasLength = (uint32_t)(mesh->extras.end_offset - mesh->extras.start_offset);
             if (glTFParams->pReadExtrasCallback && meshExtrasLength)
             {
-                glTFParams->pReadExtrasCallback(j, (uint32_t)data->meshes_count, data->json + mesh->extras.start_offset, meshExtrasLength,
-                                                glTFParams->pCallbackUserData);
+                glTFParams->pReadExtrasCallback(meshIndex, (uint32_t)data->meshes_count, data->json + mesh->extras.start_offset,
+                                                meshExtrasLength, glTFParams->pCallbackUserData);
             }
 
-            for (uint32_t p = 0; p < mesh->primitives_count; ++p)
+            for (uint32_t primitiveIndex = 0; primitiveIndex < mesh->primitives_count; ++primitiveIndex)
             {
-                const cgltf_primitive* prim = &mesh->primitives[p];
+                const cgltf_primitive* prim = &mesh->primitives[primitiveIndex];
                 indexCount += (uint32_t)(prim->indices->count);
                 vertexCount += (uint32_t)(prim->attributes[0].data->count);
                 ++drawCount;
@@ -1787,6 +1798,14 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
                     ASSERT(semanticIdx < MAX_SEMANTICS);
                     vertexAttribs[semanticIdx] = &prim->attributes[k];
                     vertexAttribCount[semanticIdx] += (uint32_t)prim->attributes[k].data->count;
+                }
+
+                if (glTFParams->mProcessForPackaging)
+                {
+                    CollectTextureIndicesForPackage(data, meshIndex, primitiveIndex,
+                                                    &glTFParams->outPackagingData.pTextureMetadata[gltfFileIndex]);
+                    GenerateStreamZonesForPackage(data, meshIndex, primitiveIndex,
+                                                  &glTFParams->outPackagingData.pTextureMetadata[gltfFileIndex]);
                 }
             }
         }
@@ -2306,9 +2325,9 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
 
     if (gltfFiles)
     {
-        for (uint32_t i = 0; i < gltfFileCount; ++i)
+        for (uint32_t gltfFileIndex = 0; gltfFileIndex < gltfFileCount; ++gltfFileIndex)
         {
-            bdestroy(&gltfFiles[i]);
+            bdestroy(&gltfFiles[gltfFileIndex]);
         }
         arrfree(gltfFiles);
     }
@@ -2362,7 +2381,7 @@ bool WriteZip(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
     archiveCreateDesc.verbose = 1;
     archiveCreateDesc.threadPoolSize = -1;
 
-    bool archiveIsCreated = bunyArLibCreate(assetParams->mRDOutput, zipParams->mZipFileName, &archiveCreateDesc);
+    bool archiveIsCreated = bunyArLibCreate(assetParams->mRDOutput, zipParams->mZipFileName, &archiveCreateDesc, false);
 
     tf_free(filesDesc);
 
@@ -2419,7 +2438,7 @@ bool ZipAllAssets(AssetPipelineParams* assetParams, WriteZipParams* zipParams)
     archiveCreateDesc.verbose = 1;
     archiveCreateDesc.threadPoolSize = -1;
 
-    bool success = bunyArLibCreate(assetParams->mRDOutput, zipParams->mZipFileName, &archiveCreateDesc);
+    bool success = bunyArLibCreate(assetParams->mRDOutput, zipParams->mZipFileName, &archiveCreateDesc, false);
 
     arrfree(archiveCreateDesc.entries);
 
@@ -3004,6 +3023,73 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
             result = ZipAllAssets(assetParams, &zipParams);
         }
         EndAssetPipelineSection("ProcessZipAssets");
+        return result;
+    }
+
+    if (assetParams->mProcessType == PROCESS_PACKAGING)
+    {
+        ProcessPackageParams packageParams = {};
+
+        packageParams.outputPlatform = PACKAGE_PLATFORM_UNDEFINED;
+
+        for (int flagIndex = 0; flagIndex < assetParams->mFlagsCount; flagIndex++)
+        {
+            const char* flag = assetParams->mFlags[flagIndex];
+
+            if (STRCMP(flag, "--platform-xbox"))
+            {
+                packageParams.outputPlatform = PACKAGE_PLATFORM_XBONE;
+            }
+            else if (STRCMP(flag, "--platform-scarlett"))
+            {
+                packageParams.outputPlatform = PACKAGE_PLATFORM_SCARLETT;
+            }
+            else if (STRCMP(flag, "--platform-orbis"))
+            {
+                packageParams.outputPlatform = PACKAGE_PLATFORM_ORBIS;
+            }
+            else if (STRCMP(flag, "--platform-prospero"))
+            {
+                packageParams.outputPlatform = PACKAGE_PLATFORM_PROSPERO;
+            }
+            else if (STRCMP(flag, "--platform-pc"))
+            {
+                packageParams.outputPlatform = PACKAGE_PLATFORM_PC;
+            }
+            else if (STRCMP(flag, "--platform-ios"))
+            {
+                packageParams.outputPlatform = PACKAGE_PLATFORM_IOS;
+            }
+            else if (STRCMP(flag, "--platform-macos"))
+            {
+                packageParams.outputPlatform = PACKAGE_PLATFORM_MACOS;
+            }
+            else if (STRCMP(flag, "--platform-quest"))
+            {
+                packageParams.outputPlatform = PACKAGE_PLATFORM_QUEST;
+            }
+            else if (STRCMP(flag, "--platform-switch"))
+            {
+                packageParams.outputPlatform = PACKAGE_PLATFORM_SWITCH;
+            }
+            else if (STRCMP(flag, "--platform-steamdeck"))
+            {
+                packageParams.outputPlatform = PACKAGE_PLATFORM_STEAM_DECK;
+            }
+            else if (STRCMP(flag, "--platform-android"))
+            {
+                packageParams.outputPlatform = PACKAGE_PLATFORM_ANDROID;
+            }
+            else if (STRCMP(flag, "--package-name"))
+            {
+                flagIndex++;
+                packageParams.outputPackageName = assetParams->mFlags[flagIndex];
+            }
+        }
+
+        BeginAssetPipelineSection("ProcessPackaging");
+        bool result = ProcessPackaging(assetParams, &packageParams);
+        EndAssetPipelineSection("ProcessPackaging");
         return result;
     }
 

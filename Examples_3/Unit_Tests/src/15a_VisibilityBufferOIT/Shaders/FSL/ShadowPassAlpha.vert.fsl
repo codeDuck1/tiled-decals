@@ -32,7 +32,7 @@ PsInAlphaTested VS_MAIN( SV_VertexID(uint) vertexID )
 	INIT_MAIN;
 	PsInAlphaTested Out;
     uint vertID = vertexID;
-    float4x4 mvp = GetModelViewProjAndMaterialID(GEOMSET_ALPHA_CUTOUT, VIEW_SHADOW, vertID, Out.materialID);  
+    float4x4 mvp = GetModelViewProjAndMaterialID(GEOMSET_ALPHA_CUTOUT, VIEW_SHADOW, vertID, Out.meshIdx);  
     float4 vertexPos = LoadVertex(vertID);
     Out.position = mul(mvp, vertexPos);
     Out.texCoord = LoadTexCoord(vertID);

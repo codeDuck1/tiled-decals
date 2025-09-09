@@ -540,8 +540,13 @@ struct TextureLoadDescInternal
     union
     {
         struct
-        {
-            const char*          pFileName;
+        { //-V802
+            union
+            {
+                const char* pFileName;
+                PackagePtr  mPackagePtr;
+            };
+            bool                 mLoadFromPackage;
             Sampler*             pYcbcrSampler;
             TextureCreationFlags mFlags;
             TextureContainerType mContainer;
@@ -1322,7 +1327,7 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
            "Only textures loaded from file can have TEXTURE_CREATION_FLAG_SRGB. "
            "Please change format of the provided texture if you need srgb format.");
 
-    if (pTextureDesc->pFileName)
+    if (pTextureDesc->pFileName || pTextureDesc->mLoadFromPackage)
     {
         FileStream stream = {};
         bool       success = false;
@@ -1352,12 +1357,22 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
             return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
         }
 
+        if (pTextureDesc->mLoadFromPackage)
+        {
+            // Open the data with a package and ID instead of filename
+            success = fsIoOpenByUid(pTextureDesc->mPackagePtr.pPackage, pTextureDesc->mPackagePtr.mDataID, FM_READ, &stream);
+        }
+        else
+        {
+            success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
+        }
+
         switch (container)
         {
         case TEXTURE_CONTAINER_DDS:
         {
 #if defined(XBOX)
-            success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
+
             uint32_t res = 1;
             if (success)
             {
@@ -1379,22 +1394,21 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 
             LOGF(eINFO, "XDDS: Could not find XDDS texture %s. Trying to load Desktop version", pTextureDesc->pFileName);
 #else
-            success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
             if (success)
             {
                 success = loadDDSTextureDesc(&stream, &textureDesc);
             }
             else
             {
-                LOGF(eERROR, "Failed to open texture file %s.Function %s failed with error: %s", pTextureDesc->pFileName, FS_ERR_CTX.func,
-                     getFSErrCodeString(FS_ERR_CTX.code));
+                LOGF(eERROR, "Failed to open texture file %s.Function %s failed with error: %s", pTextureDesc->pFileName, //-V576
+                     FS_ERR_CTX.func,                                                                                     //-V576
+                     getFSErrCodeString(FS_ERR_CTX.code));                                                                //-V576
             }
 #endif
             break;
         }
         case TEXTURE_CONTAINER_KTX:
         {
-            success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
             if (success)
             {
                 success = loadKTXTextureDesc(&stream, &textureDesc);
@@ -1417,7 +1431,6 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
         case TEXTURE_CONTAINER_GNF:
         {
 #if defined(ORBIS) || defined(PROSPERO)
-            success = fsOpenStreamFromPath(RD_TEXTURES, pTextureDesc->pFileName, FM_READ, &stream);
             uint32_t res = 1;
             if (success)
             {
@@ -1626,12 +1639,25 @@ static UploadFunctionResult loadGeometryCustomMeshFormat(Renderer* pRenderer, Co
                                                          BufferUpdateDesc indexUpdateDesc[1])
 {
     FileStream file = {};
-    if (!fsOpenStreamFromPath(RD_MESHES, pDesc->pFileName, FM_READ, &file))
+    if (!pDesc->mLoadFromPackage)
     {
-        LOGF(eERROR, "Failed to open bin file %s. Function %s failed with error: %s", pDesc->pFileName, FS_ERR_CTX.func,
-             getFSErrCodeString(FS_ERR_CTX.code));
-        ASSERT(false);
-        return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+        if (!fsOpenStreamFromPath(RD_MESHES, pDesc->pFileName, FM_READ, &file))
+        {
+            LOGF(eERROR, "Failed to open bin file %s. Function %s failed with error: %s", pDesc->pFileName, FS_ERR_CTX.func,
+                 getFSErrCodeString(FS_ERR_CTX.code));
+            ASSERT(false);
+            return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+        }
+    }
+    else
+    {
+        // Open the data with a package and ID instead of filename
+        if (!fsIoOpenByUid(pDesc->mPackagePtr.pPackage, pDesc->mPackagePtr.mDataID, FM_READ, &file))
+        {
+            LOGF(eERROR, "Failed to load data from Package.");
+            ASSERT(false);
+            return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+        }
     }
 
     char magic[TF_ARRAY_COUNT(GEOMETRY_FILE_MAGIC_STR)] = { 0 };
@@ -3255,7 +3281,7 @@ void addResource_Texture(TextureLoadDesc* pTextureDesc, SyncToken* token)
         *token = max(0, *token);
     }
 
-    if (!pTextureDesc->pFileName && pTextureDesc->pDesc)
+    if ((!pTextureDesc->pFileName && !pTextureDesc->mLoadFromPackage) && pTextureDesc->pDesc)
     {
         ASSERT(pTextureDesc->pDesc->mStartState);
 
@@ -3321,7 +3347,16 @@ void addResource_Texture(TextureLoadDesc* pTextureDesc, SyncToken* token)
         loadDesc.mContainer = pTextureDesc->mContainer;
         loadDesc.mFlags = pTextureDesc->mCreationFlag;
         loadDesc.mNodeIndex = pTextureDesc->mNodeIndex;
-        loadDesc.pFileName = pTextureDesc->pFileName;
+        loadDesc.mLoadFromPackage = pTextureDesc->mLoadFromPackage;
+        if (pTextureDesc->mLoadFromPackage)
+        {
+            loadDesc.mPackagePtr.pPackage = pTextureDesc->mPackagePtr.pPackage;
+            loadDesc.mPackagePtr.mDataID = pTextureDesc->mPackagePtr.mDataID;
+        }
+        else
+        {
+            loadDesc.pFileName = pTextureDesc->pFileName;
+        }
         loadDesc.pYcbcrSampler = pTextureDesc->pYcbcrSampler;
         loadDesc.mOnTextureLoaded = pTextureDesc->mOnTextureLoaded;
         loadDesc.pUserData = pTextureDesc->pUserData;
@@ -4570,4 +4605,430 @@ void waitCopyQueueIdle()
     {
         waitQueueIdle(pResourceLoader->pCopyEngines[nodeIndex].pQueue);
     }
+}
+
+/*
+ * Will load the package and populate the desc data with the metadata from the package.
+ * If loadGeoData is set to true, then will also load the geo data from the package.
+ * If loadTexData is set to true, then will also load the tex data from the Package.
+ */
+bool addResourcesFromPackage(PackageLoadDesc* pDesc)
+{
+    ASSERT(pDesc->packageName);
+    ASSERT(pDesc->ppOutPackage);
+
+    bool loadSuccess = true;
+
+    struct ArchiveOpenDesc openDesc = { 0 };
+    openDesc.mmap = true;
+
+    Package* pOutPackage = (Package*)tf_malloc(sizeof(Package));
+    memset(pOutPackage, 0, sizeof(Package));
+
+    pOutPackage->pPackageHandle = (IFileSystem*)tf_malloc(sizeof(IFileSystem));
+
+    if (!fsArchiveOpen(RD_OTHER_FILES, pDesc->packageName, &openDesc, pOutPackage->pPackageHandle))
+    {
+        LOGF(LogLevel::eERROR, "Failed to open the Package File %s", pDesc->packageName);
+        return false;
+    }
+
+    FileStream packageMetadataStream = { 0 };
+    pOutPackage->pPackageMetadata = (PackageDesc*)tf_malloc(sizeof(PackageDesc));
+    memset(pOutPackage->pPackageMetadata, 0, sizeof(PackageDesc));
+    pOutPackage->pTextureMetadata = NULL;
+
+    TextureBundleID* pFullTextureBundleIDBuffer = NULL;
+
+    const uint32_t geoMetadataNodeID = 0;
+    size_t         totalTextureCount = 0;
+    size_t         totalMeshCount = 0;
+    if (!fsIoOpenByUid(pOutPackage->pPackageHandle, geoMetadataNodeID, FM_READ, &packageMetadataStream))
+    {
+        LOGF(LogLevel::eERROR, "Failed to read package metadata from archive");
+        loadSuccess = false;
+    }
+    else
+    {
+        PackageDesc* pPackageMetadata = pOutPackage->pPackageMetadata;
+        size_t       totalSize = fsGetStreamFileSize(&packageMetadataStream);
+        size_t       readSize = 0;
+        readSize += fsReadFromStream(&packageMetadataStream, &pPackageMetadata->mHeaderStr, TF_PAK_HEADER_SIZE);
+        if (strncmp(pPackageMetadata->mHeaderStr, TF_PAK_HEADER_STR, TF_PAK_HEADER_SIZE) != 0)
+        {
+            LOGF(LogLevel::eERROR, "Package header mismatch. Expected version: %s. Package version: %s", TF_PAK_HEADER_STR,
+                 pPackageMetadata->mHeaderStr);
+            LOGF(LogLevel::eERROR, "Ensure The current package was processed with the current version of Assetpipeline.");
+            loadSuccess = false;
+        }
+        else
+        {
+            readSize += fsReadFromStream(&packageMetadataStream, &pPackageMetadata->mGeoCount, sizeof(size_t));
+
+            pPackageMetadata->pGeoNodeIds = (size_t*)tf_malloc(pPackageMetadata->mGeoCount * sizeof(size_t));
+            readSize +=
+                fsReadFromStream(&packageMetadataStream, pPackageMetadata->pGeoNodeIds, pPackageMetadata->mGeoCount * sizeof(size_t));
+
+            pPackageMetadata->pTexMetadataNodeIds = (size_t*)tf_malloc(pPackageMetadata->mGeoCount * sizeof(size_t));
+            readSize += fsReadFromStream(&packageMetadataStream, pPackageMetadata->pTexMetadataNodeIds,
+                                         pPackageMetadata->mGeoCount * sizeof(size_t));
+
+            pPackageMetadata->pAnimationNodeIDRanges =
+                (AnimationNodeIDRange*)tf_malloc(pPackageMetadata->mGeoCount * sizeof(AnimationNodeIDRange));
+            readSize += fsReadFromStream(&packageMetadataStream, pPackageMetadata->pAnimationNodeIDRanges,
+                                         pPackageMetadata->mGeoCount * sizeof(AnimationNodeIDRange));
+
+            pPackageMetadata->pTextureStartNodeIds = (size_t*)tf_malloc(pPackageMetadata->mGeoCount * sizeof(size_t));
+            readSize += fsReadFromStream(&packageMetadataStream, pPackageMetadata->pTextureStartNodeIds,
+                                         pPackageMetadata->mGeoCount * sizeof(size_t));
+            readSize += fsReadFromStream(&packageMetadataStream, &pPackageMetadata->mNameBufferSize, sizeof(size_t));
+#ifdef PACKAGE_STRINGS_ENABLED
+            pPackageMetadata->pGeoNames = (char*)tf_malloc(sizeof(char) * pPackageMetadata->mNameBufferSize);
+            readSize += fsReadFromStream(&packageMetadataStream, pPackageMetadata->pGeoNames, pPackageMetadata->mNameBufferSize);
+#else
+            // Not reading any string information from the package, so avoid considering the string size in the total size
+            totalSize -= packageGeoData.mNameBufferSize;
+#endif // PACKAGE_STRINGS_ENABLED
+        }
+
+        if (readSize != totalSize)
+        {
+            LOGF(LogLevel::eERROR, "Error in reading packaged data for GeoData.");
+            loadSuccess = false;
+        }
+        fsCloseStream(&packageMetadataStream);
+
+        if (loadSuccess)
+        {
+            pOutPackage->pTextureMetadata = (TexturePackagedDesc*)tf_calloc(pPackageMetadata->mGeoCount, sizeof(TexturePackagedDesc));
+            if (pOutPackage->pTextureMetadata == NULL)
+            {
+                LOGF(LogLevel::eERROR, "Failed to allcoate memory for texture metadata");
+                loadSuccess = false;
+            }
+        }
+
+        if (loadSuccess)
+        {
+            for (uint32_t texMetadataIndex = 0; texMetadataIndex < pPackageMetadata->mGeoCount; texMetadataIndex++)
+            {
+                TexturePackagedDesc* pCurrTextureMetadata = &pOutPackage->pTextureMetadata[texMetadataIndex]; //-V522 handled by loadSuccess
+                FileStream           texMetadataStream = {};
+                if (!fsIoOpenByUid(pOutPackage->pPackageHandle, pOutPackage->pPackageMetadata->pTexMetadataNodeIds[texMetadataIndex],
+                                   FM_READ, &texMetadataStream))
+                {
+                    LOGF(LogLevel::eERROR, "Failed to read tex metadata from archive");
+                    loadSuccess = false;
+                    break;
+                }
+
+                size_t currNameBufferSize = 0;
+
+                totalSize = fsGetStreamFileSize(&texMetadataStream);
+                readSize = 0;
+                readSize += fsReadFromStream(&texMetadataStream, &pCurrTextureMetadata->mTextureCount, //-V522 handled by loadSuccess
+                                             sizeof(size_t));
+                totalTextureCount += (uint32_t)pCurrTextureMetadata->mTextureCount;
+
+                readSize += fsReadFromStream(&texMetadataStream, &currNameBufferSize, sizeof(size_t));
+#ifdef PACKAGE_STRINGS_ENABLED
+                pCurrTextureMetadata->pTextureNames = (char*)tf_malloc(sizeof(char) * currNameBufferSize);
+                readSize += fsReadFromStream(&texMetadataStream, pCurrTextureMetadata->pTextureNames, sizeof(char) * currNameBufferSize);
+#else
+                // Not reading any string information from the package, so avoid considering the string size in the total size
+                totalSize -= currNameBufferSize;
+#endif // PACKAGE_STRINGS_ENABLED
+                readSize += fsReadFromStream(&texMetadataStream, &pCurrTextureMetadata->mMeshCount, sizeof(size_t));
+
+                const size_t bundleIDOffset = totalMeshCount;
+                const size_t currentMeshCount = pCurrTextureMetadata->mMeshCount;
+                totalMeshCount += currentMeshCount;
+                const size_t readBundleIDsSize = sizeof(TextureBundleID) * currentMeshCount;
+                const size_t readStreamZoneSize = sizeof(StreamZone) * currentMeshCount;
+
+                pFullTextureBundleIDBuffer =
+                    (TextureBundleID*)tf_realloc(pFullTextureBundleIDBuffer, sizeof(TextureBundleID) * totalMeshCount);
+                if (pFullTextureBundleIDBuffer == NULL)
+                {
+                    LOGF(LogLevel::eERROR, "Failed to allcoate memory for pFullTextureBundleIDBuffer");
+                    loadSuccess = false;
+                    break;
+                }
+                readSize += fsReadFromStream(&texMetadataStream, pFullTextureBundleIDBuffer + bundleIDOffset, readBundleIDsSize);
+
+                pCurrTextureMetadata->pStreamZones = (StreamZone*)tf_malloc(readStreamZoneSize);
+                readSize += fsReadFromStream(&texMetadataStream, pCurrTextureMetadata->pStreamZones, readStreamZoneSize);
+                if (readSize != totalSize)
+                {
+                    LOGF(LogLevel::eERROR, "Error in reading packaged data for Texture data.");
+                    loadSuccess = false;
+                    break;
+                }
+
+                fsCloseStream(&texMetadataStream);
+            }
+        }
+    }
+
+    if (!loadSuccess)
+    {
+        removeResourcesFromPackage(pOutPackage);
+    }
+    else
+    {
+        // Assign the TextureBundleID pointers correctly
+        size_t bundleIDOffset = 0;
+        for (uint32_t texMetadataIndex = 0; texMetadataIndex < pOutPackage->pPackageMetadata->mGeoCount; texMetadataIndex++)
+        {
+            TexturePackagedDesc* pCurrTextureMetadata = pOutPackage->pTextureMetadata + texMetadataIndex;
+            ASSERT(pCurrTextureMetadata != NULL);
+            pCurrTextureMetadata->pTextureBundleIDs = pFullTextureBundleIDBuffer + bundleIDOffset; //-V769 handled by loadSuccess
+            bundleIDOffset += pCurrTextureMetadata->mMeshCount;                                    //-V522
+        }
+
+        static VertexLayout defaultVertexLayout = {};
+        memset(&defaultVertexLayout, 0, sizeof(VertexLayout));
+        if (pDesc->pGeoVertexLayout)
+        {
+            memcpy(&defaultVertexLayout, pDesc->pGeoVertexLayout, sizeof(VertexLayout));
+        }
+        else
+        {
+            defaultVertexLayout.mAttribCount = 3;
+            defaultVertexLayout.mBindingCount = 3;
+            defaultVertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+            defaultVertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+            defaultVertexLayout.mAttribs[0].mBinding = 0;
+            defaultVertexLayout.mAttribs[0].mLocation = 0;
+            defaultVertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
+            defaultVertexLayout.mAttribs[1].mFormat = TinyImageFormat_R16G16_SFLOAT;
+            defaultVertexLayout.mAttribs[1].mBinding = 1;
+            defaultVertexLayout.mAttribs[1].mLocation = 1;
+            defaultVertexLayout.mAttribs[2].mSemantic = SEMANTIC_NORMAL;
+            defaultVertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16_SFLOAT;
+            defaultVertexLayout.mAttribs[2].mBinding = 2;
+            defaultVertexLayout.mAttribs[2].mLocation = 2;
+        }
+
+        pOutPackage->pGeoData = (GeometryLoadDesc*)tf_calloc(pOutPackage->pPackageMetadata->mGeoCount, sizeof(GeometryLoadDesc));
+        Geometry**     allGeo = NULL;
+        GeometryData** allGeoData = NULL;
+        pOutPackage->loadGeoData = pDesc->loadGeoData;
+        if (pDesc->loadGeoData)
+        {
+            allGeo = (Geometry**)tf_calloc(pOutPackage->pPackageMetadata->mGeoCount, sizeof(Geometry*));
+            allGeoData = (GeometryData**)tf_calloc(pOutPackage->pPackageMetadata->mGeoCount, sizeof(GeometryData*));
+        }
+        for (uint32_t geoIndex = 0; geoIndex < pOutPackage->pPackageMetadata->mGeoCount; geoIndex++)
+        {
+            GeometryLoadDesc* pLoadDesc = pOutPackage->pGeoData + geoIndex;
+            pLoadDesc->pVertexLayout = &defaultVertexLayout;
+            pLoadDesc->mFlags = pDesc->geometryLoadFlags;
+
+            if (pOutPackage->pPackageMetadata->pAnimationNodeIDRanges[geoIndex].mAnimationCount > 0)
+            {
+                static VertexLayout animatedVertexLayout = {};
+                memcpy(&animatedVertexLayout, &defaultVertexLayout, sizeof(VertexLayout));
+                animatedVertexLayout.mAttribs[animatedVertexLayout.mAttribCount].mSemantic = SEMANTIC_WEIGHTS;
+                animatedVertexLayout.mAttribs[animatedVertexLayout.mAttribCount].mFormat = TinyImageFormat_R32G32B32A32_SFLOAT;
+                animatedVertexLayout.mAttribs[animatedVertexLayout.mAttribCount].mBinding = animatedVertexLayout.mAttribCount;
+                animatedVertexLayout.mAttribs[animatedVertexLayout.mAttribCount].mLocation = animatedVertexLayout.mAttribCount;
+                animatedVertexLayout.mAttribs[animatedVertexLayout.mAttribCount + 1].mSemantic = SEMANTIC_JOINTS;
+                animatedVertexLayout.mAttribs[animatedVertexLayout.mAttribCount + 1].mFormat = TinyImageFormat_R16G16B16A16_UINT;
+                animatedVertexLayout.mAttribs[animatedVertexLayout.mAttribCount + 1].mBinding = animatedVertexLayout.mAttribCount + 1;
+                animatedVertexLayout.mAttribs[animatedVertexLayout.mAttribCount + 1].mLocation = animatedVertexLayout.mAttribCount + 1;
+                animatedVertexLayout.mAttribCount += 2;
+                animatedVertexLayout.mBindingCount += 2;
+                pLoadDesc->pVertexLayout = &animatedVertexLayout;
+            }
+
+            pLoadDesc->mPackagePtr.pPackage = pOutPackage->pPackageHandle;
+            pLoadDesc->mPackagePtr.mDataID = (uint32_t)pOutPackage->pPackageMetadata->pGeoNodeIds[geoIndex];
+            pLoadDesc->mLoadFromPackage = true;
+            if (pDesc->pGeometryBuffer != NULL)
+            {
+                pLoadDesc->pGeometryBuffer = pDesc->pGeometryBuffer;
+                pLoadDesc->pGeometryBufferLayoutDesc = pDesc->pGeometryBufferLayout;
+            }
+            pLoadDesc->pOnGeometryLoaded = pDesc->pOnGeometryLoaded;
+            pLoadDesc->pOnGeometryLoadedUserData = pDesc->pOnGeometryLoadedUserData;
+            if (pDesc->loadGeoData)
+            {
+                ASSERT(allGeo != NULL && allGeoData != NULL);
+                pLoadDesc->ppGeometry = allGeo + geoIndex;
+                pLoadDesc->ppGeometryData = allGeoData + geoIndex;
+                SyncToken token = {};
+                addResource(pLoadDesc, &token);
+                waitForToken(&token);
+            }
+        }
+
+        pOutPackage->pTextureData = (TextureLoadDesc*)tf_calloc(totalTextureCount, sizeof(TextureLoadDesc));
+        Texture**      allTextures = NULL;
+        SyncToken*     loadTokens = NULL;
+        Texture**      orderedTextures = NULL;
+        const uint32_t texturesPerMesh = 3;
+        if (pDesc->loadTexData)
+        {
+            allTextures = (Texture**)tf_calloc(totalTextureCount, sizeof(Texture*));
+            loadTokens = (SyncToken*)tf_calloc(totalTextureCount, sizeof(SyncToken));
+            orderedTextures = (Texture**)tf_calloc(totalMeshCount * texturesPerMesh, sizeof(Texture*));
+            if (allTextures != NULL && loadTokens != NULL && orderedTextures != NULL)
+            {
+                pOutPackage->loadTexData = true;
+            }
+            else
+            {
+                pOutPackage->loadTexData = false;
+                SAFE_FREE(orderedTextures);
+                SAFE_FREE(loadTokens);
+                SAFE_FREE(allTextures);
+            }
+        }
+        // TODO: Remove this for loop with a single call to addResource(...)
+        uint32_t texOffset = 0;
+        for (uint32_t geoIndex = 0; geoIndex < pOutPackage->pPackageMetadata->mGeoCount; geoIndex++)
+        {
+            for (uint32_t texIndex = 0; texIndex < pOutPackage->pTextureMetadata[geoIndex].mTextureCount; texIndex++)
+            {
+                TextureLoadDesc* pLoadDesc = pOutPackage->pTextureData + texOffset;
+                pLoadDesc->mPackagePtr.pPackage = pOutPackage->pPackageHandle;
+                pLoadDesc->mPackagePtr.mDataID = (uint32_t)pOutPackage->pPackageMetadata->pTextureStartNodeIds[geoIndex] + texIndex;
+                pLoadDesc->mLoadFromPackage = true;
+                if (pOutPackage->loadTexData)
+                {
+                    ASSERT(allTextures != NULL);
+                    ASSERT(loadTokens != NULL);
+                    pLoadDesc->ppTexture = allTextures + texOffset;
+                    addResource(pLoadDesc, loadTokens + texOffset);
+                }
+                texOffset++;
+            }
+        }
+
+        if (pOutPackage->loadTexData)
+        {
+            ASSERT(orderedTextures != NULL);
+            ASSERT(loadTokens != NULL);
+            // Assign the texture pointers to the right order specified in the TextureBundleID
+            uint32_t orderedTexOffset = 0;
+            for (uint32_t geoIndex = 0; geoIndex < pOutPackage->pPackageMetadata->mGeoCount; geoIndex++)
+            {
+                for (uint32_t meshIndex = 0; meshIndex < pOutPackage->pTextureMetadata[geoIndex].mMeshCount; meshIndex++)
+                {
+                    TextureBundleID texBundleID = pOutPackage->pTextureMetadata[geoIndex].pTextureBundleIDs[meshIndex];
+                    TextureID       colorTexID = GET_COLOR_TEXID(texBundleID);
+                    if (isTokenCompleted(loadTokens + colorTexID))
+                    {
+                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[colorTexID];
+                    }
+                    else
+                    {
+                        waitForToken(loadTokens + colorTexID);
+                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[colorTexID];
+                    }
+
+                    TextureID normTexID = GET_NORMAL_TEXID(texBundleID);
+                    if (isTokenCompleted(loadTokens + normTexID))
+                    {
+                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[normTexID];
+                    }
+                    else
+                    {
+                        waitForToken(loadTokens + normTexID);
+                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[normTexID];
+                    }
+
+                    TextureID specTexID = GET_SPEC_TEXID(texBundleID);
+                    if (isTokenCompleted(loadTokens + specTexID))
+                    {
+                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[specTexID];
+                    }
+                    else
+                    {
+                        waitForToken(loadTokens + specTexID);
+                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[specTexID];
+                    }
+                }
+            }
+            pOutPackage->ppAllTextures = orderedTextures;
+
+            SAFE_FREE(loadTokens);
+        }
+    }
+
+    if (loadSuccess)
+    {
+        *pDesc->ppOutPackage = pOutPackage;
+    }
+    else
+    {
+        *pDesc->ppOutPackage = NULL;
+    }
+    return loadSuccess;
+}
+
+void removeResourcesFromPackage(Package* pPackage)
+{
+    size_t       totalTextureCount = 0;
+    PackageDesc* pPackageGeoMetadata = pPackage->pPackageMetadata;
+    if (pPackageGeoMetadata)
+    {
+        for (uint32_t geoDataIndex = 0; geoDataIndex < pPackageGeoMetadata->mGeoCount; geoDataIndex++)
+        {
+            GeometryLoadDesc* pPackagedGeoData = pPackage->pGeoData + geoDataIndex;
+            if (pPackage->loadGeoData && pPackagedGeoData)
+            {
+                removeResource(*pPackagedGeoData->ppGeometry);
+                removeResource(*pPackagedGeoData->ppGeometryData);
+            }
+
+            TexturePackagedDesc* pPackageTextureMetadata = &pPackage->pTextureMetadata[geoDataIndex];
+
+            if (pPackageTextureMetadata)
+            {
+                totalTextureCount += pPackageTextureMetadata->mTextureCount;
+                SAFE_FREE(pPackageTextureMetadata->pTextureNames);
+                SAFE_FREE(pPackageTextureMetadata->pStreamZones);
+            }
+        }
+        if (pPackage->loadGeoData) // If false, then the package doesn't own this data
+        {
+            SAFE_FREE(pPackage->pGeoData->ppGeometry);
+            SAFE_FREE(pPackage->pGeoData->ppGeometryData);
+        }
+
+        SAFE_FREE(pPackage->pTextureMetadata->pTextureBundleIDs); // The TextureBundleIDs is a single buffer so just one free is required.
+        SAFE_FREE(pPackage->ppAllTextures);
+        SAFE_FREE(pPackage->pTextureMetadata);
+        SAFE_FREE(pPackageGeoMetadata->pGeoNodeIds);
+        SAFE_FREE(pPackageGeoMetadata->pTexMetadataNodeIds);
+        SAFE_FREE(pPackageGeoMetadata->pAnimationNodeIDRanges);
+        SAFE_FREE(pPackageGeoMetadata->pTextureStartNodeIds);
+        SAFE_FREE(pPackageGeoMetadata->pGeoNames);
+        SAFE_FREE(pPackage->pGeoData);
+        SAFE_FREE(pPackageGeoMetadata);
+    }
+
+    TextureLoadDesc* pPackagedTextureData = pPackage->pTextureData;
+    if (pPackagedTextureData)
+    {
+        for (uint32_t texIndex = 0; texIndex < totalTextureCount; texIndex++)
+        {
+            TextureLoadDesc* pTextureData = pPackagedTextureData + texIndex;
+            if (pPackage->loadTexData)
+            {
+                removeResource(*pTextureData->ppTexture);
+            }
+        }
+        if (pPackage->loadTexData) // If false, then the package doesn't own this data
+        {
+            SAFE_FREE(pPackagedTextureData->ppTexture);
+        }
+    }
+    SAFE_FREE(pPackagedTextureData);
+
+    fsArchiveClose(pPackage->pPackageHandle);
+    SAFE_FREE(pPackage->pPackageHandle);
+    SAFE_FREE(pPackage);
 }

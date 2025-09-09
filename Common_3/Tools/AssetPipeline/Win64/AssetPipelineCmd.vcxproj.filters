@@ -156,6 +156,9 @@
     <ClCompile Include="..\src\AssetPipelineCmd.cpp">
       <Filter>Common_3\Tools\AssetPipeline\src</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\AssetPipeline_Packaging.cpp">
+      <Filter>Common_3\Tools\AssetPipeline\src</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\AssetPipeline_Textures.cpp">
       <Filter>Common_3\Tools\AssetPipeline\src</Filter>
     </ClCompile>

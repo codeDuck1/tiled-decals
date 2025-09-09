@@ -18,12 +18,6 @@
     <ClCompile Include="..\..\src\10_ScreenSpaceReflections\10_ScreenSpaceReflections.cpp">
       <Filter>Source</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\Visibility_Buffer\src\SanMiguel.cpp">
-      <Filter>Source</Filter>
-    </ClCompile>
-    <ClInclude Include="..\..\..\Visibility_Buffer\src\SanMiguel.h">
-      <Filter>Headers</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\src\10_ScreenSpaceReflections\Shaders\FSL\CopyDepth.srt.h">
       <Filter>Headers</Filter>
     </ClInclude>

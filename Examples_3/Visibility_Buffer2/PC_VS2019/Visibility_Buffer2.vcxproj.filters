@@ -24,17 +24,11 @@
     <ClCompile Include="..\..\..\Common_3\Renderer\VisibilityBuffer2\VisibilityBuffer2.cpp">
       <Filter>Source\Shared</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
-      <Filter>Source</Filter>
-    </ClCompile>
     <ClCompile Include="..\src\Visibility_Buffer.cpp">
       <Filter>Source</Filter>
     </ClCompile>
     <ClInclude Include="..\..\..\Common_3\Renderer\Interfaces\IVisibilityBuffer2.h">
       <Filter>Headers\Shared</Filter>
-    </ClInclude>
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h">
-      <Filter>Headers</Filter>
     </ClInclude>
     <ClInclude Include="..\src\Shaders\FSL\Display.srt.h">
       <Filter>Headers</Filter>

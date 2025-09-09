@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CodeLite_Workspace Name="Visibility_Buffer2" Database="Visibility_Buffer.tags" Version="10.0.0">
-  <Project Name="Visibility_Buffer2" Path="Visibility_Buffer2/Visibility_Buffer2.project" Active="No"/>
-  <Project Name="Renderer" Path="Renderer/Renderer.project" Active="Yes"/>
+  <Project Name="Visibility_Buffer2" Path="Visibility_Buffer2/Visibility_Buffer2.project" Active="Yes"/>
+  <Project Name="Renderer" Path="Renderer/Renderer.project" Active="No"/>
   <Project Name="OSBase" Path="../../Unit_Tests/SteamOS_CodeLite/OSBase/OSBase.project" Active="No"/>
   <BuildMatrix>
     <WorkspaceConfiguration Name="Debug">

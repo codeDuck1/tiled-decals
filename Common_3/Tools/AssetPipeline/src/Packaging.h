@@ -22,16 +22,32 @@
  * under the License.
  */
 
-#ifndef SanMiguel_h
-#define SanMiguel_h
+#pragma once
 
-#include "../../../Common_3/Graphics/Interfaces/IGraphics.h"
-#include "../../../Common_3/Resources/ResourceLoader/Interfaces/IResourceLoader.h"
+typedef uint16_t TextureID;
+typedef uint64_t TextureBundleID;
+typedef struct TextureMetadataBlob
+{
+    size_t           mTextureCount;
+    char*            pTextureNames;
+    size_t           mMeshCount;
+    TextureBundleID* pTextureBundleIDs;
+} TextureMetadataBlob;
 
-// Type definitions
+typedef struct GeoMetadataBlob
+{
+    size_t mGeoCount;
+    size_t mNameBufferSize;
+    char*  pGeoNames;
+} GeoMetadataBlob;
 
-typedef uint32_t MaterialFlags;
+#define MAX_TEXTURE_BUNDLES          0xFFFF
+#define GET_COLOR_TEXID(bundleID)    (TextureID)(bundleID & 0xFFFF)
+#define GET_SPEC_TEXID(bundleID)     (TextureID)((bundleID >> 16) & 0xFFFF)
+#define GET_NORMAL_TEXID(bundleID)   (TextureID)((bundleID >> 32) & 0xFFFF)
+#define GET_MATERIAL_FLAGS(bundleID) (TextureID)((bundleID >> 48) & 0xFFFF)
 
+typedef uint16_t MaterialFlags;
 enum MaterialFlagBits
 {
     MATERIAL_FLAG_NONE = 0,
@@ -42,22 +58,9 @@ enum MaterialFlagBits
     MATERIAL_FLAG_ALL = MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE
 };
 
-typedef struct Scene
+static inline TextureBundleID PackTextureBundle(TextureID baseTexIndex, TextureID specTexIndex, TextureID normTexIndex,
+                                                MaterialFlags matFlags)
 {
-    Geometry*      geom;
-    GeometryData*  geomData;
-    MaterialFlags* materialFlags;
-    char**         textures;
-    char**         normalMaps;
-    char**         specularMaps;
-    uint32_t       materialCount;
-} Scene;
-
-Scene* initSanMiguel(const GeometryLoadDesc* pTemplate, SyncToken& token, bool transparentFlags);
-void   exitSanMiguel(Scene* scene);
-
-void initSanMiguelMaterials(Scene* pScene, uint32_t materialCount, bool transparentFlags);
-
-void createCubeBuffers(Renderer* pRenderer, Buffer** outVertexBuffer, Buffer** outIndexBuffer);
-
-#endif
+    return ((TextureBundleID)baseTexIndex | ((TextureBundleID)specTexIndex << 16) | ((TextureBundleID)normTexIndex << 32) |
+            ((TextureBundleID)matFlags << 48));
+}

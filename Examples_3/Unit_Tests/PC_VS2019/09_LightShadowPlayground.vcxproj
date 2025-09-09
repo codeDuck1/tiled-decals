@@ -11,7 +11,6 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguelSDF.cpp" />
     <ClCompile Include="..\src\09_LightShadowPlayground\09_LightShadowPlayground.cpp" />
   </ItemGroup>
@@ -61,7 +60,6 @@
     <FSLShader Include="..\src\09_LightShadowPlayground\Shaders\FSL\SDFMeshVisualize.comp.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguelSDF.h" />
     <ClInclude Include="..\src\09_LightShadowPlayground\Shaders\FSL\SDFMesh.srt.h" />
     <ClInclude Include="..\src\09_LightShadowPlayground\Shaders\FSL\Display.srt.h" />
@@ -158,6 +156,7 @@
       <Command>
         %(Command)
         if not exist "$(OutDir)SDF\" mklink /j "$(OutDir)SDF\" "$(TheForgeArtDir)SDF\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -212,6 +211,7 @@
       <Command>
         %(Command)
         if not exist "$(OutDir)SDF\" mklink /j "$(OutDir)SDF\" "$(TheForgeArtDir)SDF\"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>

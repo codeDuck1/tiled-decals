@@ -539,7 +539,7 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	);
 
 	/////////////LOAD///////////////////////////////
-	uint materialID = gIndirectDataBuffer[index0];
+	uint meshIdx = gIndirectDataBuffer[index0];
 
 	// Interpolate texture coordinates and calculate the gradients for 
 	// texture sampling with mipmapping support
@@ -555,10 +555,17 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	float4 normalMapData = f4(0);
 	float4 diffuseColor  = f4(0);
 	float4 specularColor = f4(0);
-	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		normalMapData = SampleGradTex2D(gNormalMaps[materialID],   gTextureSampler, texCoord, texCoordDX, texCoordDY);
-		diffuseColor  = SampleGradTex2D(gDiffuseMaps[materialID],  gTextureSampler, texCoord, texCoordDX, texCoordDY);
-		specularColor = SampleGradTex2D(gSpecularMaps[materialID], gTextureSampler, texCoord, texCoordDX, texCoordDY);
+	uint diffuseID  = meshIdx * TEXTURES_PER_MESH;
+	uint normID		= diffuseID + 1;
+	uint specID		= diffuseID + 2;
+	BeginNonUniformResourceIndex(normID, MAX_TEXTURE_UNITS);
+		normalMapData = SampleGradTex2D(gAllTextures[normID],   gTextureSampler, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	BeginNonUniformResourceIndex(diffuseID, MAX_TEXTURE_UNITS);
+		diffuseColor  = SampleGradTex2D(gAllTextures[diffuseID],  gTextureSampler, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	BeginNonUniformResourceIndex(specID, MAX_TEXTURE_UNITS);
+		specularColor = SampleGradTex2D(gAllTextures[specID], gTextureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
 	// reconstruct encoded normals...
@@ -572,7 +579,7 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 		decodeDir(unpackUnorm2x16(LoadByte(gVertexNormalBuffer, index1 << 2))) ,
 		decodeDir(unpackUnorm2x16(LoadByte(gVertexNormalBuffer, index2 << 2))) 
 	);
-	float3 normal = normalize(InterpolateWithDeriv_float3x3(derivativesOut, normals));;
+	float3 normal = normalize(InterpolateWithDeriv_float3x3(derivativesOut, normals));
 	
 	//Calculate pixel normal and tangent vectors
 	f3x3 wPositions = make_f3x3_cols(
@@ -620,7 +627,7 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	float3 ViewVec = normalize(camPos.xyz - WorldPos.xyz);
 	float NoV = dot(normal, ViewVec);
 
-	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && (gMeshConstantsBuffer[materialID].twoSided == 1);
+	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && (gMeshConstantsBuffer[meshIdx].twoSided == 1);
 	if(isTwoSided && NoV < 0.0)
 	{
 		//flip normal

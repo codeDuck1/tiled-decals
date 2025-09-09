@@ -18,15 +18,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp">
-      <Filter>Source</Filter>
-    </ClCompile>
     <ClCompile Include="..\src\15a_VisibilityBufferOIT\15a_VisibilityBufferOIT.cpp">
       <Filter>Source</Filter>
     </ClCompile>
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h">
-      <Filter>Headers</Filter>
-    </ClInclude>
     <ClInclude Include="..\src\15a_VisibilityBufferOIT\Shaders\FSL\LightClusters.srt.h">
       <Filter>Headers</Filter>
     </ClInclude>

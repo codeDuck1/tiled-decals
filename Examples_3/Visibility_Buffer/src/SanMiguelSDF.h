@@ -29,7 +29,6 @@
 
 #include "../../../Common_3/Utilities/Interfaces/IMath.h"
 
-#include "SanMiguel.h"
 /************************************************************************/
 // Meshes
 /************************************************************************/
@@ -39,7 +38,7 @@ struct MeshInfo;
 typedef bool (*GenerateVolumeDataFromFileFunc)(SDFVolumeData**, MeshInfo*);
 
 struct MeshInfo
-{
+{ //-V802
     const char*   name = NULL;
     MaterialFlags materialFlags = MATERIAL_FLAG_NONE;
     float         twoSidedWorldSpaceBias = 0.0f;

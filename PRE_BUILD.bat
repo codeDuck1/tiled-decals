@@ -49,10 +49,8 @@ set Art_Source_Path="./Art_Source_3"
 
 if exist "%Art_Source_Path%" (
 	echo Syncing art source
-	cd %Art_Source_Path%
-	git fetch
-	git checkout master
-	git pull
+	git submodule update --init --recursive --remote "Art_Source_3"
+	cd Art_Source_3
 	cd AssetPipeline
 	if defined SCE_ORBIS_SDK_DIR if defined SCE_PROSPERO_SDK_DIR if defined GXDKLATEST (
 		call asset_pipeline_all.bat

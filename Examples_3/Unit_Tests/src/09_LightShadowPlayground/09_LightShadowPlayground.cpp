@@ -72,7 +72,6 @@
 #include "Shaders/FSL/SDFConstants.h.fsl"
 // clang-format on
 
-#include "../../../Visibility_Buffer/src/SanMiguel.h"
 #include "../../../Visibility_Buffer/src/SanMiguelSDF.h"
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h"
@@ -1002,13 +1001,12 @@ RenderTarget* pRenderTargetUpSampleSDFShadow = NULL;
 
 Texture* pTextureSDFVolumeAtlas = NULL;
 
-Buffer*   pBufferSDFVolumeAtlas[gDataBufferCount] = { NULL };
 /************************************************************************/
 // Bindless texture array
 /************************************************************************/
-Texture** gDiffuseMapsStorage = NULL;
-Texture** gNormalMapsStorage = NULL;
-Texture** gSpecularMapsStorage = NULL;
+size_t gAllTexturesCount = 0;
+
+Buffer* pBufferSDFVolumeAtlas[gDataBufferCount] = { NULL };
 /************************************************************************/
 // Render control variables
 /************************************************************************/
@@ -1074,8 +1072,9 @@ ICamera* pLightView = NULL;
 VBMeshInstance*  pVBMeshInstances = NULL;
 VBPreFilterStats gVBPreFilterStats[gDataBufferCount] = {};
 Geometry*        pGeom = NULL;
-uint32_t         gMeshCount = 0;
-uint32_t         gMaterialCount = 0;
+GeometryData*    pGeomData = NULL;
+size_t           gMeshCount = 0;
+size_t           gTextureCount = 0;
 
 /// UI
 UIWindowDesc gGuiWindowDesc;
@@ -1094,7 +1093,7 @@ VR2DLayerDesc gVR2DLayer{ { 0.0f, 0.0f, -1.0f }, { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0
 
 Renderer*         pRenderer = NULL;
 VisibilityBuffer* pVisibilityBuffer = NULL;
-Scene*            pScene = NULL;
+Package*          pPackage = NULL;
 
 Queue*     pGraphicsQueue = NULL;
 GpuCmdRing gGraphicsCmdRing = {};
@@ -5249,46 +5248,39 @@ public:
 
         threadSystemAddTask(gThreadSystem, LoadSkybox, NULL);
 
-        SyncToken        sceneToken = {};
-        GeometryLoadDesc sceneLoadDesc = {};
-        sceneLoadDesc.mFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
-        pScene = initSanMiguel(&sceneLoadDesc, sceneToken, false);
-        waitForToken(&sceneToken);
+        PackageLoadDesc packageLoadDesc = {};
+        packageLoadDesc.packageName = "SanMiguelPak.buny";
+        packageLoadDesc.loadGeoData = false;
+        packageLoadDesc.loadTexData = true;
+        packageLoadDesc.pGeometryBuffer = NULL;
+        packageLoadDesc.pGeometryBufferLayout = NULL;
+        packageLoadDesc.geometryLoadFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
+        packageLoadDesc.pOnGeometryLoaded = NULL;
+        packageLoadDesc.pOnGeometryLoadedUserData = NULL;
+        packageLoadDesc.ppOutPackage = &pPackage;
+        bool pakLoaded = addResourcesFromPackage(&packageLoadDesc);
+        if (!pakLoaded)
+        {
+            LOGF(LogLevel::eERROR, "Failed to load package.");
+            return false;
+        }
 
         threadSystemWaitIdle(gThreadSystem);
 
         loadSDFMeshes();
         loadSDFDataFromFileAsync();
 
-        gMeshCount = pScene->geom->mDrawArgCount;
-        gMaterialCount = pScene->geom->mDrawArgCount;
+        gMeshCount = pPackage->pTextureMetadata->mMeshCount;
+        gTextureCount = pPackage->pTextureMetadata->mTextureCount;
+
         pVBMeshInstances = (VBMeshInstance*)tf_calloc(gMeshCount, sizeof(VBMeshInstance));
-        pGeom = pScene->geom;
-
-        gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
-        gNormalMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
-        gSpecularMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
-
-        for (uint32_t i = 0; i < gMaterialCount; ++i)
-        {
-            TextureLoadDesc desc = {};
-            desc.pFileName = pScene->textures[i];
-            desc.ppTexture = &gDiffuseMapsStorage[i];
-            // Textures representing color should be stored in SRGB or HDR format
-            desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-
-            addResource(&desc, NULL);
-
-            TextureLoadDesc descNormal = {};
-            descNormal.pFileName = pScene->normalMaps[i];
-            descNormal.ppTexture = &gNormalMapsStorage[i];
-            addResource(&descNormal, NULL);
-
-            TextureLoadDesc descSpec = {};
-            descSpec.pFileName = pScene->specularMaps[i];
-            descSpec.ppTexture = &gSpecularMapsStorage[i];
-            addResource(&descSpec, NULL);
-        }
+        const uint32_t    sceneGeoIndex = 0;
+        GeometryLoadDesc* pLoadDesc = &pPackage->pGeoData[sceneGeoIndex];
+        pLoadDesc->ppGeometry = &pGeom;
+        pLoadDesc->ppGeometryData = &pGeomData;
+        SyncToken waitToken = {};
+        addResource(pLoadDesc, &waitToken);
+        waitForToken(&waitToken);
 
         /************************************************************************/
         uint32_t visibilityBufferFilteredIndexCount[NUM_GEOMETRY_SETS] = {};
@@ -5297,22 +5289,22 @@ public:
         // Calculate mesh constants and filter containers
         for (uint32_t i = 0; i < gMeshCount; ++i)
         {
-            MaterialFlags materialFlag = pScene->materialFlags[i];
-            uint32_t      geomSet = materialFlag & MATERIAL_FLAG_ALPHA_TESTED ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
-            visibilityBufferFilteredIndexCount[geomSet] += (pScene->geom->pDrawArgs + i)->mIndexCount;
+            uint16_t matFlag = GET_MATERIAL_FLAGS(pPackage->pTextureMetadata->pTextureBundleIDs[i]);
+            uint32_t geomSet = matFlag & (MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TRANSPARENT) ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
+            visibilityBufferFilteredIndexCount[geomSet] += (pGeom->pDrawArgs + i)->mIndexCount;
             pVBMeshInstances[i].mGeometrySet = geomSet;
             pVBMeshInstances[i].mMeshIndex = i;
-            pVBMeshInstances[i].mTriangleCount = (pScene->geom->pDrawArgs + i)->mIndexCount / 3;
+            pVBMeshInstances[i].mTriangleCount = (pGeom->pDrawArgs + i)->mIndexCount / 3;
             pVBMeshInstances[i].mInstanceIndex = INSTANCE_INDEX_NONE;
 
             meshConstants[i].indexOffset = pGeom->pDrawArgs[i].mStartIndex;
             meshConstants[i].vertexOffset = pGeom->pDrawArgs[i].mVertexOffset;
             meshConstants[i].materialID = i;
-            meshConstants[i].twoSided = (pScene->materialFlags[i] & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
+            meshConstants[i].twoSided = (matFlag & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
         }
 
-        removeResource(pScene->geomData);
-        pScene->geomData = NULL;
+        removeResource(pGeomData);
+        pGeomData = NULL;
 
         VisibilityBufferDesc vbDesc = {};
         vbDesc.mNumFrames = gDataBufferCount;
@@ -5326,7 +5318,7 @@ public:
         BufferLoadDesc meshConstantDesc = {};
         meshConstantDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
         meshConstantDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-        meshConstantDesc.mDesc.mElementCount = gMeshCount;
+        meshConstantDesc.mDesc.mElementCount = (uint32_t)gMeshCount;
         meshConstantDesc.mDesc.mStructStride = sizeof(MeshConstants);
         meshConstantDesc.mDesc.mSize = meshConstantDesc.mDesc.mElementCount * meshConstantDesc.mDesc.mStructStride;
         meshConstantDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
@@ -5336,7 +5328,7 @@ public:
         addResource(&meshConstantDesc, &token);
 
         UpdateVBMeshFilterGroupsDesc updateVBMeshFilterGroupsDesc = {};
-        updateVBMeshFilterGroupsDesc.mNumMeshInstance = gMeshCount;
+        updateVBMeshFilterGroupsDesc.mNumMeshInstance = (uint32_t)gMeshCount;
         updateVBMeshFilterGroupsDesc.pVBMeshInstances = pVBMeshInstances;
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
@@ -5408,6 +5400,8 @@ public:
         AddCustomInputBindings();
 
         waitForAllResourceLoads();
+
+        gAllTexturesCount = gMeshCount * TEXTURES_PER_MESH;
 
         tf_free(meshConstants);
         initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
@@ -5515,19 +5509,13 @@ public:
         tf_delete(pASM);
         tf_delete(pSDFVolumeTextureAtlas);
 
-        removeSdfVolumeTextureAtlas();
-
-        for (uint32_t i = 0; i < gMaterialCount; ++i)
+        if (pTextureSDFVolumeAtlas)
         {
-            removeResource(gDiffuseMapsStorage[i]);
-            removeResource(gNormalMapsStorage[i]);
-            removeResource(gSpecularMapsStorage[i]);
+            removeResource(pTextureSDFVolumeAtlas);
+            pTextureSDFVolumeAtlas = NULL;
         }
 
-        tf_free(gDiffuseMapsStorage);
-        tf_free(gNormalMapsStorage);
-        tf_free(gSpecularMapsStorage);
-        exitSanMiguel(pScene);
+        removeResourcesFromPackage(pPackage);
 
         exitUserInterface();
 
@@ -8139,9 +8127,9 @@ public:
             persistentSetParams[descriptorCount++].ppTextures = &pRenderTargetDepth->pTexture;
             persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxTex);
             persistentSetParams[descriptorCount++].ppTextures = &pTextureSkybox;
-            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gDiffuseMaps);
-            persistentSetParams[descriptorCount].mCount = gMaterialCount;
-            persistentSetParams[descriptorCount++].ppTextures = gDiffuseMapsStorage;
+            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gAllTextures);
+            persistentSetParams[descriptorCount].mCount = (uint32_t)gAllTexturesCount;
+            persistentSetParams[descriptorCount++].ppTextures = pPackage->ppAllTextures;
             persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexTexCoordBuffer);
             persistentSetParams[descriptorCount++].ppBuffers = &pGeom->pVertexBuffers[1];
             persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gMsaaSource);
@@ -8158,12 +8146,6 @@ public:
             persistentSetParams[descriptorCount++].ppSamplers = &pSamplerMiplessNear;
             persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBPassTexture);
             persistentSetParams[descriptorCount++].ppTextures = &pRenderTargetVBPass->pTexture;
-            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gNormalMaps);
-            persistentSetParams[descriptorCount].mCount = gMaterialCount;
-            persistentSetParams[descriptorCount++].ppTextures = gNormalMapsStorage;
-            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gSpecularMaps);
-            persistentSetParams[descriptorCount].mCount = gMaterialCount;
-            persistentSetParams[descriptorCount++].ppTextures = gSpecularMapsStorage;
             persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexNormalBuffer);
             persistentSetParams[descriptorCount++].ppBuffers = &pGeom->pVertexBuffers[2];
             persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexTextureArray);
@@ -9639,7 +9621,7 @@ void GuiController::luaRegisterGui()
     {
         UNREF_PARAM(pUserData);
         ReloadDesc reloadDesc;
-        reloadDesc.mType = RELOAD_TYPE_RENDERTARGET; /*TODO: new type */
+        reloadDesc.mType = RELOAD_TYPE_RENDERTARGET;
         requestReload(&reloadDesc);
     };
     luaRegisterWidgetFunction(&luaFuncDesc);

@@ -520,9 +520,12 @@ bool LoadTextureData(ResourceDirectory resourceDir, const char* pFilepath, const
             }
             if (componentCount != 2)
             {
-                LOGF(LogLevel::eERROR, "Unsupport component count for Normal maps. Expecting a 2 Component normal map");
-                success = false;
+                LOGF(LogLevel::eWARNING, "Forcing the component count for Normal maps to 2.");
+                forceComponents = 4;
+                componentCount = 2;
             }
+            pTextureParams->mSwizzleChannelCount = 4;
+            pTextureParams->mSwizzle = { 'x', 'x', 'x', 'y' };
         }
 
         // Handle color swizzling explicitly for ASTC compression.
@@ -1458,18 +1461,27 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
     bool     error = false;
     // Get all image files
     bstring* inputImgFileNames = NULL;
+    size_t   imgFileCount = 0;
 
-    if (assetParams->mPathMode == PROCESS_MODE_FILE)
+    size_t currFileIndex = 0;
+    if (texturesParams->mProcessForPackaging)
     {
-        arrpush(inputImgFileNames, bdynfromcstr(assetParams->mInFilePath));
+        imgFileCount = texturesParams->mTextureNameCount;
     }
     else
     {
-        DirectorySearch(assetParams->mRDInput, NULL, texturesParams->mInExt, onTextureFound, (void*)&inputImgFileNames,
-                        assetParams->mPathMode == PROCESS_MODE_DIRECTORY_RECURSIVE);
-    }
+        if (assetParams->mPathMode == PROCESS_MODE_FILE)
+        {
+            arrpush(inputImgFileNames, bdynfromcstr(assetParams->mInFilePath));
+        }
+        else
+        {
+            DirectorySearch(assetParams->mRDInput, NULL, texturesParams->mInExt, onTextureFound, (void*)&inputImgFileNames,
+                            assetParams->mPathMode == PROCESS_MODE_DIRECTORY_RECURSIVE);
+        }
 
-    uint32_t imgFileCount = (uint32_t)arrlenu(inputImgFileNames);
+        imgFileCount = (uint32_t)arrlenu(inputImgFileNames);
+    }
 
     for (uint32_t i = 0; i < imgFileCount; ++i)
     {
@@ -1477,7 +1489,29 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
         ProcessTexturesParams copyTextureParams = *texturesParams;
         bool                  useVMF = copyTextureParams.pRoughnessFilePath != NULL;
 
-        const char* inFileName = (char*)inputImgFileNames[i].data;
+        const char* inFileName;
+        if (texturesParams->mProcessForPackaging)
+        {
+            inFileName = texturesParams->pInputFileNameList + currFileIndex;
+            currFileIndex += strlen(inFileName) + 1;
+            copyTextureParams.mInputLinearColorSpace = false;
+            copyTextureParams.mProcessAsNormalMap = false;
+            if (strstr(inFileName, "_SPEC") != NULL)
+            {
+                copyTextureParams.mInputLinearColorSpace = true;
+            }
+
+            if (strstr(inFileName, "_NRM") != NULL)
+            {
+                copyTextureParams.mProcessAsNormalMap = true;
+                copyTextureParams.mInputLinearColorSpace = true;
+            }
+        }
+        else
+        {
+            ASSERT(inputImgFileNames);
+            inFileName = (char*)inputImgFileNames[i].data;
+        }
 
         char inExtension[FS_MAX_PATH] = { 0 };
         fsGetPathExtension(inFileName, inExtension);
@@ -1599,7 +1633,7 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
         /////////////////////////////////
         // Swizzle uncompressed data
         ////////////////////////////////
-        if (texturesParams->mSwizzleChannelCount > 0)
+        if (copyTextureParams.mSwizzleChannelCount > 0)
         {
             if (inputTextureData.isCompressed)
             {
@@ -1607,7 +1641,8 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
                 error = true;
                 continue;
             }
-            SwizzleUncompressedData(inputTextureData.pData, &inputTextureData.mDesc, texturesParams->mSwizzle, inputTextureData.mDataType);
+            SwizzleUncompressedData(inputTextureData.pData, &inputTextureData.mDesc, copyTextureParams.mSwizzle,
+                                    inputTextureData.mDataType);
         }
 
         /////////////////////////////////

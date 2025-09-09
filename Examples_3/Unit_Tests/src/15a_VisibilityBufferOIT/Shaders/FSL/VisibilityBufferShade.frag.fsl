@@ -174,10 +174,17 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 	float4 normalMapData;
 	float4 diffuseColor;
 	float4 specularColor;
-	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-		normalMapData = SampleGradTex2D(gNormalMaps[materialID],   gVBTextureSampler, texCoord, texCoordDX, texCoordDY);
-		diffuseColor  = SampleGradTex2D(gDiffuseMaps[materialID],  gVBTextureSampler, texCoord, texCoordDX, texCoordDY);
-		specularColor = SampleGradTex2D(gSpecularMaps[materialID], gVBTextureSampler, texCoord, texCoordDX, texCoordDY);
+	const uint diffuseID  = materialID * 3;
+	const uint normID     = diffuseID + 1;
+	const uint specID	  = diffuseID + 2;
+	BeginNonUniformResourceIndex(normID, MAX_TEXTURE_UNITS);
+		normalMapData = SampleGradTex2D(gAllTextures[normID],   gVBTextureSampler, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	BeginNonUniformResourceIndex(diffuseID, MAX_TEXTURE_UNITS);
+		diffuseColor  = SampleGradTex2D(gAllTextures[diffuseID],  gVBTextureSampler, texCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+	BeginNonUniformResourceIndex(specID, MAX_TEXTURE_UNITS);
+		specularColor = SampleGradTex2D(gAllTextures[specID], gVBTextureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
 
 	// TheForge UnitTest specific code to test different alpha blend values.

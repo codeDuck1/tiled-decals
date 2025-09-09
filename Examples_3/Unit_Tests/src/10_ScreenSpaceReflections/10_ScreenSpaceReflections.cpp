@@ -58,9 +58,6 @@
 #include "../../../../Common_3/Graphics/FSL/fsl_srt.h"
 #include "Shaders/FSL/ShaderDefs.h.fsl"
 
-// Geometry
-#include "../../../Visibility_Buffer/src/SanMiguel.h"
-
 // fsl
 #include "../../../../Common_3/Graphics/FSL/defaults.h"
 #include "./Shaders/FSL/Global.srt.h"
@@ -500,18 +497,17 @@ bool         gGuiActive = true;
 SyncToken gResourceSyncStartToken = {};
 SyncToken gResourceSyncToken = {};
 
-Texture** gDiffuseMapsStorage = NULL;
-Texture** gNormalMapsStorage = NULL;
-Texture** gSpecularMapsStorage = NULL;
-
 VBMeshInstance*  pVBMeshInstances = NULL;
 VBPreFilterStats gVBPreFilterStats[gDataBufferCount] = {};
 
-Scene*    pScene = NULL;
-Geometry* pSanMiguelModel;
-uint32_t  gMeshCount = 0;
-uint32_t  gMaterialCount = 0;
-mat4      gSanMiguelModelMat;
+Package*      pPackage = NULL;
+Geometry*     pSanMiguelModel;
+GeometryData* pGeoData;
+size_t        gMeshCount = 0;
+size_t        gTextureCount = 0;
+mat4          gSanMiguelModelMat;
+
+size_t gAllTexturesCount = 0;
 
 const char* gTestScripts[] = { "Test_RenderScene.lua", "Test_RenderReflections.lua", "Test_RenderSceneReflections.lua",
                                "Test_RenderSceneExReflections.lua" };
@@ -991,63 +987,57 @@ public:
         // We need to allocate enough indices for the entire scene
         uint32_t visibilityBufferFilteredIndexCount[NUM_GEOMETRY_SETS] = {};
 
-        GeometryLoadDesc sceneLoadDesc = {};
-        pScene = initSanMiguel(&sceneLoadDesc, gResourceSyncToken, false);
+        PackageLoadDesc packageLoadDesc = {};
+        packageLoadDesc.packageName = "SanMiguelPak.buny";
+        packageLoadDesc.loadGeoData = false;
+        packageLoadDesc.loadTexData = true;
+        packageLoadDesc.pGeometryBuffer = NULL;
+        packageLoadDesc.pGeometryBufferLayout = NULL;
+        packageLoadDesc.pOnGeometryLoaded = NULL;
+        packageLoadDesc.pOnGeometryLoadedUserData = NULL;
+        packageLoadDesc.ppOutPackage = &pPackage;
+        if (!addResourcesFromPackage(&packageLoadDesc))
+        {
+            LOGF(LogLevel::eERROR, "Failed to load package.");
+            return false;
+        }
 
         gSanMiguelModelMat = mat4::scale(vec3(SCENE_SCALE));
-        gMeshCount = pScene->geom->mDrawArgCount;
-        gMaterialCount = pScene->geom->mDrawArgCount;
-        pSanMiguelModel = pScene->geom;
+        gMeshCount = pPackage->pTextureMetadata->mMeshCount;
+        gTextureCount = pPackage->pTextureMetadata->mTextureCount;
+
         pVBMeshInstances = (VBMeshInstance*)tf_calloc(gMeshCount, sizeof(VBMeshInstance));
 
-        gDiffuseMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
-        gNormalMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
-        gSpecularMapsStorage = (Texture**)tf_malloc(sizeof(Texture*) * gMaterialCount);
-
-        for (uint32_t i = 0; i < gMaterialCount; ++i)
-        {
-            TextureLoadDesc desc = {};
-            desc.pFileName = pScene->textures[i];
-            desc.ppTexture = &gDiffuseMapsStorage[i];
-            // Textures representing color should be stored in SRGB or HDR format
-            desc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-
-            addResource(&desc, &token);
-
-            TextureLoadDesc descNormal = {};
-            descNormal.pFileName = pScene->normalMaps[i];
-            descNormal.ppTexture = &gNormalMapsStorage[i];
-            addResource(&descNormal, &token);
-
-            TextureLoadDesc descSpec = {};
-            descSpec.pFileName = pScene->specularMaps[i];
-            descSpec.ppTexture = &gSpecularMapsStorage[i];
-            addResource(&descSpec, &token);
-        }
+        const uint32_t    sceneGeoIndex = 0;
+        GeometryLoadDesc* pLoadDesc = &pPackage->pGeoData[sceneGeoIndex];
+        pLoadDesc->ppGeometry = &pSanMiguelModel;
+        pLoadDesc->ppGeometryData = &pGeoData;
+        SyncToken waitToken = {};
+        addResource(pLoadDesc, &waitToken);
+        waitForToken(&waitToken);
 
         MeshConstants* meshConstants = (MeshConstants*)tf_malloc(gMeshCount * sizeof(MeshConstants));
 
         // Calculate mesh constants and filter containers
         for (uint32_t i = 0; i < gMeshCount; ++i)
         {
-            MaterialFlags materialFlag = pScene->materialFlags[i];
-            uint32_t      geomSet = materialFlag & MATERIAL_FLAG_ALPHA_TESTED ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
-            visibilityBufferFilteredIndexCount[geomSet] += (pScene->geom->pDrawArgs + i)->mIndexCount;
+            uint16_t matFlag = GET_MATERIAL_FLAGS(pPackage->pTextureMetadata->pTextureBundleIDs[i]);
+            uint32_t geomSet = matFlag & (MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TRANSPARENT) ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
+            visibilityBufferFilteredIndexCount[geomSet] += (pSanMiguelModel->pDrawArgs + i)->mIndexCount;
             pVBMeshInstances[i].mGeometrySet = geomSet;
             pVBMeshInstances[i].mMeshIndex = i;
-            pVBMeshInstances[i].mTriangleCount = (pScene->geom->pDrawArgs + i)->mIndexCount / 3;
+            pVBMeshInstances[i].mTriangleCount = (pSanMiguelModel->pDrawArgs + i)->mIndexCount / 3;
             pVBMeshInstances[i].mInstanceIndex = INSTANCE_INDEX_NONE;
 
             meshConstants[i].indexOffset = pSanMiguelModel->pDrawArgs[i].mStartIndex;
             meshConstants[i].vertexOffset = pSanMiguelModel->pDrawArgs[i].mVertexOffset;
-            meshConstants[i].materialID = i;
-            meshConstants[i].twoSided = (pScene->materialFlags[i] & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
+            meshConstants[i].twoSided = (matFlag & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
         }
 
         BufferLoadDesc meshConstantDesc = {};
         meshConstantDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
         meshConstantDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-        meshConstantDesc.mDesc.mElementCount = gMeshCount;
+        meshConstantDesc.mDesc.mElementCount = (uint32_t)gMeshCount;
         meshConstantDesc.mDesc.mStructStride = sizeof(MeshConstants);
         meshConstantDesc.mDesc.mSize = meshConstantDesc.mDesc.mElementCount * meshConstantDesc.mDesc.mStructStride;
         meshConstantDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
@@ -1066,7 +1056,7 @@ public:
         initVisibilityBuffer(pRenderer, &vbDesc, &pVisibilityBuffer);
 
         UpdateVBMeshFilterGroupsDesc updateVBMeshFilterGroupsDesc = {};
-        updateVBMeshFilterGroupsDesc.mNumMeshInstance = gMeshCount;
+        updateVBMeshFilterGroupsDesc.mNumMeshInstance = (uint32_t)gMeshCount;
         updateVBMeshFilterGroupsDesc.pVBMeshInstances = pVBMeshInstances;
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
@@ -1093,7 +1083,9 @@ public:
 
         AddCustomInputBindings();
 
-        waitForToken(&token);
+        waitForAllResourceLoads();
+
+        gAllTexturesCount = gMeshCount * TEXTURES_PER_MESH;
 
         tf_free(meshConstants);
         initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
@@ -1115,19 +1107,9 @@ public:
 
         exitProfiler();
 
-        for (uint32_t i = 0; i < gMaterialCount; ++i)
-        {
-            removeResource(gDiffuseMapsStorage[i]);
-            removeResource(gNormalMapsStorage[i]);
-            removeResource(gSpecularMapsStorage[i]);
-        }
-
-        tf_free(gDiffuseMapsStorage);
-        tf_free(gNormalMapsStorage);
-        tf_free(gSpecularMapsStorage);
-        removeResource(pScene->geomData);
-        pScene->geomData = NULL;
-        exitSanMiguel(pScene);
+        removeResource(pSanMiguelModel);
+        removeResource(pGeoData);
+        removeResourcesFromPackage(pPackage);
 
         removeResource(pSpecularMap);
         removeResource(pIrradianceMap);
@@ -1162,8 +1144,6 @@ public:
         removeResource(pBufferUniformDirectionalLights);
         removeResource(pSkyboxVertexBuffer);
         removeResource(pScreenQuadVertexBuffer);
-
-        removeResource(pSanMiguelModel);
 
         exitUserInterface();
 
@@ -2241,76 +2221,70 @@ public:
 
     void prepareDescriptorSets()
     {
-        DescriptorData persistentSetParams[32] = {};
+        DescriptorData persistentSetParams[30] = {};
 
         persistentSetParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBPassTexture);
         persistentSetParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
-        persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gDiffuseMaps);
-        persistentSetParams[1].mCount = gMaterialCount;
-        persistentSetParams[1].ppTextures = gDiffuseMapsStorage;
-        persistentSetParams[2].mIndex = SRT_RES_IDX(SrtData, Persistent, gNormalMaps);
-        persistentSetParams[2].mCount = gMaterialCount;
-        persistentSetParams[2].ppTextures = gNormalMapsStorage;
-        persistentSetParams[3].mIndex = SRT_RES_IDX(SrtData, Persistent, gSpecularMaps);
-        persistentSetParams[3].mCount = gMaterialCount;
-        persistentSetParams[3].ppTextures = gSpecularMapsStorage;
-        persistentSetParams[4].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexPositionBuffer);
-        persistentSetParams[4].ppBuffers = &pSanMiguelModel->pVertexBuffers[0];
-        persistentSetParams[5].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexTexCoordBuffer);
-        persistentSetParams[5].ppBuffers = &pSanMiguelModel->pVertexBuffers[1];
-        persistentSetParams[6].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexNormalBuffer);
-        persistentSetParams[6].ppBuffers = &pSanMiguelModel->pVertexBuffers[2];
-        persistentSetParams[7].mIndex = SRT_RES_IDX(SrtData, Persistent, gMeshConstantsBuffer);
-        persistentSetParams[7].ppBuffers = &pBufferMeshConstants;
-        persistentSetParams[8].mIndex = SRT_RES_IDX(SrtData, Persistent, gCBLights);
-        persistentSetParams[8].ppBuffers = &pBufferUniformLights;
-        persistentSetParams[9].mIndex = SRT_RES_IDX(SrtData, Persistent, gCBDLights);
-        persistentSetParams[9].ppBuffers = &pBufferUniformDirectionalLights;
-        persistentSetParams[10].mIndex = SRT_RES_IDX(SrtData, Persistent, gBRDFIntegrationMap);
-        persistentSetParams[10].ppTextures = &pBRDFIntegrationMap;
-        persistentSetParams[11].mIndex = SRT_RES_IDX(SrtData, Persistent, gIrradianceMap);
-        persistentSetParams[11].ppTextures = &pIrradianceMap;
-        persistentSetParams[12].mIndex = SRT_RES_IDX(SrtData, Persistent, gSpecularMap);
-        persistentSetParams[12].ppTextures = &pSpecularMap;
-        persistentSetParams[13].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
-        persistentSetParams[13].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
-        persistentSetParams[14].mIndex = SRT_RES_IDX(SrtData, Persistent, gDefaultSampler);
-        persistentSetParams[14].ppSamplers = &pDefaultSampler;
-        persistentSetParams[15].mIndex = SRT_RES_IDX(SrtData, Persistent, gEnvSampler);
+        persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gAllTextures);
+        persistentSetParams[1].mCount = (uint32_t)gAllTexturesCount;
+        persistentSetParams[1].ppTextures = pPackage->ppAllTextures;
+        persistentSetParams[2].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexPositionBuffer);
+        persistentSetParams[2].ppBuffers = &pSanMiguelModel->pVertexBuffers[0];
+        persistentSetParams[3].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexTexCoordBuffer);
+        persistentSetParams[3].ppBuffers = &pSanMiguelModel->pVertexBuffers[1];
+        persistentSetParams[4].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexNormalBuffer);
+        persistentSetParams[4].ppBuffers = &pSanMiguelModel->pVertexBuffers[2];
+        persistentSetParams[5].mIndex = SRT_RES_IDX(SrtData, Persistent, gMeshConstantsBuffer);
+        persistentSetParams[5].ppBuffers = &pBufferMeshConstants;
+        persistentSetParams[6].mIndex = SRT_RES_IDX(SrtData, Persistent, gCBLights);
+        persistentSetParams[6].ppBuffers = &pBufferUniformLights;
+        persistentSetParams[7].mIndex = SRT_RES_IDX(SrtData, Persistent, gCBDLights);
+        persistentSetParams[7].ppBuffers = &pBufferUniformDirectionalLights;
+        persistentSetParams[8].mIndex = SRT_RES_IDX(SrtData, Persistent, gBRDFIntegrationMap);
+        persistentSetParams[8].ppTextures = &pBRDFIntegrationMap;
+        persistentSetParams[9].mIndex = SRT_RES_IDX(SrtData, Persistent, gIrradianceMap);
+        persistentSetParams[9].ppTextures = &pIrradianceMap;
+        persistentSetParams[10].mIndex = SRT_RES_IDX(SrtData, Persistent, gSpecularMap);
+        persistentSetParams[10].ppTextures = &pSpecularMap;
+        persistentSetParams[11].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
+        persistentSetParams[11].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
+        persistentSetParams[12].mIndex = SRT_RES_IDX(SrtData, Persistent, gDefaultSampler);
+        persistentSetParams[12].ppSamplers = &pDefaultSampler;
+        persistentSetParams[13].mIndex = SRT_RES_IDX(SrtData, Persistent, gEnvSampler);
+        persistentSetParams[13].ppSamplers = &pSamplerBilinear;
+        persistentSetParams[14].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthSampler);
+        persistentSetParams[14].ppSamplers = &pSamplerBilinear;
+        persistentSetParams[15].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxSampler);
         persistentSetParams[15].ppSamplers = &pSamplerBilinear;
-        persistentSetParams[16].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthSampler);
+        persistentSetParams[16].mIndex = SRT_RES_IDX(SrtData, Persistent, gBilinearSampler);
         persistentSetParams[16].ppSamplers = &pSamplerBilinear;
-        persistentSetParams[17].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxSampler);
-        persistentSetParams[17].ppSamplers = &pSamplerBilinear;
-        persistentSetParams[18].mIndex = SRT_RES_IDX(SrtData, Persistent, gBilinearSampler);
-        persistentSetParams[18].ppSamplers = &pSamplerBilinear;
-        persistentSetParams[19].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxTex);
-        persistentSetParams[19].ppTextures = &pSkybox;
-        persistentSetParams[20].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexDataBuffer);
-        persistentSetParams[20].ppBuffers = &pSanMiguelModel->pIndexBuffer;
-        persistentSetParams[21].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthTexture);
-        persistentSetParams[21].ppTextures = &pDepthBuffer->pTexture;
-        persistentSetParams[22].mIndex = SRT_RES_IDX(SrtData, Persistent, gSceneTexture);
-        persistentSetParams[22].ppTextures = &pSceneBuffer->pTexture;
-        persistentSetParams[23].mIndex = SRT_RES_IDX(SrtData, Persistent, gSSRTexture);
-        persistentSetParams[23].ppTextures = &pReflectionBuffer->pTexture;
-        persistentSetParams[24].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthBuffer);
-        persistentSetParams[24].ppTextures = &pDepthBuffer->pTexture;
-        persistentSetParams[25].mIndex = SRT_RES_IDX(SrtData, Persistent, gSourceDepth);
-        persistentSetParams[25].ppTextures = &pDepthBuffer->pTexture;
-        persistentSetParams[25].mUAVMipSlice = 0;
-        persistentSetParams[26].mIndex = SRT_RES_IDX(SrtData, Persistent, gLitScene);
-        persistentSetParams[26].ppTextures = &pSceneBuffer->pTexture;
-        persistentSetParams[27].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthBufferHierarchy);
-        persistentSetParams[27].ppTextures = &pSSSR_DepthHierarchy;
-        persistentSetParams[28].mIndex = SRT_RES_IDX(SrtData, Persistent, gSobolBuffer);
-        persistentSetParams[28].ppBuffers = &pSSSR_SobolBuffer;
-        persistentSetParams[29].mIndex = SRT_RES_IDX(SrtData, Persistent, gRankingTileBuffer);
-        persistentSetParams[29].ppBuffers = &pSSSR_RankingTileBuffer;
-        persistentSetParams[30].mIndex = SRT_RES_IDX(SrtData, Persistent, gScramblingTileBuffer);
-        persistentSetParams[30].ppBuffers = &pSSSR_ScramblingTileBuffer;
+        persistentSetParams[17].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxTex);
+        persistentSetParams[17].ppTextures = &pSkybox;
+        persistentSetParams[18].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexDataBuffer);
+        persistentSetParams[18].ppBuffers = &pSanMiguelModel->pIndexBuffer;
+        persistentSetParams[19].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthTexture);
+        persistentSetParams[19].ppTextures = &pDepthBuffer->pTexture;
+        persistentSetParams[20].mIndex = SRT_RES_IDX(SrtData, Persistent, gSceneTexture);
+        persistentSetParams[20].ppTextures = &pSceneBuffer->pTexture;
+        persistentSetParams[21].mIndex = SRT_RES_IDX(SrtData, Persistent, gSSRTexture);
+        persistentSetParams[21].ppTextures = &pReflectionBuffer->pTexture;
+        persistentSetParams[22].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthBuffer);
+        persistentSetParams[22].ppTextures = &pDepthBuffer->pTexture;
+        persistentSetParams[23].mIndex = SRT_RES_IDX(SrtData, Persistent, gSourceDepth);
+        persistentSetParams[23].ppTextures = &pDepthBuffer->pTexture;
+        persistentSetParams[23].mUAVMipSlice = 0;
+        persistentSetParams[24].mIndex = SRT_RES_IDX(SrtData, Persistent, gLitScene);
+        persistentSetParams[24].ppTextures = &pSceneBuffer->pTexture;
+        persistentSetParams[25].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthBufferHierarchy);
+        persistentSetParams[25].ppTextures = &pSSSR_DepthHierarchy;
+        persistentSetParams[26].mIndex = SRT_RES_IDX(SrtData, Persistent, gSobolBuffer);
+        persistentSetParams[26].ppBuffers = &pSSSR_SobolBuffer;
+        persistentSetParams[27].mIndex = SRT_RES_IDX(SrtData, Persistent, gRankingTileBuffer);
+        persistentSetParams[27].ppBuffers = &pSSSR_RankingTileBuffer;
+        persistentSetParams[28].mIndex = SRT_RES_IDX(SrtData, Persistent, gScramblingTileBuffer);
+        persistentSetParams[28].ppBuffers = &pSSSR_ScramblingTileBuffer;
 
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 31, persistentSetParams);
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 29, persistentSetParams);
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {

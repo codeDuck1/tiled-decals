@@ -51,11 +51,9 @@
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShade.vert.fsl" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\..\Visibility_Buffer\src\SanMiguel.cpp" />
     <ClCompile Include="..\src\39_ParticleSystem\39_ParticleSystem.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\..\Visibility_Buffer\src\SanMiguel.h" />
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\LightClusters.srt.h" />
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\Particle.srt.h" />
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\PersistentSet.h" />
@@ -146,6 +144,7 @@
       <Command>
         %(Command)
         xcopy /Y /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <FSLShader>
@@ -195,6 +194,7 @@
       <Command>
         %(Command)
         xcopy /Y /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <FSLShader>

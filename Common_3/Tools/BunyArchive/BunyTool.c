@@ -421,7 +421,7 @@ static int bunyArToolCreate(struct BunyArToolCtx* ctx)
         info.threadPoolSize = ctx->threadCount;
         info.memorySizePerThread = ctx->MBPerThread * 1024 * 1024;
 
-        success = bunyArLibCreate(TF_RD, ctx->archivePath, &info);
+        success = bunyArLibCreate(TF_RD, ctx->archivePath, &info, false);
     }
 
     tf_free(info.entries);

@@ -33,10 +33,10 @@ float4 PS_MAIN( PsInAlphaTested In, SV_PrimitiveID(uint) primitiveID )
 	INIT_MAIN;
 	float4 Out;
 
-	uint materialID = In.materialID;
 	float4 texColor = f4(0);
-	BeginNonUniformResourceIndex(materialID, MAX_TEXTURE_UNITS);
-    	texColor = SampleLvlTex2D(gDiffuseMaps[materialID], gSamplerPointClamp, In.texCoord, 0);
+	const uint texID = In.meshIdx * TEXTURES_PER_MESH;
+	BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
+    	texColor = SampleLvlTex2D(gAllTextures[texID], gSamplerPointClamp, In.texCoord, 0);
 	EndNonUniformResourceIndex();
 
 	clip(texColor.a < 0.5f ? -1 : 1);

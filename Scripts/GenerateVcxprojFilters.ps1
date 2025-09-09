@@ -15,7 +15,7 @@ param(
     [switch]$GenerateMissingFilters
 )
 
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Continue'
 $PSNativeCommandUseErrorActionPreference = $true
 
 $script:ProjectReferencesMissingFile = $false
@@ -41,13 +41,18 @@ function ProcessProjectFile(
     [Parameter(Mandatory)]
     [string]$ProjectFile
 ) {
-    
+    $ErrorActionPreference = "Continue"
     Write-Host -ForegroundColor Green "Processing $ProjectFile"
 
     ####################################
     # Read all lists of compiled files #
     ####################################
-    $projXml = [xml](Get-Content $ProjectFile)
+    $projContent = Get-Content $ProjectFile
+
+    $projXml = [xml]($projContent)
+
+    $ErrorActionPreference = "Stop"
+
     $compiledFiles = [ordered]@{}
     function CollectFiles([string]$TypeName) {
         foreach ($file in $projXml.Project.ItemGroup.$TypeName.Include) {  # c/cpp files

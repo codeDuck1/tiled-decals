@@ -32,8 +32,10 @@
 #endif
 
 #ifndef MAX_TEXTURE_UNITS
-#define MAX_TEXTURE_UNITS 256U
+#define MAX_TEXTURE_UNITS 1024U
 #endif
+
+#define TEXTURES_PER_MESH 3
 
 // Ammount of vertexes that will be processed in parallel by the compute shader in
 // the pre skin geometry step, transforming all vertexes by skinning matrixes and leaving them

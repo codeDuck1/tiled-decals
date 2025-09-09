@@ -47,9 +47,6 @@
 // Math
 #include "../../../../Common_3/Utilities/Interfaces/IMath.h"
 
-// Geometry
-#include "../../../Visibility_Buffer/src/SanMiguel.h"
-
 // fsl
 
 #define NO_FSL_DEFINITIONS
@@ -81,15 +78,16 @@ bool     gRaytracingTechniqueSupported[RAYTRACING_TECHNIQUE_COUNT] = {};
 
 struct PropData
 {
-    Geometry* pGeom = NULL;
-    uint32_t  mMaterialCount = 0;
-    Buffer*   pIndexBufferOffsetStream = NULL; // one per geometry
-    Texture** pTextureStorage = NULL;
-    mat4      mWorldMatrix;
+    Geometry*     pGeom = NULL;
+    GeometryData* pGeomData = NULL;
+    size_t        mTextureCount = 0;
+    Buffer*       pIndexBufferOffsetStream = NULL; // one per geometry
+    Texture**     pTextureStorage = NULL;
+    mat4          mWorldMatrix;
 };
 
 PropData SanMiguelProp;
-Scene*   pScene;
+Package* pPackage;
 
 uint32_t gFontID = 0;
 
@@ -253,16 +251,42 @@ public:
             vertexLayout.mAttribs[2].mBinding = 2;
             vertexLayout.mAttribs[2].mOffset = 0;
 
-            SyncToken        token = {};
-            GeometryLoadDesc loadDesc = {};
-            loadDesc.pVertexLayout = &vertexLayout;
-            loadDesc.mFlags = GEOMETRY_LOAD_FLAG_RAYTRACING_INPUT;
-            pScene = initSanMiguel(&loadDesc, token, false);
+            PackageLoadDesc packageLoadDesc = {};
+            packageLoadDesc.loadGeoData = false;
+            packageLoadDesc.loadTexData = false;
+            packageLoadDesc.geometryLoadFlags = GEOMETRY_LOAD_FLAG_RAYTRACING_INPUT;
+            packageLoadDesc.pGeoVertexLayout = &vertexLayout;
+            packageLoadDesc.ppOutPackage = &pPackage;
+            packageLoadDesc.packageName = "SanMiguelPak.buny";
+            bool pakLoaded = addResourcesFromPackage(&packageLoadDesc);
 
-            SanMiguelProp.mMaterialCount = pScene->geom->mDrawArgCount;
-            SanMiguelProp.pGeom = pScene->geom;
+            if (!pakLoaded)
+            {
+                LOGF(LogLevel::eERROR, "Failed to Load the package");
+                return false;
+            }
+            else
+            {
+                const uint32_t    sceneGeoIndex = 0;
+                GeometryLoadDesc* pLoadDesc = &pPackage->pGeoData[sceneGeoIndex];
+                pLoadDesc->ppGeometry = &SanMiguelProp.pGeom;
+                pLoadDesc->ppGeometryData = &SanMiguelProp.pGeomData;
+                SyncToken waitToken = {};
+                addResource(pLoadDesc, &waitToken);
+                waitForToken(&waitToken);
+            }
 
-            SanMiguelProp.pTextureStorage = (Texture**)tf_malloc(sizeof(Texture*) * SanMiguelProp.mMaterialCount);
+            SanMiguelProp.mTextureCount = pPackage->pTextureMetadata->mMeshCount;
+            SanMiguelProp.pTextureStorage = (Texture**)tf_malloc(sizeof(Texture*) * SanMiguelProp.mTextureCount);
+
+            for (uint32_t i = 0; i < SanMiguelProp.mTextureCount; ++i)
+            {
+                TextureBundleID  texBundle = pPackage->pTextureMetadata->pTextureBundleIDs[i];
+                TextureID        colorTexID = GET_COLOR_TEXID(texBundle);
+                TextureLoadDesc* texDesc = &pPackage->pTextureData[colorTexID];
+                texDesc->ppTexture = &SanMiguelProp.pTextureStorage[i];
+                addResource(texDesc, NULL);
+            }
 
             BufferLoadDesc desc = {};
             desc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER_RAW;
@@ -283,16 +307,6 @@ public:
             }
             endUpdateResource(&updateDesc);
 
-            for (uint32_t i = 0; i < SanMiguelProp.mMaterialCount; ++i)
-            {
-                TextureLoadDesc texDesc = {};
-                texDesc.pFileName = pScene->textures[i];
-                texDesc.ppTexture = &SanMiguelProp.pTextureStorage[i];
-                // Textures representing color should be stored in SRGB or HDR format
-                texDesc.mCreationFlag = TEXTURE_CREATION_FLAG_SRGB;
-                addResource(&texDesc, NULL);
-            }
-
             waitForAllResourceLoads();
 
             /************************************************************************/
@@ -301,10 +315,10 @@ public:
             AccelerationStructureDesc         asDesc = {};
             AccelerationStructureGeometryDesc geomDescs[1024] = {};
 
-            for (uint32_t i = 0; i < SanMiguelProp.pGeom->mDrawArgCount; i++)
+            for (uint32_t i = 0; i < pPackage->pTextureMetadata->mMeshCount; i++)
             {
                 IndirectDrawIndexArguments& drawArg = SanMiguelProp.pGeom->pDrawArgs[i];
-                MaterialFlags               materialFlag = pScene->materialFlags[i];
+                MaterialFlags               materialFlag = GET_MATERIAL_FLAGS(pPackage->pTextureMetadata->pTextureBundleIDs[i]);
 
                 geomDescs[i].mFlags = (materialFlag & MATERIAL_FLAG_ALPHA_TESTED)
                                           ? ACCELERATION_STRUCTURE_GEOMETRY_FLAG_NO_DUPLICATE_ANYHIT_INVOCATION
@@ -419,11 +433,39 @@ public:
 
         exitFontSystem();
 
-        if (pScene)
+        if (SanMiguelProp.pGeom)
         {
-            removeResource(pScene->geomData);
-            pScene->geomData = NULL;
-            exitSanMiguel(pScene);
+            removeResource(SanMiguelProp.pGeom);
+            SanMiguelProp.pGeom = NULL;
+        }
+
+        if (SanMiguelProp.pGeomData)
+        {
+            removeResource(SanMiguelProp.pGeomData);
+            SanMiguelProp.pGeomData = NULL;
+        }
+
+        if (SanMiguelProp.pIndexBufferOffsetStream)
+        {
+            removeResource(SanMiguelProp.pIndexBufferOffsetStream);
+            SanMiguelProp.pIndexBufferOffsetStream = NULL;
+        }
+
+        if (pPackage)
+        {
+            removeResourcesFromPackage(pPackage);
+            pPackage = NULL;
+        }
+
+        if (SanMiguelProp.pTextureStorage)
+        {
+            for (uint32_t i = 0; i < SanMiguelProp.mTextureCount; ++i)
+            {
+                removeResource(SanMiguelProp.pTextureStorage[i]);
+                SanMiguelProp.pTextureStorage[i] = NULL;
+            }
+            tf_free(SanMiguelProp.pTextureStorage);
+            SanMiguelProp.pTextureStorage = NULL;
         }
 
         if (gRaytracingTechniqueSupported[RAY_QUERY])
@@ -431,13 +473,6 @@ public:
 #if USE_DENOISER
             removeSSVGFDenoiser(pDenoiser);
 #endif
-
-            for (uint32_t i = 0; i < SanMiguelProp.mMaterialCount; ++i)
-            {
-                removeResource(SanMiguelProp.pTextureStorage[i]);
-            }
-            tf_free(SanMiguelProp.pTextureStorage);
-
             for (uint32_t i = 0; i < gDataBufferCount; i++)
             {
                 removeResource(pRayGenConfigBuffer[i]);
@@ -445,8 +480,6 @@ public:
 
             removeAccelerationStructure(pRaytracing, pSanMiguelAS);
             removeAccelerationStructure(pRaytracing, pSanMiguelBottomAS);
-            removeResource(SanMiguelProp.pGeom);
-            removeResource(SanMiguelProp.pIndexBufferOffsetStream);
         }
 
         exitSemaphore(pRenderer, pImageAcquiredSemaphore);
@@ -1203,9 +1236,9 @@ public:
         perFrameParams[4].ppBuffers = &SanMiguelProp.pGeom->pVertexBuffers[2];
         perFrameParams[5].mIndex = SRT_RES_IDX(SrtData, Persistent, gIndexOffsets);
         perFrameParams[5].ppBuffers = &SanMiguelProp.pIndexBufferOffsetStream;
-        perFrameParams[6].mIndex = SRT_RES_IDX(SrtData, Persistent, gMaterialTextures);
+        perFrameParams[6].mIndex = SRT_RES_IDX(SrtData, Persistent, gAllTextures);
         perFrameParams[6].ppTextures = SanMiguelProp.pTextureStorage;
-        perFrameParams[6].mCount = SanMiguelProp.mMaterialCount;
+        perFrameParams[6].mCount = (uint32_t)SanMiguelProp.mTextureCount;
 
         perBatchParams[0].mIndex = SRT_RES_IDX(SrtData, PerBatch, gOutput);
         perBatchParams[0].ppTextures = &pComputeOutput;

@@ -17,7 +17,6 @@
 		64A4D6482C98E3F600B6B629 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 64A4D63D2C98E37400B6B629 /* Assets.xcassets */; };
 		64A4D6492C98E3FA00B6B629 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 64A4D6412C98E38100B6B629 /* LaunchScreen.storyboard */; };
 		651017B522253A5E009A1174 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 651017B022253A5E009A1174 /* MetalPerformanceShaders.framework */; };
-		994BB7A9289A3A680076DA97 /* SanMiguel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CC1F1394F10099B68D /* SanMiguel.cpp */; };
 		994BB7AA289A3A680076DA97 /* Visibility_Buffer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CA1F138C410099B68D /* Visibility_Buffer.cpp */; };
 		994BB7D0289A3C770076DA97 /* libThe-Forge_iOS.a in Frameworks */ = {isa = PBXBuildFile; fileRef = E9A43923233DD588005BF1C7 /* libThe-Forge_iOS.a */; };
 		997EE5442A380A9700FB75C1 /* GameController.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 997EE5432A380A9700FB75C1 /* GameController.framework */; };
@@ -26,7 +25,6 @@
 		B235DC7E20EC387500592362 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B235DC7C20EC387500592362 /* MetalKit.framework */; };
 		B235DC8020EC387C00592362 /* ModelIO.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B235DC7F20EC387C00592362 /* ModelIO.framework */; };
 		D2B157271F1CD2CA0037A8C8 /* Visibility_Buffer.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CA1F138C410099B68D /* Visibility_Buffer.cpp */; };
-		D2C8A3CE1F1394F10099B68D /* SanMiguel.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D2C8A3CC1F1394F10099B68D /* SanMiguel.cpp */; };
 		E62F1AC22CAB4B64009DFAA9 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B235DC7B20EC387500592362 /* Metal.framework */; };
 		E62F1AC32CAB4B64009DFAA9 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B235DC7C20EC387500592362 /* MetalKit.framework */; };
 		E62F1AC42CAB4B70009DFAA9 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 651017B022253A5E009A1174 /* MetalPerformanceShaders.framework */; };
@@ -104,8 +102,6 @@
 		B235DC7C20EC387500592362 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		B235DC7F20EC387C00592362 /* ModelIO.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ModelIO.framework; path = System/Library/Frameworks/ModelIO.framework; sourceTree = SDKROOT; };
 		D2C8A3CA1F138C410099B68D /* Visibility_Buffer.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = Visibility_Buffer.cpp; sourceTree = "<group>"; };
-		D2C8A3CC1F1394F10099B68D /* SanMiguel.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp.preprocessed; fileEncoding = 4; path = SanMiguel.cpp; sourceTree = "<group>"; };
-		D2C8A3CD1F1394F10099B68D /* SanMiguel.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SanMiguel.h; sourceTree = "<group>"; };
 		E62F1AC82CAB4B96009DFAA9 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS17.0.sdk/System/Library/Frameworks/UIKit.framework; sourceTree = DEVELOPER_DIR; };
 		E62F1ACA2CAB4BAD009DFAA9 /* CoreVideo.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreVideo.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS17.0.sdk/System/Library/Frameworks/CoreVideo.framework; sourceTree = DEVELOPER_DIR; };
 		E9A43919233DD588005BF1C7 /* The-Forge.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; name = "The-Forge.xcodeproj"; path = "../../../Unit_Tests/macOS_Xcode/The-Forge/The-Forge.xcodeproj"; sourceTree = "<group>"; };
@@ -255,7 +251,6 @@
 		EC4337472C93B3BD0075C0DC /* Examples_3 */ = {
 			isa = PBXGroup;
 			children = (
-				EC4337492C93B3F30075C0DC /* Visibility_Buffer */,
 				EC4337482C93B3D50075C0DC /* Visibility_Buffer2 */,
 			);
 			name = Examples_3;
@@ -268,24 +263,6 @@
 				EC43374B2C93B46D0075C0DC /* src */,
 			);
 			name = Visibility_Buffer2;
-			sourceTree = "<group>";
-		};
-		EC4337492C93B3F30075C0DC /* Visibility_Buffer */ = {
-			isa = PBXGroup;
-			children = (
-				EC43374A2C93B4180075C0DC /* src */,
-			);
-			name = Visibility_Buffer;
-			path = ../Visibility_Buffer;
-			sourceTree = "<group>";
-		};
-		EC43374A2C93B4180075C0DC /* src */ = {
-			isa = PBXGroup;
-			children = (
-				D2C8A3CC1F1394F10099B68D /* SanMiguel.cpp */,
-				D2C8A3CD1F1394F10099B68D /* SanMiguel.h */,
-			);
-			path = src;
 			sourceTree = "<group>";
 		};
 		EC43374B2C93B46D0075C0DC /* src */ = {
@@ -487,7 +464,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src\"\n\n#PathStatement\nrsync \"$ART/PathStatement.MacOS.txt\" \"$DST/PathStatement.txt\"\n\nrsync -u -r \"$SRCROOT/../../../Unit_Tests/macOS_Xcode/The-Forge/Shaders/\" \"$DST/Shaders\"\nrsync -u -r \"$SRCROOT/../../../Unit_Tests/macOS_Xcode/The-Forge/CompiledShaders/\" \"$DST/CompiledShaders\"\n\n\nrsync -r \"$SRCROOT/../../../../Common_3/OS/Darwin/apple_gpu.data\" \"$DST/gpu.data\"\nrsync -u -r \"$SRCROOT/../../../../Common_3/Scripts/\" \"$DST/Scripts\"\nrsync -u -r \"$SRC/Scripts/\" \"$DST/Scripts\"\nrsync -u -r \"$SRC/GPUCfg/\" \"$DST/GPUCfg\"\n\n# Camera Path\nrsync -u -r \"$ART/cameraPath.txt\" \"$DST\"\n\ncd \"$ART/../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH/Resources\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src\"\n\n#PathStatement\nrsync \"$ART/PathStatement.MacOS.txt\" \"$DST/PathStatement.txt\"\n\nrsync -u -r \"$SRCROOT/../../../Unit_Tests/macOS_Xcode/The-Forge/Shaders/\" \"$DST/Shaders\"\nrsync -u -r \"$SRCROOT/../../../Unit_Tests/macOS_Xcode/The-Forge/CompiledShaders/\" \"$DST/CompiledShaders\"\n\n\nrsync -r \"$SRCROOT/../../../../Common_3/OS/Darwin/apple_gpu.data\" \"$DST/gpu.data\"\nrsync -u -r \"$SRCROOT/../../../../Common_3/Scripts/\" \"$DST/Scripts\"\nrsync -u -r \"$SRC/Scripts/\" \"$DST/Scripts\"\nrsync -u -r \"$SRC/GPUCfg/\" \"$DST/GPUCfg\"\n\n# Packages\nrsync -u -r \"$ART/Packages/dds/SanMiguelPak.buny\" \"$DST\"\n\n# Camera Path\nrsync -u -r \"$ART/cameraPath.txt\" \"$DST\"\n\ncd \"$ART/../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 		994BB7B9289A3A680076DA97 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -504,7 +481,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src\"\n\n#PathStatement\nrsync \"$ART/PathStatement.iOS.txt\" \"$DST/PathStatement.txt\"\n\nrsync -u -r \"$SRCROOT/../../../Unit_Tests/macOS_Xcode/The-Forge/Shaders/\" \"$DST/Shaders\"\nrsync -u -r \"$SRCROOT/../../../Unit_Tests/macOS_Xcode/The-Forge/CompiledShaders/\" \"$DST/CompiledShaders\"\n\nrsync -u -r \"$SRC/GPUCfg/\" \"$DST/GPUCfg\"\nrsync -u -r \"$SRCROOT/../../../../Common_3/OS/Darwin/apple_gpu.data\" \"$DST/gpu.data\"\n\n# Textures\nmkdir -p \"${DST}/Textures/\"\nrsync -u \"$SRCROOT/../../../../Art/Textures/ktx/circlepad.tex\" \"$DST/Textures/\"\nrsync -u -rv --include '*/' --include '*.tex' --exclude '*' --prune-empty-dirs \"$ART/Textures/ktx/SanMiguel_3/\" \"$DST/Textures/SanMiguel_3/\"\n# Camera Path\nrsync -u -r \"$ART/cameraPath.txt\" \"$DST\"\n# Meshes\nmkdir -p \"${DST}/Meshes/\"\nrsync -u -r \"$ART/Meshes/SanMiguel_3/\" \"$DST/Meshes/SanMiguel_3\"\n# Fonts\nrsync -u -r \"$ART/Fonts/\" \"$DST/Fonts\"\n#Scripts\nmkdir -p \"${DST}/Scripts/\"\nrsync -u -r \"$SRCROOT/../../../../Common_3/Scripts/\" \"$DST/Scripts/\"\n\ncd \"$ART/../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
+			shellScript = "DST=\"$CONFIGURATION_BUILD_DIR/$CONTENTS_FOLDER_PATH\"\nART=\"$SRCROOT/../../../../Art\"\nSRC=\"$SRCROOT/../../src\"\n\n#PathStatement\nrsync \"$ART/PathStatement.iOS.txt\" \"$DST/PathStatement.txt\"\n\nrsync -u -r \"$SRCROOT/../../../Unit_Tests/macOS_Xcode/The-Forge/Shaders/\" \"$DST/Shaders\"\nrsync -u -r \"$SRCROOT/../../../Unit_Tests/macOS_Xcode/The-Forge/CompiledShaders/\" \"$DST/CompiledShaders\"\n\nrsync -u -r \"$SRC/GPUCfg/\" \"$DST/GPUCfg\"\nrsync -u -r \"$SRCROOT/../../../../Common_3/OS/Darwin/apple_gpu.data\" \"$DST/gpu.data\"\n\n# Packages\nrsync -u -r \"$ART/Packages/ktx/SanMiguelPak.buny\" \"$DST\"\n\n# Textures\nmkdir -p \"${DST}/Textures/\"\nrsync -u \"$SRCROOT/../../../../Art/Textures/ktx/circlepad.tex\" \"$DST/Textures/\"\nrsync -u \"$ART/Textures/ktx/SanMiguel_3/daytime_cube.tex\" \"$DST/Textures/SanMiguel_3/\"\n\n# Camera Path\nrsync -u -r \"$ART/cameraPath.txt\" \"$DST\"\n\n# Fonts\nrsync -u -r \"$ART/Fonts/\" \"$DST/Fonts\"\n#Scripts\nmkdir -p \"${DST}/Scripts/\"\nrsync -u -r \"$SRCROOT/../../../../Common_3/Scripts/\" \"$DST/Scripts/\"\n\ncd \"$ART/../\"\n/bin/sh \"Common_3/Tools/ReloadServer/ReloadServer.sh\" > \"Common_3/Tools/ReloadServer/server-log.txt\" 2>&1 &\n";
 		};
 		994BB7BA289A3A680076DA97 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -520,6 +497,7 @@
 			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
 			shellScript = "[[ $CONFIGURATION = \"Debug\" ]] && debug=\"--debug\"\n\npython3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"$SRCROOT/../../src/Shaders/FSL/shaders.list\" -d \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/Shaders/\" -b \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/CompiledShaders\" -i \"${CONFIGURATION_BUILD_DIR}/${CONTENTS_FOLDER_PATH}\" --cache-args -l IOS -t ios -a arm64 --incremental --compile $debug\n";
 		};
 /* End PBXShellScriptBuildPhase section */
@@ -530,7 +508,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				399521CF2BC8B68300BD2F6F /* VisibilityBuffer2.cpp in Sources */,
-				994BB7A9289A3A680076DA97 /* SanMiguel.cpp in Sources */,
 				64A4D6472C98E3F300B6B629 /* iOSAppDelegate.m in Sources */,
 				994BB7AA289A3A680076DA97 /* Visibility_Buffer.cpp in Sources */,
 			);
@@ -542,7 +519,6 @@
 			files = (
 				64A4D63C2C98E34F00B6B629 /* macOSAppDelegate.m in Sources */,
 				399521CE2BC8B68300BD2F6F /* VisibilityBuffer2.cpp in Sources */,
-				D2C8A3CE1F1394F10099B68D /* SanMiguel.cpp in Sources */,
 				D2B157271F1CD2CA0037A8C8 /* Visibility_Buffer.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
