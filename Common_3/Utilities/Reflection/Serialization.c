@@ -477,7 +477,7 @@ void logToken(LogLevel level, Parser* parser, const Token* token, const char* ms
         LOGF(level, "\n%s", tokenString);
 }
 
-bool isWhitespace(char c) { return c == '\n' || c == ' ' || c == '\t'; }
+bool isWhitespace(char c) { return c == '\n' || c == ' ' || c == '\t' || c == '\r'; }
 bool isAlpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 bool isDigit(char c) { return (c >= '0' && c <= '9'); }
 
@@ -1027,7 +1027,7 @@ void serializeArrayValue(Serializer* s, TypeInfoArray* arrayType, void* src)
         else if (elemType->mKind == TYPE_INFO_TAG_STRUCT)
         {
             serializerPushComposite(s, NULL);
-            serializeStruct(s, (TypeInfoStruct*)elemType, src);
+            serializeStruct(s, (TypeInfoStruct*)elemType, pElem);
             serializerPopComposite(s);
         }
         else if (elemType->mKind == TYPE_INFO_TAG_ARRAY)
@@ -1290,7 +1290,10 @@ bool deserializeStructFromFile(ResourceDirectory dir, const char* path, TypeInfo
 {
     DeserializeResult result = deserializeFile(dir, path);
     if (!result.mSuccess)
+    {
+        freeDeserializeResult(result);
         return false;
+    }
 
     deserializeStruct(&result.mGlobal, structType, structData);
 
@@ -1302,7 +1305,10 @@ bool deserializeStructFromMemory(const char* data, TypeInfoStruct* structType, v
 {
     DeserializeResult result = deserializeMemory(data);
     if (!result.mSuccess)
+    {
+        freeDeserializeResult(result);
         return false;
+    }
 
     deserializeStruct(&result.mGlobal, structType, structData);
     freeDeserializeResult(result);

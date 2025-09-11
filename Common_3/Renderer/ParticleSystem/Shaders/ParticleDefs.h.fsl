@@ -25,7 +25,6 @@
 #ifndef _PARTICLE_DEFS_H
 #define _PARTICLE_DEFS_H
 
-
 #define MAX_SHADOW_COUNT		8
 #define MAX_LIGHT_COUNT			40000
 
@@ -48,8 +47,11 @@
 #define MAX_PARTICLE_SET_COUNT		128
 #define MAX_PARTICLE_TEXTURES_COUNT	16
 
+#define CURL_TEXTURE_DIMENSION      32
+
 // Threshold used to check whether or not a particle collided with the depth buffer
-#define PARTICLE_COLLISION_THRESHOLD		0.5
+#define PARTICLE_FINE_COLLISION_THRESHOLD	0.5
+#define PARTICLE_COARSE_COLLISION_THRESHOLD	1.0
 #define MAX_PARTICLE_ATTRACTORS_COUNT		4
 
 // The particle buffer is divided in 3 sections, one for each light mode
@@ -66,8 +68,8 @@
 #define ANIMATION_TEXTURE_SCALE_FACTOR		24
 #define SHADOW_INTENSITY					1
 #define SPLASHES_AMBIENT_LIGHT_INTENSITY	0.6
-#define REFRACTIONS_BACKGROUND_SCALE		0.01
-#define	REFRACTIONS_FRESNEL_INTENSITY		0.9
+#define REFRACTIONS_BACKGROUND_SCALE		0.02
+#define	REFRACTIONS_FRESNEL_INTENSITY		1.3
 #define QUAD_VERTEX_COUNT					4
 
 // Used to access previous/current values
@@ -102,12 +104,12 @@
 #define PARTICLE_BITFIELD_LOOP_ANIMATION			0x20000U
 #define PARTICLE_BITFIELD_SPAWN_MODE_SURFACE_ONLY 	0x40000U
 
-#define PARTICLE_BITFIELD_TYPE_BITS_MASK		0x180000U
-#define PARTICLE_BITFIELD_TYPE_NONE				0x0U
-#define PARTICLE_BITFIELD_TYPE_RAIN				0x80000U
-#define PARTICLE_BITFIELD_TYPE_BOIDS			0x100000U
-#define PARTICLE_BITFIELD_COLLIDE_WITH_DEPTH_BUFFER 0x200000U
-#define PARTICLE_BITFIELD_SPAWN_FROM_SHADOW_MAP 0x10000000U
+#define PARTICLE_BITFIELD_TYPE_BITS_MASK		    0x180000U
+#define PARTICLE_BITFIELD_TYPE_NONE				    0x0U
+#define PARTICLE_BITFIELD_TYPE_RAIN				    0x80000U
+#define PARTICLE_BITFIELD_COLLIDE_WITH_SCENE		0x200000U
+#define PARTICLE_BITFIELD_APPLY_WIND                0x20000000U
+#define PARTICLE_BITFIELD_APPLY_CURL				0x40000000U
 
 #define PARTICLE_BITFIELD_BILLBOARD_MODE_BITS_MASK 0xC00000U
 #define PARTICLE_BITFIELD_BILLBOARD_MODE_SCREEN_ALIGNED 0x0U
@@ -131,6 +133,73 @@
 #define PARTICLE_SPAWN_VOLUME_TYPE_CYLINDER 			5
 #define PARTICLE_SPAWN_VOLUME_TYPE_CAPSULE 				6
 
+
+//////////////////////////////////////////////////////////////////
+// https://www.weather.gov/mfl/beaufort
+//////////////////////////////////////////////////////////////////
+#if defined(NO_FSL_DEFINITIONS)
+	enum BeaufortScale
+	{
+		// Smoke rises vertically
+		WIND_CALM            = 0,
+
+		// Direction shown by smoke drift but not by wind vanes
+		WIND_LIGHT_AIR       = 1,
+
+		// Wind felt on face; leaves rustle; wind vane moved by wind 
+		WIND_LIGHT_BREEZE    = 2,
+
+		// Leaves and small twigs in constant motion; light flags extended
+		WIND_GENTLE_BREEZE   = 3,
+
+		// Raises dust and loose paper; small branches moved 
+		WIND_MODERATE_BREEZE = 4,
+
+		// Small trees in leaf begin to sway; crested wavelets form on inland waters
+		WIND_FRESH_BREEZE    = 5,
+
+		// Large branches in motion; whistling heard in telegraph wires; umbrellas used with difficulty 
+		WIND_STRONG_BREEZE   = 6,
+
+		// Whole trees in motion; inconvenience felt when walking against the wind
+		WIND_NEAR_GALE       = 7,
+
+		// Twigs break off trees; generally impedes progress 
+		WIND_GALE            = 8,
+
+		// Slight structural damage (chimney pots and slates removed) 
+		WIND_SEVERE_GALE     = 9,
+
+		// Seldom experienced inland; trees uprooted; considerable structural damage 
+		WIND_STORM           = 10,
+
+		// Very rarely experienced; accompanied by widespread damage 
+		WIND_VIOLENT_STORM   = 11,
+
+		// Devastation 
+		WIND_HURRICANE       = 12,
+
+		WIND_COUNT = 13
+	};
+#else
+	#define WIND_CALM            0
+	#define WIND_LIGHT_AIR       1
+	#define WIND_LIGHT_BREEZE    2
+	#define WIND_GENTLE_BREEZE   3
+	#define WIND_MODERATE_BREEZE 4
+	#define WIND_FRESH_BREEZE    5
+	#define WIND_STRONG_BREEZE   6
+	#define WIND_NEAR_GALE       7
+	#define WIND_GALE            8
+	#define WIND_SEVERE_GALE     9
+	#define WIND_STORM           10
+	#define WIND_VIOLENT_STORM   11
+	#define WIND_HURRICANE       12
+	#define WIND_COUNT 13
+#endif
+
+//////////////////////////////////////////////////////////////////
+
 #define PARTICLE_DATA_STRIDE 5
 STRUCT(ParticleData)
 {
@@ -139,67 +208,49 @@ STRUCT(ParticleData)
 	DATA(float, AnimationTime, None);
 };
 
-
-STRUCT(ParticleSet)
+#define RAIN_STRIDE	15
+STRUCT(RainParticleSet)
 {
-	// float4 packed into a uint2. X,Y,Z: volume of the particle set, W: min scale of its particles (see MaxSizeAndSpeed for more info)
-	DATA(uint2, SpawnVolume, None);
-	// Start and End color can be used for different purposes. They can be modulated over the lifetime of the particle or over the speed of the particle.
-	// In the first case the particle spwans with StartColor and dies with EndColor. In the second case its colour is StartColor at low velocities and it is
-	// EndColor at high velocities.
-	// Starting color of all particles in the set. float4 packed into a uint: X, Y, Z = color. W = time to complete linear fade in
-	DATA(uint,	StartColor, None);
-	// Ending color of all particles in the set. float4 packed into a uint: X, Y, Z = color. W = time to begin linear fade out
-	DATA(uint,	EndColor, None);
-
-	// X, Y: Rotation float16, Z: SpawnVolumeType, W - unused
-	DATA(uint4, RotationAndSpawnVolumeType, NONE);
-
-	// Includes type of particle, which establishes its behaviour (flocking, rain...) and light settings, which
-	// describe whether particles should cast shadows or emit lights
 	DATA(uint, ParticleSetBitfield, None);
-	DATA(uint, AllocatedAndAttractorIndex, None);
-	// float4 packed into a uint2. X,Y,Z: start velocity. W: random velocity or not
-    DATA(uint2, StartVelocity, None);
-
-	// X, Y, Z: Position of the particle set, W: InitialAge
-	DATA(float4, PositionAndInitialAge, None);
-	
-	// Light radius and intensity of noise on trajectory (float2 packed in a uint)
-	DATA(uint, LightRadiusAndVelocityNoise, None);
-	// Light pulse speed and offset (float2 packed in a uint). Pulsing is implemented using a sin wave, the speed is the multiplier of
-	// the argument, while the offset is added to the result to alter the values
-	DATA(uint, LightPulseSpeedAndOffset, None);
-	DATA(uint, MinAndMaxAlpha, None);
-	DATA(float, VelocityStretch, None);
-
-	// Maximum size or speed, determined randomly when instantiating a particle
-	DATA(uint, MaxSizeAndSpeed, None);
-	// Start size and time to reach the final size
-	DATA(uint, StartSizeAndTime, None);
-	// End size and time when the transition to it starts
-	DATA(uint, EndSizeAndTime, None);
+	DATA(float, ParticlesPerSecond, None);
+	DATA(uint, MinMaxInitialAge, None);
 	DATA(uint, AlivePeriod, None);
 
-	// Forces for the flocking algorithm
-	DATA(uint, BoidsSeparationSeekStrength, None);
-	DATA(uint, BoidsCohesionAlignmentStrength, None);
-	DATA(uint, SteeringStrengthMinSpeed, None);
-	DATA(uint, Pad1, None);
-
-	// float4 packed into a uint2. X,Y,Z: acceleration, W: animation speed
-	DATA(uint2, Acceleration, None);
-	// First 16 bits: primray texture index, last 16 bits: secondary texture index (used for animation on contact)
+	DATA(uint, MinAndMaxAlpha, None);
+	DATA(uint, MinAndMaxSize, None);
+	DATA(uint, MinMaxStartSpeed, None);
 	DATA(uint, TextureIndices, None);
-	// First 16 bits: amount of horizontal tiles, last 16 bits: amount of vertical tiles
-	DATA(uint, AnimationTiling, None);
 
-	// float4 packed into a uint2. X,Y,Z: visibility volume of the particle set, W: unused
-	DATA(uint2, VisibilityVolume, None);
+	DATA(uint, StartColor, None);
+	DATA(uint, EndColor, None);
 	DATA(uint, StartIdx, None);
-	// Amount of particles to be spawned per second
-	DATA(float, ParticlesPerSecond, None);
+	DATA(uint, AnimationTiles, None);
+
+	DATA(uint, VelocityStretchAndAnimationSpeed, None);
+	DATA(uint, SplashSizeMaxSpeed, None);
+	// 0 to 1 scalar for how strongly wind affects particle velocity
+	DATA(float, WindInfluence, None);
 };
+
+#define MAX_PARTICLE_SET_STRIDE					RAIN_STRIDE
+#define BitfieldOffset							0
+#define ParticlesPerSecondOffset				1
+#define MinMaxInitialAgeOffset					2
+#define AlivePeriodOffset						3
+#define MinAndMaxAlphaOffset					4
+#define MinAndMaxSizeOffset						5
+#define MinMaxStartSpeedOffset					6
+#define TextureIndicesOffset					7
+#define StartColorOffset						8
+#define EndColorOffset							9
+#define StartIdxOffset							10
+#define AnimationTilesOffset					11
+#define VelocityStretchAndAnimationSpeedOffset	12
+#define SplashSizeMaxSpeedOffset				13
+#define WindInfluenceOffset						14
+
+#define PARTICLE_POSITION_PACKING_FACTOR		64.0
+#define PARTICLE_VELOCITY_PACKING_FACTOR		20.0
 
 STRUCT(PackedParticleTransparencyNode)
 {
@@ -224,9 +275,6 @@ STRUCT(ParticleConstantBufferData)
 	DATA(float4x4, PrevViewProjTransform, None);
 	DATA(float4, CameraPosition, None);
 
-	// Points to follow when flocking
-	DATA(float4, SeekPositions[MAX_PARTICLE_ATTRACTORS_COUNT], None);
-
 	// Seed used to generate random values
 	DATA(uint, Seed, None);
 	// Delta time
@@ -243,6 +291,13 @@ STRUCT(ParticleConstantBufferData)
 
 	// Time of day
 	DATA(float, TimeOfDay, None);
+
+	// Wind Data
+	DATA(uint, WindCondition, None);
+	DATA(float2, WindDirection, None);
+	DATA(float, WindGustStrength, None);
+	DATA(float, BaseWindGustIncrease, None);
+	DATA(bool, UseSimplexNoiseTurbulence, None);
 };
 
 STRUCT(ParticleSystemStats)

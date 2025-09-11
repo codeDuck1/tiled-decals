@@ -51,6 +51,7 @@ typedef int socklen_t;
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #if defined(ANDROID) || defined(__APPLE__)
@@ -274,7 +275,7 @@ void socketAddrToHostPort(const SocketAddr* addr, char* host, size_t hostSize, u
         *port = ntohs(*addrPSinPort(addr));
 }
 
-bool socketCreateServer(Socket* sock, const SocketAddr* addr, int backlog)
+bool socketCreateServer(Socket* sock, const SocketAddr* addr, int backlog, SocketCreateFlags flags)
 {
     ASSERT(sock);
     *sock = SOCKET_INVALID;
@@ -295,6 +296,10 @@ bool socketCreateServer(Socket* sock, const SocketAddr* addr, int backlog)
     // This is just a convenience option so we don't care if it fails
     int yes = 1;
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, (const void*)&yes, sizeof(yes));
+    if (flags & NETWORK_SOCKET_CREATE_TCP_NODELAY)
+    {
+        setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (const void*)&yes, sizeof(yes));
+    }
 
     socklen_t len = addrLen(addr);
     if (bind(s, (struct sockaddr*)addr->mStorage, len) != 0)
@@ -307,7 +312,7 @@ bool socketCreateServer(Socket* sock, const SocketAddr* addr, int backlog)
     return true;
 }
 
-bool socketCreateClient(Socket* sock, const SocketAddr* addr)
+bool socketCreateClient(Socket* sock, const SocketAddr* addr, SocketCreateFlags flags)
 {
     ASSERT(sock);
     *sock = SOCKET_INVALID;
@@ -317,6 +322,12 @@ bool socketCreateClient(Socket* sock, const SocketAddr* addr)
 
     if (s == INVALID_SOCKET_HANDLE)
         return socketError("Failed to create socket", NULL);
+
+    int yes = 1;
+    if (flags & NETWORK_SOCKET_CREATE_TCP_NODELAY)
+    {
+        setsockopt(s, IPPROTO_TCP, TCP_NODELAY, (const void*)&yes, sizeof(yes));
+    }
 
     platformSocketSetupClient(s);
 

@@ -215,9 +215,17 @@ int32_t lookupMemberByOffset(TypeInfoStruct* type, size_t offset)
 {
     for (size_t i = 0; i < type->mMemberCount; i++)
     {
-        if (type->pMembers[i].mOffsetInStruct == offset)
+        TypeInfoStructMember member = type->pMembers[i];
+        if (member.mOffsetInStruct == offset)
         {
             return (int32_t)i;
+        }
+        else if (member.pType && member.pType->mKind == TYPE_INFO_TAG_STRUCT && offset >= member.mOffsetInStruct)
+        {
+            TypeInfoStruct* subType = (TypeInfoStruct*)(member.pType);
+            int32_t         subIndex = lookupMemberByOffset(subType, offset - member.mOffsetInStruct);
+            if (subIndex != -1)
+                return subIndex + (int32_t)i;
         }
     }
     return -1;

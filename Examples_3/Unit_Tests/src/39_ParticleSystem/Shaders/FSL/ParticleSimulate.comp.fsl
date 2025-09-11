@@ -44,6 +44,106 @@ STATIC const float2 quadUVs[QUAD_VERTEX_COUNT] =
 	float2(0.0f, 1.0f)
 };
 
+//////////////////////////////////////////////////////////////////
+// https://www.weather.gov/mfl/beaufort
+//////////////////////////////////////////////////////////////////
+// Wind speed ranges in meters per second.
+STATIC const float2 BeaufortWindScale[WIND_COUNT] = 
+{
+	float2(0.0f, 0.2f),
+	float2(0.3f, 1.5f),
+	float2(1.6f, 3.3f),
+	float2(3.4f, 5.4f),
+	float2(5.5f, 7.9f),
+	float2(8.0f, 10.7f),
+	float2(10.8f, 13.8f),
+	float2(13.9f, 17.1f),
+	float2(17.2f, 20.7f),
+	float2(20.8f, 24.4f),
+	float2(24.5f, 28.4f),
+	float2(28.5f, 32.6f),
+	float2(32.7f, 113.5f) // Max here is the fastest wind gust ever recorded.
+};
+
+// https://www.shadertoy.com/view/Ws23RD
+float3 hash33(float3 p3)
+{
+	p3 = frac(p3 *  float3(.1031,.11369,.13787));
+    p3 += dot(p3, p3.yxz+19.19);
+    return -1.0 + 2.0 * frac(float3((p3.x + p3.y)*p3.z, (p3.x+p3.z)*p3.y, (p3.y+p3.z)*p3.x));
+}
+// https://www.shadertoy.com/view/Ws23RD
+float SimplexNoise(float3 p)
+{
+    const float K1 = 0.333333333;
+    const float K2 = 0.166666667;
+    
+    float3 i = floor(p + (p.x + p.y + p.z) * K1);
+    float3 d0 = p - (i - (i.x + i.y + i.z) * K2);
+
+    float3 e = step(float3(0.0, 0.0, 0.0), d0 - d0.yzx);
+	float3 i1 = e * (1.0 - e.zxy);
+	float3 i2 = 1.0 - e.zxy * (1.0 - e);
+    
+    float3 d1 = d0 - (i1 - 1.0 * K2);
+    float3 d2 = d0 - (i2 - 2.0 * K2);
+    float3 d3 = d0 - (1.0 - 3.0 * K2);
+    
+    float4 h = max(0.6 - float4(dot(d0, d0), dot(d1, d1), dot(d2, d2), dot(d3, d3)), 0.0);
+    float4 n = h * h * h * h * float4(dot(d0, hash33(i)), dot(d1, hash33(i + i1)), dot(d2, hash33(i + i2)), dot(d3, hash33(i + 1.0)));
+    
+    return dot(float4(31.316, 31.316, 31.316, 31.316), n);
+}
+
+float3 ApplyWind(float3 position, float3 velocity, float windInfluence, float deltaTime)
+{
+	uint bws = gParticleConstantBuffer.WindCondition;
+	float3 windDirection = float3(gParticleConstantBuffer.WindDirection.x, 0.0f, gParticleConstantBuffer.WindDirection.y);
+	float gustStrength = gParticleConstantBuffer.WindGustStrength;
+	float gustModifier = gParticleConstantBuffer.BaseWindGustIncrease;
+
+	float2 range = BeaufortWindScale[bws];
+
+	range.x += gustStrength * gustModifier;
+	range.y += gustStrength * gustModifier;
+
+	float windSpeed = lerp(range.x, range.y, gustStrength) * windInfluence;
+
+	float3 windVelocity = windDirection * windSpeed;
+
+	float particleWindDirectionSpeed = dot(velocity, windDirection);
+	if (particleWindDirectionSpeed < windSpeed)
+	{
+		if (gParticleConstantBuffer.UseSimplexNoiseTurbulence == true)
+		{
+			float3 dampening;
+			dampening.x = SimplexNoise(position) * 0.5 + 0.5;
+			dampening.y = 1.0f;
+			dampening.z = SimplexNoise(position  + float3(17.0, 37.0, 29.0)) * 0.5 + 0.5;
+		
+			windVelocity *= dampening;
+		}
+
+		float3 particleWindDirectionVelocity = windDirection * particleWindDirectionSpeed;
+		float3 accelerationTowardWindDirection =  (windVelocity - particleWindDirectionVelocity) * windInfluence;
+		velocity += accelerationTowardWindDirection;
+	}
+
+	return velocity;
+}
+
+float3 ApplyCurl(float3 velocity, float3 position, float influence, float scale, float3 pan)
+{
+	position /= scale;
+	position += pan;
+
+	position /= CURL_TEXTURE_DIMENSION;
+	float3 curlSample = SampleLvlTex3D(gCurlNoise, gSamplerBilinearWrap, position, 0).rgb;
+	float3 curl = (curlSample * 2.0) - 1.0;
+
+	return velocity + curl * (influence / 10.0);
+}
+
 INLINE bool IsPointInTriangle(float2 p, float2 a, float2 b, float2 c, inout(float2) baryCoords)
 {
 	float u = ((b.y - c.y)*(p.x - c.x) + (c.x - b.x)*(p.y - c.y)) / ((b.y - c.y)*(a.x - c.x) + (c.x - b.x)*(a.y - c.y));
@@ -250,11 +350,9 @@ INLINE float3 randCapsulePoint(float radius, float height, bool surfaceOnly, ino
 }
 
 
-INLINE float3 randPointInSpawnVolume(const ParticleSet particleSet, inout(uint) seed)
+INLINE float3 randPointInSpawnVolume(float3 spawnVolume, uint type, uint bitfield, inout(uint) seed)
 {
-	float3 spawnVolume = UnpackParticleSetSize(particleSet.SpawnVolume);
-	uint type = particleSet.RotationAndSpawnVolumeType.z;
-	bool surfaceOnly = (particleSet.ParticleSetBitfield & PARTICLE_BITFIELD_SPAWN_MODE_SURFACE_ONLY) != 0 ? true : false;
+	bool surfaceOnly = (bitfield & PARTICLE_BITFIELD_SPAWN_MODE_SURFACE_ONLY) != 0 ? true : false;
 
 	if(type == PARTICLE_SPAWN_VOLUME_TYPE_BOX)
 	{
@@ -326,190 +424,121 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		RETURN();
 	}
 
-	uint rngSeed = gParticleConstantBuffer.Seed * particleIdx;
+	uint Bitfield = gBitfieldBufferRW[particleIdx];
+	if (Bitfield == 0)
+	{
+		RETURN();
+	}
 
-	uint particleCount;
-	uint particleBufferOffset;
+	uint setIndex = UnpackParticleSetIndex(Bitfield);
+	uint startParticleIdx = LoadParticleSetUint(StartIdx, setIndex);
+	if (particleIdx - startParticleIdx > UnpackMaxParticles(setIndex))
+	{
+		gBitfieldBufferRW[particleIdx] = 0;
+		RETURN();
+	}
+
+	uint rngSeed = gParticleConstantBuffer.Seed * particleIdx;
+	uint particleSetBitfield = LoadParticleSetUint(Bitfield, setIndex);
 
 #ifdef _DEBUG
 	// Find the section where we are for debug purposes
 	uint currBufferSection = GetCurrentBufferSection(particleIdx);
 #endif
 
-	uint Bitfield = gBitfieldBufferRW[particleIdx];
-	uint setIndex = Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK;
-	if (Bitfield == 0)
-	{
-		RETURN();
-	}
-
-	if (particleIdx - gParticleSetsBuffer[setIndex].StartIdx > ceil(gParticleSetsBuffer[setIndex].ParticlesPerSecond * gParticleSetsBuffer[setIndex].PositionAndInitialAge.w))
-	{
-		gBitfieldBufferRW[particleIdx] = 0;
-		RETURN();
-	}
-
 	// Initialize particle if it has just been uploaded
-	float2 alivePeriod = unpack2Floats(gParticleSetsBuffer[setIndex].AlivePeriod);
-	if ((Bitfield & PARTICLE_BITFIELD_REQUIRES_INIT) > 0 && TimeOfDayInParticleAlivePeriod(gParticleConstantBuffer.TimeOfDay, alivePeriod))
+	float2 alivePeriod = UnpackAlivePeriod(LoadParticleSetUint(AlivePeriod, setIndex));
+	if ((Bitfield & PARTICLE_BITFIELD_REQUIRES_INIT) > 0 && TimeOfDayInParticleAlivePeriod(gParticleConstantBuffer.TimeOfDay, alivePeriod) && 
+		IsParticleSetAllocated(startParticleIdx))
 	{
-		Bitfield = (Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK) | PARTICLE_BITFIELD_LIGHT_CULLED | PARTICLE_BITFIELD_IS_ALLOCATED | gParticleSetsBuffer[setIndex].ParticleSetBitfield;
+		Bitfield = (Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK) | PARTICLE_BITFIELD_LIGHT_CULLED | PARTICLE_BITFIELD_IS_ALLOCATED | particleSetBitfield;
 	
-		float Age = (float(particleIdx - gParticleSetsBuffer[setIndex].StartIdx) / -gParticleSetsBuffer[setIndex].ParticlesPerSecond);
-		SaveParticle(gParticleSetsBuffer[setIndex], particleIdx, Bitfield, float3(0, 0, 0), Age, float3(0, 0, 0), 0);
+		float Age = (float(particleIdx - startParticleIdx) / -ceil(asfloat(LoadParticleSetUint(ParticlesPerSecond, setIndex))));
+		SaveParticle(setIndex, particleIdx, Bitfield, float3(0, 0, 0), float4(0, 0, 0, Age), 0);
 
 #ifdef _DEBUG
 		uint foo;
-		AtomicAdd(gParticleStatsBufferRW[0].AllocatedCount[setIndex], 1, foo);
+		AtomicAdd(gParticleStatsBufferRW[0].AllocatedCount[currBufferSection], 1, foo);
 #endif
 		RETURN();
 	}
 
-	if ((Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) == 0 || !IsParticleSetVisible(gParticleSetsBuffer[setIndex]))
+	if ((Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) == 0 || !IsParticleSetVisible(setIndex) || (!TimeOfDayInParticleAlivePeriod(gParticleConstantBuffer.TimeOfDay, alivePeriod)))
 	{
 		RETURN();
 	}
 
+	// Particle set attributes
 	ParticleData particleData;
 	GetParticleData(particleData, gParticlesDataBufferRW, particleIdx);
-	float Age;
-
-	// Particle set attributes
-	const ParticleSet particleSet = gParticleSetsBuffer[setIndex];
-	particleCount = uint(UnpackMaxParticles(particleSet));
-
+	
 	// Particle attributes
 	float3 Position; 
 	float4 velocityAge;
+	float oneOverInitialAge;
+	UnpackParticle(setIndex, Bitfield, PARTICLE_VELOCITY_PACKING_FACTOR, particleIdx, particleData, Position, velocityAge);
 
-	UnpackParticle(particleSet, particleData, Position, velocityAge);
-	Age = velocityAge.w;
-
-	float2 steeringSpeed = unpack2Floats(particleSet.SteeringStrengthMinSpeed);
-	float maxSpeed = unpack2Floats(particleSet.MaxSizeAndSpeed).y;
-	float minSpeed = steeringSpeed.y;
-	steeringSpeed.y = UnpackSpeed(particleSet, particleIdx);
-
-	// Worst case simulate at 15 FPS
-	float deltaTime = min(0.066, gParticleConstantBuffer.TimeDelta);
-	Age += (Bitfield & PARTICLE_BITFIELD_IS_ALIVE) == 0 ? deltaTime : -deltaTime;
+	// Worst case simulate at 30 FPS
+	float deltaTime = min(0.033, gParticleConstantBuffer.TimeDelta);
+	velocityAge.w += (Bitfield & PARTICLE_BITFIELD_IS_ALIVE) == 0 ? deltaTime : -deltaTime;
 
 	if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) == 0)
 	{
-		if (Age >= 0.0f)
+		if (velocityAge.w >= 0.0f)
 		{
 			// Mechanism used to let particles fade out instead of disappearing abruptly
 			if (!TimeOfDayInParticleAlivePeriod(gParticleConstantBuffer.TimeOfDay, alivePeriod))
 			{
 				Bitfield |= PARTICLE_BITFIELD_REQUIRES_INIT;
-				SaveParticle(particleSet, particleIdx, Bitfield, Position, Age, velocityAge.xyz, 0);
+				SaveParticle(setIndex, particleIdx, Bitfield, Position, velocityAge, 0);
 				RETURN();
 			}
 #ifdef _DEBUG
 			uint foo;
-			AtomicAdd(gParticleStatsBufferRW[0].AliveCount[currBufferSection], 1, foo);
+			uint a = uint(UnpackInitialAge(LoadParticleSetUint(MinMaxInitialAge, setIndex), particleIdx));
+			AtomicStore(gParticleStatsBufferRW[0].AliveCount[currBufferSection], startParticleIdx);
 #endif
 			// Initialize particle.
-			Age = particleSet.PositionAndInitialAge.w - Age;
-			float4 rotation;
-			rotation.xy = unpack2Floats(particleSet.RotationAndSpawnVolumeType.x);
-			rotation.zw = unpack2Floats(particleSet.RotationAndSpawnVolumeType.y);
+			velocityAge.w = UnpackInitialAge(LoadParticleSetUint(MinMaxInitialAge, setIndex), particleIdx) - velocityAge.w;
 			
-			float3 pos = quatRotateVector(rotation, randPointInSpawnVolume(particleSet, rngSeed));
-			Position = (UnpackAttractorIndex(particleSet) != 0 ? gParticleConstantBuffer.SeekPositions[0].xyz : particleSet.PositionAndInitialAge.xyz) + pos; 
-			
-			float3 localVelocity = UnpackStartVelocity(particleSet).xyz + clamp(UnpackStartVelocity(particleSet).w, 0.0, 1000.0) * randFloat3_negOneToPlusOne(rngSeed);
-			velocityAge.xyz = quatRotateVector(rotation, localVelocity);
+			float3 pos = gParticleConstantBuffer.CameraPosition.xyz + float3(0, 8, 0) + randFloat3_negOneToPlusOne(rngSeed) * float3(15, 0.5, 15);
+			//pos = quatRotateVector(particleSet.Rotation, pos);
+			Position = pos; 
 
-			if((Bitfield & PARTICLE_BITFIELD_SPAWN_FROM_SHADOW_MAP) > 0)
-			{
-				float4 posLS = mul(gPerFrameVBConstants.transform[VIEW_SHADOW].mvp.mat, float4(Position, 1.0f));
-				posLS /= posLS.w;
-				posLS.y *= -1;
-				posLS.xy = posLS.xy * 0.5 + f2(0.5);
+			float3 localVelocity = float3(0, UnpackParticleStartSpeed(LoadParticleSetUint(MinMaxStartSpeed, setIndex), particleIdx), 0);
+			velocityAge.xyz = localVelocity;
 
-				if (all(GreaterThan(posLS.xy, 0.0f)) && all(LessThan(posLS.xy, 1.0f)))
-				{
-					int2 pixelPos = int2(posLS.xy * 2048.f);
-					float smDepth = LoadTex2D(gShadowMap, NO_SAMPLER, pixelPos, 0).r;
-					float minDepth = 1e9;
-					int2 minPixel = pixelPos;
-					int2 pixelOffsets[4] = {
-						int2(0, -1),
-						int2(0, 1),
-						int2(-1, 0),
-						int2(0, 1)
-					};
-					float d[4];
-					UNROLL
-					for (int i = 0; i < 4; ++i)
-					{
-						int2 pix = pixelPos + pixelOffsets[i];
-						d[i] = LoadTex2D(gShadowMap, NO_SAMPLER, pix, 0).r;
-						if (d[i] < minDepth)
-						{
-							minDepth = d[i];
-							minPixel = pix + pixelOffsets[i] * 3;
-						}
-					}
-					float dx = abs(d[0] - d[1]);
-					float dy = abs(d[2] - d[3]);
-
-					float edgeValue = sqrt(dx * dx + dy * dy);
-					if(edgeValue < 0.07){
-						Age = -1.f;
-					}
-
-					posLS.xy = float2(minPixel) / 2048.f;
-					//float2 ndcXY = posLS.xy * 2.0f - 1.0f;
-					float4 clipPos = float4(posLS.x * 2.f - 1.f, (1.0 - posLS.y) * 2.0f - 1.0f, smDepth, 1.0f);
-					clipPos = mul(gPerFrameVBConstants.transform[VIEW_SHADOW].invVP.mat, clipPos);
-					clipPos /= clipPos.w;
-					Position = clipPos.xyz;
-				}
-				else{
-					Age = -1.f;
-				}
-			}
-
-			Bitfield = (Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK) | PARTICLE_BITFIELD_LIGHT_CULLED | PARTICLE_BITFIELD_IS_ALLOCATED | gParticleSetsBuffer[setIndex].ParticleSetBitfield;
-			Bitfield |= length(UnpackAcceleration(particleSet).xyz) > 0.01 ? PARTICLE_BITFIELD_IS_ACCELERATING : 0;
+			Bitfield = (Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK) | PARTICLE_BITFIELD_LIGHT_CULLED | PARTICLE_BITFIELD_IS_ALLOCATED | particleSetBitfield;
+			Bitfield |= PARTICLE_BITFIELD_IS_ACCELERATING;
 			Bitfield |= PARTICLE_BITFIELD_IS_ALIVE;
 		}
 
-		SaveParticle(particleSet, particleIdx, Bitfield, Position, Age, velocityAge.xyz, 0);
+		SaveParticle(setIndex, particleIdx, Bitfield, Position, velocityAge, 0);
 		RETURN();
 	}
-	else if (Age < 0)
+	else if (velocityAge.w < 0)
 	{
 		// Kill particle
 		Bitfield &= ~PARTICLE_BITFIELD_IS_ALIVE;
 		// Light isn't visible anymore
 		Bitfield |= PARTICLE_BITFIELD_LIGHT_CULLED;
 
-		Age = 0;
 #ifdef _DEBUG
 		uint foo;
 		AtomicAdd(gParticleStatsBufferRW[0].AliveCount[currBufferSection], -1, foo);
 #endif
 
-		SaveParticle(particleSet, particleIdx, Bitfield, Position, Age, velocityAge.xyz, 0);
+		SaveParticle(setIndex, particleIdx, Bitfield, Position, velocityAge, 0);
 		RETURN();
 	}
 
-	if (!TimeOfDayInParticleAlivePeriod(gParticleConstantBuffer.TimeOfDay, alivePeriod) && (Bitfield & PARTICLE_BITFIELD_REQUIRES_INIT) == 0 && Age > 2.0)
-	{
-		SaveParticle(particleSet, particleIdx, Bitfield, Position, 2.0, velocityAge.xyz, 0);
-		RETURN();
-	}
+	oneOverInitialAge = velocityAge.w / UnpackInitialAge(LoadParticleSetUint(MinMaxInitialAge, setIndex), particleIdx);
 
 	// Simulate particle
-	// Add noise
-	float2 LightRadiusNoiseIntensity = unpack2Floats(particleSet.LightRadiusAndVelocityNoise);
-	LightRadiusNoiseIntensity.x *= UnpackFadeValue(Age / particleSet.PositionAndInitialAge.w, particleSet.StartColor, particleSet.EndColor);
-	velocityAge.xyz += (LightRadiusNoiseIntensity.y > 0 && (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) == 0) ?
-		randFloat3_negOneToPlusOne(rngSeed) * 0.25 * LightRadiusNoiseIntensity.y :
-		float3(0,0,0);
+	if ((Bitfield & PARTICLE_BITFIELD_APPLY_WIND) > 0)
+	{
+		velocityAge.xyz = ApplyWind(Position, velocityAge.xyz, asfloat(LoadParticleSetUint(WindInfluence, setIndex)), deltaTime);
+	}
 
 	Position += velocityAge.xyz * deltaTime;
 	
@@ -518,20 +547,43 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 	float3 vertexNDC = vertexClipSpace.xyz / vertexClipSpace.w;
 	float2 uv;
 
-	if ((Bitfield & PARTICLE_BITFIELD_COLLIDE_WITH_DEPTH_BUFFER) > 0)
+	if ((Bitfield & PARTICLE_BITFIELD_COLLIDE_WITH_SCENE) > 0)
 	{
 		uv = vertexNDC.xy * 0.5 + 0.5;
 		uv.y = 1.0 - uv.y;
 
 		float particleDepth = linearizeDepthReverseZ(vertexNDC.z, gParticleConstantBuffer.CameraPlanes.x, gParticleConstantBuffer.CameraPlanes.y);
-		float depth = linearizeDepthReverseZ(SampleLvlTex2D(gDepthBuffer, gSamplerPointClamp, uv, 0).r, gParticleConstantBuffer.CameraPlanes.x, gParticleConstantBuffer.CameraPlanes.y);
+		float sceneDepth = 1000000;
+		bool collided = false;
+		bool particleOnScreen = AllGreaterThan(uv, 0.0f) && AllLessThan(uv, 1.0f);
 		
+		// Particle is on screen, use the depth buffer
+		if (particleOnScreen)
+		{
+			float depthValue = SampleLvlTex2D(gDepthBuffer, gSamplerPointClamp, uv, 0).r;
+			sceneDepth = linearizeDepthReverseZ(depthValue, gParticleConstantBuffer.CameraPlanes.x, gParticleConstantBuffer.CameraPlanes.y);
+			collided = particleDepth > sceneDepth && abs(particleDepth - sceneDepth) < PARTICLE_FINE_COLLISION_THRESHOLD;
+			particleOnScreen = collided;
+		}
+		// Particle is offscreen, use topdown map
+		if (!particleOnScreen)
+		{
+			float4 scenePos = mul( gPerFrameVBConstants.transform[VIEW_TOP_DOWN].mvp.mat, vertexPos );
+			scenePos.xyz /= scenePos.w;
+			scenePos.xy = scenePos.xy * 0.5 + f2(0.5);
+			scenePos.y = 1.0 - scenePos.y;
+			particleDepth = linearizeDepthReverseZ(scenePos.z, 0.1f, 100.0f);
+			sceneDepth = linearizeDepthReverseZ(SampleLvlTex2D(gRainTopDownMap, gSamplerPointClamp, scenePos.xy, 0).r, 0.1f, 100.0f);
+			collided = particleDepth > sceneDepth && abs(particleDepth - sceneDepth) < PARTICLE_COARSE_COLLISION_THRESHOLD;
+		}
+
 		// Particle collided
-		if (particleDepth > depth && abs(particleDepth - depth) < PARTICLE_COLLISION_THRESHOLD && uv.x <= 1.0f && uv.x >= 0.0f && uv.y <= 1.0f && uv.y >= 0.0f)
+		if (collided)
 		{
 			Bitfield = (Bitfield & ~(PARTICLE_BITFIELD_IS_ACCELERATING
-				| PARTICLE_BITFIELD_COLLIDE_WITH_DEPTH_BUFFER
+				| PARTICLE_BITFIELD_COLLIDE_WITH_SCENE
 				| PARTICLE_BITFIELD_BILLBOARD_MODE_BITS_MASK
+				| PARTICLE_BITFIELD_APPLY_WIND
 			) | PARTICLE_BITFIELD_HAS_COLLIDED);
 
 			Position -= deltaTime * velocityAge.xyz * 1.5f;
@@ -541,119 +593,14 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 
 	float animationTime = particleData.AnimationTime;
 	if ((Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0)
-		animationTime += deltaTime * UnpackAnimationSpeed(particleSet);
+		animationTime += deltaTime * UnpackAnimationSpeed(LoadParticleSetUint(VelocityStretchAndAnimationSpeed, setIndex));
 
-	switch (particleSet.ParticleSetBitfield & PARTICLE_BITFIELD_TYPE_BITS_MASK)
-	{
-		case PARTICLE_BITFIELD_TYPE_NONE:
-		case PARTICLE_BITFIELD_TYPE_RAIN:
-		{
-			// Accelerate
-			velocityAge.xyz += deltaTime * (((Bitfield & PARTICLE_BITFIELD_IS_ACCELERATING) > 0) ? UnpackAcceleration(particleSet).xyz : float3(0,0,0));
-		}
-		break;
-
-		case PARTICLE_BITFIELD_TYPE_BOIDS:
-		{
-			float3 attractorPos;
-			float minDist = 1000000;
-			for (uint i=0; i<MAX_PARTICLE_ATTRACTORS_COUNT; i++)
-			{
-				float len = length(Position - gParticleConstantBuffer.SeekPositions[i].xyz);
-				if (len < minDist)
-				{
-					minDist = len;
-					attractorPos = gParticleConstantBuffer.SeekPositions[i].xyz;
-				}
-			}
-
-			float2 currForce = unpack2Floats(particleSet.BoidsSeparationSeekStrength);
-			float3 steering = float3(0,0,0);
-			uint validAmount = 1;
-			float3 avgPosition = float3(0,0,0), avgVelocity = float3(0,0,0);
-
-			const uint sampleCount = 8;
-			UNROLL_N(sampleCount)
-			for (uint i=0; i<sampleCount; i++)
-			{
-				float3 otherPos;
-				float4 otherVel;
-				ParticleData particleData;
-				GetParticleData(particleData, gParticlesDataBufferRW, particleIdx + int(i)-sampleCount/2);
-				UnpackParticle(particleSet, particleData, otherPos, otherVel);
-
-#if defined(DETERMINISTIC_SIMULATION)
-				if (int(i)-sampleCount/2 != 0)
-					continue;
-#else
-				if (i == sampleCount / 2 || length(otherPos) < 0.001)
-					continue;
-#endif
-				steering += Separation(Position, otherPos, currForce.x);
-				avgPosition += otherPos;
-				avgVelocity += otherVel.xyz;
-				validAmount++;
-			}
-			
-			// Add a small bias to avoid NaNs when normalizing
-			float nanBias = 0.001;
-
-			validAmount = max(validAmount, uint(1));
-			
-			avgPosition /= validAmount;
-			avgVelocity /= validAmount;
-
-			steering += Seek(Position, velocityAge.xyz, UnpackAttractorIndex(particleSet) != 0 ? attractorPos : particleSet.PositionAndInitialAge.xyz, steeringSpeed.y) * currForce.y;
-			
-			currForce = unpack2Floats(particleSet.BoidsCohesionAlignmentStrength);
-#if defined(DETERMINISTIC_SIMULATION)
-			currForce *= 0.5;
-#endif
-			steering += Cohesion(Position, avgPosition, currForce.x);
-			if (length(velocityAge.xyz - avgVelocity) > 0.01)
-				steering += Alignment(velocityAge.xyz, avgVelocity, currForce.y);
-
-			if (dot(steering, steering) > steeringSpeed.x * steeringSpeed.x)
-				steering = normalize(steering) * steeringSpeed.x;
-
-			velocityAge.xyz += steering;
-		}
-		break;
-	}
-
-	if (length(velocityAge.xyz) != 0 && dot(velocityAge.xyz, velocityAge.xyz) > steeringSpeed.y * steeringSpeed.y)
-		velocityAge.xyz = normalize(velocityAge.xyz) * steeringSpeed.y;
-
-	// Reset culling bit to 0
-	Bitfield &= ~PARTICLE_BITFIELD_LIGHT_CULLED;
-
-	float blinkFactor = UnpackLightModulationFactor(particleSet, gParticleConstantBuffer.Time, particleIdx);
-	// Cull if firefly is off
-	if ((Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHT) > 0 && blinkFactor <= 0.0)
-	{
-		Bitfield |= PARTICLE_BITFIELD_LIGHT_CULLED;
-	}
-
-	// Cull lights
-	if ((Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHT) > 0 && (Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) == 0)
-	{
-		float fov = 2.0 * atan(1.0 / gParticleConstantBuffer.ProjTransform[1][1]);
-		float lightRadiusNDC = 2.0 * LightRadiusNoiseIntensity.x * (1 / tan(fov * 0.5f)) / vertexClipSpace.w;
-		float ratio = float(gParticleConstantBuffer.ScreenSize.x) / float(gParticleConstantBuffer.ScreenSize.y);
-
-		lightRadiusNDC *= ratio;
-
-		float clusterRadius = length(float2(1, 1));
-		float distanceToCenter = length(vertexNDC.xy);
-
-		if (distanceToCenter - clusterRadius >= abs(lightRadiusNDC) || vertexClipSpace.w < -abs(lightRadiusNDC))
-		{
-			Bitfield |= PARTICLE_BITFIELD_LIGHT_CULLED;
-			SaveParticle(particleSet, particleIdx, Bitfield, Position, Age, velocityAge.xyz, animationTime);
-
-			RETURN();
-		}
-	}
+	// Accelerate
+	float velMagnitude = dot(velocityAge.xyz, velocityAge.xyz);
+	float maxSpeed = UnpackMaxSpeed(LoadParticleSetUint(SplashSizeMaxSpeed, setIndex));
+	velocityAge.xyz += deltaTime * (((Bitfield & PARTICLE_BITFIELD_IS_ACCELERATING) > 0) ? float3(0.0, -9.8, 0.0) : float3(0,0,0));
+	if (velMagnitude != 0 && velMagnitude > maxSpeed * maxSpeed)
+		velocityAge.xyz = normalize(velocityAge.xyz) * maxSpeed;
 
 #ifdef _DEBUG
 	if ((Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHT) > 0 && (Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) == 0)
@@ -662,8 +609,10 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		AtomicAdd(gParticleStatsBufferRW[0].VisibleLightsCount, 1, foo);
 	}
 #endif
+	velocityAge.w = (!TimeOfDayInParticleAlivePeriod(gParticleConstantBuffer.TimeOfDay, alivePeriod) && 
+		(Bitfield & PARTICLE_BITFIELD_REQUIRES_INIT) == 0 && velocityAge.w > 2.0) ? 2.0 : velocityAge.w;
 
-	SaveParticle(particleSet, particleIdx, Bitfield, Position, Age, velocityAge.xyz, animationTime);
+	SaveParticle(setIndex, particleIdx, Bitfield, Position, velocityAge, animationTime);
 
 	if (animationTime >= 1.0f)
 	{
@@ -673,9 +622,7 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 	/*********************************/
 	// RASTERIZATION
 	/*********************************/
-	float scale = UnpackParticleSize(particleSet, particleIdx, 1.0 - (Age / particleSet.PositionAndInitialAge.w));
-	if ((Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHT) > 0)
-		scale *= max(blinkFactor, 0.2);
+	float scale = UnpackParticleSize(LoadParticleSetUint(MinAndMaxSize, setIndex), particleIdx);
 	if ((Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0 && (Bitfield & PARTICLE_BITFIELD_TYPE_RAIN) > 0)
 		scale = ANIMATION_TEXTURE_SCALE_FACTOR;
 
@@ -694,20 +641,19 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 	{
 		if ((Bitfield & PARTICLE_BITFIELD_BILLBOARD_MODE_VELOCITY_ORIENTED) > 0)
 		{
-			float3 forward = float3(0.0f, 0.0f, 1.0f);
 			const float3 up = normalize(velocityAge.xyz);
-			const float3 right = cross(up, forward);
-			forward = cross(up, right);
+			const float3 right = cross(up, float3(0.0f, 0.0f, 1.0f));
+			const float3 forward = cross(up, right);
 
-			float4x4 billboard = make_f4x4_cols(float4(right, 0), float4(up, 0), float4(forward, 0), float4(vertexPos.xyz, 1.0f));
-			quadVertices[i] = mul(billboard, float4(quadVertices[i].xyz, 1.0));
+			quadVertices[i] = mul(make_f4x4_cols(float4(right, 0), float4(up, 0), float4(forward, 0), float4(vertexPos.xyz, 1.0f)), float4(quadVertices[i].xyz, 1.0));
 			quadVertices[i] = mul(gParticleConstantBuffer.ViewProjTransform, quadVertices[i]);
 		}
 		else
 		{
-			float3 stretchVec = dot(quadVertices[i].xyz, velocityAge.xyz) * velocityAge.xyz;
-			if (length(stretchVec) > particleSet.VelocityStretch)
-				stretchVec = normalize(stretchVec) * particleSet.VelocityStretch;
+			float3 stretchVec = velMagnitude == 0 ? float3(0,1,0) : dot(quadVertices[i].xyz, velocityAge.xyz) * velocityAge.xyz;
+			float maxStretch = UnpackVelocityStretch(LoadParticleSetUint(VelocityStretchAndAnimationSpeed, setIndex));
+			if (length(stretchVec) > maxStretch)
+				stretchVec = normalize(stretchVec) * maxStretch;
 			quadVertices[i].xyz += stretchVec;
 			quadVertices[i].xyz += vertexNDC;
 
@@ -748,12 +694,6 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		minMaxY.y = max(minMaxY.y, quadVertices[i].y);
 	}
 
-	// Don't rasterize particles that are too small (1/4th of a pixel)
-	if (abs(minMaxX.y - minMaxX.x) < 1.0/(gParticleConstantBuffer.ScreenSize.x*2) || abs(minMaxY.y - minMaxY.x) < 1.0/(gParticleConstantBuffer.ScreenSize.x*2))
-	{
-		RETURN();
-	}
-
 	// check if the particle is visible in the camera
 	if (vertexPos.z < 0.0f || minMaxX.y < 0.0f || minMaxX.x > 1.0f || minMaxY.y < 0.0f || minMaxY.x > 1.0f)
 	{
@@ -782,20 +722,21 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		gParticlesToRasterizeRW[hwRasterizerIdx] = particleIdx;
 #if defined(_DEBUG)
 		AtomicAdd(gParticleStatsBufferRW[0].HardwareRasterized, 1, hwRasterizerIdx);
+		AtomicAdd(gParticleStatsBufferRW[0].VisibleParticlesCount, 1, hwRasterizerIdx);
 #endif
 		RETURN();
 	}
 
-	float speedOverMaxSpeed = maxSpeed == minSpeed ? 0.0 : (length(velocityAge.xyz) - minSpeed) / (maxSpeed - minSpeed);
-	uint texIndex = (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0 ? UnpackSecondaryTextureIndex(particleSet) :
-		UnpackPrimaryTextureIndex(gParticleSetsBuffer[setIndex]);
+	uint texIndex = (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0 ? UnpackSecondaryTextureIndex(LoadParticleSetUint(TextureIndices, setIndex)) :
+		UnpackPrimaryTextureIndex(LoadParticleSetUint(TextureIndices, setIndex));
 	float2 tileOffset = float2(0,0);
 	uint2 tileAmount = uint2(1,1);
 	
 	if ((Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0)
 	{
-		uint frameIndex = uint(animationTime * UnpackAnimationFrameCount(particleSet));
-		tileAmount = uint2(UnpackAnimationTilesX(particleSet), UnpackAnimationTilesY(particleSet));
+		uint frameIndex = uint(animationTime * UnpackAnimationFrameCount(LoadParticleSetUint(AnimationTiles, setIndex)));
+		uint animationTileData = LoadParticleSetUint(AnimationTiles, setIndex);
+		tileAmount = uint2(UnpackAnimationTilesX(animationTileData), UnpackAnimationTilesY(animationTileData));
 		frameIndex = (Bitfield & PARTICLE_BITFIELD_LOOP_ANIMATION) > 0 ? (frameIndex % (tileAmount.x * tileAmount.y)) : clamp(frameIndex, uint(0), tileAmount.x * tileAmount.y);
 		
 		tileOffset = float2(frameIndex % tileAmount.x, frameIndex / tileAmount.x);
@@ -816,12 +757,11 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
 		EndNonUniformResourceIndex();
 
 		// Modulate color
-		texColor = texColor * ((particleSet.ParticleSetBitfield & PARTICLE_BITFIELD_MODULATION_TYPE_LIFETIME) > 0 ? 
-			UnpackParticleColorLifetime(particleSet.StartColor, particleSet.EndColor, 1.0 - Age / particleSet.PositionAndInitialAge.w) : 
-			UnpackParticleColorSpeed(particleSet.StartColor, particleSet.EndColor, 1.0 - Age / particleSet.PositionAndInitialAge.w, pow(speedOverMaxSpeed, PARTICLE_COLOR_OVER_SPEED_STRENGTH))); 
+		texColor = texColor * UnpackParticleColorLifetime(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), 
+			particleIdx, 1.0 - oneOverInitialAge);
 		
 		texColor.xyz = (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0 ? lerp(texColor.xyz, GetAmbientLight(float3(0, 1, 0), 0.0f), SPLASHES_AMBIENT_LIGHT_INTENSITY) : texColor.xyz;
-		texColor.w *= 0.2f * UnpackAlpha(particleSet, particleIdx);
+		texColor.w *= 0.5 * UnpackAlpha(LoadParticleSetUint(MinAndMaxAlpha, setIndex), particleIdx);
 		texColor = (Bitfield & PARTICLE_BITFIELD_TYPE_RAIN) > 0 ? RefractLight(texColor, float2(0.5, 0.5), float2((minMaxU.x + minMaxU.y) / 2.f, (minMaxV.x + minMaxV.y) / 2.f), vertexPos.z) : texColor;
 
 		SaveTransparencyEntry(gParticleConstantBuffer.ScreenSize, uint2(minMaxX.y, minMaxY.y), texColor, vertexPos.z);
@@ -866,11 +806,10 @@ void CS_MAIN(SV_GroupThreadID(uint3) inGroupThreadId, SV_DispatchThreadID(uint3)
             EndNonUniformResourceIndex();
 
 			// Modulate color
-            texColor = texColor * ((particleSet.ParticleSetBitfield & PARTICLE_BITFIELD_MODULATION_TYPE_LIFETIME) > 0 ?
-                UnpackParticleColorLifetime(particleSet.StartColor, particleSet.EndColor, 1.0 - Age / particleSet.PositionAndInitialAge.w) :
-                UnpackParticleColorSpeed(particleSet.StartColor, particleSet.EndColor, 1.0 - Age / particleSet.PositionAndInitialAge.w, pow(speedOverMaxSpeed, PARTICLE_COLOR_OVER_SPEED_STRENGTH)));
+            texColor = texColor * UnpackParticleColorLifetime(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex),
+				particleIdx, 1.0 - oneOverInitialAge);
 			texColor.xyz = (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0 ? lerp(texColor.xyz, GetAmbientLight(float3(0, 1, 0), 0.0f), SPLASHES_AMBIENT_LIGHT_INTENSITY) : texColor.xyz;
-            texColor.w *= UnpackAlpha(particleSet, particleIdx);
+            texColor.w *= UnpackAlpha(LoadParticleSetUint(MinAndMaxAlpha, setIndex), particleIdx);
 
 			texColor = (Bitfield & PARTICLE_BITFIELD_TYPE_RAIN) > 0 && (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) == 0 ? RefractLight(texColor, uv, float2((minMaxU.x + minMaxU.y) / 2, (minMaxV.x + minMaxV.y) / 2), vertexPos.z) : texColor;
 			if (texColor.w <= 0.0)

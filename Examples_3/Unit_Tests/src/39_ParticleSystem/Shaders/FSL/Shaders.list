@@ -14,6 +14,10 @@
 #include "Particle.frag.fsl"
 #end
 
+#comp curl_precompute.comp
+#include "CurlPrecompute.comp.fsl"
+#end
+
 #comp particle_simulate.comp
 #include "ParticleSimulate.comp.fsl"
 #end

@@ -66,7 +66,6 @@
 #include "../../Utilities/Interfaces/IFileSystem.h"
 #include "../../Utilities/Interfaces/ILog.h"
 #include "../../Application/Interfaces/IProfiler.h"
-
 #include "../../Utilities/Math/Algorithms.h"
 
 #include "../../Utilities/Interfaces/IMemory.h"
@@ -85,6 +84,7 @@
 //-V::C++
 #define CACHE_WIDGETS                     0
 #define CUSTOM_LAYOUT                     0
+#define DISPLAY_SLIDER_VALUE              0
 
 #define FALLBACK_FONT_TEXTURE_INDEX       0
 
@@ -331,6 +331,10 @@ typedef struct UserInterface
     Buffer*        pUniformBuffer[MAX_FRAMES] = { NULL };
     /// Default states
     VertexLayout   mVertexLayoutTextured = {};
+
+    // Color button IDs and state
+    uint64_t mCurrColorButtonID = 0;
+    uint64_t mCurrentlyOpenColorButton = (uint64_t)-1;
 
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
     // Virtual joystick UI
@@ -665,6 +669,38 @@ UIWidgetInteraction uiButton(const char* label)
     return result;
 }
 
+UIWidgetInteraction uiSliderCursorFloat(float* val, float min, float max, float step)
+{
+    UIWidgetInteraction result;
+    struct nk_context*  ctx = getContext();
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+    float prevVal = *val;
+
+    struct nk_rect bounds = {};
+    bounds = nk_widget_bounds(ctx);
+    nk_slider_float(ctx, min, val, max, step);
+#if DISPLAY_SLIDER_VALUE
+    // display current value over the slider
+    char valBuf[32];
+    snprintf(valBuf, sizeof(valBuf), "%.2f", *val);
+    struct nk_style*           style = &ctx->style;
+    const struct nk_user_font* fnt = ctx->style.font;
+
+    float textWidth = fnt->width(fnt->userdata, fnt->height, valBuf, (int)strlen(valBuf));
+    float x = bounds.x + (bounds.w - textWidth) * 0.5f;
+    float y = bounds.y;
+
+    nk_draw_text(nk_window_get_canvas(ctx), nk_rect(x, y, textWidth, bounds.h), valBuf, (int)strlen(valBuf), ctx->style.font,
+                 nk_rgb(255, 255, 255), style->text.color);
+
+#endif
+
+    result.changed = fabsf(prevVal - *val) > UI_FLOAT_EPSILON;
+    result.id = getWidgetId(updateLastWidget("sliderf1", WIDGET_TYPE_SLIDER_FLOAT));
+    return result;
+}
+
 UIWidgetInteraction uiButtonImage(const char* label, const Texture* handle, uint2 size, uint4 rect)
 {
     UIWidgetInteraction result;
@@ -678,7 +714,6 @@ UIWidgetInteraction uiButtonImage(const char* label, const Texture* handle, uint
     tex.region[3] = (nk_short)rect.w;
     result.type = WIDGET_INTERACTION_PRESSED;
     result.pressed = nk_button_image(getContext(), tex);
-
     result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_BUTTON_IMAGE));
     return result;
 }
@@ -690,7 +725,11 @@ UIWidgetInteraction uiSliderFloat(float* val, float min, float max, float step)
     saveLastWidgetOffset();
     result.type = WIDGET_INTERACTION_CHANGED;
     float prevVal = *val;
+
+    struct nk_rect bounds = {};
+    bounds = nk_widget_bounds(ctx);
     nk_property_float(ctx, "#", min, val, max, step, step);
+
     result.changed = fabsf(prevVal - *val) > UI_FLOAT_EPSILON;
     result.id = getWidgetId(updateLastWidget("sliderf1", WIDGET_TYPE_SLIDER_FLOAT));
     return result;
@@ -714,6 +753,7 @@ UIWidgetInteraction uiSliderFloat2(float2* val, float2 min, float2 max, float2 s
 
 UIWidgetInteraction uiSliderFloat3(float3* val, float3 min, float3 max, float3 step)
 {
+    UNREF_PARAM(step);
     UIWidgetInteraction result;
     struct nk_context*  ctx = getContext();
     saveLastWidgetOffset();
@@ -751,7 +791,7 @@ UIWidgetInteraction uiSliderInt(int32_t* val, int32_t min, int32_t max, int32_t 
     saveLastWidgetOffset();
     result.type = WIDGET_INTERACTION_CHANGED;
     int32_t prevVal = *val;
-    nk_property_int(ctx, "#", min, val, max, step, (float)step);
+    nk_slider_int(ctx, min, val, max, step);
     result.changed = prevVal != *val;
     result.id = getWidgetId(updateLastWidget("slideri", WIDGET_TYPE_SLIDER_INT));
     return result;
@@ -764,7 +804,7 @@ UIWidgetInteraction uiSliderUint(uint32_t* val, uint32_t min, uint32_t max, uint
     saveLastWidgetOffset();
     result.type = WIDGET_INTERACTION_CHANGED;
     uint32_t prevVal = *val;
-    nk_property_int(ctx, "#", min, (int*)val, max, step, (float)step);
+    nk_slider_int(ctx, min, (int*)val, max, step);
     result.changed = prevVal != *val;
     result.id = getWidgetId(updateLastWidget("sliderui", WIDGET_TYPE_SLIDER_UINT));
     return result;
@@ -834,8 +874,17 @@ UIWidgetInteraction uiDropdown(const char* const* items, int count, int selected
     saveLastWidgetOffset();
     result.type = WIDGET_INTERACTION_SELECTED;
     // TODO: determine how to define sizes of similar widgets
-    struct nk_vec2 size = { 200, 200 };
+    struct nk_vec2 size = { 300, 300 };
+    struct nk_rect bounds = nk_widget_bounds(getContext());
     result.selected = nk_combo(getContext(), items, count, selected, 25, size);
+    // Draw arrow
+    float           arrowSize = 12.0f;
+    float           cx = bounds.x + bounds.w - arrowSize * 1.5f;
+    float           cy = bounds.y + bounds.h / 2.0f;
+    struct nk_color arrowColor = { (nk_byte)255, (nk_byte)255, (nk_byte)255, (nk_byte)255 };
+    nk_fill_triangle(&getContext()->current->buffer, cx - arrowSize * 0.5f, cy - arrowSize * 0.25f, cx + arrowSize * 0.5f,
+                     cy - arrowSize * 0.25f, cx, cy + arrowSize * 0.25f, arrowColor);
+
     result.id = getWidgetId(updateLastWidget("dropdown", WIDGET_TYPE_DROPDOWN));
     return result;
 }
@@ -1258,6 +1307,75 @@ UIWidgetInteraction uiColor3Picker(float3* color)
     return result;
 }
 
+static UIWidgetInteraction colorButtonImpl(const char* label, UIWidgetType type, float* r, float* g, float* b, float* a,
+                                           nk_color_format format)
+{
+    nk_color            btnColor = { (nk_byte)(*r * 255), (nk_byte)(*g * 255), (nk_byte)(*b * 255), (nk_byte)(*a * 255) };
+    UIWidgetInteraction result = {};
+    result.type = WIDGET_INTERACTION_CHANGED;
+
+    if (nk_button_color(getContext(), btnColor) || pUserInterface->mCurrentlyOpenColorButton == pUserInterface->mCurrColorButtonID)
+    {
+        pUserInterface->mCurrentlyOpenColorButton = pUserInterface->mCurrColorButtonID;
+        const float    widthPopup = 300;
+        const float    heightPopup = 300;
+        struct nk_vec2 pickerPos = nk_widget_position(getContext());
+        pickerPos.x -= maxf(pickerPos.x + widthPopup - pUserInterface->mWidth, 0);
+        pickerPos.y -= maxf(pickerPos.y + heightPopup - pUserInterface->mHeight, 0);
+        struct nk_rect windowPos = nk_window_get_content_region(getContext());
+        struct nk_vec2 localPos = nk_vec2(pickerPos.x - windowPos.x, pickerPos.y - windowPos.y);
+
+        if (nk_popup_begin(getContext(), NK_POPUP_DYNAMIC, "Color picker", NK_WINDOW_CLOSABLE | NK_WINDOW_NO_SCROLLBAR,
+                           nk_rect(localPos.x, localPos.y, widthPopup, heightPopup)))
+        {
+            nk_layout_row_dynamic(getContext(), widthPopup, 1);
+            result = colorPickerImpl(label, type, r, g, b, a, format);
+            nk_popup_end(getContext());
+        }
+        else
+        {
+            pUserInterface->mCurrentlyOpenColorButton = (uint64_t)-1;
+        }
+    }
+
+    return result;
+}
+
+UIWidgetInteraction uiColor3Button(float3* color)
+{
+    float r = color->x;
+    float g = color->y;
+    float b = color->z;
+    float a = 1.0;
+
+    UIWidgetInteraction result = colorButtonImpl("color3_button", WIDGET_TYPE_COLOR3_BUTTON, &r, &g, &b, &a, NK_RGB);
+
+    color->x = r;
+    color->y = g;
+    color->z = b;
+
+    pUserInterface->mCurrColorButtonID++;
+    return result;
+}
+
+UIWidgetInteraction uiColorButton(float4* color)
+{
+    float r = color->x;
+    float g = color->y;
+    float b = color->z;
+    float a = color->w;
+
+    UIWidgetInteraction result = colorButtonImpl("color_button", WIDGET_TYPE_COLOR_BUTTON, &r, &g, &b, &a, NK_RGBA);
+
+    color->x = r;
+    color->y = g;
+    color->z = b;
+    color->w = a;
+
+    pUserInterface->mCurrColorButtonID++;
+    return result;
+}
+
 static nk_plugin_filter getNkFilter(UIWidgetEditFilter textFilter)
 {
     switch (textFilter)
@@ -1291,7 +1409,9 @@ UIWidgetInteraction uiTextbox(const char* label, bstring* text, UIWidgetEditFilt
     result.type = WIDGET_INTERACTION_EDIT_EVENTS;
 
     nk_label(getContext(), label, NK_TEXT_LEFT);
-    result.editEvents = nk_edit_string(getContext(), NK_EDIT_BOX, (char*)text->data, &text->slen, bcapacity(text), getNkFilter(textFilter));
+    result.editEvents =
+        nk_edit_string(getContext(), NK_EDIT_BOX, (char*)text->data, &text->slen, bcapacity(text) - 1, getNkFilter(textFilter));
+    bdata(text)[blength(text)] = 0;
 
     result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_TEXTBOX));
     return result;
@@ -1300,7 +1420,6 @@ UIWidgetInteraction uiTextbox(const char* label, bstring* text, UIWidgetEditFilt
 UIWidgetInteraction uiDynamicText(bstring* text, float4 color, UITextMode mode, UIAlignmentText alignment)
 {
     ASSERT(text);
-    ASSERT(bcapacity(text));
 
     struct nk_context*  ctx = getContext();
     UIWidgetInteraction result;
@@ -1355,6 +1474,14 @@ void uiSpacer(uint32_t widgetCount)
     for (uint32_t i = 0; i < widgetCount; i++)
     {
         nk_spacer(getContext());
+    }
+}
+
+void uiWinSpacer(uint32_t widgetCount)
+{
+    for (uint32_t i = 0; i < widgetCount; i++)
+    {
+        nk_win_spacer(getContext());
     }
 }
 
@@ -1751,6 +1878,45 @@ void uiEndWidgetGroup() //-V::524
 #endif
     nk_group_end(getContext());
 }
+
+// Menu bar
+void uiBeginMenuBar()
+{
+    nk_menubar_begin(getContext());
+    nk_layout_row_begin(getContext(), NK_STATIC, 20, 3);
+}
+
+UIWidgetInteraction uiBeginMenuBarLabel(const char* title, uint32_t labelWidth, uint32_t dropdownWidth)
+{
+    ASSERT(title);
+    UIWidgetInteraction result = {};
+    result.type = WIDGET_INTERACTION_PRESSED;
+    nk_layout_row_push(getContext(), (float)labelWidth);
+    if (nk_menu_begin_label(getContext(), title, NK_TEXT_LEFT, nk_vec2((float)dropdownWidth, 200.0f)))
+    {
+        nk_layout_row_dynamic(getContext(), 20, 1);
+        result.pressed = true;
+    }
+    return result;
+}
+
+void uiEndMenuBarLabel() { nk_menu_end(getContext()); }
+
+UIWidgetInteraction uiMenuBarItem(const char* title)
+{
+    UNREF_PARAM(title);
+    UIWidgetInteraction result = {};
+    result.type = WIDGET_INTERACTION_PRESSED;
+
+    if (nk_menu_item_label(getContext(), title, NK_TEXT_LEFT))
+    {
+        result.pressed = true;
+    }
+
+    return result;
+}
+
+void uiEndMenuBar() { nk_menubar_end(getContext()); }
 
 // Window utilities
 
@@ -3124,6 +3290,7 @@ void clearUserInterface()
         nk_clear(getContext());
         nk_buffer_clear(&pUserInterface->mCmdBuffer);
         pUserInterface->mHaveWindow = false;
+        pUserInterface->mCurrColorButtonID = 0;
     }
 #endif
 }
@@ -3902,6 +4069,7 @@ static void setDefaultStyle()
     currStyle->property.padding = nk_vec2(4, 4);
     currStyle->edit.padding = nk_vec2(3, 3);
     currStyle->tab.padding = nk_vec2(3, 3);
+    currStyle->menu_button.padding = nk_vec2(8, 4);
 
     // Borders
     currStyle->slider.border = 1.0f;
@@ -4156,6 +4324,12 @@ static inline void measureReflectedWidgetDataRecursive(ReflectedWidgetData* resu
     {
         TypeInfoStructMember member = structType->pMembers[i];
 
+        // Skip hidden
+        if (member.mFlags & REFLECT_MEMBER_FLAG_HIDDEN)
+        {
+            continue;
+        }
+
         result->mWidgetCount++;
         if (member.pType && member.pType->mKind == TYPE_INFO_TAG_STRUCT)
         {
@@ -4175,12 +4349,8 @@ static inline void measureReflectedWidgetDataRecursive(ReflectedWidgetData* resu
     }
 }
 
-void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* structType, void* structData)
+static void UpdateReflectedWidgetsImpl(ReflectedWidgetData* result, TypeInfoStruct* structType, void* structData)
 {
-    ASSERT(result && structType && structData);
-    memset(result->pWidgetChanged, 0, result->mWidgetCount * sizeof(bool));
-    result->mInternalCurrWidgetIndex = 0;
-
     for (uint32_t i = 0; i < structType->mMemberCount; i += 1)
     {
         TypeInfoStructMember member = structType->pMembers[i];
@@ -4199,14 +4369,17 @@ void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* struc
         *isWidgetChanged = false;                                      \
     }
 
+        // Skip hidden
+        if (member.mFlags & REFLECT_MEMBER_FLAG_HIDDEN)
+        {
+            continue;
+        }
+
         result->mInternalCurrWidgetIndex++;
         bool* isWidgetChanged = &result->pWidgetChanged[result->mInternalCurrWidgetIndex - 1];
         bool  isWidgetHovered = false;
 
-        if (!result->pWidgetActive[i])
-        {
-            continue;
-        }
+        bool isActive = result->pWidgetActive[result->mInternalCurrWidgetIndex - 1];
 
         if (!member.pType)
         {
@@ -4217,118 +4390,182 @@ void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* struc
         {
             static char labelBuf[256] = {};
             void*       pMember = ((uint8_t*)structData + member.mOffsetInStruct);
-            strcpy(labelBuf, member.pDisplayName ? member.pDisplayName : member.pName);
+
+            if (member.pDisplayName || member.mFlags & REFLECT_MEMBER_FLAG_DISPLAY_NAME_LITERAL)
+            {
+                strcpy(labelBuf, member.pDisplayName ? member.pDisplayName : member.pName);
+            }
+            else
+            {
+                // Create display name from member name
+                uint32_t nameLen = (uint32_t)strlen(member.pName);
+                bool     hasPrefix = nameLen >= 2 && (member.pName[0] >= 'a' && member.pName[1] <= 'Z');
+                uint32_t outIndex = 0;
+                bool     wasUppercase = false, wasNumeric = false;
+                for (uint32_t j = hasPrefix ? 1 : 0; j < nameLen; j++)
+                {
+                    char inChar = member.pName[j];
+
+                    bool uppercase = inChar <= 'Z' && inChar >= 'A';
+                    bool numeric = inChar <= '9' && inChar >= '0';
+
+                    if (outIndex > 0 && ((!wasUppercase && uppercase) || (!wasNumeric && numeric)))
+                    {
+                        labelBuf[outIndex++] = ' ';
+                    }
+                    labelBuf[outIndex++] = inChar;
+
+                    wasUppercase = uppercase;
+                    wasNumeric = numeric;
+                }
+                labelBuf[outIndex] = 0;
+            }
+
             if (member.pType->mKind == TYPE_INFO_TAG_FLOAT)
             {
-                float min, max;
-                getMemberMinMax(member, &min, &max);
-
-                uiLayoutAutoRows(2);
-                if (uiIsNextWidgetHovered())
-                    isWidgetHovered = true;
-                uiLabel(labelBuf, ALIGN_LEFT);
-                *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat((float*)pMember, min, max, member.mStepRate));
-            }
-            else if (member.pType->mKind == TYPE_INFO_TAG_ENUM || (member.pType->mKind == TYPE_INFO_TAG_INT && member.pEnumType != NULL))
-            {
-                TypeInfoEnum* enumType = member.pType->mKind == TYPE_INFO_TAG_ENUM ? (TypeInfoEnum*)member.pType : member.pEnumType;
-
-                uiLayoutAutoRows(2);
-                if (uiIsNextWidgetHovered())
-                    isWidgetHovered = true;
-                uiLabel(labelBuf, ALIGN_LEFT);
-                int* v = (int*)pMember;
-                int  selected = *v;
-                selected = UI_WIDGET_GET_SELECTED(uiDropdown(enumType->pDisplayNames, (int)enumType->mMemberCount, selected));
-                *isWidgetChanged = selected != *v;
-                *v = selected;
-            }
-            else if (member.pType->mKind == TYPE_INFO_TAG_INT)
-            {
-                if (member.mIsBool)
+                if (isActive)
                 {
-                    uiLayoutAutoRows(1);
-                    if (uiIsNextWidgetHovered())
-                        isWidgetHovered = true;
-                    *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiCheckbox(labelBuf, (bool*)pMember));
-                }
-                else if (member.pType->mSize != 4)
-                {
-                    MAKE_TEXT_WIDGET("<Integer bit width was not 32, not supported>", member.pType->pName);
-                }
-                else
-                {
-                    int32_t min, max;
+                    float min, max;
                     getMemberMinMax(member, &min, &max);
 
                     uiLayoutAutoRows(2);
                     if (uiIsNextWidgetHovered())
                         isWidgetHovered = true;
                     uiLabel(labelBuf, ALIGN_LEFT);
-                    *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderInt((int32_t*)pMember, min, max, 1));
+                    *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat((float*)pMember, min, max, member.mStepRate));
+                }
+            }
+            else if (member.pType->mKind == TYPE_INFO_TAG_ENUM || (member.pType->mKind == TYPE_INFO_TAG_INT && member.pEnumType != NULL))
+            {
+                if (isActive)
+                {
+                    TypeInfoEnum* enumType = member.pType->mKind == TYPE_INFO_TAG_ENUM ? (TypeInfoEnum*)member.pType : member.pEnumType;
+
+                    uiLayoutAutoRows(2);
+                    if (uiIsNextWidgetHovered())
+                        isWidgetHovered = true;
+                    uiLabel(labelBuf, ALIGN_LEFT);
+                    int* v = (int*)pMember;
+                    int  selected = *v;
+                    selected = UI_WIDGET_GET_SELECTED(uiDropdown(enumType->pDisplayNames, (int)enumType->mMemberCount, selected));
+                    *isWidgetChanged = selected != *v;
+                    *v = selected;
+                }
+            }
+            else if (member.pType->mKind == TYPE_INFO_TAG_INT)
+            {
+                if (isActive)
+                {
+                    if (member.mIsBool)
+                    {
+                        uiLayoutAutoRows(1);
+                        if (uiIsNextWidgetHovered())
+                            isWidgetHovered = true;
+                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiCheckbox(labelBuf, (bool*)pMember));
+                    }
+                    else if (member.pType->mSize != 4)
+                    {
+                        MAKE_TEXT_WIDGET("<Integer bit width was not 32, not supported>", member.pType->pName);
+                    }
+                    else
+                    {
+                        int32_t min, max;
+                        getMemberMinMax(member, &min, &max);
+
+                        uiLayoutAutoRows(2);
+                        if (uiIsNextWidgetHovered())
+                            isWidgetHovered = true;
+                        uiLabel(labelBuf, ALIGN_LEFT);
+                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderInt((int32_t*)pMember, min, max, 1));
+                    }
                 }
             }
             else if (member.pType->mKind == TYPE_INFO_TAG_STRUCT)
             {
                 if (strcmp(member.pType->pName, "float2") == 0)
                 {
-                    float2 min, max;
-                    getMemberMinMax(member, &min, &max);
+                    if (isActive)
+                    {
+                        float2 min, max;
+                        getMemberMinMax(member, &min, &max);
 
-                    uiLayoutAutoRows(3);
-                    if (uiIsNextWidgetHovered())
-                        isWidgetHovered = true;
-                    uiLabel(labelBuf, ALIGN_LEFT);
-                    *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat2((float2*)pMember, min, max, float2(member.mStepRate)));
+                        uiLayoutAutoRows(3);
+                        if (uiIsNextWidgetHovered())
+                            isWidgetHovered = true;
+                        uiLabel(labelBuf, ALIGN_LEFT);
+                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat2((float2*)pMember, min, max, float2(member.mStepRate)));
+                    }
                 }
                 else if (strcmp(member.pType->pName, "float3") == 0)
                 {
-                    if (member.mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
+                    if (isActive)
                     {
-                        uiLayoutAutoRows(2);
-                        if (uiIsNextWidgetHovered())
-                            isWidgetHovered = true;
-                        uiLabel(labelBuf, ALIGN_LEFT);
-                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColor3Picker((float3*)pMember));
-                    }
-                    else
-                    {
-                        float3 min, max;
-                        getMemberMinMax(member, &min, &max);
+                        if (member.mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
+                        {
+                            uiLayoutAutoRows(2);
+                            if (uiIsNextWidgetHovered())
+                                isWidgetHovered = true;
+                            uiLabel(labelBuf, ALIGN_LEFT);
+                            *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColor3Button((float3*)pMember));
+                        }
+                        else
+                        {
+                            float3 min, max;
+                            getMemberMinMax(member, &min, &max);
 
-                        uiLayoutAutoRows(4);
-                        if (uiIsNextWidgetHovered())
-                            isWidgetHovered = true;
-                        uiLabel(labelBuf, ALIGN_LEFT);
-                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat3((float3*)pMember, min, max, float3(member.mStepRate)));
+                            uiLayoutAutoRows(4);
+                            if (uiIsNextWidgetHovered())
+                                isWidgetHovered = true;
+                            uiLabel(labelBuf, ALIGN_LEFT);
+                            *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat3((float3*)pMember, min, max, float3(member.mStepRate)));
+                        }
                     }
                 }
                 else if (strcmp(member.pType->pName, "float4") == 0)
                 {
-                    if (member.mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
+                    if (isActive)
                     {
-                        uiLayoutAutoRows(2);
-                        if (uiIsNextWidgetHovered())
-                            isWidgetHovered = true;
-                        uiLabel(labelBuf, ALIGN_LEFT);
-                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColorPicker((float4*)pMember));
-                    }
-                    else
-                    {
-                        float4 min, max;
-                        getMemberMinMax(member, &min, &max);
+                        if (member.mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
+                        {
+                            uiLayoutAutoRows(2);
+                            if (uiIsNextWidgetHovered())
+                                isWidgetHovered = true;
+                            uiLabel(labelBuf, ALIGN_LEFT);
+                            *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColorButton((float4*)pMember));
+                        }
+                        else
+                        {
+                            float4 min, max;
+                            getMemberMinMax(member, &min, &max);
 
-                        uiLayoutAutoRows(5);
-                        uiLabel(labelBuf, ALIGN_LEFT);
-                        if (uiIsNextWidgetHovered())
-                            isWidgetHovered = true;
-                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat4((float4*)pMember, min, max, float4(member.mStepRate)));
+                            uiLayoutAutoRows(5);
+                            uiLabel(labelBuf, ALIGN_LEFT);
+                            if (uiIsNextWidgetHovered())
+                                isWidgetHovered = true;
+                            *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat4((float4*)pMember, min, max, float4(member.mStepRate)));
+                        }
                     }
                 }
                 else
                 {
-                    MAKE_TEXT_WIDGET(member.pName, member.pName);
-                    uiUpdateReflectedWidgets(result, (TypeInfoStruct*)member.pType, pMember);
+                    if (isActive && UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(labelBuf, true)))
+                    {
+                        UpdateReflectedWidgetsImpl(result, (TypeInfoStruct*)member.pType, pMember);
+                        uiCollapsingHeaderEnd();
+                    }
+                    else
+                    {
+                        TypeInfoStruct* currStruct = ((TypeInfoStruct*)member.pType);
+                        result->mInternalCurrWidgetIndex += (uint32_t)currStruct->mMemberCount;
+                        for (uint32_t j = 0; j < currStruct->mMemberCount; j++)
+                        {
+                            TypeInfoStructMember hiddenMember = currStruct->pMembers[j];
+                            if (hiddenMember.pDescription)
+                                result->mInternalCurrWidgetIndex++;
+                            if (hiddenMember.mFlags & REFLECT_MEMBER_FLAG_HIDDEN)
+                                result->mInternalCurrWidgetIndex--;
+                        }
+                    }
                 }
             }
             else
@@ -4349,7 +4586,15 @@ void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* struc
 
 #undef MAKE_TEXT_WIDGET
     }
+}
 
+void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* structType, void* structData)
+{
+    ASSERT(result && structType && structData);
+    memset(result->pWidgetChanged, 0, result->mWidgetCount * sizeof(bool));
+    result->mInternalCurrWidgetIndex = 0;
+
+    UpdateReflectedWidgetsImpl(result, structType, structData);
     ASSERT(result->mInternalCurrWidgetIndex == result->mWidgetCount);
 }
 

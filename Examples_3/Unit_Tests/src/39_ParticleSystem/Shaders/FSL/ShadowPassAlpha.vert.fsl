@@ -39,9 +39,9 @@ PsInShadowAlphaTested VS_MAIN( SV_VertexID(uint) vertexID )
 	PsInShadowAlphaTested Out;
 	float4 vertexPos = LoadVertex(vertexID);
 
-	if (gShadowConstants.CubeIndex < 1)
+	if (gShadowConstants.CubeIndex < 2)
 	{
-		Out.position = mul(gPerFrameVBConstants.transform[VIEW_SHADOW].mvp.mat, vertexPos);
+		Out.position = mul(gPerFrameVBConstants.transform[VIEW_SHADOW + gShadowConstants.CubeIndex].mvp.mat, vertexPos);
 	}
 	else
 	{
@@ -54,7 +54,7 @@ PsInShadowAlphaTested VS_MAIN( SV_VertexID(uint) vertexID )
 
 		ParticleData p;
 		GetParticleData(p, gParticlesDataBuffer, gShadowConstants.ParticleIndex);
-		float3 pos = UnpackParticlePosition(gParticleSetsBuffer[Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK], p);
+		float3 pos = UnpackParticlePosition(float3(0,0,0), p);
 
 		Out.position = mul(gPerFrameVBConstants.transform[VIEW_SHADOW + gShadowConstants.CubeIndex].mvp.mat, float4(vertexPos.xyz - pos.xyz, 1.0f));
 		Out.position.z = Out.position.w * (1.0 - (length(vertexPos.xyz - pos.xyz) + 0.01) / (CAMERA_FAR - 0.01));

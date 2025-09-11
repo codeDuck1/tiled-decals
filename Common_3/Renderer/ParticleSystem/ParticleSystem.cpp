@@ -57,6 +57,7 @@ struct ParticleSystemSettings
 
     Texture*  pColorBuffer = NULL;
     Texture*  pDepthBuffer = NULL;
+    Texture*  pRainTopDownMap = NULL;
     Texture*  pShadowMap = NULL;
     Texture** ppParticleTextures = { 0 };
 
@@ -98,6 +99,7 @@ bool initParticleSystem(const ParticleSystemInitDesc* pDesc)
 
     gPSSettings.pColorBuffer = pDesc->pColorBuffer;
     gPSSettings.pDepthBuffer = pDesc->pDepthBuffer;
+    gPSSettings.pRainTopDownMap = pDesc->pRainTopDownMap;
     gPSSettings.pShadowMap = pDesc->pShadowMap;
     gPSSettings.ppParticleTextures = pDesc->ppParticleTextures;
 
@@ -120,7 +122,7 @@ bool initParticleSystem(const ParticleSystemInitDesc* pDesc)
     bufferLoadDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
     bufferLoadDesc.pData = NULL;
     bufferLoadDesc.mDesc.mStructStride = sizeof(uint);
-    bufferLoadDesc.mDesc.mElementCount = gMaxParticlesCount / 100;
+    bufferLoadDesc.mDesc.mElementCount = gMaxParticlesCount;
     bufferLoadDesc.mDesc.mSize = bufferLoadDesc.mDesc.mStructStride * bufferLoadDesc.mDesc.mElementCount;
     bufferLoadDesc.mDesc.pName = "ParticlesToRasterize";
     bufferLoadDesc.ppBuffer = &gPSSettings.pParticlesToRasterize;
@@ -162,6 +164,8 @@ bool initParticleSystem(const ParticleSystemInitDesc* pDesc)
         params[descriptorCount++].mCount = gPSSettings.mParticleTextureCount;
         params[descriptorCount].mIndex = pDesc->mDepthBufferIndex;
         params[descriptorCount++].ppTextures = &gPSSettings.pDepthBuffer;
+        params[descriptorCount].mIndex = pDesc->mTopDownMapIndex;
+        params[descriptorCount++].ppTextures = &gPSSettings.pRainTopDownMap;
         params[descriptorCount].mIndex = pDesc->mParticleSetBufferIndex;
         params[descriptorCount++].ppBuffers = &gPSSettings.pParticleSetsBuffer;
         params[descriptorCount].mIndex = pDesc->mShadowMapIndex;
