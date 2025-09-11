@@ -51,6 +51,7 @@ typedef struct ParticleSystemInitDesc
     Texture*  pColorBuffer = NULL;
     Texture*  pDepthBuffer = NULL;
     Texture*  pShadowMap = NULL;
+    Texture*  pRainTopDownMap = NULL;
     Texture** ppParticleTextures = NULL;
 
     Buffer* pParticlesBuffer = NULL;
@@ -70,12 +71,12 @@ typedef struct ParticleSystemInitDesc
 
     uint32_t mParticleTexturesIndex = 0;
     uint32_t mDepthBufferIndex = 0;
+    uint32_t mTopDownMapIndex = 0;
     uint32_t mParticlesDataBufferIndex = 0;
     uint32_t mParticlesBufferStateIndex = 0;
     uint32_t mTransparencyListIndex = 0;
     uint32_t mBitfieldBufferIndex = 0;
     uint32_t mParticleSetBufferIndex = 0;
-    uint32_t mParticleSetVisibilityIndex = 0;
     uint32_t mParticlesToRasterizeIndex = 0;
     uint32_t mTransparencyListHeadsIndex = 0;
     uint32_t mParticleRenderIndirectDataIndex = 0;

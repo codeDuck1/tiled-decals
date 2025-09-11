@@ -31,21 +31,23 @@
 #include "ParticlePacking.h.fsl"
 #include "ParticleRandom.h.fsl"
 
-bool IsParticleSetVisible(ParticleSet particleSet)
+bool IsParticleSetVisible(uint setIdx)
 {
-	if (!IsParticleSetAllocated(particleSet))
+	if (!IsParticleSetAllocated(LoadParticleSetUint(StartIdx, setIdx)))
 		return false;
 
 	uint2 colorBufferSize = gParticleConstantBuffer.ScreenSize;
 
-	float4 setPosition = float4(particleSet.PositionAndInitialAge.xyz, 1.0);
+	// TODO: unpack when restoring other particle sets
+	// float4 setPosition = float4(particleSet.PositionAndInitialAge.xyz, 1.0);
+	float4 setPosition = float4(0.0, 0.0, 0.0, 1.0);
 	float4 clipSpacePos = mul(gParticleConstantBuffer.ViewProjTransform, setPosition);
 	float3 ndcPos = clipSpacePos.xyz / clipSpacePos.w;
 
-
 	float fov = 2.0 * atan(1.0 / gParticleConstantBuffer.ProjTransform[1][1]);
-	float3 particleSetScale = UnpackParticleSetVisibilityVolume(particleSet.VisibilityVolume);
-
+	// TODO: unpack when restoring other particle sets
+	// float3 particleSetScale = UnpackParticleSetVisibilityVolume(particleSet.VisibilityVolume);
+	float3 particleSetScale = float3(1000, 1000, 1000);
 	float setRadius = 2.0 * max(particleSetScale.x, max(particleSetScale.y, particleSetScale.z)) * (1 / tan(fov * 0.5f)) / clipSpacePos.w;
 	float ratio = float(gParticleConstantBuffer.ScreenSize.x) / float(gParticleConstantBuffer.ScreenSize.y);
 
@@ -111,9 +113,9 @@ uint GetBufferSectionFromBitfield(uint bitfield)
 	Stores a particle and its bitfield in the particles / bitfield buffers, initializing the particles with 
 		the attributes passed as arguments.
 */
-void SaveParticle(ParticleSet particleSet, uint particleIdx, uint bitfield, float3 position, float age, float3 velocity, float animationTime)
+void SaveParticle(uint setIndex, uint particleIdx, uint bitfield, float3 position, float4 velocityAge, float animationTime)
 {
-	ParticleData particleData = PackParticle(particleSet, position, float4(velocity, age));
+	ParticleData particleData = PackParticle(setIndex, bitfield, PARTICLE_VELOCITY_PACKING_FACTOR, particleIdx, position, velocityAge);
 	particleData.AnimationTime = animationTime;
 
 	SetParticleData(particleData, gParticlesDataBufferRW, particleIdx);

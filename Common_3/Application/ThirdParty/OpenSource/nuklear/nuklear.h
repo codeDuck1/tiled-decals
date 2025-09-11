@@ -5974,7 +5974,7 @@ struct nk_context {
 #define NK_PI 3.141592654f
 #define NK_PI_HALF 1.570796326f
 #define NK_UTF_INVALID 0xFFFD
-#define NK_MAX_FLOAT_PRECISION 2
+#define NK_MAX_FLOAT_PRECISION 3
 
 #define NK_UNUSED(x) ((void)(x))
 #define NK_SATURATE(x) (NK_MAX(0, NK_MIN(1.0f, x)))
@@ -22766,9 +22766,29 @@ nk_spacer(struct nk_context *ctx )
     struct nk_rect dummy_rect = { 0, 0, 0, 0 };
     nk_panel_alloc_space( &dummy_rect, ctx );
 }
+NK_API void
+nk_win_spacer(struct nk_context* ctx)
+{
+    struct nk_window *win;
+    struct nk_panel *layout;
+    struct nk_rect bounds;
 
+    NK_ASSERT(ctx);
+    NK_ASSERT(ctx->current);
+    NK_ASSERT(ctx->current->layout);
+    if (!ctx || !ctx->current || !ctx->current->layout)
+        return;
+    
+    win = ctx->current;
+    layout = win->layout;
+    if (layout->row.index >= layout->row.columns)
+    {
+        nk_panel_layout(ctx, win, ctx->style.window.spacing.y, layout->row.columns);
+    }
 
-
+    nk_layout_widget_space(&bounds, ctx, win, nk_true);
+    layout->row.index++;
+}
 
 /* ===============================================================
  *
@@ -29737,8 +29757,8 @@ nk_do_color_picker(nk_flags *state,
 
     matrix.x = bounds.x;
     matrix.y = bounds.y;
-    matrix.h = bounds.h;
     matrix.w = bounds.w - (3 * padding.x + 2 * bar_w);
+    matrix.h = matrix.w;
 
     hue_bar.w = bar_w;
     hue_bar.y = bounds.y;

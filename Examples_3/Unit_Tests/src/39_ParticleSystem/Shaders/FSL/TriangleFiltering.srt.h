@@ -32,7 +32,7 @@ BEGIN_SRT(TriangleFilteringSrtData)
 		DECL_RWBUFFER(PerBatch, RWBuffer(uint), gIndirectDrawFilteringArgs)
 		DECL_RWBUFFER(PerBatch, RWBuffer(uint), gIndirectDataBufferRW)
 		DECL_RWBUFFER(PerBatch, RWBuffer(uint), gIndirectDrawClearArgsRW)
-		DECL_ARRAY_RWBUFFERS(PerBatch, RWByteBuffer, gFilteredIndexBufferRW, 10) /// NUM_CULLING_VIEWPORTS
+		DECL_ARRAY_RWBUFFERS(PerBatch, RWByteBuffer, gFilteredIndexBufferRW, 11) /// NUM_CULLING_VIEWPORTS
 	END_SRT_SET(PerBatch)
 END_SRT(TriangleFilteringSrtData)
 

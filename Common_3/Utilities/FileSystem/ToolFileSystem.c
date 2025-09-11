@@ -26,6 +26,7 @@
 #include "../Interfaces/IToolFileSystem.h"
 
 #if defined(_WINDOWS)
+#define strcasecmp(x, y)     _stricmp(x, y)
 #define strncasecmp(x, y, z) _strnicmp(x, y, z)
 #endif
 
@@ -567,7 +568,7 @@ bool fsGetFilesWithExtension(ResourceDirectory resourceDir, const char* subDirec
         fsGetPathExtension(entry.name, fileExt);
         size_t fileExtLen = strlen(fileExt);
 
-        if ((!extension) || (extension[0] == 0 && fileExtLen == 0) || (fileExtLen > 0 && strncasecmp(fileExt, extension, fileExtLen) == 0))
+        if ((!extension) || (extension[0] == 0 && fileExtLen == 0) || (fileExtLen > 0 && strcasecmp(fileExt, extension) == 0))
         {
             filesFound += 1;
         }
@@ -604,7 +605,7 @@ bool fsGetFilesWithExtension(ResourceDirectory resourceDir, const char* subDirec
         fsGetPathExtension(entry.name, fileExt);
         size_t fileExtLen = strlen(fileExt);
 
-        if ((!extension) || (extension[0] == 0 && fileExtLen == 0) || (fileExtLen > 0 && strncasecmp(fileExt, extension, fileExtLen) == 0))
+        if ((!extension) || (extension[0] == 0 && fileExtLen == 0) || (fileExtLen > 0 && strcasecmp(fileExt, extension) == 0))
         {
             char result[FS_MAX_PATH] = { 0 };
             fsAppendPathComponent(subDirectory, entry.name, result);

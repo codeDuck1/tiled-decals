@@ -29,7 +29,6 @@ BEGIN_SRT(ParticleSrtData)
 #include "PersistentSet.h"
 #include "PerFrameSet.h"
 	BEGIN_SRT_SET(PerBatch)
-		DECL_RWBUFFER(PerBatch, RWBuffer(uint), gParticleSetVisibilityRW)
 		DECL_RWBUFFER(PerBatch, RWBuffer(PackedParticleTransparencyNode), gTransparencyListRW)
         DECL_RWBUFFER(PerBatch, RWByteBuffer, gParticlesDataBufferRW)
         DECL_RWBUFFER(PerBatch, RWBuffer(uint), gParticlesToRasterizeRW)

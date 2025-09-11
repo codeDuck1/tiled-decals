@@ -228,28 +228,19 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	
 
 	float3 ambientDiffuse = f3(0.f);
-	
-	if (gPerFrameConstants.ambientLightFromSky > 0.0)
-	{
-		float ambientIntensity = 0.05f + gPerFrameConstants.ambientLightIntensity * pow(NoL, 2.0);
-		ambientDiffuse = getSkyColor(normal).xyz * ambientIntensity;
-	}
-	else
-	{
-		uint nextTimeOfTheDay = (currentTimeOfTheDay + 1) % DAY_CYCLE_KEY_FRAME_COUNT;
-		float currentKeyFrame = gPerFrameConstants.dayCycleKeyFrames[currentTimeOfTheDay/4][currentTimeOfTheDay%4];
-		float nextKeyFrame = gPerFrameConstants.dayCycleKeyFrames[nextTimeOfTheDay/4][nextTimeOfTheDay%4];
+	uint nextTimeOfTheDay = (currentTimeOfTheDay + 1) % DAY_CYCLE_KEY_FRAME_COUNT;
+	float currentKeyFrame = gPerFrameConstants.dayCycleKeyFrames[currentTimeOfTheDay/4][currentTimeOfTheDay%4];
+	float nextKeyFrame = gPerFrameConstants.dayCycleKeyFrames[nextTimeOfTheDay/4][nextTimeOfTheDay%4];
 
-		float timeOfDayT = clamp(abs(gPerFrameConstants.timeOfDay - currentKeyFrame) / 
-			abs((nextTimeOfTheDay == 0 ? 1.0 - nextKeyFrame  : nextKeyFrame) - currentKeyFrame), 0.0f, 1.0f);
-		float ambientIntensity = 0.05f + gPerFrameConstants.ambientLightIntensity * pow(NoL, 2.0);
-		ambientDiffuse = lerp(gPerFrameConstants.ambientColors[currentTimeOfTheDay].xyz,
-								gPerFrameConstants.ambientColors[nextTimeOfTheDay].xyz,
-								timeOfDayT) * ambientIntensity;
-		// Lightning strikes
-		if((timeOfDayT >= 0.3f && timeOfDayT <= 0.32f || timeOfDayT >= 0.7f && timeOfDayT <= 0.72f) && currentTimeOfTheDay == 4){
-			ambientDiffuse = float3(0.85f, 0.6f, 1.0f) * (0.05f + pow(-NoL, 2.0));
-		}
+	float timeOfDayT = clamp(abs(gPerFrameConstants.timeOfDay - currentKeyFrame) / 
+		abs((nextTimeOfTheDay == 0 ? 1.0 - nextKeyFrame  : nextKeyFrame) - currentKeyFrame), 0.0f, 1.0f);
+	float ambientIntensity = 0.05f + gPerFrameConstants.indirectLightIntensity * pow(NoL, 2.0);
+	ambientDiffuse = lerp(gPerFrameConstants.indirectLightingColors[currentTimeOfTheDay].xyz,
+							gPerFrameConstants.indirectLightingColors[nextTimeOfTheDay].xyz,
+							timeOfDayT) * ambientIntensity;
+	// Lightning strikes
+	if((timeOfDayT >= 0.3f && timeOfDayT <= 0.32f || timeOfDayT >= 0.6f && timeOfDayT <= 0.62f) && currentTimeOfTheDay == 4){
+		ambientDiffuse = float3(0.85f, 0.6f, 1.0f) * (0.05f + pow(-NoL, 2.0));
 	}
 
 	float3 F0 = f3(0.08); // 0.08 is the index of refraction
@@ -271,7 +262,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	uint2 clusterCoords = uint2(floor((In.screenPos * 0.5f + 0.5f) * float2(LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT, LIGHT_CLUSTER_HEIGHT * HORIZONTAL_SUBCLUSTER_COUNT)));
 	uint numLightsInCluster = gLightClustersCount[clusterCoords.x + clusterCoords.y * LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT];
 
-	ParticleSet currParticleSet;
 	float currShadow = 1.0;
 
 	// Accumulate light contributions
@@ -280,24 +270,24 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		uint lightId = gLightClusters[(clusterCoords.x + clusterCoords.y * LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT) * MAX_LIGHTS_PER_CLUSTER + j];
 		
 		uint Bitfield = gBitfieldBuffer[lightId];
+		uint setIndex = UnpackParticleSetIndex(Bitfield);
 		ParticleData particle;
 		GetParticleData(particle, gParticlesDataBuffer, lightId);
-		currParticleSet = gParticleSetsBuffer[Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK];
 		bool castShadows = (Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) > 0;
 		
-		float3 pointLightPos = UnpackParticlePosition(currParticleSet, particle);
+		float3 pointLightPos = UnpackParticlePosition(float3(0,0,0), particle);
 		float3 fragToLight = wsPosition - pointLightPos;
 		float lightDistance = length(fragToLight);
 
-		float modulationFactor = UnpackFadeValue(UnpackParticleAgeOverMaxAge(particle), currParticleSet.StartColor, currParticleSet.EndColor) *
-									UnpackLightModulationFactor(currParticleSet, gParticleConstantBuffer.Time, lightId);
-		float lightRadius = unpack2Floats(currParticleSet.LightRadiusAndVelocityNoise).x * modulationFactor;
-
+		float modulationFactor = UnpackFadeValue(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), lightId, UnpackParticleAgeOverMaxAge(particle));
+		// TODO: restore when adding back fireflies
+		//	float lightRadius = unpack2Floats(currParticleSet.LightRadiusAndVelocityNoise).x * modulationFactor;
+		float lightRadius = 0.0;
 		// Don't apply if world distance between light and fragment is more than the area of influence of the light
 		if (lightDistance > lightRadius)
 			continue;
 
-		float4 particleColor = UnpackParticleColorLifetime(currParticleSet.StartColor, currParticleSet.EndColor, UnpackParticleAgeOverMaxAge(particle));
+		float4 particleColor = UnpackParticleColorLifetime(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), lightId, UnpackParticleAgeOverMaxAge(particle));
 
 		// point light shadows
 		if (castShadows)

@@ -457,7 +457,7 @@ static void requestRecompileThreadFunc(void* userdata)
     while (!success && tryCount < 5)
     {
         LOGF(eDEBUG, "Connecting to ReloadServer on port %u...", (uint32_t)gClient.mPort);
-        success = socketCreateClient(&sock, &gClient.mAddr);
+        success = socketCreateClient(&sock, &gClient.mAddr, NETWORK_SOCKET_CREATE_NONE);
         if (!success)
         {
             threadSleep(1000);

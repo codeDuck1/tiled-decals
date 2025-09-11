@@ -30,7 +30,7 @@
 
 float3 GetAmbientLight(float3 normal, float NoL)
 {
-	float ambientIntensity = 0.05f + gPerFrameConstants.ambientLightIntensity * pow(NoL, 2.0);
+	float ambientIntensity = 0.05f + gPerFrameConstants.indirectLightIntensity * pow(NoL, 2.0);
 	if (gPerFrameConstants.ambientLightFromSky > 0.0)
 	{
 		return getSkyColor(normal).xyz * ambientIntensity;
@@ -51,8 +51,8 @@ float3 GetAmbientLight(float3 normal, float NoL)
 
 	float timeOfDayT = clamp(abs(gPerFrameConstants.timeOfDay - currentKeyFrame) / 
 		abs((nextTimeOfTheDay == 0 ? 1.0 - nextKeyFrame  : nextKeyFrame) - currentKeyFrame), 0.0f, 1.0f);
-	float3 ambientDiffuse = lerp(gPerFrameConstants.ambientColors[currentTimeOfTheDay].xyz,
-							gPerFrameConstants.ambientColors[nextTimeOfTheDay].xyz,
+	float3 ambientDiffuse = lerp(gPerFrameConstants.indirectLightingColors[currentTimeOfTheDay].xyz,
+							gPerFrameConstants.indirectLightingColors[nextTimeOfTheDay].xyz,
 							timeOfDayT) * ambientIntensity;
 	// Lightning strikes
 	if((timeOfDayT >= 0.3f && timeOfDayT <= 0.32f) || (timeOfDayT >= 0.8f && timeOfDayT <= 0.82f) && currentTimeOfTheDay == 4)

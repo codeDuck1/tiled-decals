@@ -92,6 +92,8 @@ enum UIWidgetType
     WIDGET_TYPE_PLOT_LINES,
     WIDGET_TYPE_COLOR_PICKER,
     WIDGET_TYPE_COLOR3_PICKER,
+    WIDGET_TYPE_COLOR_BUTTON,
+    WIDGET_TYPE_COLOR3_BUTTON,
     WIDGET_TYPE_TEXTBOX,
     WIDGET_TYPE_DYNAMIC_TEXT,
     WIDGET_TYPE_FILLED_RECT,
@@ -215,6 +217,7 @@ FORGE_API UIWidgetInteraction uiSeparatorStyled(float thickness);
 FORGE_API UIWidgetInteraction uiVerticalSeparatorStyled(float thickness);
 FORGE_API UIWidgetInteraction uiButton(const char* label);
 FORGE_API UIWidgetInteraction uiButtonImage(const char* label, const Texture* handle, uint2 size, uint4 rect);
+FORGE_API UIWidgetInteraction uiSliderCursorFloat(float* val, float min, float max, float step);
 FORGE_API UIWidgetInteraction uiSliderFloat(float* val, float min, float max, float step);
 FORGE_API UIWidgetInteraction uiSliderFloat2(float2* val, float2 min, float2 max, float2 step);
 FORGE_API UIWidgetInteraction uiSliderFloat3(float3* val, float3 min, float3 max, float3 step);
@@ -234,6 +237,8 @@ FORGE_API UIWidgetInteraction uiHistogram(float start, float end, float binInter
 FORGE_API UIWidgetInteraction uiPlotLines(const float* values, size_t count, float minValue, float maxValue, bool showPoints);
 FORGE_API UIWidgetInteraction uiColorPicker(float4* color);
 FORGE_API UIWidgetInteraction uiColor3Picker(float3* color);
+FORGE_API UIWidgetInteraction uiColorButton(float4* color);
+FORGE_API UIWidgetInteraction uiColor3Button(float3* color);
 FORGE_API UIWidgetInteraction uiTextbox(const char* label, bstring* text, UIWidgetEditFilter textFilter);
 FORGE_API UIWidgetInteraction uiDynamicText(bstring* text, float4 rgbaColor, UITextMode mode, UIAlignmentText alignment);
 FORGE_API UIWidgetInteraction uiFilledRect(float4 rgbaColor, float rounding);
@@ -243,6 +248,7 @@ FORGE_API void                uiTooltipEnd();
 FORGE_API UIWidgetInteraction uiLine(vec2 p0, vec2 p1, float thickness, float4 rgbaColor);
 FORGE_API UIWidgetInteraction uiCurve(vec2 p0, vec2 ctrl0, vec2 ctrl1, vec2 p1, float thickness, float4 rgbaColor);
 FORGE_API void                uiSpacer(uint32_t widgetCount = 1);
+FORGE_API void                uiWinSpacer(uint32_t widgetCount = 1);
 
 typedef enum UIChartType
 {
@@ -319,9 +325,9 @@ enum UIWindowFlag
 typedef enum UIPanelType
 {
     UI_PANEL_WINDOW,
-    UI_PANEL_GROUP
+    UI_PANEL_GROUP,
+    UI_PANEL_MENU
     // UI_PANEL_POPUP
-    // UI_PANEL_MENU
 } UIPanelType;
 
 typedef struct UIWindowInteraction
@@ -342,6 +348,13 @@ FORGE_API void                uiEndWidgetWindow();
 // Act as sub-windows used for complex widget layouting
 FORGE_API UIWindowInteraction uiBeginWidgetGroup(const char* title, UIWindowFlags flags);
 FORGE_API void                uiEndWidgetGroup();
+
+// Menu bar
+FORGE_API void                uiBeginMenuBar();
+FORGE_API UIWidgetInteraction uiBeginMenuBarLabel(const char* title, uint32_t labelWidth, uint32_t dropdownWidth);
+FORGE_API UIWidgetInteraction uiMenuBarItem(const char* title);
+FORGE_API void                uiEndMenuBarLabel();
+FORGE_API void                uiEndMenuBar();
 
 //
 // Window utilities

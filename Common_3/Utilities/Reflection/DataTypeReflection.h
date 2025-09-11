@@ -384,6 +384,9 @@ typedef enum ReflectionMemberFlags {
 	REFLECT_MEMBER_FLAG_COLOR_RGBA = 1 << 1,
 	REFLECT_MEMBER_FLAG_STRING = 1 << 2,
 	REFLECT_MEMBER_FLAG_HEX = 1 << 3,
+
+    REFLECT_MEMBER_FLAG_HIDDEN = 1 << 4, // Don't create corresponding UI element
+    REFLECT_MEMBER_FLAG_DISPLAY_NAME_LITERAL = 1 << 5 // Don't beautify member name when no displayname is set
 } ReflectionMemberFlags;
 
 #define FORWARD_DECL_REFLECT_STRUCT(Type) extern TypeInfoStruct Type##_TypeInfo

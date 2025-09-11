@@ -41,6 +41,12 @@
 extern "C"
 {
 #endif
+    typedef enum SocketCreateFlags
+    {
+        NETWORK_SOCKET_CREATE_NONE = 0,
+        NETWORK_SOCKET_CREATE_TCP_NODELAY = 1 << 0
+    } SocketCreateFlags;
+
     /// Platform independent network address
     typedef struct ALIGNAS(64) SocketAddr
     {
@@ -64,9 +70,9 @@ typedef int Socket;
     // Get host/port from given socket address
     void    socketAddrToHostPort(const SocketAddr* addr, char* host, size_t hostSize, uint16_t* port);
     /// Create a new TCP server socket
-    bool    socketCreateServer(Socket* sock, const SocketAddr* addr, int backlog);
+    bool    socketCreateServer(Socket* sock, const SocketAddr* addr, int backlog, SocketCreateFlags flags);
     /// Create a new TCP client socket
-    bool    socketCreateClient(Socket* sock, const SocketAddr* addr);
+    bool    socketCreateClient(Socket* sock, const SocketAddr* addr, SocketCreateFlags flags);
     // Destroy a socket
     bool    socketDestroy(Socket* sock);
     /// Accept a new connection on the given socket

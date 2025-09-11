@@ -33,7 +33,7 @@
         DECL_BUFFER(Persistent, Buffer(uint), gTransparencyListHeads)
         DECL_BUFFER(Persistent, Buffer(MeshConstants), gMeshConstantsBuffer)
         DECL_BUFFER(Persistent, ByteBuffer, gParticlesDataBuffer)
-        DECL_BUFFER(Persistent, Buffer(ParticleSet), gParticleSetsBuffer)
+        DECL_BUFFER(Persistent, ByteBuffer, gParticleSetsBuffer)
         DECL_BUFFER(Persistent, Buffer(PackedParticleTransparencyNode), gTransparencyList)
         DECL_SAMPLER(Persistent, SamplerState, gTextureSampler)
         DECL_SAMPLER(Persistent, SamplerState, gDepthSampler)
@@ -45,6 +45,7 @@
         DECL_TEXTURE(Persistent, Tex2D(float4), gVBTex)
 #endif
         DECL_TEXTURE(Persistent, Tex2D(float), gDepthBuffer)
+        DECL_TEXTURE(Persistent, Tex2D(float), gRainTopDownMap)
         DECL_TEXTURE(Persistent, Tex2D(float4), gShadedScene)
         DECL_TEXTURE(Persistent, Tex2D(float2), gDownsampledDepthBuffer)
         DECL_TEXTURE(Persistent, Tex2D(float), gShadowMap)
@@ -60,6 +61,8 @@
         DECL_RWTEXTURE(Persistent, RWTex2D(float), gShadowCollectorRW)
         DECL_RWTEXTURE(Persistent, RWTex2D(float4), gOITResolveOutput)
         DECL_TEXTURE(Persistent, Tex2D(float4), gPerlinNoise)
+        DECL_RWTEXTURE(Persistent, RWTex3D(float4), gCurlNoiseRW)
+        DECL_TEXTURE(Persistent, Tex3D(float4), gCurlNoise)
         // Array of textures for each particle set
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), ParticleTextures, MAX_PARTICLE_TEXTURES_COUNT)
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gAllTextures, MAX_TEXTURE_UNITS)

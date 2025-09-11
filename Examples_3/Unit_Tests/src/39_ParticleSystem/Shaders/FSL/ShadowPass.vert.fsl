@@ -29,8 +29,8 @@
 #include "ShadowPass.srt.h"
 #include "VisibilityBufferResourcesUtil.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleDefs.h.fsl"
-#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
+#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
 
 ROOT_SIGNATURE(DefaultRootSignature)
 PsInShadowOpaque VS_MAIN( SV_VertexID(uint) vertexID )
@@ -39,13 +39,14 @@ PsInShadowOpaque VS_MAIN( SV_VertexID(uint) vertexID )
 	PsInShadowOpaque Out;
 	float4 vertexPos = LoadVertex(vertexID);
 
-	if (gShadowConstants.CubeIndex < 1)
+	if (gShadowConstants.CubeIndex < 2)
 	{
-		Out.position = mul(gPerFrameVBConstants.transform[VIEW_SHADOW].mvp.mat, vertexPos);
+		Out.position = mul(gPerFrameVBConstants.transform[VIEW_SHADOW + gShadowConstants.CubeIndex].mvp.mat, vertexPos);
 	}
 	else
 	{
 		uint Bitfield = gBitfieldBuffer[gShadowConstants.ParticleIndex];
+		uint setIdx = UnpackParticleSetIndex(Bitfield);
 		if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) < 1 || (Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) < 1)
 		{
 			Out.position = float4(0,0,0,0);
@@ -54,7 +55,7 @@ PsInShadowOpaque VS_MAIN( SV_VertexID(uint) vertexID )
 
 		ParticleData p;
 		GetParticleData(p, gParticlesDataBuffer, gShadowConstants.ParticleIndex);
-		float3 pos = UnpackParticlePosition(gParticleSetsBuffer[Bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK], p);
+		float3 pos = UnpackParticlePosition(float3(0,0,0), p);
 
 		Out.position = mul(gPerFrameVBConstants.transform[VIEW_SHADOW + gShadowConstants.CubeIndex].mvp.mat, float4(vertexPos.xyz - pos.xyz, 1.0f));
 		Out.position.z = (1.0 - (length(vertexPos.xyz - pos.xyz) + 0.01) / (CAMERA_FAR - 0.01)) * Out.position.w;
