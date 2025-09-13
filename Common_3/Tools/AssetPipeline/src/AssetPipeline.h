@@ -233,6 +233,8 @@ typedef struct ProcessTexturesParams
     TextureMipmap           mGenerateMipmaps;
     TextureSwizzle          mSwizzle;
     int32_t                 mSwizzleChannelCount;
+    int32_t                 mTargetWidth;
+    int32_t                 mTargetHeight;
     bool                    mProcessAsNormalMap;
     bool                    mProcessAsCubeMap;
     bool                    mInputLinearColorSpace;

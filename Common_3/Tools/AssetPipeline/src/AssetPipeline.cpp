@@ -2948,6 +2948,18 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
                 texturesParams.mSwizzleChannelCount = min(4u, (uint32_t)strlen(pChannels));
                 memcpy(texturesParams.mSwizzle.mIndices, pChannels, texturesParams.mSwizzleChannelCount);
             }
+            else if (STRCMP(flag, "--target-size"))
+            {
+                texturesParams.mTargetHeight = texturesParams.mTargetWidth = atoi(assetParams->mFlags[++i]);
+            }
+            else if (STRCMP(flag, "--target-width"))
+            {
+                texturesParams.mTargetWidth = atoi(assetParams->mFlags[++i]);
+            }
+            else if (STRCMP(flag, "--target-height"))
+            {
+                texturesParams.mTargetHeight = atoi(assetParams->mFlags[++i]);
+            }
             else if (STRCMP(flag, "--in-linear"))
             {
                 texturesParams.mInputLinearColorSpace = true;
