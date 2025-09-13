@@ -275,6 +275,14 @@ TinyImageFormat GetOutputTextureFormat(ProcessTexturesParams* pTexturesParams, T
     ASTC astcCompression = ASTC_NONE;
     DXT  dxtCompression = DXT_NONE;
 
+    if (pDesc->mFormat == TinyImageFormat_R32G32B32A32_SFLOAT)
+    {
+        if (pTexturesParams->mInputLinearColorSpace == false)
+        {
+            isSrgb = true;
+        }
+    }
+
     switch (pTexturesParams->mCompression)
     {
     case COMPRESSION_ASTC:
@@ -302,6 +310,11 @@ TinyImageFormat GetOutputTextureFormat(ProcessTexturesParams* pTexturesParams, T
             astcCompression = pTexturesParams->mOverrideASTC;
         }
         outFormat = GetASTCFormat(astcCompression, isSrgb, isFloat);
+
+        if (isFloat && isSrgb && astcCompression == ASTC_4x4)
+        {
+            outFormat = TinyImageFormat_ASTC_4x4_SRGB;
+        }
         break;
     case COMPRESSION_BC:
         if (pTexturesParams->mOverrideBC == DXT_NONE)
@@ -434,7 +447,7 @@ bool LoadTextureData(ResourceDirectory resourceDir, const char* pFilepath, const
             success = bitDepth == 32 && (sampleFormat == TIFF_SAMPLEFORMAT_IEEEFP || sampleFormat == TIFF_SAMPLEFORMAT_UINT);
 
             isTiff = true;
-
+            pOut->mDataType = TEX_DATA_TYPE_F32;
             if (success == false)
             {
                 LOGF(eERROR, "asset pipeline input texture '%s' is not  be 32 bit per channel, Aborting", pFilepath);
@@ -588,6 +601,7 @@ bool LoadTextureData(ResourceDirectory resourceDir, const char* pFilepath, const
 
                 uint32_t* channelData = (uint32_t*)tf_calloc(imageWidth * imageHeight, sizeof(uint32_t));
                 uint8_t*  pDest = (uint8_t*)pOut->pData[0];
+
                 for (uint16_t sample = 0; sample < componentCount; sample++)
                 {
                     if (TINYTIFF_TRUE == TinyTIFFReader_getSampleData(tiffFile, channelData, sample))
@@ -597,6 +611,26 @@ bool LoadTextureData(ResourceDirectory resourceDir, const char* pFilepath, const
                         for (uint32_t pixel = 0; pixel < pixelCount; pixel++)
                         {
                             pDest32[pixel * 4 + sample] = channelData[pixel];
+                        }
+                        /// non normal maps need to convert into their 32 bbc to sRGB before proceeding
+                        if (pTextureParams->mInputLinearColorSpace == false && sample < 3)
+                        {
+                            float* pDestFloats = (float*)pDest32;
+
+                            for (uint32_t pixel = 0; pixel < pixelCount; pixel++)
+                            {
+                                float linearValue = pDestFloats[pixel * 4 + sample];
+
+                                if (linearValue < 0.0031308f)
+                                {
+                                    linearValue = linearValue * 12.92f;
+                                }
+                                else
+                                {
+                                    linearValue = 1.055f * powf(linearValue, 1.0f / 2.4f) - 0.055f;
+                                }
+                                pDestFloats[pixel * 4 + sample] = linearValue;
+                            }
                         }
                     }
                     else
@@ -651,6 +685,48 @@ bool LoadTextureData(ResourceDirectory resourceDir, const char* pFilepath, const
 
     fsCloseStream(&file);
 
+    return success;
+}
+
+bool ReadTGADimensions(ResourceDirectory resourceDir, const char* pFilepath, uint32_t* width, uint32_t* height)
+{
+    ASSERT(pFilepath);
+
+    bool success = true;
+
+    int32_t componentCount = 0;
+
+    int32_t imageWidth = 0;
+    int32_t imageHeight = 0;
+
+    // Read input file
+    FileStream file = {};
+    if (!fsOpenStreamFromPath(resourceDir, pFilepath, FileMode(FM_READ | FM_ALLOW_READ), &file))
+    {
+        LOGF(eERROR, "Could not open file '%s'.", pFilepath);
+        success = false;
+        return success;
+    }
+
+    ssize_t  fileSize = fsGetStreamFileSize(&file);
+    uint8_t* pFileData = NULL;
+    pFileData = (uint8_t*)tf_malloc(fileSize);
+    ssize_t fileReadBytes = fsReadFromStream(&file, pFileData, fileSize);
+    if (fileSize != fileReadBytes)
+    {
+        LOGF(eERROR, "Could not read all bytes from file '%s' %zi/%zi", pFilepath, fileReadBytes, fileSize);
+        success = false;
+    }
+    stbi_info_from_memory(pFileData, (int32_t)fileSize, &imageWidth, &imageHeight, &componentCount);
+    // Release loaded input file data
+    if (pFileData)
+    {
+        tf_free(pFileData);
+    }
+
+    *width = imageWidth;
+    *height = imageHeight;
+    fsCloseStream(&file);
     return success;
 }
 
@@ -1087,7 +1163,51 @@ bool CompressImageData(void* ppData[MAX_MIPLEVELS], void* ppOutCompressed[MAX_MI
     }
 }
 
-void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, TextureDesc* pTextDesc)
+void ResizeImageData(uint8_t** ppDestData, uint32_t* pDestImageDataSize, uint8_t* pSrcData, TextureDesc* pTextDesc,
+                     ProcessTexturesParams* pTextureParams, uint32_t targetWidth, uint32_t targetHeight)
+{
+    uint32_t width = pTextDesc->mWidth;
+    uint32_t height = pTextDesc->mHeight;
+    uint32_t channels = TinyImageFormat_ChannelCount(pTextDesc->mFormat);
+
+    uint32_t bytePerChannel = 1;
+
+    if (pTextDesc->mFormat == TinyImageFormat_R32G32B32A32_SFLOAT)
+    {
+        bytePerChannel = 4;
+    }
+
+    *ppDestData = (uint8_t*)tf_malloc(targetWidth * targetHeight * channels * bytePerChannel);
+    *pDestImageDataSize = targetWidth * targetHeight * channels * bytePerChannel;
+
+    uint8_t* inImageData = pSrcData;
+    uint8_t* outImageData = *ppDestData;
+
+    // TODO:
+    //  - different color spaces
+    //  - other filter options
+    //  - other clamping ways
+    int result = 0;
+
+    if (pTextDesc->mFormat == TinyImageFormat_R32G32B32A32_SFLOAT)
+    {
+        result = stbir_resize_float_generic(
+            (float*)inImageData, width, height, channels * width * bytePerChannel, (float*)outImageData, targetWidth, targetHeight,
+            channels * targetWidth * bytePerChannel, channels, STBIR_ALPHA_CHANNEL_NONE, STBIR_FLAG_ALPHA_USES_COLORSPACE, STBIR_EDGE_CLAMP,
+            STBIR_FILTER_DEFAULT, pTextureParams->mInputLinearColorSpace ? STBIR_COLORSPACE_LINEAR : STBIR_COLORSPACE_SRGB, nullptr);
+    }
+    else
+    {
+        result = stbir_resize_uint8_generic(
+            inImageData, width, height, channels * width, outImageData, targetWidth, targetHeight, channels * targetWidth, channels,
+            STBIR_ALPHA_CHANNEL_NONE, STBIR_FLAG_ALPHA_USES_COLORSPACE, STBIR_EDGE_CLAMP, STBIR_FILTER_DEFAULT,
+            TinyImageFormat_IsSRGB(pTextDesc->mFormat) ? STBIR_COLORSPACE_SRGB : STBIR_COLORSPACE_LINEAR, nullptr);
+    }
+    ASSERT(result == 1);
+}
+
+void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, TextureDesc* pTextDesc,
+                     ProcessTexturesParams* pTextureParams)
 {
     uint32_t width = pTextDesc->mWidth;
     uint32_t height = pTextDesc->mHeight;
@@ -1125,7 +1245,7 @@ void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, T
                 (float*)inImageData, prevWidth, prevHeight, channels * prevWidth * bytePerChannel, (float*)outImageData, mipWidth,
                 mipHeight, channels * mipWidth * bytePerChannel, channels, STBIR_ALPHA_CHANNEL_NONE, STBIR_FLAG_ALPHA_USES_COLORSPACE,
                 STBIR_EDGE_CLAMP, STBIR_FILTER_DEFAULT,
-                TinyImageFormat_IsSRGB(pTextDesc->mFormat) ? STBIR_COLORSPACE_SRGB : STBIR_COLORSPACE_LINEAR, nullptr);
+                pTextureParams->mInputLinearColorSpace ? STBIR_COLORSPACE_LINEAR : STBIR_COLORSPACE_SRGB, nullptr);
         }
         else
         {
@@ -1506,6 +1626,19 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
                 copyTextureParams.mProcessAsNormalMap = true;
                 copyTextureParams.mInputLinearColorSpace = true;
             }
+            /// look for a matching tga file to extract original size (packages only)
+            char srcTgafileName[FS_MAX_PATH] = {};
+            strcat(srcTgafileName, ".//tga//");
+            strcat(srcTgafileName, inFileName);
+            fsReplacePathExtension(srcTgafileName, "tga", srcTgafileName);
+            uint32_t targetWidth = 512;
+            uint32_t targetHeight = 512;
+            if (fsFileExist(assetParams->mRDInput, srcTgafileName))
+            {
+                ReadTGADimensions(assetParams->mRDInput, srcTgafileName, &targetWidth, &targetHeight);
+            }
+            copyTextureParams.mTargetWidth = targetWidth;
+            copyTextureParams.mTargetHeight = targetHeight;
         }
         else
         {
@@ -1616,12 +1749,29 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
             }
         }
 
+        uint32_t targetWidth = copyTextureParams.mTargetWidth;
+        uint32_t targetHeight = copyTextureParams.mTargetHeight;
+
+        if (targetWidth > 0 && targetHeight > 0)
+        {
+            uint8_t* pDestImageData = NULL;
+            uint32_t destImageSize = 0;
+
+            ResizeImageData(&pDestImageData, &destImageSize, (uint8_t*)inputTextureData.pData[0], &inputTextureData.mDesc,
+                            &copyTextureParams, targetWidth, targetHeight);
+
+            tf_free(inputTextureData.pData[0]);
+            inputTextureData.pData[0] = pDestImageData;
+            inputTextureData.mDesc.mWidth = targetWidth;
+            inputTextureData.mDesc.mHeight = targetHeight;
+        }
+
         if (copyTextureParams.mGenerateMipmaps == MIPMAP_DEFAULT && inputTextureData.mDesc.mMipLevels <= 1 &&
             !inputTextureData.isCompressed)
         {
             if (inputTextureData.pData[0])
             {
-                GenerateMipmaps((uint8_t**)inputTextureData.pData, inputTextureData.mDataSize, &inputTextureData.mDesc);
+                GenerateMipmaps((uint8_t**)inputTextureData.pData, inputTextureData.mDataSize, &inputTextureData.mDesc, &copyTextureParams);
             }
         }
 
