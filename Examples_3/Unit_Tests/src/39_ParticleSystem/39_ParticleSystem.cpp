@@ -162,6 +162,9 @@ Texture* pCurlNoise = NULL;
 bool     gCurlNoisePrecomputed = false;
 char*    pTexturePaths;
 
+Texture* ppIESTextures[MAX_IES_PROFILES] = { NULL };
+uint32_t gIESTextureCount = 0;
+
 // Depth cubemap for shadows
 RenderTarget* pDepthCube = NULL;
 // Shadow collector
@@ -222,6 +225,11 @@ bool gAsyncComputeEnabled = DEFAULT_ASYNC_COMPUTE;
 bool gParticlesLoaded = false;
 // True 4 seconds after changing the light direction
 bool gFirefliesLoaded = false;
+
+#ifdef ENABLE_REMOTE_STREAMING
+RemoteSceneLighting gRemoteSceneLighting = {};
+uint64_t            gRemoteSceneLightingChanged = (uint64_t)-1;
+#endif
 
 #if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
 bstring gParticleStatsText = bempty();
@@ -400,6 +408,7 @@ Buffer*        pMeshConstantsBuffer = NULL;
 /************************************************************************/
 // Other buffers for lighting, point lights,...
 /************************************************************************/
+Buffer*      pPointLights = NULL;
 Buffer*      pLightClustersCount = NULL;
 Buffer*      pLightClusters = NULL;
 uint64_t     gFrameCount = 0;
@@ -750,6 +759,18 @@ public:
         particleSetsDesc.ppBuffer = &pParticleSetsBuffer;
         particleSetsDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
         addResource(&particleSetsDesc, NULL);
+
+        BufferLoadDesc lightLoadDesc = {};
+        lightLoadDesc.pData = NULL;
+        lightLoadDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
+        lightLoadDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+        lightLoadDesc.mDesc.mStructStride = sizeof(LightData);
+        lightLoadDesc.mDesc.mElementCount = MAX_POINT_LIGHTS;
+        lightLoadDesc.mDesc.mSize = lightLoadDesc.mDesc.mStructStride * (uint64_t)lightLoadDesc.mDesc.mElementCount;
+        lightLoadDesc.mDesc.pName = "PointLightBuffer";
+        lightLoadDesc.ppBuffer = &pPointLights;
+        lightLoadDesc.mDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+        addResource(&lightLoadDesc, NULL);
         /************************************************************************/
         // Load textures
         /************************************************************************/
@@ -791,6 +812,38 @@ public:
         curlLoadDesc.pDesc = &curlDesc;
         curlLoadDesc.ppTexture = &pCurlNoise;
         addResource(&curlLoadDesc, NULL);
+
+        // IES Profiles
+        TextureDesc placeholderTextureDesc = {};
+        placeholderTextureDesc.mArraySize = 1;
+        placeholderTextureDesc.mMipLevels = 1;
+        placeholderTextureDesc.mWidth = 1;
+        placeholderTextureDesc.mHeight = 1;
+        placeholderTextureDesc.mDepth = 1;
+        placeholderTextureDesc.mFormat = TinyImageFormat_R32_SFLOAT;
+        placeholderTextureDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+        placeholderTextureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        placeholderTextureDesc.mSampleCount = SAMPLE_COUNT_1;
+        placeholderTextureDesc.mFlags = TEXTURE_CREATION_FLAG_FORCE_2D;
+        const char*     iesTextureNames[] = { "IES/lib1.tex", "IES/lib2.tex", "IES/lib3.tex", "IES/lib4.tex" };
+        TextureLoadDesc iesLoadDesc = {};
+        for (uint32_t i = 0; i < MAX_IES_PROFILES; i++)
+        {
+            if (i < sizeof(iesTextureNames) / sizeof(char*))
+            {
+                iesLoadDesc.pFileName = iesTextureNames[i];
+                iesLoadDesc.ppTexture = &ppIESTextures[gIESTextureCount++];
+                addResource(&iesLoadDesc, NULL);
+            }
+            else
+            {
+                // Placeholder
+                iesLoadDesc = {};
+                iesLoadDesc.pDesc = &placeholderTextureDesc;
+                iesLoadDesc.ppTexture = &ppIESTextures[gIESTextureCount++];
+                addResource(&iesLoadDesc, NULL);
+            }
+        }
 
         waitForAllResourceLoads();
 
@@ -985,6 +1038,12 @@ public:
         removeResource(pDepthBoundsBuffer);
         removeResource(pPerlinNoise);
         removeResource(pCurlNoise);
+        removeResource(pPointLights);
+        for (uint32_t i = 0; i < gIESTextureCount; i++)
+        {
+            if (ppIESTextures[i])
+                removeResource(ppIESTextures[i]);
+        }
 
         exitGpuProfiler(gGraphicsProfileToken);
         exitGpuProfiler(gComputeProfileToken);
@@ -1305,13 +1364,6 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
-#if defined(REMOTE_SERVER)
-        removeGizmo(pGizmoGrid);
-        removeGizmo(pGizmoBoundVisibility);
-        removeGizmo(pGizmoBoundSpawn);
-        removeGizmo(pGizmo);
-        unloadGizmoSystem(pReloadDesc->mType);
-#endif
         waitQueueIdle(pGraphicsQueue);
         waitQueueIdle(pComputeQueue);
 
@@ -1322,6 +1374,14 @@ public:
 
         unloadFontSystem(pReloadDesc->mType);
         unloadUserInterface(pReloadDesc->mType);
+
+#if defined(REMOTE_SERVER)
+        removeGizmo(pGizmoGrid);
+        removeGizmo(pGizmoBoundVisibility);
+        removeGizmo(pGizmoBoundSpawn);
+        removeGizmo(pGizmo);
+        unloadGizmoSystem(pReloadDesc->mType);
+#endif
 
         if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
         {
@@ -1531,20 +1591,25 @@ public:
                 updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 1, &params);
             }
 
-            RemoteSceneLighting remoteLightingData = {};
-            if (streamServerReceiveData(REMOTE_STREAM_DATA_TYPE_SCENE_LIGHTING, &remoteLightingData, sizeof(RemoteSceneLighting)))
+            if (streamServerReceiveData(REMOTE_STREAM_DATA_TYPE_SCENE_LIGHTING, &gRemoteSceneLighting, sizeof(RemoteSceneLighting)))
+            {
+                gRemoteSceneLightingChanged = gFrameCount;
+            }
+            if (gFrameCount - gRemoteSceneLightingChanged < gDataBufferCount)
             {
                 PerFrameConstantsData* localLightingData = &gPerFrame[gFrameCount % gDataBufferCount].gPerFrameUniformData;
                 for (uint32_t i = 0; i < DAY_CYCLE_KEY_FRAME_COUNT; i++)
                 {
-                    localLightingData->indirectLightingColors[i] = remoteLightingData.mIndirectLightColors[i];
-                    localLightingData->dayCycleKeyFrames[i / 4][i % 4] = remoteLightingData.mKeyFrames[i];
+                    localLightingData->indirectLightingColors[i] = gRemoteSceneLighting.mIndirectLightColors[i];
+                    localLightingData->dayCycleKeyFrames[i / 4][i % 4] = gRemoteSceneLighting.mKeyFrames[i];
                 }
-                localLightingData->indirectLightIntensity = remoteLightingData.mIndirectLightIntensity;
-                localLightingData->ambientLightFromSky = remoteLightingData.mUseAmbientLightFromSky;
+                localLightingData->indirectLightIntensity = gRemoteSceneLighting.mIndirectLightIntensity;
+                localLightingData->ambientLightFromSky = gRemoteSceneLighting.mUseAmbientLightFromSky;
+                localLightingData->numPointLightsPacked =
+                    gRemoteSceneLighting.mNumPointLightShadows << 16 | gRemoteSceneLighting.mNumPointLights;
 
-                gDayNightCycleSpeed = remoteLightingData.mDayNightCycleSpeed;
-                gSunControl = remoteLightingData.mSunControl;
+                gDayNightCycleSpeed = gRemoteSceneLighting.mDayNightCycleSpeed;
+                gSunControl = gRemoteSceneLighting.mSunControl;
             }
             RemoteSceneEnvironment remoteEnvironmentData = {};
             if (streamServerReceiveData(REMOTE_STREAM_DATA_TYPE_SCENE_ENVIRONMENT, &remoteEnvironmentData, sizeof(RemoteSceneEnvironment)))
@@ -1568,6 +1633,7 @@ public:
 
             streamServerReceiveBuffer(REMOTE_STREAM_BUFFER_TYPE_PARTICLE_SETS, pParticleSetsBuffer, true);
             streamServerReceiveBuffer(REMOTE_STREAM_BUFFER_TYPE_PARTICLE_BITFIELDS, pParticleBitfields, true);
+            streamServerReceiveBuffer(REMOTE_STREAM_BUFFER_TYPE_POINT_LIGHTS, pPointLights, false);
 
             if (streamServerReceiveData(REMOTE_STREAM_DATA_TYPE_GIZMO, &gGizmoSerializedBuffer, GIZMO_SERIALIZED_BUFFER_SIZE))
             {
@@ -2215,7 +2281,7 @@ public:
 
         // Persistent descriptor set
         {
-            DescriptorData persistentParams[34] = {};
+            DescriptorData persistentParams[36] = {};
             persistentParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gDownsampledDepthBuffer);
             persistentParams[0].ppTextures = &pRenderTargetDownsampleDepth->pTexture;
             persistentParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gBitfieldBuffer);
@@ -2286,12 +2352,17 @@ public:
             persistentParams[31].ppTextures = &pCurlNoise;
             persistentParams[32].mIndex = SRT_RES_IDX(SrtData, Persistent, gCurlNoise);
             persistentParams[32].ppTextures = &pCurlNoise;
+            persistentParams[33].mIndex = SRT_RES_IDX(SrtData, Persistent, gPointLightBuffer);
+            persistentParams[33].ppBuffers = &pPointLights;
+            persistentParams[34].mIndex = SRT_RES_IDX(SrtData, Persistent, gIESTextures);
+            persistentParams[34].ppTextures = ppIESTextures;
+            persistentParams[34].mCount = gIESTextureCount;
 #if defined(REMOTE_SERVER)
-            persistentParams[33].mIndex = SRT_RES_IDX(SrtData, Persistent, gBlitInput);
-            persistentParams[33].ppTextures = &pResolvedOITTarget->pTexture;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 34, persistentParams);
+            persistentParams[35].mIndex = SRT_RES_IDX(SrtData, Persistent, gBlitInput);
+            persistentParams[35].ppTextures = &pResolvedOITTarget->pTexture;
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 36, persistentParams);
 #else
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 33, persistentParams);
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 35, persistentParams);
 #endif
         }
 
@@ -3270,7 +3341,7 @@ public:
         for (uint32_t i = 0; i < 6; i++)
         {
             mat4     cubeView = mat4::identity();
-            uint32_t viewportIdx = 2 + i;
+            uint32_t viewportIdx = VIEW_POINT_SHADOW + i;
 
             switch (i)
             {
@@ -3472,13 +3543,13 @@ public:
         cmdVBTriangleFilteringPass(pVisibilityBuffer, cmd, &triangleFilteringDesc);
     }
 
-    void drawShadowGeometry(Cmd* cmd, uint32_t frameIdx, bool alphaTested, uint32_t cubeIndex, uint32_t particleIndex)
+    void drawShadowGeometry(Cmd* cmd, uint32_t frameIdx, bool alphaTested, uint32_t cubeIndex, uint32_t lightIndex)
     {
         uint32_t resourceIndex = alphaTested ? 1 : 0;
         uint32_t geomSets[] = { GEOMSET_OPAQUE, GEOMSET_ALPHA_CUTOUT };
-        uint2    shadowConsts = { cubeIndex, particleIndex };
+        uint2    shadowConsts = { cubeIndex, lightIndex };
 
-        uint32_t         bufferIndex = cubeIndex > 1 ? particleIndex * 6 + cubeIndex : cubeIndex;
+        uint32_t         bufferIndex = cubeIndex + lightIndex * 6;
         BufferUpdateDesc shadowConstantsBufferUpdate = { pShadowConstantsBuffers[frameIdx][bufferIndex] };
         beginUpdateResource(&shadowConstantsBufferUpdate);
         memcpy(shadowConstantsBufferUpdate.pMappedData, &shadowConsts, sizeof(shadowConsts));
@@ -3486,7 +3557,7 @@ public:
 
         cmdBindPipeline(cmd, pPipelineShadowPass[resourceIndex]);
         cmdBindDescriptorSet(cmd, frameIdx * SHADOW_CONSTANTS_BUFFERS_COUNT + bufferIndex, pDescriptorSetShadowConstantsPerDraw);
-        uint32_t view = cubeIndex < 2 ? VIEW_SHADOW + cubeIndex : (VIEW_POINT_SHADOW + particleIndex);
+        uint32_t view = cubeIndex < 2 ? VIEW_SHADOW + cubeIndex : (VIEW_POINT_SHADOW + lightIndex);
         uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(view, geomSets[resourceIndex], 0) * sizeof(uint32_t);
         Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
         cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
@@ -3800,9 +3871,11 @@ public:
         addShader(pRenderer, &shaderDesc, &pShader);
 
         PipelineDesc pipelineDesc = {};
-        PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(ParticleSrtData, Persistent), NULL, NULL, NULL);
+        PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(ParticleSrtData, Persistent), SRT_LAYOUT_DESC(ParticleSrtData, PerFrame), NULL,
+                             NULL);
         pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
         pipelineDesc.mComputeDesc.pShaderProgram = pShader;
+        pipelineDesc.pName = "Precompute Curl Noise";
         Pipeline* pPipeline;
         addPipeline(pRenderer, &pipelineDesc, &pPipeline);
 

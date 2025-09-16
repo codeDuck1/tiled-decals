@@ -3476,14 +3476,14 @@ void loadGizmoSystem(const GizmoSystemLoadDesc* pGizmoSystemLoadDesc)
 
 void unloadGizmoSystem(uint32_t unloadType)
 {
-    if (unloadType & RELOAD_TYPE_SHADER)
-    {
-        removeShaders();
-    }
-
     if (unloadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
         removePipelines();
+    }
+
+    if (unloadType & RELOAD_TYPE_SHADER)
+    {
+        removeShaders();
     }
 }
 

@@ -71,6 +71,7 @@ enum AssetPipelineProcess
     PROCESS_TFX,
     PROCESS_GLTF,
     PROCESS_TEXTURES,
+    PROCESS_IES,
     PROCESS_WRITE_ZIP,
     PROCESS_WRITE_ZIP_ALL,
     PROCESS_PACKAGING,
@@ -392,6 +393,7 @@ void DirectorySearch(ResourceDirectory resourceDir, const char* subDir, const ch
 bool ProcessTFX(AssetPipelineParams* assetParams, ProcessTressFXParams* tfxParams);
 bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams);
 bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* texturesParams);
+bool ProcessIES(AssetPipelineParams* assetParams, TextureContainer outContainer);
 bool WriteZip(AssetPipelineParams* assetParams, WriteZipParams* zipParams);
 bool ZipAllAssets(AssetPipelineParams* assetParams, WriteZipParams* zipParams);
 bool ProcessPackaging(AssetPipelineParams* assetParams, ProcessPackageParams* packageParams);

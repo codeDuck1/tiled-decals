@@ -38,7 +38,7 @@
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleShared.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
-
+#include "IESUtils.h.fsl"
 
 // This shader loads draw / triangle Id per pixel and reconstruct interpolated vertex data.
 STRUCT(VSOutput)
@@ -46,6 +46,76 @@ STRUCT(VSOutput)
 	DATA(float4, position, SV_Position);
 	DATA(float2, screenPos, TEXCOORD0);
 };
+
+float3 calcPointLightShadeIntensity(
+	float NoV, 
+	float3 ViewVec, float3 NormalVec, 
+	float3 albedo, inout(float3) specColor, float Roughness, float Metallic,
+	float3 fragWorldPos, float3 lightPos, float3 lightCol, float lightRadius, bool isTwoSided, 
+	float intensity)
+{
+	// Vec pointing to light
+	float3 toLight = lightPos - fragWorldPos;
+	
+	// Calculate attenuation
+	float dist = length(toLight) / lightRadius;
+	float attenuation = intensity / pow(1.0 + dist * dist, 8);
+
+	// Direction to light. 
+	toLight = normalize(toLight);
+
+	// Get light strength..
+	float NoL = dot(NormalVec, toLight);	
+	// We need to handle two-sided fragments differently as they can be viewed from any direction...
+	NoL = (isTwoSided ? abs(NoL) : saturate(NoL));
+
+	// halfway vec
+	float3 HalfVec = normalize(ViewVec + toLight);
+
+	float3 shadedColor = PBR(
+				NoL, NoV, 
+				ViewVec, HalfVec, NormalVec,
+				albedo, specColor,
+				Roughness, Metallic);
+
+	return shadedColor * lightCol * attenuation * NoL;
+}
+
+float calcESMShadowFactorCubeArray(float3 dirNorm, float distance, float distanceScreen, TexCubeArray(float) pShadowMap, uint index, SamplerState sh, float pEsmControl)
+{
+	float shadowFactor = 0.0;
+
+	// 3x3 Gaussian kernel
+	const float GaussianKernel[3][3] =
+	{
+		{ 1.0, 2.0, 1.0 },
+		{ 2.0, 4.0, 2.0 },
+		{ 1.0, 2.0, 1.0 }
+	};
+
+	float offset = (1.0 - distance) / 500.0f;
+	float3 right = normalize(cross(dirNorm, float3(0.0f, -1.0f, 0.0f))) * offset;
+	float3 up = normalize(cross(dirNorm, right)) * offset;
+
+	float avgShadowDepthSample = 0.0;
+
+	// 9-tap Gaussian filtering produces softer appearance than averaging
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm - right - up, index).r) * GaussianKernel[0][0];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm - right     , index).r) * GaussianKernel[0][1];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm - right + up, index).r) * GaussianKernel[0][2];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm         - up, index).r) * GaussianKernel[1][0];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm             , index).r) * GaussianKernel[1][1];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm         + up, index).r) * GaussianKernel[1][2];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm + right - up, index).r) * GaussianKernel[2][0];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm + right     , index).r) * GaussianKernel[2][1];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm + right + up, index).r) * GaussianKernel[2][2];
+	// Divide by the sum of Gaussian kernel weights (16.0)
+	avgShadowDepthSample /= 16.0;
+
+	shadowFactor = saturate(exp(-pEsmControl * distanceScreen) * exp(pEsmControl * avgShadowDepthSample));
+
+	return shadowFactor;
+}
 
 ROOT_SIGNATURE(DefaultRootSignature)
 float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
@@ -265,50 +335,80 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float currShadow = 1.0;
 
 	// Accumulate light contributions
+	uint numPointLights = UnpackPointLights(gPerFrameConstants.numPointLightsPacked);
 	for (uint j = 0; j < numLightsInCluster; ++j)
 	{
 		uint lightId = gLightClusters[(clusterCoords.x + clusterCoords.y * LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT) * MAX_LIGHTS_PER_CLUSTER + j];
 		
-		uint Bitfield = gBitfieldBuffer[lightId];
-		uint setIndex = UnpackParticleSetIndex(Bitfield);
-		ParticleData particle;
-		GetParticleData(particle, gParticlesDataBuffer, lightId);
-		bool castShadows = (Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) > 0;
+		float3 pointLightPos;
+		float4 lightRot = float4(0, 0, 0, 1);
+		float  lightRadius = 1.0f;
+		float  intensityScale = 2.0f;
+		bool   castShadows;
+		float3 lightColor;
+		uint   iesProfile = LIGHT_PROFILE_POINT;
+		bool   useIESIntensity = false;
+		float2 params;
+		if (lightId < numPointLights)
+		{
+			uint numPointLightShadows = UnpackPointLightShadows(gPerFrameConstants.numPointLightsPacked);
+
+			LightData lightData = gPointLightBuffer[lightId];
+			pointLightPos = lightData.position;
+			lightRadius = lightData.radius;
+			intensityScale = lightData.intensity;
+			lightRot = lightData.rotation;
+			lightColor = lightData.color;
+			iesProfile = lightData.iesProfile;
+			useIESIntensity = lightData.useIESIntensity != 0;
+			castShadows = lightId < numPointLightShadows;
+			params = lightData.params;
+		}
+		else
+		{
+			uint particleLightId = lightId - numPointLights;
+
+			uint Bitfield = gBitfieldBuffer[particleLightId];
+			uint setIndex = UnpackParticleSetIndex(Bitfield);
+			ParticleData particle;
+			GetParticleData(particle, gParticlesDataBuffer, particleLightId);
+			float modulationFactor = UnpackFadeValue(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), lightId, UnpackParticleAgeOverMaxAge(particle));
+			
+			castShadows = (Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) > 0;
+			pointLightPos = UnpackParticlePosition(float3(0,0,0), particle);
+			// TODO: restore when adding back fireflies
+			// 			 lightIntensityMultiplier = unpack2Floats(currParticleSet.LightRadiusAndVelocityNoise).x * modulationFactor;
+			lightRadius = 0.0;
+
+			lightColor = UnpackParticleColorLifetime(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), lightId, UnpackParticleAgeOverMaxAge(particle)).rgb;
+		}
 		
-		float3 pointLightPos = UnpackParticlePosition(float3(0,0,0), particle);
 		float3 fragToLight = wsPosition - pointLightPos;
 		float lightDistance = length(fragToLight);
 
-		float modulationFactor = UnpackFadeValue(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), lightId, UnpackParticleAgeOverMaxAge(particle));
-		// TODO: restore when adding back fireflies
-		//	float lightRadius = unpack2Floats(currParticleSet.LightRadiusAndVelocityNoise).x * modulationFactor;
-		float lightRadius = 0.0;
+		int iesLod = GetIESLod(iesProfile, gPerFrameConstants.camPos.xyz, wsPosition);
+		float lightMaxIntensity = GetMaxIntensity(iesProfile, useIESIntensity, intensityScale);
+		float lightIntensity = GetIESIntensity(iesProfile, -fragToLight, lightRot, iesLod, params, lightMaxIntensity);
+
 		// Don't apply if world distance between light and fragment is more than the area of influence of the light
 		if (lightDistance > lightRadius)
 			continue;
 
-		float4 particleColor = UnpackParticleColorLifetime(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), lightId, UnpackParticleAgeOverMaxAge(particle));
-
 		// point light shadows
+		float pointShadow = 1.0f;
 		if (castShadows)
 		{
-			float lightDistanceNorm = (lightDistance + 0.01) / (CAMERA_FAR - 0.01);
-			float cubeDepth = 1.0 - SampleLvlTexCubeArray(gDepthCube, gTextureSampler, normalize(fragToLight), lightId).x;
-
-			float occluderDistance = cubeDepth * (CAMERA_FAR - 0.01) + 0.01;
-			// TODO: use a falloff curve instead of linear interpolation to better align with the light
-			float esmAmount = lerp(0, 250, clamp((lightRadius - lightDistance) / lightRadius, 0.0, 1.0));
-
-			float myDepth = exp(-esmAmount*2 * lightDistanceNorm);
-			cubeDepth = exp(esmAmount*2 * cubeDepth);
-			currShadow *= saturate(myDepth * cubeDepth);
+			float distScreen = (lightDistance + 0.01) / (CAMERA_FAR - 0.01);
+			float distRadius = lightDistance / lightRadius;
+			float esmControl = 250 * (1.0 / pow(1.0 + distRadius * distRadius, 8));
+			pointShadow = calcESMShadowFactorCubeArray(normalize(fragToLight), distRadius, distScreen, gDepthCube, lightId, gTextureSampler, esmControl);
 		}
 
-		shadedColor += calcPointLightShade(
+		shadedColor += calcPointLightShadeIntensity(
 						NoV, 
 						ViewVec, normal,
 						DiffuseColor, F0, Roughness, Metallic,
-						wsPosition, pointLightPos, particleColor.xyz, lightRadius, isTwoSided);
+						wsPosition, pointLightPos, lightColor.xyz, lightRadius, isTwoSided, lightIntensity) * pointShadow;
 	}
 
 	float3 F = FresnelSchlickRoughness(NoV, F0, Roughness);

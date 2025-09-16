@@ -63,6 +63,8 @@
         DECL_TEXTURE(Persistent, Tex2D(float4), gPerlinNoise)
         DECL_RWTEXTURE(Persistent, RWTex3D(float4), gCurlNoiseRW)
         DECL_TEXTURE(Persistent, Tex3D(float4), gCurlNoise)
+        DECL_BUFFER(Persistent, Buffer(LightData), gPointLightBuffer);
+        DECL_ARRAY_TEXTURES(Persistent, Tex2D(float), gIESTextures, MAX_IES_PROFILES)
         // Array of textures for each particle set
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), ParticleTextures, MAX_PARTICLE_TEXTURES_COUNT)
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gAllTextures, MAX_TEXTURE_UNITS)

@@ -2000,3 +2000,343 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
 
     return error;
 }
+
+bool ProcessIES(AssetPipelineParams* assetParams, TextureContainer outContainer)
+{
+    bool error = false;
+
+    // Get all IES files
+    bstring* iesFiles = NULL;
+    uint32_t iesFileCount = 0;
+
+    if (assetParams->mPathMode == PROCESS_MODE_FILE)
+    {
+        arrpush(iesFiles, bdynfromcstr(assetParams->mInFilePath));
+    }
+    else
+    {
+        DirectorySearch(assetParams->mRDInput, NULL, "ies", onTextureFound, (void*)&iesFiles,
+                        assetParams->mPathMode == PROCESS_MODE_DIRECTORY_RECURSIVE);
+    }
+
+    iesFileCount = (uint32_t)arrlenu(iesFiles);
+
+    for (uint32_t i = 0; i < iesFileCount; i++)
+    {
+        const char* fileName = (char*)iesFiles[i].data;
+
+        char newFileName[FS_MAX_PATH] = { 0 };
+        if (assetParams->mOutSubdir)
+        {
+            char extractedFileName[FS_MAX_PATH] = {};
+            fsGetPathFileName(fileName, extractedFileName);
+
+            strcat(extractedFileName, ".ies");
+            fsAppendPathComponent(assetParams->mOutSubdir, extractedFileName, newFileName);
+        }
+        else
+        {
+            fsReplacePathExtension(fileName, "ies", newFileName);
+        }
+
+        if (!assetParams->mSettings.force && fsFileExist(assetParams->mRDOutput, newFileName))
+        {
+            time_t lastModified = fsGetLastModifiedTime(assetParams->mRDInput, fileName);
+            if (assetParams->mAdditionalModifiedTime != 0)
+                lastModified = max(lastModified, assetParams->mAdditionalModifiedTime);
+            time_t lastProcessed = fsGetLastModifiedTime(assetParams->mRDOutput, newFileName);
+
+            if (lastModified < lastProcessed)
+            {
+                LOGF(eINFO, "Skipping %s", fileName);
+                continue;
+            }
+        }
+
+        LOGF(eINFO, "Converting %s to texture", fileName);
+
+        FileStream file = {};
+        if (!fsOpenStreamFromPath(assetParams->mRDInput, fileName, FM_READ, &file))
+        {
+            LOGF(eERROR, "Failed to open IES file %s", fileName);
+            error = true;
+            continue;
+        }
+
+        char outFileName[FS_MAX_PATH] = { 0 };
+        if (assetParams->mOutSubdir)
+        {
+            char name[FS_MAX_PATH] = {};
+            fsGetPathFileName(fileName, name);
+            strcat(name, ".tex");
+            fsAppendPathComponent(assetParams->mOutSubdir, name, outFileName);
+        }
+        else
+        {
+            fsReplacePathExtension(fileName, "tex", outFileName);
+        }
+
+        ssize_t fileSize = fsGetStreamFileSize(&file);
+        void*   fileData = tf_malloc(fileSize);
+
+        fsReadFromStream(&file, fileData, fileSize);
+        fsCloseStream(&file);
+
+        char* pRead = (char*)fileData;
+
+        // Check header
+        const char* iesHeader = "IESNA:LM-63-";
+        if (strncmp(pRead, iesHeader, strlen(iesHeader)) != 0)
+        {
+            LOGF(eERROR, "IES file does not contain required header: %s", assetParams->mInFilePath);
+            error = true;
+            tf_free(fileData);
+            continue;
+        }
+        do
+        {
+            pRead++;
+        } while (*(pRead - 1) != '\n');
+
+        // Skip keyword lines
+        while (*pRead == '[')
+        {
+            do
+            {
+                pRead++;
+            } while (*(pRead - 1) != '\n');
+        }
+
+        // Error on tilt != NONE
+        const char* tiltRequired = "TILT=NONE";
+        if (strncmp(pRead, tiltRequired, strlen(tiltRequired)) != 0)
+        {
+            LOGF(eERROR, "Unsupported value for tilt in %s", assetParams->mInFilePath);
+            error = true;
+            tf_free(fileData);
+            continue;
+        }
+        do
+        {
+            pRead++;
+        } while (*(pRead - 1) != '\n');
+
+        float* pValues = NULL;
+        // Read values
+        while (pRead - (char*)fileData < fileSize)
+        {
+            if ((*pRead >= '0' && *pRead <= '9') || *pRead == '.')
+            {
+                arrpush(pValues, strtof(pRead, &pRead));
+            }
+            pRead++;
+        }
+        tf_free(fileData);
+
+        // Bake to texture
+        const uint32_t width = 45;  // Horizontal
+        const uint32_t height = 45; // Vertical
+        float*         pImageData = (float*)tf_malloc(width * height * sizeof(float));
+        float          maxCandela = 0;
+        {
+            float    candelaMultiplier = pValues[2];
+            uint32_t numAnglesVertical = (uint32_t)roundf(pValues[3]);
+            uint32_t numAnglesHorizontal = (uint32_t)roundf(pValues[4]);
+            float    ballastFactor = pValues[10];
+            float*   pAnglesVertical = &pValues[13];
+            float*   pAnglesHorizontal = &pValues[13 + numAnglesVertical];
+            float*   pCandela = &pValues[13 + numAnglesVertical + numAnglesHorizontal];
+
+            for (uint32_t j = 0; j < numAnglesHorizontal * numAnglesVertical; j++)
+            {
+                maxCandela = pCandela[j] > maxCandela ? pCandela[j] : maxCandela;
+            }
+            maxCandela *= candelaMultiplier * ballastFactor;
+
+            uint32_t angleVertical = 0;
+            for (uint32_t y = 0; y < height; y++)
+            {
+                float angleY = ((float)y / (height - 1)) * 180;
+
+                while (angleVertical + 1 < numAnglesVertical && pAnglesVertical[angleVertical + 1] <= angleY)
+                {
+                    angleVertical++;
+                }
+                uint32_t secondAngleVertical = (angleVertical + 1 < numAnglesVertical) ? angleVertical + 1 : angleVertical;
+
+                float ratioVertical = 0.0;
+                if (angleVertical != secondAngleVertical)
+                {
+                    ratioVertical =
+                        (angleY - pAnglesVertical[angleVertical]) / (pAnglesVertical[secondAngleVertical] - pAnglesVertical[angleVertical]);
+                }
+
+                uint32_t angleHorizontal = 0;
+                for (uint32_t x = 0; x < width; x++)
+                {
+                    float angleX = ((float)x / (width - 1)) * 360;
+
+                    while (angleHorizontal + 1 < numAnglesHorizontal && pAnglesHorizontal[angleHorizontal + 1] <= angleX)
+                    {
+                        angleHorizontal++;
+                    }
+                    uint32_t secondAngleHorizontal = (angleHorizontal + 1 < numAnglesHorizontal) ? angleHorizontal + 1 : 0;
+
+                    float ratioHorizontal = 0.0;
+                    if (secondAngleHorizontal < angleHorizontal)
+                    {
+                        ratioHorizontal = (angleX - pAnglesHorizontal[angleHorizontal]) /
+                                          (pAnglesHorizontal[secondAngleHorizontal] + 360.0f - pAnglesHorizontal[angleHorizontal]);
+                    }
+                    else if (angleHorizontal != secondAngleHorizontal)
+                    {
+                        ratioHorizontal = (angleX - pAnglesHorizontal[angleHorizontal]) /
+                                          (pAnglesHorizontal[secondAngleHorizontal] - pAnglesHorizontal[angleHorizontal]);
+                    }
+
+                    uint2 vertexIndices[4];
+                    vertexIndices[0] = uint2(angleHorizontal, angleVertical);
+                    vertexIndices[1] = uint2(secondAngleHorizontal, angleVertical);
+                    vertexIndices[2] = uint2(angleHorizontal, secondAngleVertical);
+                    vertexIndices[3] = uint2(secondAngleHorizontal, secondAngleVertical);
+
+                    float candela[4];
+                    for (int j = 0; j < 4; j++)
+                    {
+                        candela[j] = pCandela[vertexIndices[j].x * numAnglesVertical + vertexIndices[j].y];
+                    }
+
+                    // Bilinear interpolation
+                    float interpolatedCandela = candela[0] + (candela[1] - candela[0]) * ratioHorizontal +
+                                                (candela[2] - candela[0]) * ratioVertical +
+                                                (candela[3] - candela[1] - candela[2] + candela[0]) * ratioHorizontal * ratioVertical;
+
+                    float outputCandela = interpolatedCandela * candelaMultiplier * ballastFactor;
+                    float outputFactor = outputCandela / maxCandela;
+
+                    pImageData[y * width + x] = outputFactor;
+                }
+            }
+        }
+
+        arrfree(pValues);
+
+        void*    ppData[MAX_MIPLEVELS] = { NULL };
+        uint32_t pImageDataSize[MAX_MIPLEVELS] = { 0 };
+        ppData[0] = pImageData;
+        pImageDataSize[0] = width * height * sizeof(float);
+
+        TinyImageFormat outFormat = TinyImageFormat_R32_SFLOAT;
+
+        // Generate mipmaps
+        uint32_t numLevels = max((uint32_t)log2(width), (uint32_t)log2(height)) + 1u;
+        for (uint32_t j = 1; j < numLevels; ++j)
+        {
+            uint32_t prevWidth = max(width >> (j - 1u), 1u);
+            uint32_t prevHeight = max(height >> (j - 1u), 1u);
+            uint32_t mipWidth = max(width >> j, 1u);
+            uint32_t mipHeight = max(height >> j, 1u);
+            ppData[j] = (uint8_t*)tf_malloc(mipWidth * mipHeight * sizeof(float));
+            pImageDataSize[j] = mipWidth * mipHeight * sizeof(float);
+
+            float* inImageData = (float*)ppData[j - 1];
+            float* outImageData = (float*)ppData[j];
+            int result = stbir_resize_float_generic(inImageData, prevWidth, prevHeight, prevWidth * sizeof(float), outImageData, mipWidth,
+                                                    mipHeight, mipWidth * sizeof(float), 1, -1, 1 << 1, STBIR_EDGE_CLAMP,
+                                                    STBIR_FILTER_DEFAULT, STBIR_COLORSPACE_LINEAR, nullptr);
+            ASSERT(result == 1);
+        }
+
+        // Maximum value in lowest mip (1x1)
+        ((float*)ppData[numLevels - 1])[0] = maxCandela;
+
+        // Write output
+        {
+            fsRemoveFile(assetParams->mRDOutput, outFileName);
+            {
+                char assetPath[FS_MAX_PATH] = {};
+                fsGetParentPath(outFileName, assetPath);
+                fsCreateDirectory(assetParams->mRDOutput, assetPath, true);
+            }
+            FileStream outFile = {};
+            if (!fsOpenStreamFromPath(assetParams->mRDOutput, outFileName, FM_WRITE, &outFile))
+            {
+                LOGF(eERROR, "Could not open file '%s' for write.", outFileName);
+                error = true;
+                for (uint32_t j = 0; j < numLevels; j++)
+                {
+                    if (ppData[j])
+                        tf_free(ppData[j]);
+                }
+                continue;
+            }
+
+            if (outContainer == CONTAINER_KTX)
+            {
+                TinyKtx_Format outKtxFormat = TinyImageFormat_ToTinyKtxFormat(outFormat);
+                if (!TinyKtx_WriteImage(&ktxWriteCallbacks, &outFile, width, height, 1, 1, numLevels, outKtxFormat, false, pImageDataSize,
+                                        (const void**)ppData))
+                {
+                    LOGF(eERROR, "Couldn't create ktx file '%s' with format '%s'", outFileName, TinyImageFormat_Name(outFormat));
+                    error = true;
+                }
+            }
+            // Write .dds file
+            else if (outContainer == CONTAINER_DDS)
+            {
+                TinyDDS_Format outDDSFormat = TinyImageFormat_ToTinyDDSFormat(outFormat);
+                if (!TinyDDS_WriteImage(&ddsWriteCallbacks, &outFile, width, height, 1, 1, numLevels, outDDSFormat, false, false,
+                                        pImageDataSize, (const void**)ppData))
+                {
+                    LOGF(eERROR, "Couldn't create dds file '%s' with format '%s'", outFileName, TinyImageFormat_Name(outFormat));
+                    error = true;
+                }
+            }
+#ifdef XBOX_SCARLETT_DDS
+            else if (outContainer == CONTAINER_SCARLETT_DDS)
+            {
+                extern bool swizzleAndWriteDds(TinyDDS_WriteCallbacks const* callbacks, void* user, uint32_t width, uint32_t height,
+                                               uint32_t depth, uint32_t slices, uint32_t mipmaplevels, TinyDDS_Format format, bool cubemap,
+                                               uint32_t const* mipmapsizes, void const** mipmaps);
+
+                TinyDDS_Format outDDSFormat = TinyImageFormat_ToTinyDDSFormat(outFormat);
+                if (!swizzleAndWriteDds(&ddsWriteCallbacks, &outFile, width, height, 1, 1, numLevels, outDDSFormat, false, pImageDataSize,
+                                        (const void**)ppData))
+                {
+                    LOGF(eERROR, "Couldn't create Scarlett dds file '%s' with format '%s'", outFileName, TinyImageFormat_Name(outFormat));
+                    error = true;
+                }
+            }
+#endif
+#ifdef PROSPERO_GNF
+            else if (outContainer == CONTAINER_GNF_ORBIS || outContainer == CONTAINER_GNF_PROSPERO)
+            {
+                extern bool writeGnfTexture(FileStream * outFile, uint32_t width, uint32_t height, uint32_t depth, uint32_t slices,
+                                            uint32_t mipmaplevels, TinyImageFormat format, bool cubemap, TextureContainer outTexContainer,
+                                            uint32_t tilingQuality, uint32_t const* mipmapsizes, void const** mipmaps);
+
+                if (!writeGnfTexture(&outFile, width, height, 1, 1, numLevels, outFormat, false, outContainer, 1, pImageDataSize,
+                                     (const void**)ppData))
+                {
+                    LOGF(eERROR, "Couldn't create gnf file '%s' with format '%s'", outFileName, TinyImageFormat_Name(outFormat));
+                    error = true;
+                }
+            }
+#endif
+            else
+            {
+                ASSERT(false && "No supported output extension");
+            }
+        }
+
+        for (uint32_t j = 0; j < numLevels; j++)
+        {
+            if (ppData[j])
+                tf_free(ppData[j]);
+        }
+    }
+
+    arrfree(iesFiles);
+
+    return error;
+}
