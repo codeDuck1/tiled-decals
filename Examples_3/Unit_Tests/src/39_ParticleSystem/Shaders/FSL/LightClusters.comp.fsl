@@ -30,7 +30,7 @@
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleShared.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
-
+#include "IESUtils.h.fsl"
 
 // This compute shader determines if a light of index groupId overlaps
 // the cluster (thread.x,thread.y). Then the light is added to the cluster.
@@ -47,19 +47,35 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId
 		RETURN();
 	}
 
-	// Don't consider dead or invisible particles
-	uint Bitfield = gBitfieldBuffer[lightId];
-	uint setIndex = UnpackParticleSetIndex(Bitfield);
-	if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) < 1 || (Bitfield & PARTICLE_BITFIELD_LIGHT_CULLED) > 0 || (Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) < 1)
+	float3 lightPos;
+	float lightSize;
+
+	uint numPointLights = UnpackPointLights(gPerFrameConstants.numPointLightsPacked);
+	if (lightId < numPointLights)
 	{
-		RETURN();
+		LightData lightData = gPointLightBuffer[lightId];
+		lightPos = lightData.position;
+		lightSize = lightData.radius;
+	}
+	else
+	{
+		uint particleLightId = lightId - numPointLights;
+
+		// Don't consider dead or invisible particles
+		uint Bitfield = gBitfieldBuffer[particleLightId];
+		uint setIndex = UnpackParticleSetIndex(Bitfield);
+		if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) < 1 || (Bitfield & PARTICLE_BITFIELD_LIGHT_CULLED) > 0 || (Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) < 1)
+		{
+			RETURN();
+		}
+
+		ParticleData lightData;
+		GetParticleData(lightData, gParticlesDataBuffer, particleLightId);
+		lightPos = UnpackParticlePosition(float3(0,0,0), lightData);
+		lightSize = 0.5 * UnpackFadeValue(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), lightId, UnpackParticleAgeOverMaxAge(lightData));
 	}
 
-	ParticleData lightData;
-	GetParticleData(lightData, gParticlesDataBuffer, lightId);
-	float3 lightPos = UnpackParticlePosition(float3(0,0,0), lightData);
 	float4 lightPosClipSpace = mul(gPerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, float4(lightPos.xyz, 1));
-	float lightSize = 0.5 * UnpackFadeValue(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), lightId, UnpackParticleAgeOverMaxAge(lightData));
 	// Early exit light if it's behind the camera
 	if (lightPosClipSpace.w < 0.0 && -lightPosClipSpace.w > lightSize)
 	{

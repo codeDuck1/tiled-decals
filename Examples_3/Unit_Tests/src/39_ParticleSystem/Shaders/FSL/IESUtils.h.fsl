@@ -1,0 +1,99 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#define CANDELA_SCALE 1000.0f
+#define MAX_LOD 4
+
+float3 quatRotateVector(float4 q, float3 v)
+{
+	float tmpX = (q.w * v.x) + (q.y * v.z) - (q.z * v.y);
+	float tmpY = (q.w * v.y) + (q.z * v.x) - (q.x * v.z);
+	float tmpZ = (q.w * v.z) + (q.x * v.y) - (q.y * v.x);
+	float tmpW = (q.x * v.x) + (q.y * v.y) + (q.z * v.z);
+
+	return float3(tmpW * q.x + tmpX * q.w - tmpY * q.z + tmpZ * q.y, 
+				tmpW * q.y + tmpY * q.w - tmpZ * q.x + tmpX * q.z,
+				tmpW * q.z + tmpZ * q.w - tmpX * q.y + tmpY * q.x);
+}
+
+float GetMaxIntensity(uint lightProfile, bool useIntensity, float scale)
+{
+	if (!useIntensity || lightProfile < LIGHT_PROFILE_FIRST_IES)
+	{
+		return scale;
+	}
+	else
+	{
+		uint iesTextureIndex = lightProfile - LIGHT_PROFILE_FIRST_IES;
+		float maxCandela;
+		BeginNonUniformResourceIndex(iesTextureIndex, MAX_IES_PROFILES);
+			maxCandela = LoadTex2D(gIESTextures[iesTextureIndex], gSamplerPointClamp, float2(0.0f, 0.0f), MAX_LOD + 1).r;
+		EndNonUniformResourceIndex();
+		return (maxCandela / CANDELA_SCALE) * scale;
+	}
+}
+
+int GetIESLod(uint lightProfile, float3 camPos, float3 wsPos)
+{
+	if (lightProfile < LIGHT_PROFILE_FIRST_IES)
+	{
+		return 0;
+	}
+
+	float distance = length(camPos - wsPos);
+	int lod = int(clamp(int(floor(distance / 10.0)), 0, MAX_LOD));
+	return lod;
+}
+
+float GetIESIntensity(uint lightProfile, float3 lightToFrag, float4 rotation, int lod, float2 params, float maxIntensity)
+{
+	if (lightProfile == LIGHT_PROFILE_POINT)
+	{
+		return maxIntensity;
+	}
+	
+	rotation.w = -rotation.w;
+	lightToFrag = quatRotateVector(rotation, lightToFrag);
+	float3 fromLightDir = normalize(lightToFrag);
+	float2 lightAngleCos;
+	lightAngleCos.y = dot(fromLightDir, float3(0.0f, -1.0f, 0.0f));	
+	
+	if (lightProfile == LIGHT_PROFILE_SPOT)
+	{
+		float outerAngleCos = params.x;
+		float innerAngleCos = params.y;
+		return smoothstep(outerAngleCos, innerAngleCos, max(-lightAngleCos.y, 0.0f)) * maxIntensity;
+	}
+
+	float3 fromLightDirXZ = normalize(float3(lightToFrag.x, 0.0f, lightToFrag.z));
+	lightAngleCos.x = dot(fromLightDirXZ, float3(0.0f, 0.0f, -1.0f));
+
+	uint iesTextureIndex = lightProfile - LIGHT_PROFILE_FIRST_IES;
+	float factor = 0.0f;
+	BeginNonUniformResourceIndex(iesTextureIndex, MAX_IES_PROFILES);
+		factor = SampleLvlTex2D(gIESTextures[iesTextureIndex], gSamplerBilinearClamp, (lightAngleCos + 1.0f) / 2.0f, lod).r;
+	EndNonUniformResourceIndex();
+
+	return maxIntensity * factor;
+}

@@ -54,6 +54,14 @@
 #define VERTICAL_SUBCLUSTER_COUNT	3
 #define HORIZONTAL_SUBCLUSTER_COUNT	2
 
+#define MAX_POINT_LIGHTS				 64
+#define UnpackPointLights(packed)		 ((packed) & 0xffff)
+#define UnpackPointLightShadows(packed)  ((packed) >> 16)
+#define MAX_IES_PROFILES				 16
+#define LIGHT_PROFILE_POINT			     0
+#define LIGHT_PROFILE_SPOT				 1
+#define LIGHT_PROFILE_FIRST_IES			 2
+
 // 3 elements per depth bounds buffer entry: 0 = minDepth, 1 = maxDepth, 2 = bitmask
 #define DEPTH_BOUNDS_ENTRY_SIZE		3
 #define DEPTH_BOUNDS_GROUP_AMOUNT_X		THREADS_X
@@ -129,7 +137,7 @@ STRUCT(PerFrameConstantsData)
 	DATA(float, timeOfDay, None);
     DATA(float, indirectLightIntensity, None);
 	DATA(uint,  ambientLightFromSky, None);
-	DATA(float, Pad, None);
+	DATA(uint,  numPointLightsPacked, None);
 	//========================================
     DATA(float4, dayCycleKeyFrames[(DAY_CYCLE_KEY_FRAME_COUNT + 3) / 4], None);
 	//========================================
@@ -143,14 +151,20 @@ STRUCT(PerFrameConstantsData)
 
 STRUCT(LightData)
 {
-	DATA(float4, position, None);
-	DATA(float4, color, None);
+	DATA(float3, position, None);
+	DATA(uint, iesProfile, None); // Type/IES Profile Index
+	DATA(float4, rotation, None);
+	DATA(float3, color, None);
+	DATA(uint, useIESIntensity, None);
+	DATA(float, radius, None);
+	DATA(float, intensity, None);
+	DATA(float2, params, None); // Angle cosines for spot
 };
 
 STRUCT(ShadowRootConstantsData)
 {
 	DATA(uint, CubeIndex, None);
-	DATA(uint, ParticleIndex, None);
+	DATA(uint, LightIndex, None);
 };
 
 STRUCT(downsampleRootConstantsData) 

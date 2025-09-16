@@ -2987,6 +2987,52 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
         return result;
     }
 
+    if (assetParams->mProcessType == PROCESS_IES)
+    {
+        TextureContainer outContainer = CONTAINER_DDS;
+        for (int i = 0; i < assetParams->mFlagsCount; i++)
+        {
+            const char* flag = assetParams->mFlags[i];
+            if (STRCMP(flag, "--out-ktx"))
+            {
+                outContainer = CONTAINER_KTX;
+            }
+            else if (STRCMP(flag, "--out-dds"))
+            {
+                outContainer = CONTAINER_DDS;
+            }
+            else if (STRCMP(flag, "--out-gnf-orbis"))
+            {
+#ifdef PROSPERO_GNF
+                outContainer = CONTAINER_GNF_ORBIS;
+#else
+                LOGF(eERROR, "AssetPipeline wasn't compiled with Orbis GNF texture conversion support.");
+#endif
+            }
+            else if (STRCMP(flag, "--out-gnf-prospero"))
+            {
+#ifdef PROSPERO_GNF
+                outContainer = CONTAINER_GNF_PROSPERO;
+#else
+                LOGF(eERROR, "AssetPipeline wasn't compiled with Prospero GNF texture conversion support.");
+#endif
+            }
+            else if (STRCMP(flag, "--out-xdds"))
+            {
+#ifdef XBOX_SCARLETT_DDS
+                outContainer = CONTAINER_SCARLETT_DDS;
+#else
+                LOGF(eERROR, "AssetPipeline wasn't compiled with Xbox DDS texture conversion support.");
+#endif
+            }
+        }
+
+        BeginAssetPipelineSection("ProcessIES");
+        bool error = ProcessIES(assetParams, outContainer);
+        EndAssetPipelineSection("ProcessIES");
+        return error;
+    }
+
     if (assetParams->mProcessType == PROCESS_WRITE_ZIP || assetParams->mProcessType == PROCESS_WRITE_ZIP_ALL)
     {
         WriteZipParams zipParams;

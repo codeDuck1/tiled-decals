@@ -45,17 +45,28 @@ PsInShadowOpaque VS_MAIN( SV_VertexID(uint) vertexID )
 	}
 	else
 	{
-		uint Bitfield = gBitfieldBuffer[gShadowConstants.ParticleIndex];
-		uint setIdx = UnpackParticleSetIndex(Bitfield);
-		if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) < 1 || (Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) < 1)
-		{
-			Out.position = float4(0,0,0,0);
-			RETURN(Out);
-		}
+		float3 pos;
 
-		ParticleData p;
-		GetParticleData(p, gParticlesDataBuffer, gShadowConstants.ParticleIndex);
-		float3 pos = UnpackParticlePosition(float3(0,0,0), p);
+		uint numPointLightShadows = UnpackPointLightShadows(gPerFrameConstants.numPointLightsPacked);
+		if (gShadowConstants.LightIndex < numPointLightShadows)
+		{
+			LightData lightData = gPointLightBuffer[gShadowConstants.LightIndex];
+			pos = lightData.position;
+		}
+		else
+		{
+			uint Bitfield = gBitfieldBuffer[gShadowConstants.LightIndex - numPointLightShadows];
+			uint setIdx = UnpackParticleSetIndex(Bitfield);
+			if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) < 1 || (Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) < 1)
+			{
+				Out.position = float4(0,0,0,0);
+				RETURN(Out);
+			}
+
+			ParticleData p;
+			GetParticleData(p, gParticlesDataBuffer, gShadowConstants.LightIndex - numPointLightShadows);
+			pos = UnpackParticlePosition(float3(0,0,0), p);
+		}
 
 		Out.position = mul(gPerFrameVBConstants.transform[VIEW_SHADOW + gShadowConstants.CubeIndex].mvp.mat, float4(vertexPos.xyz - pos.xyz, 1.0f));
 		Out.position.z = (1.0 - (length(vertexPos.xyz - pos.xyz) + 0.01) / (CAMERA_FAR - 0.01)) * Out.position.w;

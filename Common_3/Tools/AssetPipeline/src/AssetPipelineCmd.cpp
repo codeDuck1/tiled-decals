@@ -28,10 +28,10 @@
 
 const char* gApplicationName = "AssetPipeline";
 
-const AssetPipelineProcessCommand gAssetPipelineCommands[] = {
-    { "-pa", PROCESS_ANIMATIONS }, { "-ptfx", PROCESS_TFX },           { "-pgltf", PROCESS_GLTF },   { "-pt", PROCESS_TEXTURES },
-    { "-pwz", PROCESS_WRITE_ZIP }, { "-pwza", PROCESS_WRITE_ZIP_ALL }, { "-pp", PROCESS_PACKAGING },
-};
+const AssetPipelineProcessCommand gAssetPipelineCommands[] = { { "-pa", PROCESS_ANIMATIONS },      { "-ptfx", PROCESS_TFX },
+                                                               { "-pgltf", PROCESS_GLTF },         { "-pt", PROCESS_TEXTURES },
+                                                               { "-pies", PROCESS_IES },           { "-pwz", PROCESS_WRITE_ZIP },
+                                                               { "-pwza", PROCESS_WRITE_ZIP_ALL }, { "-pp", PROCESS_PACKAGING } };
 COMPILE_ASSERT(TF_ARRAY_COUNT(gAssetPipelineCommands) == PROCESS_COUNT);
 
 void PrintHelp()
@@ -68,6 +68,7 @@ void PrintHelp()
     printf("\n\t\t--swizzle [Channels]\t\t Swizzle channels before compression. Requires input texture to be uncompressed. [Channels] is "
            "an arbitrary combination of up to 4 characters from {r,g,b,a,x,y,z,w,i,j,k,l,0,1} \n\t\t\trgba/xyzw preserve original "
            "channels, ijkl flip channels, 0 and 1 set channels to 0 or 1\n");
+    printf("\n\t%s\t(IES LM 63 to DDS)\tProcess IES Profiles\n", gAssetPipelineCommands[PROCESS_IES].mCommandString);
     printf("\n\t%s\t(filtered zip)\tProcessWriteZip\n", gAssetPipelineCommands[PROCESS_WRITE_ZIP].mCommandString);
     printf("\n\t\t--filter [extension filters]\t: Only zip files with the chosen extensions\n");
     printf("\n\t%s\t(folder to zip)\tProcessWriteZipAll\n", gAssetPipelineCommands[PROCESS_WRITE_ZIP_ALL].mCommandString);

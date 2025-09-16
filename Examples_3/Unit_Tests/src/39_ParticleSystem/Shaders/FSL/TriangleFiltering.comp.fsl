@@ -55,6 +55,7 @@
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/TriangleFiltering.h.fsl"
+#include "IESUtils.h.fsl"
 
 bool TriangleIntersectsSphere(float3 A, float3 B, float3 C, float3 P, float r, bool twoSided)
 {
@@ -174,20 +175,32 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 		}
 
 		// Filter for point light shadows
+		uint numPointLightShadows = UnpackPointLightShadows(gPerFrameConstants.numPointLightsPacked);
 		for (uint j=0; j<MAX_SHADOW_COUNT; j++)
 		{
-			uint Bitfield = gBitfieldBuffer[j];
-			if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) < 1 || (Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) < 1)
-				continue;
+			float3 lightPos;
+			float lightRadius = 1.0f;
+			if (j < numPointLightShadows)
+			{
+				LightData lightData = gPointLightBuffer[j];
+				lightPos = lightData.position;
+				lightRadius = lightData.radius;
+			}
+			else
+			{
+				uint Bitfield = gBitfieldBuffer[j - numPointLightShadows];
+				if ((Bitfield & PARTICLE_BITFIELD_IS_ALIVE) < 1 || (Bitfield & PARTICLE_BITFIELD_IS_ALLOCATED) < 1)
+					continue;
 
-			ParticleData p;
-			GetParticleData(p, gParticlesDataBuffer, j);
-			float3 particlePos = UnpackParticlePosition(float3(0, 0, 0), p);
+				ParticleData p;
+				GetParticleData(p, gParticlesDataBuffer, j - numPointLightShadows);
+				lightPos = UnpackParticlePosition(float3(0, 0, 0), p);
+				// TODO: add back when adding back fireflies
+				lightRadius = 0.0f;
+			}
 
 			// Skip triangle if it is outside of the area of influence of the light
-			// TODO: add back when adding back fireflies
-			float lightRadius = 0.0f;
-			if (!TriangleIntersectsSphere(vert[0].xyz, vert[1].xyz, vert[2].xyz, particlePos, lightRadius, twoSided))
+			if (!TriangleIntersectsSphere(vert[0].xyz, vert[1].xyz, vert[2].xyz, lightPos, lightRadius, twoSided))
 				continue;
 
 			// For each face that is visible, filter its triangles
@@ -197,9 +210,9 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 				uint faceIdx = VIEW_POINT_SHADOW + i;
 				float4 vertices[3] =
 				{
-					mul(gPerFrameVBConstants.transform[faceIdx].mvp.mat, vert[0] - float4(particlePos, 0.0)),
-					mul(gPerFrameVBConstants.transform[faceIdx].mvp.mat, vert[1] - float4(particlePos, 0.0)),
-					mul(gPerFrameVBConstants.transform[faceIdx].mvp.mat, vert[2] - float4(particlePos, 0.0))
+					mul(gPerFrameVBConstants.transform[faceIdx].mvp.mat, vert[0] - float4(lightPos, 0.0)),
+					mul(gPerFrameVBConstants.transform[faceIdx].mvp.mat, vert[1] - float4(lightPos, 0.0)),
+					mul(gPerFrameVBConstants.transform[faceIdx].mvp.mat, vert[2] - float4(lightPos, 0.0))
 				};
 
 				cull[VIEW_POINT_SHADOW+j] = cull[VIEW_POINT_SHADOW+j] && FilterTriangle(indices, vertices, !twoSided, gPerFrameVBConstants.cullingViewports[VIEW_POINT_SHADOW].windowSize, gPerFrameVBConstants.cullingViewports[VIEW_POINT_SHADOW].sampleCount);
