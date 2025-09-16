@@ -10,4 +10,4 @@ Submodule MRs:
 
 --- 
 
-Description: what did I change?
+Description: Please provide description of your changes. Merge requests without appropriate description will not be merged.
