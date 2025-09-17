@@ -21836,6 +21836,45 @@ nk_menu_begin_text(struct nk_context *ctx, const char *title, int len,
         is_clicked = nk_true;
     return nk_menu_begin(ctx, win, title, is_clicked, header, size);
 }
+
+NK_API nk_bool
+nk_menu_tab_text(struct nk_context *ctx, const char *title, int len,
+    nk_flags align, nk_bool *selected, nk_bool *wasClosed)
+{
+    struct nk_window *win;
+    const struct nk_input *in;
+    const struct nk_style *style;
+
+    struct nk_rect bounds;
+    enum nk_widget_layout_states state;
+
+    NK_ASSERT(ctx);
+    NK_ASSERT(ctx->current);
+    NK_ASSERT(ctx->current->layout);
+    if (!ctx || !ctx->current || !ctx->current->layout)
+        return 0;
+
+    win = ctx->current;
+    style = &ctx->style;
+    state = nk_widget_fitting(&bounds, ctx, style->contextual_button.padding);
+    if (!state) return nk_false;
+
+    bounds.w -= bounds.h;
+
+    in = (state == NK_WIDGET_ROM || win->layout->flags & NK_WINDOW_ROM) ? 0 : &ctx->input;
+    nk_do_selectable(&ctx->last_widget_state, &win->buffer, bounds, title, len, align, selected,  &style->selectable, in, style->font);
+    
+    bounds.x += bounds.w;
+    bounds.w = bounds.h;
+
+    if(nk_do_button_symbol(&ctx->last_widget_state, &win->buffer, bounds, style->window.header.close_symbol, NK_BUTTON_DEFAULT,
+                &style->window.header.close_button, in, style->font))
+    {
+        *wasClosed = true;
+    }
+    return *selected && !*wasClosed;
+}
+
 NK_API nk_bool nk_menu_begin_label(struct nk_context *ctx,
     const char *text, nk_flags align, struct nk_vec2 size)
 {
@@ -21987,6 +22026,13 @@ NK_API nk_bool nk_menu_item_symbol_label(struct nk_context *ctx, enum nk_symbol_
 {
     return nk_contextual_item_symbol_label(ctx, sym, label, align);
 }
+
+NK_API nk_bool nk_menu_tab_label(struct nk_context *ctx, const char *title,
+    nk_flags align, nk_bool *selected, nk_bool *wasClosed)
+{
+    return nk_menu_tab_text(ctx, title, nk_strlen(title), align, selected, wasClosed);
+}
+
 NK_API void nk_menu_close(struct nk_context *ctx)
 {
     nk_contextual_close(ctx);
