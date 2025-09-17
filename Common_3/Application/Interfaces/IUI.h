@@ -115,6 +115,40 @@ enum UIWidgetState
     WIDGET_STATE_ACTIVE = WIDGET_STATE_ACTIVATED | WIDGET_STATE_MODIFIED, // widget is currently activated
 };
 
+enum UIStyleColor
+{
+    UI_COLOR_TEXT,
+    UI_COLOR_SELECT_NORMAL,
+    UI_COLOR_SELECT_HOVER,
+    UI_COLOR_SELECT_PRESSED,
+    UI_COLOR_SELECT_NORMAL_ACTIVE,
+    UI_COLOR_SELECT_HOVER_ACTIVE,
+    UI_COLOR_SELECT_PRESSED_ACTIVE,
+    UI_COLOR_COUNT
+};
+
+enum UISymbolType
+{
+    UI_SYMBOL_NONE,
+    UI_SYMBOL_X,
+    UI_SYMBOL_UNDERSCORE,
+    UI_SYMBOL_CIRCLE_SOLID,
+    UI_SYMBOL_CIRCLE_OUTLINE,
+    UI_SYMBOL_RECT_SOLID,
+    UI_SYMBOL_RECT_OUTLINE,
+    UI_SYMBOL_TRIANGLE_UP,
+    UI_SYMBOL_TRIANGLE_DOWN,
+    UI_SYMBOL_TRIANGLE_LEFT,
+    UI_SYMBOL_TRIANGLE_RIGHT,
+    UI_SYMBOL_PLUS,
+    UI_SYMBOL_MINUS,
+    UI_SYMBOL_TRIANGLE_UP_OUTLINE,
+    UI_SYMBOL_TRIANGLE_DOWN_OUTLINE,
+    UI_SYMBOL_TRIANGLE_LEFT_OUTLINE,
+    UI_SYMBOL_TRIANGLE_RIGHT_OUTLINE,
+    UI_SYMBOL_MAX
+};
+
 typedef uint32_t UIWidgetId;
 
 typedef enum UIWidgetEditFilter
@@ -171,6 +205,15 @@ typedef struct UIWidgetInteraction
     };
 } UIWidgetInteraction;
 
+typedef void (*UICallback)(void* pUserData);
+
+typedef struct UIContextMenuItem
+{
+    const char* name;
+    UICallback  pOnSelect;
+    void*       pOnSelectUserData;
+} UIContextMenuItem;
+
 /// Macros for more concise definition of UI code with result type checking.
 /// "interaction" should be the full call to one of the widget functions that return UIWidgetInteraction.
 /// example: if ( UI_WIDGET_IS_PRESSED( uiButton( label ) ) ) { ... }
@@ -217,6 +260,7 @@ FORGE_API UIWidgetInteraction uiSeparatorStyled(float thickness);
 FORGE_API UIWidgetInteraction uiVerticalSeparatorStyled(float thickness);
 FORGE_API UIWidgetInteraction uiButton(const char* label);
 FORGE_API UIWidgetInteraction uiButtonImage(const char* label, const Texture* handle, uint2 size, uint4 rect);
+FORGE_API UIWidgetInteraction uiButtonSymbol(UISymbolType type);
 FORGE_API UIWidgetInteraction uiSliderCursorFloat(float* val, float min, float max, float step);
 FORGE_API UIWidgetInteraction uiSliderFloat(float* val, float min, float max, float step);
 FORGE_API UIWidgetInteraction uiSliderFloat2(float2* val, float2 min, float2 max, float2 step);
@@ -248,6 +292,9 @@ FORGE_API void                uiTooltipEnd();
 FORGE_API UIWidgetInteraction uiLine(vec2 p0, vec2 p1, float thickness, float4 rgbaColor);
 FORGE_API UIWidgetInteraction uiCurve(vec2 p0, vec2 ctrl0, vec2 ctrl1, vec2 p1, float thickness, float4 rgbaColor);
 FORGE_API void                uiSpacer(uint32_t widgetCount = 1);
+FORGE_API bool                uiAddContextMenu(UIContextMenuItem* pItems, uint32_t countItems, float2 size);
+FORGE_API bool                uiRemoveContextMenu();
+FORGE_API void                uiUpdateContextMenu();
 FORGE_API void                uiWinSpacer(uint32_t widgetCount = 1);
 
 typedef enum UIChartType
@@ -353,8 +400,14 @@ FORGE_API void                uiEndWidgetGroup();
 FORGE_API void                uiBeginMenuBar();
 FORGE_API UIWidgetInteraction uiBeginMenuBarLabel(const char* title, uint32_t labelWidth, uint32_t dropdownWidth);
 FORGE_API UIWidgetInteraction uiMenuBarItem(const char* title);
+FORGE_API UIWidgetInteraction uiButtonMenuBarLabel(const char* title, uint32_t labelWidth);
 FORGE_API void                uiEndMenuBarLabel();
 FORGE_API void                uiEndMenuBar();
+
+// Tab bar
+FORGE_API void                uiBeginTabBar(uint32_t maxTabsInRow);
+FORGE_API UIWidgetInteraction uiTab(const char* title, uint32_t labelWidth, int32_t* pSelectedTab, bool* pActive);
+FORGE_API void                uiEndTabBar();
 
 //
 // Window utilities
@@ -417,13 +470,15 @@ FORGE_API void uiLayoutSpaceEnd();
 // Less flexible version than uiLayoutSpace, but is more concise. Allows to specify widget widths within a row.
 // Supports auto repeat.
 FORGE_API void uiLayoutRow(UILayoutFormat format, float rowHeight, int widgetCount, const float* widgetWidths);
+FORGE_API void uiLayoutRowBegin(UILayoutFormat format, float rowHeight, int widgetCount);
+FORGE_API void uiLayoutRowPush(float ratioOrWidth);
+FORGE_API void uiLayoutRowEnd();
 
 // Automatically layouts a provided number of widgets within a row. Supports auto repeat.
 FORGE_API void uiLayoutAutoRows(int colsPerRow);
 FORGE_API void uiLayoutAutoTextRows(int colsPerRow);
 FORGE_API void uiLayoutDynamicRows(float rowHeight, int colsPerRow);
 FORGE_API void uiLayoutDynamicTextRows(float rowHeight, int colsPerRow);
-
 FORGE_API void uiLayoutSetMinRowHeight(float minHeight);
 FORGE_API void uiLayoutHorizontalSpace(int cols);
 
@@ -442,6 +497,13 @@ FORGE_API vec2   uiLayoutSpaceSpaceToLocal(vec2 pos);
 FORGE_API float4 uiLayoutSpaceSpaceRectToScreen(float4 bounds);
 // convert rectangle from screen space to layout space coord space
 FORGE_API float4 uiLayoutSpaceSpaceRectToLocal(float4 bounds);
+
+/****************************************************************************/
+// MARK: - Style
+/****************************************************************************/
+
+FORGE_API void uiPushStyleColor(UIStyleColor style, float4 color);
+FORGE_API void uiPopStyleColor();
 
 /****************************************************************************/
 // MARK: - Font API

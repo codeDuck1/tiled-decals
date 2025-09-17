@@ -247,6 +247,17 @@ enum UIPerDrawSetIndex
     DRAW_TEXTURE_SET_INDEX = MAX_UI_FONTS + 1
 };
 
+typedef struct UIContextMenu
+{
+    float2             mPosition;
+    float2             mSize;
+    float2             mRealSize;
+    UIContextMenuItem* pItems;
+    uint32_t           mCountItems;
+    bool               mCreated;
+    bool               mOpenedContextMenu;
+} UIContextMenu;
+
 typedef struct UserInterface
 {
     nk_context        mContext;
@@ -260,6 +271,10 @@ typedef struct UserInterface
     nk_convert_config mConvertCfg;
     bool              mHaveWindow;
 
+    // Temp widgets data
+    UIContextMenu mContextMenu;
+    int32_t       mCurrentTabIdx;
+
     UIFontCache* pCachedFonts = NULL;
     uint32_t     mCurrentFontIndex;
     float        mFontHeight;
@@ -270,6 +285,7 @@ typedef struct UserInterface
     float        mFontDpiScale;
 
     UIBlackboard mBlackboard;
+    nk_flags     mCommonWindowFlags;
     bool         mFitCurrentWindowHeight;
 
     RenderTarget* pDrawCacheRt;
@@ -654,6 +670,7 @@ UIWidgetInteraction uiSeparatorStyled(float thickness)
 {
     return uiSeparator(nkColorTofloat4(getContext()->style.window.border_color), thickness);
 }
+
 UIWidgetInteraction uiVerticalSeparatorStyled(float thickness)
 {
     return uiVerticalSeparator(nkColorTofloat4(getContext()->style.window.border_color), thickness);
@@ -715,6 +732,16 @@ UIWidgetInteraction uiButtonImage(const char* label, const Texture* handle, uint
     result.type = WIDGET_INTERACTION_PRESSED;
     result.pressed = nk_button_image(getContext(), tex);
     result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_BUTTON_IMAGE));
+    return result;
+}
+
+UIWidgetInteraction uiButtonSymbol(UISymbolType type)
+{
+    UIWidgetInteraction result;
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_PRESSED;
+    result.pressed = nk_button_symbol(getContext(), (nk_symbol_type)type);
+    result.id = getWidgetId(updateLastWidget("buttonsymbol", WIDGET_TYPE_BUTTON));
     return result;
 }
 
@@ -1477,6 +1504,117 @@ void uiSpacer(uint32_t widgetCount)
     }
 }
 
+bool uiAddContextMenu(UIContextMenuItem* pItems, uint32_t countItems, float2 size)
+{
+    if (pUserInterface->mContextMenu.mOpenedContextMenu || pUserInterface->mContextMenu.mCreated)
+    {
+        return false;
+    }
+
+    pUserInterface->mContextMenu.mOpenedContextMenu = false;
+    pUserInterface->mContextMenu.mCreated = true;
+    pUserInterface->mContextMenu.pItems = pItems;
+    pUserInterface->mContextMenu.mCountItems = countItems;
+    pUserInterface->mContextMenu.mPosition = f2Make(0, 0);
+    pUserInterface->mContextMenu.mSize = size;
+    pUserInterface->mContextMenu.mRealSize = f2Make(0, 0);
+
+    return true;
+}
+
+bool uiRemoveContextMenu()
+{
+    if (pUserInterface->mContextMenu.mOpenedContextMenu || !pUserInterface->mContextMenu.mCreated)
+    {
+        return false;
+    }
+
+    pUserInterface->mContextMenu.mCreated = false;
+    pUserInterface->mContextMenu.mOpenedContextMenu = false;
+
+    return true;
+}
+
+static void uiOpenContextMenu()
+{
+    // disable input for other windows
+    pUserInterface->mCommonWindowFlags = NK_WINDOW_NOT_INTERACTIVE;
+    pUserInterface->mContextMenu.mOpenedContextMenu = true;
+}
+
+static void uiCloseContextMenu()
+{
+    pUserInterface->mCommonWindowFlags = 0;
+    pUserInterface->mContextMenu.mOpenedContextMenu = false;
+}
+
+void uiUpdateContextMenu()
+{
+    nk_mouse_button* leftB = &getContext()->input.mouse.buttons[NK_BUTTON_LEFT];
+    nk_mouse_button* rightB = &getContext()->input.mouse.buttons[NK_BUTTON_RIGHT];
+    bool   openContextMenu = rightB->clicked && !pUserInterface->mContextMenu.mOpenedContextMenu && pUserInterface->mContextMenu.mCreated;
+    bool   tryCloseContextMenu = leftB->clicked && pUserInterface->mContextMenu.mOpenedContextMenu;
+    float2 position = pUserInterface->mContextMenu.mPosition;
+    float2 size = pUserInterface->mContextMenu.mSize;
+    float2 realSize = pUserInterface->mContextMenu.mRealSize;
+    if (tryCloseContextMenu)
+    {
+        float4 bound = f4Make(position.x, position.y, position.x + realSize.x, position.y + realSize.y);
+        if (leftB->clicked_pos.x >= bound.x && leftB->clicked_pos.x <= bound.z && leftB->clicked_pos.y >= bound.y &&
+            leftB->clicked_pos.y <= bound.w)
+        {
+            tryCloseContextMenu = false;
+        }
+    }
+
+    if (openContextMenu)
+    {
+        position = f2Make(rightB->clicked_pos.x, rightB->clicked_pos.y);
+        pUserInterface->mContextMenu.mPosition = position;
+
+        uiOpenContextMenu();
+    }
+    if (tryCloseContextMenu)
+    {
+        uiCloseContextMenu();
+    }
+
+    if (pUserInterface->mContextMenu.mOpenedContextMenu)
+    {
+        if (nk_begin(getContext(), "contextmenuwindow", nk_rect(0, 0, 1, 1), UI_WINDOW_NO_SCROLLBAR))
+        {
+            float2 updatedPos = f2Make(position.x - maxf(position.x + realSize.x - pUserInterface->mWidth, 0),
+                                       position.y - maxf(position.y + realSize.y - pUserInterface->mHeight, 0));
+
+            if (nk_popup_begin(getContext(), NK_POPUP_DYNAMIC, "", UI_WINDOW_NO_SCROLLBAR,
+                               nk_rect(updatedPos.x, updatedPos.y, size.x, size.y)))
+            {
+                uiLayoutAutoRows(1);
+                for (uint32_t i = 0; i < pUserInterface->mContextMenu.mCountItems; i++)
+                {
+                    UIContextMenuItem item = pUserInterface->mContextMenu.pItems[i];
+                    if (nk_combo_item_label(getContext(), item.name, NK_TEXT_ALIGN_LEFT))
+                    {
+                        uiCloseContextMenu();
+                        if (item.pOnSelect != NULL)
+                        {
+                            item.pOnSelect(item.pOnSelectUserData);
+                        }
+                    }
+                }
+                float4 bounds = uiLayoutSpaceBounds();
+                pUserInterface->mContextMenu.mRealSize = f2Make(bounds.z, bounds.w * pUserInterface->mContextMenu.mCountItems);
+                nk_popup_end(getContext());
+            }
+            else
+            {
+                uiCloseContextMenu();
+            }
+        }
+        nk_end(getContext());
+    }
+}
+
 void uiWinSpacer(uint32_t widgetCount)
 {
     for (uint32_t i = 0; i < widgetCount; i++)
@@ -1672,6 +1810,8 @@ UIWindowInteraction uiBeginWidgetWindow(const UIWindowDesc* pDesc)
 #if defined(TARGET_IOS) || defined(ANDROID)
     flags |= UI_WINDOW_INIT_MINIMIZED;
 #endif
+
+    flags |= pUserInterface->mCommonWindowFlags;
     if (!existingWindow)
     {
         pUserInterface->mFitCurrentWindowHeight = flags & UI_WINDOW_INIT_HEIGHT_FIT;
@@ -1883,7 +2023,7 @@ void uiEndWidgetGroup() //-V::524
 void uiBeginMenuBar()
 {
     nk_menubar_begin(getContext());
-    nk_layout_row_begin(getContext(), NK_STATIC, 20, 3);
+    nk_layout_row_begin(getContext(), NK_STATIC, 20, 4);
 }
 
 UIWidgetInteraction uiBeginMenuBarLabel(const char* title, uint32_t labelWidth, uint32_t dropdownWidth)
@@ -1916,7 +2056,74 @@ UIWidgetInteraction uiMenuBarItem(const char* title)
     return result;
 }
 
+UIWidgetInteraction uiButtonMenuBarLabel(const char* title, uint32_t labelWidth)
+{
+    ASSERT(title);
+    UIWidgetInteraction result = {};
+    result.type = WIDGET_INTERACTION_PRESSED;
+    nk_context* ctx = getContext();
+    nk_layout_row_push(ctx, (float)labelWidth);
+    result.pressed = nk_button_label_styled(ctx, &ctx->style.menu_button, title);
+    return result;
+}
+
 void uiEndMenuBar() { nk_menubar_end(getContext()); }
+
+// Tab bar
+void uiBeginTabBar(uint32_t maxTabsInRow)
+{
+    pUserInterface->mCurrentTabIdx = 0;
+    nk_menubar_begin(getContext());
+    nk_layout_row_begin(getContext(), NK_STATIC, 25, maxTabsInRow);
+}
+
+UIWidgetInteraction uiTab(const char* title, uint32_t labelWidth, int32_t* pSelectedTab, bool* pActive)
+{
+    ASSERT(title);
+    ASSERT(pUserInterface->mCurrentTabIdx != -1);
+
+    UIWidgetInteraction result = {};
+    result.type = WIDGET_INTERACTION_VISIBLE;
+    if (!*pActive)
+    {
+        pUserInterface->mCurrentTabIdx++;
+        return result;
+    }
+
+    nk_context*    ctx = getContext();
+    struct nk_rect bounds = nk_layout_space_bounds(getContext());
+    nk_layout_row_push(ctx, (float)labelWidth + bounds.h);
+
+    bool wasDeleted = false;
+    bool isSelected = pUserInterface->mCurrentTabIdx == *pSelectedTab;
+#ifndef NK_INCLUDE_STANDARD_BOOL
+    nk_bool internalWasDeleted = false;
+    nk_bool internalSelected = isSelected;
+    nk_menu_tab_label(ctx, title, NK_TEXT_LEFT, &internalSelected, &internalWasDeleted);
+    wasDeleted = (bool)internalWasDeleted;
+    isSelected = (bool)internalSelected;
+#else
+    nk_menu_tab_label(ctx, title, NK_TEXT_LEFT, (nk_bool*)&internalSelected, (nk_bool*)&wasDeleted);
+#endif
+    if (wasDeleted)
+    {
+        *pActive = false;
+    }
+    else if (isSelected)
+    {
+        *pSelectedTab = pUserInterface->mCurrentTabIdx;
+    }
+
+    result.visible = *pActive && pUserInterface->mCurrentTabIdx == *pSelectedTab;
+    pUserInterface->mCurrentTabIdx++;
+    return result;
+}
+
+void uiEndTabBar()
+{
+    pUserInterface->mCurrentTabIdx = -1;
+    nk_menubar_end(getContext());
+}
 
 // Window utilities
 
@@ -2186,6 +2393,15 @@ void uiLayoutRow(UILayoutFormat format, float rowHeight, int widgetCount, const 
     nk_layout_row(getContext(), (nk_layout_format)format, rowHeight, widgetCount, widgetWidths);
 }
 
+void uiLayoutRowBegin(UILayoutFormat format, float rowHeight, int cols)
+{
+    nk_layout_row_begin(getContext(), (nk_layout_format)format, rowHeight, cols);
+}
+
+void uiLayoutRowPush(float ratioOrWidth) { nk_layout_row_push(getContext(), ratioOrWidth); }
+
+void uiLayoutRowEnd() { nk_layout_row_end(getContext()); }
+
 void uiLayoutAutoRows(int colsPerRow) { uiLayoutDynamicRows(0, colsPerRow); }
 
 void uiLayoutAutoTextRows(int colsPerRow) { uiLayoutDynamicTextRows(0, colsPerRow); }
@@ -2228,6 +2444,25 @@ float4 uiLayoutSpaceBounds()
     struct nk_rect windowBounds = nk_window_get_bounds(getContext());
     return { spaceBounds.x - windowBounds.x, spaceBounds.y - windowBounds.y, spaceBounds.w, spaceBounds.h };
 }
+
+void uiPushStyleColor(UIStyleColor style, float4 color)
+{
+    static size_t offsets[UI_COLOR_COUNT];
+    offsets[UI_COLOR_TEXT] = offsetof(nk_style, text.color);
+    offsets[UI_COLOR_SELECT_NORMAL] = offsetof(nk_style, selectable.text_normal);
+    offsets[UI_COLOR_SELECT_HOVER] = offsetof(nk_style, selectable.text_hover);
+    offsets[UI_COLOR_SELECT_PRESSED] = offsetof(nk_style, selectable.text_pressed);
+    offsets[UI_COLOR_SELECT_NORMAL_ACTIVE] = offsetof(nk_style, selectable.text_normal_active);
+    offsets[UI_COLOR_SELECT_HOVER_ACTIVE] = offsetof(nk_style, selectable.text_hover_active);
+    offsets[UI_COLOR_SELECT_PRESSED_ACTIVE] = offsetof(nk_style, selectable.text_pressed_active);
+
+    nk_context* ctx = getContext();
+    uint8_t*    styleData = (uint8_t*)(&ctx->style);
+    styleData = styleData + offsets[style];
+    nk_style_push_color(ctx, (nk_color*)styleData, float4ToNkColor(color));
+}
+
+void uiPopStyleColor() { nk_style_pop_color(getContext()); }
 
 #if CUSTOM_LAYOUT
 // automatically provides widget bounds and advances the layout row if manual mode is not enabled
