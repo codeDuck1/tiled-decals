@@ -38,7 +38,13 @@ PsInVBOpaque VS_MAIN( SV_VertexID(uint) vertexID )
 	INIT_MAIN;
 	PsInVBOpaque Out;
 
-	float4 vertexPos = LoadVertex(vertexID);
+#ifdef PRIMID_FALLBACK
+    uint vertexIndex = LoadByte(gFilteredIndexBuffer, INDEXBUFFER_OFFSET(GEOMSET_OPAQUE) + vertexID << 2);
+    float4 vertexPos = LoadVertex(vertexIndex);
+    Out.primitiveId = vertexID / 3;
+#else
+    float4 vertexPos = LoadVertex(vertexID);
+#endif
 	Out.position = mul(gPerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, vertexPos);
 
 	RETURN(Out);

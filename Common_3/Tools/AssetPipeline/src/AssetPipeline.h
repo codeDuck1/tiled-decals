@@ -194,6 +194,7 @@ typedef struct ProcessedTextureData
     uint32_t mArraySize;
     uint32_t mMipLevels;
     uint32_t mFormat;
+    uint32_t mIndex;
 } ProcessedTextureData;
 
 typedef union TextureSwizzle
@@ -249,6 +250,7 @@ typedef struct ProcessTexturesParams
 
     // Params for Packaging
     bool   mProcessForPackaging;
+    bool   mProcessForAtlas;
     size_t mTextureNameCount;
     char*  pInputFileNameList;
 } ProcessTexturesParams;
@@ -290,8 +292,9 @@ typedef enum PackageOutputPlatform
 
 typedef struct ProcessPackageParams
 {
-    PackageOutputPlatform outputPlatform;
     const char*           outputPackageName;
+    PackageOutputPlatform outputPlatform;
+    bool                  generateAtlas;
 } ProcessPackageParams;
 
 struct RuntimeAnimationSettings

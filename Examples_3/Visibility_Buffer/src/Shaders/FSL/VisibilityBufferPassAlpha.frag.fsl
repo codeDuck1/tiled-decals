@@ -26,19 +26,46 @@
 #include "VisibilityBufferResources.h.fsl"
 #include "GLobal.srt.h"
 
+
+
 ROOT_SIGNATURE(DefaultRootSignature)
+#ifdef PRIMID_FALLBACK
+float4 PS_MAIN( PsInAlphaTested In )
+#else
 float4 PS_MAIN( PsInAlphaTested In, SV_PrimitiveID(uint) primitiveID )
+#endif
 {
 	INIT_MAIN;
 	float4 texColor = f4(0);
 
     float alpha = 0.0f;
+
+
 	const uint texID = In.meshIdx * 3;
+
+#ifdef ATLAS_FALLBACK
+
+	uint diffuseSlice = gAtlasPlacementsBuffer[texID].mAtlasSlice;
+	uint diffuseAtlasIndex = gAtlasPlacementsBuffer[texID].mAtlasIndex;
+	float3 diffuseTexCoord = float3( In.texCoord, float(diffuseSlice) );
+	BeginNonUniformResourceIndex(diffuseAtlasIndex, MAX_ATLAS_COUNT);
+		alpha = SampleTex2DArray(gAtlasTextures[diffuseAtlasIndex], gTextureSampler, diffuseTexCoord).a;
+	EndNonUniformResourceIndex();
+
+#else
+
 	BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
     	alpha = SampleTex2D(gAllTextures[texID], gTextureFilter, In.texCoord).a;
 	EndNonUniformResourceIndex();
 
+#endif
+
     clip(alpha - 0.5f);
 
+#ifdef PRIMID_FALLBACK
+	RETURN(unpackUnorm4x8(PACK_VB_DATA(GEOMSET_ALPHA_CUTOUT, In.primitiveId)));
+#else
 	RETURN(unpackUnorm4x8(PACK_VB_DATA(GEOMSET_ALPHA_CUTOUT, primitiveID)));
+#endif
+
 }

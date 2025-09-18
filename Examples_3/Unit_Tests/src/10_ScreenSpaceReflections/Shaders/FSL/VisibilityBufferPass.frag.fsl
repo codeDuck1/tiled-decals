@@ -32,6 +32,15 @@ STRUCT(PsOut)
 };
 
 ROOT_SIGNATURE(DefaultRootSignature)
+#ifdef PRIMID_FALLBACK
+PsOut PS_MAIN( PsInOpaque In )
+{
+    INIT_MAIN;
+	PsOut Out;
+	Out.VBData = unpackUnorm4x8( PACK_VB_DATA(GEOMSET_OPAQUE, In.primitiveId));
+	RETURN(Out);
+}
+#else
 PsOut PS_MAIN( PsInOpaque In, SV_PrimitiveID(uint) primitiveID )
 {
 	INIT_MAIN;
@@ -39,3 +48,4 @@ PsOut PS_MAIN( PsInOpaque In, SV_PrimitiveID(uint) primitiveID )
 	Out.VBData = unpackUnorm4x8( PACK_VB_DATA(GEOMSET_OPAQUE, primitiveID));
 	RETURN(Out);
 }
+#endif

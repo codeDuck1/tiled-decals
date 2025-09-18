@@ -69,9 +69,9 @@
 #include "./Shaders/FSL/CopyDepth.srt.h"
 #include "./Shaders/FSL/TriangleFiltering.srt.h"
 
-#define MAX_PLANES  4
-#define SCENE_SCALE 10.0f
-
+#define MAX_PLANES                  4
+#define SCENE_SCALE                 10.0f
+#define MIN_BINDLESS_TEXTURES_COUNT 1024
 #define FOREACH_SETTING(X)       \
     X(AddGeometryPassThrough, 0) \
     X(BindlessSupported, 1)
@@ -274,6 +274,9 @@ static bool gSSSRSupported;
 
 UniformExtendedCamData gUniformDataExtenedCamera;
 bool                   gUseEnvMap;
+
+bool gUsingTextureAtlasFallback = false;
+bool gUsingPrimitiveIDFallback = false;
 
 // We are rendering the scene (geometry, skybox, ...) at this resolution, UI at window resolution (mSettings.mWidth, mSettings.mHeight)
 // Render scene at gSceneRes
@@ -556,6 +559,15 @@ public:
         {
             ShowUnsupportedMessage(getUnsupportedGPUMsg());
             return false;
+        }
+        if (pRenderer->pGpu->mMaxBoundTextures < MIN_BINDLESS_TEXTURES_COUNT)
+        {
+            gUsingTextureAtlasFallback = true;
+        }
+
+        if (pRenderer->pGpu->mPrimitiveIdSupported == false)
+        {
+            gUsingPrimitiveIDFallback = true;
         }
         setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
 
@@ -988,13 +1000,21 @@ public:
         uint32_t visibilityBufferFilteredIndexCount[NUM_GEOMETRY_SETS] = {};
 
         PackageLoadDesc packageLoadDesc = {};
-        packageLoadDesc.packageName = "SanMiguelPak.buny";
+        if (gUsingTextureAtlasFallback)
+        {
+            packageLoadDesc.packageName = "SanMiguelPak.fallback.buny";
+        }
+        else
+        {
+            packageLoadDesc.packageName = "SanMiguelPak.buny";
+        }
         packageLoadDesc.loadGeoData = false;
         packageLoadDesc.loadTexData = true;
         packageLoadDesc.pGeometryBuffer = NULL;
         packageLoadDesc.pGeometryBufferLayout = NULL;
         packageLoadDesc.pOnGeometryLoaded = NULL;
         packageLoadDesc.pOnGeometryLoadedUserData = NULL;
+        packageLoadDesc.createAtlas = gUsingTextureAtlasFallback;
         packageLoadDesc.ppOutPackage = &pPackage;
         if (!addResourcesFromPackage(&packageLoadDesc))
         {
@@ -1719,7 +1739,16 @@ public:
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
-            cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+
+            if (gUsingPrimitiveIDFallback)
+            {
+                cmdExecuteIndirect(cmd, INDIRECT_DRAW, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+            }
+            else
+            {
+                cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+            }
+
             cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
         }
 
@@ -2225,9 +2254,20 @@ public:
 
         persistentSetParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBPassTexture);
         persistentSetParams[0].ppTextures = &pRenderTargetVBPass->pTexture;
-        persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gAllTextures);
-        persistentSetParams[1].mCount = (uint32_t)gAllTexturesCount;
-        persistentSetParams[1].ppTextures = pPackage->ppAllTextures;
+
+        if (gUsingTextureAtlasFallback)
+        {
+            persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasTextures);
+            persistentSetParams[1].mCount = (uint32_t)pPackage->mAtlasCount;
+            persistentSetParams[1].ppTextures = pPackage->ppAtlasTextures;
+        }
+        else
+        {
+            persistentSetParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gAllTextures);
+            persistentSetParams[1].mCount = (uint32_t)gAllTexturesCount;
+            persistentSetParams[1].ppTextures = pPackage->ppAllTextures;
+        }
+
         persistentSetParams[2].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexPositionBuffer);
         persistentSetParams[2].ppBuffers = &pSanMiguelModel->pVertexBuffers[0];
         persistentSetParams[3].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexTexCoordBuffer);
@@ -2284,7 +2324,17 @@ public:
         persistentSetParams[28].mIndex = SRT_RES_IDX(SrtData, Persistent, gScramblingTileBuffer);
         persistentSetParams[28].ppBuffers = &pSSSR_ScramblingTileBuffer;
 
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 29, persistentSetParams);
+        if (gUsingTextureAtlasFallback)
+        {
+            persistentSetParams[29].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasPlacementsBuffer);
+            persistentSetParams[29].mCount = 1;
+            persistentSetParams[29].ppBuffers = &pPackage->pAtlasPlacementsBuffer;
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 30, persistentSetParams);
+        }
+        else
+        {
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 29, persistentSetParams);
+        }
 
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
@@ -2482,8 +2532,8 @@ public:
         addShader(pRenderer, &triangleFilteringShaderDesc, &pShaderTriangleFiltering);
 
         ShaderLoadDesc shaderVBrepass = {};
-        shaderVBrepass.mVert.pFileName = "visibilityBufferPass.vert";
-        shaderVBrepass.mFrag.pFileName = "visibilityBufferPass.frag";
+        shaderVBrepass.mVert.pFileName = gUsingPrimitiveIDFallback ? "visibilityBufferPass_primid.vert" : "visibilityBufferPass.vert";
+        shaderVBrepass.mFrag.pFileName = gUsingPrimitiveIDFallback ? "visibilityBufferPass_primid.frag" : "visibilityBufferPass.frag";
 
         // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
         bool addGeometryPassThrough = gSettings.mAddGeometryPassThrough;
@@ -2496,8 +2546,19 @@ public:
         addShader(pRenderer, &shaderVBrepass, &pShaderVBBufferPass[GEOMSET_OPAQUE]);
 
         ShaderLoadDesc visibilityBufferPassAlphaShaderDesc = {};
-        visibilityBufferPassAlphaShaderDesc.mVert.pFileName = "visibilityBufferPassAlpha.vert";
-        visibilityBufferPassAlphaShaderDesc.mFrag.pFileName = "visibilityBufferPassAlpha.frag";
+        visibilityBufferPassAlphaShaderDesc.mVert.pFileName =
+            gUsingPrimitiveIDFallback ? "visibilityBufferPassAlpha_primid.vert" : "visibilityBufferPassAlpha.vert";
+
+        if (gUsingTextureAtlasFallback)
+        {
+            visibilityBufferPassAlphaShaderDesc.mFrag.pFileName =
+                gUsingPrimitiveIDFallback ? "visibilityBufferPassAlpha_atlas_primid.frag" : "visibilityBufferPassAlpha_atlas.frag";
+        }
+        else
+        {
+            visibilityBufferPassAlphaShaderDesc.mFrag.pFileName =
+                gUsingPrimitiveIDFallback ? "visibilityBufferPassAlpha_primid.frag" : "visibilityBufferPassAlpha.frag";
+        }
 
         if (addGeometryPassThrough)
         {
@@ -2509,7 +2570,8 @@ public:
 
         ShaderLoadDesc visibilityBufferShadeShaderDesc = {};
         visibilityBufferShadeShaderDesc.mVert.pFileName = "visibilityBufferShade.vert";
-        visibilityBufferShadeShaderDesc.mFrag.pFileName = "visibilityBufferShade.frag";
+        visibilityBufferShadeShaderDesc.mFrag.pFileName =
+            gUsingTextureAtlasFallback ? "visibilityBufferShade_atlas.frag" : "visibilityBufferShade.frag";
         addShader(pRenderer, &visibilityBufferShadeShaderDesc, &pShaderVBShade);
 
         ShaderLoadDesc skyboxShaderDesc = {};

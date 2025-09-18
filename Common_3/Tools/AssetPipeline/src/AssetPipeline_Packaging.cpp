@@ -33,6 +33,8 @@
 
 #include "../../BunyArchive/Buny.h"
 
+#include "../../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
+
 #define FILE_NAME_LEN     64
 #define MAX_PACKAGE_LIMIT 512
 static const uint16_t          TEX_IDX_INVALID = (uint16_t)-1;
@@ -40,7 +42,11 @@ static const ResourceDirectory INTERMEDIATE_RD = RD_MIDDLEWARE_4;
 
 bool PackagingCleanup(PackagingData* pPackagingData, size_t gltfCount);
 bool StorePackageMetadata(ResourceDirectory outRD, const char* outFileName, PackageDesc* pPackageMetadata);
+
+bool StoreAtlasData(ResourceDirectory outRD, const char* outFileName, const AtlasTextureDesc* atlasDesc,
+                    const AtlasPlacement* atlasPlacements);
 bool StoreTexureMetadata(ResourceDirectory outRD, const char* outFileName, TexturePackagedDesc* pTextureMetadata);
+
 bool PackageAssets(const char filesToPackage[][FILE_NAME_LEN], size_t filesToPackageCount, ResourceDirectory outputResourceDirectory,
                    const char* packageName);
 bool ValidatePackage(ResourceDirectory outputResourceDirectory, const char* packageName, const char filesToPackage[][FILE_NAME_LEN],
@@ -267,8 +273,14 @@ bool ProcessPackaging(AssetPipelineParams* assetParams, ProcessPackageParams* pa
         }
         ReleaseSkeletonAndAnimationParams(discoveredAnimations.pSkeletonAndAnimations);
     }
+
+    bool                  bCreateAtlasData = packageParams->generateAtlas;
+    AtlasPlacement*       atlasPlacements = NULL;
+    ProcessedTextureData* pProcessedTextureData = NULL;
     // Finally process the textures. Each processed GLTF will have one texture set.
-    size_t currNameIndex = 0;
+    size_t                currNameIndex = 0;
+    size_t                currTextureIndex = 0;
+
     for (uint32_t geoIndex = 0; geoIndex < fullPackagingData.pPackageMetadata->mGeoCount; ++geoIndex)
     {
         const char* processedFileName = fullPackagingData.pPackageMetadata->pGeoNames + currNameIndex;
@@ -362,12 +374,15 @@ bool ProcessPackaging(AssetPipelineParams* assetParams, ProcessPackageParams* pa
 
         TexturePackagedDesc* pTextureMetadata = &fullPackagingData.pTextureMetadata[geoIndex];
         texturesParams.mProcessForPackaging = true;
+        texturesParams.mProcessForAtlas = packageParams->generateAtlas;
         texturesParams.mTextureNameCount = pTextureMetadata->mTextureCount;
         texturesParams.pInputFileNameList = pTextureMetadata->pTextureNames;
 
+        texturesParams.ppOutProcessedTextureData = &pProcessedTextureData;
+
         bool errorOccured = ProcessTextures(&texProcessParams, &texturesParams);
 
-        if (!errorOccured)
+        if (!errorOccured && pProcessedTextureData)
         {
             size_t nameIndex = 0;
             // Save the processed texturenames to be packaged
@@ -388,9 +403,166 @@ bool ProcessPackaging(AssetPipelineParams* assetParams, ProcessPackageParams* pa
                     LOGF(LogLevel::eWARNING, "Path truncated");
                 }
                 nameIndex += texNameLength;
+
+                pProcessedTextureData[currTextureIndex].mIndex = (uint32_t)currTextureIndex;
+                currTextureIndex++;
             }
         }
     }
+
+    AtlasTextureDesc* aAtlasTextures = NULL;
+
+    if (bCreateAtlasData && pProcessedTextureData)
+    {
+        int (*findAtlasIndex)(const AtlasTextureDesc*, uint32_t, uint32_t, TinyImageFormat) =
+            [](const AtlasTextureDesc* atlases, uint32_t width, uint32_t height, TinyImageFormat fmt) -> int
+        {
+            for (int i = 0; i < arrlen(atlases); ++i)
+            {
+                const AtlasTextureDesc* pCurr = atlases + i;
+
+                if (pCurr->mWidth == width && pCurr->mHeight == height && pCurr->mFormat == fmt)
+                    return i;
+            }
+            return -1;
+        };
+
+        /// atlas slice size should be the first one.
+
+        // now with these sorted, we need to know the unique sizes of texture, and how much of each we have
+        AtlasTextureDesc* pCurrentAtlas = NULL;
+
+        // collecting information of how many texture of each resolution we have
+        for (uint32_t i = 0; i < arrlen(pProcessedTextureData); i++)
+        {
+            ProcessedTextureData* pCurrTexture = pProcessedTextureData + i;
+
+            int atlasIndex =
+                findAtlasIndex(aAtlasTextures, pCurrTexture->mWidth, pCurrTexture->mHeight, (TinyImageFormat)pCurrTexture->mFormat);
+            bool needNewAtlas = atlasIndex == -1;
+
+            if (needNewAtlas)
+            {
+                atlasIndex = (int)arrlen(aAtlasTextures);
+                AtlasTextureDesc newAtlas = {};
+                newAtlas.mWidth = pCurrTexture->mWidth;
+                newAtlas.mHeight = pCurrTexture->mHeight;
+                newAtlas.mSliceCount = 0;
+                newAtlas.mFormat = (TinyImageFormat)pCurrTexture->mFormat;
+                newAtlas.mMipLevels = pCurrTexture->mMipLevels;
+                arrpush(aAtlasTextures, newAtlas);
+            }
+
+            pCurrentAtlas = aAtlasTextures + atlasIndex; //-V769
+
+            AtlasPlacement atlasPlacement = {};
+            // store atlas index and slice together
+            atlasPlacement.mAtlasIndex = atlasIndex;
+            atlasPlacement.mAtlasSlice = pCurrentAtlas->mSliceCount;
+            atlasPlacement.mTextureIndex = pCurrTexture->mIndex;
+            atlasPlacement.mFlags = ATLAS_PLACEMENT_DEFAULT;
+
+            pCurrentAtlas->mSliceCount++;
+            arrpush(atlasPlacements, atlasPlacement);
+        }
+
+        // reorder them by texture index so they are ready to be serialized in the package
+        std::qsort(atlasPlacements, arrlen(atlasPlacements), sizeof(AtlasPlacement),
+                   [](const void* a, const void* b)
+                   {
+                       const AtlasPlacement* placementA = static_cast<const AtlasPlacement*>(a);
+                       const AtlasPlacement* placementB = static_cast<const AtlasPlacement*>(b);
+
+                       uint32_t indexA = placementA->mTextureIndex;
+                       uint32_t indexB = placementB->mTextureIndex;
+                       if (indexA < indexB)
+                           return -1;
+                       else if (indexA > indexB)
+                           return 1;
+
+                       return 0;
+                   });
+
+        // mark last placement in each atlas
+        for (uint32_t i = 0; i < arrlen(atlasPlacements); i++)
+        {
+            AtlasPlacement*   currPlacement = atlasPlacements + i;
+            uint32_t          atlasIndex = currPlacement->mAtlasIndex;
+            uint32_t          sliceIndex = currPlacement->mAtlasSlice;
+            AtlasTextureDesc* currAtlas = aAtlasTextures + atlasIndex;
+            if (sliceIndex == currAtlas->mSliceCount - 1)
+            {
+                currPlacement->mFlags = ATLAS_PLACEMENT_LAST_PLACEMENT;
+            }
+        }
+
+        int (*findAtlasPlacement)(const AtlasPlacement*, uint32_t) = [](const AtlasPlacement* placements, uint32_t textureIndex) -> int
+        {
+            for (int i = 0; i < arrlen(placements); ++i)
+            {
+                const AtlasPlacement* pCurr = placements + i;
+
+                if (pCurr->mTextureIndex == textureIndex)
+                    return i;
+            }
+            return -1;
+        };
+
+        // calculate placements which would be used in shaders.
+        for (uint32_t geoIndex = 0; geoIndex < fullPackagingData.pPackageMetadata->mGeoCount; ++geoIndex)
+        {
+            uint32_t meshCount = (uint32_t)fullPackagingData.pTextureMetadata[geoIndex].mMeshCount;
+            for (uint32_t meshIndex = 0; meshIndex < meshCount; meshIndex++)
+            {
+                TextureBundleID texBundleID = fullPackagingData.pTextureMetadata[geoIndex].pTextureBundleIDs[meshIndex];
+
+                TextureID colorTexID = GET_COLOR_TEXID(texBundleID);
+                TextureID normTexID = GET_NORMAL_TEXID(texBundleID);
+                TextureID specTexID = GET_SPEC_TEXID(texBundleID);
+
+                for (uint32_t textureType = 0; textureType < 3; textureType++)
+                {
+                    uint32_t texIndex = 0;
+
+                    if (textureType == 0)
+                    {
+                        texIndex = colorTexID;
+                    }
+                    else if (textureType == 1)
+                    {
+                        texIndex = normTexID;
+                    }
+                    else
+                    {
+                        texIndex = specTexID;
+                    }
+
+                    int placementIndex = findAtlasPlacement(atlasPlacements, texIndex);
+
+                    ASSERT(placementIndex >= 0);
+                    AtlasPlacement atlasPlacement = atlasPlacements[placementIndex]; //-V595
+                    arrpush(atlasPlacements, atlasPlacement);
+                }
+            }
+        }
+    }
+
+    for (uint32_t i = 0; i < arrlen(pProcessedTextureData); i++)
+    {
+        bdestroy(&pProcessedTextureData[i].mOutputFilePath);
+    }
+    arrfree(pProcessedTextureData);
+
+    if (bCreateAtlasData)
+    {
+        fullPackagingData.pPackageMetadata->mTextureAtlasNodeID = filesToPackageCount;
+        const char atlasTexturesName[] = "AtlasTextures";
+        StoreAtlasData(INTERMEDIATE_RD, atlasTexturesName, aAtlasTextures, atlasPlacements);
+        strcpy(filesToPackage[filesToPackageCount], atlasTexturesName);
+        filesToPackageCount++;
+    }
+    arrfree(aAtlasTextures);
+    arrfree(atlasPlacements);
 
     const char packageMetadataName[] = "packageMetadata";
     StorePackageMetadata(INTERMEDIATE_RD, packageMetadataName, fullPackagingData.pPackageMetadata);
@@ -429,6 +601,8 @@ bool InitPackageMetadataForPackage(uint32_t processedFileCount, PackageDesc* out
     outPackageMetadata->pTextureStartNodeIds = (size_t*)tf_calloc(processedFileCount, sizeof(size_t));
     outPackageMetadata->mNameBufferSize = 0;
     outPackageMetadata->pGeoNames = NULL;
+
+    outPackageMetadata->mTextureAtlasNodeID = 0;
 
     return true;
 }
@@ -595,8 +769,11 @@ bool StorePackageMetadata(ResourceDirectory outRD, const char* outFileName, Pack
         totalWriteSize +=
             fsWriteToStream(&fStream, pPackageMetadata->pAnimationNodeIDRanges, pPackageMetadata->mGeoCount * sizeof(AnimationNodeIDRange));
         totalWriteSize += fsWriteToStream(&fStream, pPackageMetadata->pTextureStartNodeIds, pPackageMetadata->mGeoCount * sizeof(size_t));
+
+        totalWriteSize += fsWriteToStream(&fStream, &pPackageMetadata->mTextureAtlasNodeID, sizeof(size_t));
         totalWriteSize += fsWriteToStream(&fStream, &pPackageMetadata->mNameBufferSize, sizeof(size_t));
         totalWriteSize += fsWriteToStream(&fStream, pPackageMetadata->pGeoNames, sizeof(char) * pPackageMetadata->mNameBufferSize);
+
 
         size_t intendedWriteSize = 0;
         intendedWriteSize += TF_PAK_HEADER_SIZE * sizeof(char);
@@ -605,12 +782,56 @@ bool StorePackageMetadata(ResourceDirectory outRD, const char* outFileName, Pack
         intendedWriteSize += pPackageMetadata->mGeoCount * sizeof(size_t);
         intendedWriteSize += pPackageMetadata->mGeoCount * sizeof(AnimationNodeIDRange);
         intendedWriteSize += pPackageMetadata->mGeoCount * sizeof(size_t);
+		intendedWriteSize += sizeof(size_t);
         intendedWriteSize += sizeof(size_t);
         intendedWriteSize += sizeof(char) * pPackageMetadata->mNameBufferSize;
 
         if (totalWriteSize != intendedWriteSize)
         {
             LOGF(eERROR, "Error in writing out the PackageMetadata blob");
+            status = false;
+        }
+
+        if (!fsCloseStream(&fStream))
+        {
+            LOGF(eERROR, "Failed to close write stream for file '%s'.", outFileName);
+            status = false;
+        }
+    }
+
+    return status;
+}
+
+/*
+ * Save the packageMetadatablob to be packaged.
+ * Contains the number of processed geo binary files and the names
+ */
+bool StoreAtlasData(ResourceDirectory outRD, const char* outFileName, const AtlasTextureDesc* atlasDescriptors,
+                    const AtlasPlacement* atlasPlacements)
+{
+    bool       status = true;
+    FileStream fStream = {};
+    if (!fsOpenStreamFromPath(outRD, outFileName, FM_WRITE_ALLOW_READ, &fStream))
+    {
+        LOGF(eERROR, "Couldn't open file '%s' for write.", outFileName);
+        status = false;
+    }
+    else
+    {
+        // Write out the number of atlased textures
+        uint32_t placementsCount = (uint32_t)arrlen(atlasPlacements);
+        uint32_t atlasCount = (uint32_t)arrlen(atlasDescriptors);
+        size_t   expectedWriteSize =
+            sizeof(uint32_t) + sizeof(uint32_t) + sizeof(AtlasTextureDesc) * atlasCount + sizeof(AtlasPlacement) * placementsCount;
+        // write the full array
+        size_t totalWriteSize = 0;
+        totalWriteSize += fsWriteToStream(&fStream, &atlasCount, sizeof(uint32_t));
+        totalWriteSize += fsWriteToStream(&fStream, atlasDescriptors, sizeof(AtlasTextureDesc) * atlasCount);
+        totalWriteSize += fsWriteToStream(&fStream, &placementsCount, sizeof(uint32_t));
+        totalWriteSize += fsWriteToStream(&fStream, atlasPlacements, sizeof(AtlasPlacement) * placementsCount);
+        if (totalWriteSize != expectedWriteSize)
+        {
+            LOGF(eERROR, "Error in writing out Atlas textures blob");
             status = false;
         }
 

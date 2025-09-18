@@ -124,6 +124,35 @@ PsOut PS_MAIN( PsIn In )
 	uint diffuseID  = meshIdx * TEXTURES_PER_MESH;
 	uint normID		= diffuseID + 1;
 	uint specID		= diffuseID + 2;
+
+#ifdef ATLAS_FALLBACK
+
+	AtlasPlacement diffPlacement = gAtlasPlacementsBuffer[diffuseID];
+	AtlasPlacement normPlacement = gAtlasPlacementsBuffer[normID];
+	AtlasPlacement specPlacement = gAtlasPlacementsBuffer[specID];
+
+	uint diffuseAtlasIndex = diffPlacement.mAtlasIndex;
+	uint normAtlasIndex = normPlacement.mAtlasIndex;
+	uint specAtlasIndex = specPlacement.mAtlasIndex;
+	
+	float3 diffuseTexCoord = float3( texCoord, float(diffPlacement.mAtlasSlice) );
+	float3 normalTexCoord = float3( texCoord, float(normPlacement.mAtlasSlice) );
+	float3 specularTexCoord = float3( texCoord, float(specPlacement.mAtlasSlice) );
+	
+	BeginNonUniformResourceIndex(diffuseAtlasIndex, MAX_ATLAS_COUNT);
+		diffuseColor = SampleGradTex2DArray(gAtlasTextures[diffuseAtlasIndex], gDefaultSampler, diffuseTexCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+
+	BeginNonUniformResourceIndex(normAtlasIndex, MAX_ATLAS_COUNT);
+		normalMapData = SampleGradTex2DArray(gAtlasTextures[normAtlasIndex], gDefaultSampler, normalTexCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+
+	BeginNonUniformResourceIndex(specAtlasIndex, MAX_ATLAS_COUNT);
+		specularColor = SampleGradTex2DArray(gAtlasTextures[specAtlasIndex], gDefaultSampler, specularTexCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+
+#else
+
 	BeginNonUniformResourceIndex(normID, MAX_TEXTURE_UNITS);
 		normalMapData = SampleGradTex2D(gAllTextures[normID], gDefaultSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
@@ -133,6 +162,8 @@ PsOut PS_MAIN( PsIn In )
 	BeginNonUniformResourceIndex(specID, MAX_TEXTURE_UNITS);
 		specularColor = SampleGradTex2D(gAllTextures[specID], gDefaultSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
+
+#endif 
 
 	// reconstruct encoded normals...
 	float3 reconstructedNormalMap;

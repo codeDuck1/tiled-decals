@@ -26,9 +26,9 @@
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleShared.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
 #include "ShaderDefs.h.fsl"
+#include "VisibilityBufferResources.h.fsl"
 #include "Particle.srt.h"
 #include "SceneLighting.h.fsl"
-#include "VisibilityBufferResources.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleUtils.h.fsl"
 
 STRUCT(VSOutput)

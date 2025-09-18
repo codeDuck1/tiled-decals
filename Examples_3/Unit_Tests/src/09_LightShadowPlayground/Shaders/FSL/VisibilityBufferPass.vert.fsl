@@ -33,7 +33,14 @@ PsInOpaque VS_MAIN(SV_VertexID(uint) vertexID)
     INIT_MAIN;
     PsInOpaque Out;
 
+#ifdef PRIMID_FALLBACK
+    uint vertexIndex = LoadByte(gFilteredIndexBuffer, INDEXBUFFER_OFFSET(GEOMSET_OPAQUE) + vertexID << 2);
+    float4 vertexPos = LoadVertex(vertexIndex);
+    Out.primitiveId = vertexID / 3;
+#else
     float4 vertexPos = LoadVertex(vertexID);
+#endif
+
 	#if FT_MULTIVIEW
 		Out.position = mul(gObjectUniformBlockPerDraw.mWorldViewProjMat.mat[VR_VIEW_ID], vertexPos);
 	#else

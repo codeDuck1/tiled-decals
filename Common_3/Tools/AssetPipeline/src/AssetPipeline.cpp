@@ -3143,6 +3143,10 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
                 flagIndex++;
                 packageParams.outputPackageName = assetParams->mFlags[flagIndex];
             }
+            else if (STRCMP(flag, "--atlas"))
+            {
+                packageParams.generateAtlas = true;
+            }
         }
 
         BeginAssetPipelineSection("ProcessPackaging");

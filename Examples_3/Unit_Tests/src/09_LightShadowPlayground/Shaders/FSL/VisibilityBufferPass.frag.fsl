@@ -28,6 +28,15 @@
 #include "VisibilityBufferResourcesUtil.h.fsl"
 
 ROOT_SIGNATURE(DefaultRootSignature)
+#ifdef PRIMID_FALLBACK
+float4 PS_MAIN( PsInOpaque In )
+{
+    INIT_MAIN;
+    float4 Out;
+    Out = unpackUnorm4x8( PACK_VB_DATA(GEOMSET_OPAQUE, In.primitiveId));
+    RETURN(Out);
+}
+#else
 float4 PS_MAIN( PsInOpaque In, SV_PrimitiveID(uint) primitiveID )
 {
 	INIT_MAIN;
@@ -35,3 +44,4 @@ float4 PS_MAIN( PsInOpaque In, SV_PrimitiveID(uint) primitiveID )
 	Out = unpackUnorm4x8( PACK_VB_DATA(GEOMSET_OPAQUE, primitiveID));
 	RETURN(Out);
 }
+#endif 

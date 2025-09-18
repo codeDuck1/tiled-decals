@@ -26,6 +26,7 @@
         DECL_CBUFFER(Persistent, CBUFFER(VBConstantBufferData), gVBConstantBuffer)
         DECL_CBUFFER(Persistent, CBUFFER(cbLightsData), gCBLights)
         DECL_CBUFFER(Persistent, CBUFFER(cbDLightsData), gCBDLights)
+        DECL_BUFFER(Persistent, Buffer(AtlasPlacement), gAtlasPlacementsBuffer)
         DECL_BUFFER(Persistent, ByteBuffer, gVertexPositionBuffer)
         DECL_BUFFER(Persistent, ByteBuffer, gVertexTexCoordBuffer)
         DECL_BUFFER(Persistent, ByteBuffer, gVertexNormalBuffer)
@@ -52,6 +53,7 @@
         DECL_TEXTURE(Persistent, Tex2D(float4), gSceneTexture)
         DECL_TEXTURE(Persistent, Tex2D(float4), gDepthTexture)
         DECL_TEXTURE(Persistent, Tex2D(float4), gSSRTexture)
+        DECL_ARRAY_TEXTURES(Persistent, Tex2DArray(float4), gAtlasTextures, MAX_ATLAS_COUNT)
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gAllTextures, MAX_TEXTURE_UNITS)
 END_SRT_SET(Persistent)
 

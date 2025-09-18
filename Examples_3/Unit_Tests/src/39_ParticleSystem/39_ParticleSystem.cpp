@@ -73,8 +73,9 @@
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h" // Must be the last include in a cpp file
 
-#define SCENE_SCALE 1.0f
-#define EPSILON     (1.e-4f)
+#define SCENE_SCALE                 1.0f
+#define EPSILON                     (1.e-4f)
+#define MIN_BINDLESS_TEXTURES_COUNT 1024
 #if defined(ANDROID)
 #define RESOLUTION_FACTOR 0.5f
 #else
@@ -121,6 +122,9 @@ struct ConfigSettings
 } gGpuSettings;
 
 #define CUBE_SHADOWS_FACE_SIZE 128
+
+bool gUsingTextureAtlasFallback = false;
+bool gUsingPrimitiveIDFallback = false;
 
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
@@ -496,6 +500,16 @@ public:
             ShowUnsupportedMessage(getUnsupportedGPUMsg());
             return false;
         }
+
+        if (pRenderer->pGpu->mMaxBoundTextures < MIN_BINDLESS_TEXTURES_COUNT)
+        {
+            gUsingTextureAtlasFallback = true;
+        }
+
+        if (pRenderer->pGpu->mPrimitiveIdSupported == false)
+        {
+            gUsingPrimitiveIDFallback = true;
+        }
         setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
 
         if (gGpuSettings.mUseRelaxedThreadGroups)
@@ -605,7 +619,7 @@ public:
                                       ADDRESS_MODE_REPEAT,
                                       ADDRESS_MODE_REPEAT,
                                       0.0f,
-                                      false,
+                                      true,
                                       0.0f,
                                       0.0f,
                                       8.0f };
@@ -950,7 +964,14 @@ public:
         initHiresTimer(&sceneLoadTimer);
 
         PackageLoadDesc packageLoadDesc = {};
-        packageLoadDesc.packageName = "SanMiguelPak.buny";
+        if (gUsingTextureAtlasFallback)
+        {
+            packageLoadDesc.packageName = "SanMiguelPak.fallback.buny";
+        }
+        else
+        {
+            packageLoadDesc.packageName = "SanMiguelPak.buny";
+        }
         packageLoadDesc.loadGeoData = false;
         packageLoadDesc.loadTexData = true;
         packageLoadDesc.pGeometryBuffer = NULL;
@@ -958,6 +979,7 @@ public:
         packageLoadDesc.geometryLoadFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
         packageLoadDesc.pOnGeometryLoaded = NULL;
         packageLoadDesc.pOnGeometryLoadedUserData = NULL;
+        packageLoadDesc.createAtlas = gUsingTextureAtlasFallback;
         packageLoadDesc.ppOutPackage = &pPackage;
         if (!addResourcesFromPackage(&packageLoadDesc))
         {
@@ -2281,7 +2303,7 @@ public:
 
         // Persistent descriptor set
         {
-            DescriptorData persistentParams[36] = {};
+            DescriptorData persistentParams[37] = {};
             persistentParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gDownsampledDepthBuffer);
             persistentParams[0].ppTextures = &pRenderTargetDownsampleDepth->pTexture;
             persistentParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gBitfieldBuffer);
@@ -2314,9 +2336,20 @@ public:
             persistentParams[13].ppTextures = &pRenderTargetShadow->pTexture;
             persistentParams[14].mIndex = SRT_RES_IDX(SrtData, Persistent, gMeshConstantsBuffer);
             persistentParams[14].ppBuffers = &pMeshConstantsBuffer;
-            persistentParams[15].mIndex = SRT_RES_IDX(SrtData, Persistent, gAllTextures);
-            persistentParams[15].mCount = (uint32_t)gAllTexturesCount;
-            persistentParams[15].ppTextures = pPackage->ppAllTextures;
+
+            if (gUsingTextureAtlasFallback)
+            {
+                persistentParams[15].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasTextures);
+                persistentParams[15].mCount = (uint32_t)pPackage->mAtlasCount;
+                persistentParams[15].ppTextures = pPackage->ppAtlasTextures;
+            }
+            else
+            {
+                persistentParams[15].mIndex = SRT_RES_IDX(SrtData, Persistent, gAllTextures);
+                persistentParams[15].mCount = (uint32_t)gAllTexturesCount;
+                persistentParams[15].ppTextures = pPackage->ppAllTextures;
+            }
+
             persistentParams[16].mIndex = SRT_RES_IDX(SrtData, Persistent, gLightClustersCount);
             persistentParams[16].ppBuffers = &pLightClustersCount;
             persistentParams[17].mIndex = SRT_RES_IDX(SrtData, Persistent, gLightClusters);
@@ -2360,9 +2393,30 @@ public:
 #if defined(REMOTE_SERVER)
             persistentParams[35].mIndex = SRT_RES_IDX(SrtData, Persistent, gBlitInput);
             persistentParams[35].ppTextures = &pResolvedOITTarget->pTexture;
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 36, persistentParams);
+
+            if (gUsingTextureAtlasFallback)
+            {
+                persistentParams[36].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasPlacementsBuffer);
+                persistentParams[36].mCount = 1;
+                persistentParams[36].ppBuffers = &pPackage->pAtlasPlacementsBuffer;
+                updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 37, persistentParams);
+            }
+            else
+            {
+                updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 36, persistentParams);
+            }
 #else
-            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 35, persistentParams);
+            if (gUsingTextureAtlasFallback)
+            {
+                persistentParams[35].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasPlacementsBuffer);
+                persistentParams[35].mCount = 1;
+                persistentParams[35].ppBuffers = &pPackage->pAtlasPlacementsBuffer;
+                updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 36, persistentParams);
+            }
+            else
+            {
+                updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 35, persistentParams);
+            }
 #endif
         }
 
@@ -2719,10 +2773,23 @@ public:
         shadowPassAlpha.mVert.pFileName = "shadow_pass_alpha.vert";
         shadowPassAlpha.mFrag.pFileName = "shadow_pass_alpha.frag";
 
-        vbPass.mVert.pFileName = "visibilityBuffer_pass.vert";
-        vbPass.mFrag.pFileName = "visibilityBuffer_pass.frag";
-        vbPassAlpha.mVert.pFileName = "visibilityBuffer_pass_alpha.vert";
-        vbPassAlpha.mFrag.pFileName = "visibilityBuffer_pass_alpha.frag";
+        if (gUsingTextureAtlasFallback)
+        {
+            shadowPassAlpha.mFrag.pFileName = "shadow_pass_alpha_atlas.frag";
+        }
+
+        vbPass.mVert.pFileName = gUsingPrimitiveIDFallback ? "visibilityBuffer_pass_primid.vert" : "visibilityBuffer_pass.vert";
+        vbPass.mFrag.pFileName = gUsingPrimitiveIDFallback ? "visibilityBuffer_pass_primid.frag" : "visibilityBuffer_pass.frag";
+        vbPassAlpha.mVert.pFileName =
+            gUsingPrimitiveIDFallback ? "visibilityBuffer_pass_alpha_primid.vert" : "visibilityBuffer_pass_alpha.vert";
+        vbPassAlpha.mFrag.pFileName =
+            gUsingPrimitiveIDFallback ? "visibilityBuffer_pass_alpha_primid.frag" : "visibilityBuffer_pass_alpha.frag";
+
+        if (gUsingTextureAtlasFallback)
+        {
+            vbPassAlpha.mFrag.pFileName =
+                gUsingPrimitiveIDFallback ? "visibilityBuffer_pass_alpha_atlas_primid.frag" : "visibilityBuffer_pass_alpha_atlas.frag";
+        }
 
         // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
         bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
@@ -2733,8 +2800,17 @@ public:
         }
 
         vbShade.mVert.pFileName = "visibilityBuffer_shade.vert";
-        vbShade.mFrag.pFileName =
-            gUseLocalGroupRelaxed ? "visibilityBuffer_shade_SAMPLE_1_relaxed.frag" : "visibilityBuffer_shade_SAMPLE_1.frag";
+
+        if (gUsingTextureAtlasFallback)
+        {
+            vbShade.mFrag.pFileName =
+                gUseLocalGroupRelaxed ? "visibilityBuffer_shade_atlas_SAMPLE_1_relaxed.frag" : "visibilityBuffer_shade_atlas_SAMPLE_1.frag";
+        }
+        else
+        {
+            vbShade.mFrag.pFileName =
+                gUseLocalGroupRelaxed ? "visibilityBuffer_shade_SAMPLE_1_relaxed.frag" : "visibilityBuffer_shade_SAMPLE_1.frag";
+        }
 
         // Triangle culling compute shader
         triangleCulling.mComp.pFileName = "triangle_filtering.comp";
@@ -3679,7 +3755,15 @@ public:
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
-            cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+
+            if (gUsingPrimitiveIDFallback)
+            {
+                cmdExecuteIndirect(cmd, INDIRECT_DRAW, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+            }
+            else
+            {
+                cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+            }
         }
         cmdBindRenderTargets(cmd, NULL);
     }

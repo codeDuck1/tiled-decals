@@ -32,6 +32,7 @@
         DECL_BUFFER(Persistent, Buffer(uint), gBitfieldBuffer)
         DECL_BUFFER(Persistent, Buffer(uint), gTransparencyListHeads)
         DECL_BUFFER(Persistent, Buffer(MeshConstants), gMeshConstantsBuffer)
+        DECL_BUFFER(Persistent, Buffer(AtlasPlacement), gAtlasPlacementsBuffer)
         DECL_BUFFER(Persistent, ByteBuffer, gParticlesDataBuffer)
         DECL_BUFFER(Persistent, ByteBuffer, gParticleSetsBuffer)
         DECL_BUFFER(Persistent, Buffer(PackedParticleTransparencyNode), gTransparencyList)
@@ -67,5 +68,6 @@
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float), gIESTextures, MAX_IES_PROFILES)
         // Array of textures for each particle set
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), ParticleTextures, MAX_PARTICLE_TEXTURES_COUNT)
+        DECL_ARRAY_TEXTURES(Persistent, Tex2DArray(float4), gAtlasTextures, MAX_ATLAS_COUNT)
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gAllTextures, MAX_TEXTURE_UNITS)
     END_SRT_SET(Persistent)

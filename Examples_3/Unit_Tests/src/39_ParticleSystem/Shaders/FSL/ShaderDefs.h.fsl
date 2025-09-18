@@ -44,6 +44,8 @@
 #define THREADS_Y 32
 #endif
 
+#define MAX_ATLAS_COUNT 48U
+
 #define MAX_TRANSPARENCY_LAYERS	8
 // Pixels with a transparency lower than this value are discarded
 #define TRANSPARENCY_CONTRIBUTION_THRESHOLD	0.0

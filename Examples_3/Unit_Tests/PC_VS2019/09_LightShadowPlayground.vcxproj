@@ -157,6 +157,7 @@
         %(Command)
         if not exist "$(OutDir)SDF\" mklink /j "$(OutDir)SDF\" "$(TheForgeArtDir)SDF\"
         xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.fallback.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>
@@ -212,6 +213,7 @@
         %(Command)
         if not exist "$(OutDir)SDF\" mklink /j "$(OutDir)SDF\" "$(TheForgeArtDir)SDF\"
         xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
+        xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.fallback.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <CustomBuildStep>

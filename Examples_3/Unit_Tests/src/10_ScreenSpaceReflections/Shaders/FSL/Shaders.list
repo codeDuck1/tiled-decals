@@ -100,11 +100,32 @@
 #include "VisibilityBufferPass.frag.fsl"
 #end
 
+#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass_primid.frag
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPass.frag.fsl"
+#end
+
 #vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass.vert
 #include "VisibilityBufferPass.vert.fsl"
 #end
 
+#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass_primid.vert
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPass.vert.fsl"
+#end
+
+
 #vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.vert
+#include "VisibilityBufferPassAlpha.vert.fsl"
+#end
+
+#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha_atlas.vert
+#define ATLAS_FALLBACK
+#include "VisibilityBufferPassAlpha.vert.fsl"
+#end
+
+#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha_primid.vert
+#define PRIMID_FALLBACK
 #include "VisibilityBufferPassAlpha.vert.fsl"
 #end
 
@@ -112,11 +133,34 @@
 #include "VisibilityBufferPassAlpha.frag.fsl"
 #end
 
+#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha_atlas.frag
+#define ATLAS_FALLBACK
+#include "VisibilityBufferPassAlpha.frag.fsl"
+#end
+
+#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha_primid.frag
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPassAlpha.frag.fsl"
+#end
+
+#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha_atlas_primid.frag
+#define ATLAS_FALLBACK
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPassAlpha.frag.fsl"
+#end
+
+
+
 #vert FT_MULTIVIEW visibilityBufferShade.vert
 #include "VisibilityBufferShade.vert.fsl"
 #end
 
 #frag FT_MULTIVIEW visibilityBufferShade.frag
+#include "VisibilityBufferShade.frag.fsl"
+#end
+
+#frag FT_MULTIVIEW visibilityBufferShade_atlas.frag
+#define ATLAS_FALLBACK
 #include "VisibilityBufferShade.frag.fsl"
 #end
 

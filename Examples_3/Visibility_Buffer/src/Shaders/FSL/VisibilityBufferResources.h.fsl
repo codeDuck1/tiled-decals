@@ -32,6 +32,9 @@
 STRUCT(PsInOpaque)
 {
 	DATA(float4, position, SV_Position);
+#ifdef PRIMID_FALLBACK
+    DATA(FLAT(uint), primitiveId, TEXCOORD0);
+#endif
 };
 
 STRUCT(VsInShadowAlphaTested)
@@ -45,6 +48,9 @@ STRUCT(PsInAlphaTested)
 	DATA(float4, position, SV_Position);
 	DATA(float2, texCoord, TEXCOORD0);
     DATA(FLAT(uint), meshIdx, TEXCOORD1);
+#ifdef PRIMID_FALLBACK
+    DATA(FLAT(uint), primitiveId, TEXCOORD2);
+#endif
 };
 
 STRUCT(VsInVBOpaque)
@@ -61,6 +67,13 @@ STRUCT(BlurWeightData)
 	DATA(float4, mBlurWeights[MAX_BLUR_KERNEL_SIZE / 4], None);
 };
 
+STRUCT(AtlasPlacement)
+{
+	DATA(uint, mAtlasIndex, None);
+	DATA(uint, mAtlasSlice, None);
+    DATA(uint, mPad0, None);
+    DATA(uint, mPad1, None);
+};
 
 
 #endif /* vb_resources_h */

@@ -46,9 +46,23 @@ PsOut PS_MAIN( PsInAlphaTested In )
 	INIT_MAIN;
 	float4 texColor = f4(0);
 	const uint texID = In.meshIdx * TEXTURES_PER_MESH;
+
+#ifdef ATLAS_FALLBACK
+
+	uint diffuseSlice = gAtlasPlacementsBuffer[texID].mAtlasSlice;
+	uint diffuseAtlasIndex = gAtlasPlacementsBuffer[texID].mAtlasIndex;
+	float3 diffuseTexCoord = float3( In.texCoord, float(diffuseSlice) );
+	BeginNonUniformResourceIndex(diffuseAtlasIndex, MAX_ATLAS_COUNT);
+		texColor = SampleTex2DArray(gAtlasTextures[diffuseAtlasIndex], gSamplerPointClamp, diffuseTexCoord);
+	EndNonUniformResourceIndex();
+
+#else
+
 	BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
 		texColor = SampleLvlTex2D(gAllTextures[texID], gSamplerPointClamp, In.texCoord, 0);
 	EndNonUniformResourceIndex();
+
+#endif
 
 	clip(texColor.a < 0.5f ? -1 : 1);
 

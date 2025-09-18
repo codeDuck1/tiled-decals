@@ -108,6 +108,7 @@
         set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
         xcopy /Y /S /D "$(TheForgeArtDir)Packages\ktx\SanMiguelPak.buny" "%ASSETS%"
+		xcopy /Y /S /D "$(TheForgeArtDir)Packages\ktx\SanMiguelPak.fallback.buny" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
 
@@ -155,6 +156,7 @@
         set ASSETS=$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\
 
         xcopy /Y /S /D "$(TheForgeArtDir)Packages\ktx\SanMiguelPak.buny" "%ASSETS%"
+		xcopy /Y /S /D "$(TheForgeArtDir)Packages\ktx\SanMiguelPak.fallback.buny" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeArtDir)cameraPath.txt" "%ASSETS%"
         xcopy /Y /S /D "$(TheForgeRoot)\Art\Fonts\*" "%ASSETS%Fonts\"
 

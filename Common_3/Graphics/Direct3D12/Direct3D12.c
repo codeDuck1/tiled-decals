@@ -94,6 +94,10 @@ typedef struct SubresourceDataDesc
     uint64_t mSrcOffset;
     uint32_t mMipLevel;
     uint32_t mArrayLayer;
+    uint32_t mX;
+    uint32_t mY;
+    uint32_t mWidth;
+    uint32_t mHeight;
 } SubresourceDataDesc;
 
 void getBufferSizeAlign(Renderer* pRenderer, const BufferDesc* pDesc, ResourceSizeAlign* pOut);
@@ -5895,7 +5899,8 @@ void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, cons
         .pResource = pTexture->mDx.pResource,
         .SubresourceIndex = subresource,
     };
-    hook_copy_texture_region(pCmd, &dst, 0, 0, 0, &src, NULL);
+
+    hook_copy_texture_region(pCmd, &dst, pDesc->mX, pDesc->mY, 0, &src, NULL);
 }
 
 void cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const SubresourceDataDesc* pDesc)
