@@ -3148,7 +3148,7 @@ int AssetPipelineRun(AssetPipelineParams* assetParams)
         BeginAssetPipelineSection("ProcessPackaging");
         bool result = ProcessPackaging(assetParams, &packageParams);
         EndAssetPipelineSection("ProcessPackaging");
-        return result;
+        return result ? 0 : 1;
     }
 
     // if reached, the used processed type wasn't included

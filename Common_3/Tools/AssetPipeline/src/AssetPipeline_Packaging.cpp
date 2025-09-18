@@ -598,7 +598,17 @@ bool StorePackageMetadata(ResourceDirectory outRD, const char* outFileName, Pack
         totalWriteSize += fsWriteToStream(&fStream, &pPackageMetadata->mNameBufferSize, sizeof(size_t));
         totalWriteSize += fsWriteToStream(&fStream, pPackageMetadata->pGeoNames, sizeof(char) * pPackageMetadata->mNameBufferSize);
 
-        if (totalWriteSize != sizeof(size_t) + sizeof(size_t) + (sizeof(char) * pPackageMetadata->mNameBufferSize))
+        size_t intendedWriteSize = 0;
+        intendedWriteSize += TF_PAK_HEADER_SIZE * sizeof(char);
+        intendedWriteSize += sizeof(size_t);
+        intendedWriteSize += pPackageMetadata->mGeoCount * sizeof(size_t);
+        intendedWriteSize += pPackageMetadata->mGeoCount * sizeof(size_t);
+        intendedWriteSize += pPackageMetadata->mGeoCount * sizeof(AnimationNodeIDRange);
+        intendedWriteSize += pPackageMetadata->mGeoCount * sizeof(size_t);
+        intendedWriteSize += sizeof(size_t);
+        intendedWriteSize += sizeof(char) * pPackageMetadata->mNameBufferSize;
+
+        if (totalWriteSize != intendedWriteSize)
         {
             LOGF(eERROR, "Error in writing out the PackageMetadata blob");
             status = false;

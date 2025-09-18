@@ -843,7 +843,7 @@ bool ASTCCompression(void* ppData[MAX_MIPLEVELS], void* ppOutCompressed[MAX_MIPL
         for (uint32_t slice_index = 0; slice_index < slices; ++slice_index)
         {
             bool     padded = false;
-            uint32_t slice_offset = width * height * channels * slice_index;
+            uint32_t slice_offset = width * height * channels * bytesPerChannel * slice_index;
 
             if (width % blockSizeX != 0 || height % blockSizeY != 0)
             {
@@ -1051,7 +1051,7 @@ bool BCCompression(void* ppData[MAX_MIPLEVELS], void* ppOutCompressed[MAX_MIPLEV
         for (uint32_t slice_index = 0; slice_index < slices; ++slice_index)
         {
             bool     padded = false;
-            uint32_t slice_offset = width * height * inputChannels * slice_index;
+            uint32_t slice_offset = width * height * inputChannels * bytesPerChannel * slice_index;
 
             if (width % blockSize != 0 || height % blockSize != 0)
             {
@@ -1110,9 +1110,9 @@ bool BCCompression(void* ppData[MAX_MIPLEVELS], void* ppOutCompressed[MAX_MIPLEV
                 const uint32_t pixelCount = width * height;
                 for (uint32_t pixelIndex = 0; pixelIndex < pixelCount; ++pixelIndex)
                 {
-                    uint32_t inputDataIndex = pixelIndex * inputChannels;
-                    uint32_t outputDataIndex = pixelIndex * requiredInputChannels;
-                    for (uint32_t reorderChannel = 0; reorderChannel < requiredInputChannels; ++reorderChannel)
+                    uint32_t inputDataIndex = pixelIndex * inputChannels * bytesPerChannel;
+                    uint32_t outputDataIndex = pixelIndex * requiredInputChannels * bytesPerChannel;
+                    for (uint32_t reorderChannel = 0; reorderChannel < requiredInputChannels * bytesPerChannel; ++reorderChannel)
                     {
                         pData[outputDataIndex + reorderChannel] = pData[inputDataIndex + reorderChannel];
                     }
@@ -1213,6 +1213,7 @@ void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, T
     uint32_t height = pTextDesc->mHeight;
     uint32_t numLevels = max((uint32_t)log2(width), (uint32_t)log2(height)) + 1u;
     uint32_t channels = TinyImageFormat_ChannelCount(pTextDesc->mFormat);
+    uint32_t bytesPerChannel = TinyImageFormat_ChannelBitWidthAtPhysical(pTextDesc->mFormat, 0) / 8;
 
     for (uint32_t i = 1; i < numLevels; ++i)
     {
@@ -1220,15 +1221,9 @@ void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, T
         uint32_t prevHeight = max(height >> (i - 1u), 1u);
         uint32_t mipWidth = max(width >> i, 1u);
         uint32_t mipHeight = max(height >> i, 1u);
-        uint32_t bytePerChannel = 1;
 
-        if (pTextDesc->mFormat == TinyImageFormat_R32G32B32A32_SFLOAT)
-        {
-            bytePerChannel = 4;
-        }
-
-        ppData[i] = (uint8_t*)tf_malloc(mipWidth * mipHeight * channels * bytePerChannel);
-        pImageDataSize[i] = mipWidth * mipHeight * channels * bytePerChannel;
+        ppData[i] = (uint8_t*)tf_malloc(mipWidth * mipHeight * channels * bytesPerChannel);
+        pImageDataSize[i] = mipWidth * mipHeight * channels * bytesPerChannel;
 
         uint8_t* inImageData = ppData[i - 1];
         uint8_t* outImageData = ppData[i];
@@ -1237,22 +1232,30 @@ void GenerateMipmaps(uint8_t* ppData[MAX_MIPLEVELS], uint32_t* pImageDataSize, T
         //  - different color spaces
         //  - other filter options
         //  - other clamping ways
-        int result = 0;
-
-        if (pTextDesc->mFormat == TinyImageFormat_R32G32B32A32_SFLOAT)
+        uint32_t strideInBytes = channels * prevWidth * bytesPerChannel;
+        uint32_t strideOutBytes = channels * mipWidth * bytesPerChannel;
+        int      result = -1;
+        switch (bytesPerChannel)
         {
+        case 4:
             result = stbir_resize_float_generic(
-                (float*)inImageData, prevWidth, prevHeight, channels * prevWidth * bytePerChannel, (float*)outImageData, mipWidth,
-                mipHeight, channels * mipWidth * bytePerChannel, channels, STBIR_ALPHA_CHANNEL_NONE, STBIR_FLAG_ALPHA_USES_COLORSPACE,
-                STBIR_EDGE_CLAMP, STBIR_FILTER_DEFAULT,
+                (float*)inImageData, prevWidth, prevHeight, strideInBytes, (float*)outImageData, mipWidth, mipHeight, strideOutBytes,
+                channels, STBIR_ALPHA_CHANNEL_NONE, STBIR_FLAG_ALPHA_USES_COLORSPACE, STBIR_EDGE_CLAMP, STBIR_FILTER_DEFAULT,
                 pTextureParams->mInputLinearColorSpace ? STBIR_COLORSPACE_LINEAR : STBIR_COLORSPACE_SRGB, nullptr);
-        }
-        else
-        {
+            break;
+        case 2:
+            result = stbir_resize_uint16_generic(
+                (uint16_t*)inImageData, prevWidth, prevHeight, strideInBytes, (uint16_t*)outImageData, mipWidth, mipHeight, strideOutBytes,
+                channels, STBIR_ALPHA_CHANNEL_NONE, STBIR_FLAG_ALPHA_USES_COLORSPACE, STBIR_EDGE_CLAMP, STBIR_FILTER_DEFAULT,
+                pTextureParams->mInputLinearColorSpace ? STBIR_COLORSPACE_LINEAR : STBIR_COLORSPACE_SRGB, nullptr);
+            break;
+        case 1:
+        default:
             result = stbir_resize_uint8_generic(
-                inImageData, prevWidth, prevHeight, channels * prevWidth, outImageData, mipWidth, mipHeight, channels * mipWidth, channels,
+                inImageData, prevWidth, prevHeight, strideInBytes, outImageData, mipWidth, mipHeight, strideOutBytes, channels,
                 STBIR_ALPHA_CHANNEL_NONE, STBIR_FLAG_ALPHA_USES_COLORSPACE, STBIR_EDGE_CLAMP, STBIR_FILTER_DEFAULT,
-                TinyImageFormat_IsSRGB(pTextDesc->mFormat) ? STBIR_COLORSPACE_SRGB : STBIR_COLORSPACE_LINEAR, nullptr);
+                pTextureParams->mInputLinearColorSpace ? STBIR_COLORSPACE_LINEAR : STBIR_COLORSPACE_SRGB, nullptr);
+            break;
         }
 
         ASSERT(result == 1);

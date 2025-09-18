@@ -145,15 +145,13 @@ inline void load_block_interleaved_16bit(float pixels[], uniform rgba_surface* u
     for (uniform int y = 0; y < height; y++)
     for (uniform int x = 0; x < width; x++)
     {
-        unsigned int32 xr = gather_uint((uint32_t*)src->ptr, ((yy * height + y)*src->stride + 0) + (xx * width + x) * 2);
-        unsigned int32 xg = gather_uint((uint32_t*)src->ptr, ((yy * height + y)*src->stride + 2) + (xx * width + x) * 2);
-        unsigned int32 xb = gather_uint((uint32_t*)src->ptr, ((yy * height + y)*src->stride + 4) + (xx * width + x) * 2);
-        unsigned int32 xa = gather_uint((uint32_t*)src->ptr, ((yy * height + y)*src->stride + 6) + (xx * width + x) * 2);
+        unsigned int32 xrg = gather_uint((uint32_t*)src->ptr, (((yy * height + y)*src->stride + 0) + (xx * width + x) * 2) / 4);
+        unsigned int32 xba = gather_uint((uint32_t*)src->ptr, (((yy * height + y)*src->stride + 4) + (xx * width + x) * 2) / 4);
 
-        set_pixel(pixels, 0, x, y, (int)(xr & 0xFFFF));
-        set_pixel(pixels, 1, x, y, (int)(xg & 0xFFFF));
-        set_pixel(pixels, 2, x, y, (int)(xb & 0xFFFF));
-        set_pixel(pixels, 3, x, y, (int)(xa & 0xFFFF));
+        set_pixel(pixels, 0, x, y, (int)((xrg >> 0)  & 0xFFFF));
+        set_pixel(pixels, 1, x, y, (int)((xrg >> 16) & 0xFFFF));
+        set_pixel(pixels, 2, x, y, (int)((xba >> 0)  & 0xFFFF));
+        set_pixel(pixels, 3, x, y, (int)((xba >> 16) & 0xFFFF));
     }
 }
 
