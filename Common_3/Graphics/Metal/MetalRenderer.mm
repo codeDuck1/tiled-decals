@@ -4722,6 +4722,10 @@ typedef struct SubresourceDataDesc
     uint64_t mSrcOffset;
     uint32_t mMipLevel;
     uint32_t mArrayLayer;
+    uint32_t mX;
+    uint32_t my;
+    uint32_t mWidth;
+    uint32_t mHeight;
     uint32_t mRowPitch;
     uint32_t mSlicePitch;
 } SubresourceDataDesc;

@@ -42,9 +42,25 @@ PsOutShadowAlphaTested PS_MAIN( PsInShadowAlphaTested In )
 	const uint texID = In.meshIdx * TEXTURES_PER_MESH;
 
     float alpha = 0.0f;
+
+
+#ifdef ATLAS_FALLBACK
+
+	uint diffuseSlice = gAtlasPlacementsBuffer[texID].mAtlasSlice;
+	uint diffuseAtlasIndex = gAtlasPlacementsBuffer[texID].mAtlasIndex;
+	float3 diffuseTexCoord = float3( In.texCoord, float(diffuseSlice) );
+	BeginNonUniformResourceIndex(diffuseAtlasIndex, MAX_ATLAS_COUNT);
+		alpha = SampleTex2DArray(gAtlasTextures[diffuseAtlasIndex], gVBTextureFilter, diffuseTexCoord).a;
+	EndNonUniformResourceIndex();
+
+#else
+
+
     BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
 		alpha = SampleTex2D(gAllTextures[texID], gVBTextureFilter, In.texCoord).a;
     EndNonUniformResourceIndex();
+
+#endif
 	clip(alpha - 0.9);
 
 	Out.depth = In.position.z;

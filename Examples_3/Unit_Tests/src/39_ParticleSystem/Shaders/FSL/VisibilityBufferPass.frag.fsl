@@ -31,6 +31,15 @@
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
 
 ROOT_SIGNATURE(DefaultRootSignature)
+#ifdef PRIMID_FALLBACK
+float4 PS_MAIN( PsInVBOpaque In )
+{
+    INIT_MAIN;
+    float4 Out;
+    Out = unpackUnorm4x8( PACK_VB_DATA(GEOMSET_OPAQUE, In.primitiveId));
+    RETURN(Out);
+}
+#else
 float4 PS_MAIN( PsInVBOpaque In, SV_PrimitiveID(uint) primitiveId )
 {
     INIT_MAIN;
@@ -38,3 +47,4 @@ float4 PS_MAIN( PsInVBOpaque In, SV_PrimitiveID(uint) primitiveId )
     Out = unpackUnorm4x8(PACK_VB_DATA(GEOMSET_OPAQUE, primitiveId));
     RETURN(Out);
 }
+#endif

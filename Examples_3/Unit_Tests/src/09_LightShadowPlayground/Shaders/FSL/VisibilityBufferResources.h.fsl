@@ -39,6 +39,15 @@
 #define DEBUG_OUTPUT_MODE_EDGE_MASK 1
 #define DEBUG_OUTPUT_MODE_THREAD_INDEX 2
 #define DEBUG_OUTPUT_MODE_WAVE_INDEX 3
+
+STRUCT(AtlasPlacement)
+{
+	DATA(uint, mAtlasIndex, None);
+	DATA(uint, mAtlasSlice, None);
+    DATA(uint, mPad0, None);
+    DATA(uint, mPad1, None);
+};
+
 #endif
 
 #define MAX_TEXTURE_UNITS 1024U
@@ -84,6 +93,9 @@ STRUCT(ObjectShadowUniform)
 STRUCT(PsInOpaque)
 {
 	DATA(float4, position,     SV_Position);
+#ifdef PRIMID_FALLBACK
+	DATA(FLAT(uint), primitiveId, TEXCOORD0);
+#endif	
 };
 
 STRUCT(PsInAlphaTested)
@@ -91,6 +103,9 @@ STRUCT(PsInAlphaTested)
 	DATA(float4, position,     SV_Position);
 	DATA(float2, texCoord,     TEXCOORD0);
 	DATA(FLAT(uint), meshIdx, TEXCOORD1);
+#ifdef PRIMID_FALLBACK
+	DATA(FLAT(uint), primitiveId, TEXCOORD2);
+#endif
 };
 
 STRUCT(MeshSDFUniformBlock)
@@ -248,5 +263,7 @@ STRUCT(SDFPerDrawData)
 {
 	DATA(uint, mViewID, None);
 };
+
+
 
 #endif /* vb_resources_h */

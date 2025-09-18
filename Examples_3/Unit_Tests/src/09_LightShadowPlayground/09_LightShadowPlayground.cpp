@@ -90,7 +90,7 @@
 #include "./Shaders/FSL/VisibilityBufferDepthPass.srt.h"
 
 #define Epilson                     (1.e-4f)
-
+#define MIN_BINDLESS_TEXTURES_COUNT 1024
 #define SAN_MIGUEL_ORIGINAL_SCALE   50.0f
 #define SAN_MIGUEL_ORIGINAL_OFFSETX -20.f
 
@@ -708,6 +708,9 @@ static float asmCurrentTime = 0.0f;
 static bool sShouldExitSDFGeneration = false;
 static bool sSDFGenerationFinished = false;
 static bool gFloat2RWTextureSupported = true;
+
+bool gUsingTextureAtlasFallback = false;
+bool gUsingPrimitiveIDFallback = false;
 
 // #NOTE: Two sets of resources (one in flight and one being used on CPU)
 const uint32_t gDataBufferCount = 2;
@@ -4865,6 +4868,17 @@ public:
             ShowUnsupportedMessage(getUnsupportedGPUMsg());
             return false;
         }
+
+        if (pRenderer->pGpu->mMaxBoundTextures < MIN_BINDLESS_TEXTURES_COUNT)
+        {
+            gUsingTextureAtlasFallback = true;
+        }
+
+        if (pRenderer->pGpu->mPrimitiveIdSupported == false)
+        {
+            gUsingPrimitiveIDFallback = true;
+        }
+
         setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
 
         // On Mac with AMD Gpu, doesn't allow ReadWrite on texture formats with 2 component then use float4 format
@@ -5249,7 +5263,14 @@ public:
         threadSystemAddTask(gThreadSystem, LoadSkybox, NULL);
 
         PackageLoadDesc packageLoadDesc = {};
-        packageLoadDesc.packageName = "SanMiguelPak.buny";
+        if (gUsingTextureAtlasFallback)
+        {
+            packageLoadDesc.packageName = "SanMiguelPak.fallback.buny";
+        }
+        else
+        {
+            packageLoadDesc.packageName = "SanMiguelPak.buny";
+        }
         packageLoadDesc.loadGeoData = false;
         packageLoadDesc.loadTexData = true;
         packageLoadDesc.pGeometryBuffer = NULL;
@@ -5257,6 +5278,7 @@ public:
         packageLoadDesc.geometryLoadFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
         packageLoadDesc.pOnGeometryLoaded = NULL;
         packageLoadDesc.pOnGeometryLoadedUserData = NULL;
+        packageLoadDesc.createAtlas = gUsingTextureAtlasFallback;
         packageLoadDesc.ppOutPackage = &pPackage;
         bool pakLoaded = addResourcesFromPackage(&packageLoadDesc);
         if (!pakLoaded)
@@ -6549,7 +6571,14 @@ public:
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectDrawBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[0];
-            cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+            if (gUsingPrimitiveIDFallback)
+            {
+                cmdExecuteIndirect(cmd, INDIRECT_DRAW, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+            }
+            else
+            {
+                cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectDrawBuffer, indirectBufferByteOffset, NULL, 0);
+            }
 
             cmdEndGpuTimestampQuery(cmd, gCurrentGpuProfileToken);
         }
@@ -8127,9 +8156,20 @@ public:
             persistentSetParams[descriptorCount++].ppTextures = &pRenderTargetDepth->pTexture;
             persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gSkyboxTex);
             persistentSetParams[descriptorCount++].ppTextures = &pTextureSkybox;
-            persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gAllTextures);
-            persistentSetParams[descriptorCount].mCount = (uint32_t)gAllTexturesCount;
-            persistentSetParams[descriptorCount++].ppTextures = pPackage->ppAllTextures;
+
+            if (gUsingTextureAtlasFallback)
+            {
+                persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasTextures);
+                persistentSetParams[descriptorCount].mCount = (uint32_t)pPackage->mAtlasCount;
+                persistentSetParams[descriptorCount++].ppTextures = pPackage->ppAtlasTextures;
+            }
+            else
+            {
+                persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gAllTextures);
+                persistentSetParams[descriptorCount].mCount = (uint32_t)gAllTexturesCount;
+                persistentSetParams[descriptorCount++].ppTextures = pPackage->ppAllTextures;
+            }
+
             persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexTexCoordBuffer);
             persistentSetParams[descriptorCount++].ppBuffers = &pGeom->pVertexBuffers[1];
             persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gMsaaSource);
@@ -8178,6 +8218,14 @@ public:
             }
             persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBConstantBuffer);
             persistentSetParams[descriptorCount++].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
+
+            if (gUsingTextureAtlasFallback)
+            {
+                persistentSetParams[descriptorCount].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasPlacementsBuffer);
+                persistentSetParams[descriptorCount].mCount = 1;
+                persistentSetParams[descriptorCount++].ppBuffers = &pPackage->pAtlasPlacementsBuffer;
+            }
+
             updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, descriptorCount, persistentSetParams);
 
             // baked sdf mesh shadow
@@ -8444,7 +8492,8 @@ void addShaders()
 
     ShaderLoadDesc indirectAlphaDepthPassShaderDesc = {};
     indirectAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
-    indirectAlphaDepthPassShaderDesc.mFrag.pFileName = "meshDepthPassAlpha.frag";
+    indirectAlphaDepthPassShaderDesc.mFrag.pFileName =
+        gUsingTextureAtlasFallback ? "meshDepthPassAlpha_atlas.frag" : "meshDepthPassAlpha.frag";
 
     ShaderLoadDesc indirectVSMDepthPassShaderDesc = {};
     indirectVSMDepthPassShaderDesc.mVert.pFileName = "meshDepthPass.vert";
@@ -8456,12 +8505,22 @@ void addShaders()
 
     ShaderLoadDesc indirectVSMAlphaDepthPassShaderDesc = {};
     indirectVSMAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
-    indirectVSMAlphaDepthPassShaderDesc.mFrag.pFileName =
-        gFloat2RWTextureSupported ? "meshVSMDepthPassAlpha.frag" : "meshVSMDepthPassAlpha_F4_VSM.frag";
+
+    if (gUsingTextureAtlasFallback)
+    {
+        indirectVSMAlphaDepthPassShaderDesc.mFrag.pFileName =
+            gFloat2RWTextureSupported ? "meshVSMDepthPassAlpha_atlas.frag" : "meshVSMDepthPassAlpha_atlas_F4_VSM.frag";
+    }
+    else
+    {
+        indirectVSMAlphaDepthPassShaderDesc.mFrag.pFileName =
+            gFloat2RWTextureSupported ? "meshVSMDepthPassAlpha.frag" : "meshVSMDepthPassAlpha_F4_VSM.frag";
+    }
 
     ShaderLoadDesc indirectMSMAlphaDepthPassShaderDesc = {};
     indirectMSMAlphaDepthPassShaderDesc.mVert.pFileName = "meshDepthPassAlpha.vert";
-    indirectMSMAlphaDepthPassShaderDesc.mFrag.pFileName = "meshMSMDepthPassAlpha.frag";
+    indirectMSMAlphaDepthPassShaderDesc.mFrag.pFileName =
+        gUsingTextureAtlasFallback ? "meshMSMDepthPassAlpha_atlas.frag" : "meshMSMDepthPassAlpha.frag";
 
     ShaderLoadDesc ASMCopyDepthQuadsShaderDesc = {};
     ASMCopyDepthQuadsShaderDesc.mVert.pFileName = "copyDepthQuads.vert";
@@ -8483,8 +8542,10 @@ void addShaders()
     addShader(pRenderer, &ASMGenerateDEMShaderDesc, &pShaderASMGenerateDEM);
 
     ShaderLoadDesc visibilityBufferPassShaderDesc = {};
-    visibilityBufferPassShaderDesc.mVert.pFileName = "visibilityBufferPass.vert";
-    visibilityBufferPassShaderDesc.mFrag.pFileName = "visibilityBufferPass.frag";
+    visibilityBufferPassShaderDesc.mVert.pFileName =
+        gUsingPrimitiveIDFallback ? "visibilityBufferPass_primid.vert" : "visibilityBufferPass.vert";
+    visibilityBufferPassShaderDesc.mFrag.pFileName =
+        gUsingPrimitiveIDFallback ? "visibilityBufferPass_primid.frag" : "visibilityBufferPass.frag";
 
     // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
     bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
@@ -8499,13 +8560,21 @@ void addShaders()
 #if TEST_GPU_BREADCRUMBS
     // vb crash shader
     ShaderLoadDesc vbCrashDesc = visibilityBufferPassShaderDesc;
-    vbCrashDesc.mVert.pFileName = "visibilityBufferPassCrash.vert";
+    vbCrashDesc.mVert.pFileName = gUsingPrimitiveIDFallback ? "visibilityBufferPassCrash_primid.vert" : "visibilityBufferPassCrash.vert";
     addShader(pRenderer, &vbCrashDesc, &pShaderVBBufferCrashPass);
 #endif
 
     ShaderLoadDesc visibilityBufferPassAlphaShaderDesc = {};
-    visibilityBufferPassAlphaShaderDesc.mVert.pFileName = "visibilityBufferPassAlpha.vert";
-    visibilityBufferPassAlphaShaderDesc.mFrag.pFileName = "visibilityBufferPassAlpha.frag";
+    visibilityBufferPassAlphaShaderDesc.mVert.pFileName =
+        gUsingPrimitiveIDFallback ? "visibilityBufferPassAlpha_primid.vert" : "visibilityBufferPassAlpha.vert";
+    visibilityBufferPassAlphaShaderDesc.mFrag.pFileName =
+        gUsingPrimitiveIDFallback ? "visibilityBufferPassAlpha_primid.frag" : "visibilityBufferPassAlpha.frag";
+
+    if (gUsingTextureAtlasFallback)
+    {
+        visibilityBufferPassAlphaShaderDesc.mFrag.pFileName =
+            gUsingPrimitiveIDFallback ? "visibilityBufferPassAlpha_atlas_primid.frag" : "visibilityBufferPassAlpha_atlas.frag";
+    }
 
     if (addGeometryPassThrough)
     {
@@ -8563,6 +8632,18 @@ void addShaders()
         "visibilityBufferShade_F4_VSM_SAMPLE_COUNT_4.frag",
     };
 
+    const char* visibilityBufferShadeAtlas[] = {
+        "visibilityBufferShade_atlas_SAMPLE_COUNT_1.frag",
+        "visibilityBufferShade_atlas_SAMPLE_COUNT_2.frag",
+        "visibilityBufferShade_atlas_SAMPLE_COUNT_4.frag",
+    };
+
+    const char* visibilityBufferShadeAtlasUseFloat4Vsm[] = {
+        "visibilityBufferShade_atlas_F4_VSM_SAMPLE_COUNT_1.frag",
+        "visibilityBufferShade_atlas_F4_VSM_SAMPLE_COUNT_2.frag",
+        "visibilityBufferShade_atlas_F4_VSM_SAMPLE_COUNT_4.frag",
+    };
+
     const char* resolve[] = {
         "progMSAAResolve_SAMPLE_COUNT_1.frag",
         "progMSAAResolve_SAMPLE_COUNT_2.frag",
@@ -8595,8 +8676,16 @@ void addShaders()
 
         ShaderLoadDesc visibilityBufferShadeShaderDesc = {};
         visibilityBufferShadeShaderDesc.mVert.pFileName = "visibilityBufferShade.vert";
-        visibilityBufferShadeShaderDesc.mFrag.pFileName =
-            gFloat2RWTextureSupported ? visibilityBufferShade[i] : visibilityBufferShadeUseFloat4Vsm[i];
+        if (gUsingTextureAtlasFallback)
+        {
+            visibilityBufferShadeShaderDesc.mFrag.pFileName =
+                gFloat2RWTextureSupported ? visibilityBufferShadeAtlas[i] : visibilityBufferShadeAtlasUseFloat4Vsm[i];
+        }
+        else
+        {
+            visibilityBufferShadeShaderDesc.mFrag.pFileName =
+                gFloat2RWTextureSupported ? visibilityBufferShade[i] : visibilityBufferShadeUseFloat4Vsm[i];
+        }
         addShader(pRenderer, &visibilityBufferShadeShaderDesc, &pShaderVBShade[i]);
 
         // Resolve shader
@@ -8633,7 +8722,8 @@ void addShaders()
     // crash shaders
     ShaderLoadDesc vbShadeCrashShaderDesc = {};
     vbShadeCrashShaderDesc.mVert.pFileName = "visibilityBufferShade.vert";
-    vbShadeCrashShaderDesc.mFrag.pFileName = "visibilityBufferShadeCrash.frag";
+    vbShadeCrashShaderDesc.mFrag.pFileName =
+        gUsingTextureAtlasFallback ? "visibilityBufferShadeCrash_atlas.frag" : "visibilityBufferShadeCrash.frag";
     addShader(pRenderer, &vbShadeCrashShaderDesc, &pShaderVBShadeCrash);
     ShaderLoadDesc sssCrashShaderDesc = {};
     sssCrashShaderDesc.mComp.pFileName = "screenSpaceShadowsCrash.comp";

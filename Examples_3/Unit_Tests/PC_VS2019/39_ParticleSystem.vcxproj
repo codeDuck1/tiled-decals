@@ -145,6 +145,7 @@
         %(Command)
         xcopy /Y /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
         xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
+		xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.fallback.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <FSLShader>
@@ -195,6 +196,7 @@
         %(Command)
         xcopy /Y /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
         xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
+		xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.fallback.buny" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <FSLShader>

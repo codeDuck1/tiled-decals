@@ -622,7 +622,10 @@ typedef enum TextureCreationFlags
     /// Creates resolve attachment for auto resolve (MSAA on tiled architecture - Resolve can be done on tile through render pass)
     TEXTURE_CREATION_FLAG_CREATE_RESOLVE_ATTACHMENT = 0x10000,
 #endif
-    TEXTURE_CREATION_FLAG_SAMPLE_LOCATIONS_COMPATIBLE = 0x20000
+    TEXTURE_CREATION_FLAG_SAMPLE_LOCATIONS_COMPATIBLE = 0x20000,
+    /// Force Array instead of automatically determining dimension based on ArraySize
+    TEXTURE_CREATION_FLAG_FORCE_ARRAY = 0x40000
+
 } TextureCreationFlags;
 MAKE_ENUM_FLAG(uint32_t, TextureCreationFlags)
 
@@ -1953,6 +1956,9 @@ typedef struct Descriptor
     DescriptorType mType;
     uint32_t       mCount;
     uint32_t       mOffset;
+#if defined(VULKAN)
+    TextureDimension mTextureDimension;
+#endif
 #if defined(METAL)
     uint32_t mUseArgumentBuffer;
 #endif

@@ -190,17 +190,53 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) sampleIndex )
 	float4 diffuseColor;
 	float4 specularColor;
 	const uint diffIndex = meshIdx * 3;
+	const uint normIndex = diffIndex + 1;
+	const uint specIndex = diffIndex + 2;
+
+
+#ifdef ATLAS_FALLBACK
+
+	AtlasPlacement diffPlacement = gAtlasPlacementsBuffer[diffIndex];
+	AtlasPlacement normPlacement = gAtlasPlacementsBuffer[normIndex];
+	AtlasPlacement specPlacement = gAtlasPlacementsBuffer[specIndex];
+
+	uint diffuseAtlasIndex = diffPlacement.mAtlasIndex;
+	uint normAtlasIndex = normPlacement.mAtlasIndex;
+	uint specAtlasIndex = specPlacement.mAtlasIndex;
+
+	float3 diffuseTexCoord = float3( texCoord, float(diffPlacement.mAtlasSlice) );
+	float3 normalTexCoord = float3( texCoord, float(normPlacement.mAtlasSlice) );
+	float3 specularTexCoord = float3( texCoord, float(specPlacement.mAtlasSlice) );
+	
+	BeginNonUniformResourceIndex(diffuseAtlasIndex, MAX_ATLAS_COUNT);
+		diffuseColor = SampleGradTex2DArray(gAtlasTextures[diffuseAtlasIndex], gTextureSampler, diffuseTexCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+
+	BeginNonUniformResourceIndex(normAtlasIndex, MAX_ATLAS_COUNT);
+		normalMapData = SampleGradTex2DArray(gAtlasTextures[normAtlasIndex], gTextureSampler, normalTexCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+
+	BeginNonUniformResourceIndex(specAtlasIndex, MAX_ATLAS_COUNT);
+		specularColor = SampleGradTex2DArray(gAtlasTextures[specAtlasIndex], gTextureSampler, specularTexCoord, texCoordDX, texCoordDY);
+	EndNonUniformResourceIndex();
+
+#else
+
+	
 	BeginNonUniformResourceIndex(diffIndex, MAX_TEXTURE_UNITS);
 		diffuseColor  = SampleGradTex2D(gAllTextures[diffIndex],  gTextureSampler, texCoord, texCoordDX, texCoordDY);
+
 	EndNonUniformResourceIndex();
-	const uint normIndex = diffIndex + 1;
+
 	BeginNonUniformResourceIndex(normIndex, MAX_TEXTURE_UNITS);
 		normalMapData = SampleGradTex2D(gAllTextures[normIndex], gTextureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
-	const uint specIndex = diffIndex + 2;
+
 	BeginNonUniformResourceIndex(specIndex, MAX_TEXTURE_UNITS);
 		specularColor = SampleGradTex2D(gAllTextures[specIndex], gTextureSampler, texCoord, texCoordDX, texCoordDY);
 	EndNonUniformResourceIndex();
+
+#endif
 
 #if defined(ENABLED_GODRAY)
 	// Sample Godray

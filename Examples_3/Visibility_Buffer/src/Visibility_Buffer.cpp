@@ -80,7 +80,8 @@ struct ConfigSettings
 
 static ThreadSystem gThreadSystem;
 
-#define SCENE_SCALE 10.0f
+#define SCENE_SCALE                 10.0f
+#define MIN_BINDLESS_TEXTURES_COUNT 1024
 
 typedef enum OutputMode
 {
@@ -120,6 +121,9 @@ struct gBlurWeights
 GodRayBlurConstant gGodRayBlurConstant;
 gBlurWeights       gBlurWeightsUniform;
 float              gGaussianBlurSigma[2] = { 1.0f, 1.0f };
+
+bool gUsingTextureAtlasFallback = false;
+bool gUsingPrimitiveIDFallback = false;
 
 static float gaussian(float x, float sigma)
 {
@@ -561,6 +565,16 @@ public:
             ShowUnsupportedMessage(getUnsupportedGPUMsg());
             return false;
         }
+
+        if (pRenderer->pGpu->mMaxBoundTextures < MIN_BINDLESS_TEXTURES_COUNT)
+        {
+            gUsingTextureAtlasFallback = true;
+        }
+
+        if (pRenderer->pGpu->mPrimitiveIdSupported == false)
+        {
+            gUsingPrimitiveIDFallback = true;
+        }
         setupGPUConfigurationPlatformParameters(pRenderer, settings.pExtendedSettings);
 
         // turn off by default depending on gpu config rules
@@ -658,7 +672,7 @@ public:
                                       ADDRESS_MODE_REPEAT,
                                       ADDRESS_MODE_REPEAT,
                                       0.0f,
-                                      false,
+                                      true,
                                       0.0f,
                                       0.0f,
                                       8.0f };
@@ -734,9 +748,19 @@ public:
         HiresTimer sceneLoadTimer;
         initHiresTimer(&sceneLoadTimer);
         PackageLoadDesc packageLoadDesc = {};
-        packageLoadDesc.packageName = "SanMiguelPak.buny";
+        if (gUsingTextureAtlasFallback)
+        {
+            packageLoadDesc.packageName = "SanMiguelPak.fallback.buny";
+        }
+        else
+        {
+            packageLoadDesc.packageName = "SanMiguelPak.buny";
+        }
+
         packageLoadDesc.loadGeoData = true;
         packageLoadDesc.loadTexData = true;
+
+        packageLoadDesc.createAtlas = gUsingTextureAtlasFallback;
         packageLoadDesc.ppOutPackage = &gPackage;
 
         if (!addResourcesFromPackage(&packageLoadDesc))
@@ -1802,7 +1826,7 @@ public:
     void prepareDescriptorSets()
     {
         constexpr uint32_t PERSISTENT_SET_COUNT = 18;
-        DescriptorData     persistentSetParams[PERSISTENT_SET_COUNT] = {};
+        DescriptorData     persistentSetParams[PERSISTENT_SET_COUNT + 1] = {};
         Texture*           godrayTextures[] = { pRenderTargetGodRay[0]->pTexture, pRenderTargetGodRay[1]->pTexture };
 
         persistentSetParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gVertexPositionBuffer);
@@ -1823,9 +1847,20 @@ public:
         persistentSetParams[7].ppSamplers = &pSamplerTrilinearAniso;
         persistentSetParams[8].mIndex = SRT_RES_IDX(SrtData, Persistent, gLights);
         persistentSetParams[8].ppBuffers = &pLightsBuffer;
-        persistentSetParams[9].mIndex = SRT_RES_IDX(SrtData, Persistent, gAllTextures);
-        persistentSetParams[9].mCount = (uint32_t)gAllTextureCount;
-        persistentSetParams[9].ppTextures = gPackage->ppAllTextures;
+
+        if (gUsingTextureAtlasFallback)
+        {
+            persistentSetParams[9].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasTextures);
+            persistentSetParams[9].mCount = (uint32_t)gPackage->mAtlasCount;
+            persistentSetParams[9].ppTextures = gPackage->ppAtlasTextures;
+        }
+        else
+        {
+            persistentSetParams[9].mIndex = SRT_RES_IDX(SrtData, Persistent, gAllTextures);
+            persistentSetParams[9].mCount = (uint32_t)gAllTextureCount;
+            persistentSetParams[9].ppTextures = gPackage->ppAllTextures;
+        }
+
         persistentSetParams[10].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBTex);
         persistentSetParams[10].ppTextures = &pRenderTargetVBPass->pTexture;
         persistentSetParams[11].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthTex);
@@ -1844,7 +1879,18 @@ public:
         persistentSetParams[17].ppTextures = &pMSAAEdgesStencilBuffer->pTexture;
         persistentSetParams[17].mBindStencilResource = true;
 
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, PERSISTENT_SET_COUNT, persistentSetParams);
+        if (gUsingTextureAtlasFallback)
+        {
+            persistentSetParams[18].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasPlacementsBuffer);
+            persistentSetParams[18].mCount = 1;
+            persistentSetParams[18].ppBuffers = &gPackage->pAtlasPlacementsBuffer;
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, PERSISTENT_SET_COUNT + 1, persistentSetParams);
+        }
+        else
+        {
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, PERSISTENT_SET_COUNT, persistentSetParams);
+        }
+
         // per frame set
         {
             for (uint32_t i = 0; i < gDataBufferCount; ++i)
@@ -2241,10 +2287,23 @@ public:
         shadowPassAlpha.mVert.pFileName = "shadow_pass_alpha.vert";
         shadowPassAlpha.mFrag.pFileName = "shadow_pass_alpha.frag";
 
-        vbPass.mVert.pFileName = "visibilityBuffer_pass.vert";
-        vbPass.mFrag.pFileName = "visibilityBuffer_pass.frag";
-        vbPassAlpha.mVert.pFileName = "visibilityBuffer_pass_alpha.vert";
-        vbPassAlpha.mFrag.pFileName = "visibilityBuffer_pass_alpha.frag";
+        if (gUsingTextureAtlasFallback)
+        {
+            shadowPassAlpha.mFrag.pFileName = "shadow_pass_alpha_atlas.frag";
+        }
+
+        vbPass.mVert.pFileName = gUsingPrimitiveIDFallback ? "visibilityBuffer_pass_primid.vert" : "visibilityBuffer_pass.vert";
+        vbPass.mFrag.pFileName = gUsingPrimitiveIDFallback ? "visibilityBuffer_pass_primid.frag" : "visibilityBuffer_pass.frag";
+        vbPassAlpha.mVert.pFileName =
+            gUsingPrimitiveIDFallback ? "visibilityBuffer_pass_alpha_primid.vert" : "visibilityBuffer_pass_alpha.vert";
+        vbPassAlpha.mFrag.pFileName =
+            gUsingPrimitiveIDFallback ? "visibilityBuffer_pass_alpha_primid.frag" : "visibilityBuffer_pass_alpha.frag";
+
+        if (gUsingTextureAtlasFallback)
+        {
+            vbPassAlpha.mFrag.pFileName =
+                gUsingPrimitiveIDFallback ? "visibilityBuffer_pass_alpha_atlas_primid.frag" : "visibilityBuffer_pass_alpha_atlas.frag";
+        }
 
         // Some vulkan driver doesn't generate glPrimitiveID without a geometry pass (steam deck as 03/30/2023)
         bool addGeometryPassThrough = gGpuSettings.mAddGeometryPassThrough;
@@ -2270,6 +2329,22 @@ public:
             "visibilityBuffer_shade_SAMPLE_4_AO_GRAY.frag",
         };
 
+        const char* visibilityBufferShadeAtlasShaders[kNumVisBufShaderVariants] = {
+            "visibilityBuffer_shade_atlas_SAMPLE_1.frag",
+            "visibilityBuffer_shade_atlas_SAMPLE_1_AO.frag",
+            "visibilityBuffer_shade_atlas_SAMPLE_2.frag",
+            "visibilityBuffer_shade_atlas_SAMPLE_2_AO.frag",
+            "visibilityBuffer_shade_atlas_SAMPLE_4.frag",
+            "visibilityBuffer_shade_atlas_SAMPLE_4_AO.frag",
+            // Godray variants
+            "visibilityBuffer_shade_atlas_SAMPLE_1_GRAY.frag",
+            "visibilityBuffer_shade_atlas_SAMPLE_1_AO_GRAY.frag",
+            "visibilityBuffer_shade_atlas_SAMPLE_2_GRAY.frag",
+            "visibilityBuffer_shade_atlas_SAMPLE_2_AO_GRAY.frag",
+            "visibilityBuffer_shade_atlas_SAMPLE_4_GRAY.frag",
+            "visibilityBuffer_shade_atlas_SAMPLE_4_AO_GRAY.frag",
+        };
+
         const char* resolveShaders[] = {
             "progMSAAResolve_SAMPLE_1.frag",
             "progMSAAResolve_SAMPLE_2.frag",
@@ -2279,7 +2354,8 @@ public:
         for (uint32_t i = 0; i < kNumVisBufShaderVariants; ++i)
         {
             vbShade[i].mVert.pFileName = "visibilityBuffer_shade.vert";
-            vbShade[i].mFrag.pFileName = visibilityBufferShadeShaders[i];
+            vbShade[i].mFrag.pFileName =
+                gUsingTextureAtlasFallback ? visibilityBufferShadeAtlasShaders[i] : visibilityBufferShadeShaders[i];
         }
 
         const char* edgeDetectShaders[] = { "msaa_edge_detect_SAMPLE_2.frag", "msaa_edge_detect_SAMPLE_4.frag" };
@@ -3120,7 +3196,15 @@ public:
 
             uint64_t indirectBufferByteOffset = GET_INDIRECT_DRAW_ELEM_INDEX(VIEW_CAMERA, i, 0) * sizeof(uint32_t);
             Buffer*  pIndirectBuffer = pVisibilityBuffer->ppIndirectDrawArgBuffer[frameIdx];
-            cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectBuffer, indirectBufferByteOffset, NULL, 0);
+            if (gUsingPrimitiveIDFallback)
+            {
+                cmdExecuteIndirect(cmd, INDIRECT_DRAW, 1, pIndirectBuffer, indirectBufferByteOffset, NULL, 0);
+            }
+            else
+            {
+                cmdExecuteIndirect(cmd, INDIRECT_DRAW_INDEX, 1, pIndirectBuffer, indirectBufferByteOffset, NULL, 0);
+            }
+
             cmdEndGpuTimestampQuery(cmd, pGpuProfiler);
         }
 

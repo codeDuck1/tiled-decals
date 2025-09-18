@@ -30,6 +30,9 @@
     #define SAMPLE_COUNT 1
 #endif
 
+#define MAX_ATLAS_COUNT 48U
+
+
 #define LIGHT_COUNT 128
 #define LIGHT_SIZE 30.0f
 

@@ -330,7 +330,7 @@ void AtomicMaxU64(device uint64_t& DEST, ulong VALUE)
 #define SampleLvlTexCube(NAME, SAMPLER, COORD, LEVEL) NAME.sample(SAMPLER, COORD, level(LEVEL))
 #define SampleLvlTexCubeArray(NAME, SAMPLER, COORD, LEVEL) NAME.sample(SAMPLER, COORD, (LEVEL))
 #define SampleLvlTex3D(NAME, SAMPLER, COORD, LEVEL) NAME.sample(SAMPLER, COORD, level(LEVEL))
-#define SampleLvlTex2DArray(NAME, SAMPLER, COORD, LEVEL) NAME.sample(SAMPLER, COORD, level(LEVEL))
+#define SampleLvlTex2DArray(NAME, SAMPLER, COORD, LEVEL) NAME.sample(SAMPLER, COORD.xy, COORD.z, level(LEVEL))
 
 #define SampleTexCube(NAME, SAMPLER, COORD) (NAME).sample( (SAMPLER), (COORD) )
 #define SampleUTexCube(NAME, SAMPLER, COORD) (NAME).sample( (SAMPLER), (COORD) )
@@ -365,6 +365,7 @@ vec<T, 4> _LoadTex3D(texture3d<T, A> tex, uint3 p, uint lod)
 #define Load2D(TEX, P) (TEX).read(uint2(P))
 
 #define SampleGradTex2D(NAME, SAMPLER, COORD, DX, DY) (NAME).sample( (SAMPLER), (COORD), gradient2d((DX), (DY)) )
+#define SampleGradTex2DArray(NAME, SAMPLER, COORD, DX, DY) (NAME).sample( (SAMPLER), (COORD.xy), (COORD.z), gradient2d((DX), (DY)) )
 
 #define SampleLvlOffsetTex2D(TEX, SMP, P, L, O) (TEX).sample( (SMP), (P), level(L), (O) )
 #define SampleLvlOffsetTex3D(TEX, SMP, P, L, O) (TEX).sample( (SMP), (P), level(L), (O) )

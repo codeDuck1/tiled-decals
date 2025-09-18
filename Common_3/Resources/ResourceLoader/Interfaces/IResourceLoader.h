@@ -97,6 +97,20 @@ typedef struct OnTextureLoadedData
 
 typedef void (*OnTextureLoaded)(const OnTextureLoadedData*, ResourcePlacement* placement);
 
+typedef enum AtlasPlacementFlags
+{
+    ATLAS_PLACEMENT_DEFAULT = 0,
+    ATLAS_PLACEMENT_LAST_PLACEMENT
+} AtlasPlacementFlags;
+
+typedef struct AtlasPlacement
+{
+    uint32_t mAtlasIndex;
+    uint32_t mAtlasSlice;
+    uint32_t mTextureIndex;
+    uint32_t mFlags;
+} AtlasPlacement;
+
 typedef struct TextureLoadDesc
 {
     Texture** ppTexture;
@@ -122,6 +136,9 @@ typedef struct TextureLoadDesc
         PackagePtr mPackagePtr;
     };
     bool mLoadFromPackage;
+
+    Texture*        pAtlasTexture;
+    AtlasPlacement* pAtlasPlacement;
 
     /// The index of the GPU in SLI/Cross-Fire that owns this texture, or the Renderer index in unlinked mode.
     uint32_t             mNodeIndex;
@@ -606,6 +623,16 @@ typedef struct AnimationNodeIDRange
     size_t mAnimationCount;
 } AnimationNodeIDRange;
 
+typedef struct AtlasTextureDesc
+{
+    uint32_t        mWidth;
+    uint32_t        mHeight;
+    uint32_t        mDepth;
+    uint32_t        mSliceCount;
+    uint32_t        mMipLevels;
+    TinyImageFormat mFormat;
+} AtlasTextureDesc;
+
 #define TF_PAK_HEADER_STR  "TF_PAK_00"
 #define TF_PAK_HEADER_SIZE 10
 typedef struct PackageDesc
@@ -622,10 +649,13 @@ typedef struct PackageDesc
     AnimationNodeIDRange* pAnimationNodeIDRanges;
     // The node ID pointing to the first texture available for each geo.
     size_t*               pTextureStartNodeIds;
+
+    // NodeID of the atlas of textures in the final package
+    size_t mTextureAtlasNodeID;
     // Size of the buffer used to store all the geo binary names
-    size_t                mNameBufferSize;
+    size_t mNameBufferSize;
     // Names of all the geo binaries
-    char*                 pGeoNames;
+    char*  pGeoNames;
 
 } PackageDesc;
 
@@ -666,6 +696,14 @@ typedef struct Package
     TexturePackagedDesc* pTextureMetadata;
     TextureLoadDesc*     pTextureData;
 
+    uint32_t          mAtlasCount;
+    uint32_t          mAtlasPlacementsCount;
+    AtlasTextureDesc* pAtlasDescriptors;
+    AtlasPlacement*   pAtlasPlacements;
+    Buffer*           pAtlasPlacementsBuffer;
+
+    Texture** ppAtlasTextures;
+
     Texture** ppAllTextures;
 } Package;
 
@@ -675,6 +713,8 @@ typedef struct PackageLoadDesc
 
     bool loadGeoData;
     bool loadTexData;
+
+    bool createAtlas;
 
     GeometryBuffer*           pGeometryBuffer;
     GeometryBufferLayoutDesc* pGeometryBufferLayout;

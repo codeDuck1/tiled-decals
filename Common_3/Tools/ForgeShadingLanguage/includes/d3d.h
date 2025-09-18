@@ -490,7 +490,7 @@ inline TYPE SampleLvlTex3D(Texture3D<TYPE> tex, SamplerState smp, float3 p, floa
 _DECL_FLOAT_TYPES(_DECL_SampleLvlTex3D)
 
 #define _DECL_SampleLvlTex2DArray(TYPE) \
-inline TYPE SampleLvlTex2DArray(Texture3D<TYPE> tex, SamplerState smp, float3 p, float l) \
+inline TYPE SampleLvlTex2DArray(Texture2DArray<TYPE> tex, SamplerState smp, float3 p, float l) \
 { return tex.SampleLevel(smp, p, l); }
 _DECL_FLOAT_TYPES(_DECL_SampleLvlTex2DArray)
 
@@ -568,6 +568,12 @@ _DECL_TYPES(_DECL_LoadTex3D)
 inline TYPE SampleGradTex2D(Texture2D<TYPE> tex, SamplerState smp, float2 p, float2 dx, float2 dy) \
 { return tex.SampleGrad(smp, p, dx, dy); }
 _DECL_FLOAT_TYPES(_DECL_SampleGradTex2D)
+
+// #define SampleGradTex2DArray(NAME, SAMPLER, COORD, DX, DY) (NAME).SampleGrad( (SAMPLER), (COORD), (DX), (DY) )
+#define _DECL_SampleGradTex2DArray(TYPE) \
+inline TYPE SampleGradTex2DArray(Texture2DArray<TYPE> tex, SamplerState smp, float3 p, float2 dx, float2 dy) \
+{ return tex.SampleGrad(smp, p, dx, dy); }
+_DECL_FLOAT_TYPES(_DECL_SampleGradTex2DArray)
 
 #define GatherRedTex2D(NAME, SAMPLER, COORD) (NAME).GatherRed( (SAMPLER), (COORD) )
 #define GatherRedOffsetTex2D(NAME, SAMPLER, COORD, OFFSET) (NAME).GatherRed( (SAMPLER), (COORD), (OFFSET) )

@@ -80,6 +80,11 @@ struct SubresourceDataDesc
     uint64_t mSrcOffset;
     uint32_t mMipLevel;
     uint32_t mArrayLayer;
+    uint32_t mX;
+    uint32_t mY;
+    uint32_t mWidth;
+    uint32_t mHeight;
+
 #if defined(METAL) || defined(VULKAN)
     uint32_t mRowPitch;
     uint32_t mSlicePitch;
@@ -546,6 +551,9 @@ struct TextureLoadDescInternal
                 const char* pFileName;
                 PackagePtr  mPackagePtr;
             };
+
+            Texture*             pAtlasTexture;
+            AtlasPlacement*      pAtlasPlacement;
             bool                 mLoadFromPackage;
             Sampler*             pYcbcrSampler;
             TextureCreationFlags mFlags;
@@ -568,6 +576,7 @@ typedef struct TextureUpdateDescInternal
     Texture*          pTexture;
     FileStream        mStream;
     Cmd*              pCmd;
+    AtlasPlacement*   pAtlasPlacement;
     MappedMemoryRange mRange;
     uint32_t          mBaseMipLevel;
     uint32_t          mMipLevels;
@@ -1199,6 +1208,9 @@ static UploadFunctionResult updateTexture(Renderer* pRenderer, CopyEngine* pCopy
     uint32_t secondEnd = texUpdateDesc.mMipsAfterSlice ? (texUpdateDesc.mBaseArrayLayer + texUpdateDesc.mLayerCount)
                                                        : (texUpdateDesc.mBaseMipLevel + texUpdateDesc.mMipLevels);
 
+    AtlasPlacement* pAtlasPlacement = texUpdateDesc.pAtlasPlacement;
+
+    uint32_t pixelsPerBlock = TinyImageFormat_WidthOfBlock(fmt);
     for (uint32_t p = 0; p < 1; ++p)
     {
         for (uint32_t j = firstStart; j < firstEnd; ++j)
@@ -1222,31 +1234,53 @@ static UploadFunctionResult updateTexture(Renderer* pRenderer, CopyEngine* pCopy
                 uint32_t h = MIP_REDUCE(texture->mHeight, mip);
                 uint32_t d = MIP_REDUCE(texture->mDepth, mip);
 
-                uint32_t numBytes = 0;
-                uint32_t rowBytes = 0;
-                uint32_t numRows = 0;
+                uint32_t srcW = w;
+                uint32_t srcH = h;
 
-                bool ret = util_get_surface_info(w, h, fmt, &numBytes, &rowBytes, &numRows);
+                if (pAtlasPlacement)
+                {
+                    srcW = MIP_REDUCE(texture->mWidth, mip);
+                    srcH = MIP_REDUCE(texture->mHeight, mip);
+                }
+
+                uint32_t dstNumBytes = 0;
+                uint32_t dstRowBytes = 0;
+                uint32_t dstNumRows = 0;
+
+                bool ret = util_get_surface_info(w, h, fmt, &dstNumBytes, &dstRowBytes, &dstNumRows);
                 if (!ret)
                 {
                     return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
                 }
 
-                uint32_t subRowPitch = round_up(rowBytes, rowAlignment);
-                uint32_t subSlicePitch = round_up(subRowPitch * numRows, sliceAlignment);
-                uint32_t subNumRows = numRows;
+                uint32_t srcNumBytes = 0;
+                uint32_t srcRowBytes = 0;
+                uint32_t srcNumRows = 0;
+
+                ret = util_get_surface_info(srcW, srcH, fmt, &srcNumBytes, &srcRowBytes, &srcNumRows);
+                if (!ret)
+                {
+                    return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
+                }
+
+                uint32_t srcSubNumRows = srcNumRows;
                 uint32_t subDepth = d;
+
+                uint32_t dstSubRowPitch = round_up(dstRowBytes, rowAlignment);
+                uint32_t dstSubSlicePitch = round_up(dstSubRowPitch * dstNumRows, sliceAlignment);
+                uint32_t startOffset = 0;
+
                 uint8_t* data = upload.pData + offset;
 
                 if (!dataAlreadyFilled)
                 {
                     for (uint32_t z = 0; z < subDepth; ++z)
                     {
-                        uint8_t* dstData = data + subSlicePitch * z;
-                        for (uint32_t r = 0; r < subNumRows; ++r)
+                        uint8_t* dstData = data + dstSubSlicePitch * z + startOffset;
+                        for (uint32_t r = 0; r < srcSubNumRows; ++r)
                         {
-                            ssize_t bytesRead = fsReadFromStream(&stream, dstData + r * subRowPitch, rowBytes);
-                            if (bytesRead != rowBytes)
+                            ssize_t bytesRead = fsReadFromStream(&stream, dstData + r * dstSubRowPitch, srcRowBytes);
+                            if (bytesRead != srcRowBytes)
                             {
                                 return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
                             }
@@ -1257,12 +1291,30 @@ static UploadFunctionResult updateTexture(Renderer* pRenderer, CopyEngine* pCopy
                 subresourceDesc.mArrayLayer = layer;
                 subresourceDesc.mMipLevel = mip;
                 subresourceDesc.mSrcOffset = upload.mOffset + offset;
+
+                subresourceDesc.mX = 0;
+                subresourceDesc.mY = 0;
+                subresourceDesc.mWidth = srcW;
+                subresourceDesc.mHeight = srcH;
+
+                if (pAtlasPlacement)
+                {
+                    subresourceDesc.mX = 0;
+                    subresourceDesc.mY = 0;
+
+                    if (subresourceDesc.mWidth < pixelsPerBlock || subresourceDesc.mHeight < pixelsPerBlock)
+                    {
+                        continue;
+                    }
+                }
+
 #if defined(METAL) || defined(VULKAN)
-                subresourceDesc.mRowPitch = subRowPitch;
-                subresourceDesc.mSlicePitch = subSlicePitch;
+                subresourceDesc.mSrcOffset += startOffset;
+                subresourceDesc.mRowPitch = dstSubRowPitch;
+                subresourceDesc.mSlicePitch = dstSubSlicePitch;
 #endif
                 cmdUpdateSubresource(cmd, texture, upload.pBuffer, &subresourceDesc);
-                offset += subDepth * subSlicePitch;
+                offset += subDepth * dstSubSlicePitch;
             }
         }
     }
@@ -1348,6 +1400,12 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 
         TextureDesc textureDesc = {};
         textureDesc.pName = pTextureDesc->pFileName;
+        if (pTextureDesc->mLoadFromPackage)
+        {
+            static char textureName[MAX_DEBUG_NAME_LENGTH];
+            snprintf(textureName, sizeof(textureName), "Package Texture %u", pTextureDesc->mPackagePtr.mDataID);
+            textureDesc.pName = textureName;
+        }
         textureDesc.mFlags |= pTextureDesc->mFlags;
 
         // Validate that we have found the file format now
@@ -1485,14 +1543,29 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
                 textureDesc.pSamplerYcbcrConversionInfo = &pTextureDesc->pYcbcrSampler->mVk.mSamplerYcbcrConversionInfo;
             }
 #endif
-            addTexture(pRenderer, &textureDesc, pTextureDesc->ppTexture);
+            bool postBarrierToShaderResource = true;
+
+            if (pTextureDesc->pAtlasTexture)
+            {
+                updateDesc.pTexture = pTextureDesc->pAtlasTexture;
+                updateDesc.mMipLevels = pTextureDesc->pAtlasTexture->mMipLevels;
+                updateDesc.pAtlasPlacement = pTextureDesc->pAtlasPlacement;
+                updateDesc.mBaseArrayLayer = pTextureDesc->pAtlasPlacement->mAtlasSlice;
+                updateDesc.mLayerCount = 1;
+
+                postBarrierToShaderResource = pTextureDesc->pAtlasPlacement->mFlags == (uint32_t)ATLAS_PLACEMENT_LAST_PLACEMENT;
+            }
+            else
+            {
+                addTexture(pRenderer, &textureDesc, pTextureDesc->ppTexture);
+                updateDesc.pTexture = *pTextureDesc->ppTexture;
+                updateDesc.mMipLevels = textureDesc.mMipLevels;
+                updateDesc.mBaseArrayLayer = 0;
+                updateDesc.mLayerCount = textureDesc.mArraySize;
+            }
 
             updateDesc.mStream = stream;
-            updateDesc.pTexture = *pTextureDesc->ppTexture;
             updateDesc.mBaseMipLevel = 0;
-            updateDesc.mMipLevels = textureDesc.mMipLevels;
-            updateDesc.mBaseArrayLayer = 0;
-            updateDesc.mLayerCount = textureDesc.mArraySize;
             updateDesc.mCurrentState = RESOURCE_STATE_COPY_DEST;
 
             if (IssueExplicitInitialStateBarrier())
@@ -1504,9 +1577,9 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 
             UploadFunctionResult res = updateTexture(pRenderer, pCopyEngine, updateDesc);
 
-            if (IssueTextureCopyBarriers() && UPLOAD_FUNCTION_RESULT_COMPLETED == res)
+            if (IssueTextureCopyBarriers() && UPLOAD_FUNCTION_RESULT_COMPLETED == res && postBarrierToShaderResource)
             {
-                TextureBarrier barrier = { *pTextureDesc->ppTexture, RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_SHADER_RESOURCE };
+                TextureBarrier barrier = { updateDesc.pTexture, RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_SHADER_RESOURCE };
                 Cmd*           cmd = acquirePostCopyBarrierCmd(pCopyEngine);
                 cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
             }
@@ -3348,6 +3421,9 @@ void addResource_Texture(TextureLoadDesc* pTextureDesc, SyncToken* token)
         loadDesc.mFlags = pTextureDesc->mCreationFlag;
         loadDesc.mNodeIndex = pTextureDesc->mNodeIndex;
         loadDesc.mLoadFromPackage = pTextureDesc->mLoadFromPackage;
+
+        loadDesc.pAtlasTexture = pTextureDesc->pAtlasTexture;
+        loadDesc.pAtlasPlacement = pTextureDesc->pAtlasPlacement;
         if (pTextureDesc->mLoadFromPackage)
         {
             loadDesc.mPackagePtr.pPackage = pTextureDesc->mPackagePtr.pPackage;
@@ -4681,6 +4757,8 @@ bool addResourcesFromPackage(PackageLoadDesc* pDesc)
             pPackageMetadata->pTextureStartNodeIds = (size_t*)tf_malloc(pPackageMetadata->mGeoCount * sizeof(size_t));
             readSize += fsReadFromStream(&packageMetadataStream, pPackageMetadata->pTextureStartNodeIds,
                                          pPackageMetadata->mGeoCount * sizeof(size_t));
+
+            readSize += fsReadFromStream(&packageMetadataStream, &pPackageMetadata->mTextureAtlasNodeID, sizeof(size_t));
             readSize += fsReadFromStream(&packageMetadataStream, &pPackageMetadata->mNameBufferSize, sizeof(size_t));
 #ifdef PACKAGE_STRINGS_ENABLED
             pPackageMetadata->pGeoNames = (char*)tf_malloc(sizeof(char) * pPackageMetadata->mNameBufferSize);
@@ -4863,6 +4941,81 @@ bool addResourcesFromPackage(PackageLoadDesc* pDesc)
             }
         }
 
+        if (pDesc->createAtlas)
+        {
+            const uint32_t atlasTexturesNodeID = (uint32_t)pOutPackage->pPackageMetadata->mTextureAtlasNodeID;
+            FileStream     atlasTexturesStream = { 0 };
+            if (!fsIoOpenByUid(pOutPackage->pPackageHandle, atlasTexturesNodeID, FM_READ, &atlasTexturesStream))
+            {
+                LOGF(LogLevel::eERROR, "Failed to read atlas textures from archive");
+                loadSuccess = false;
+            }
+            else
+            {
+                SyncToken waitToken = {};
+                size_t    readSize = 0;
+                readSize += fsReadFromStream(&atlasTexturesStream, &pOutPackage->mAtlasCount, sizeof(uint32_t));
+                size_t atlasDescsSize = sizeof(AtlasTextureDesc) * pOutPackage->mAtlasCount;
+                pOutPackage->pAtlasDescriptors = (AtlasTextureDesc*)tf_malloc(atlasDescsSize);
+                readSize += fsReadFromStream(&atlasTexturesStream, pOutPackage->pAtlasDescriptors, atlasDescsSize);
+
+                readSize += fsReadFromStream(&atlasTexturesStream, &pOutPackage->mAtlasPlacementsCount, sizeof(uint32_t));
+                size_t atlasPlacementsSize = sizeof(AtlasPlacement) * pOutPackage->mAtlasPlacementsCount;
+                size_t expectedReadSize = sizeof(uint32_t) + sizeof(uint32_t) + atlasPlacementsSize + atlasDescsSize;
+                pOutPackage->pAtlasPlacements = (AtlasPlacement*)tf_malloc(atlasPlacementsSize);
+                readSize += fsReadFromStream(&atlasTexturesStream, pOutPackage->pAtlasPlacements, atlasPlacementsSize);
+                if (readSize != expectedReadSize)
+                {
+                    LOGF(LogLevel::eERROR, "Error in reading Atlas Textures.");
+                    loadSuccess = false;
+                }
+
+                pOutPackage->ppAtlasTextures = (Texture**)tf_calloc(pOutPackage->mAtlasCount, sizeof(Texture*));
+
+                // create the set of atlases , one per resolution
+                for (uint32_t i = 0; i < pOutPackage->mAtlasCount; i++)
+                {
+                    AtlasTextureDesc* currAtlas = pOutPackage->pAtlasDescriptors + i;
+                    TextureDesc       textureDesc = {};
+                    textureDesc.mArraySize = currAtlas->mSliceCount;
+                    textureDesc.mMipLevels = currAtlas->mMipLevels;
+                    textureDesc.mWidth = currAtlas->mWidth;
+                    textureDesc.mHeight = currAtlas->mHeight;
+                    textureDesc.mDepth = 1;
+                    textureDesc.mFormat = currAtlas->mFormat;
+                    textureDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+                    textureDesc.mSampleCount = SAMPLE_COUNT_1;
+                    {
+                        static char atlasName[MAX_DEBUG_NAME_LENGTH];
+                        snprintf(atlasName, sizeof(atlasName), "Atlas Texture %u (%ux%u) format: %u", i, currAtlas->mWidth,
+                                 currAtlas->mHeight, (uint32_t)currAtlas->mFormat);
+                        textureDesc.pName = atlasName;
+                    }
+                    textureDesc.mFlags = TEXTURE_CREATION_FLAG_FORCE_ARRAY;
+                    textureDesc.mStartState = RESOURCE_STATE_COPY_DEST;
+                    TextureLoadDesc atlasTextureDesc = {};
+                    atlasTextureDesc.pDesc = &textureDesc;
+                    atlasTextureDesc.ppTexture = &pOutPackage->ppAtlasTextures[i];
+                    addResource(&atlasTextureDesc, NULL);
+                }
+                fsCloseStream(&atlasTexturesStream);
+
+                // Create the buffer that contains the atlas placements
+                uint32_t       shaderPlacementsCount = (uint32_t)(pOutPackage->mAtlasPlacementsCount - totalTextureCount);
+                BufferLoadDesc atlasPlacementsDesc = {};
+                atlasPlacementsDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
+                atlasPlacementsDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+                atlasPlacementsDesc.mDesc.mElementCount = shaderPlacementsCount;
+                atlasPlacementsDesc.mDesc.mStructStride = sizeof(AtlasPlacement);
+                atlasPlacementsDesc.mDesc.mSize = atlasPlacementsDesc.mDesc.mElementCount * atlasPlacementsDesc.mDesc.mStructStride;
+                atlasPlacementsDesc.pData = pOutPackage->pAtlasPlacements + totalTextureCount;
+                atlasPlacementsDesc.ppBuffer = &pOutPackage->pAtlasPlacementsBuffer;
+                atlasPlacementsDesc.mDesc.pName = "Atlas placements Desc";
+
+                addResource(&atlasPlacementsDesc, &waitToken);
+            }
+        }
+
         pOutPackage->pTextureData = (TextureLoadDesc*)tf_calloc(totalTextureCount, sizeof(TextureLoadDesc));
         Texture**      allTextures = NULL;
         SyncToken*     loadTokens = NULL;
@@ -4885,75 +5038,102 @@ bool addResourcesFromPackage(PackageLoadDesc* pDesc)
                 SAFE_FREE(allTextures);
             }
         }
-        // TODO: Remove this for loop with a single call to addResource(...)
-        uint32_t texOffset = 0;
-        for (uint32_t geoIndex = 0; geoIndex < pOutPackage->pPackageMetadata->mGeoCount; geoIndex++)
+
+        if (pOutPackage->ppAtlasTextures)
         {
-            for (uint32_t texIndex = 0; texIndex < pOutPackage->pTextureMetadata[geoIndex].mTextureCount; texIndex++)
+            SyncToken token = {};
+            for (uint32_t texIndex = 0; texIndex < totalTextureCount; texIndex++)
             {
-                TextureLoadDesc* pLoadDesc = pOutPackage->pTextureData + texOffset;
+                AtlasPlacement*  pPlacement = pOutPackage->pAtlasPlacements + texIndex;
+                TextureLoadDesc* pLoadDesc = pOutPackage->pTextureData + pPlacement->mTextureIndex;
                 pLoadDesc->mPackagePtr.pPackage = pOutPackage->pPackageHandle;
-                pLoadDesc->mPackagePtr.mDataID = (uint32_t)pOutPackage->pPackageMetadata->pTextureStartNodeIds[geoIndex] + texIndex;
+                pLoadDesc->mPackagePtr.mDataID = (uint32_t)pOutPackage->pPackageMetadata->pTextureStartNodeIds[0] + texIndex;
                 pLoadDesc->mLoadFromPackage = true;
                 if (pOutPackage->loadTexData)
                 {
-                    ASSERT(allTextures != NULL);
-                    ASSERT(loadTokens != NULL);
-                    pLoadDesc->ppTexture = allTextures + texOffset;
-                    addResource(pLoadDesc, loadTokens + texOffset);
+                    pLoadDesc->pAtlasPlacement = pPlacement;
+                    uint32_t atlasIndex = pLoadDesc->pAtlasPlacement->mAtlasIndex;
+                    pLoadDesc->pAtlasTexture = pOutPackage->ppAtlasTextures[atlasIndex];
+                    pLoadDesc->ppTexture = &pLoadDesc->pAtlasTexture;
+                    addResource(pLoadDesc, &token);
                 }
-                texOffset++;
             }
+            pOutPackage->loadTexData = false;
+            SAFE_FREE(orderedTextures);
+            SAFE_FREE(loadTokens);
+            SAFE_FREE(allTextures);
         }
-
-        if (pOutPackage->loadTexData)
+        else
         {
-            ASSERT(orderedTextures != NULL);
-            ASSERT(loadTokens != NULL);
-            // Assign the texture pointers to the right order specified in the TextureBundleID
-            uint32_t orderedTexOffset = 0;
+            uint32_t texOffset = 0;
             for (uint32_t geoIndex = 0; geoIndex < pOutPackage->pPackageMetadata->mGeoCount; geoIndex++)
             {
-                for (uint32_t meshIndex = 0; meshIndex < pOutPackage->pTextureMetadata[geoIndex].mMeshCount; meshIndex++)
+                for (uint32_t texIndex = 0; texIndex < pOutPackage->pTextureMetadata[geoIndex].mTextureCount; texIndex++)
                 {
-                    TextureBundleID texBundleID = pOutPackage->pTextureMetadata[geoIndex].pTextureBundleIDs[meshIndex];
-                    TextureID       colorTexID = GET_COLOR_TEXID(texBundleID);
-                    if (isTokenCompleted(loadTokens + colorTexID))
+                    TextureLoadDesc* pLoadDesc = pOutPackage->pTextureData + texOffset;
+                    pLoadDesc->mPackagePtr.pPackage = pOutPackage->pPackageHandle;
+                    pLoadDesc->mPackagePtr.mDataID = (uint32_t)pOutPackage->pPackageMetadata->pTextureStartNodeIds[geoIndex] + texIndex;
+                    pLoadDesc->mLoadFromPackage = true;
+                    if (pOutPackage->loadTexData)
                     {
-                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[colorTexID];
+                        ASSERT(allTextures != NULL);
+                        ASSERT(loadTokens != NULL);
+                        pLoadDesc->ppTexture = allTextures + texOffset;
+                        addResource(pLoadDesc, loadTokens + texOffset);
                     }
-                    else
-                    {
-                        waitForToken(loadTokens + colorTexID);
-                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[colorTexID];
-                    }
-
-                    TextureID normTexID = GET_NORMAL_TEXID(texBundleID);
-                    if (isTokenCompleted(loadTokens + normTexID))
-                    {
-                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[normTexID];
-                    }
-                    else
-                    {
-                        waitForToken(loadTokens + normTexID);
-                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[normTexID];
-                    }
-
-                    TextureID specTexID = GET_SPEC_TEXID(texBundleID);
-                    if (isTokenCompleted(loadTokens + specTexID))
-                    {
-                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[specTexID];
-                    }
-                    else
-                    {
-                        waitForToken(loadTokens + specTexID);
-                        orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[specTexID];
-                    }
+                    texOffset++;
                 }
             }
-            pOutPackage->ppAllTextures = orderedTextures;
 
-            SAFE_FREE(loadTokens);
+            if (pOutPackage->loadTexData)
+            {
+                ASSERT(orderedTextures != NULL);
+                ASSERT(loadTokens != NULL);
+                // Assign the texture pointers to the right order specified in the TextureBundleID
+                uint32_t orderedTexOffset = 0;
+                for (uint32_t geoIndex = 0; geoIndex < pOutPackage->pPackageMetadata->mGeoCount; geoIndex++)
+                {
+                    for (uint32_t meshIndex = 0; meshIndex < pOutPackage->pTextureMetadata[geoIndex].mMeshCount; meshIndex++)
+                    {
+                        TextureBundleID texBundleID = pOutPackage->pTextureMetadata[geoIndex].pTextureBundleIDs[meshIndex];
+                        TextureID       colorTexID = GET_COLOR_TEXID(texBundleID);
+                        if (isTokenCompleted(loadTokens + colorTexID))
+                        {
+                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[colorTexID];
+                        }
+                        else
+                        {
+                            waitForToken(loadTokens + colorTexID);
+                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[colorTexID];
+                        }
+
+                        TextureID normTexID = GET_NORMAL_TEXID(texBundleID);
+                        if (isTokenCompleted(loadTokens + normTexID))
+                        {
+                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[normTexID];
+                        }
+                        else
+                        {
+                            waitForToken(loadTokens + normTexID);
+                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[normTexID];
+                        }
+
+                        TextureID specTexID = GET_SPEC_TEXID(texBundleID);
+                        if (isTokenCompleted(loadTokens + specTexID))
+                        {
+                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[specTexID];
+                        }
+                        else
+                        {
+                            waitForToken(loadTokens + specTexID);
+                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[specTexID];
+                        }
+                    }
+                }
+                pOutPackage->ppAllTextures = orderedTextures;
+
+                SAFE_FREE(loadTokens);
+            }
         }
     }
 
@@ -5001,6 +5181,9 @@ void removeResourcesFromPackage(Package* pPackage)
         SAFE_FREE(pPackage->pTextureMetadata->pTextureBundleIDs); // The TextureBundleIDs is a single buffer so just one free is required.
         SAFE_FREE(pPackage->ppAllTextures);
         SAFE_FREE(pPackage->pTextureMetadata);
+
+        SAFE_FREE(pPackage->pAtlasPlacements);
+        SAFE_FREE(pPackage->pAtlasDescriptors);
         SAFE_FREE(pPackageGeoMetadata->pGeoNodeIds);
         SAFE_FREE(pPackageGeoMetadata->pTexMetadataNodeIds);
         SAFE_FREE(pPackageGeoMetadata->pAnimationNodeIDRanges);
@@ -5013,12 +5196,24 @@ void removeResourcesFromPackage(Package* pPackage)
     TextureLoadDesc* pPackagedTextureData = pPackage->pTextureData;
     if (pPackagedTextureData)
     {
-        for (uint32_t texIndex = 0; texIndex < totalTextureCount; texIndex++)
+        if (pPackage->ppAtlasTextures)
         {
-            TextureLoadDesc* pTextureData = pPackagedTextureData + texIndex;
-            if (pPackage->loadTexData)
+            for (uint32_t i = 0; i < pPackage->mAtlasCount; i++)
             {
-                removeResource(*pTextureData->ppTexture);
+                removeResource(pPackage->ppAtlasTextures[i]);
+            }
+            tf_free(pPackage->ppAtlasTextures);
+            removeResource(pPackage->pAtlasPlacementsBuffer);
+        }
+        else
+        {
+            for (uint32_t texIndex = 0; texIndex < totalTextureCount; texIndex++)
+            {
+                TextureLoadDesc* pTextureData = pPackagedTextureData + texIndex;
+                if (pPackage->loadTexData)
+                {
+                    removeResource(*pTextureData->ppTexture);
+                }
             }
         }
         if (pPackage->loadTexData) // If false, then the package doesn't own this data

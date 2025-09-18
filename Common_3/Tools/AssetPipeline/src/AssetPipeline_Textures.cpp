@@ -66,7 +66,9 @@
 #include "../../../Utilities/Interfaces/IMemory.h" //NOTE: this should be the last include in a .cpp
 #include "../../ThirdParty/OpenSource/TinyTIFF/src/tiff_definitions_internal.h"
 
-#define IS_POWER_OF_TWO(x) ((x) != 0 && ((x) & ((x)-1)) == 0)
+#define IS_POWER_OF_TWO(x)            ((x) != 0 && ((x) & ((x)-1)) == 0)
+
+#define TVB_ATLAS_FALLBACK_SLICE_SIZE 512
 
 const char* gExtensions[] = { "dds", "ktx"
 #ifdef PROSPERO_GNF
@@ -1634,11 +1636,15 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
             strcat(srcTgafileName, ".//tga//");
             strcat(srcTgafileName, inFileName);
             fsReplacePathExtension(srcTgafileName, "tga", srcTgafileName);
-            uint32_t targetWidth = 512;
-            uint32_t targetHeight = 512;
-            if (fsFileExist(assetParams->mRDInput, srcTgafileName))
+
+            uint32_t targetWidth = TVB_ATLAS_FALLBACK_SLICE_SIZE;
+            uint32_t targetHeight = TVB_ATLAS_FALLBACK_SLICE_SIZE;
+            if (copyTextureParams.mProcessForAtlas == false)
             {
-                ReadTGADimensions(assetParams->mRDInput, srcTgafileName, &targetWidth, &targetHeight);
+                if (fsFileExist(assetParams->mRDInput, srcTgafileName))
+                {
+                    ReadTGADimensions(assetParams->mRDInput, srcTgafileName, &targetWidth, &targetHeight);
+                }
             }
             copyTextureParams.mTargetWidth = targetWidth;
             copyTextureParams.mTargetHeight = targetHeight;
@@ -1979,7 +1985,7 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
             outData.mDepth = inputTextureData.mDesc.mDepth;
             outData.mArraySize = inputTextureData.mDesc.mArraySize;
             outData.mMipLevels = inputTextureData.mDesc.mMipLevels;
-            outData.mFormat = (uint32_t)inputTextureData.mDesc.mFormat;
+            outData.mFormat = (uint32_t)outFormat;
             arrpush(*copyTextureParams.ppOutProcessedTextureData, outData);
         }
 

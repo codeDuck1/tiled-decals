@@ -69,6 +69,29 @@
 #endif
 
 /************************************************************************/
+// Texture dimensions
+/************************************************************************/
+#define Tex1D(p)             TEXTURE_DIM_1D
+#define Tex2D(p)             TEXTURE_DIM_2D
+#define RWTex2D(p)           TEXTURE_DIM_2D
+#define Depth2D(p)           TEXTURE_DIM_2D
+#define WTex2D(p)            TEXTURE_DIM_2D
+#define Tex2DMS(p, m)        TEXTURE_DIM_2DMS
+#define Depth2DArrayMS(p, m) TEXTURE_DIM_2DMS
+#define Tex2DArrayMS(p, m)   TEXTURE_DIM_2DMS
+#define Depth2DMS(p, m)      TEXTURE_DIM_2DMS
+#define Tex3D(p)             TEXTURE_DIM_3D
+#define RWTex3D(p)           TEXTURE_DIM_3D
+#define RTex3D(p)            TEXTURE_DIM_3D
+#define Tex2DArray(p)        TEXTURE_DIM_2D_ARRAY
+#define Tex2DMSArray(p, m)   TEXTURE_DIM_2DMS_ARRAY
+#define RWTex2DArray(p)      TEXTURE_DIM_2D_ARRAY
+#define Depth2DArray(p)      TEXTURE_DIM_2D_ARRAY
+#define Tex3DArray(p)        TEXTURE_DIM_3D_ARRAY
+#define TexCube(p)           TEXTURE_DIM_CUBE
+#define TexCubeArray(p)      TEXTURE_DIM_CUBE_ARRAY
+
+/************************************************************************/
 // SRT macros
 /************************************************************************/
 
@@ -139,10 +162,10 @@ static inline uint32_t SRTAddOffset(uint32_t* pInOutOffset, uint32_t inc)
 #define DECL_CBUFFER(freq, type, name) \
     const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, SRT_OFFSET(1) };
 #define DECL_TEXTURE(freq, type, name) \
-    const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_TEXTURE, 1, SRT_OFFSET(1) };
+    const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_TEXTURE, 1, SRT_OFFSET(1), type };
 
 #define DECL_ARRAY_TEXTURES(freq, type, name, count) \
-    const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_TEXTURE, count, SRT_OFFSET(count) };
+    const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_TEXTURE, count, SRT_OFFSET(count), type };
 
 #define DECL_BUFFER(freq, type, name) \
     const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_BUFFER, 1, SRT_OFFSET(1) };
@@ -151,14 +174,14 @@ static inline uint32_t SRTAddOffset(uint32_t* pInOutOffset, uint32_t inc)
     const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE, 1, SRT_OFFSET(1) };
 
 #define DECL_RWTEXTURE(freq, type, name) \
-    const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_RW_TEXTURE, 1, SRT_OFFSET(1) };
+    const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_RW_TEXTURE, 1, SRT_OFFSET(1), type };
 #define DECL_WTEXTURE(freq, type, name) \
     const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_RW_TEXTURE, 1, SRT_OFFSET(1) };
 #define DECL_RWBUFFER(freq, type, name) \
     const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_RW_BUFFER, 1, SRT_OFFSET(1) };
 
 #define DECL_ARRAY_RWTEXTURES(freq, type, name, count) \
-    const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_RW_TEXTURE, count, SRT_OFFSET(count) };
+    const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_RW_TEXTURE, count, SRT_OFFSET(count), type };
 
 #define DECL_ARRAY_RWBUFFERS(freq, type, name, count) \
     const Descriptor name = { IF_VALIDATE_DESCRIPTOR(#name, SET_##freq, ) DESCRIPTOR_TYPE_RW_BUFFER, count, SRT_OFFSET(count) };

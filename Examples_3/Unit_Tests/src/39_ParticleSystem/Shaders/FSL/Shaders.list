@@ -54,6 +54,11 @@
 #include "ShadowPassAlpha.frag.fsl"
 #end
 
+#frag shadow_pass_alpha_atlas.frag
+#define ATLAS_FALLBACK
+#include "ShadowPassAlpha.frag.fsl"
+#end
+
 #comp shadow_filtering.comp
 #include "ShadowFiltering.comp.fsl"
 #end
@@ -66,11 +71,51 @@
 #include "VisibilityBufferPass.frag.fsl"
 #end
 
+
+#vert FT_MULTIVIEW visibilityBuffer_pass_primid.vert
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPass.vert.fsl"
+#end
+
+#frag visibilityBuffer_pass_primid.frag
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPass.frag.fsl"
+#end
+
+
 #vert FT_PRIM_ID visibilityBuffer_pass_alpha.vert
 #include "VisibilityBufferPassAlpha.vert.fsl"
 #end
 
+#vert FT_PRIM_ID visibilityBuffer_pass_alpha_atlas.vert
+#define ATLAS_FALLBACK
+#include "VisibilityBufferPassAlpha.vert.fsl"
+#end
+
+
 #frag FT_PRIM_ID visibilityBuffer_pass_alpha.frag
+#include "VisibilityBufferPassAlpha.frag.fsl"
+#end
+
+
+#frag FT_PRIM_ID visibilityBuffer_pass_alpha_atlas.frag
+#define ATLAS_FALLBACK
+#include "VisibilityBufferPassAlpha.frag.fsl"
+#end
+
+#vert FT_MULTIVIEW visibilityBuffer_pass_alpha_primid.vert
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPassAlpha.vert.fsl"
+#end
+
+#frag visibilityBuffer_pass_alpha_primid.frag
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPassAlpha.frag.fsl"
+#end
+
+#frag FT_PRIM_ID visibilityBuffer_pass_alpha_atlas_primid.frag
+#define ATLAS_FALLBACK
+#define PRIMID_FALLBACK
 #include "VisibilityBufferPassAlpha.frag.fsl"
 #end
 
@@ -137,6 +182,20 @@
 #define USE_RELAXED_LOCAL_GROUP 1
 #include "VisibilityBufferShade.frag.fsl"
 #end
+
+#frag visibilityBuffer_shade_atlas_SAMPLE_1.frag
+#define SAMPLE_COUNT 1
+#define ATLAS_FALLBACK
+#include "VisibilityBufferShade.frag.fsl"
+#end
+
+#frag visibilityBuffer_shade_atlas_SAMPLE_1_relaxed.frag
+#define SAMPLE_COUNT 1
+#define USE_RELAXED_LOCAL_GROUP 1
+#define ATLAS_FALLBACK
+#include "VisibilityBufferShade.frag.fsl"
+#end
+
 
 #vert fsq.vert
 #include "FullScreenQuad.vert.fsl"

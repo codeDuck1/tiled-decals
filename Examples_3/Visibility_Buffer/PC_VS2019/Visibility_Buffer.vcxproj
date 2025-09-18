@@ -138,6 +138,7 @@
       <Command>        
         xcopy /Y /D "..\src\GPUCfg\gpu.cfg" "$(OutDir)"
         xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
+		xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.fallback.buny" "$(OutDir)"
       </Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>
@@ -187,6 +188,7 @@
       <Command>        
         xcopy /Y /D "..\src\GPUCfg\gpu.cfg" "$(OutDir)"
         xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
+		xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.fallback.buny" "$(OutDir)"
       </Command>
     </PreBuildEvent>
   </ItemDefinitionGroup>

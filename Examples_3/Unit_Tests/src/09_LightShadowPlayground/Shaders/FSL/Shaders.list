@@ -80,11 +80,21 @@
 #include "VisibilityBufferMeshDepthPassAlpha.frag.fsl"
 #end
 
+#frag meshDepthPassAlpha_atlas.frag
+#define USING_ATLAS
+#include "VisibilityBufferMeshDepthPassAlpha.frag.fsl"
+#end
+
 #frag meshVSMDepthPass.frag
 #include "MeshVSMDepthPass.frag.fsl"
 #end
 
 #frag meshVSMDepthPassAlpha.frag
+#include "MeshVSMDepthPassAlpha.frag.fsl"
+#end
+
+#frag meshVSMDepthPassAlpha_atlas.frag
+#define USING_ATLAS
 #include "MeshVSMDepthPassAlpha.frag.fsl"
 #end
 
@@ -98,11 +108,22 @@
 #include "MeshVSMDepthPassAlpha.frag.fsl"
 #end
 
+#frag meshVSMDepthPassAlpha_atlas_F4_VSM.frag
+#define USE_FLOAT4_VSM_RT 1
+#define USING_ATLAS
+#include "MeshVSMDepthPassAlpha.frag.fsl"
+#end
+
 #frag meshMSMDepthPass.frag
 #include "MeshMSMDepthPass.frag.fsl"
 #end
 
 #frag meshMSMDepthPassAlpha.frag
+#include "MeshMSMDepthPassAlpha.frag.fsl"
+#end
+
+#frag meshMSMDepthPassAlpha_atlas.frag
+#define USING_ATLAS
 #include "MeshMSMDepthPassAlpha.frag.fsl"
 #end
 
@@ -156,8 +177,20 @@
 #include "VisibilityBufferPass.vert.fsl"
 #end
 
+#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass_primid.vert
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPass.vert.fsl"
+#end
+
+
 #vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassCrash.vert
 #define GPU_CRASH
+#include "VisibilityBufferPass.vert.fsl"
+#end
+
+#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassCrash_primid.vert
+#define GPU_CRASH
+#define PRIMID_FALLBACK
 #include "VisibilityBufferPass.vert.fsl"
 #end
 
@@ -165,13 +198,49 @@
 #include "VisibilityBufferPass.frag.fsl"
 #end
 
+#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPass_primid.frag
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPass.frag.fsl"
+#end
+
 
 #vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.vert
 #include "VisibilityBufferPassAlpha.vert.fsl"
 #end
+
+#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha_atlas.vert
+#define ATLAS_FALLBACK
+#include "VisibilityBufferPassAlpha.vert.fsl"
+#end
+
+#vert FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha_primid.vert
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPassAlpha.vert.fsl"
+#end
+
+
 #frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha.frag
 #include "VisibilityBufferPassAlpha.frag.fsl"
 #end
+
+#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha_atlas.frag
+#define ATLAS_FALLBACK
+#include "VisibilityBufferPassAlpha.frag.fsl"
+#end
+
+#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha_primid.frag
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPassAlpha.frag.fsl"
+#end
+
+#frag FT_MULTIVIEW FT_PRIM_ID visibilityBufferPassAlpha_atlas_primid.frag
+#define ATLAS_FALLBACK
+#define PRIMID_FALLBACK
+#include "VisibilityBufferPassAlpha.frag.fsl"
+#end
+
+
+
 
 #vert FT_MULTIVIEW visibilityBufferShade.vert
 #include "VisibilityBufferShade.vert.fsl"
@@ -209,6 +278,49 @@
 #frag FT_MULTIVIEW visibilityBufferShade_F4_VSM_SAMPLE_COUNT_4.frag
 #define SAMPLE_COUNT 4
 #define USE_FLOAT4_VSM_RT 1
+#include "VisibilityBufferShade.frag.fsl"
+#end
+
+
+#frag FT_MULTIVIEW visibilityBufferShade_atlas_SAMPLE_COUNT_1.frag
+#define SAMPLE_COUNT 1
+#define ATLAS_FALLBACK
+#include "VisibilityBufferShade.frag.fsl"
+#end
+#frag FT_MULTIVIEW visibilityBufferShade_atlas_SAMPLE_COUNT_2.frag
+#define SAMPLE_COUNT 2
+#define ATLAS_FALLBACK
+#include "VisibilityBufferShade.frag.fsl"
+#end
+#frag FT_MULTIVIEW visibilityBufferShade_atlas_SAMPLE_COUNT_4.frag
+#define SAMPLE_COUNT 4
+#define ATLAS_FALLBACK
+#include "VisibilityBufferShade.frag.fsl"
+#end
+
+#frag FT_MULTIVIEW visibilityBufferShadeCrash_atlas.frag
+#define GPU_CRASH
+#define SAMPLE_COUNT 1
+#define ATLAS_FALLBACK
+#include "VisibilityBufferShade.frag.fsl"
+#end
+
+#frag FT_MULTIVIEW visibilityBufferShade_atlas_F4_VSM_SAMPLE_COUNT_1.frag
+#define SAMPLE_COUNT 1
+#define USE_FLOAT4_VSM_RT 1
+#define ATLAS_FALLBACK
+#include "VisibilityBufferShade.frag.fsl"
+#end
+#frag FT_MULTIVIEW visibilityBufferShade_atlas_F4_VSM_SAMPLE_COUNT_2.frag
+#define SAMPLE_COUNT 2
+#define USE_FLOAT4_VSM_RT 1
+#define ATLAS_FALLBACK
+#include "VisibilityBufferShade.frag.fsl"
+#end
+#frag FT_MULTIVIEW visibilityBufferShade_atlas_F4_VSM_SAMPLE_COUNT_4.frag
+#define SAMPLE_COUNT 4
+#define USE_FLOAT4_VSM_RT 1
+#define ATLAS_FALLBACK
 #include "VisibilityBufferShade.frag.fsl"
 #end
 

@@ -5849,6 +5849,11 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
             view_type = (arraySize > 6) ? VK_IMAGE_VIEW_TYPE_CUBE_ARRAY : VK_IMAGE_VIEW_TYPE_CUBE;
         else
             view_type = arraySize > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
+
+        if (pDesc->mFlags == TEXTURE_CREATION_FLAG_FORCE_ARRAY)
+        {
+            view_type = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+        }
         break;
     case VK_IMAGE_TYPE_3D:
         if (arraySize > 1)
@@ -6096,6 +6101,11 @@ void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderT
     else
     {
         viewType = depthOrArraySize > 1 ? VK_IMAGE_VIEW_TYPE_1D_ARRAY : VK_IMAGE_VIEW_TYPE_1D;
+    }
+
+    if (pDesc->mFlags == TEXTURE_CREATION_FLAG_FORCE_ARRAY)
+    {
+        viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
     }
 
     VkImageViewCreateInfo rtvDesc = { VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL };
@@ -6601,9 +6611,9 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
 
     for (uint32_t descIndex = 0; descIndex < pDesc->mDescriptorCount; ++descIndex)
     {
-        const Descriptor* descInfo = &pDesc->pDescriptors[descIndex];
-        DescriptorType    type = (DescriptorType)descInfo->mType;
-
+        const Descriptor*    descInfo = &pDesc->pDescriptors[descIndex];
+        DescriptorType       type = (DescriptorType)descInfo->mType;
+        TextureDimension     textureDimension = descInfo->mTextureDimension;
         VkWriteDescriptorSet writeSet = { 0 };
         writeSet.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         writeSet.pNext = NULL;
@@ -6635,9 +6645,8 @@ void addDescriptorSet(Renderer* pRenderer, const DescriptorSetDesc* pDesc, Descr
             {
                 VkImageView srcView =
                     (type == DESCRIPTOR_TYPE_RW_TEXTURE)
-                        // #TODO
-                        ? pRenderer->pNullDescriptors->pDefaultTextureUAV[nodeIndex][TEXTURE_DIM_2D]->mVk.pUAVDescriptors[0]
-                        : pRenderer->pNullDescriptors->pDefaultTextureSRV[nodeIndex][TEXTURE_DIM_2D]->mVk.pSRVDescriptor;
+                        ? pRenderer->pNullDescriptors->pDefaultTextureUAV[nodeIndex][textureDimension]->mVk.pUAVDescriptors[0]
+                        : pRenderer->pNullDescriptors->pDefaultTextureSRV[nodeIndex][textureDimension]->mVk.pSRVDescriptor;
                 VkImageLayout layout =
                     (type == DESCRIPTOR_TYPE_RW_TEXTURE) ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
                 VkDescriptorImageInfo updateData = { VK_NULL_HANDLE, srcView, layout };
@@ -8432,7 +8441,7 @@ void cmdBindRenderTargets(Cmd* pCmd, const BindRenderTargetsDesc* pDesc)
     if (hasDepth)
     {
         const BindDepthTargetDesc* desc = &pDesc->mDepthStencil;
-        isDepthLazilyAllocated = desc->pDepthStencil->pTexture->mLazilyAllocated;
+        isDepthLazilyAllocated = desc->pDepthStencil->pTexture->mLazilyAllocated != 0;
         depthStoreAction = desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreAction;
         stencilStoreAction = desc->pDepthStencil->pTexture->mLazilyAllocated ? STORE_ACTION_DONTCARE : desc->mStoreActionStencil;
 
@@ -8967,6 +8976,10 @@ typedef struct SubresourceDataDesc
     uint64_t mSrcOffset;
     uint32_t mMipLevel;
     uint32_t mArrayLayer;
+    uint32_t mX;
+    uint32_t mY;
+    uint32_t mWidth;
+    uint32_t mHeight;
     uint32_t mRowPitch;
     uint32_t mSlicePitch;
 } SubresourceDataDesc;
@@ -8978,8 +8991,6 @@ void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, cons
 
     if (isSinglePlane)
     {
-        const uint32_t width = MAX(1, pTexture->mWidth >> pSubresourceDesc->mMipLevel);
-        const uint32_t height = MAX(1, pTexture->mHeight >> pSubresourceDesc->mMipLevel);
         const uint32_t depth = MAX(1, pTexture->mDepth >> pSubresourceDesc->mMipLevel);
         const uint32_t numBlocksWide = pSubresourceDesc->mRowPitch / (TinyImageFormat_BitSizeOfBlock(fmt) >> 3);
         const uint32_t numBlocksHigh = (pSubresourceDesc->mSlicePitch / pSubresourceDesc->mRowPitch);
@@ -8992,11 +9003,11 @@ void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, cons
         copy.imageSubresource.mipLevel = pSubresourceDesc->mMipLevel;
         copy.imageSubresource.baseArrayLayer = pSubresourceDesc->mArrayLayer;
         copy.imageSubresource.layerCount = 1;
-        copy.imageOffset.x = 0;
-        copy.imageOffset.y = 0;
+        copy.imageOffset.x = pSubresourceDesc->mX;
+        copy.imageOffset.y = pSubresourceDesc->mY;
         copy.imageOffset.z = 0;
-        copy.imageExtent.width = width;
-        copy.imageExtent.height = height;
+        copy.imageExtent.width = pSubresourceDesc->mWidth;
+        copy.imageExtent.height = pSubresourceDesc->mHeight;
         copy.imageExtent.depth = depth;
 
         vkCmdCopyBufferToImage(pCmd->mVk.pCmdBuf, pSrcBuffer->mVk.pBuffer, pTexture->mVk.pImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
