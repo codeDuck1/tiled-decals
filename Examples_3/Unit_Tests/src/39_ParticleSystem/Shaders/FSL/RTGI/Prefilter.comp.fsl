@@ -1,0 +1,154 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+
+#include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "Random.h.fsl"
+#include "../ShaderDefs.h.fsl"
+#include "../../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/fsl_ext.h"  
+#include "../VisibilityBufferResources.h.fsl"
+#include "Rt.srt.h"
+#include "GIHelper.h.fsl"
+#include "GpuHashImpl.h.fsl"
+
+uint computeFrustumKey(float2 uv, uint noiseSeed, float distFromCamera, float3 normal, float4 settings)
+{
+    float  z = max(log2(distFromCamera), 0.f);
+    float3 hashPos = float3(uv, z);
+
+    float3 noise3d = randf3(noiseSeed, 9812);
+
+    uint3 posKey = uint3(round(hashPos * settings.xyz + noise3d)) + 1927;
+    uint3 dirKey = uint3(round(clamp((normal + 1.0) * 0.5, 0.02, 0.98) * settings.w + noise3d)) + 81234;
+
+    uint posBucket = rand(posKey.x, rand(posKey.y, posKey.z));
+    uint dirBucket = rand(dirKey.x, rand(dirKey.y, dirKey.z));
+
+    uint key = rand(posBucket, dirBucket);
+
+    return key;
+}
+
+#define MIN_NORMAL_DOT 0.707f
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(GROUP_SIZE, GROUP_SIZE, 1)
+void CS_MAIN(SV_DispatchThreadID(uint2) threadID)
+{
+    INIT_MAIN;
+
+    uint2 tracePixel = threadID;
+    if (AnyGreaterThanEqual(threadID, gGIUniformBuffer.texDims))
+    {
+        Write2D(LAST_FRAME_INTERMEDIATE, tracePixel, uint2(0, 0));
+        RETURN();
+    }
+
+    const uint2 gbuffer = LoadRWTex2D(PREFETCHED_GBUFFER, tracePixel).xy;
+    if (gbuffer.x == 0)
+    {
+        RETURN();
+    }
+
+    uint2 dummy;
+    const uint2  fullResPixel = unpackFullResCoord(gbuffer, tracePixel, gGIUniformBuffer.resScale, dummy);
+    const float  depth = unpackPrefetchedDepth(gbuffer);
+    const float3 normal = unpackPrefetchedNormal(gbuffer);
+
+    float       lum = 0;
+    RTGIPayload rtgi = unpackRTGIPayload(LoadRWTex2D(LAST_FRAME_INTERMEDIATE, tracePixel).xy, true, lum);
+
+    const float2 screenUV = (float2(fullResPixel) + 0.5) * gGIUniformBuffer.screenDimsReciprocal;
+    const float3 worldPos = reconstructPosition(screenUV, depth, gPerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat);
+
+    // ----------------------------
+    // Populate frustum hash
+    // ----------------------------
+    uint noiseSeed = rand(gGIUniformBuffer.frameIdx, rand(tracePixel.x, tracePixel.y));
+    uint key = computeFrustumKey(screenUV, noiseSeed, getLinearDepth(depth), normal, gGIUniformBuffer.frustumHashSettings);
+
+    uint slot = addKey(key, GPU_HASH_SIZE);
+
+    if (slot != INVALID_SLOT)
+    {
+        uint  offset = slot * 4;
+        uint3 uintIrradiance = uint3(rtgi.irradiance * FIXED_POINT_SCALE + 0.5);
+
+        uint dummy = 0;
+        AtomicAdd(gHashValues[offset + 0], 1, dummy); // count
+        AtomicAdd(gHashValues[offset + 1], uintIrradiance.x, dummy);
+        AtomicAdd(gHashValues[offset + 2], uintIrradiance.y, dummy);
+        AtomicAdd(gHashValues[offset + 3], uintIrradiance.z, dummy);
+    }
+
+    Write2D(HISTORY_FIX_INPUT, tracePixel, slot);
+
+    const float3 viewPos = mul(gGIUniformBuffer.view, float4(worldPos, 1.f)).xyz;
+    const float3 viewNormal = mul(to_f3x3(gGIUniformBuffer.view), normal);
+
+    const float linearDepth = getLinearDepth(depth);
+    const float kernelSize = BLUR_KERNEL_SIZE * max(linearDepth, 1.0) * rtgi.kernelScale;
+
+    float3 tangent, bitangent;
+    computeTangentBiTangent(viewNormal, tangent, bitangent);
+
+    uint pixelSeed = rand(rand(tracePixel.x, tracePixel.y), gGIUniformBuffer.frameIdx) + 105;
+
+    float4 weights[2];
+    for (int i = 0; i < 8; ++i)
+    {
+        const int2 tracePixel_i = getTangentDiskPixel(tracePixel, pixelSeed, viewPos, i, kernelSize, tangent, bitangent,
+                                                      gGIUniformBuffer.proj, gGIUniformBuffer.texDims);
+        if (AnyGreaterThanEqual(tracePixel_i, int2(gGIUniformBuffer.texDims)) || AnyLessThan(tracePixel_i, int2(0, 0)))
+        {
+            weights[i / 4][i % 4] = 0;
+            continue;
+        }
+
+        const uint2 gbuffer_i = LoadRWTex2D(PREFETCHED_GBUFFER, uint2(tracePixel_i)).xy;
+        if (gbuffer_i.x == 0)
+        {
+            weights[i / 4][i % 4] = 0;
+            continue;
+        }
+
+        const uint2  fullResPixel_i = unpackFullResCoord(gbuffer_i, uint2(tracePixel_i), gGIUniformBuffer.resScale, dummy);
+        const float  depth_i = unpackPrefetchedDepth(gbuffer_i);
+        const float3 normal_i = unpackPrefetchedNormal(gbuffer_i);
+
+        const float2 screenUV_i = (float2(fullResPixel_i) + 0.5) * gGIUniformBuffer.screenDimsReciprocal;
+        const float3 worldPos_i = reconstructPosition(screenUV_i, depth_i, gPerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat);
+
+        float3 posDelta = abs(worldPos - worldPos_i);
+        float  diskWeight = saturate(1.0 - 10.0 * abs(dot(posDelta, normal)));
+        float  normalWeight = dot(normal, normal_i);
+        normalWeight = max((normalWeight - MIN_NORMAL_DOT) * rcp(1.0 - MIN_NORMAL_DOT), 0.0);
+
+        weights[i / 4][i % 4] = diskWeight * normalWeight;
+    }
+
+    Write2D(SPATIAL_WEIGHTS, tracePixel, packSpatialWeights(weights, rtgi.kernelScale));
+    RETURN();
+}
+

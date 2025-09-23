@@ -1,0 +1,321 @@
+/**********************************************************************
+Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+********************************************************************/
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+// Logic referenced from FFX_SSSR
+#include "Random.h.fsl"
+#include "../ShaderDefs.h.fsl"
+#include "../../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/fsl_ext.h"  
+#include "../VisibilityBufferResources.h.fsl"
+#include "Rt.srt.h"
+#include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "GIHelper.h.fsl"
+
+ENABLE_WAVEOPS(WAVE_OPS_BASIC_BIT | WAVE_OPS_ARITHMETIC_BIT | WAVE_OPS_BALLOT_BIT | WAVE_OPS_QUAD_BIT)
+
+#if defined(RAY_MARCHING_ENABLED)
+float lookupDepthMip(uint2 coord, uint mip)
+{
+    if (mip == 0)
+    {
+        return asfloat(LoadRWTex2D(PREFETCHED_GBUFFER, coord).r);
+    }
+    //return LoadTex2D(gDepthHierarchy[mip - 1], NO_SAMPLER, coord).r;
+    return 0;
+}
+
+float3 projectPosition(float3 origin, float4x4 mat)
+{
+    float4 projected = mul(mat, float4(origin, 1));
+    projected.xyz /= projected.w;
+    projected.xy = 0.5 * projected.xy + 0.5;
+    projected.y = (1 - projected.y);
+    return projected.xyz;
+}
+
+float3 projectDirection(float3 origin, float3 direction, float3 ssOrigin, float4x4 mat)
+{
+    float3 offsetted = projectPosition(origin + direction, mat);
+    return normalize(offsetted - ssOrigin);
+}
+
+void initialAdvanceRay(float3 origin, float3 direction, float3 dirInv, float2 currentMipRes, float2 currentMipResInv, float2 floorOffset,
+                       float2 uvOffset, out(float3) position, out(float) curT)
+{
+    float2 currentMipPos = currentMipRes * origin.xy;
+
+    // Intersect ray with the half box that is pointing away from the ray origin.
+    float2 xyPlane = floor(currentMipPos) + floorOffset;
+    xyPlane = xyPlane * currentMipResInv + uvOffset;
+
+    // o + d * t = p' => t = (p' - o) / d
+    float2 t = (xyPlane - origin.xy) * dirInv.xy;
+    curT = min(t.x, t.y);
+    position = origin + curT * direction;
+}
+
+bool advanceRay(float3 origin, float3 direction, float3 dirInv, float2 currentMipPos, float2 currentMipResInv, float2 floorOffset,
+                float2 uvOffset, float surfaceZ, inout(float3) position, inout(float) curT)
+{
+    // Create boundary planes
+    float2 xyPlane = floor(currentMipPos) + floorOffset;
+    xyPlane = xyPlane * currentMipResInv + uvOffset;
+    float3 boundaryPlanes = float3(xyPlane, surfaceZ);
+
+    // Intersect ray with the half box that is pointing away from the ray origin.
+    // o + d * t = p' => t = (p' - o) / d
+    float3 t = (boundaryPlanes - origin) * dirInv;
+
+    // Prevent using z plane when shooting out of the depth buffer.
+    t.z = direction.z < 0 ? t.z : MAX_FLOAT;
+
+    // Choose nearest intersection with a boundary.
+    float minT = min(min(t.x, t.y), t.z);
+
+    // Larger z means closer to the camera.
+    bool aboveSurface = surfaceZ < position.z;
+
+    // Decide whether we are able to advance the ray until we hit the xy boundaries or if we had to clamp it at the surface.
+    bool skippedTile = (asuint(minT) != asuint(t.z)) && aboveSurface;
+
+    // Make sure to only advance the ray if we're still above the surface.
+    curT = aboveSurface ? minT : curT;
+
+    // Advance ray
+    position = origin + curT * direction;
+
+    return skippedTile;
+}
+
+float2 getMipResolution(int mip)
+{
+    return float2(gGIUniformBuffer.texDims >> mip);
+}
+
+uint getMipsCount(uint2 imageSize)
+{
+    float maxDim = float(max(imageSize.x, imageSize.y));
+    return uint(1.0f + floor(log2(maxDim)));
+}
+
+// Requires origin and direction of the ray to be in screen space [0, 1] x [0, 1]
+float3 hierarchicalRaymarch(float3 origin, float3 direction, bool isMirror, out(bool) validHit)
+{
+    // const float3 dirInv = direction != 0 ? 1.0 / direction : MAX_FLOAT;
+    const float3 dirInv = select(f3(1.f) / direction, f3(MAX_FLOAT), Equal(direction, 0.f));
+    // Start on mip with highest detail.
+    int          currentMip = MOST_DETAILED_MIP;
+
+    // Could recompute these every iteration, but it's faster to hoist them out and update them.
+    float2 curMipRes = getMipResolution(currentMip);
+    float2 curMipResInv = rcp(curMipRes);
+    uint   mipsMax = uint(getMipsCount(gGIUniformBuffer.texDims));
+    // Offset to the bounding boxes uv space to intersect the ray with the center of the next pixel.
+    // This means we ever so slightly over shoot into the next region.
+    float2 uvOffset = 0.005f * exp2(float(MOST_DETAILED_MIP)) * gGIUniformBuffer.texDimsReciprocal;
+    // uvOffset = direction.xy < 0 ? -uvOffset : uvOffset;
+    uvOffset = select(uvOffset, -uvOffset, LessThan(direction.xy, f2(0.f)));
+    // Offset applied depending on current mip resolution to move the boundary to the left/right upper/lower border depending on ray
+    // direction.
+    // float2 floorOffset = direction.xy < 0.f ? 0.f : 1, f;
+    float2 floorOffset = select(f2(1.0f), f2(0.0f), LessThan(direction.xy, f2(0.f)));
+    // Initially advance ray to avoid immediate self intersections.
+    float  currentT;
+    float3 position;
+    initialAdvanceRay(origin, direction, dirInv, curMipRes, curMipResInv, floorOffset, uvOffset, position, currentT);
+
+    bool exitDueToLowOccupancy = false;
+    int  i = 0;
+    while (i < MAX_RAY_MARCH_INTERSECTIONS && currentMip >= MOST_DETAILED_MIP && currentMip < mipsMax && !exitDueToLowOccupancy)
+    {
+        float2 curMipPos = curMipRes * position.xy;
+        float  surfaceZ = 0.f;
+        BeginNonUniformResourceIndex(currentMip, mipsMax);
+        surfaceZ = lookupDepthMip(uint2(curMipPos), uint(currentMip));
+        EndNonUniformResourceIndex();
+        exitDueToLowOccupancy = !isMirror && (WaveActiveCountBits(true) <= uint(MIN_OCCUPANCY));
+        bool skippedTile =
+            advanceRay(origin, direction, dirInv, curMipPos, curMipResInv, floorOffset, uvOffset, surfaceZ, position, currentT);
+        currentMip += skippedTile ? 1 : -1;
+        curMipRes *= skippedTile ? 0.5f : 2.f;
+        curMipResInv *= skippedTile ? 2.f : 0.5f;
+        ++i;
+    }
+
+    validHit = (i <= MAX_RAY_MARCH_INTERSECTIONS);
+
+    return position;
+}
+
+float validateHit(float3 hit, float2 uv, float3 rayDir, float depthBufferThickness)
+{
+    float2 screenSize = float2(gGIUniformBuffer.screenDims);
+    // Reject hits outside the view frustum
+    if (AnyLessThan(hit.xy, f2(0.f)) || AnyGreaterThan(hit.xy, f2(1.f)))
+    {
+        return 0;
+    }
+
+    // Reject the hit if we didnt advance the ray significantly to avoid immediate self reflection
+    float2 manhattanDist = abs(hit.xy - uv);
+    if (AllLessThan(manhattanDist, (2.f / screenSize)))
+    {
+        return 0;
+    }
+
+    // Don't lookup radiance from the background.
+    uint2 texelCoords = uint2(float2(gGIUniformBuffer.texDims) * hit.xy);
+    uint2 hitGBuffer = LoadRWTex2D(PREFETCHED_GBUFFER, texelCoords).xy;
+    float surfaceZ = unpackPrefetchedDepth(hitGBuffer);
+    if (surfaceZ <= 0.0)
+    {
+        return 0;
+    }
+
+    // We check if we hit the surface from the back, these should be rejected.
+    float3 normal = unpackPrefetchedNormal(hitGBuffer);
+    if (dot(normal, rayDir) > 0)
+        return 0;
+
+    float3 surfaceVS = screenToViewSpacePos(float3(hit.xy, surfaceZ), gGIUniformBuffer.invProj);
+    float3 hitVS = screenToViewSpacePos(hit, gGIUniformBuffer.invProj);
+    float  distance = length(surfaceVS - hitVS);
+
+    // Fade out hits near the screen borders
+    float2 fov = 0.03 * float2(screenSize.y / screenSize.x, 1);
+    float2 border = smoothstep(f2(0.f), fov, hit.xy) * (1 - smoothstep(1 - fov, f2(1.f), hit.xy));
+    float  vignette = border.x * border.y;
+
+    // We accept all hits that are within a reasonable minimum distance below the surface.
+    // Add constant in linear space to avoid growing of the reflections toward the reflected objects.
+    float confidence = 1 - smoothstep(0, depthBufferThickness, distance);
+    confidence *= confidence;
+
+    return vignette * confidence;
+}
+#endif
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(GROUP_SIZE, GROUP_SIZE, 1)
+void CS_MAIN(SV_DispatchThreadID(uint2) threadID)
+{
+    INIT_MAIN;
+
+    const uint2 tracePixel = threadID.xy;
+    if (tracePixel.x >= gGIUniformBuffer.texDims.x || tracePixel.y >= gGIUniformBuffer.texDims.y)
+    {
+        return;
+    }
+
+    bool needsRay = false;
+
+    float premarchOffset = 0.f;
+
+    const uint2 gbuffer = LoadRWTex2D(PREFETCHED_GBUFFER, tracePixel).xy;
+    const float depth = unpackPrefetchedDepth(gbuffer);
+    if (depth > 0.f)
+    {
+        needsRay = true;
+
+#if defined(RAY_MARCHING_ENABLED)
+        uint2  packedResult = u2(0u);
+        uint2  hitPixel = u2(0u);
+        float  hitT = 0.f;
+        float3 rayDir = f3(0.f);
+
+        uint2 dummy;
+        const uint2  fullResPixel = unpackFullResCoord(gbuffer, tracePixel, gGIUniformBuffer.resScale, dummy);
+        const float3 normal = unpackPrefetchedNormal(gbuffer);
+        float        linearDepth = getLinearDepth(depth);
+        float2       screenUV = (float2(fullResPixel) + 0.5) * gGIUniformBuffer.screenDimsReciprocal;
+        float3       ssPos = float3(screenUV, depth);
+
+        rayDir = getRayDir(tracePixel, normal, gGIUniformBuffer.frameIdx);
+
+        float3 vsRayDir = normalize(mul(gGIUniformBuffer.view, float4(rayDir, 0.f)).xyz);
+        float3 ssRayDir = projectDirection(screenToViewSpacePos(ssPos, gGIUniformBuffer.invProj), vsRayDir, ssPos,
+                                           gPerFrameVBConstants.transform[VIEW_CAMERA].projection.mat);
+
+        bool   validHit = false;
+        float3 hit = hierarchicalRaymarch(ssPos, ssRayDir, false, validHit);
+
+        float  confidence = validHit ? validateHit(hit, screenUV, rayDir, DEPTH_BUFFER_THICKNESS) : 0;
+        float3 worldPos = reconstructPosition(screenUV, depth, gPerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat);
+        premarchOffset = length(reconstructPosition(hit.xy, hit.z, gPerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat) - worldPos) * 0;
+
+        if (confidence > 0.f)
+        {
+            hitPixel = uint2(hit.xy * float2(gGIUniformBuffer.screenDims));
+            hitT = max(premarchOffset, 1e-3);
+
+            // packedResult = packScreenSpaceHit(hitPixel, hitT);
+            needsRay = false;
+        }
+        Write2D(RAYGEN_OUTPUT, tracePixel, packedResult);
+#endif
+    }
+
+    // Compact the list of rays that need tracing
+    uint waveRayIndex = WavePrefixCountBits(needsRay);
+    uint waveRayCount = WaveActiveCountBits(needsRay);
+    uint baseRayIndex;
+    if (WaveIsFirstLane())
+    {
+        AtomicAdd(gRayCount[0], waveRayCount, baseRayIndex);
+    }
+
+    baseRayIndex = WaveReadLaneFirst(baseRayIndex);
+    if (needsRay)
+    {
+        uint   rayIndex = baseRayIndex + waveRayIndex;
+        uint2 texCoord = uint2(rayIndex % gGIUniformBuffer.texDims.x, rayIndex / gGIUniformBuffer.texDims.x);
+
+        uint offset8Bit = uint(saturate(premarchOffset / MAX_RAY_OFFSET) * 255.0);
+
+        uint rayListVal = (offset8Bit << 24) | ((tracePixel.x & 0xfff) << 12) | (tracePixel.y & 0xfff);
+        
+        Write2D(RAYLIST, texCoord, uint2(rayListVal, 0));
+    }
+    RETURN();
+}

@@ -140,8 +140,8 @@ float4 RefractLight(float4 currColor, float2 uv, float2 screenPos, float depth)
 		screenPosWS.y *= -1;
 		screenPosWS.xy = (screenPosWS.xy + f2(1.0)) / 2.0;
 
-		float2 refractCoords = clamp(float2(theta / (2 * PI), -phi / PI), -1.f, 1.f);
-		refractCoords = refractCoords * REFRACTIONS_BACKGROUND_SCALE + screenPosWS.xy;
+		float2 refractCoords = clamp(float2(theta / (2 * PI), -phi / PI), -1.f, 1.f) / float2(gParticleConstantBuffer.ScreenSize);
+		refractCoords = refractCoords * 10.f + screenPos.xy;
 
 		float4 refractedColor = SampleLvlTex2D(gShadedScene, gSamplerBilinearClamp, refractCoords.xy, 0);
 	

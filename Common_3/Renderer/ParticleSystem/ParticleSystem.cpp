@@ -59,6 +59,7 @@ struct ParticleSystemSettings
     Texture*  pDepthBuffer = NULL;
     Texture*  pRainTopDownMap = NULL;
     Texture*  pShadowMap = NULL;
+    Texture*  pCurlNoise = NULL;
     Texture** ppParticleTextures = { 0 };
 
     Pipeline* pParticleRenderPipeline = NULL;
@@ -101,6 +102,7 @@ bool initParticleSystem(const ParticleSystemInitDesc* pDesc)
     gPSSettings.pDepthBuffer = pDesc->pDepthBuffer;
     gPSSettings.pRainTopDownMap = pDesc->pRainTopDownMap;
     gPSSettings.pShadowMap = pDesc->pShadowMap;
+    gPSSettings.pCurlNoise = pDesc->pCurlNoiseTexture;
     gPSSettings.ppParticleTextures = pDesc->ppParticleTextures;
 
     gPSSettings.pParticleRenderPipeline = pDesc->pParticleRenderPipeline;
@@ -187,12 +189,14 @@ bool initParticleSystem(const ParticleSystemInitDesc* pDesc)
         perBatchParams[4].ppBuffers = &gPSSettings.pBitfieldData;
         perBatchParams[5].mIndex = pDesc->mTransparencyListHeadsIndex;
         perBatchParams[5].ppBuffers = &gPSSettings.pTransparencyListHeadsBuffer;
+        perBatchParams[6].mIndex = pDesc->mCurlNoiseIndex;
+        perBatchParams[6].ppTextures = &gPSSettings.pCurlNoise;
 #if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
-        perBatchParams[6].mIndex = pDesc->mStatsBufferIndex;
-        perBatchParams[6].ppBuffers = &gPSSettings.pStatsBuffer;
-        updateDescriptorSet(gPSSettings.pRenderer, 0, gPSSettings.pDescriptorSetPerBatch, 7, perBatchParams);
+        perBatchParams[7].mIndex = pDesc->mStatsBufferIndex;
+        perBatchParams[7].ppBuffers = &gPSSettings.pStatsBuffer;
+        updateDescriptorSet(gPSSettings.pRenderer, 0, gPSSettings.pDescriptorSetPerBatch, 8, perBatchParams);
 #else
-        updateDescriptorSet(gPSSettings.pRenderer, 0, gPSSettings.pDescriptorSetPerBatch, 6, perBatchParams);
+        updateDescriptorSet(gPSSettings.pRenderer, 0, gPSSettings.pDescriptorSetPerBatch, 7, perBatchParams);
 #endif
     }
 

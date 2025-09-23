@@ -27,6 +27,10 @@
 
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferStructs.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleDefs.h.fsl"
+#if !defined(NX64) && (!defined(XBOX) || defined(SCARLETT)) && !defined(ORBIS) && !defined(QUEST_VR)
+#define ENABLE_RTGI
+#endif
+#include "RTGI/GIResources.h.fsl"
 
 #define CAMERA_NEAR		0.1f
 #define CAMERA_FAR		200.0f
@@ -55,6 +59,14 @@
 #define MAX_LIGHTS_PER_CLUSTER		(MAX_LIGHT_COUNT / 10)
 #define VERTICAL_SUBCLUSTER_COUNT	3
 #define HORIZONTAL_SUBCLUSTER_COUNT	2
+
+// Grid Light Clusters for GI
+#define GRID_X LIGHT_CLUSTER_WIDTH
+#define GRID_Y LIGHT_CLUSTER_HEIGHT
+#define GRID_Z THREADS_X
+#define GRID_CELL_COUNT (GRID_X * GRID_Y * GRID_Z)
+#define MAX_LIGHTS_PER_CELL 64
+#define CELL_SIZE 1.f
 
 #define MAX_POINT_LIGHTS				 64
 #define UnpackPointLights(packed)		 ((packed) & 0xffff)
@@ -91,26 +103,16 @@
 #define GEOMSET_OPAQUE 0
 #define GEOMSET_ALPHA_CUTOUT 1
 
-#define MATERIAL_ID_LOW_BIT 0   // 16 bits for materialID
-#define FLAG_LOW_BIT  16        // 16 bits for flags
-
-#define MATERIAL_ID_MASK  0x0000FFFF // 0000 0000 0000 0000 1111 1111 1111 1111
-#define FLAG_MASK  0x0000FFFF // 0000 0000 0000 0000 1111 1111 1111 1111
-#define MESH_CONSTANT_FLAG_TWO_SIDED (1u << 0)
-
 #define SKYBOX_INTENSITY	2.0
 
-#define MATERIAL_FLAG_TWO_SIDED 1
-
-#define TEXTURES_PER_MESH 3
-
-#define MAX_TEXTURE_UNITS (220 * TEXTURES_PER_MESH) // number of texture descriptors for san miguel (mesh count * textures per mesh)
+#define MAX_TEXTURE_UNITS (220 * TEXTURES_PER_MESH)
 
 STRUCT(MeshConstants)
 {
 	DATA(uint, indexOffset, None);
 	DATA(uint, vertexOffset, None);
-	DATA(uint, twoSided, None);
+	DATA(uint, materialID_flags, None);
+	DATA(uint, pad, None);
 };
 
 STRUCT(PerFrameConstantsData)
@@ -147,8 +149,19 @@ STRUCT(PerFrameConstantsData)
 	DATA(float4, perezB, None);
 	DATA(float4, perezC, None);
 	DATA(float4, perezD, None);
-	//========================================
 	DATA(float4, perezE, None);
+	//========================================
+	DATA(uint, frameIdx, None);
+    DATA(uint, compositeSpecular, None);
+    DATA(uint, traceResScale, None);
+    DATA(uint, modeRTGI, None);
+	//========================================
+	DATA(float2, traceToScreenSize, None);
+	DATA(float, nearPlane, None);
+	DATA(float, farPlane, None);
+	//========================================
+	DATA(float4, minGrid, None);
+	DATA(float4, maxGrid, None);
 };
 
 STRUCT(LightData)
@@ -182,7 +195,7 @@ STRUCT(ShadowFilteringConstants)
 };
 
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferShaderDefs.h.fsl"
-
+#include "../../../../../../Common_3/Resources/ResourceLoader/ResourceLoaderShared.h.fsl"
 
 
 #endif

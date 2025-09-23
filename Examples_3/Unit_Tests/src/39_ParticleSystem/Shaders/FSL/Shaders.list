@@ -209,10 +209,141 @@
 #include "Blit.frag.fsl"
 #end
 
-#comp OitCompose.comp
-#include "OitCompose.comp.fsl"
-#end
-
 #frag downsample_depth.frag
 #include "DownSampleDepth.frag.fsl"
 #end
+
+//--------------------------------------------
+//-- GI Shaders
+//--------------------------------------------
+
+#if !defined(NX64) && (!defined(XBOX) || defined(SCARLETT)) && !defined(ORBIS) && !defined(QUEST_VR)
+// All RT functionality XBOX shaders require 32 or 64 Wave size
+// some shaders need RT resources, as they share the same RS but don't need RT functionality
+#define XBOX_RT_WAVE32_WORKAROUND (TARGET_XBOX || TARGET_SCARLETT)
+
+#frag DebugGI.frag
+#include "RTGI/DebugGI.frag.fsl"
+#end
+
+#comp FT_RAYTRACING ComputeGIInputs.comp
+#include "RTGI/ComputeGIInputs.comp.fsl"
+#end
+
+#if XBOX_RT_WAVE32_WORKAROUND
+#comp DepthSPD.comp
+#include "RTGI/DepthSPD.comp.fsl"
+#end
+#else
+#comp FT_RAYTRACING DepthSPD.comp
+#include "RTGI/DepthSPD.comp.fsl"
+#end
+#endif
+
+#comp FT_RAYTRACING PreTrace.comp
+#include "RTGI/PreTrace.comp.fsl"
+#end
+
+#comp FT_RAYTRACING PreTrace_RayMarch.comp
+#define RAY_MARCHING_ENABLED
+#include "RTGI/PreTrace.comp.fsl"
+#end
+
+#if XBOX_RT_WAVE32_WORKAROUND
+#comp PrepareDispatchArgs.comp
+#include "RTGI/PrepareDispatchArgs.comp.fsl"
+#end
+#else
+#comp FT_RAYTRACING PrepareDispatchArgs.comp
+#include "RTGI/PrepareDispatchArgs.comp.fsl"
+#end
+#endif
+
+#comp FT_RAYTRACING RayGen.comp
+#include "RTGI/RayGen.comp.fsl"
+#end
+
+#comp FT_RAYTRACING ClearGpuHash.comp
+#include "RTGI/ClearGpuHash.comp.fsl"
+#end
+
+#comp FT_RAYTRACING RadianceHash.comp
+#include "RTGI/RadianceHash.comp.fsl"
+#end
+
+#comp FT_RAYTRACING ResolveRadianceHash.comp
+#include "RTGI/ResolveRadianceHash.comp.fsl"
+#end
+
+#comp FT_RAYTRACING TemporalResample.comp
+#include "RTGI/TemporalResample.comp.fsl"
+#end
+
+#comp FT_RAYTRACING Resample.comp
+#include "RTGI/Resample.comp.fsl"
+#end
+
+#comp FT_RAYTRACING Prefilter.comp
+#include "RTGI/Prefilter.comp.fsl"
+#end
+
+#comp FT_RAYTRACING HistoryFix.comp
+#include "RTGI/HistoryFix.comp.fsl"
+#end
+
+#comp FT_RAYTRACING PostBlur0.comp
+#define POST_BLUR_ITERATION 0
+#include "RTGI/PostBlur.comp.fsl"
+#end
+
+#comp FT_RAYTRACING PostBlur1.comp
+#define POST_BLUR_ITERATION 1
+#include "RTGI/PostBlur.comp.fsl"
+#end
+
+#comp FT_RAYTRACING TraceProbes0.comp
+#define PROBE_CASCADE 0
+#include "RTGI/TraceProbes.comp.fsl"
+#end
+
+#comp FT_RAYTRACING TraceProbes1.comp
+#define PROBE_CASCADE 1
+#include "RTGI/TraceProbes.comp.fsl"
+#end
+
+#comp FT_RAYTRACING TraceProbes2.comp
+#define PROBE_CASCADE 2
+#include "RTGI/TraceProbes.comp.fsl"
+#end
+
+#if 0
+
+#comp FT_RAYTRACING ShadeHits.comp
+#include "RTGI/ShadeHits.comp.fsl"
+#end
+
+#comp FT_RAYTRACING CopyDepth.comp
+#include "RTGI/CopyDepth.comp.fsl"
+#end
+
+#comp FT_RAYTRACING ReprojectHits.comp
+#include "RTGI/ReprojectHits.comp.fsl"
+#end
+
+#comp FT_RAYTRACING WritePrevCol.comp
+#include "RTGI/WritePrevCol.comp.fsl"
+#end
+
+#endif
+
+#if XBOX_RT_WAVE32_WORKAROUND
+#comp LightGrid.comp
+#include "LightGrid.comp.fsl"
+#end
+#else
+#comp FT_RAYTRACING LightGrid.comp
+#include "LightGrid.comp.fsl"
+#end
+#endif
+
+#endif

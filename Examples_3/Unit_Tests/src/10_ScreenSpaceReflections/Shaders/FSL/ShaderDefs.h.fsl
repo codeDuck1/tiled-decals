@@ -31,21 +31,16 @@
 #define GEOMSET_OPAQUE 0
 #define GEOMSET_ALPHA_CUTOUT 1
 
-#define MATERIAL_FLAG_TWO_SIDED 1
-
 #define MAX_PLANES 4
 
-#define MATERIAL_FLAG_TWO_SIDED 1
-
 #define MAX_TEXTURE_UNITS 1024U
-#define MAX_ATLAS_COUNT 48U
-#define TEXTURES_PER_MESH 3
 
 STRUCT(MeshConstants)
 {
 	DATA(uint, indexOffset, None);
 	DATA(uint, vertexOffset, None);
-	DATA(uint, twoSided, None);
+	DATA(uint, flags, None);
+	DATA(uint, pad, None);
 };
 
 // this is used for mipgeneration
@@ -62,7 +57,7 @@ STRUCT(SpecularConfig)
 };
 
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferShaderDefs.h.fsl"
-
+#include "../../../../../../Common_3/Resources/ResourceLoader/ResourceLoaderShared.h.fsl"
 
 
 #endif // !SHADER_DEFS_H

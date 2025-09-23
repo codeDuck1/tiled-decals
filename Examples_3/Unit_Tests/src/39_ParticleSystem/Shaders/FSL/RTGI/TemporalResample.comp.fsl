@@ -1,0 +1,131 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ *
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+#include "Random.h.fsl"
+#include "../ShaderDefs.h.fsl"
+#include "../../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/fsl_ext.h"  
+#include "../VisibilityBufferResources.h.fsl"
+#include "Rt.srt.h"
+#include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "../../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferShadingUtilities.h.fsl"
+
+#define SHADING_AVAILABLE
+#include "GIHelper.h.fsl"
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(GROUP_SIZE, GROUP_SIZE, 1)
+void CS_MAIN(SV_DispatchThreadID(uint2) threadID, SV_GroupID(uint2) groupID, SV_GroupThreadID(uint2) groupTID)
+{
+    INIT_MAIN;
+
+    if (threadID.x >= gGIUniformBuffer.texDims.x || threadID.y >= gGIUniformBuffer.texDims.y)
+    {
+        RETURN();
+    }
+
+    uint2 tracePixel = threadID.xy;
+
+    const uint2 gbuffer = LoadRWTex2D(PREFETCHED_GBUFFER, tracePixel).xy;
+    if (gbuffer.x == 0)
+    {
+        RETURN();
+    }
+
+    uint2 dummy;
+    const uint2  fullResPixel = unpackFullResCoord(gbuffer, tracePixel, gGIUniformBuffer.resScale, dummy);
+    const float  depth = unpackPrefetchedDepth(gbuffer);
+    const float3 normal = unpackPrefetchedNormal(gbuffer);
+
+    float2 screenUV = (float2(fullResPixel) + 0.5) * gGIUniformBuffer.screenDimsReciprocal;
+
+    // Read packed data
+    float3 irradiance;
+    float3 hitNormal;
+    float  hitT;
+    unpackIrradianceRay(LoadRWTex2D(RAYGEN_OUTPUT, tracePixel).xy, MAX_RAY_LENGTH, irradiance, hitNormal, hitT);
+
+    bool isHit = hitT != 0;
+
+    const float pdfRcp = 2.f * PI;
+    float3      rayDir = getRayDir(tracePixel, normal, gGIUniformBuffer.frameIdx);
+
+    Reservoir reservoir;
+    reservoir.irradiance = irradiance;
+    reservoir.sampleDir = rayDir;
+    reservoir.hitT = hitT;
+    reservoir.hitNormal = hitNormal;
+    reservoir.pHat = getRawWeight(irradiance, rayDir, normal);
+    reservoir.weight = reservoir.pHat * pdfRcp;
+    reservoir.m = 1;
+
+    //// Reproject UV
+    //float4 visRaw = LoadTex2D(gVBTex, NO_SAMPLER, fullResPixel, 0);
+    //// Unpack float4 render target data into uint to extract data
+    //uint geomSetPrimID = packUnorm4x8(visRaw);
+
+    //// Extract packed data
+    //uint primitiveID = (geomSetPrimID >> PRIM_ID_LOW_BIT) & PRIM_ID_MASK;
+    //uint geomSet = (geomSetPrimID >> GEOM_LOW_BIT) & GEOM_MASK;
+    float2 traceUV = (float2(tracePixel) + 0.5) * gGIUniformBuffer.texDimsReciprocal;
+    float3 worldPos = reconstructPosition(traceUV, depth, gPerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat);
+    float3 reprojResult = getUVfromPos(worldPos, gGIUniformBuffer.prevViewProj);//calcPrevPixelPos(traceUV, primitiveID, geomSet);
+    
+    float2 prevUV = reprojResult.xy;
+    float  prevDepth = reprojResult.z;
+
+    if (AllGreaterThanEqual(prevUV, f2(0.0)) && AllLessThanEqual(prevUV, f2(1.0)) && gGIUniformBuffer.frameIdx > 1)
+    {
+        // permute previous trace pixel
+        int2 prevTracePixel = int2((prevUV * float2(gGIUniformBuffer.texDims)) + randf2(gGIUniformBuffer.frameIdx, 53) - f2(0.5));
+
+        // Disocclusion check
+        uint2  lastGBuffer = LoadRWTex2D(LAST_PREFETCHED_GBUFFER, prevTracePixel).xy;
+        float  depth = unpackPrefetchedDepth(lastGBuffer);
+        float3 lastPos = reconstructPosition(prevUV, depth, gGIUniformBuffer.prevInvViewProj);
+        float3 reprojectedPos = reconstructPosition(prevUV, prevDepth, gGIUniformBuffer.prevInvViewProj);
+        float3 delta = abs(lastPos - reprojectedPos);
+        float  diskWeight = saturate(1.0 - 10.0 * abs(dot(delta, normal)));
+        float  normalWeight = dot(normal, unpackPrefetchedNormal(lastGBuffer)) > 0.9f ? 1.f : 0.f;
+        if ((diskWeight * normalWeight) > 0)
+        {
+            Reservoir tempReservoir = unpackReservoir(LoadRWTex2D(LAST_RESERVOIRS, prevTracePixel));
+            if (tempReservoir.m > 0)
+            {
+                tempReservoir.pHat = getRawWeight(tempReservoir.irradiance, tempReservoir.sampleDir, normal);
+                tempReservoir.weight = tempReservoir.pHat * tempReservoir.weight * tempReservoir.m;
+                uint pixelSeed = rand(tracePixel.x, tracePixel.y);
+                updateReservoir(reservoir, tempReservoir, randf(pixelSeed, gGIUniformBuffer.frameIdx + 1028));
+            }
+        }
+    }
+    // Normalize
+    if (reservoir.pHat > 1e-5)
+    {
+        reservoir.weight = reservoir.weight / (reservoir.m * reservoir.pHat);
+    }
+    reservoir.m = min(reservoir.m, uint(RESTIR_HISTORY_CLAMP));
+
+    // Store Reservoirs
+    Write2D(CURRENT_RESERVOIRS, tracePixel, packReservoir(reservoir));
+}

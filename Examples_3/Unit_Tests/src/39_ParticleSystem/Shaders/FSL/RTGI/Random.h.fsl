@@ -1,0 +1,78 @@
+/*
+* Copyright (c) 2017-2025 The Forge Interactive Inc.
+*
+* This file is part of The-Forge
+* (see https://github.com/ConfettiFX/The-Forge).
+*
+* Licensed to the Apache Software Foundation (ASF) under one
+* or more contributor license agreements.  See the NOTICE file
+* distributed with this work for additional information
+* regarding copyright ownership.  The ASF licenses this file
+* to you under the Apache License, Version 2.0 (the
+* "License"); you may not use this file except in compliance
+* with the License.  You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing,
+* software distributed under the License is distributed on an
+* "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+* KIND, either express or implied.  See the License for the
+* specific language governing permissions and limitations
+* under the License.
+*/
+#ifndef _RANDOM_H
+#define _RANDOM_H
+
+// ---------Random Functions-------------
+uint combineIntoSeed(uint x, uint y)
+{
+    uint combinedValue = (x * 55001) + (y * 78713);
+    return combinedValue;
+}
+
+//// https://github.com/EDKarlsson/go-squirrelnoise/blob/main/docs/SquirrelNoise5.hpp
+#define SQ5_BIT_NOISE1 0xd2a80a3f // 11010010101010000000101000111111
+#define SQ5_BIT_NOISE2 0xa884f197 // 10101000100001001111000110010111
+#define SQ5_BIT_NOISE3 0x6C736F4B // 01101100011100110110111101001011
+#define SQ5_BIT_NOISE4 0xB79F3ABB // 10110111100111110011101010111011
+#define SQ5_BIT_NOISE5 0x1b56c4f5 // 00011011010101101100010011110101
+uint rand(uint positionX, uint seed)
+{
+	//SquirrelNoise5
+
+    uint mangledBits = positionX;
+    mangledBits *= SQ5_BIT_NOISE1;
+    mangledBits += seed;
+    mangledBits ^= (mangledBits >> 9);
+    mangledBits += SQ5_BIT_NOISE2;
+    mangledBits ^= (mangledBits >> 11);
+    mangledBits *= SQ5_BIT_NOISE3;
+    mangledBits ^= (mangledBits >> 13);
+    mangledBits += SQ5_BIT_NOISE4;
+    mangledBits ^= (mangledBits >> 15);
+    mangledBits *= SQ5_BIT_NOISE5;
+    mangledBits ^= (mangledBits >> 17);
+    return mangledBits;
+}
+
+uint2 rand2(uint u, uint seed)
+{
+    return uint2(rand(u, seed), rand(u, seed + 1));
+}
+
+float randf(uint u, uint seed)
+{
+	return float(rand(u, seed) & 0x00FFFFFF) / float(0x01000000);
+}
+
+float2 randf2(uint u, uint seed)
+{
+    return float2(randf(u, seed), randf(u, seed + 1));
+}
+
+float3 randf3(uint u, uint seed)
+{
+    return float3(randf(u, seed), randf(u, seed + 1), randf(u, seed + 2));
+}
+#endif

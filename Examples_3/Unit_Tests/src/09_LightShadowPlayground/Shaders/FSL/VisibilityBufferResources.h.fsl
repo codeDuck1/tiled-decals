@@ -255,8 +255,8 @@ STRUCT(MeshConstants)
 {
 	DATA(uint, indexOffset, None);
 	DATA(uint, vertexOffset, None);
-	DATA(uint, materialID, None);
-	DATA(uint, twoSided, None); //0 or 1
+	DATA(uint, materialID_flags, None);
+	DATA(uint, pad, None);
 };
 
 STRUCT(SDFPerDrawData) 

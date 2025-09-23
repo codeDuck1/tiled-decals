@@ -1,0 +1,164 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ *
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+#include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "Random.h.fsl"
+#include "../ShaderDefs.h.fsl"
+#include "../../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/fsl_ext.h"  
+#include "../VisibilityBufferResources.h.fsl"
+#include "Rt.srt.h"
+#include "GIHelper.h.fsl"
+#include "GpuHashImpl.h.fsl"
+
+// Encode directions as a cubemap face index
+uint CubemapEncode(float3 dir)
+{
+    float3 absDir = abs(dir);
+    if (absDir.x > absDir.y && absDir.x > absDir.z)
+    {
+        return dir.x > 0 ? 1 : 0;
+    }
+    else if (absDir.y > absDir.x && absDir.y > absDir.z)
+    {
+        return dir.y > 0 ? 2 : 3;
+    }
+    else
+    {
+        return dir.z > 0 ? 4 : 5;
+    }
+}
+
+float3 rotateDirection(float3 dir, float2 noise)
+{
+    float  angle = noise.x * 2.0 * PI;
+    float  z = noise.y * 2.0 - 1.0;
+    float  r = sqrt(1.0 - z * z);
+    float3 axis = float3(r * cos(angle), r * sin(angle), z);
+
+    float cosA = cos(angle);
+    float sinA = sin(angle);
+
+    return dir * cosA + cross(axis, dir) * sinA + axis * dot(axis, dir) * (1.0 - cosA);
+}
+
+// Based on the idea from Radiance Cascades where further hits = less spatial variance and higher angular variance
+// This is used in the hit shading step where either the lit color is stored on very close hits, or the index into
+// GPU hash values buffer is stored and then resolved in the importance sampling pass.
+bool computeOutgoingRadianceKey(uint2 tracePixel, uint frameIdx, float3 worldPos, float3 normal, float3 rayDir, float hitT, out (uint) key)
+{
+    // Computing which "cascade" to add this radiance to depending on diagonal length of a cascade
+    // effectively like "radiance intervals"
+    // cascades scale by powers of 2 where:
+    // cascade 1 = 1 x voxel size
+    // cascade 2 = 2 x voxel size
+    // cascade 3 = 4 x voxel size .. etc
+    float actualHitT = (hitT > 0.f) ? hitT : MAX_RAY_LENGTH;
+    float cascade = log2(actualHitT / (SQRT_3 * RADIANCE_HASH_VOXEL_SIZE * 8.0));
+    if (cascade <= 0.f)
+    {
+        key = 0;
+        return false; // hit is closer than the first cascade, don't cache
+    }
+    cascade = floor(min(cascade, float(RADIANCE_HASH_CASCADES_NUM)));
+    float sideLength = RADIANCE_HASH_VOXEL_SIZE * exp2(cascade);
+
+    float3 offset = randf3(tracePixel.x, tracePixel.y + 87291);
+
+    uint3 posKey = uint3(floor((worldPos / sideLength) + offset)) + 831034;
+    uint  posBucketId = rand(rand(posKey.x, posKey.y), posKey.z);
+
+#if defined(RADIANCE_HASH_JITTER_DIRECTION)
+    rayDir = rotateDirection(rayDir, randf3(frameIdx, 8));
+#endif
+
+    uint dirBucketId = uint(rayDir.x > 0) | (uint(rayDir.y > 0) << 1) | (uint(rayDir.z > 0) << 2);
+    uint norBucketId = CubemapEncode(normal); // Using cubemap style encoding here as there's many axis aligned surfaces
+    dirBucketId |= norBucketId << 3;
+
+    key = rand(posBucketId, dirBucketId);
+    key = rand(key, uint(cascade));
+
+    return true;
+}
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(GROUP_SIZE, GROUP_SIZE, 1)
+void CS_MAIN(SV_DispatchThreadID(uint2) threadID)
+{
+    INIT_MAIN;
+
+    if (threadID.x >= gGIUniformBuffer.texDims.x || threadID.y >= gGIUniformBuffer.texDims.y)
+    {
+        RETURN();
+    }
+
+    uint2       tracePixel = threadID.xy;
+    const uint2 gbuffer = LoadRWTex2D(PREFETCHED_GBUFFER, tracePixel).xy;
+
+    if (gbuffer.x == 0)
+    {
+        RETURN();
+    }
+
+    uint2 dummy;
+    const uint2  fullResPixel = unpackFullResCoord(gbuffer, tracePixel, gGIUniformBuffer.resScale, dummy);
+    const float  depth = unpackPrefetchedDepth(gbuffer);
+    const float3 normal = unpackPrefetchedNormal(gbuffer);
+    float        linearDepth = getLinearDepth(depth);
+
+    // Dither out of the radiance hash
+    if (randf(tracePixel.x, tracePixel.y) > (max(linearDepth - RADIANCE_HASH_EXTENTS, 0.f) / RADIANCE_HASH_BLEND_DIST))
+    {
+        float2 screenUV = (float2(fullResPixel) + 0.5) * gGIUniformBuffer.screenDimsReciprocal;
+        float3 worldPos = reconstructPosition(screenUV, depth, gPerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat);
+        uint2  packedSample = LoadRWTex2D(RAYGEN_OUTPUT, tracePixel).xy;
+
+        float3 litColor;
+        float3 hitNormal;
+        float  hitT;
+        unpackIrradianceRay(packedSample, MAX_RAY_LENGTH, litColor, hitNormal, hitT);
+
+        float3 rayDir = getRayDir(tracePixel, normal, gGIUniformBuffer.frameIdx);
+
+        uint key = 0;
+        if (computeOutgoingRadianceKey(tracePixel, gGIUniformBuffer.frameIdx, worldPos, normal, rayDir, hitT, key))
+        {
+            uint slot = addKey(key, GPU_HASH_SIZE);
+            if (slot != INVALID_SLOT)
+            {
+                uint  offset = slot * 4;
+                uint3 uintLitColor = uint3(litColor * FIXED_POINT_SCALE + 0.5);
+
+                uint dummy = 0;
+                AtomicAdd(gHashValues[offset + 0], 1, dummy); // count
+                AtomicAdd(gHashValues[offset + 1], uintLitColor.x, dummy);
+                AtomicAdd(gHashValues[offset + 2], uintLitColor.y, dummy);
+                AtomicAdd(gHashValues[offset + 3], uintLitColor.z, dummy);
+
+                Write2D(RAYGEN_OUTPUT, tracePixel, uint2(offset, packedSample.y | 1));
+            }
+        }
+    }
+    RETURN();
+}

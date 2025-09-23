@@ -243,5 +243,8 @@
     <None Include="..\..\..\..\..\Common_3\Renderer\VisibilityBuffer\Shaders\FSL\VisibilityBufferStructs.h.fsl">
       <Filter>Renderer\VisibilityBuffer\Shaders\FSL</Filter>
     </None>
+    <None Include="..\..\..\..\..\Common_3\Resources\ResourceLoader\ResourceLoaderShared.h.fsl">
+      <Filter>Resources\ResourceLoader</Filter>
+    </None>
   </ItemGroup>
 </Project>

@@ -22,6 +22,8 @@
  * under the License.
  */
 
+#pragma once
+
 #include "fsl_srt.h"
 
 #define SET_Persistent 0

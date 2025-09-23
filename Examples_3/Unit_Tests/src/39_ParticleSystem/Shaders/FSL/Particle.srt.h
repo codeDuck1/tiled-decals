@@ -36,6 +36,7 @@ BEGIN_SRT(ParticleSrtData)
         DECL_RWBUFFER(PerBatch, RWBuffer(uint), gBitfieldBufferRW)
         DECL_RWBUFFER(PerBatch, RWBuffer(ParticleSystemStats), gParticleStatsBufferRW)
         DECL_RWBUFFER(PerBatch, RWBuffer(uint), gTransparencyListHeadsRW)
+        DECL_RWTEXTURE(PerBatch, RWTex3D(float4), gCurlNoiseRW)
 	END_SRT_SET(PerBatch)
 END_SRT(ParticleSrtData)
 

@@ -74,10 +74,11 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 	}
 
 	uint batchMeshIndex = gTriangleFilteringBatchData.filterBatchDataBuffer[groupId.x].meshIndex;
-	uint batchInputIndexOffset = (gMeshConstantsBuffer[batchMeshIndex].indexOffset + gTriangleFilteringBatchData.filterBatchDataBuffer[groupId.x].indexOffset);
-	uint vertexOffset = gMeshConstantsBuffer[batchMeshIndex].vertexOffset;
+	MeshConstants meshConstants = gMeshConstantsBuffer[batchMeshIndex];
+	uint batchInputIndexOffset = (meshConstants.indexOffset + gTriangleFilteringBatchData.filterBatchDataBuffer[groupId.x].indexOffset);
+	uint vertexOffset = meshConstants.vertexOffset;
 	vertexOffset = 0;
-	bool twoSided = (gMeshConstantsBuffer[batchMeshIndex].twoSided == 1);
+	bool twoSided = FLAG_IS_VALID(meshConstants.flags, MATERIAL_FLAG_TWO_SIDED);
 	uint geomSet = gMaterialProps[batchMeshIndex];
 
 	// this is the triangle index, the fetched index still needs to be shifted though...

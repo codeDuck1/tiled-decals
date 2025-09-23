@@ -1,0 +1,161 @@
+/*
+* Copyright (c) 2017-2025 The Forge Interactive Inc.
+*
+* This file is part of The-Forge
+* (see https://github.com/ConfettiFX/The-Forge).
+*
+* Licensed to the Apache Software Foundation (ASF) under one
+* or more contributor license agreements.  See the NOTICE file
+* distributed with this work for additional information
+* regarding copyright ownership.  The ASF licenses this file
+* to you under the Apache License, Version 2.0 (the
+* "License"); you may not use this file except in compliance
+* with the License.  You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing,
+* software distributed under the License is distributed on an
+* "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+* KIND, either express or implied.  See the License for the
+* specific language governing permissions and limitations
+* under the License.
+*/
+
+
+#ifndef _GIResources_H
+#define _GIResources_H
+
+// Needed to be able to have RaytracingAccelerationStructure declared on PS5 even if not an RT sahder 
+#if defined(PROSPERO)
+	#if defined(__fsl)
+		#define RaytracingAccelerationStructure sce::Psr::TopLevelBvhDescriptor
+	#endif
+#endif
+
+#define GROUP_SIZE 8
+#define GROUP_SIZE_1D 32
+#define USE_BLUE_NOISE
+#define SHADE_INLINE
+#define NORMALS_EPSILON             0.99f
+#define MAX_RAY_OFFSET              1.f
+#define RAY_OFFSET                  0.01f
+#define MAX_RAY_LENGTH              100.f
+#define VIEW_DIR_OFFSET             4e-6
+#define BLUR_KERNEL_SIZE            0.05
+#define MAX_HISTORY                 32
+#define RESTIR_HISTORY_CLAMP        20
+
+// Use to visualize 1spp result
+// #define DEBUG_1SPP
+
+// Unbiased spatial resampling with validation rays
+// #define UNBIASED_VISIBILITY
+
+#define MAX_FLOAT                   3.402823466e+38f
+#define MOST_DETAILED_MIP           0
+#define MIN_OCCUPANCY               0
+#define MAX_RAY_MARCH_INTERSECTIONS 64
+#define DEPTH_BUFFER_THICKNESS      0.15f
+
+// GPU HASH
+// ----------------------------
+#define GPU_HASH_SIZE               65536
+#define GPU_HASH_ITEMS_PER_VAL      4
+#define FIXED_POINT_SCALE           128.f
+
+#define FRUSTUM_HASH_HEIGHT         8
+#define FRUSTUM_HASH_DEPTH          8
+#define FRUSTUM_HASH_NORMAL         4
+
+#define RADIANCE_HASH_VOXEL_SIZE    0.3f
+#define RADIANCE_HASH_EXTENTS       24.f
+#define RADIANCE_HASH_BLEND_DIST    4.f
+#define RADIANCE_HASH_CASCADES_NUM  7
+
+// CASCADES
+// ----------------------------
+#define CASCADE_COUNT               3
+#define CASCADE_L1_CHANNELS_COUNT   3
+#define CASCADE_L1_TEXTURES_COUNT   (CASCADE_COUNT * CASCADE_L1_CHANNELS_COUNT)
+#define CASCADE_SIZE                32
+#define CASCADE_EXTENT              (CASCADE_SIZE >> 1)
+
+#define MAX_PROBE_RADIANCE          5.f
+#define PROBES_SPACING              1.f
+#define PROBES_LEAKING_BIAS         1.f
+#define PROBES_RAY_LENGTH           800.f
+#define CLIP_PROBES_TO_DEPTH
+
+// Intermediate resource definitions
+#define INTERMEDIATE_TEXTURES_COUNT 5
+
+#ifndef GI_INTERMEDIATES
+#define GI_INTERMEDIATES gIntermediates
+#endif
+
+#ifndef GI_RESERVOIRS
+#define GI_RESERVOIRS gReservoirs
+#endif
+
+#ifndef GI_HISTORY
+#define GI_HISTORY gHistory
+#endif
+
+// Resource definitions
+#define RAYGEN_OUTPUT           GI_INTERMEDIATES[0]
+#define FILTERED_RESULT         GI_INTERMEDIATES[0]
+
+// Swapping last frame intermediate and last frame textures per frame to remove the need for a copy
+#define CURRENT_RESERVOIRS      (GI_RESERVOIRS[ FRAME_ITERATION ? 0 : 1 ])
+#define LAST_RESERVOIRS         (GI_RESERVOIRS[ FRAME_ITERATION ? 1 : 0 ])
+
+#define RAYLIST                 (GI_INTERMEDIATES[ FRAME_ITERATION ? 3u : 2u ])
+#define LAST_FRAME_INTERMEDIATE (GI_INTERMEDIATES[ FRAME_ITERATION ? 3u : 2u ])
+#define LAST_FRAME              (GI_INTERMEDIATES[ FRAME_ITERATION ? 2u : 3u ])
+#define PREFETCHED_GBUFFER      (GI_INTERMEDIATES[ FRAME_ITERATION ? 1u : 4u ])
+#define LAST_PREFETCHED_GBUFFER (GI_INTERMEDIATES[ FRAME_ITERATION ? 4u : 1u ])
+#define HISTORY_FIX_INPUT       (GI_INTERMEDIATES[ FRAME_ITERATION ? 2u : 3u ])
+#define SPATIAL_WEIGHTS         (GI_INTERMEDIATES[ FRAME_ITERATION ? 4u : 1u ])
+
+#define INPUT_HISTORY           (GI_HISTORY[ FRAME_ITERATION ? 0u : 1u ])
+#define OUTPUT_HISTORY          (GI_HISTORY[ FRAME_ITERATION ? 1u : 0u ])
+
+#define POST_BLUR_SOURCE        (GI_INTERMEDIATES[ POST_BLUR_ITERATION == 0 ? 0u : ( FRAME_ITERATION ? 2u : 3u ) ])
+#define POST_BLUR_TARGET        (GI_INTERMEDIATES[ POST_BLUR_ITERATION == 1 ? ( FRAME_ITERATION ? 2u : 3u ) : 0u ])
+
+// ----------------------------
+
+STRUCT(GIConstantData)
+{
+    DATA(float4x4, prevViewProj, None);
+    DATA(float4x4, prevInvViewProj, None);
+    DATA(float4x4, prevView, None);
+    DATA(float4x4, view, None);
+    DATA(float4x4, proj, None);
+    DATA(float4x4, viewProj, None);
+    DATA(float4x4, invView, None);
+    DATA(float4x4, invProj, None);
+
+    DATA(float4, prevCamPos, None);
+    DATA(float4, deltaCamPos, None);
+    DATA(float4, frustumHashSettings, None);
+
+    DATA(uint2, texDims, None);
+    DATA(uint2, screenDims, None);
+
+    DATA(float2, texDimsReciprocal, None);
+    DATA(float2, screenDimsReciprocal, None);
+
+    DATA(uint, resScale, None);
+    DATA(uint, resScaleWindow, None);
+    DATA(uint, frameIdx, None);
+    DATA(uint, giEnabled, None);
+
+    DATA(uint, secondBounceEnabled, None);
+    DATA(uint, reservoirResampleEnabled, None);
+	DATA(uint, indirectPointLights, None);
+	DATA(uint, _pad0, None);
+};
+
+#endif

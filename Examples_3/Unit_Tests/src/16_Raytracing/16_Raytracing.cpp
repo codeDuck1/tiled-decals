@@ -67,6 +67,8 @@ ICamera* pCamera = NULL;
 
 ProfileToken gGpuProfileToken;
 
+Texture* gNullTextureResource = NULL;
+
 enum RaytracingTechnique
 {
     RAY_QUERY = 0,
@@ -251,6 +253,25 @@ public:
             vertexLayout.mAttribs[2].mBinding = 2;
             vertexLayout.mAttribs[2].mOffset = 0;
 
+            {
+                TextureDesc texDesc = {};
+                texDesc.mArraySize = 1;
+                texDesc.mDepth = 1;
+                texDesc.mFormat = TinyImageFormat_B8G8R8A8_SRGB;
+                texDesc.mWidth = 1;
+                texDesc.mHeight = 2;
+                texDesc.mMipLevels = 1;
+                texDesc.mSampleCount = SAMPLE_COUNT_1;
+                texDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+                texDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+                texDesc.pName = "null_texture";
+
+                TextureLoadDesc loadDesc = {};
+                loadDesc.pDesc = &texDesc;
+                loadDesc.ppTexture = &gNullTextureResource;
+                addResource(&loadDesc, NULL);
+            }
+
             PackageLoadDesc packageLoadDesc = {};
             packageLoadDesc.loadGeoData = false;
             packageLoadDesc.loadTexData = false;
@@ -258,7 +279,7 @@ public:
             packageLoadDesc.pGeoVertexLayout = &vertexLayout;
             packageLoadDesc.ppOutPackage = &pPackage;
             packageLoadDesc.packageName = "SanMiguelPak.buny";
-            bool pakLoaded = addResourcesFromPackage(&packageLoadDesc);
+            bool pakLoaded = addResourcesFromPackage(&packageLoadDesc, gNullTextureResource);
 
             if (!pakLoaded)
             {
@@ -318,7 +339,7 @@ public:
             for (uint32_t i = 0; i < pPackage->pTextureMetadata->mMeshCount; i++)
             {
                 IndirectDrawIndexArguments& drawArg = SanMiguelProp.pGeom->pDrawArgs[i];
-                MaterialFlags               materialFlag = GET_MATERIAL_FLAGS(pPackage->pTextureMetadata->pTextureBundleIDs[i]);
+                MaterialFlags               materialFlag = pPackage->pTextureMetadata->pMaterialProps[i].mFlags;
 
                 geomDescs[i].mFlags = (materialFlag & MATERIAL_FLAG_ALPHA_TESTED)
                                           ? ACCELERATION_STRUCTURE_GEOMETRY_FLAG_NO_DUPLICATE_ANYHIT_INVOCATION
@@ -432,6 +453,8 @@ public:
         exitUserInterface();
 
         exitFontSystem();
+
+        removeResource(gNullTextureResource);
 
         if (SanMiguelProp.pGeom)
         {

@@ -81,7 +81,7 @@ void FilterTriangles(uint3 threadId, uint3 groupId)
     uint batchInputIndexOffset = (gMeshDataBuffer[batchMeshIndex].indexOffset + filterDispatchGroupData.indexOffset);
     uint vertexOffset = gMeshDataBuffer[batchMeshIndex].vertexOffset;
     uint indirectVertexOffset = gMeshDataBuffer[batchMeshIndex].indirectVertexOffset;
-    bool twoSided = bool(((gMeshDataBuffer[batchMeshIndex].materialID_flags >> FLAG_LOW_BIT) & FLAG_MASK) & MESH_CONSTANT_FLAG_TWO_SIDED);
+    bool twoSided = bool(((gMeshDataBuffer[batchMeshIndex].materialID_flags >> FLAG_LOW_BIT) & FLAG_MASK) & MATERIAL_FLAG_TWO_SIDED);
 
     uint preSkinnedVtxOffset = gMeshDataBuffer[batchMeshIndex].preSkinnedVertexOffset;
     if (preSkinnedVtxOffset != PRE_SKINNED_VERTEX_OFFSET_NONE)

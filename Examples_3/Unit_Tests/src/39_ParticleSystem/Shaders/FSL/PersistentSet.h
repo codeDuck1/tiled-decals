@@ -36,6 +36,7 @@
         DECL_BUFFER(Persistent, ByteBuffer, gParticlesDataBuffer)
         DECL_BUFFER(Persistent, ByteBuffer, gParticleSetsBuffer)
         DECL_BUFFER(Persistent, Buffer(PackedParticleTransparencyNode), gTransparencyList)
+        DECL_BUFFER(Persistent, Buffer(LightData), gPointLightBuffer);
         DECL_SAMPLER(Persistent, SamplerState, gTextureSampler)
         DECL_SAMPLER(Persistent, SamplerState, gDepthSampler)
         DECL_SAMPLER(Persistent, SamplerState, gVBTextureFilter)
@@ -45,29 +46,29 @@
 #else
         DECL_TEXTURE(Persistent, Tex2D(float4), gVBTex)
 #endif
-        DECL_TEXTURE(Persistent, Tex2D(float), gDepthBuffer)
-        DECL_TEXTURE(Persistent, Tex2D(float), gRainTopDownMap)
-        DECL_TEXTURE(Persistent, Tex2D(float4), gShadedScene)
-        DECL_TEXTURE(Persistent, Tex2D(float2), gDownsampledDepthBuffer)
-        DECL_TEXTURE(Persistent, Tex2D(float), gShadowMap)
         DECL_TEXTURE(Persistent, Tex2D(float4), gInputTexture)
         DECL_TEXTURE(Persistent, Tex2D(float4), gBlitInput)
-        DECL_TEXTURE(Persistent, Tex2D(float), gShadowCollector)
-        /*
-            The following 2 resources are needed in the OIT resolve compute path when running the UT as a Remote Server.
-            Custom video encoders need the final image as input. We cannot use swapchain images for that since they can't be sampled, 
-            so we need an intermediate RT, which we then blit to the swapchain. OIT cannot be blended on top of the shaded VB RT, due to how the algorithm works.
-            We therefore use a compute path to save memory, without introducing any measurable overhead (tested on Pixel 7, S22).
-        */
-        DECL_RWTEXTURE(Persistent, RWTex2D(float), gShadowCollectorRW)
-        DECL_RWTEXTURE(Persistent, RWTex2D(float4), gOITResolveOutput)
+        DECL_TEXTURE(Persistent, Tex2D(float4), gShadedScene)
         DECL_TEXTURE(Persistent, Tex2D(float4), gPerlinNoise)
-        DECL_RWTEXTURE(Persistent, RWTex3D(float4), gCurlNoiseRW)
+        DECL_TEXTURE(Persistent, Tex2D(float2), gBlueNoise)
+        DECL_TEXTURE(Persistent, Tex2D(float2), gDownsampledDepthBuffer)
+        DECL_TEXTURE(Persistent, Tex2D(float), gDepthBuffer)
+        DECL_TEXTURE(Persistent, Tex2D(float), gShadowMap)
+        DECL_TEXTURE(Persistent, Tex2D(float), gShadowCollector)
+        DECL_TEXTURE(Persistent, TexCubeArray(float), gDepthCube)
+        DECL_TEXTURE(Persistent, Tex2D(uint2), gRTGIResult)
+        DECL_TEXTURE(Persistent, Tex2D(float), gRainTopDownMap)
         DECL_TEXTURE(Persistent, Tex3D(float4), gCurlNoise)
-        DECL_BUFFER(Persistent, Buffer(LightData), gPointLightBuffer);
+
+        DECL_ARRAY_TEXTURES(Persistent, Tex3D(float4), gProbeVolumesL0Read, CASCADE_COUNT)
+        DECL_ARRAY_TEXTURES(Persistent, Tex3D(float4), gProbeVolumesL1Read, CASCADE_L1_TEXTURES_COUNT)
+	
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float), gIESTextures, MAX_IES_PROFILES)
         // Array of textures for each particle set
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), ParticleTextures, MAX_PARTICLE_TEXTURES_COUNT)
         DECL_ARRAY_TEXTURES(Persistent, Tex2DArray(float4), gAtlasTextures, MAX_ATLAS_COUNT)
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gAllTextures, MAX_TEXTURE_UNITS)
-    END_SRT_SET(Persistent)
+
+END_SRT_SET(Persistent)
+
+        

@@ -1,0 +1,1072 @@
+/*
+* Copyright (c) 2017-2025 The Forge Interactive Inc.
+*
+* This file is part of The-Forge
+* (see https://github.com/ConfettiFX/The-Forge).
+*
+* Licensed to the Apache Software Foundation (ASF) under one
+* or more contributor license agreements.  See the NOTICE file
+* distributed with this work for additional information
+* regarding copyright ownership.  The ASF licenses this file
+* to you under the Apache License, Version 2.0 (the
+* "License"); you may not use this file except in compliance
+* with the License.  You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing,
+* software distributed under the License is distributed on an
+* "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+* KIND, either express or implied.  See the License for the
+* specific language governing permissions and limitations
+* under the License.
+*/
+#ifndef _GIHelper_H
+#define _GIHelper_H
+
+#define NORMAL_BIAS      0.01f
+
+#define NORMAL_THRESHOLD 0.707f // Don't reuse normals further than 45 degrees appart.
+#define DISK_SCALE       4.f
+
+// Maximum ratio between L1 and L0 SH coefficients
+#define SQRT_3           1.73205080757f
+// and L2 and L0
+#define SQRT_5           2.23606797750f
+
+#define GOLDEN_RATIO     1.618033988749895f
+
+// Ambient term: sqrt(1 / (4 * PI))
+#define SH_BASIS_L0      0.28209479177387814347f
+// Linear terms: sqrt(3 / (4 * PI))
+#define SH_BASIS_L01     -0.48860251190291992159f
+#define SH_BASIS_L10     0.48860251190291992159f
+#define SH_BASIS_L11     -0.48860251190291992159f
+// Zonal term
+#define SH_BASIS_L2ZONAL 0.31539156525252005
+// PI / 4
+#define PI_OVER_4      0.78539816339f
+
+#include "Random.h.fsl"
+#define FRAME_ITERATION bool(gGIUniformBuffer.frameIdx & 1)
+
+struct RayOutput
+{
+    uint   instanceIndex;
+    uint   geometryIndex;
+    uint   primitiveIndex;
+    float2 barycentrics;
+    float  hitT;
+};
+
+// Layout:
+// primitive index : 20
+// hitT : 11
+// is screenspace : 1
+// instance index : 16
+// barycentrics : 8
+// geometry index : 8
+uint2 packTraceHit(RayOutput rayOutput)
+{
+    if (rayOutput.hitT <= 0.f)
+    {
+        return uint2(0, 0);
+    }
+    // sqrt to have the higher precision on small distnaces
+    float expHitT = sqrt(saturate(rayOutput.hitT / MAX_RAY_LENGTH));
+    // We have 11 bits for each barycentric, so we multiply on 2047.0 - 2^11 = 2048
+    uint  hitTNorm = max(uint(expHitT * 2047.f + 0.5f), uint(1)) & 0x7FF;
+    // hitTNorm << 1 to make the 0th bit = 0, sp it is not screenspace
+    uint  resultX = ((rayOutput.primitiveIndex & 0x1FFFFF) << 12) | (hitTNorm << 1);
+    // We have 4 bits for each barycentric, so we multiply on 15.0 - 2^4 = 16
+    uint2 barysNorm = uint2(rayOutput.barycentrics * 15.0 + 0.5) & 0xF;
+    uint  barys8Bit = (barysNorm.x << 4) | barysNorm.y;
+    uint  resultY = ((rayOutput.instanceIndex & 0xFFFF) << 16) | ((barys8Bit & 0xFF) << 8) | (rayOutput.geometryIndex & 0xFF);
+    return uint2(resultX, resultY);
+}
+
+void unpackTraceHit(uint2 packedHit, float maxT, inout(RayOutput) rayOutput)
+{
+    rayOutput.hitT = 0.0;
+    uint hitTUint = (packedHit.x >> 1) & 0x3ff;
+    if (hitTUint > 0)
+    {
+        float expHitT = float(hitTUint) / 2047.0;
+        rayOutput.hitT = (expHitT * expHitT) * maxT;
+        rayOutput.primitiveIndex = (packedHit.x >> 12) & 0x1FFFFF;
+
+        rayOutput.instanceIndex = (packedHit.y >> 16) & 0xFFFF;
+        rayOutput.geometryIndex = packedHit.y & 0xFF;
+
+        float barysX = (packedHit.y >> 12) & 0xF;
+        float barysY = (packedHit.y >> 8) & 0xF;
+        rayOutput.barycentrics = float2(barysX, barysY) / 15.0;
+    }
+}
+
+uint2 packSpatialWeights(float4 weights[2], float kernelSize)
+{
+    uint4 w1 = uint4(weights[0] * 127.0 + 0.5);
+    uint4 w2 = uint4(weights[1] * 127.0 + 0.5);
+
+    uint kernelVal = uint(kernelSize * 255.0);
+    uint kernelLow = kernelVal & 0xf;
+    uint kernelHigh = (kernelVal >> 4) & 0xf;
+
+    uint x = (kernelLow << 28) | (w1.x << 21) | (w1.y << 14) | (w1.z << 7) | w1.w;
+    uint y = (kernelHigh << 28) | (w2.x << 21) | (w2.y << 14) | (w2.z << 7) | w2.w;
+
+    return uint2(x, y);
+}
+
+void unpackSpatialWeights(uint2 packedVal, out (float4) weights0, out (float4) weights1, out (float) kernelSize)
+{
+    uint4 w1 = uint4(packedVal.x >> 21, packedVal.x >> 14, packedVal.x >> 7, packedVal.x) & 0x7f;
+    uint4 w2 = uint4(packedVal.y >> 21, packedVal.y >> 14, packedVal.y >> 7, packedVal.y) & 0x7f;
+
+    weights0 = float4(w1) / 127.0;
+    weights1 = float4(w2) / 127.0;
+
+    uint kernelLow = packedVal.x >> 28;
+    uint kernelHigh = packedVal.y >> 28;
+
+    kernelSize = ((kernelHigh << 4) | kernelLow) / 255.0;
+}
+
+// Pass in inv VP for world pos and inv P for view pos
+float3 reconstructPosition(float2 uv, float z, float4x4 invMat)
+{
+    float  x = uv.x * 2.0f - 1.0f;
+    float  y = (1.0 - uv.y) * 2.0f - 1.0f;
+    float4 positionClip = float4(x, y, z, 1.0f);
+    float4 positionWorld = mul(invMat, positionClip);
+    return positionWorld.xyz / positionWorld.w;
+}
+
+float3 screenToViewSpacePos(float3 coord, float4x4 mat)
+{
+    coord.y = (1 - coord.y);
+    coord.xy = 2 * coord.xy - 1;
+    float4 projected = mul(mat, float4(coord, 1));
+    projected.xyz /= projected.w;
+    return projected.xyz;
+}
+
+// view proj in case of world pos, proj in case of view pos
+float3 getUVfromPos(float3 pos, float4x4 mat)
+{
+    float4 clipPos = mul(mat, float4(pos, 1.f));
+    float3 ndcPos = clipPos.xyz / clipPos.w;
+    return float3(float2(1.f + ndcPos.x, 1.0 - ndcPos.y) * 0.5, ndcPos.z);
+}
+
+float getLinearDepth(float depth) 
+{
+    float n = gPerFrameConstants.nearPlane;
+    float f = gPerFrameConstants.farPlane;
+    return (n * f) / (n + depth * (f - n));
+}
+
+float getDepthFromLinear(float linDepth) 
+{
+    float n = gPerFrameConstants.nearPlane;
+    float f = gPerFrameConstants.farPlane;
+    return (((n * f) / linDepth) - n) / (f - n); 
+}
+
+// https://github.com/microsoft/DirectX-Graphics-Samples/blob/master/MiniEngine/Core/Shaders/PixelPacking_RGBE.hlsli
+// RGBE, aka R9G9B9E5_SHAREDEXP, is an unsigned float HDR pixel format where red, green,
+// and blue all share the same exponent.  The color channels store a 9-bit value ranging
+// from [0/512, 511/512] which multiplies by 2^Exp and Exp ranges from [-15, 16].
+// Floating point specials are not encoded.
+uint packRGBE(float3 rgb)
+{
+    // To determine the shared exponent, we must clamp the channels to an expressible range
+    const float kMaxVal = asfloat(0x477F8000); // 1.FF x 2^+15
+    const float kMinVal = asfloat(0x37800000); // 1.00 x 2^-16
+
+    // Non-negative and <= kMaxVal
+    rgb = clamp(rgb, 0, kMaxVal);
+
+    // From the maximum channel we will determine the exponent.  We clamp to a min value
+    // so that the exponent is within the valid 5-bit range.
+    float MaxChannel = max(max(kMinVal, rgb.r), max(rgb.g, rgb.b));
+
+    // 'Bias' has to have the biggest exponent plus 15 (and nothing in the mantissa).  When
+    // added to the three channels, it shifts the explicit '1' and the 8 most significant
+    // mantissa bits into the low 9 bits.  IEEE rules of float addition will round rather
+    // than truncate the discarded bits.  Channels with smaller natural exponents will be
+    // shifted further to the right (discarding more bits).
+    float Bias = asfloat((asuint(MaxChannel) + 0x07804000) & 0x7F800000);
+
+    // Shift bits into the right places
+    uint3 RGB = asuint(rgb + Bias);
+    uint  E = (asuint(Bias) << 4) + 0x10000000;
+    return E | RGB.b << 18 | RGB.g << 9 | (RGB.r & 0x1FF);
+}
+
+float3 unpackRGBE(uint p)
+{
+    uint3 rgb = uint3(p & 0x1FF, (p >> 9) & 0x1FF, (p >> 18) & 0x1FF);
+    int   exponent = (int(p >> 27)) - 24;
+    return ldexp(float3(rgb), int3(exponent, exponent, exponent));
+}
+
+float rgbToLuminance(float3 color) { return dot(color, float3(0.299, 0.587, 0.114)); }
+
+// Octahedron normal encoding from this article
+// https://knarkowicz.wordpress.com/2014/04/16/octahedron-normal-vector-encoding/
+float2 encodeNormalOct(float3 n)
+{
+    n /= (abs(n.x) + abs(n.y) + abs(n.z));
+    if (n.z + NORMAL_BIAS < 0.f)
+    {
+        float2 signV = float2(sign(n.x + NORMAL_BIAS), sign(n.y + NORMAL_BIAS));
+        n.xy = (float2(1.0, 1.0) - abs(n.yx)) * signV;
+    }
+    n.xy = n.xy * 0.5 + 0.5;
+    return n.xy;
+}
+
+float3 decodeNormalOct(float2 f)
+{
+    f = f * 2.0 - 1.0;
+    float3 n = float3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
+    float  t = saturate(-n.z);
+    float2 zComp = -t * float2(sign(n.x + NORMAL_BIAS), sign(n.y + NORMAL_BIAS));
+    n.xy += zComp;
+    return normalize(n);
+}
+
+uint packNormalOct(float2 normal)
+{
+    uint2 quantized = uint2(normal * 255.0 + 0.5);
+    return (quantized.x & 0xFF) | ((quantized.y & 0xFF) << 8);
+}
+
+float2 unpackNormalOct(uint packedVal)
+{
+    float2 normal;
+    normal.x = float(packedVal & 0xFF);
+    normal.y = float((packedVal >> 8) & 0xFF);
+    return normal / 255.0;
+}
+
+uint packDirOct16(float2 normal)
+{
+    uint2 quantized = uint2(normal * 65535.0 + 0.5);
+    return (quantized.x & 0xFFFF) | ((quantized.y & 0xFFFF) << 16);
+}
+
+float2 unpackDirOct16(uint packedVal)
+{
+    float2 normal;
+    normal.x = float(packedVal & 0xFFFF);
+    normal.y = float((packedVal >> 16) & 0xFFFF);
+    return normal / 65535.0;
+}
+
+// Layout:
+// RGBE or hash slot index : 32
+// Octahedral hit normal : 16
+// HitT : 14
+uint2 packIrradianceRay(uint key, float3 irradiance, float3 hitNormal, float hitT, float maxT, uint isCache)
+{
+    uint hitNormalOct = packNormalOct(encodeNormalOct(hitNormal));
+    uint hitT15bit = (hitT > 0.f) ? max(uint(saturate(hitT / maxT) * 32767.0 + 0.5), 1u) : 0;
+    return uint2(isCache != 0 ? key : packRGBE(irradiance), (hitNormalOct << 16) | (hitT15bit << 1) | isCache);
+}
+
+void unpackIrradianceRay(uint2 packedVal, float maxT, out (float3) irradiance, out (float3) hitNormal, out (float) hitT)
+{
+    irradiance = unpackRGBE(packedVal.x);
+    hitNormal = decodeNormalOct(unpackNormalOct(packedVal.y >> 16));
+    hitT = (float((packedVal.y >> 1) & 0x7fff) / 32767.0) * maxT;
+}
+
+float4 basisSH(float3 dir) { return float4(SH_BASIS_L0, SH_BASIS_L01 * dir.y, SH_BASIS_L10 * dir.z, SH_BASIS_L11 * dir.x); }
+
+struct RTGIPayload
+{
+    float4 luminanceSH;
+    float3 irradiance;
+    float kernelScale;
+    uint2 tracedOffset;
+};
+
+RTGIPayload initRTGIPayload(float3 irradiance, float3 dir, float kernelScale, uint2 tracedOffset)
+{
+    RTGIPayload rtgi;
+    rtgi.irradiance = irradiance;
+    rtgi.luminanceSH = rgbToLuminance(irradiance) * basisSH(dir);
+    rtgi.kernelScale = kernelScale;
+    rtgi.tracedOffset = tracedOffset;
+
+    return rtgi;
+}
+
+void accumulateRTGIPayload(inout(RTGIPayload) a, RTGIPayload b, float scale)
+{
+    a.irradiance += b.irradiance * scale;
+    a.luminanceSH += b.luminanceSH * scale;
+}
+
+void scaleRTGIPayload(inout(RTGIPayload) a, float scale)
+{
+    a.irradiance *= scale;
+    a.luminanceSH *= scale;
+}
+
+void lerpRTGIPayload(inout(RTGIPayload) a, RTGIPayload b, float t)
+{
+    a.irradiance = lerp(a.irradiance, b.irradiance, t);
+    a.luminanceSH = lerp(a.luminanceSH, b.luminanceSH, t);
+}
+
+uint2 packPrefetchedGBuffer(float depth, float3 normal, uint2 closestPixel)
+{
+    uint normalOct = packNormalOct(encodeNormalOct(normal)) & 0xffff;
+    // packing closest pixel offset into 2 bits since it's a 4x4 window max with quarter tracing
+    // resolution being the lowest
+    closestPixel &= 0x3;
+    uint closestPixelPacked = (closestPixel.x << 2) | closestPixel.y;
+    return uint2(asuint(depth), (normalOct << 16) | closestPixelPacked);
+}
+
+float unpackPrefetchedDepth(uint2 gbuffer)
+{
+    return asfloat(gbuffer.x);
+}
+
+float3 unpackPrefetchedNormal(uint2 gbuffer)
+{
+    return decodeNormalOct(unpackNormalOct(gbuffer.y >> 16));
+}
+
+uint2 unpackFullResCoord(uint2 packedVal, uint2 tracePixel, uint resolutionScale, inout (uint2) tracedCoord)
+{
+    tracedCoord = uint2(packedVal.y >> 2, packedVal.y) & 0x3;
+    return (tracePixel << resolutionScale) + tracedCoord;
+}
+
+uint2 packRTGIPayload(RTGIPayload rtgi, bool full)
+{
+    uint irradianceRGBE = packRGBE(rtgi.irradiance);
+
+    // Normalizing the ratio between L1 and L0 to 0 - 2 * sqrt(3)
+    float3 normalizedL1 = (rtgi.luminanceSH.yzw / max(rtgi.luminanceSH.x, 1e-6)) + SQRT_3;
+    // Then to 0-1
+    normalizedL1 = saturate(normalizedL1 / (2.0f * SQRT_3));
+    // Now packing to 8 8 8
+    uint3 normalizedL1Uint = uint3(normalizedL1 * 255.0f + 0.5f);
+    normalizedL1Uint &= 0xff;
+    uint  y = (normalizedL1Uint.x << 16) | (normalizedL1Uint.y << 8) | (normalizedL1Uint.z);
+
+    if (full)
+    {
+        uint kernelScale = uint(rtgi.kernelScale * 15.0 + 0.5);
+        kernelScale &= 0xff;
+
+        // packing closest pixel offset into 2 bits since it's a 4x4 window max with quarter tracing
+        // resolution being the lowest
+        rtgi.tracedOffset &= 0x3;
+
+        y = y | (kernelScale << 24) | (rtgi.tracedOffset.x << 28) | (rtgi.tracedOffset.y << 30);
+    }
+    return uint2(irradianceRGBE, y);
+}
+
+RTGIPayload unpackRTGIPayload(uint2 packedVal, bool full, inout (float) lum)
+{
+    RTGIPayload rtgi;
+
+    rtgi.irradiance = unpackRGBE(packedVal.x);
+
+    float3 normalizedL1 = float3((packedVal.y >> 16) & 0xff, (packedVal.y >> 8) & 0xff, packedVal.y & 0xff);
+    rtgi.luminanceSH = float4(1.0f, ((normalizedL1 / 255.0f) * (2.0f * SQRT_3)) - SQRT_3);
+
+    // Scale by L0 basis
+    lum = rgbToLuminance(rtgi.irradiance);
+    rtgi.luminanceSH *= lum * SH_BASIS_L0;
+
+    if (full)
+    {
+        rtgi.tracedOffset = uint2(packedVal.y >> 28, packedVal.y >> 30) & 0x3;
+        rtgi.kernelScale = float((packedVal.y >> 24) & 0xf) / 15.0f;
+    }
+
+    return rtgi;
+}
+
+// https://jcgt.org/published/0006/01/01/
+void computeTangentBiTangent(float3 normal, inout (float3) tangent, inout (float3) biTangent)
+{
+    float       signz = (normal.z >= 0.0f) ? 1.0f : -1.0f;
+    const float a = -1.0f / (signz + normal.z);
+    const float b = normal.x * normal.y * a;
+    tangent = float3(1.0f + signz * normal.x * normal.x * a, signz * b, -signz * normal.x);
+    biTangent = float3(b, signz + normal.y * normal.y * a, -normal.y);
+}
+
+STATIC const int2 sBilateralNeighboursStratified[8] = {
+    int2( 1,  1), // k=0 NE
+    int2( 0,  1), // k=1 N
+    int2(-1,  1), // k=2 NW
+    int2(-1,  0), // k=3 W
+    int2(-1, -1), // k=4 SW
+    int2( 0, -1), // k=5 S
+    int2( 1, -1), // k=6 SE
+    int2( 1,  0), // k=7 E
+};
+
+// get a stratified direction in 8 sections
+float2 stratifiedDir8(uint i, float u)
+{
+    float s = PI_OVER_4;
+    float a0 = s * i;
+    float a1 = a0 + s;
+    float a  = lerp(a0, a1, u);
+    return float2(cos(a), sin(a));
+}
+
+float2 stratifiedDiskSample(uint i, uint n, float2 rand2)
+{
+    float u = (i + rand2.x) / n;
+    float v = rand2.y;
+    float r = sqrt(u);
+    float theta = 6.28318531f * v;
+    return float2(r * cos(theta), r * sin(theta));
+}
+
+
+float2 getTangentDiskSample(float3 viewPos, uint pixelSeed, uint index, float kernelSize, float3 tangent, float3 bitangent, float4x4 proj)
+{
+    float2 offset2d = stratifiedDiskSample(index, 8, randf2(pixelSeed, index));
+    float3 samplePos = viewPos + (tangent * offset2d.x + bitangent * offset2d.y) * kernelSize;
+    return getUVfromPos(samplePos, proj).xy;
+}
+
+
+int2 getTangentDiskPixel(uint2 tracePixel, uint pixelSeed, float3 viewPos, uint index, float kernelSize, float3 tangent, float3 bitangent,
+                         float4x4 proj, uint2 traceSize)
+{
+    int2 diskSample = int2(getTangentDiskSample(viewPos, pixelSeed, index, kernelSize, tangent, bitangent, proj) * float2(traceSize));
+    // Go from tangent disk sample to bilateral at min kernel
+    return diskSample;
+}
+
+// From "Sampling Transformations Zoo, Ray tracing Gems"
+float3 sampleUniformHemisphere(float3 normal, float2 u)
+{
+    float  phi = 6.28318531f * u.x;
+    float  z = u.y;
+    float  b = sqrt(1.f - z * z);
+    float3 dir = normalize(float3(b * cos(phi), b * sin(phi), z));
+    float3 N = normal;
+    float3 T = f3(0.f);
+    if ((abs(N.z) > 0.99999f))
+        T = normalize(float3(-N.x * N.y, 1.0f - N.y * N.y, -N.y * N.z));
+    else
+        T = normalize(float3(-N.x * N.z, -N.y * N.z, 1.0f - N.z * N.z));
+    float3 B = cross(T, N);
+
+    float3 worldDirection = normalize(dir.x * T + dir.y * B + dir.z * N);
+
+    return worldDirection; // dot(normal, dir) > 0.f ? dir : -dir;
+}
+
+float3 sampleUniformSphere(float2 u)
+{
+    float  phi = 6.28318531f * u.y;
+    float  z = 1.f - 2.f * u.x;
+    float  b = sqrt(1.f - z * z);
+    float3 dir = normalize(float3(b * cos(phi), b * sin(phi), z));
+    return dir;
+}
+
+float3 sampleCosWeightedHemisphere(float3 tangent, float3 bitangent, float3 normal, float2 u)
+{
+    float r = sqrt(u.x);
+    float theta = 6.28318531f * u.y;
+    float2 disk = r * float2(cos(theta), sin(theta));
+    float z = sqrt(1 - u.x);
+    return disk.x * tangent + disk.y * bitangent + z * normal;
+}
+
+float3 getRayDir(uint2 tracePixel, float3 normal, uint frameId)
+{
+#if defined(DEBUG_1SPP)
+    frameId = 0;
+#endif
+#if defined(USE_BLUE_NOISE)
+    // Modulate frameId as it is used to iteratively update blue noise and loses precision
+    frameId = frameId % 1024u;
+    // Since blue noise is 128x128, change every tiling instance
+    uint blockJitter = rand(tracePixel.x / 128, tracePixel.y / 128 + 82197) % 60;
+    uint2  lookupCoord = (tracePixel + rand2(frameId, 7912)) % 128;
+    float2 blueNoiseSample = LoadTex2D(gBlueNoise, NO_SAMPLER, lookupCoord, 0).rg;
+    // Golden Ratio offset for infinite blue noise
+    blueNoiseSample = frac(blueNoiseSample + float(frameId + blockJitter) * GOLDEN_RATIO);
+    return sampleUniformHemisphere(normal, blueNoiseSample);
+#else
+    return sampleUniformHemisphere(normal, randf2(rand(tracePixel.x, tracePixel.y), frameId));
+#endif
+}
+
+uint packTwoUints(uint2 v) { return ((v.y & 0xFFFF) << 16) | (v.x & 0xFFFF); }
+
+uint2 unpackTwoUints(uint packedVal) { return uint2(packedVal & 0xFFFF, (packedVal >> 16) & 0xFFFF); }
+
+#define PROBE_SIZE(i)          ((1u << i) * PROBES_SPACING)
+#define CASCADE_EXTENT_SIZE(i) ((1u << i) * PROBES_SPACING * CASCADE_EXTENT)
+
+struct ZonalBasis
+{
+    float4 L1Zonal;
+    float  L0;
+};
+
+ZonalBasis basisSHZonal(float3 dir)
+{
+    ZonalBasis b;
+    b.L0 = SH_BASIS_L0;
+    b.L1Zonal.x = SH_BASIS_L01 * dir.y;
+    b.L1Zonal.y = SH_BASIS_L10 * dir.z;
+    b.L1Zonal.z = SH_BASIS_L11 * dir.x;
+    b.L1Zonal.w = SH_BASIS_L2ZONAL * ((3.0 * dir.z * dir.z) - 1.0);
+
+    return b;
+}
+
+struct ProbeSH
+{
+    float4 L1R;
+    float4 L1G;
+    float4 L1B;
+    float3 L0;
+};
+
+ProbeSH emptySH()
+{
+    ProbeSH sh;
+    sh.L0 = f3(0.f);
+    sh.L1R = f4(0.f);
+    sh.L1G = f4(0.f);
+    sh.L1B = f4(0.f);
+
+    return sh;
+}
+
+ProbeSH initSH(float3 radiance, float3 dir)
+{
+    ZonalBasis shBasis = basisSHZonal(dir);
+
+    ProbeSH sh;
+
+    sh.L0 = radiance * shBasis.L0;
+    sh.L1R = shBasis.L1Zonal * radiance.r;
+    sh.L1G = shBasis.L1Zonal * radiance.g;
+    sh.L1B = shBasis.L1Zonal * radiance.b;
+
+    return sh;
+}
+
+ProbeSH lerpSH(ProbeSH a, ProbeSH b, float factor)
+{
+    ProbeSH sh;
+    sh.L0 = lerp(a.L0, b.L0, factor);
+    sh.L1R = lerp(a.L1R, b.L1R, factor);
+    sh.L1G = lerp(a.L1G, b.L1G, factor);
+    sh.L1B = lerp(a.L1B, b.L1B, factor);
+    return sh;
+}
+
+// Quantize probe values for packing where only L0 is HDR and L1 + L2 zonal are quantized to 0, 1
+ProbeSH quantizeProbeSH(ProbeSH sh)
+{
+    float3 l0 = max(sh.L0, 1e-4);
+    sh.L1R = saturate(((sh.L1R / l0.r) / float4(f3(SQRT_3), SQRT_5)) * 0.5 + 0.5);
+    sh.L1G = saturate(((sh.L1G / l0.g) / float4(f3(SQRT_3), SQRT_5)) * 0.5 + 0.5);
+    sh.L1B = saturate(((sh.L1B / l0.b) / float4(f3(SQRT_3), SQRT_5)) * 0.5 + 0.5);
+
+    return sh;
+}
+
+ProbeSH unQuantizeProbeSH(ProbeSH sh)
+{
+    sh.L1R = (sh.L1R * 2.0 - 1.0) * sh.L0.r * float4(f3(SQRT_3), SQRT_5);
+    sh.L1G = (sh.L1G * 2.0 - 1.0) * sh.L0.g * float4(f3(SQRT_3), SQRT_5);
+    sh.L1B = (sh.L1B * 2.0 - 1.0) * sh.L0.b * float4(f3(SQRT_3), SQRT_5);
+
+    return sh;
+}
+
+float3 computeSHLighting(ProbeSH sh, float3 dir)
+{
+    ZonalBasis shBasis = basisSHZonal(dir);
+
+    float      r = dot(shBasis.L1Zonal, sh.L1R) + (shBasis.L0 * sh.L0.r);
+    float      g = dot(shBasis.L1Zonal, sh.L1G) + (shBasis.L0 * sh.L0.g);
+    float      b = dot(shBasis.L1Zonal, sh.L1B) + (shBasis.L0 * sh.L0.b);
+
+    return max(float3(r, g, b), 0);
+}
+
+int4 getGIVolumeCoord(float3 worldPos, bool outputSampleCoord, out (float3) sampleCoord)
+{
+    int   cascade = CASCADE_COUNT;
+    float probeSpacing = 1;
+    // We can't determine the cascade with a simple log2 because probe spacing is variable
+    // per cascade, which causes nasty wrapping artifacts on cascade edges
+    for (int i = 0; i < CASCADE_COUNT; ++i)
+    {
+        probeSpacing = PROBE_SIZE(i);
+        float3 quantizedCamPos = floor(gPerFrameConstants.camPos.xyz / probeSpacing) * probeSpacing;
+        float3 probeExtents = abs(worldPos - quantizedCamPos);
+        float  probeDistance = max(probeExtents.x, max(probeExtents.y, probeExtents.z));
+        if (probeDistance < CASCADE_EXTENT_SIZE(i))
+        {
+            cascade = i;
+            break;
+        }
+    }
+    float3 normalizedCoord = worldPos / probeSpacing;
+    int3 coord = int3(floor(normalizedCoord)) % CASCADE_SIZE;
+    coord = select(coord, coord + CASCADE_SIZE, LessThan(coord, 0));
+
+    if( outputSampleCoord )
+    {
+        sampleCoord = float3(int3(normalizedCoord + 0.5) % CASCADE_SIZE);
+        sampleCoord = select(sampleCoord, sampleCoord + CASCADE_SIZE, LessThan(sampleCoord, 0));
+        sampleCoord = sampleCoord / CASCADE_SIZE;
+    }
+
+    return int4(coord, cascade);
+}
+
+// Packing L0 in RGBM
+float4 packL0(float3 l0)
+{
+    float mag = max(l0.r, max(l0.g, l0.b));
+    return mag > 1. ? min(float4(l0.rgb / mag, mag / MAX_PROBE_RADIANCE), 1.f) : float4(l0, 0.f);
+}
+
+float3 unpackL0(float4 packedL0)
+{
+    return packedL0.a > 0.f ? packedL0.rgb * (packedL0.a * MAX_PROBE_RADIANCE) : packedL0.rgb;
+}
+
+uint CellLinearIndex(uint3 c)
+{
+    return c.x + c.y * GRID_X + c.z * GRID_X * GRID_Y;
+}
+
+int3 WorldToCell(float3 pWS)
+{
+    float3 f = (pWS - gPerFrameConstants.minGrid.xyz) / CELL_SIZE;
+    return int3(floor(f));
+}
+
+int3 ClampCell(int3 c)
+{
+    return clamp(c, int3(0,0,0), int3(GRID_X-1, GRID_Y-1, GRID_Z-1));
+}
+
+// We don't have access to the required resources and functions in some shaders
+#if defined(SHADING_AVAILABLE)
+
+ProbeSH readSH(int3 coord, const int cascade)
+{
+    if (cascade >= CASCADE_COUNT)
+    {
+        return emptySH();
+    }
+
+    ProbeSH sh = emptySH();
+
+    uint cascadeIdx = cascade;
+    BeginNonUniformResourceIndex(cascadeIdx, CASCADE_COUNT);
+        sh.L0 = unpackL0(LoadTex3D(gProbeVolumesL0Read[cascadeIdx], NO_SAMPLER, coord, 0));
+    EndNonUniformResourceIndex();
+
+    cascadeIdx = cascade * CASCADE_L1_CHANNELS_COUNT + 0;
+    BeginNonUniformResourceIndex(cascadeIdx, CASCADE_L1_TEXTURES_COUNT);
+        sh.L1R = LoadTex3D(gProbeVolumesL1Read[cascadeIdx], NO_SAMPLER, coord, 0);
+    EndNonUniformResourceIndex();
+
+    cascadeIdx = cascade * CASCADE_L1_CHANNELS_COUNT + 1;
+    BeginNonUniformResourceIndex(cascadeIdx, CASCADE_L1_TEXTURES_COUNT);
+        sh.L1G = LoadTex3D(gProbeVolumesL1Read[cascadeIdx], NO_SAMPLER, coord, 0);
+    EndNonUniformResourceIndex();
+
+    cascadeIdx = cascade * CASCADE_L1_CHANNELS_COUNT + 2;
+    BeginNonUniformResourceIndex(cascadeIdx, CASCADE_L1_TEXTURES_COUNT);
+        sh.L1B = LoadTex3D(gProbeVolumesL1Read[cascadeIdx], NO_SAMPLER, coord, 0);
+    EndNonUniformResourceIndex();
+
+    return unQuantizeProbeSH(sh);
+}
+
+ProbeSH readSH_UniformReads(int3 coord, const int cascade)
+{
+    ProbeSH sh;
+
+    sh.L0 = unpackL0(LoadRWTex3D(gProbeVolumesL0[cascade], coord));
+    sh.L1R = LoadRWTex3D(gProbeVolumesL1[cascade * CASCADE_L1_CHANNELS_COUNT + 0], coord);
+    sh.L1G = LoadRWTex3D(gProbeVolumesL1[cascade * CASCADE_L1_CHANNELS_COUNT + 1], coord);
+    sh.L1B = LoadRWTex3D(gProbeVolumesL1[cascade * CASCADE_L1_CHANNELS_COUNT + 2], coord);
+
+    return unQuantizeProbeSH(sh);
+}
+
+void writeSH(int3 coord, int cascade, ProbeSH sh)
+{
+    sh = quantizeProbeSH(sh);
+
+    Write3D(gProbeVolumesL0[cascade], coord, packL0(sh.L0));
+    Write3D(gProbeVolumesL1[cascade * CASCADE_L1_CHANNELS_COUNT + 0], coord, sh.L1R);
+    Write3D(gProbeVolumesL1[cascade * CASCADE_L1_CHANNELS_COUNT + 1], coord, sh.L1G);
+    Write3D(gProbeVolumesL1[cascade * CASCADE_L1_CHANNELS_COUNT + 2], coord, sh.L1B);
+}
+
+float3 getShadedColor(RayOutput rayOutput, float3 hitPos, bool secondBounce, float hitDistance, out (float3) normal, inout (float3) diffuseCol)
+{
+	// Geom offset stores how many meshes are in each model to offset into mesh data buffer
+    uint meshIndex = rayOutput.geometryIndex;
+	MeshConstants meshConstant = gMeshConstantsBuffer[meshIndex];
+	
+    uint indirectIndex0 = LoadByte(gIndexDataBuffer, (meshConstant.indexOffset + rayOutput.primitiveIndex * 3) << 2);
+    uint indirectIndex1 = LoadByte(gIndexDataBuffer, (meshConstant.indexOffset + rayOutput.primitiveIndex * 3 + 1) << 2);
+    uint indirectIndex2 = LoadByte(gIndexDataBuffer, (meshConstant.indexOffset + rayOutput.primitiveIndex * 3 + 2) << 2);
+	
+	// Baryscentrics
+	float3 barycentrics = float3(1.f - rayOutput.barycentrics.x - rayOutput.barycentrics.y,
+			rayOutput.barycentrics.x, rayOutput.barycentrics.y);
+	
+    float3 wPos = hitPos;
+	
+    float2 texCoord0 = unpack2Floats(LoadByte(gVertexTexCoordBuffer, (indirectIndex0) << 2));
+    float2 texCoord1 = unpack2Floats(LoadByte(gVertexTexCoordBuffer, (indirectIndex1) << 2));
+    float2 texCoord2 = unpack2Floats(LoadByte(gVertexTexCoordBuffer, (indirectIndex2) << 2));
+	
+    float2 texCoord = texCoord0 * barycentrics.x + texCoord1 * barycentrics.y + texCoord2 * barycentrics.z;
+	
+	// potential results for geomSetBaseSlot + drawID are
+	// 0 - 299 - shadow alpha
+	// 300 - 599 - shadow no alpha
+	// 600 - 899 - camera alpha
+    const uint texID = meshIndex * TEXTURES_PER_MESH;
+    
+	// CALCULATE PIXEL COLOR USING INTERPOLATED ATTRIBUTES
+	// Reconstruct normal map Z from X and Y
+	// "NonUniformResourceIndex" is a "pseudo" function see
+	// http://asawicki.info/news_1608_direct3d_12_-_watch_out_for_non-uniform_resource_index.html
+
+	// Get textures from arrays.
+	float4 diffuseColor;
+	BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
+	// TODO: Add mip maps (with dist co camera / ray cones)
+    diffuseColor = SampleLvlTex2D(gAllTextures[texID], gSamplerTrilinearClamp, texCoord, 0.f);
+	EndNonUniformResourceIndex();
+
+	// NORMAL INTERPOLATION
+	float3x3 normals = make_f3x3_rows(
+		decodeDir(unpackUnorm2x16(LoadByte(gVertexNormalBuffer, indirectIndex0 << 2))),
+		decodeDir(unpackUnorm2x16(LoadByte(gVertexNormalBuffer, indirectIndex1 << 2))),
+		decodeDir(unpackUnorm2x16(LoadByte(gVertexNormalBuffer, indirectIndex2 << 2)))
+	);
+    float3 norm0 = decodeDir(unpackUnorm2x16(LoadByte(gVertexNormalBuffer, indirectIndex0 << 2)));
+    float3 norm1 = decodeDir(unpackUnorm2x16(LoadByte(gVertexNormalBuffer, indirectIndex1 << 2)));
+    float3 norm2 = decodeDir(unpackUnorm2x16(LoadByte(gVertexNormalBuffer, indirectIndex2 << 2)));
+	normal = norm0 * barycentrics.x + norm1 * barycentrics.y + norm2 * barycentrics.z;
+    if(length(normal) == 0.f)
+        normal = float3(0.f, 1.f, 0.f);
+    else
+	    normal = normalize(normal);
+	//normal = normalize(mul(adjoint_float4x4(meshConstant.modelMtx), normal));
+	
+	float NoL = max(dot(normal, -gPerFrameConstants.lightDir.xyz), 0.f);
+	float alpha = diffuseColor.a;
+	diffuseCol = diffuseColor.rgb;
+	// Calculate Shadow Factor
+	float4 posLS = mul(gPerFrameVBConstants.transform[VIEW_SHADOW].vp.mat, float4(wPos, 1.0f));
+	float shadowFactor = calcESMShadowFactor(posLS, gShadowMap, gSamplerTrilinearClamp, gPerFrameConstants.esmControl);
+	
+	// Calculate Sun Illumation
+	float3 shadedColor = diffuseColor.rgb;
+	shadedColor *= gPerFrameConstants.lightColor.rgb * gPerFrameConstants.lightColor.a * NoL * shadowFactor;
+#if defined(POINT_LIGHT_AVAILABLE)
+    if(bool(gGIUniformBuffer.indirectPointLights)){
+	    int3 cell = WorldToCell(wPos);
+        cell = ClampCell(cell);
+        uint cellIdx = CellLinearIndex(uint3(cell));
+        uint numPointLights = UnpackPointLights(gPerFrameConstants.numPointLightsPacked);
+       
+        uint numLights = gLightGridCount[cellIdx];
+        
+        // Loop lights in this voxel
+        LOOP
+        for (uint j = 0; j < numLights; ++j)
+        {
+            uint lightId = gLightGrid[cellIdx * MAX_LIGHTS_PER_CELL + j];
+
+            float3 pointLightPos;
+		    float4 lightRot = float4(0, 0, 0, 1);
+		    float  lightRadius = 1.0f;
+		    float  intensityScale = 2.0f;
+		    bool   castShadows;
+		    float3 lightColor;
+		    uint   iesProfile = LIGHT_PROFILE_POINT;
+		    bool   useIESIntensity = false;
+		    float2 params;
+            if (lightId < numPointLights)
+		    {
+			    uint numPointLightShadows = UnpackPointLightShadows(gPerFrameConstants.numPointLightsPacked);
+
+			    LightData lightData = gPointLightBuffer[lightId];
+			    pointLightPos = lightData.position;
+			    lightRadius = lightData.radius;
+			    intensityScale = lightData.intensity;
+			    lightRot = lightData.rotation;
+			    lightColor = lightData.color;
+			    iesProfile = lightData.iesProfile;
+			    useIESIntensity = lightData.useIESIntensity != 0;
+			    castShadows = false;//lightId < numPointLightShadows;
+			    params = lightData.params;
+		    }
+		    else
+		    {
+			    uint particleLightId = lightId - numPointLights;
+
+                uint Bitfield = gBitfieldBuffer[particleLightId];
+		        uint setIndex = UnpackParticleSetIndex(Bitfield);
+		        ParticleData particle;
+		        GetParticleData(particle, gParticlesDataBuffer, particleLightId);
+
+		        castShadows = false;//(Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) > 0;
+			    pointLightPos = UnpackParticlePosition(float3(0,0,0), particle);
+			    lightRadius = 0.5 * UnpackFadeValue(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), particleLightId, UnpackParticleAgeOverMaxAge(particle));
+                lightColor = UnpackParticleColorLifetime(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), particleLightId, UnpackParticleAgeOverMaxAge(particle)).xyz;
+            }
+		    float3 fragToLight = wPos - pointLightPos;
+		    float lightDistance = length(fragToLight);
+		    // Don't apply if world distance between light and fragment is more than the area of influence of the light
+		    if (lightDistance > lightRadius)
+			    continue;
+            int iesLod = GetIESLod(iesProfile, gPerFrameConstants.camPos.xyz, wPos);
+		    float lightMaxIntensity = GetMaxIntensity(iesProfile, useIESIntensity, intensityScale);
+		    float lightIntensity = GetIESIntensity(iesProfile, -fragToLight, lightRot, iesLod, params, lightMaxIntensity);
+
+	        float dist = lightDistance / lightRadius;
+	        float attenuation = lightIntensity / pow(1.0 + dist * dist, 8);
+	        float3 toLight = -normalize(fragToLight);
+	        float NoL = dot(normal, toLight);	
+	        NoL = saturate(NoL);
+            shadedColor += diffuseColor.rgb * lightColor.xyz * attenuation * NoL;
+        }
+    }
+#endif
+ // Calculate multi bounce
+#if !defined(CASCADES_AVAILABLE)
+    if ((gGIUniformBuffer.secondBounceEnabled != 0) && secondBounce)
+    {
+        float3 coord;
+        const int4 coordCascade = getGIVolumeCoord(wPos, false, coord);
+        if (coordCascade.w < CASCADE_COUNT && hitDistance > (PROBE_SIZE(coordCascade.w) * 2))
+        {
+            ProbeSH sh = readSH(coordCascade.xyz, coordCascade.w);
+            float3 multiBounce = computeSHLighting(sh, normal);
+            shadedColor += diffuseColor.rgb * multiBounce;
+        }
+    }
+#endif
+    return shadedColor;
+
+}
+float3 calcPrevPixelPos(float2 screenPos, uint primitiveID, uint geomSet)
+{
+	float3 prevPosNDC = f3(0.5);
+    uint triIdx0 = INDEXBUFFER_OFFSET(geomSet) + primitiveID * 3 + 0;
+    uint triIdx1 = INDEXBUFFER_OFFSET(geomSet) + primitiveID * 3 + 1;
+    uint triIdx2 = INDEXBUFFER_OFFSET(geomSet) + primitiveID * 3 + 2;
+
+    uint indirectIndex0 = LoadByte(gFilteredIndexBuffer, (triIdx0 << 2));
+	uint indirectIndex1 = LoadByte(gFilteredIndexBuffer, (triIdx1 << 2));
+	uint indirectIndex2 = LoadByte(gFilteredIndexBuffer, (triIdx2 << 2));
+
+	uint materialID = gIndirectDataBuffer[indirectIndex0];
+	MeshConstants meshConstant = gMeshConstantsBuffer[materialID];
+    // Get Previous Barycentrics
+	float3 v0pos = asfloat(LoadByte4(gVertexPositionBuffer, indirectIndex0 * 12)).xyz;
+	float3 v1pos = asfloat(LoadByte4(gVertexPositionBuffer, indirectIndex1 * 12)).xyz;
+	float3 v2pos = asfloat(LoadByte4(gVertexPositionBuffer, indirectIndex2 * 12)).xyz;
+	BarycentricDeriv derivativesOut;
+    {
+		float4x4 mvp = gPerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat;
+        // Transform positions to clip space
+		float4 pos0 = mul(mvp, float4(v0pos, 1.0f));
+		float4 pos1 = mul(mvp, float4(v1pos, 1.0f));
+		float4 pos2 = mul(mvp, float4(v2pos, 1.0f));
+
+		float2 two_over_windowsize = gPerFrameConstants.twoOverRes;
+
+        // Compute partial derivatives. This is necessary to interpolate triangle attributes per pixel.
+		screenPos.x = screenPos.x * 2.0f - 1.0f;
+		screenPos.y = (1.0 - screenPos.y) * 2.0f - 1.0f;
+		derivativesOut = CalcFullBary(pos0, pos1, pos2, screenPos, two_over_windowsize);
+	}
+    // Get the previous UV
+    {
+		float4x4 mvp = gGIUniformBuffer.prevViewProj;
+
+        // POSITION INTERPOLATION
+		float3x3 positions = make_f3x3_rows(v0pos.xyz, v1pos.xyz, v2pos.xyz);
+		prevPosNDC = InterpolateWithDeriv_float3x3(derivativesOut, positions);
+        // Transform positions to clip space
+		float4 posCS = mul(mvp, float4(prevPosNDC, 1.0f));
+		prevPosNDC = posCS.xyz / posCS.w;
+	}
+	return float3((float2(1.f + prevPosNDC.x, 1.f - prevPosNDC.y) * 0.5), (prevPosNDC.z));
+}
+#endif
+
+
+
+float getPlaneDistance(float3 pos, float3 prevPos, float3 normal)
+{
+    float3 prevToCur = pos - prevPos;
+    float  dist = abs(dot(prevToCur, normal));
+    return dist;
+}
+
+// ------- Reservoir Resampling --------
+
+struct Reservoir
+{
+    float3 irradiance;
+    float3 sampleDir;
+    float3 hitNormal;
+    float  hitT;
+    float  pHat;   // Effective Probability of a Sample
+    float  weight; // Selected Weight
+    uint   m;      // Num Samples
+};
+
+uint4 packReservoir(Reservoir reservoir)
+{
+    uint y = (f32tof16(reservoir.hitT) << 16) | (reservoir.m & 0xffff);
+    uint z = (packNormalOct(encodeNormalOct(reservoir.sampleDir)) << 16) | packNormalOct(encodeNormalOct(reservoir.hitNormal));
+    uint w = asuint(reservoir.weight);
+
+    return uint4(packRGBE(reservoir.irradiance), y, z, w);
+}
+
+Reservoir unpackReservoir(uint4 data)
+{
+    Reservoir r;
+    r.irradiance = unpackRGBE(data.x);
+
+    r.hitT = f16tof32(data.y >> 16);
+    r.m = data.y & 0xffff;
+    r.sampleDir = decodeNormalOct(unpackNormalOct(data.z >> 16));
+    r.hitNormal = decodeNormalOct(unpackNormalOct(data.z & 0xffff));
+    r.weight = asfloat(data.w);
+
+    return r;
+}
+
+float getRawWeight(float3 irradiance, float3 rayDir, float3 normal)
+{
+    return rgbToLuminance(irradiance);
+}
+
+void updateReservoir(inout(Reservoir) reservoir, Reservoir reservoir1, float noise)
+{
+    reservoir.m += reservoir1.m;
+    reservoir.weight += reservoir1.weight;
+
+    float uniformRIS = reservoir.weight * noise;
+    if (uniformRIS < reservoir1.weight)
+    {
+        reservoir.pHat = reservoir1.pHat;
+        reservoir.irradiance = reservoir1.irradiance;
+        reservoir.hitT = reservoir1.hitT;
+        reservoir.sampleDir = reservoir1.sampleDir;
+        reservoir.hitNormal = reservoir1.hitNormal;
+    }
+}
+
+// --------------------
+
+// We don't have access to the required resources and functions in some shaders
+#if defined(TRACING_AVAILABLE)
+bool traceGIRay(float3 rayOrigin, float3 rayDir, float rayStart, float rayEnd, int maxIterations, out(RayOutput) rayOutput,
+                bool anyHitEnabled, float anyHitOffset)
+{
+    RayDesc ray;
+    ray.Origin = rayOrigin;
+    ray.Direction = rayDir;
+    ray.TMin = rayStart;
+    ray.TMax = rayEnd;
+    const RayTraversalFlags traversalFlags =
+        RAY_TRAVERSAL_FLAG_USE_SHARED_STACK |
+        RAY_TRAVERSAL_FLAG_NO_AABB_GEOMETRY |
+        RAY_TRAVERSAL_FLAG_NO_AABB_INSTANCE |
+        RAY_TRAVERSAL_FLAG_IGNORE_INSTANCE_MASKING |
+        RAY_TRAVERSAL_FLAG_IGNORE_INSTANCE_CULLING |
+        RAY_TRAVERSAL_FLAG_IGNORE_INSTANCE_OPACITY;
+
+    // TODO: Make shader work with any hit query and alpha transparent objects (don't forget materials in cpp)
+    RayQueryClosestHit(gRtScene, traversalFlags, RAY_FLAG_SKIP_AABB | RAY_FLAG_FORCE_OPAQUE, ray, 0xFF, hit);
+
+#if defined(METAL)
+    // in reality returns true for any candidate triangle
+    if (RayQueryIsHitNonOpaqueTriangle(hit))
+        RayQueryCommitCandidate(hit);
+#endif
+    if (RayQueryIsHitTriangle(hit))
+    {
+        rayOutput.instanceIndex = RayQueryInstanceIndex(hit);
+        rayOutput.geometryIndex = RayQueryGeometryIndex(hit);
+        rayOutput.primitiveIndex = RayQueryPrimitiveIndex(hit);
+        rayOutput.hitT = RayQueryRayT(hit);
+        rayOutput.barycentrics = RayQueryBarycentrics(hit);
+
+        return true;
+    }
+    else
+    {
+        rayOutput.instanceIndex = 0;
+        rayOutput.geometryIndex = 0;
+        rayOutput.primitiveIndex = 0;
+        rayOutput.hitT = 0.f;
+        rayOutput.barycentrics = f2(0.f);
+        return false;
+    }
+}
+
+bool traceRayOccluded(float3 rayOrigin, float3 rayDir, float rayStart, float rayEnd)
+{
+    RayDesc ray;
+    ray.Origin = rayOrigin;
+    ray.Direction = rayDir;
+    ray.TMin = rayStart;
+    ray.TMax = rayEnd;
+    const RayTraversalFlags traversalFlags =
+        RAY_TRAVERSAL_FLAG_USE_SHARED_STACK | RAY_TRAVERSAL_FLAG_NO_AABB_GEOMETRY | RAY_TRAVERSAL_FLAG_NO_AABB_INSTANCE;
+
+    RayQueryClosestHit(gRtScene, traversalFlags, RAY_FLAG_SKIP_AABB | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH, ray, 0xFF, hit);
+
+#if defined(METAL)
+    // in reality returns true for any candidate triangle
+    if (RayQueryIsHitNonOpaqueTriangle(hit))
+        RayQueryCommitCandidate(hit);
+#endif
+    if (RayQueryIsHitTriangle(hit))
+        return true;
+    else
+        return false;
+}
+#endif
+
+#endif

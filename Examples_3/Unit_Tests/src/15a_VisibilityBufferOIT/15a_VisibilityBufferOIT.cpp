@@ -95,9 +95,11 @@ struct ConfigSettings
     FOREACH_SETTING(GENERATE_STRUCT)
 } gGpuSettings;
 
-#define SCENE_SCALE      10.0f
+#define SCENE_SCALE 10.0f
 
+#ifndef AUTOMATED_TESTING
 #define ENABLE_STREAMING 1
+#endif
 
 typedef enum OutputMode
 {
@@ -246,6 +248,8 @@ Clip gClip;
 Rig  gRig;
 
 GeometryData* pAnimatedMeshGeomData;
+
+Texture* gNullTextureResource = NULL;
 
 // For now instances are hardcoded
 StaticMeshInstance gStaticMeshInstances[] = {
@@ -819,7 +823,7 @@ void updateWorldSectorMeshConstants(WorldSector* pSector)
         uint32_t flag = 0;
         if (pSharedPackage)
         {
-            flag = GET_MATERIAL_FLAGS(pSharedPackage->pTextureMetadata->pTextureBundleIDs[di]);
+            flag = pSharedPackage->pTextureMetadata->pMaterialProps[di].mFlags;
         }
         uint32_t materialId = materialID++;
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
@@ -887,7 +891,7 @@ void loadWorldSector(int si, int sj, bool genesisSector)
         packageLoadDesc.pOnGeometryLoadedUserData = &(gWorldSectors[iSectorIndex]);
         packageLoadDesc.ppOutPackage = &pPackage;
         packageLoadDesc.packageName = "SanMiguelPak.buny";
-        pakLoaded = addResourcesFromPackage(&packageLoadDesc);
+        pakLoaded = addResourcesFromPackage(&packageLoadDesc, gNullTextureResource);
 
         if (!pakLoaded)
         {
@@ -1260,8 +1264,8 @@ public:
         //       This shouldn't be part of the App, the geometry should be packed by the AssetPipeline and generate a
         //       manifest with this information so that then we can load it and allocate the memory based on that.
         //       This would make the App data driven instead of hardcoding these values.
-        const uint32_t mainSceneIndexCount = 7881594 * gWorldSectorsCount;
-        const uint32_t mainSceneVertexCount = 2924717 * gWorldSectorsCount;
+        const uint32_t mainSceneIndexCount = 8881594 * gWorldSectorsCount;
+        const uint32_t mainSceneVertexCount = 3924717 * gWorldSectorsCount;
 
         const uint32_t stormtrooperIndexCount = 19554;
         const uint32_t stormtrooperVertexCount = 5860;
@@ -1377,6 +1381,25 @@ public:
         gWorldSectors[0].pGeom = NULL;
         gWorldSectors[0].pGeomData = NULL;
 
+        {
+            TextureDesc texDesc = {};
+            texDesc.mArraySize = 1;
+            texDesc.mDepth = 1;
+            texDesc.mFormat = TinyImageFormat_B8G8R8A8_SRGB;
+            texDesc.mWidth = 1;
+            texDesc.mHeight = 2;
+            texDesc.mMipLevels = 1;
+            texDesc.mSampleCount = SAMPLE_COUNT_1;
+            texDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            texDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+            texDesc.pName = "null_texture";
+
+            TextureLoadDesc loadDesc = {};
+            loadDesc.pDesc = &texDesc;
+            loadDesc.ppTexture = &gNullTextureResource;
+            addResource(&loadDesc, NULL);
+        }
+
         PackageLoadDesc packageLoadDesc = {};
         packageLoadDesc.loadGeoData = false;
 #ifdef ENABLE_STREAMING
@@ -1390,7 +1413,7 @@ public:
         packageLoadDesc.pOnGeometryLoadedUserData = &(gWorldSectors[0]);
         packageLoadDesc.ppOutPackage = &gGenesisPackage;
         packageLoadDesc.packageName = "SanMiguelPak.buny";
-        if (!addResourcesFromPackage(&packageLoadDesc))
+        if (!addResourcesFromPackage(&packageLoadDesc, gNullTextureResource))
         {
             LOGF(LogLevel::eERROR, "Failed to Load package for genesis sector");
             return false;
@@ -1398,11 +1421,12 @@ public:
         gWorldSectors[0].pPackage = gGenesisPackage;
         gSceneMeshCount += (uint32_t)gWorldSectors[0].pPackage->pTextureMetadata[0].mMeshCount;
 
+        SyncToken waitToken = {};
+
         const uint32_t    sceneGeoIndex = 0;
         GeometryLoadDesc* pLoadDesc = &gGenesisPackage->pGeoData[sceneGeoIndex];
         pLoadDesc->ppGeometry = &gWorldSectors[0].pGeom;
         pLoadDesc->ppGeometryData = &gWorldSectors[0].pGeomData;
-        SyncToken waitToken = {};
         addResource(pLoadDesc, &waitToken);
         waitForToken(&waitToken);
 
@@ -1490,11 +1514,9 @@ public:
         initHiresTimer(&vbSetupTimer);
 
         // Get indices count per geomset
-        const uint32_t samMiguelGeoIndex = 0;
         for (uint32_t meshIndex = 0; meshIndex < pSanMiguelGeometry->mDrawArgCount; ++meshIndex)
         {
-            MaterialFlags materialFlags =
-                GET_MATERIAL_FLAGS(gGenesisPackage->pTextureMetadata[samMiguelGeoIndex].pTextureBundleIDs[meshIndex]);
+            MaterialFlags materialFlags = gGenesisPackage->pTextureMetadata[0].pMaterialProps[meshIndex].mFlags;
 
             uint32_t geomSet = GEOMSET_OPAQUE;
             if (materialFlags & MATERIAL_FLAG_ALPHA_TESTED)
@@ -1662,6 +1684,7 @@ public:
 
         tf_free(gCameraPathData);
 
+        removeResource(gNullTextureResource);
         removeResource(pBufferGodRayConstant);
 
         removeResource(pGodRayBlurBuffer[0][0]);
@@ -4067,7 +4090,8 @@ public:
         {
             for (uint32_t di = 0; di < skinnedPart->mDrawArgCount; ++di)
             {
-                uint32_t materialId = materialID;
+                uint32_t flags = gWorldSectors[0].pPackage->pTextureMetadata[1].pMaterialProps[di].mFlags;
+
                 for (uint32_t i = 0; i < gDataBufferCount; ++i)
                 {
                     gPerFrame[i].pMeshData[meshCount].indexOffset =
@@ -4076,12 +4100,13 @@ public:
                     gPerFrame[i].pMeshData[meshCount].vertexOffset =
                         skinnedPart->mVertexBufferChunks[0].mOffset / skinnedPart->mVertexStrides[0] +
                         skinnedPart->pDrawArgs[di].mVertexOffset;
-                    gPerFrame[i].pMeshData[meshCount].materialID_flags = ((materialId & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
                     gPerFrame[i].pMeshData[meshCount].modelMtx = mat4::identity();
                     gPerFrame[i].pMeshData[meshCount].invModelMtx = mat4::identity();
                     gPerFrame[i].pMeshData[meshCount].prevModelMtx = mat4::identity();
                     gPerFrame[i].pMeshData[meshCount].preSkinnedVertexOffset = PRE_SKINNED_VERTEX_OFFSET_NONE;
                     gPerFrame[i].pMeshData[meshCount].indirectVertexOffset = vertexCount;
+                    gPerFrame[i].pMeshData[meshCount].materialID_flags =
+                        ((flags & FLAG_MASK) << FLAG_LOW_BIT) | ((materialID & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
                 }
                 pVBMeshInstances[meshCount].mGeometrySet = GEOMSET_OPAQUE;
                 pVBMeshInstances[meshCount].mMeshIndex = meshCount;

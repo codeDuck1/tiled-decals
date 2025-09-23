@@ -64,6 +64,13 @@ struct CameraInputMapping
     InputBehavior rotateYBehavior = INPUT_BEHAVIOR_DIRECT;
 };
 
+enum ExposureType
+{
+    EXPOSURE_TYPE_NONE,
+    EXPOSURE_TYPE_FIXED,
+    EXPOSURE_TYPE_MANUAL,
+};
+
 struct CameraSettings
 {
     float ISO;
@@ -77,32 +84,47 @@ struct CameraSettings
     float focusDistance;
     float sensorWidth;
     float sensorHeight;
+
+    ExposureType exposureType;
 };
 
 enum PostFXStages
 {
     POST_FX_STAGE_NONE = 0,
     POST_FX_STAGE_DOF = 1 << 0,
+    POST_FX_STAGE_LOCAL_GAMMA = 1 << 1,
+    POST_FX_STAGE_COLOR_FILTERS = 1 << 2,
+    POST_FX_STAGE_GRAIN = 1 << 3,
     POST_FX_STAGE_ALL = 0x7FFFFFFF
 };
 MAKE_ENUM_FLAG(uint32_t, PostFXStages);
 
+enum PostFXColorSpaces
+{
+    POST_FX_COLOR_SPACE_RGB,
+    POST_FX_COLOR_SPACE_YXY,
+};
+
 struct PostFXSettings
 {
-    PostFXStages stages;
-    float        maxSensorCOC;
+    float3            colorFilters;
+    PostFXStages      stages;
+    PostFXColorSpaces colorSpace;
+    float             maxSensorCOC;
+    float             colorSaturation;
+    float             grainAmount;
 };
 
 struct CameraPreset
 {
-    char name[64];
-
     CameraMotionParameters camMotion;
     CameraInputMapping     camInputMapping;
     CameraSettings         camSettings;
     PostFXSettings         postFXSettings;
-    vec3                   startPosition;
-    vec3                   startLookAt;
+    float3                 startPosition;
+    float3                 startLookAt;
+
+    char name[64];
 };
 
 class ICamera

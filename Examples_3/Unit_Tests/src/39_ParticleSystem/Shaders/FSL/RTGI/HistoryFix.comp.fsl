@@ -1,0 +1,73 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ *
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+#include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "Random.h.fsl"
+#include "../ShaderDefs.h.fsl"
+#include "../../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/fsl_ext.h"  
+#include "../VisibilityBufferResources.h.fsl"
+#include "Rt.srt.h"
+#include "GIHelper.h.fsl"
+#include "GpuHashImpl.h.fsl"
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(GROUP_SIZE, GROUP_SIZE, 1)
+void CS_MAIN(SV_DispatchThreadID(uint2) threadID)
+{
+    INIT_MAIN;
+
+    if (threadID.x >= gGIUniformBuffer.texDims.x || threadID.y >= gGIUniformBuffer.texDims.y)
+    {
+        RETURN();
+    }
+
+    uint2 tracePixel = threadID.xy;
+
+    uint2 packedRtgi = LoadRWTex2D(LAST_FRAME_INTERMEDIATE, tracePixel).xy;
+
+    uint slot = LoadRWTex2D(HISTORY_FIX_INPUT, tracePixel).x;
+#if !defined(DEBUG_1SPP)
+    if (slot == INVALID_SLOT)
+#endif
+    {
+        Write2D(FILTERED_RESULT, tracePixel, packedRtgi);
+        RETURN();
+    }
+
+    float3 irradiance = unpackRGBE(packedRtgi.x);
+
+    uint  offset = slot * 4;
+    uint  count = gHashValues[offset + 0];
+    float rcpFixedPointW = rcp(count * FIXED_POINT_SCALE);
+
+    float3 cacheIrradiance = float3(uint3(gHashValues[offset + 1], gHashValues[offset + 2], gHashValues[offset + 3])) * rcpFixedPointW;
+
+    float historyCount = float(LoadRWTex2D(OUTPUT_HISTORY, tracePixel).x) - 1.0;
+    float cacheBlendFactor = saturate(historyCount / 30);
+    irradiance = lerp(cacheIrradiance, irradiance, cacheBlendFactor);
+
+    Write2D(FILTERED_RESULT, tracePixel, uint2(packRGBE(irradiance), packedRtgi.y));
+
+    RETURN();
+}

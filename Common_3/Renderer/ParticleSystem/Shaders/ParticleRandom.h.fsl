@@ -25,7 +25,7 @@
 #ifndef PARTICLE_RANDOM_H
 #define PARTICLE_RANDOM_H
 
-uint rand(uint seed)
+uint randP(uint seed)
 {
 	// Xorshift algorithm from George Marsaglia's paper
 	seed = seed * seed;
@@ -40,14 +40,14 @@ uint rand(uint seed)
 // correlation for subsequent calls
 float randFloat_zeroToPlusOne(inout(uint) seed)
 {
-	seed = rand(seed);
+	seed = randP(seed);
 	return float(seed) * (1.0f / 4294967296.0f);
 }
 
 // Generate a random float in the [0, 1) range without modifying the seed
 float randFloat_zeroToPlusOneFixedSeed(float seed)
 {
-	seed = rand(asuint(seed));
+	seed = randP(asuint(seed));
 	return float(seed) * (1.0f / 4294967296.0f);
 }
 

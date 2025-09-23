@@ -115,6 +115,7 @@ bvec4 Equal(vec4 X, float Y) { return equal(X, vec4(Y)); }
 bvec2 LessThan(in(vec2) a, in(float) b)      { return lessThan(a, vec2(b)); }
 bvec2 LessThan(in(vec2) a, in(vec2) b)       { return lessThan(a, b);}
 bvec3 LessThan(in(vec3) X, in(float) Y)      { return lessThan(X, f3(Y)); }
+bvec3 LessThan(in(vec3) a, in(vec3) b)       { return lessThan(a, b);}
 bvec3 LessThanEqual(in(vec3) X, in(float) Y) { return lessThanEqual(X, f3(Y)); }
 bvec2 LessThanEqual(in(vec2) a, in(vec2) b)  { return lessThanEqual(a, b);}
 

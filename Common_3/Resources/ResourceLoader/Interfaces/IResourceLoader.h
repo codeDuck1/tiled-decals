@@ -29,6 +29,7 @@
 #include "../../../Graphics/GraphicsConfig.h"
 #include "../../../Utilities/Interfaces/IMath.h"
 #include "../../../Utilities/Threading/Atomics.h"
+#include "../ResourceLoaderShared.h.fsl"
 
 static FORGE_CONSTEXPR const ResourceState gVertexBufferState = RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER | RESOURCE_STATE_SHADER_RESOURCE;
 static FORGE_CONSTEXPR const ResourceState gIndexBufferState = RESOURCE_STATE_INDEX_BUFFER | RESOURCE_STATE_SHADER_RESOURCE;
@@ -594,14 +595,16 @@ typedef struct StreamZone
 
 typedef uint16_t TextureID;
 typedef uint64_t TextureBundleID;
-#define MAX_TEXID                    0xFFFF
-#define SPEC_BITSHIFT                16
-#define NORM_BITSHIFT                32
-#define MAT_BITSHIFT                 48
-#define GET_COLOR_TEXID(bundleID)    ((bundleID)&MAX_TEXID)
-#define GET_SPEC_TEXID(bundleID)     (((bundleID) >> SPEC_BITSHIFT) & MAX_TEXID)
-#define GET_NORMAL_TEXID(bundleID)   (((bundleID) >> NORM_BITSHIFT) & MAX_TEXID)
-#define GET_MATERIAL_FLAGS(bundleID) (((bundleID) >> MAT_BITSHIFT) & MAX_TEXID)
+
+typedef uint16_t MaterialFlags;
+
+typedef struct MaterialProps
+{
+    uint32_t      mBaseColor;
+    uint32_t      mSpecEmissiveStrength;
+    MaterialFlags mFlags;
+
+} MaterialProps;
 
 typedef struct TexturePackagedDesc
 {
@@ -613,6 +616,8 @@ typedef struct TexturePackagedDesc
     size_t           mMeshCount;
     // List of IDs where each ID represents the index of the 3 textures + material flags used in the shader.
     TextureBundleID* pTextureBundleIDs;
+    // Non texture material properties and mesh flags
+    MaterialProps*   pMaterialProps;
     // The bounding boxes that will be used for texture streaming
     StreamZone*      pStreamZones;
 } TexturePackagedDesc;
@@ -659,22 +664,19 @@ typedef struct PackageDesc
 
 } PackageDesc;
 
-typedef uint16_t MaterialFlags;
-enum MaterialFlagBits
-{
-    MATERIAL_FLAG_NONE = 0,
-    MATERIAL_FLAG_TWO_SIDED = (1 << 0),
-    MATERIAL_FLAG_ALPHA_TESTED = (1 << 1),
-    MATERIAL_FLAG_TRANSPARENT = (1 << 2),
-    MATERIAL_FLAG_DOUBLE_VOXEL_SIZE = (1 << 3),
-    MATERIAL_FLAG_ALL = MATERIAL_FLAG_TWO_SIDED | MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_DOUBLE_VOXEL_SIZE
-};
-
-static inline TextureBundleID PackTextureBundle(TextureID baseTexIndex, TextureID specTexIndex, TextureID normTexIndex,
-                                                MaterialFlags matFlags)
+static inline TextureBundleID PackTextureBundle(TextureID baseTexIndex, TextureID specTexIndex, TextureID normTexIndex)
 {
     return ((TextureBundleID)baseTexIndex | ((TextureBundleID)specTexIndex << SPEC_BITSHIFT) |
-            ((TextureBundleID)normTexIndex << NORM_BITSHIFT) | ((TextureBundleID)matFlags << MAT_BITSHIFT));
+            ((TextureBundleID)normTexIndex << NORM_BITSHIFT));
+}
+
+static inline MaterialProps PackMaterialProperties(float4 baseColor, float2 spec, float emissiveStrength, MaterialFlags flags)
+{
+    MaterialProps result;
+    result.mBaseColor = packR8G8B8A8(baseColor);
+    result.mSpecEmissiveStrength = (packR8G8(spec) << 16) | (half(emissiveStrength).sh & 0xffff);
+    result.mFlags = flags;
+    return result;
 }
 
 typedef struct Package
@@ -964,7 +966,7 @@ FORGE_RENDERER_API void exitRootSignature(Renderer* pRenderer);
 /// Do not assume this variable will be the same, if code was compiled with multiple APIs result of this function might change per API.
 FORGE_RENDERER_API UMASupportFlags getUmaFlags();
 
-FORGE_RENDERER_API bool addResourcesFromPackage(PackageLoadDesc* pDesc);
+FORGE_RENDERER_API bool addResourcesFromPackage(PackageLoadDesc* pDesc, Texture* pNullTextureResource);
 FORGE_RENDERER_API void removeResourcesFromPackage(Package* pPackage);
 
 #endif

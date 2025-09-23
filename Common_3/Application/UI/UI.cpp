@@ -270,6 +270,7 @@ typedef struct UserInterface
     bool              mCommandsChanged;
     nk_convert_config mConvertCfg;
     bool              mHaveWindow;
+    bool              mForceUpdate;
 
     // Temp widgets data
     UIContextMenu mContextMenu;
@@ -1658,7 +1659,8 @@ UIWidgetInteraction uiLine(vec2 p0, vec2 p1, float thickness, float4 color)
     struct nk_command_buffer* canvas = nk_window_get_canvas(getContext());
     struct nk_color           nkColor = float4ToNkColor(color);
     struct nk_rect            offset = nk_window_get_content_region(getContext());
-    uint32_t                  scrollX, scrollY;
+    uint32_t                  scrollX = 0;
+    uint32_t                  scrollY = 0;
     nk_window_get_scroll(getContext(), &scrollX, &scrollY);
     offset.x -= scrollX;
     offset.y -= scrollY;
@@ -1677,7 +1679,8 @@ UIWidgetInteraction uiCurve(vec2 p0, vec2 ctrl0, vec2 ctrl1, vec2 p1, float thic
     struct nk_command_buffer* canvas = nk_window_get_canvas(getContext());
     struct nk_color           nkColor = float4ToNkColor(color);
     struct nk_rect            offset = nk_window_get_content_region(getContext());
-    uint32_t                  scrollX, scrollY;
+    uint32_t                  scrollX = 0;
+    uint32_t                  scrollY = 0;
     nk_window_get_scroll(getContext(), &scrollX, &scrollY);
     offset.x -= scrollX;
     offset.y -= scrollY;
@@ -3603,7 +3606,7 @@ static bool uiPreDraw()
         pUserInterface->mCommandsChanged = false;
 #else
         if (!pUserInterface->mFontAtlasUpdated && cmdsAllocated == pUserInterface->mLastBuffer.allocated &&
-            memcmp(cmds, last, cmdsAllocated) == 0)
+            memcmp(cmds, last, cmdsAllocated) == 0 && !pUserInterface->mForceUpdate)
         {
             // nk__begin here to workaround hangs where nk_convert may never return
             nk__begin(getContext());
@@ -3611,6 +3614,7 @@ static bool uiPreDraw()
             return false;
         }
 
+        pUserInterface->mForceUpdate = false;
         // copy current commands to last buffer
         nk_buffer_clear(&pUserInterface->mLastBuffer);
         nk_buffer_push(&pUserInterface->mLastBuffer, NK_BUFFER_FRONT, cmds, cmdsAllocated, 0);
@@ -3971,6 +3975,13 @@ FORGE_API bool uiIsInitialized()
 {
 #ifdef ENABLE_FORGE_UI
     return pUserInterface->mInitialized;
+#endif
+}
+
+FORGE_API void uiForceReferesh()
+{
+#ifdef ENABLE_FORGE_UI
+    pUserInterface->mForceUpdate = true;
 #endif
 }
 
