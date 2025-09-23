@@ -32,6 +32,8 @@ BEGIN_SRT(ClusterLightsSrtData)
 		DECL_RWBUFFER(PerBatch, RWBuffer(uint), gLightClustersCountRW)
 		DECL_RWBUFFER(PerBatch, RWBuffer(uint), gLightClustersRW)
         DECL_RWBUFFER(PerBatch, RWBuffer(uint), gDepthBoundsBufferRW)
+		DECL_RWBUFFER(PerBatch, RWBuffer(uint), gLightGridCount)
+		DECL_RWBUFFER(PerBatch, RWBuffer(uint), gLightGrid)
 	END_SRT_SET(PerBatch)
 END_SRT(ClusterLightsSrtData)
 

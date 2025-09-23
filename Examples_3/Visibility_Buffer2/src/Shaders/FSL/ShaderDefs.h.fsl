@@ -45,7 +45,7 @@ STRUCT(MeshConstants)
 {
 	DATA(uint, indexOffset, None);
 	DATA(uint, vertexOffset, None);
-	DATA(uint, twoSided, None);
+	DATA(uint, flags, None);
 };
 
 STRUCT(PerFrameConstantsData)
@@ -90,6 +90,6 @@ STRUCT(LightData)
 };
 
 #include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/VisibilityBufferShaderDefs.h.fsl"
-
+#include "../../../../../Common_3/Resources/ResourceLoader/ResourceLoaderShared.h.fsl"
 
 #endif

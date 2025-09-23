@@ -35,8 +35,6 @@
 #define MAX_TEXTURE_UNITS 1024U
 #endif
 
-#define TEXTURES_PER_MESH 3
-
 // Ammount of vertexes that will be processed in parallel by the compute shader in
 // the pre skin geometry step, transforming all vertexes by skinning matrixes and leaving them
 // ready to be processed by the triangle filtering stage.
@@ -104,7 +102,6 @@
 #define TRI_ID_MASK 0x7F800000 // 0111 1111 1000 0000 0000 0000 0000 0000
 #define BATCH_ID_MASK 0x007FFFFF // 0000 0000 0111 1111 1111 1111 1111 1111
 
-#define MATERIAL_ID_MASK 0x007FFFFF // 0000 0000 0111 1111 1111 1111 1111 1111
 #endif
 
 #define GET_OUTPUT_VB_ID(triId, batchId) ((((triId) << TRI_ID_LOW_BIT) & TRI_ID_MASK) | (((batchId) << BATCH_ID_LOW_BIT) & BATCH_ID_MASK))

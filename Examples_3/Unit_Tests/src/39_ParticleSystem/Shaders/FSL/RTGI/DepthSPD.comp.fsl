@@ -1,0 +1,374 @@
+/**********************************************************************
+Copyright (c) 2020 Advanced Micro Devices, Inc. All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+********************************************************************/
+
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#include "../ShaderDefs.h.fsl"
+#include "../../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/fsl_ext.h"  
+#include "../VisibilityBufferResources.h.fsl"
+#include "Rt.srt.h"
+#include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "GIHelper.h.fsl"
+
+ENABLE_WAVEOPS(WAVE_OPS_BASIC_BIT | WAVE_OPS_SHUFFLE_BIT)
+GroupShared(float, g_group_shared_depth_values[16][16]);
+GroupShared(uint, g_group_shared_counter);
+
+// Define fetch and store functions
+float spdLoadSourceImage(int2 index)
+{
+    return unpackPrefetchedDepth(LoadRWTex2D(PREFETCHED_GBUFFER, index).xx);
+}
+float spdLoad(uint2 index)
+{
+    return LoadRWTex2D(gDepthHierarchy[5], index).r;
+}
+void  spdStore(uint2 pix, float outValue, uint index)
+{
+    Write2D(gDepthHierarchy[index], pix, outValue);
+}
+void  spdIncreaseAtomicCounter()
+{
+    AtomicAdd(gAtomicSPD[0], 1u, g_group_shared_counter);
+}
+void  spdResetAtomicCounter()
+{
+    AtomicStore(gAtomicSPD[0], 0);
+}
+uint  spdGetAtomicCounter()
+{
+    return g_group_shared_counter;
+}
+float spdLoadIntermediate(uint x, uint y)
+{
+    float f = g_group_shared_depth_values[x][y];
+    return f;
+}
+void  spdStoreIntermediate(uint x, uint y, float value)
+{
+    g_group_shared_depth_values[x][y] = value;
+}
+float spdReduce4(float v0, float v1, float v2, float v3) { return max(max(v0, v1), max(v2, v3)); }
+
+void spdWorkgroupShuffleBarrier() { GroupMemoryBarrier(); }
+
+// Only last active workgroup should proceed
+bool spdExitWorkgroup(uint numWorkGroups, uint localInvocationIndex)
+{
+    // Add 1 for each workgroup once
+    if (localInvocationIndex == 0)
+    {
+        spdIncreaseAtomicCounter();
+    }
+    spdWorkgroupShuffleBarrier();
+    return (spdGetAtomicCounter() != (numWorkGroups - 1));
+}
+
+float spdReduceQuad(float v)
+{
+    // requires sM6.0
+    uint  quad = WaveGetLaneIndex() & (~0x3);
+    float v0 = v;
+    float v1 = WaveReadLaneAt(v, quad | 1);
+    float v2 = WaveReadLaneAt(v, quad | 2);
+    float v3 = WaveReadLaneAt(v, quad | 3);
+    return spdReduce4(v0, v1, v2, v3);
+}
+
+float spdReduceIntermediate(uint2 i0, uint2 i1, uint2 i2, uint2 i3)
+{
+    float v0 = spdLoadIntermediate(i0.x, i0.y);
+    float v1 = spdLoadIntermediate(i1.x, i1.y);
+    float v2 = spdLoadIntermediate(i2.x, i2.y);
+    float v3 = spdLoadIntermediate(i3.x, i3.y);
+    return spdReduce4(v0, v1, v2, v3);
+}
+
+float _spdReduceLoad4(uint2 i0, uint2 i1, uint2 i2, uint2 i3)
+{
+    float v0 = spdLoad(i0);
+    float v1 = spdLoad(i1);
+    float v2 = spdLoad(i2);
+    float v3 = spdLoad(i3);
+    return spdReduce4(v0, v1, v2, v3);
+}
+
+float spdReduceLoad4(uint2 base)
+{
+    return _spdReduceLoad4(uint2(base + uint2(0, 0)), uint2(base + uint2(0, 1)), uint2(base + uint2(1, 0)), uint2(base + uint2(1, 1)));
+}
+
+float _spdReduceLoadSourceImage4(uint2 i0, uint2 i1, uint2 i2, uint2 i3)
+{
+    float v0 = spdLoadSourceImage(int2(i0));
+    float v1 = spdLoadSourceImage(int2(i1));
+    float v2 = spdLoadSourceImage(int2(i2));
+    float v3 = spdLoadSourceImage(int2(i3));
+    return spdReduce4(v0, v1, v2, v3);
+}
+
+float spdReduceLoadSourceImage4(uint2 base)
+{
+    return _spdReduceLoadSourceImage4(uint2(base + uint2(0, 0)), uint2(base + uint2(0, 1)), uint2(base + uint2(1, 0)),
+                                      uint2(base + uint2(1, 1)));
+}
+
+void spdDownsampleMips_0_1(uint x, uint y, uint2 workGroupID, uint localInvocationIndex, uint mip)
+{
+    float v[4];
+
+    uint2 tex = (workGroupID.xy) * 64 + uint2(x * 2, y * 2);
+    uint2 pix = (workGroupID.xy) * 32 + uint2(x, y);
+    v[0] = spdReduceLoadSourceImage4(tex);
+    spdStore(pix, v[0], 0);
+
+    tex = (workGroupID.xy * 64) + uint2(x * 2 + 32, y * 2);
+    pix = (workGroupID.xy * 32) + uint2(x + 16, y);
+    v[1] = spdReduceLoadSourceImage4(tex);
+    spdStore(pix, v[1], 0);
+
+    tex = (workGroupID.xy * 64) + uint2(x * 2, y * 2 + 32);
+    pix = (workGroupID.xy * 32) + uint2(x, y + 16);
+    v[2] = spdReduceLoadSourceImage4(tex);
+    spdStore(pix, v[2], 0);
+
+    tex = (workGroupID.xy * 64) + uint2(x * 2 + 32, y * 2 + 32);
+    pix = (workGroupID.xy * 32) + uint2(x + 16, y + 16);
+    v[3] = spdReduceLoadSourceImage4(tex);
+    spdStore(pix, v[3], 0);
+
+    if (mip <= 1)
+        return;
+
+    v[0] = spdReduceQuad(v[0]);
+    v[1] = spdReduceQuad(v[1]);
+    v[2] = spdReduceQuad(v[2]);
+    v[3] = spdReduceQuad(v[3]);
+
+    if ((localInvocationIndex % 4) == 0)
+    {
+        spdStore((workGroupID.xy * 16) + uint2(x / 2, y / 2), v[0], 1);
+        spdStoreIntermediate(x / 2, y / 2, v[0]);
+
+        spdStore((workGroupID.xy * 16) + uint2(x / 2 + 8, y / 2), v[1], 1);
+        spdStoreIntermediate(x / 2 + 8, y / 2, v[1]);
+
+        spdStore((workGroupID.xy * 16) + uint2(x / 2, y / 2 + 8), v[2], 1);
+        spdStoreIntermediate(x / 2, y / 2 + 8, v[2]);
+
+        spdStore((workGroupID.xy * 16) + uint2(x / 2 + 8, y / 2 + 8), v[3], 1);
+        spdStoreIntermediate(x / 2 + 8, y / 2 + 8, v[3]);
+    }
+}
+
+void spdDownsampleMip_2(uint x, uint y, uint2 workGroupID, uint localInvocationIndex, uint mip)
+{
+    float v = spdLoadIntermediate(x, y);
+    v = spdReduceQuad(v);
+    // quad index 0 stores result
+    if (localInvocationIndex % 4 == 0)
+    {
+        spdStore((workGroupID.xy * 8) + uint2(x / 2, y / 2), v, mip);
+        spdStoreIntermediate(x + (y / 2) % 2, y, v);
+    }
+}
+
+void spdDownsampleMip_3(uint x, uint y, uint2 workGroupID, uint localInvocationIndex, uint mip)
+{
+    if (localInvocationIndex < 64)
+    {
+        float v = spdLoadIntermediate(x * 2 + y % 2, y * 2);
+        v = spdReduceQuad(v);
+        // quad index 0 stores result
+        if (localInvocationIndex % 4 == 0)
+        {
+            spdStore((workGroupID.xy * 4) + uint2(x / 2, y / 2), v, mip);
+            spdStoreIntermediate(x * 2 + y / 2, y * 2, v);
+        }
+    }
+}
+
+void spdDownsampleMip_4(uint x, uint y, uint2 workGroupID, uint localInvocationIndex, uint mip)
+{
+    if (localInvocationIndex < 16)
+    {
+        float v = spdLoadIntermediate(x * 4 + y, y * 4);
+        v = spdReduceQuad(v);
+        // quad index 0 stores result
+        if (localInvocationIndex % 4 == 0)
+        {
+            spdStore((workGroupID.xy * 2) + uint2(x / 2, y / 2), v, mip);
+            spdStoreIntermediate(x / 2 + y, 0, v);
+        }
+    }
+}
+
+void spdDownsampleMip_5(uint x, uint y, uint2 workGroupID, uint localInvocationIndex, uint mip)
+{
+    if (localInvocationIndex < 4)
+    {
+        float v = spdLoadIntermediate(localInvocationIndex, 0);
+        v = spdReduceQuad(v);
+        // quad index 0 stores result
+        if (localInvocationIndex % 4 == 0)
+        {
+            spdStore((workGroupID.xy), v, mip);
+        }
+    }
+}
+
+void spdDownsampleMips_6_7(uint x, uint y, uint mips)
+{
+    uint2 tex = uint2(x * 4 + 0, y * 4 + 0);
+    uint2 pix = uint2(x * 2 + 0, y * 2 + 0);
+    float v0 = spdReduceLoad4(tex);
+    spdStore(pix, v0, 6);
+
+    tex = uint2(x * 4 + 2, y * 4 + 0);
+    pix = uint2(x * 2 + 1, y * 2 + 0);
+    float v1 = spdReduceLoad4(tex);
+    spdStore(pix, v1, 6);
+
+    tex = uint2(x * 4 + 0, y * 4 + 2);
+    pix = uint2(x * 2 + 0, y * 2 + 1);
+    float v2 = spdReduceLoad4(tex);
+    spdStore(pix, v2, 6);
+
+    tex = uint2(x * 4 + 2, y * 4 + 2);
+    pix = uint2(x * 2 + 1, y * 2 + 1);
+    float v3 = spdReduceLoad4(tex);
+    spdStore(pix, v3, 6);
+
+    if (mips <= 7)
+        return;
+    // no barrier needed, working on values only from the same thread
+
+    float v = spdReduce4(v0, v1, v2, v3);
+    spdStore(uint2(x, y), v, 7);
+    spdStoreIntermediate(x, y, v);
+}
+
+void spdDownsampleNextFour(uint x, uint y, uint2 workGroupID, uint localInvocationIndex, uint baseMip, uint mips)
+{
+    if (mips <= baseMip)
+        return;
+    spdWorkgroupShuffleBarrier();
+    spdDownsampleMip_2(x, y, workGroupID, localInvocationIndex, baseMip);
+
+    if (mips <= baseMip + 1)
+        return;
+    spdWorkgroupShuffleBarrier();
+    spdDownsampleMip_3(x, y, workGroupID, localInvocationIndex, baseMip + 1);
+
+    if (mips <= baseMip + 2)
+        return;
+    spdWorkgroupShuffleBarrier();
+    spdDownsampleMip_4(x, y, workGroupID, localInvocationIndex, baseMip + 2);
+
+    if (mips <= baseMip + 3)
+        return;
+    spdWorkgroupShuffleBarrier();
+    spdDownsampleMip_5(x, y, workGroupID, localInvocationIndex, baseMip + 3);
+}
+
+uint ABfe(uint src, uint off, uint bits)
+{
+    uint mask = (1u << bits) - 1;
+    return (src >> off) & mask;
+}
+uint ABfiM(uint src, uint ins, uint bits)
+{
+    uint mask = (1u << bits) - 1;
+    return (ins & mask) | (src & (~mask));
+}
+uint2 ARmpRed8x8(uint a) { return uint2(ABfiM(ABfe(a, 2u, 3u), a, 1u), ABfiM(ABfe(a, 3u, 3u), ABfe(a, 1u, 2u), 2u)); }
+
+void spdDownsample(uint2 workGroupID, uint localInvocationIndex, uint mips, uint numWorkGroups)
+{
+    uint2 sub_xy = ARmpRed8x8(localInvocationIndex % 64);
+    uint  x = sub_xy.x + 8 * ((localInvocationIndex >> 6) % 2);
+    uint  y = sub_xy.y + 8 * ((localInvocationIndex >> 7));
+    spdDownsampleMips_0_1(x, y, workGroupID, localInvocationIndex, mips);
+
+    spdDownsampleNextFour(x, y, workGroupID, localInvocationIndex, 2, mips);
+
+    if (mips <= 6)
+        return;
+
+    if (spdExitWorkgroup(numWorkGroups, localInvocationIndex))
+        return;
+
+    spdResetAtomicCounter();
+
+    // After mip 6 there is only a single workgroup left that downsamples the remaining up to 64x64 texels.
+    spdDownsampleMips_6_7(x, y, mips);
+
+    spdDownsampleNextFour(x, y, uint2(0, 0), localInvocationIndex, 8, mips);
+}
+
+uint getThreadgroupCount(uint2 imageSize)
+{
+    // Each threadgroup works on 64x64 texels
+    return (int((imageSize.x + 63) / 64) * int((imageSize.y + 63) / 64));
+}
+
+// Returns mips count of a texture with specified size
+float getMipsCount(uint2 imageSize)
+{
+    float maxDim = float(max(imageSize.x, imageSize.y));
+    return (1.0f + floor(log2(maxDim)));
+}
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(32, 8, 1)
+void CS_MAIN(SV_GroupID(uint3) groupID, SV_GroupIndex(uint) groupIdx)
+{
+    INIT_MAIN;
+    // reduce by 1 since we skip the first mip and offset spd writes
+    float spd_mips_count = getMipsCount(gGIUniformBuffer.texDims) - 1;
+    uint  threadgroup_count = getThreadgroupCount(gGIUniformBuffer.texDims);
+
+    spdDownsample(uint2(groupID.xy), uint(groupIdx), uint(spd_mips_count), uint(threadgroup_count));
+    RETURN();
+}

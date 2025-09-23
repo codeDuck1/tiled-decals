@@ -1,0 +1,379 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#if defined(UNBIASED_VISIBILITY)
+#define TRACING_AVAILABLE
+#endif
+#define SHADING_AVAILABLE
+#include "Random.h.fsl"
+#include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "../ShaderDefs.h.fsl"
+#include "../../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/fsl_ext.h" 
+#include "../../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferShadingUtilities.h.fsl"
+#include "../VisibilityBufferResources.h.fsl"
+#include "Rt.srt.h"
+#include "GIHelper.h.fsl"
+#include "GpuHashImpl.h.fsl"
+
+bool reprojectRTGI(uint2 fullResCoord, float2 traceUV, float depth, float3 normal, float3 worldPos,
+    out (RTGIPayload) prevRtgi, out (uint) historyCount)
+{
+    //// Reproject UV
+    //float4 visRaw = LoadTex2D(gVBTex, NO_SAMPLER, fullResCoord, 0);
+    //    // Unpack float4 render target data into uint to extract data
+    //uint geomSetPrimID = packUnorm4x8(visRaw);
+    
+    //    // Extract packed data
+    //uint primitiveID = (geomSetPrimID >> PRIM_ID_LOW_BIT) & PRIM_ID_MASK;
+    //uint geomSet = (geomSetPrimID >> GEOM_LOW_BIT) & GEOM_MASK;
+    float3 reprojResult = getUVfromPos(worldPos, gGIUniformBuffer.prevViewProj);//calcPrevPixelPos(traceUV, primitiveID, geomSet);
+    float2 prevUV = reprojResult.xy;
+
+    historyCount = 1;
+
+    prevRtgi.luminanceSH = f4(0.f);
+    prevRtgi.irradiance = f3(0.f);
+    prevRtgi.kernelScale = 0.f;
+    prevRtgi.tracedOffset = uint2(0, 0);
+
+    float weight = 0.0;
+
+    if (AllGreaterThanEqual(prevUV, f2(0.0)) && AllLessThanEqual(prevUV, f2(1.0)))
+    {
+        float2 prevTracePixel_f = prevUV * float2(gGIUniformBuffer.texDims) - 0.5;
+        uint2 prevTracePixel = uint2(prevTracePixel_f);
+        float2 factors = frac(prevTracePixel_f);
+
+        uint2 prevTracePixel00 = prevTracePixel + uint2(0, 0);
+        uint2 prevTracePixel10 = prevTracePixel + uint2(1, 0);
+        uint2 prevTracePixel01 = prevTracePixel + uint2(0, 1);
+        uint2 prevTracePixel11 = prevTracePixel + uint2(1, 1);
+
+        uint2 gbuffer00 = LoadRWTex2D(LAST_PREFETCHED_GBUFFER, prevTracePixel00).xy;
+        uint2 gbuffer10 = LoadRWTex2D(LAST_PREFETCHED_GBUFFER, prevTracePixel10).xy;
+        uint2 gbuffer01 = LoadRWTex2D(LAST_PREFETCHED_GBUFFER, prevTracePixel01).xy;
+        uint2 gbuffer11 = LoadRWTex2D(LAST_PREFETCHED_GBUFFER, prevTracePixel11).xy;
+
+        float4 depthSamples;
+        depthSamples.x = getLinearDepth(unpackPrefetchedDepth(gbuffer00));
+        depthSamples.y = getLinearDepth(unpackPrefetchedDepth(gbuffer10));
+        depthSamples.z = getLinearDepth(unpackPrefetchedDepth(gbuffer01));
+        depthSamples.w = getLinearDepth(unpackPrefetchedDepth(gbuffer11));
+
+        float3 viewNormal = normalize(mul(to_f3x3(gGIUniformBuffer.view), normal));
+        float4 depthWeights = abs(depthSamples - depth) * max(abs(viewNormal.z), 0.25);
+        depthWeights = saturate(f4(1.f) - 10.0 * depthWeights);
+
+        float4 weights;
+        weights.x = ( 1.0 - factors.x ) * ( 1.0 - factors.y );
+        weights.y = factors.x * ( 1.0 - factors.y );
+        weights.z = ( 1.0 - factors.x ) * factors.y;
+        weights.w = factors.x * factors.y;
+
+        weights *= depthWeights;
+		
+		float wSum = dot(weights, f4(1.f));
+		if(wSum <= 0.f)
+		{
+			return false;
+		}
+		
+        weights = weights / wSum;
+
+        float dummy;
+        RTGIPayload prevRtgi00 = unpackRTGIPayload(LoadRWTex2D(LAST_FRAME, prevTracePixel00).xy, false, dummy);
+        RTGIPayload prevRtgi10 = unpackRTGIPayload(LoadRWTex2D(LAST_FRAME, prevTracePixel10).xy, false, dummy);
+        RTGIPayload prevRtgi01 = unpackRTGIPayload(LoadRWTex2D(LAST_FRAME, prevTracePixel01).xy, false, dummy);
+        RTGIPayload prevRtgi11 = unpackRTGIPayload(LoadRWTex2D(LAST_FRAME, prevTracePixel11).xy, false, dummy);
+
+        accumulateRTGIPayload(prevRtgi, prevRtgi00, weights.x);
+        accumulateRTGIPayload(prevRtgi, prevRtgi10, weights.y);
+        accumulateRTGIPayload(prevRtgi, prevRtgi01, weights.z);
+        accumulateRTGIPayload(prevRtgi, prevRtgi11, weights.w);
+
+        float4 historyCounts = float4(
+            LoadRWTex2D(INPUT_HISTORY, prevTracePixel00).x,
+            LoadRWTex2D(INPUT_HISTORY, prevTracePixel10).x,
+            LoadRWTex2D(INPUT_HISTORY, prevTracePixel01).x,
+            LoadRWTex2D(INPUT_HISTORY, prevTracePixel11).x);
+
+        historyCount = min(max(uint(round(dot(historyCounts, weights))), uint(1)) + 1, uint(MAX_HISTORY));
+        
+        return true;
+    }
+    return false;
+}
+
+void finalizeReservoir(inout (Reservoir) reservoir)
+{
+    if (reservoir.pHat > 0.f)
+    {
+        // Integrate the target function
+		reservoir.weight = reservoir.weight / (reservoir.pHat * float(reservoir.m));
+        reservoir.irradiance *= reservoir.weight;
+        reservoir.irradiance /= PI;
+    }
+}
+
+// Calculate the elements of the Jacobian to transform the sample's solid angle.
+void computePartialJacobian(const float3 recieverPos, const float3 samplePos, const float3 sampleNormal, out (float) distanceToSurface,
+                            out (float) cosineEmissionAngle)
+{
+    // s = cos(theta) * A / r ^ 2 - where s - solid angle, A - area and r - distance
+    float3 vec = recieverPos - samplePos;
+
+    distanceToSurface = length(vec);                                            // calculate r
+    cosineEmissionAngle = saturate(dot(sampleNormal, vec / distanceToSurface)); // calculate cos(theta)
+}
+
+float computeJacobian(float3 recieverPos, float3 neighborReceiverPos, float3 neighborPos, float3 neighborNormal)
+{
+    // Calculate Jacobian determinant to adjust weight.
+    float originalDistance, originalCosine;
+    float newDistance, newCosine;
+    computePartialJacobian(recieverPos, neighborPos, neighborNormal, newDistance, newCosine);
+    computePartialJacobian(neighborReceiverPos, neighborPos, neighborNormal, originalDistance, originalCosine);
+
+    float jacobian = (newCosine * originalDistance * originalDistance) / (originalCosine * newDistance * newDistance);
+
+    if (isinf(jacobian) || isnan(jacobian))
+        jacobian = 0;
+
+    return jacobian;
+}
+
+bool validateJacobian(float jacobian)
+{
+    return (jacobian > 0.f) && (jacobian < 10.f);
+}
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(GROUP_SIZE, GROUP_SIZE, 1)
+void CS_MAIN(SV_DispatchThreadID(uint2) threadID, SV_GroupID(uint2) groupID, SV_GroupThreadID(uint2) groupTID)
+{
+	INIT_MAIN;
+
+	if (threadID.x >= gGIUniformBuffer.texDims.x || threadID.y >= gGIUniformBuffer.texDims.y)
+	{
+		RETURN();
+	}
+    
+    uint2 tracePixel = threadID.xy;
+
+    const uint2 gbuffer = LoadRWTex2D(PREFETCHED_GBUFFER, tracePixel).xy;
+    if(gbuffer.x == 0)
+    {
+        RETURN();
+    }
+
+    uint2 tracedCoord = u2(0u);
+    const uint2 fullResPixel = unpackFullResCoord(gbuffer, tracePixel, gGIUniformBuffer.resScale, tracedCoord);
+    const float depth = unpackPrefetchedDepth(gbuffer);
+    const float3 normal = unpackPrefetchedNormal(gbuffer);
+
+    float2 screenUV = (float2(fullResPixel) + 0.5) * gGIUniformBuffer.screenDimsReciprocal;
+	float3 worldPos = reconstructPosition(screenUV, depth, gPerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat);
+
+    uint pixelSeed = rand(rand(tracePixel.x, tracePixel.y), gGIUniformBuffer.frameIdx);
+
+    const float3 viewPos = mul(gGIUniformBuffer.view, float4(worldPos, 1.f)).xyz;
+    const float3 viewNormal = mul(to_f3x3(gGIUniformBuffer.view), normal);
+    float3 tangent, bitangent;
+    computeTangentBiTangent(viewNormal, tangent, bitangent);
+
+    // Simple small radius SSAO for scaling kernels
+    // --------------------------------------------
+    float ao = 0.0;
+    {
+        float radius = 0.03 * max(1.0, viewPos.z * 0.7);
+        float thickness = 0.1;
+
+        const float slopeRcp = rcp(0.005);
+
+        const int numSamples = 8;
+        UNROLL
+        for (int s = 0; s < numSamples; s++)
+        {
+            float3 dir = sampleCosWeightedHemisphere(tangent, bitangent, viewNormal, randf2(pixelSeed, s + 4712));
+            float3 viewPos_i = viewPos + dir * radius * randf(pixelSeed, s + 42);
+
+            float2 sampleUV = getUVfromPos(viewPos_i, gGIUniformBuffer.proj).xy;
+
+            if (AnyLessThan(sampleUV, 0.f) || AnyGreaterThan(sampleUV, 1.f))
+            {
+                continue;
+            }
+            uint sampleGBuffer = LoadRWTex2D(PREFETCHED_GBUFFER, uint2(sampleUV * float2(gGIUniformBuffer.texDims))).x;
+            if(sampleGBuffer == 0)
+            {
+                continue;
+            }
+            float sampleDepth = getLinearDepth(unpackPrefetchedDepth(uint2(sampleGBuffer, sampleGBuffer)));
+            float delta = viewPos_i.z - sampleDepth;
+
+            // Edges of the hill
+            float lowerEdge = max(delta * slopeRcp, 0.0);
+            float higherEdge = max((thickness - delta) * slopeRcp, 0.0);
+            ao += min(1.0, min(lowerEdge, higherEdge));
+        }
+        ao = 1.0 - ao / numSamples;
+    }
+
+    // ----------------------------
+	// SPATIAL RESAMPLING
+    // ----------------------------
+    Reservoir reservoir = unpackReservoir(LoadRWTex2D(CURRENT_RESERVOIRS, tracePixel));
+    reservoir.pHat = getRawWeight(reservoir.irradiance, reservoir.sampleDir, normal);
+    reservoir.weight = reservoir.weight * reservoir.pHat * reservoir.m;
+
+    // keeping a copy of the temporal reservoir to blend to later in proximity regions
+    Reservoir reservoir_o = reservoir;
+
+    float kernelSize = BLUR_KERNEL_SIZE * viewPos.z;
+
+#if !defined(UNBIASED_VISIBILITY)
+        kernelSize *= ao;
+#endif
+
+    for (uint i = 0; i < 8; ++i)
+    {
+        const int2 tracePixel_i = getTangentDiskPixel(tracePixel, pixelSeed, viewPos, i, kernelSize, tangent, bitangent,
+            gGIUniformBuffer.proj, gGIUniformBuffer.texDims);
+
+        if (AnyGreaterThanEqual(tracePixel_i, int2(gGIUniformBuffer.texDims)) || AnyLessThanEqual(tracePixel_i, i2(0)))
+        {
+            continue;
+        }
+        
+        const uint2 gbuffer_i = LoadRWTex2D(PREFETCHED_GBUFFER, uint2(tracePixel_i)).xy;
+        if(gbuffer_i.x == 0)
+        {
+            continue;
+        }
+        uint2 dummy;
+        const uint2 fullResPixel_i = unpackFullResCoord(gbuffer_i, uint2(tracePixel_i), gGIUniformBuffer.resScale, dummy);
+        const float depth_i = unpackPrefetchedDepth(gbuffer_i);
+        const float3 normal_i = unpackPrefetchedNormal(gbuffer_i);
+
+        const float2 screenUV_i = (float2(fullResPixel_i) + 0.5) * gGIUniformBuffer.screenDimsReciprocal;
+	    const float3 worldPos_i = reconstructPosition(screenUV_i, depth_i, gPerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat);
+
+        float3 posDelta = abs(worldPos - worldPos_i);
+        float diskWeight = saturate(1.0 - 20.0 * abs(dot(posDelta, normal)));
+        float normalWeight = dot(normal, normal_i) > 0.707f ? 1.f : 0.f;
+
+        // Geometry inconsistentency
+        float spatialWeight = diskWeight * normalWeight;
+        if (spatialWeight < 0.1f)
+        {
+            continue;
+        }
+
+        Reservoir reservoir_i = unpackReservoir(LoadRWTex2D(CURRENT_RESERVOIRS, tracePixel_i));
+        float jacobian = 1.0;
+        float3 hitPos = f3(0.f);
+        if(reservoir_i.hitT > 0)
+        {
+            hitPos = worldPos_i + reservoir_i.sampleDir * reservoir_i.hitT;
+
+            // Calculates the full Jacobian for resampling neighborReservoir into a new receiver surface
+            jacobian = computeJacobian(worldPos, worldPos_i, hitPos, reservoir_i.hitNormal);
+
+            if(!validateJacobian(jacobian))
+            {
+                continue;
+            }
+
+            reservoir_i.sampleDir = normalize(hitPos - worldPos_i);
+        }
+
+#if defined(UNBIASED_VISIBILITY)
+        // Shoot validation rays
+        {
+            float d = reservoir_i.hitT > 0 ? length(hitPos - worldPos) : MAX_RAY_LENGTH;
+            if(traceRayOccluded(worldPos, reservoir_i.sampleDir, 1e-3, d))
+            {
+                continue;
+            }
+        }
+#endif
+
+        reservoir_i.pHat = getRawWeight(reservoir_i.irradiance, reservoir_i.sampleDir, normal);
+        reservoir_i.weight *= reservoir_i.pHat * reservoir_i.m * jacobian;
+
+        updateReservoir(reservoir, reservoir_i, randf(pixelSeed, i));
+    }
+    
+    finalizeReservoir(reservoir);
+    finalizeReservoir(reservoir_o);
+
+    float blurKernelScale = pow(ao, 4.0);
+    RTGIPayload rtgi = initRTGIPayload(reservoir_o.irradiance, reservoir_o.sampleDir, blurKernelScale, tracedCoord);
+    RTGIPayload resampledRtgi = initRTGIPayload(reservoir.irradiance, reservoir.sampleDir, 0, tracedCoord);
+
+    float resampleBlendPower = pow(ao, 3.0);
+
+#if defined(UNBIASED_VISIBILITY)
+    resampleBlendPower = 1.0;
+#endif
+
+    lerpRTGIPayload(rtgi, resampledRtgi, 1);
+
+    if(gGIUniformBuffer.reservoirResampleEnabled == 0)
+    {
+        float3 irradiance;
+        float3 hitNormal;
+        float hitT;
+        unpackIrradianceRay(LoadRWTex2D(RAYGEN_OUTPUT, tracePixel).xy, MAX_RAY_LENGTH, irradiance, hitNormal, hitT);
+
+        float3 rayDir = getRayDir(tracePixel, normal, gGIUniformBuffer.frameIdx);
+        rtgi = initRTGIPayload(irradiance, rayDir, blurKernelScale, tracedCoord);
+    }
+
+    // Reprojection outputs
+	uint historyCount = 1;
+
+    RTGIPayload prevRTGI;
+    prevRTGI.irradiance = f3(0.f);
+    prevRTGI.luminanceSH = f4(0.f);
+
+#if !defined(DEBUG_1SPP)
+    if(gGIUniformBuffer.frameIdx > 1)
+    {
+        float2 traceUV = (float2(tracePixel) + 0.5) * gGIUniformBuffer.texDimsReciprocal;
+	    float3 worldPosTrace = reconstructPosition(traceUV, depth, gPerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat);
+        reprojectRTGI(fullResPixel, traceUV, viewPos.z, normal, worldPosTrace,
+            prevRTGI, historyCount);
+	}
+#endif
+
+    float temporalBlendFactor = 1.0 - (1.0 / float(historyCount));
+
+    // Temporal accumulation
+    lerpRTGIPayload(rtgi, prevRTGI, temporalBlendFactor);
+
+    Write2D(LAST_FRAME_INTERMEDIATE, tracePixel, packRTGIPayload(rtgi, true));
+	Write2D(OUTPUT_HISTORY, tracePixel, historyCount);
+	RETURN();
+}

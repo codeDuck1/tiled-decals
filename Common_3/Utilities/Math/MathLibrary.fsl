@@ -2596,6 +2596,22 @@ transpile float4 unpackR8G8B8A8(uint color)
     return float4(float((color & 0xFF000000) >> 0x18) / 255.0, float((color & 0x00FF0000) >> 0x10) / 255.0,
                   float((color & 0x0000FF00) >> 0x8) / 255.0, float(color & 0x000000FF) / 255.0);
 }
+
+// Converts U32 val defined as 0x00001122 into float2 val
+transpile float2 unpackR8G8(uint val)
+{
+    return float2(float((val & 0x0000FF00) >> 0x8) / 255.0, float(val & 0x000000FF) / 255.0);
+}
+
+// Converts float2 into U32 val defined as 0x00001122
+transpile uint   packR8G8(float2 val)
+{
+    uint result = 0;
+    result |= uint(clamp(val[0], 0.0, 1.0) * 255.0 + 0.5);
+    result |= uint(clamp(val[1], 0.0, 1.0) * 255.0 + 0.5) << 0x8;
+    return result;
+}
+
 // Converts U32 color defined as 0x11223344 into float4 color
 // where 11 - red, 22 - green, 33 - blue, 44 - alpha
 // Performs conversion from srgb to linear color space

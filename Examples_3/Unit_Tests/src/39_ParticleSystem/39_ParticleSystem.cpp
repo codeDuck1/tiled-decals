@@ -52,9 +52,17 @@
 
 #include "../../../../Common_3/Utilities/RingBuffer.h"
 
+#define FRAME_ITERATION     (uint32_t(gFrameCount) & 1)
+#define GI_INTERMEDIATES    pIntermediateTexturesGI
+#define GI_RESERVOIRS       pReservoirsGI
+#define GI_HISTORY          pHistoryTextures
+#define POST_BLUR_ITERATION (i % 2)
 // Gizmo system
 #if defined(REMOTE_SERVER)
 #include "../../../../Common_3/Application/Interfaces/IGizmo.h"
+#if defined(ANDROID)
+#include "../../../../../Custom-Middleware/PixelPuzzle_2/PixelPuzzle_2.h"
+#endif
 #endif
 
 // fsl
@@ -70,6 +78,12 @@
 #include "./Shaders/FSL/ShadowPass.srt.h"
 #include "./Shaders/FSL/TriangleFiltering.srt.h"
 #include "./Shaders/FSL/VisibilityBufferShade.srt.h"
+#if defined(ENABLE_RTGI)
+#include "./Shaders/FSL/RTGI/Rt.srt.h"
+#endif
+#if defined(ENABLE_RTGI)
+#include "../../../../Common_3/Graphics/Interfaces/IRay.h"
+#endif
 
 #include "../../../../Common_3/Utilities/Interfaces/IMemory.h" // Must be the last include in a cpp file
 
@@ -179,6 +193,8 @@ Texture*      pFilteredShadowCollector = NULL;
 float         gGroundWetnessT = 0.0f;
 float         gGroundWetnessSpeed = 0.1f;
 RenderTarget* pTopDownDepth = NULL;
+
+Texture* gNullTextureResource = NULL;
 
 /******************************************************/
 // Wind
@@ -421,6 +437,7 @@ size_t       gTextureCount = 0;
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 float        gCurrTime = 0.0f;
+bool         gGIEnabled = true;
 
 /************************************************************************/
 ICamera*     pCamera = NULL;
@@ -437,10 +454,136 @@ float3*      gCameraPathData;
 uint         gCameraPoints;
 float        gTotalElpasedTime;
 bool         gCameraWalking = false;
-float        gCameraWalkingSpeed = 1.0;
+float        gCameraWalkingSpeed = 2.0;
 
+bool gRayTracingSupported = false;
 bool gDrawVB = true;
 bool gDrawSkyBox = true;
+
+#if defined(ENABLE_RTGI)
+/************************************************************************/
+// Global Illumination
+/************************************************************************/
+enum TraceSize
+{
+    FULL = 0,
+    HALF = 1,
+    QUARTER = 2
+};
+
+// APIs
+Raytracing* pRaytracing = NULL;
+
+// Resources
+Buffer* pGIConstants[gDataBufferCount] = {};
+
+Texture* pBlueNoise = NULL;
+Texture* pIntermediateTexturesGI[INTERMEDIATE_TEXTURES_COUNT] = {};
+Texture* pReservoirsGI[2] = {};
+Texture* pHistoryTextures[2] = {};
+Texture* pProbeVolumesL0[CASCADE_COUNT] = {};
+Texture* pProbeVolumesL1[CASCADE_L1_TEXTURES_COUNT] = {};
+Buffer*  pGPUHashKeys = NULL;
+Buffer*  pGPUHashValues = NULL;
+
+// Debug resources
+RenderTarget* pRenderTargetDebugGI = NULL;
+
+// FFX SSSR for Ray March
+Texture* pDepthHierarchy = NULL;
+Buffer*  pAtomicSPD = NULL;
+
+Buffer* pRayCount = NULL;
+Buffer* pDispatchArgs = NULL;
+
+// Geometry offsets per instance
+
+Buffer* pLightGridCount = NULL;
+Buffer* pLightGrid = NULL;
+
+AccelerationStructure* pSanMiguelBLAS = NULL;
+AccelerationStructure* pSceneTLAS = NULL;
+
+TraceSize gTraceSize = TraceSize::HALF;
+
+bool gRadianceHashEnabled = true;
+bool gSecondBounceEnabled = true;
+bool gResampleEnabled = true;
+bool gDebugGIComposite = false;
+bool gCompositeSpecular = true;
+bool gPostBlur = true;
+bool gDrawDebugTargets = true;
+bool gIndirectPointLights = true;
+
+// Structs
+GIConstantData gUniformDataGI[gDataBufferCount];
+
+// Descriptors
+DescriptorSet* pDescriptorRayTracePerBatch = { NULL };
+
+// Passes
+Shader*   pShaderComputeGIInputs = nullptr;
+Pipeline* pPipelineComputeGIInputs = nullptr;
+
+Shader*   pShaderRayGen = nullptr;
+Pipeline* pPipelineRayGen = nullptr;
+
+Shader*   pShaderShadeHits = nullptr;
+Pipeline* pPipelineShadeHits = nullptr;
+
+Shader*   pShaderDebugGI = nullptr;
+Pipeline* pPipelineDebugGI = nullptr;
+
+Shader*   pShaderTemporalResample = nullptr;
+Pipeline* pPipelineTemporalResample = nullptr;
+
+Shader*   pShaderResample = nullptr;
+Pipeline* pPipelineResample = nullptr;
+
+Shader*   pShaderPrefilter = nullptr;
+Pipeline* pPipelinePrefilter = nullptr;
+
+Shader*   pShaderHistoryFix = nullptr;
+Pipeline* pPipelineHistoryFix = nullptr;
+
+Shader*   pShaderPostBlur[2] = {};
+Pipeline* pPipelinePostBlur[2] = {};
+
+Shader*   pShaderClearHash = nullptr;
+Pipeline* pPipelineClearHash = nullptr;
+
+Shader*   pShaderRadianceHash = nullptr;
+Pipeline* pPipelineRadianceHash = nullptr;
+
+Shader*   pShaderResolveRadianceHash = nullptr;
+Pipeline* pPipelineResolveRadianceHash = nullptr;
+
+Shader*   pShaderSPD = nullptr;
+Pipeline* pPipelineSPD = nullptr;
+
+Shader*   pShaderPreTrace = nullptr;
+Pipeline* pPipelinePreTrace = nullptr;
+
+Shader*   pShaderDispatchArgs = nullptr;
+Pipeline* pPipelineDispatchArgs = nullptr;
+
+Shader*   pShaderReprojectHits = nullptr;
+Pipeline* pPipelineReprojectHits = nullptr;
+
+Shader*   pShaderWritePrevCol = nullptr;
+Pipeline* pPipelineWritePrevCol = nullptr;
+
+Shader*   pShaderLightGrid = nullptr;
+Pipeline* pPipelineLightGrid = nullptr;
+
+// Cascades
+Shader*      pShaderTraceProbes[CASCADE_COUNT] = {};
+Pipeline*    pPipelineTraceProbes[CASCADE_COUNT] = {};
+// UI
+UIWindowDesc gDebugTexturesWindowDesc;
+float        gDebugTextureScale = 0.4f;
+float        gPrevDebugTextureScale = 0.4f;
+#endif
 
 /************************************************************************/
 // Gizmo system
@@ -468,6 +611,14 @@ uint8_t gGizmoSerializedBuffer[GIZMO_SERIALIZED_BUFFER_SIZE];
 Package* pPackage = {};
 
 size_t gAllTexturesCount = 0;
+
+/************************************************************************/
+// PostFX
+/************************************************************************/
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+PixelPuzzle_2 gPixelPuzzle = {};
+CameraPreset  gCameraPreset = {};
+#endif
 
 class Particle_System: public IApp
 {
@@ -557,6 +708,11 @@ public:
         initSemaphore(pRenderer, &pImageAcquiredSemaphore);
         initSemaphore(pRenderer, &pPresentSemaphore);
 
+#if defined(ENABLE_RTGI)
+        gRayTracingSupported = pRenderer->pGpu->mRayQuerySupported;
+        if (gRayTracingSupported)
+            initRaytracing(pRenderer, &pRaytracing);
+#endif
         /************************************************************************/
         // Initialize helper interfaces (resource loader, profiler)
         /************************************************************************/
@@ -661,6 +817,25 @@ public:
         addSampler(pRenderer, &bilinearClampDesc, &pSamplerBilinearClamp);
         addSampler(pRenderer, &bilinearMiplessClampDesc, &pSamplerBilinearClampMipless);
         addSampler(pRenderer, &pointSamplerBorderDesc, &pPointClampBorderSampler);
+
+        {
+            TextureDesc texDesc = {};
+            texDesc.mArraySize = 1;
+            texDesc.mDepth = 1;
+            texDesc.mFormat = TinyImageFormat_B8G8R8A8_SRGB;
+            texDesc.mWidth = 1;
+            texDesc.mHeight = 2;
+            texDesc.mMipLevels = 1;
+            texDesc.mSampleCount = SAMPLE_COUNT_1;
+            texDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            texDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+            texDesc.pName = "null_texture";
+
+            TextureLoadDesc loadDesc = {};
+            loadDesc.pDesc = &texDesc;
+            loadDesc.ppTexture = &gNullTextureResource;
+            addResource(&loadDesc, NULL);
+        }
 
         /************************************************************************/
         // Load the scene
@@ -878,19 +1053,6 @@ public:
         /************************************************************************/
         // Setup the fps camera for navigating through the scene
         /************************************************************************/
-#if !defined(ENABLE_REMOTE_STREAMING)
-        vec3 startPosition(8.765f, 4.544f, 12.593f);
-#else
-        vec3 startPosition(9.722f, 9.111f, 5.097f);
-#endif
-        vec3                   startLookAt = vec3(0.0f, 4.0f, 1.0f);
-        CameraMotionParameters camParams;
-        camParams.acceleration = 100;
-        camParams.braking = 800;
-        camParams.maxSpeed = 4;
-        pCamera = initFpsCamera(startPosition, startLookAt);
-        pCamera->setMotionParameters(camParams);
-
 #if defined(REMOTE_SERVER)
         GizmoSystemDesc gizmoSystemDesc{};
         gizmoSystemDesc.mFrameCount = gDataBufferCount;
@@ -898,12 +1060,63 @@ public:
         gizmoSystemDesc.pCache = NULL;
         initGizmoSystem(&gizmoSystemDesc);
 #endif
+#if defined(ENABLE_REMOTE_STREAMING) && defined(ANDROID)
+        vec3 startPosition(9.722f, 9.111f, 5.097f);
+        addCameraPreset(startPosition);
+        pCamera = initDynamicCamera(gCameraPreset);
+
+        gPixelPuzzle.initialize(gGraphicsProfileToken, gDataBufferCount, true);
+        gPixelPuzzle.Init(pRenderer);
+#else
+        vec3                   startPosition(8.765f, 4.544f, 12.593f);
+        vec3                   startLookAt = vec3(0.0f, 4.0f, 1.0f);
+        CameraMotionParameters camParams;
+        camParams.acceleration = 100;
+        camParams.braking = 800;
+        camParams.maxSpeed = 4;
+        pCamera = initFpsCamera(startPosition, startLookAt);
+        pCamera->setMotionParameters(camParams);
+#endif
 
         // App Actions
         AddCustomInputBindings();
         initScreenshotCapturer(pRenderer, pGraphicsQueue, GetName());
         return true;
     }
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+    void addCameraPreset(vec3 startPos)
+    {
+        CameraMotionParameters cmp{ 50.0f, 100.0f, 800.0f };
+        vec3                   lookAt{ 0.0f, 4.0f, 1.0f };
+
+        CameraSettings camSettings = {};
+        camSettings.focalLen = 17.0f;
+        camSettings.aperture = 53.f;
+        camSettings.shutterSpeed = 250.0f;
+        camSettings.focusDistance = 3.0f;
+        camSettings.sensorWidth = 36.0f;
+        camSettings.sensorHeight = 24.0f;
+        camSettings.fStop = 11.0f;
+        camSettings.ISO = 100.0f;
+        camSettings.exposureType = EXPOSURE_TYPE_NONE;
+
+        PostFXSettings postFXSettings = {};
+        postFXSettings.colorFilters = { 1.0f, 1.0f, 1.0f };
+        postFXSettings.colorSpace = POST_FX_COLOR_SPACE_RGB;
+        postFXSettings.stages = POST_FX_STAGE_NONE;
+        postFXSettings.colorSaturation = 1.0f;
+        postFXSettings.maxSensorCOC = 0.2f;
+        postFXSettings.grainAmount = 0.01f;
+
+        gCameraPreset = {};
+        gCameraPreset.camMotion = cmp;
+        gCameraPreset.startLookAt = lookAt;
+        gCameraPreset.startPosition = startPos;
+        gCameraPreset.postFXSettings = postFXSettings;
+        gCameraPreset.camSettings = camSettings;
+    }
+#endif
 
 #if !defined(ENABLE_REMOTE_STREAMING)
     void initDefaultParticleSets(void* pParticleSets, uint32_t* pBitfields)
@@ -976,12 +1189,15 @@ public:
         packageLoadDesc.loadTexData = true;
         packageLoadDesc.pGeometryBuffer = NULL;
         packageLoadDesc.pGeometryBufferLayout = NULL;
-        packageLoadDesc.geometryLoadFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
+        if (!gRayTracingSupported)
+            packageLoadDesc.geometryLoadFlags = GEOMETRY_LOAD_FLAG_SHADOWED; // To compute CPU clusters
+        else
+            packageLoadDesc.geometryLoadFlags = GEOMETRY_LOAD_FLAG_SHADOWED | GEOMETRY_LOAD_FLAG_RAYTRACING_INPUT;
         packageLoadDesc.pOnGeometryLoaded = NULL;
         packageLoadDesc.pOnGeometryLoadedUserData = NULL;
         packageLoadDesc.createAtlas = gUsingTextureAtlasFallback;
         packageLoadDesc.ppOutPackage = &pPackage;
-        if (!addResourcesFromPackage(&packageLoadDesc))
+        if (!addResourcesFromPackage(&packageLoadDesc, gNullTextureResource))
         {
             LOGF(LogLevel::eERROR, "Failed to load package.");
             return NULL;
@@ -995,6 +1211,58 @@ public:
         pLoadDesc->ppGeometryData = &pGeoData;
         SyncToken waitToken = {};
         addResource(pLoadDesc, &waitToken);
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+        {
+            // SPD Atomic
+            {
+                uint32_t       zero = 0;
+                BufferLoadDesc bufferDesc = {};
+                bufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_BUFFER;
+                bufferDesc.mDesc.mElementCount = 1;
+                bufferDesc.mDesc.mStructStride = sizeof(uint32_t);
+                bufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+                bufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+                bufferDesc.mDesc.mSize = sizeof(uint32_t);
+                bufferDesc.mDesc.pName = "SPDAtomic";
+                bufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+                bufferDesc.pData = &zero;
+                bufferDesc.ppBuffer = &pAtomicSPD;
+                addResource(&bufferDesc, &waitToken);
+            }
+            // Ray Count
+            {
+                uint32_t       zero2[2] = { 0, 0 };
+                BufferLoadDesc bufferDesc = {};
+                bufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_BUFFER;
+                bufferDesc.mDesc.mElementCount = 2;
+                bufferDesc.mDesc.mStructStride = sizeof(uint32_t);
+                bufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+                bufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+                bufferDesc.mDesc.mSize = sizeof(uint32_t) * 2;
+                bufferDesc.mDesc.pName = "RayCount";
+                bufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+                bufferDesc.pData = zero2;
+                bufferDesc.ppBuffer = &pRayCount;
+                addResource(&bufferDesc, &waitToken);
+            }
+            // Dispatch Args
+            {
+                BufferLoadDesc bufferDesc = {};
+                bufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_RW_BUFFER | DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_INDIRECT_BUFFER;
+                bufferDesc.mDesc.mElementCount = 3;
+                bufferDesc.mDesc.mStructStride = sizeof(uint32_t);
+                bufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+                bufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_NONE;
+                bufferDesc.mDesc.mStartState = RESOURCE_STATE_INDIRECT_ARGUMENT;
+                bufferDesc.mDesc.mSize = sizeof(uint32_t) * 3;
+                bufferDesc.mDesc.pName = "DispatchArgs";
+                bufferDesc.pData = NULL;
+                bufferDesc.ppBuffer = &pDispatchArgs;
+                addResource(&bufferDesc, NULL);
+            }
+        }
+#endif
         waitForToken(&waitToken);
 
         gMeshCount = pPackage->pTextureMetadata->mMeshCount;
@@ -1007,7 +1275,84 @@ public:
         gAllTexturesCount = gMeshCount * TEXTURES_PER_MESH;
 
         addTriangleFilteringBuffers();
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+        {
+            addGIResources();
+            /************************************************************************/
+            // 02 Creation Acceleration Structure
+            /************************************************************************/
+            AccelerationStructureDesc         asDesc = {};
+            AccelerationStructureGeometryDesc geomDescs[1024] = {};
 
+            for (uint32_t i = 0; i < pPackage->pTextureMetadata->mMeshCount; i++)
+            {
+                IndirectDrawIndexArguments& drawArg = pGeom->pDrawArgs[i];
+
+                geomDescs[i].mFlags = ACCELERATION_STRUCTURE_GEOMETRY_FLAG_OPAQUE;
+                geomDescs[i].pVertexBuffer = pGeom->pVertexBuffers[0];
+                geomDescs[i].mVertexCount = (uint32_t)pGeom->mVertexCount;
+                geomDescs[i].mVertexStride = pGeom->mVertexStrides[0];
+                geomDescs[i].mVertexFormat = TinyImageFormat_R32G32B32_SFLOAT;
+                geomDescs[i].pIndexBuffer = pGeom->pIndexBuffer;
+                geomDescs[i].mIndexCount = drawArg.mIndexCount;
+                geomDescs[i].mIndexOffset = drawArg.mStartIndex * sizeof(uint32_t);
+                geomDescs[i].mIndexType = INDEX_TYPE_UINT32;
+            }
+
+            asDesc.mBottom.mDescCount = pGeom->mDrawArgCount;
+            asDesc.mBottom.pGeometryDescs = geomDescs;
+            asDesc.mType = ACCELERATION_STRUCTURE_TYPE_BOTTOM;
+            asDesc.mFlags = ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
+            addAccelerationStructure(pRaytracing, &asDesc, &pSanMiguelBLAS);
+
+            // The transformation matrices for the instances
+            mat4 modelMat = mat4::scale(vec3(SCENE_SCALE));
+
+            // Construct descriptions for Acceleration Structures Instances
+            AccelerationStructureInstanceDesc instanceDesc = {};
+            instanceDesc.mFlags = ACCELERATION_STRUCTURE_INSTANCE_FLAG_NONE;
+            instanceDesc.mInstanceContributionToHitGroupIndex = 0;
+            instanceDesc.mInstanceID = 0;
+            instanceDesc.mInstanceMask = 1;
+            memcpy(instanceDesc.mTransform, &modelMat, sizeof(float[12]));
+            instanceDesc.pBottomAS = pSanMiguelBLAS;
+
+            asDesc = {};
+            asDesc.mType = ACCELERATION_STRUCTURE_TYPE_TOP;
+            asDesc.mFlags = ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE;
+            asDesc.mTop.mDescCount = 1;
+            asDesc.mTop.pInstanceDescs = &instanceDesc;
+            addAccelerationStructure(pRaytracing, &asDesc, &pSceneTLAS);
+
+            GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
+            resetCmdPool(pRenderer, elem.pCmdPool);
+
+            // Build Acceleration Structures
+            RaytracingBuildASDesc buildASDesc = {};
+            buildASDesc.pAccelerationStructure = pSanMiguelBLAS;
+            buildASDesc.mIssueRWBarrier = true;
+            beginCmd(elem.pCmds[0]);
+            cmdBuildAccelerationStructure(elem.pCmds[0], pRaytracing, &buildASDesc);
+
+            buildASDesc = {};
+            buildASDesc.pAccelerationStructure = pSceneTLAS;
+            cmdBuildAccelerationStructure(elem.pCmds[0], pRaytracing, &buildASDesc);
+
+            endCmd(elem.pCmds[0]);
+
+            QueueSubmitDesc submitDesc = {};
+            submitDesc.mCmdCount = 1;
+            submitDesc.ppCmds = elem.pCmds;
+            submitDesc.pSignalFence = elem.pFence;
+            submitDesc.mSubmitDone = true;
+            queueSubmit(pGraphicsQueue, &submitDesc);
+            waitForFences(pRenderer, 1, &elem.pFence);
+
+            removeAccelerationStructureScratch(pRaytracing, pSanMiguelBLAS);
+            removeAccelerationStructureScratch(pRaytracing, pSceneTLAS);
+        }
+#endif
         removeResource(pGeoData);
 
         return pPackage;
@@ -1028,12 +1373,20 @@ public:
 #ifdef REMOTE_SERVER
         exitGizmoSystem();
 #endif
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        gPixelPuzzle.Exit();
+#endif
+
         exitCamera(pCamera);
 
         tf_free(gCameraPathData);
 
         removeTriangleFilteringBuffers();
-
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+            removeGIResources();
+#endif
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             removeResource(pParticleConstantBuffer[i]);
@@ -1078,6 +1431,8 @@ public:
         // Remove loaded scene
         /************************************************************************/
 
+        removeResource(gNullTextureResource);
+
         // Destroy scene buffers
 #if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
         bdestroy(&gParticleStatsText);
@@ -1100,6 +1455,13 @@ public:
         exitQueue(pRenderer, pGraphicsQueue);
         exitQueue(pRenderer, pComputeQueue);
 
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+        {
+            removeAccelerationStructure(pRaytracing, pSceneTLAS);
+            removeAccelerationStructure(pRaytracing, pSanMiguelBLAS);
+        }
+#endif
         removeSampler(pRenderer, pSamplerBilinearClampMipless);
         removeSampler(pRenderer, pSamplerTrilinearAniso);
         removeSampler(pRenderer, pSamplerBilinear);
@@ -1110,6 +1472,10 @@ public:
         exitVisibilityBuffer(pVisibilityBuffer);
         exitRootSignature(pRenderer);
         exitResourceLoaderInterface(pRenderer);
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+            exitRaytracing(pRenderer, pRaytracing);
+#endif
         exitRenderer(pRenderer);
         exitGPUConfiguration();
 
@@ -1136,11 +1502,11 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
         {
-            loadProfilerUI(gAppResolution.x, gAppResolution.y);
+            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
             // Setup the UI components
             gWindowDesc = {};
-            gWindowDesc.mStartPos = vec2((float)(gAppResolution.x - 600.0f), 0.0f);
+            gWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
             gWindowDesc.mStartSize = vec2(600, 600);
             gWindowDesc.pWindowTitle = GetName();
             gWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
@@ -1177,11 +1543,56 @@ public:
             luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
             luaVarDesc.pBool = &gAsyncComputeEnabled;
             luaRegisterWidgetVariable(&luaVarDesc);
+#if defined(ENABLE_RTGI)
+            if (gRayTracingSupported)
+            {
+                luaVarDesc.pLabel = "Draw Debug Targets";
+                luaVarDesc.pBool = &gDrawDebugTargets;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaVarDesc.pLabel = "Enable GI";
+                luaVarDesc.pBool = &gGIEnabled;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaVarDesc.pLabel = "Indirect Point Lights";
+                luaVarDesc.pBool = &gIndirectPointLights;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                {
+                    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+                    luaVarDesc.pLabel = "Trace size";
+                    luaVarDesc.pUint = (uint32_t*)&gTraceSize;
+                    luaRegisterWidgetVariable(&luaVarDesc);
+                }
 
+                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+                luaVarDesc.pLabel = "Composite indirect only";
+                luaVarDesc.pBool = &gDebugGIComposite;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaVarDesc.pLabel = "Radiance hash";
+                luaVarDesc.pBool = &gRadianceHashEnabled;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaVarDesc.pLabel = "Second Bounce";
+                luaVarDesc.pBool = &gSecondBounceEnabled;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaVarDesc.pLabel = "Reservoir resampling";
+                luaVarDesc.pBool = &gResampleEnabled;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaVarDesc.pLabel = "Composite Specular GI";
+                luaVarDesc.pBool = &gCompositeSpecular;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaVarDesc.pLabel = "Post blur";
+                luaVarDesc.pBool = &gPostBlur;
+                luaRegisterWidgetVariable(&luaVarDesc);
+            }
+#endif
             if (!addSwapChain())
                 return false;
             addRenderTargets();
-
+#if defined(ENABLE_RTGI)
+            if (gRayTracingSupported)
+            {
+                addGIResourcesScreenSize();
+                setupDebugTexturesWindow();
+            }
+#endif
             // Setup lights cluster data
             BufferLoadDesc lightClustersCountBufferDesc = {};
             lightClustersCountBufferDesc.mDesc.mSize =
@@ -1238,12 +1649,12 @@ public:
             addResource(&transparencyListHeadDesc, NULL);
         }
 
+        prepareDescriptorSets();
+
         if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
         {
             addPipelines();
         }
-
-        prepareDescriptorSets();
 
         ParticleSystemInitDesc particleDesc = {};
         particleDesc.pRenderer = pRenderer;
@@ -1258,6 +1669,7 @@ public:
         particleDesc.pDepthBuffer = pDepthBuffer->pTexture;
         particleDesc.pRainTopDownMap = pTopDownDepth->pTexture;
         particleDesc.pShadowMap = pRenderTargetShadow->pTexture;
+        particleDesc.pCurlNoiseTexture = pCurlNoise;
         particleDesc.pTransparencyListBuffer = pTransparencyListBuffer;
         particleDesc.pTransparencyListHeadsBuffer = pTransparencyListHeadBuffer;
         particleDesc.ppParticleConstantBuffer = pParticleConstantBuffer;
@@ -1284,6 +1696,7 @@ public:
         particleDesc.mStatsBufferIndex = SRT_RES_IDX(ParticleSrtData, PerBatch, gParticleStatsBufferRW);
         particleDesc.mShadowMapIndex = SRT_RES_IDX(SrtData, Persistent, gShadowMap);
         particleDesc.mShadedSceneIndex = SRT_RES_IDX(SrtData, Persistent, gShadedScene);
+        particleDesc.mCurlNoiseIndex = SRT_RES_IDX(ParticleSrtData, PerBatch, gCurlNoiseRW);
 
         particleDesc.pParticleRenderPipeline = pParticleRenderPipeline;
         particleDesc.pParticleSimulatePipeline = pParticleSimulatePipeline;
@@ -1294,10 +1707,10 @@ public:
 
         UserInterfaceLoadDesc uiLoad = {};
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
-        uiLoad.mWidth = gAppResolution.x;
-        uiLoad.mHeight = gAppResolution.y;
-        uiLoad.mDisplayWidth = mSettings.mWidth;
-        uiLoad.mDisplayHeight = mSettings.mHeight;
+        uiLoad.mWidth = mSettings.mWidth;
+        uiLoad.mHeight = mSettings.mHeight;
+        uiLoad.mDisplayWidth = gAppResolution.x;
+        uiLoad.mDisplayHeight = gAppResolution.y;
         uiLoad.mLoadType = pReloadDesc->mType;
         loadUserInterface(&uiLoad);
 
@@ -1420,7 +1833,10 @@ public:
             removeResource(pLightClustersCount);
             removeResource(pTransparencyListBuffer);
             removeResource(pTransparencyListHeadBuffer);
-
+#if defined(ENABLE_RTGI)
+            if (gRayTracingSupported)
+                removeGIResourcesScreenSize();
+#endif
             removeSwapChain(pRenderer, pSwapChain);
 
             unloadProfilerUI();
@@ -1492,8 +1908,70 @@ public:
             uiLabel("Wind Change Period", ALIGN_LEFT);
             uiSliderFloat(&gWindDirectionDurationMin, 0.0f, 120.0f, 1.0f);
             uiSliderFloat(&gWindDirectionDurationMax, 0.0f, 120.0f, 1.0f);
+
+#if defined(ENABLE_RTGI)
+            if (gRayTracingSupported)
+            {
+                uiLayoutAutoRows(1);
+                uiLabel("GI Controls", ALIGN_LEFT);
+                uiCheckbox("Enable GI", &gGIEnabled);
+                uiCheckbox("Draw Debug Targets", &gDrawDebugTargets);
+                uiCheckbox("Composite Debug GI", &gDebugGIComposite);
+                uiCheckbox("Indirect Point Lights", &gIndirectPointLights);
+                {
+                    static const char* traceSizeNames[] = { "Full", "Half", "Quarter" };
+                    uiLayoutAutoRows(2);
+                    uiLabel("Trace size", ALIGN_LEFT);
+                    uint32_t traceSize = UI_WIDGET_GET_SELECTED(uiDropdown(traceSizeNames, 3, gTraceSize));
+                    if (traceSize != (uint32_t)gTraceSize)
+                    {
+                        gTraceSize = (TraceSize)traceSize;
+
+                        ReloadDesc reloadDescriptor;
+                        reloadDescriptor.mType = RELOAD_TYPE_RESIZE;
+                        requestReload(&reloadDescriptor);
+                    }
+                }
+
+                uiCheckbox("Radiance hash", &gRadianceHashEnabled);
+                uiCheckbox("Second Bounce", &gSecondBounceEnabled);
+                uiCheckbox("Reservoir resampling", &gResampleEnabled);
+                uiCheckbox("Composite Specular GI", &gCompositeSpecular);
+                uiCheckbox("Post blur", &gPostBlur);
+            }
+#endif
         }
         uiEndWidgetWindow();
+
+#if defined(ENABLE_RTGI)
+        // Debug Textures Scale
+        if (gDrawDebugTargets && gRayTracingSupported)
+        {
+            if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gDebugTexturesWindowDesc)))
+            {
+                // Need to call this to live update the debug texture
+                uiForceReferesh();
+                static float2 screenSize = { (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight };
+                static float2 texSize = screenSize * gDebugTextureScale;
+
+                if (gPrevDebugTextureScale != gDebugTextureScale)
+                {
+                    screenSize = { (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight };
+                    texSize = screenSize * gDebugTextureScale;
+                    gPrevDebugTextureScale = gDebugTextureScale;
+                }
+
+                uiLayoutSpaceBegin(LAYOUT_STATIC, texSize.y, 1);
+                uiLayoutSpacePush(vec2(0, 0), texSize);
+                uiDebugTexture(pRenderTargetDebugGI->pTexture, texSize);
+                uiLayoutSpaceEnd();
+                uiLayoutAutoRows(2);
+                uiLabel("Texture Scale", ALIGN_LEFT);
+                uiSliderFloat(&gDebugTextureScale, 0.0f, 0.9f, 0.01f);
+            }
+            uiEndWidgetWindow();
+        }
+#endif
     }
 
     void Update(float deltaTime)
@@ -1513,6 +1991,11 @@ public:
         {
             gFirefliesLoaded = true;
         }
+#endif
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        gPixelPuzzle.setCameraPreset(gCameraPreset);
+        gPixelPuzzle.Update(deltaTime);
 #endif
 
         updateGUI();
@@ -1578,6 +2061,20 @@ public:
                         { remoteCameraInput.mCameraPosition.x, remoteCameraInput.mCameraPosition.y, remoteCameraInput.mCameraPosition.z });
                     pCamera->setViewRotationXY({ remoteCameraInput.mCameraRotation.x, remoteCameraInput.mCameraRotation.y });
                     uiToggleRendering(remoteCameraInput.mToggleUIVisible);
+
+#if defined(ANDROID)
+                    gCameraWalking = remoteCameraInput.mToggleCameraWalking;
+                    if (!gCameraWalking)
+                    {
+                        gCameraPreset.camMotion = remoteCameraInput.camMotion;
+                        gCameraPreset.camInputMapping = remoteCameraInput.camInputMapping;
+                        gCameraPreset.camSettings = remoteCameraInput.camSettings;
+                        gCameraPreset.postFXSettings = remoteCameraInput.postFXSettings;
+                        gCameraPreset.startLookAt = remoteCameraInput.startLookAt;
+                        gCameraPreset.startPosition = remoteCameraInput.startPosition;
+                        pCamera->setCameraPreset(gCameraPreset);
+                    }
+#endif
                 }
             }
 
@@ -1686,6 +2183,10 @@ public:
 
             uint32_t currentCameraFrame = (uint32_t)(gCameraWalkingTime / 0.00833f);
             float    remind = gCameraWalkingTime - (float)currentCameraFrame * 0.00833f;
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+            cinematicPostFx(currentCameraFrame);
+#endif
 
             float3 newPos = (lerp((gCameraPathData[2 * currentCameraFrame]), (gCameraPathData[2 * (currentCameraFrame + 1)]), remind));
             pCamera->moveTo((newPos)*SCENE_SCALE);
@@ -1824,6 +2325,16 @@ public:
             }
 
             updateParticleSystemConstantBuffers(frameIdx, &pParticleSystemConstantData[frameIdx]);
+
+#if defined(ENABLE_RTGI)
+            if (gRayTracingSupported)
+            {
+                BufferUpdateDesc bufferUpdate = { pGIConstants[frameIdx] };
+                beginUpdateResource(&bufferUpdate);
+                memcpy(bufferUpdate.pMappedData, &gUniformDataGI[frameIdx], sizeof(gUniformDataGI[frameIdx]));
+                endUpdateResource(&bufferUpdate);
+            }
+#endif
 
             Cmd* graphicsCmd = graphicsElem.pCmds[0];
             beginCmd(graphicsCmd);
@@ -1989,7 +2500,12 @@ public:
                     cmdResourceBarrier(graphicsCmd, 4, lightBarriers, 0, NULL, 0, NULL);
                 }
                 cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
-
+#if defined(ENABLE_RTGI)
+                if (gRayTracingSupported && gGIEnabled)
+                {
+                    computeGI(graphicsCmd);
+                }
+#endif
                 /***********************************/
                 // VB shading
                 /***********************************/
@@ -2136,10 +2652,35 @@ public:
                 }
                 cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
 
-                // Draw gizmo main
 #if defined(REMOTE_SERVER)
                 if (streamServerIsConnected())
                 {
+                    /***********************************/
+                    // PostFX
+                    /***********************************/
+#if defined(ANDROID)
+                    cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "PostFX Pass");
+                    {
+                        RenderTargetBarrier preRTBarriers[] = {
+                            { pResolvedOITTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE },
+                            { pDepthBuffer, RESOURCE_STATE_DEPTH_READ, RESOURCE_STATE_PIXEL_SHADER_RESOURCE }
+                        };
+
+                        cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(preRTBarriers), preRTBarriers);
+
+                        gPixelPuzzle.Draw(graphicsCmd);
+
+                        RenderTargetBarrier postRTBarriers[] = {
+                            { pResolvedOITTarget, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
+                            { pDepthBuffer, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_READ }
+                        };
+
+                        cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(postRTBarriers), postRTBarriers);
+                    }
+                    cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
+#endif
+
+                    // Draw gizmo main
                     rtBarriers[0] = { pDepthBuffer, RESOURCE_STATE_DEPTH_READ, RESOURCE_STATE_DEPTH_WRITE };
                     cmdResourceBarrier(graphicsCmd, 0, NULL, 0, NULL, 1, rtBarriers);
 
@@ -2183,6 +2724,7 @@ public:
                     cmdSetViewport(graphicsCmd, 0.0f, 0.0f, (float)finalTarget->mWidth, (float)finalTarget->mHeight, 0.0f, 1.0f);
                     cmdSetScissor(graphicsCmd, 0, 0, finalTarget->mWidth, finalTarget->mHeight);
                     cmdBindPipeline(graphicsCmd, pPipelineBlit);
+                    cmdBindDescriptorSet(graphicsCmd, 0, pDescriptorSetPersistent);
                     cmdBindDescriptorSet(graphicsCmd, frameIdx, pDescriptorSetPerFrame);
                     cmdDraw(graphicsCmd, 3, 0);
                     cmdBindRenderTargets(graphicsCmd, NULL);
@@ -2277,6 +2819,19 @@ public:
         setDesc = SRT_SET_DESC(SrtShadowPassData, PerDraw, MAX_SHADOW_COUNT * 7 * gDataBufferCount, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetShadowConstantsPerDraw);
 
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+        {
+            // Ray Tracing
+            setDesc = SRT_SET_DESC_LARGE_RW(SrtRayTrace, PerBatch, 1, 0);
+            addDescriptorSet(pRenderer, &setDesc, &pDescriptorRayTracePerBatch);
+        }
+#endif
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        gPixelPuzzle.addDescriptorSets();
+#endif
+
         return true;
     }
 
@@ -2290,6 +2845,14 @@ public:
         removeDescriptorSet(pRenderer, pDescriptorSetShadowFilteringPerDraw);
         removeDescriptorSet(pRenderer, pDescriptorSetPerFrame);
         removeDescriptorSet(pRenderer, pDescriptorSetPersistent);
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+            removeDescriptorSet(pRenderer, pDescriptorRayTracePerBatch);
+#endif
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        gPixelPuzzle.removeDescriptorSets();
+#endif
     }
 
     void prepareDescriptorSets()
@@ -2300,10 +2863,10 @@ public:
 
         // DescriptorDataRange bitfieldShadowRange = { 0, sizeof(uint) * MAX_SHADOW_COUNT, sizeof(uint) };
         DescriptorDataRange particleShadowRange = { 0, sizeof(uint) * PARTICLE_DATA_STRIDE * MAX_SHADOW_COUNT, sizeof(uint) };
-
+        uint32_t            additionalParams = gRayTracingSupported ? 4 : 0;
         // Persistent descriptor set
         {
-            DescriptorData persistentParams[37] = {};
+            DescriptorData persistentParams[40] = {};
             persistentParams[0].mIndex = SRT_RES_IDX(SrtData, Persistent, gDownsampledDepthBuffer);
             persistentParams[0].ppTextures = &pRenderTargetDownsampleDepth->pTexture;
             persistentParams[1].mIndex = SRT_RES_IDX(SrtData, Persistent, gBitfieldBuffer);
@@ -2352,85 +2915,116 @@ public:
 
             persistentParams[16].mIndex = SRT_RES_IDX(SrtData, Persistent, gLightClustersCount);
             persistentParams[16].ppBuffers = &pLightClustersCount;
+
             persistentParams[17].mIndex = SRT_RES_IDX(SrtData, Persistent, gLightClusters);
             persistentParams[17].ppBuffers = &pLightClusters;
-            persistentParams[18].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthBuffer);
-            persistentParams[18].ppTextures = &pDepthBuffer->pTexture;
+
+            persistentParams[18].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthCube);
+            persistentParams[18].ppTextures = &pDepthCube->pTexture;
+
             persistentParams[19].mIndex = SRT_RES_IDX(SrtData, Persistent, gInputTexture);
             persistentParams[19].ppTextures = &pScreenRenderTarget->pTexture;
+
             persistentParams[20].mIndex = SRT_RES_IDX(SrtData, Persistent, gShadowCollector);
             persistentParams[20].ppTextures = &pShadowCollector;
+
             persistentParams[21].mIndex = SRT_RES_IDX(SrtData, Persistent, gTransparencyListHeads);
             persistentParams[21].ppBuffers = &pTransparencyListHeadBuffer;
+
             persistentParams[22].mIndex = SRT_RES_IDX(SrtData, Persistent, gParticlesDataBuffer);
             persistentParams[22].ppBuffers = &pParticlesBuffer;
             persistentParams[22].pRanges = &particleLightRange;
+
             persistentParams[23].mIndex = SRT_RES_IDX(SrtData, Persistent, gTransparencyList);
             persistentParams[23].ppBuffers = &pTransparencyListBuffer;
+
             persistentParams[24].mIndex = SRT_RES_IDX(SrtData, Persistent, gVBTextureFilter);
             persistentParams[24].ppSamplers = &pSamplerPointClamp;
+
             persistentParams[25].mIndex = SRT_RES_IDX(SrtData, Persistent, gTextureSampler);
             persistentParams[25].ppSamplers = &pSamplerBilinear;
+
             persistentParams[26].mIndex = SRT_RES_IDX(SrtData, Persistent, gDepthSampler);
             persistentParams[26].ppSamplers = &pSamplerBilinearClamp;
+
             persistentParams[27].mIndex = SRT_RES_IDX(SrtData, Persistent, gBilinearClampMiplessSampler);
             persistentParams[27].ppSamplers = &pSamplerBilinearClampMipless;
-            persistentParams[28].mIndex = SRT_RES_IDX(SrtData, Persistent, gOITResolveOutput);
-            persistentParams[28].ppTextures = &pScreenRenderTarget->pTexture;
-            persistentParams[29].mIndex = SRT_RES_IDX(SrtData, Persistent, gShadowCollectorRW);
-            persistentParams[29].ppTextures = &pShadowCollector;
-            persistentParams[30].mIndex = SRT_RES_IDX(SrtData, Persistent, gPerlinNoise);
-            persistentParams[30].ppTextures = &pPerlinNoise;
-            persistentParams[31].mIndex = SRT_RES_IDX(SrtData, Persistent, gCurlNoiseRW);
-            persistentParams[31].ppTextures = &pCurlNoise;
-            persistentParams[32].mIndex = SRT_RES_IDX(SrtData, Persistent, gCurlNoise);
-            persistentParams[32].ppTextures = &pCurlNoise;
-            persistentParams[33].mIndex = SRT_RES_IDX(SrtData, Persistent, gPointLightBuffer);
-            persistentParams[33].ppBuffers = &pPointLights;
-            persistentParams[34].mIndex = SRT_RES_IDX(SrtData, Persistent, gIESTextures);
-            persistentParams[34].ppTextures = ppIESTextures;
-            persistentParams[34].mCount = gIESTextureCount;
-#if defined(REMOTE_SERVER)
-            persistentParams[35].mIndex = SRT_RES_IDX(SrtData, Persistent, gBlitInput);
-            persistentParams[35].ppTextures = &pResolvedOITTarget->pTexture;
 
-            if (gUsingTextureAtlasFallback)
+            persistentParams[28].mIndex = SRT_RES_IDX(SrtData, Persistent, gPerlinNoise);
+            persistentParams[28].ppTextures = &pPerlinNoise;
+
+            persistentParams[29].mIndex = SRT_RES_IDX(SrtData, Persistent, gCurlNoise);
+            persistentParams[29].ppTextures = &pCurlNoise;
+
+            persistentParams[30].mIndex = SRT_RES_IDX(SrtData, Persistent, gPointLightBuffer);
+            persistentParams[30].ppBuffers = &pPointLights;
+
+            persistentParams[31].mIndex = SRT_RES_IDX(SrtData, Persistent, gIESTextures);
+            persistentParams[31].ppTextures = ppIESTextures;
+            persistentParams[31].mCount = gIESTextureCount;
+#if defined(ENABLE_RTGI)
+            if (gRayTracingSupported)
             {
-                persistentParams[36].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasPlacementsBuffer);
-                persistentParams[36].mCount = 1;
-                persistentParams[36].ppBuffers = &pPackage->pAtlasPlacementsBuffer;
-                updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 37, persistentParams);
-            }
-            else
-            {
-                updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 36, persistentParams);
-            }
-#else
-            if (gUsingTextureAtlasFallback)
-            {
-                persistentParams[35].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasPlacementsBuffer);
-                persistentParams[35].mCount = 1;
-                persistentParams[35].ppBuffers = &pPackage->pAtlasPlacementsBuffer;
-                updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 36, persistentParams);
-            }
-            else
-            {
-                updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 35, persistentParams);
+                persistentParams[32].mIndex = SRT_RES_IDX(SrtData, Persistent, gBlueNoise);
+                persistentParams[32].ppTextures = &pBlueNoise;
+
+                persistentParams[33].mIndex = SRT_RES_IDX(SrtData, Persistent, gRTGIResult);
+                persistentParams[33].ppTextures = &FILTERED_RESULT;
+
+                persistentParams[34].mIndex = SRT_RES_IDX(SrtData, Persistent, gProbeVolumesL0Read);
+                persistentParams[34].ppTextures = pProbeVolumesL0;
+                persistentParams[34].mCount = CASCADE_COUNT;
+
+                persistentParams[35].mIndex = SRT_RES_IDX(SrtData, Persistent, gProbeVolumesL1Read);
+                persistentParams[35].ppTextures = pProbeVolumesL1;
+                persistentParams[35].mCount = CASCADE_L1_TEXTURES_COUNT;
             }
 #endif
-        }
 
+#if defined(REMOTE_SERVER)
+            persistentParams[32 + additionalParams].mIndex = SRT_RES_IDX(SrtData, Persistent, gBlitInput);
+            persistentParams[32 + additionalParams].ppTextures = &pResolvedOITTarget->pTexture;
+
+            if (gUsingTextureAtlasFallback)
+            {
+                persistentParams[33 + additionalParams].mIndex = SRT_RES_IDX(SrtData, Persistent, gAtlasPlacementsBuffer);
+                persistentParams[33 + additionalParams].mCount = 1;
+                persistentParams[33 + additionalParams].ppBuffers = &pPackage->pAtlasPlacementsBuffer;
+                updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 34 + additionalParams, persistentParams);
+            }
+            else
+            {
+                updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 33 + additionalParams, persistentParams);
+            }
+#else
+            updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 32 + additionalParams, persistentParams);
+#endif
+        }
+        additionalParams = 0;
         // cluster lights bet batch set
-        DescriptorData clusterLightsParams[3] = {};
+        DescriptorData clusterLightsParams[5] = {};
         clusterLightsParams[0].mIndex = SRT_RES_IDX(ClusterLightsSrtData, PerBatch, gLightClustersCountRW);
         clusterLightsParams[0].ppBuffers = &pLightClustersCount;
         clusterLightsParams[1].mIndex = SRT_RES_IDX(ClusterLightsSrtData, PerBatch, gLightClustersRW);
         clusterLightsParams[1].ppBuffers = &pLightClusters;
         clusterLightsParams[2].mIndex = SRT_RES_IDX(ClusterLightsSrtData, PerBatch, gDepthBoundsBufferRW);
         clusterLightsParams[2].ppBuffers = &pDepthBoundsBuffer;
-
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetClusterLightsPerBatch, 3, clusterLightsParams);
-
+#if defined(ENABLE_RTGI)
+        additionalParams = gRayTracingSupported ? 2 : 1;
+        if (gRayTracingSupported)
+        {
+            clusterLightsParams[3].mIndex = SRT_RES_IDX(ClusterLightsSrtData, PerBatch, gLightGridCount);
+            clusterLightsParams[3].ppBuffers = &pLightGridCount;
+            clusterLightsParams[4].mIndex = SRT_RES_IDX(ClusterLightsSrtData, PerBatch, gLightGrid);
+            clusterLightsParams[4].ppBuffers = &pLightGrid;
+        }
+        else
+        {
+            clusterLightsParams[3].mIndex = SRT_RES_IDX(ClusterLightsSrtData, PerBatch, gLightGridCount);
+            clusterLightsParams[3].ppBuffers = &pLightClustersCount;
+        }
+#endif
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetClusterLightsPerBatch, 3 + additionalParams, clusterLightsParams);
         // visibility buffer shade
         DescriptorData visibilityBufferShadeParams[2] = {};
         visibilityBufferShadeParams[0].mIndex = SRT_RES_IDX(SrtVisibilityBufferShadeData, PerBatch, gShadowCollectorDest);
@@ -2441,12 +3035,13 @@ public:
 
         // per frame set
         DescriptorData perFrameParams[8] = {};
+        additionalParams = gRayTracingSupported ? 1 : 0;
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
             perFrameParams[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gFilteredIndexBuffer);
             perFrameParams[0].ppBuffers = &pVisibilityBuffer->ppFilteredIndexBuffer[VIEW_CAMERA];
-            perFrameParams[1].mIndex = SRT_RES_IDX(SrtData, PerFrame, gDepthCube);
-            perFrameParams[1].ppTextures = &pDepthCube->pTexture;
+            perFrameParams[1].mIndex = SRT_RES_IDX(SrtData, PerFrame, gFilterDispatchGroupDataBuffer);
+            perFrameParams[1].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
             perFrameParams[2].mIndex = SRT_RES_IDX(SrtData, PerFrame, gPerFrameConstants);
             perFrameParams[2].ppBuffers = &pPerFrameUniformBuffers[i];
             perFrameParams[3].mIndex = SRT_RES_IDX(SrtData, PerFrame, gPerFrameVBConstants);
@@ -2457,9 +3052,14 @@ public:
             perFrameParams[5].ppBuffers = &pParticleConstantBuffer[i];
             perFrameParams[6].mIndex = SRT_RES_IDX(SrtData, PerFrame, gVBConstantBuffer);
             perFrameParams[6].ppBuffers = &pVisibilityBuffer->pVBConstantBuffer;
-            perFrameParams[7].mIndex = SRT_RES_IDX(SrtData, PerFrame, gFilterDispatchGroupDataBuffer);
-            perFrameParams[7].ppBuffers = &pVisibilityBuffer->ppFilterDispatchGroupDataBuffer[i];
-            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 8, perFrameParams);
+#if defined(ENABLE_RTGI)
+            if (gRayTracingSupported)
+            {
+                perFrameParams[7].mIndex = SRT_RES_IDX(SrtData, PerFrame, gGIUniformBuffer);
+                perFrameParams[7].ppBuffers = &pGIConstants[i];
+            }
+#endif
+            updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, 7 + additionalParams, perFrameParams);
         }
 
         // triangle filtering set
@@ -2505,7 +3105,68 @@ public:
                                     perDrawParams);
             }
         }
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+        {
+            // RTGI
+            DescriptorData params[14] = {};
+
+            params[0].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gRtScene);
+            params[0].ppAccelerationStructures = &pSceneTLAS;
+
+            params[1].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gHashKeys);
+            params[1].ppBuffers = &pGPUHashKeys;
+
+            params[2].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gHashValues);
+            params[2].ppBuffers = &pGPUHashValues;
+
+            params[3].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gAtomicSPD);
+            params[3].ppBuffers = &pAtomicSPD;
+
+            params[4].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gRayCount);
+            params[4].ppBuffers = &pRayCount;
+
+            params[5].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gDispatchArgs);
+            params[5].ppBuffers = &pDispatchArgs;
+
+            params[6].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gIntermediates);
+            params[6].ppTextures = pIntermediateTexturesGI;
+            params[6].mCount = INTERMEDIATE_TEXTURES_COUNT;
+
+            params[7].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gReservoirs);
+            params[7].ppTextures = pReservoirsGI;
+            params[7].mCount = 2;
+
+            params[8].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gHistory);
+            params[8].ppTextures = pHistoryTextures;
+            params[8].mCount = 2;
+
+            params[9].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gDepthHierarchy);
+            params[9].ppTextures = &pDepthHierarchy;
+            params[9].mBindMipChain = true;
+
+            params[10].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gProbeVolumesL0);
+            params[10].ppTextures = pProbeVolumesL0;
+            params[10].mCount = CASCADE_COUNT;
+
+            params[11].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gProbeVolumesL1);
+            params[11].ppTextures = pProbeVolumesL1;
+            params[11].mCount = CASCADE_L1_TEXTURES_COUNT;
+
+            params[12].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gLightGridCount);
+            params[12].ppBuffers = &pLightGridCount;
+            params[13].mIndex = SRT_RES_IDX(SrtRayTrace, PerBatch, gLightGrid);
+            params[13].ppBuffers = &pLightGrid;
+
+            updateDescriptorSet(pRenderer, 0, pDescriptorRayTracePerBatch, 14, params);
+        }
+#endif
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        gPixelPuzzle.prepareDescriptorSets(pResolvedOITTarget, pDepthBuffer, NULL);
+#endif
     }
+
     /************************************************************************/
     // Add render targets
     /************************************************************************/
@@ -2727,6 +3388,10 @@ public:
         downsampledDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
         downsampledDesc.pName = "DownsampledDepth";
         addRenderTarget(pRenderer, &downsampledDesc, &pRenderTargetDownsampleDepth);
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        gPixelPuzzle.addRenderTargets(width, height, pResolvedOITTarget->mFormat, SAMPLE_COUNT_1);
+#endif
     }
 
     void removeRenderTargets()
@@ -2740,6 +3405,9 @@ public:
         removeRenderTarget(pRenderer, pTopDownDepth);
 #if defined(REMOTE_SERVER)
         removeRenderTarget(pRenderer, pResolvedOITTarget);
+#endif
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        gPixelPuzzle.removeRenderTargets();
 #endif
     }
     /************************************************************************/
@@ -2874,6 +3542,14 @@ public:
 
             addShader(pRenderer, &shaderDesc, &pParticleSimulateShader);
         }
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+            addGIShaders();
+#endif
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        gPixelPuzzle.addShaders();
+#endif
     }
 
     void removeShaders()
@@ -2896,6 +3572,41 @@ public:
         removeShader(pRenderer, pShaderComputeDepthCluster);
         removeShader(pRenderer, pShaderDownsampleDepth);
         removeShader(pRenderer, pShaderBlit);
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+        {
+            // Remove GI
+            removeShader(pRenderer, pShaderLightGrid);
+            removeShader(pRenderer, pShaderComputeGIInputs);
+            removeShader(pRenderer, pShaderDebugGI);
+            removeShader(pRenderer, pShaderSPD);
+            removeShader(pRenderer, pShaderPreTrace);
+            removeShader(pRenderer, pShaderDispatchArgs);
+            removeShader(pRenderer, pShaderRayGen);
+            removeShader(pRenderer, pShaderClearHash);
+            removeShader(pRenderer, pShaderRadianceHash);
+            removeShader(pRenderer, pShaderResolveRadianceHash);
+            removeShader(pRenderer, pShaderTemporalResample);
+            removeShader(pRenderer, pShaderResample);
+            removeShader(pRenderer, pShaderPrefilter);
+            removeShader(pRenderer, pShaderHistoryFix);
+            removeShader(pRenderer, pShaderPostBlur[0]);
+            removeShader(pRenderer, pShaderPostBlur[1]);
+
+            for (uint32_t i = 0; i < CASCADE_COUNT; ++i)
+                removeShader(pRenderer, pShaderTraceProbes[i]);
+#if 0
+            removeShader(pRenderer, pShaderShadeHits);
+            removeShader(pRenderer, pShaderCopyDepth);
+            removeShader(pRenderer, pShaderReprojectHits);
+            removeShader(pRenderer, pShaderWritePrevCol);
+#endif
+        }
+#endif
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        gPixelPuzzle.removeShaders();
+#endif
     }
 
     void addPipelines()
@@ -3129,6 +3840,14 @@ public:
         pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
         pipelineDesc.mComputeDesc.pShaderProgram = pParticleSimulateShader;
         addPipeline(pRenderer, &pipelineDesc, &pParticleSimulatePipeline);
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+            addGIPipelines();
+#endif
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        gPixelPuzzle.addPipelines();
+#endif
     }
 
     void removePipelines()
@@ -3155,6 +3874,41 @@ public:
         removePipeline(pRenderer, pPipelineComputeDepthBounds);
         removePipeline(pRenderer, pPipelineDownsampleDepth);
         removePipeline(pRenderer, pPipelineBlit);
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+        {
+            // Remove GI Pipelines
+            removePipeline(pRenderer, pPipelineDebugGI);
+            removePipeline(pRenderer, pPipelineLightGrid);
+            removePipeline(pRenderer, pPipelineComputeGIInputs);
+            removePipeline(pRenderer, pPipelineSPD);
+            removePipeline(pRenderer, pPipelineDispatchArgs);
+            removePipeline(pRenderer, pPipelinePreTrace);
+            removePipeline(pRenderer, pPipelineRayGen);
+            removePipeline(pRenderer, pPipelineClearHash);
+            removePipeline(pRenderer, pPipelineRadianceHash);
+            removePipeline(pRenderer, pPipelineResolveRadianceHash);
+            removePipeline(pRenderer, pPipelineTemporalResample);
+            removePipeline(pRenderer, pPipelineResample);
+            removePipeline(pRenderer, pPipelinePrefilter);
+            removePipeline(pRenderer, pPipelineHistoryFix);
+            removePipeline(pRenderer, pPipelinePostBlur[0]);
+            removePipeline(pRenderer, pPipelinePostBlur[1]);
+
+            for (uint32_t i = 0; i < CASCADE_COUNT; ++i)
+                removePipeline(pRenderer, pPipelineTraceProbes[i]);
+#if 0
+            removePipeline(pRenderer, pPipelineReprojectHits);
+            removePipeline(pRenderer, pPipelineShadeHits);
+            removePipeline(pRenderer, pPipelineCopyDepth);
+            removePipeline(pRenderer, pPipelineWritePrevCol);
+#endif
+        }
+#endif
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        gPixelPuzzle.removePipelines();
+#endif
     }
 
     void addTriangleFilteringBuffers()
@@ -3168,7 +3922,7 @@ public:
         // Calculate mesh constants and filter containers
         for (uint32_t i = 0; i < gMeshCount; ++i)
         {
-            uint16_t matFlag = GET_MATERIAL_FLAGS(pPackage->pTextureMetadata->pTextureBundleIDs[i]);
+            uint16_t matFlag = pPackage->pTextureMetadata->pMaterialProps[i].mFlags;
             uint32_t geomSet = matFlag & (MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TRANSPARENT) ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
             visibilityBufferFilteredIndexCount[geomSet] += (pGeom->pDrawArgs + i)->mIndexCount;
             pVBMeshInstances[i].mGeometrySet = geomSet;
@@ -3178,7 +3932,7 @@ public:
 
             meshConstants[i].indexOffset = pGeom->pDrawArgs[i].mStartIndex;
             meshConstants[i].vertexOffset = pGeom->pDrawArgs[i].mVertexOffset;
-            meshConstants[i].twoSided = (matFlag & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
+            meshConstants[i].materialID_flags = ((matFlag & FLAG_MASK) << FLAG_LOW_BIT) | ((i & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
         }
 
         // Init visibility buffer
@@ -3288,9 +4042,16 @@ public:
         const uint32_t width = gAppResolution.x;
         const uint32_t height = gAppResolution.y;
         const uint32_t frameIdx = currentFrameIdx;
+        const float    aspectRatioInv = (float)height / width;
         PerFrameData*  currentFrame = &gPerFrame[frameIdx];
 
-        CameraMatrix cameraProj = pCamera->getProjectionMatrix();
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+        const float horizontalFov = gPixelPuzzle.getHorizontalFOV();
+#else
+        const float horizontalFov = PI / 2.0f;
+#endif
+
+        CameraMatrix cameraProj = camMatPerspectiveReverseZ(horizontalFov, aspectRatioInv, CAMERA_NEAR, CAMERA_FAR);
 
         /***********************************/
         // Update visibility buffer uniforms
@@ -3381,6 +4142,8 @@ public:
 #endif
         currentFrame->gPerFrameUniformData.twoOverRes = twoOverRes;
         currentFrame->gPerFrameUniformData.esmControl = gESMControl;
+        currentFrame->gPerFrameUniformData.nearPlane = CAMERA_NEAR;
+        currentFrame->gPerFrameUniformData.farPlane = CAMERA_FAR;
         currentFrame->gPerFrameUniformData.downSampleSize.x = pRenderTargetDownsampleDepth->mWidth;
         currentFrame->gPerFrameUniformData.downSampleSize.y = pRenderTargetDownsampleDepth->mHeight;
         currentFrame->gPerFrameUniformData.finalPresentSize.x = finalTarget->mWidth;
@@ -3593,6 +4356,53 @@ public:
         if (timeOfTheDay > 0.5f)
             dayNightMultiplier = -1.f;
         precomputeSkybox(currentFrame, vec4(lightDir * dayNightMultiplier, 0.0f));
+
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+        {
+            float   aspectRatio = (float)width / (float)height;
+            uint8_t prevIndex = (frameIdx + gDataBufferCount - 1) % gDataBufferCount;
+            gUniformDataGI[frameIdx].prevViewProj = gPerFrame[prevIndex].gPerFrameVBUniformData.transform[VIEW_CAMERA].vp.mCamera;
+            gUniformDataGI[frameIdx].prevInvViewProj =
+                inverse(gPerFrame[prevIndex].gPerFrameVBUniformData.transform[VIEW_CAMERA].vp.mCamera);
+            gUniformDataGI[frameIdx].prevView = gUniformDataGI[prevIndex].view;
+            gUniformDataGI[frameIdx].prevCamPos = gPerFrame[prevIndex].gPerFrameUniformData.camPos;
+            gUniformDataGI[frameIdx].deltaCamPos = (vec4(pCamera->getViewPosition())) - gPerFrame[prevIndex].gPerFrameUniformData.camPos;
+            gUniformDataGI[frameIdx].view = vbCameraView;
+            gUniformDataGI[frameIdx].proj = currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].projection.mCamera;
+            gUniformDataGI[frameIdx].viewProj = currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp.mCamera;
+            gUniformDataGI[frameIdx].invView = inverse(vbCameraView);
+            gUniformDataGI[frameIdx].invProj = inverse(currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].projection.mCamera);
+            // Modulating frame index to keep within a reasonable range for precision
+            gUniformDataGI[frameIdx].frameIdx = uint32_t(gFrameCount % (1 << 16));
+            gUniformDataGI[frameIdx].secondBounceEnabled = uint32_t(gSecondBounceEnabled);
+            gUniformDataGI[frameIdx].reservoirResampleEnabled = uint32_t(gResampleEnabled);
+            gUniformDataGI[frameIdx].giEnabled = uint32_t(gGIEnabled);
+            gUniformDataGI[frameIdx].indirectPointLights = uint32_t(gIndirectPointLights);
+
+            uint2 texDims = GetTraceDims();
+            gUniformDataGI[frameIdx].texDims = texDims;
+            gUniformDataGI[frameIdx].texDimsReciprocal = float2(1.f, 1.f) / float2((float)texDims.x, (float)texDims.y);
+            gUniformDataGI[frameIdx].screenDimsReciprocal = (float2(1.f, 1.f) / float2((float)width, (float)height));
+            gUniformDataGI[frameIdx].resScale = gTraceSize;
+            gUniformDataGI[frameIdx].resScaleWindow = 1 << gTraceSize;
+
+            gUniformDataGI[frameIdx].frustumHashSettings =
+                float4(FRUSTUM_HASH_HEIGHT * aspectRatio, FRUSTUM_HASH_HEIGHT, FRUSTUM_HASH_DEPTH, FRUSTUM_HASH_NORMAL);
+
+            gUniformDataGI[frameIdx].screenDims = uint2(width, height);
+
+            currentFrame->gPerFrameUniformData.traceResScale = gTraceSize;
+            currentFrame->gPerFrameUniformData.frameIdx = uint32_t(gFrameCount);
+            currentFrame->gPerFrameUniformData.compositeSpecular = uint32_t(gCompositeSpecular);
+            currentFrame->gPerFrameUniformData.modeRTGI = uint32_t(gGIEnabled && gRayTracingSupported) * (uint32_t(gDebugGIComposite) + 1);
+            currentFrame->gPerFrameUniformData.minGrid =
+                pParticleSystemConstantData[currentFrameIdx].CameraPosition - float4(GRID_X, GRID_Y, GRID_Z, 0.f) * CELL_SIZE / 2.f;
+            currentFrame->gPerFrameUniformData.maxGrid =
+                pParticleSystemConstantData[currentFrameIdx].CameraPosition + float4(GRID_X, GRID_Y, GRID_Z, 0.f) * CELL_SIZE / 2.f;
+        }
+#endif
+
         gCurrTime += deltaTime;
     }
 
@@ -3844,11 +4654,13 @@ public:
     // Executes a compute shader that computes the light clusters on the GPU
     void computeLightClusters(Cmd* cmd)
     {
-        uint32_t dispatchCount = (uint32_t)ceil(sqrt((float)MAX_LIGHT_COUNT));
+        {
+            uint32_t dispatchCount = (uint32_t)ceil(sqrt((float)MAX_LIGHT_COUNT));
 
-        cmdBindPipeline(cmd, pPipelineClusterLights);
-        cmdBindDescriptorSet(cmd, 0, pDescriptorSetClusterLightsPerBatch);
-        cmdDispatch(cmd, dispatchCount, dispatchCount, 1);
+            cmdBindPipeline(cmd, pPipelineClusterLights);
+            cmdBindDescriptorSet(cmd, 0, pDescriptorSetClusterLightsPerBatch);
+            cmdDispatch(cmd, dispatchCount, dispatchCount, 1);
+        }
     }
 
     // Draw GUI / 2D elements
@@ -3955,8 +4767,8 @@ public:
         addShader(pRenderer, &shaderDesc, &pShader);
 
         PipelineDesc pipelineDesc = {};
-        PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(ParticleSrtData, Persistent), SRT_LAYOUT_DESC(ParticleSrtData, PerFrame), NULL,
-                             NULL);
+        PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(ParticleSrtData, Persistent), SRT_LAYOUT_DESC(ParticleSrtData, PerFrame),
+                             SRT_LAYOUT_DESC(ParticleSrtData, PerBatch), NULL);
         pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
         pipelineDesc.mComputeDesc.pShaderProgram = pShader;
         pipelineDesc.pName = "Precompute Curl Noise";
@@ -3974,6 +4786,7 @@ public:
         beginCmd(cmd);
         cmdBindPipeline(cmd, pPipeline);
         cmdBindDescriptorSet(cmd, 0, pDescriptorSetPersistent);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorSetParticlePerBatch);
         cmdDispatch(cmd, CURL_TEXTURE_DIMENSION / 4, CURL_TEXTURE_DIMENSION / 4, CURL_TEXTURE_DIMENSION / 4);
         TextureBarrier barrier = { pCurlNoise, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE };
         cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
@@ -3993,5 +4806,1539 @@ public:
 
         gCurlNoisePrecomputed = true;
     }
-};
+
+#if defined(ENABLE_RTGI)
+    //--------------------------------------------------------------------------------------------
+    // Global Illumination
+    //--------------------------------------------------------------------------------------------
+    uint2 GetTraceDims() { return uint2(gAppResolution.x >> gTraceSize, gAppResolution.y >> gTraceSize); }
+    // Resource and Render Passes Creation
+    /************************************************************************/
+    void  addGIResourcesScreenSize()
+    {
+        uint2 traceDims = GetTraceDims();
+
+        // Intermediate textures
+        for (uint32_t i = 0; i < INTERMEDIATE_TEXTURES_COUNT; i++)
+        {
+            char        name[20];
+            TextureDesc texDesc = {};
+            texDesc.mArraySize = 1;
+            texDesc.mDepth = 1;
+            texDesc.mFormat = TinyImageFormat_R32G32_UINT;
+            texDesc.mWidth = traceDims.x;
+            texDesc.mHeight = traceDims.y;
+            texDesc.mMipLevels = 1;
+            texDesc.mSampleCount = SAMPLE_COUNT_1;
+            if (i == 0)
+            {
+                texDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+                texDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            }
+            else
+            {
+                texDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE;
+                texDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+            }
+
+            TextureLoadDesc loadDesc = {};
+            snprintf(name, 20, "Intermediate %d", i);
+            texDesc.pName = name;
+            loadDesc.pDesc = &texDesc;
+            loadDesc.ppTexture = &pIntermediateTexturesGI[i];
+            addResource(&loadDesc, NULL);
+        }
+
+        // Reservoirs
+        for (uint32_t i = 0; i < 2; i++)
+        {
+            char        name[20];
+            TextureDesc texDesc = {};
+            texDesc.mArraySize = 1;
+            texDesc.mDepth = 1;
+            texDesc.mFormat = TinyImageFormat_R32G32B32A32_UINT;
+            texDesc.mWidth = traceDims.x;
+            texDesc.mHeight = traceDims.y;
+            texDesc.mMipLevels = 1;
+            texDesc.mSampleCount = SAMPLE_COUNT_1;
+            texDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+            texDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE;
+
+            TextureLoadDesc loadDesc = {};
+            snprintf(name, 20, "Reservoirs %d", i);
+            texDesc.pName = name;
+            loadDesc.pDesc = &texDesc;
+            loadDesc.ppTexture = &pReservoirsGI[i];
+            addResource(&loadDesc, NULL);
+        }
+
+        // History textures
+        for (uint32_t i = 0; i < 2; i++)
+        {
+            char        name[20];
+            TextureDesc texDesc = {};
+            texDesc.mArraySize = 1;
+            texDesc.mDepth = 1;
+            texDesc.mFormat = TinyImageFormat_R8_UINT;
+            texDesc.mWidth = traceDims.x;
+            texDesc.mHeight = traceDims.y;
+            texDesc.mMipLevels = 1;
+            texDesc.mSampleCount = SAMPLE_COUNT_1;
+            texDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+            texDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE;
+
+            TextureLoadDesc loadDesc = {};
+            snprintf(name, 20, "History %d", i);
+            texDesc.pName = name;
+            loadDesc.pDesc = &texDesc;
+            loadDesc.ppTexture = &pHistoryTextures[i];
+            addResource(&loadDesc, NULL);
+        }
+
+        // Depth Hierarchy
+        {
+            TextureDesc texDesc = {};
+            texDesc.mArraySize = 1;
+            texDesc.mDepth = 1;
+            texDesc.mFormat = TinyImageFormat_R32_SFLOAT;
+            texDesc.mWidth = traceDims.x >> 1;
+            texDesc.mHeight = traceDims.y >> 1;
+            texDesc.mMipLevels = static_cast<uint32_t>(log2(texDesc.mWidth > texDesc.mHeight ? texDesc.mWidth : texDesc.mHeight)) + 1;
+            texDesc.mSampleCount = SAMPLE_COUNT_1;
+            texDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            texDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
+            texDesc.pName = "Depth Hierarchy";
+
+            TextureLoadDesc loadDesc = {};
+            loadDesc.pDesc = &texDesc;
+            loadDesc.ppTexture = &pDepthHierarchy;
+            addResource(&loadDesc, NULL);
+        }
+
+        // Debug GI Render Target
+        {
+            RenderTargetDesc rtDesc = {};
+            rtDesc.mArraySize = 1;
+            rtDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 1.0f } };
+            rtDesc.mDepth = 1;
+            rtDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+            rtDesc.mHeight = traceDims.y;
+            rtDesc.mWidth = traceDims.x;
+            rtDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
+            rtDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+            rtDesc.mSampleCount = SAMPLE_COUNT_1;
+            rtDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+
+            rtDesc.pName = "Debug GI";
+            addRenderTarget(pRenderer, &rtDesc, &pRenderTargetDebugGI);
+        }
+    }
+    void addGIResources()
+    {
+        // GI Constants
+        {
+            BufferLoadDesc bufferDesc = {};
+            bufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            bufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+            bufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+            bufferDesc.mDesc.mSize = sizeof(GIConstantData);
+            bufferDesc.mDesc.pName = "Ray Gen Uniform";
+            bufferDesc.pData = NULL;
+            for (uint32_t i = 0; i < gDataBufferCount; ++i)
+            {
+                bufferDesc.ppBuffer = &pGIConstants[i];
+                addResource(&bufferDesc, NULL);
+            }
+        }
+        // GPU Hash Keys
+        {
+            BufferLoadDesc bufferDesc = {};
+            bufferDesc.mDesc.mSize = GPU_HASH_SIZE * sizeof(uint32_t);
+            bufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+            bufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+            bufferDesc.mDesc.mFirstElement = 0;
+            bufferDesc.mDesc.mElementCount = GPU_HASH_SIZE;
+            bufferDesc.mDesc.mStructStride = sizeof(uint32_t);
+            bufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+            bufferDesc.pData = NULL;
+            bufferDesc.mDesc.pName = "GPU Hash Keys";
+            bufferDesc.ppBuffer = &pGPUHashKeys;
+            addResource(&bufferDesc, NULL);
+        }
+        // GPU Hash Values
+        {
+            BufferLoadDesc bufferDesc = {};
+            bufferDesc.mDesc.mSize = GPU_HASH_ITEMS_PER_VAL * GPU_HASH_SIZE * sizeof(uint32_t);
+            bufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+            bufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+            bufferDesc.mDesc.mFirstElement = 0;
+            bufferDesc.mDesc.mElementCount = GPU_HASH_ITEMS_PER_VAL * GPU_HASH_SIZE;
+            bufferDesc.mDesc.mStructStride = sizeof(uint32_t);
+            bufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+            bufferDesc.pData = NULL;
+            bufferDesc.mDesc.pName = "GPU Hash Vals";
+            bufferDesc.ppBuffer = &pGPUHashValues;
+            addResource(&bufferDesc, NULL);
+        }
+        // Cascade Textures
+        {
+            // L0
+            char name[20];
+            for (uint32_t i = 0; i < CASCADE_COUNT; ++i)
+            {
+                snprintf(name, 20, "CascadeL0 %d", i);
+                TextureDesc texDesc = {};
+                texDesc.mArraySize = 1;
+                texDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
+                texDesc.mHeight = CASCADE_SIZE;
+                texDesc.mWidth = CASCADE_SIZE;
+                texDesc.mDepth = CASCADE_SIZE;
+                texDesc.mMipLevels = 1;
+                texDesc.mSampleCount = SAMPLE_COUNT_1;
+                texDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+                texDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+                texDesc.pName = name;
+                TextureLoadDesc loadDesc = {};
+                loadDesc.pDesc = &texDesc;
+                loadDesc.ppTexture = &pProbeVolumesL0[i];
+                addResource(&loadDesc, NULL);
+            }
+
+            // L1
+            for (uint32_t i = 0; i < CASCADE_L1_TEXTURES_COUNT; ++i)
+            {
+                snprintf(name, 20, "CascadeL1 %d ch %d", i / CASCADE_L1_CHANNELS_COUNT, i % CASCADE_L1_CHANNELS_COUNT);
+                TextureDesc texDesc = {};
+                texDesc.mArraySize = 1;
+                texDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
+                texDesc.mHeight = CASCADE_SIZE;
+                texDesc.mWidth = CASCADE_SIZE;
+                texDesc.mDepth = CASCADE_SIZE;
+                texDesc.mMipLevels = 1;
+                texDesc.mSampleCount = SAMPLE_COUNT_1;
+                texDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+                texDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+                texDesc.pName = name;
+                TextureLoadDesc loadDesc = {};
+                loadDesc.pDesc = &texDesc;
+                loadDesc.ppTexture = &pProbeVolumesL1[i];
+                addResource(&loadDesc, NULL);
+            }
+        }
+
+        // Blue Noise
+        {
+            // Sprites texture
+            TextureLoadDesc textureDesc = {};
+            textureDesc.ppTexture = &pBlueNoise;
+            textureDesc.pFileName = "blueNoise.tex";
+            addResource(&textureDesc, NULL);
+        }
+        // Light Grid Counter
+        {
+            BufferLoadDesc lightGridCountBufferDesc = {};
+            lightGridCountBufferDesc.mDesc.mSize = GRID_CELL_COUNT * sizeof(uint32_t);
+            lightGridCountBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+            lightGridCountBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+            lightGridCountBufferDesc.mDesc.mFirstElement = 0;
+            lightGridCountBufferDesc.mDesc.mElementCount = GRID_CELL_COUNT;
+            lightGridCountBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
+            lightGridCountBufferDesc.pData = NULL;
+            lightGridCountBufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+            lightGridCountBufferDesc.mDesc.pName = "Light Grid Count Buffer Desc";
+            lightGridCountBufferDesc.ppBuffer = &pLightGridCount;
+            lightGridCountBufferDesc.mForceReset = true;
+            addResource(&lightGridCountBufferDesc, NULL);
+        }
+        // Light Grid
+        {
+            BufferLoadDesc lightGridDataBufferDesc = {};
+            lightGridDataBufferDesc.mDesc.mElementCount = MAX_LIGHTS_PER_CELL * GRID_CELL_COUNT;
+            lightGridDataBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
+            lightGridDataBufferDesc.mDesc.mSize = lightGridDataBufferDesc.mDesc.mElementCount * lightGridDataBufferDesc.mDesc.mStructStride;
+            lightGridDataBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+            lightGridDataBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+            lightGridDataBufferDesc.mDesc.mFirstElement = 0;
+            lightGridDataBufferDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+            lightGridDataBufferDesc.pData = NULL;
+            lightGridDataBufferDesc.mDesc.pName = "Light Grid Data Buffer Desc";
+            lightGridDataBufferDesc.ppBuffer = &pLightGrid;
+            addResource(&lightGridDataBufferDesc, NULL);
+        }
+    }
+    // Deallocation
+    /************************************************************************/
+    void removeGIResourcesScreenSize()
+    {
+        for (uint32_t i = 0; i < INTERMEDIATE_TEXTURES_COUNT; ++i)
+        {
+            removeResource(pIntermediateTexturesGI[i]);
+        }
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            removeResource(pReservoirsGI[i]);
+        }
+        for (uint32_t i = 0; i < 2; ++i)
+        {
+            removeResource(pHistoryTextures[i]);
+        }
+        removeResource(pDepthHierarchy);
+        removeRenderTarget(pRenderer, pRenderTargetDebugGI);
+    }
+    void removeGIResources()
+    {
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            removeResource(pGIConstants[i]);
+        }
+        removeResource(pBlueNoise);
+        removeResource(pGPUHashKeys);
+        removeResource(pGPUHashValues);
+        removeResource(pAtomicSPD);
+        removeResource(pRayCount);
+        removeResource(pDispatchArgs);
+        removeResource(pLightGridCount);
+        removeResource(pLightGrid);
+        for (uint32_t i = 0; i < CASCADE_COUNT; i++)
+        {
+            removeResource(pProbeVolumesL0[i]);
+        }
+        for (uint32_t i = 0; i < CASCADE_L1_TEXTURES_COUNT; i++)
+        {
+            removeResource(pProbeVolumesL1[i]);
+        }
+    }
+
+    void addGIShaders()
+    {
+        // Debug GI
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mVert.pFileName = "fsq.vert";
+            shaderDesc.mFrag.pFileName = "DebugGI.frag";
+            addShader(pRenderer, &shaderDesc, &pShaderDebugGI);
+        }
+        // Light Grid
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "LightGrid.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderLightGrid);
+        }
+        // Compute GI Inputs
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "ComputeGIInputs.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderComputeGIInputs);
+        }
+
+        // Depth Hierarchy
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "DepthSPD.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderSPD);
+        }
+
+        // Ray March
+        {
+            ShaderLoadDesc shaderDesc = {};
+#if defined(RAY_MARCHING_ENABLED)
+            shaderDesc.mComp.pFileName = "PreTrace_RayMarch.comp";
+#else
+            shaderDesc.mComp.pFileName = "PreTrace.comp";
+#endif
+            addShader(pRenderer, &shaderDesc, &pShaderPreTrace);
+        }
+
+        // Dispatch Args
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "PrepareDispatchArgs.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderDispatchArgs);
+        }
+
+        // RayGen
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "RayGen.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderRayGen);
+        }
+
+#if 0
+        // Shade Hits
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "ShadeHits.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderShadeHits);
+        }
+#endif
+
+        // Clear Hash
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "ClearGpuHash.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderClearHash);
+        }
+
+        // Radiance Hash
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "RadianceHash.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderRadianceHash);
+        }
+
+        // Resolve radiance Hash
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "ResolveRadianceHash.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderResolveRadianceHash);
+        }
+
+        // Temporal resample
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "TemporalResample.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderTemporalResample);
+        }
+
+        // Resample
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "Resample.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderResample);
+        }
+
+        // Prefilter
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "Prefilter.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderPrefilter);
+        }
+
+        // HistoryFix
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "HistoryFix.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderHistoryFix);
+        }
+
+        // Post Blur
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "PostBlur0.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderPostBlur[0]);
+
+            shaderDesc = {};
+            shaderDesc.mComp.pFileName = "PostBlur1.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderPostBlur[1]);
+        }
+
+        // Cascades
+        {
+            char name[20];
+            for (uint32_t i = 0; i < CASCADE_COUNT; i++)
+            {
+                snprintf(name, 20, "TraceProbes%d.comp", i);
+                ShaderLoadDesc shaderDesc = {};
+                shaderDesc.mComp.pFileName = name;
+                addShader(pRenderer, &shaderDesc, &pShaderTraceProbes[i]);
+            }
+        }
+#if 0
+
+        // Copy Depth
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "CopyDepth.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderCopyDepth);
+        }
+
+        // Reproject Hits
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "ReprojectHits.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderReprojectHits);
+        }
+        // Write Prev Col
+        {
+            ShaderLoadDesc shaderDesc = {};
+            shaderDesc.mComp.pFileName = "WritePrevCol.comp";
+            addShader(pRenderer, &shaderDesc, &pShaderWritePrevCol);
+        }
+
+#endif
+    }
+
+    void addGIPipelines()
+    {
+        RasterizerStateDesc rasterizerStateCullNoneDesc = { CULL_MODE_NONE };
+        PipelineDesc        pipelineDesc = {};
+        PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(SrtRayTrace, Persistent), SRT_LAYOUT_DESC(SrtRayTrace, PerFrame),
+                             SRT_LAYOUT_DESC(SrtRayTrace, PerBatch), NULL);
+
+        // Compute GI inputs
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderComputeGIInputs;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineComputeGIInputs);
+        }
+
+        // Depth Hierarchy generation with FFX SPD
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderSPD;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineSPD);
+        }
+
+        // Pre trace with optional ray marching
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderPreTrace;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelinePreTrace);
+        }
+
+        // Dispatch Args
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderDispatchArgs;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineDispatchArgs);
+        }
+
+        // RayGen
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderRayGen;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineRayGen);
+        }
+
+#if 0
+        // Shade Hits
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderShadeHits;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineShadeHits);
+        }
+#endif
+
+        // Clear GPU Hash
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderClearHash;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineClearHash);
+        }
+
+        // Radiance Hash
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderRadianceHash;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineRadianceHash);
+        }
+
+        // Resolve radiance Hash
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderResolveRadianceHash;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineResolveRadianceHash);
+        }
+
+        // Temporal resample
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderTemporalResample;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineTemporalResample);
+        }
+
+        // Resample
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderResample;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineResample);
+        }
+
+        // Prefilter
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderPrefilter;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelinePrefilter);
+        }
+
+        // History fix
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderHistoryFix;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineHistoryFix);
+        }
+
+        // Post Blur
+        { { pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+        ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+        computePipelineSettings.pShaderProgram = pShaderPostBlur[0];
+        addPipeline(pRenderer, &pipelineDesc, &pPipelinePostBlur[0]);
+    }
+    {
+        pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+        ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+        computePipelineSettings.pShaderProgram = pShaderPostBlur[1];
+        addPipeline(pRenderer, &pipelineDesc, &pPipelinePostBlur[1]);
+    }
+}
+// Light Grid
+{
+    pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+    ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+    computePipelineSettings.pShaderProgram = pShaderLightGrid;
+    addPipeline(pRenderer, &pipelineDesc, &pPipelineLightGrid);
+}
+// Trace Probes
+{
+    pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+    ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+    for (uint32_t i = 0; i < CASCADE_COUNT; i++)
+    {
+        computePipelineSettings.pShaderProgram = pShaderTraceProbes[i];
+        addPipeline(pRenderer, &pipelineDesc, &pPipelineTraceProbes[i]);
+    }
+}
+#if 0
+
+        // Copy Depth
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderCopyDepth;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineCopyDepth);
+        }
+
+        // Reproject Hits
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderReprojectHits;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineReprojectHits);
+        }
+
+        // Write Prev Color
+        {
+            pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
+            ComputePipelineDesc& computePipelineSettings = pipelineDesc.mComputeDesc;
+            computePipelineSettings.pShaderProgram = pShaderWritePrevCol;
+            addPipeline(pRenderer, &pipelineDesc, &pPipelineWritePrevCol);
+        }
+
+#endif
+// Debug GI
+{
+    pipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
+    GraphicsPipelineDesc& pipelineSettings = pipelineDesc.mGraphicsDesc;
+    pipelineSettings = { 0 };
+    pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    pipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
+    pipelineSettings.mRenderTargetCount = 1;
+    pipelineSettings.pColorFormats = &pRenderTargetDebugGI->mFormat;
+    pipelineSettings.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
+    pipelineSettings.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+    pipelineSettings.pShaderProgram = pShaderDebugGI;
+    addPipeline(pRenderer, &pipelineDesc, &pPipelineDebugGI);
+}
+}
+
+// Render Passes
+/************************************************************************/
+
+void computeGI(Cmd* cmd)
+{
+    cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "RTGI");
+    // Resource Transition
+    {
+        TextureBarrier tBarrier;
+        tBarrier = { FILTERED_RESULT, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+        cmdResourceBarrier(cmd, 0, NULL, 1, &tBarrier, 0, NULL);
+    }
+
+    // Preparation
+    {
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Preparation");
+
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Compute Light Grid");
+        computeLightGrid(cmd);
+        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Compute GI Inputs");
+        computeGIInputs(cmd);
+        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+
+#if defined(RAY_MARCHING_ENABLED)
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Compute Depth Hierarchy");
+        computeDepthHierarchy(cmd);
+        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+#endif
+
+        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+    }
+
+    // Sampling
+    {
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Sampling");
+
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Ray March");
+        rayMarch(cmd);
+        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Prepare Dispatch Args Ray Gen");
+        prepareDispatchArgs(cmd);
+        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Trace Probes");
+        traceProbes(cmd);
+        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Ray Gen");
+        rayGen(cmd);
+        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+
+        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+    }
+
+    // Denoising
+    {
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Denoising");
+
+        if (gRadianceHashEnabled)
+        {
+            cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Clear for radiance hash");
+            clearHash(cmd);
+            cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+
+            cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Populate radiance hash");
+            applyRadianceHash(cmd);
+            cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+        }
+
+        {
+            cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Temporal resample");
+            temporalResample(cmd);
+            cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+        }
+
+        {
+            cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Resample");
+            resample(cmd);
+            cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+        }
+
+        {
+            cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Clear for frustum hash");
+            clearHash(cmd);
+            cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+        }
+
+        {
+            cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Prefilter");
+            prefilter(cmd);
+            cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+        }
+
+        {
+            cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "History fix");
+            historyFix(cmd);
+            cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+        }
+
+        if (gPostBlur)
+        {
+            cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Post blur");
+            postBlur(cmd);
+            cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+        }
+
+        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+    }
+
+    // Resource Transition
+    {
+        TextureBarrier tBarrier;
+        tBarrier = { FILTERED_RESULT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+        cmdResourceBarrier(cmd, 0, NULL, 1, &tBarrier, 0, NULL);
+    }
+    // --------------------
+    // Debug
+    cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Debug GI");
+    debugGI(cmd);
+    cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+
+    cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
+}
+
+uint32_t computeDispatchSize(uint32_t threadCount, uint32_t numThreads) { return (threadCount + numThreads - 1) / numThreads; }
+
+void computeLightGrid(Cmd* cmd)
+{
+    if (gIndirectPointLights)
+    {
+        uint32_t dispatchCount = (uint32_t)(MAX_LIGHT_COUNT / 256);
+        cmdBindPipeline(cmd, pPipelineLightGrid);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        cmdDispatch(cmd, dispatchCount, 1, 1);
+    }
+}
+
+void computeGIInputs(Cmd* cmd)
+{
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelineComputeGIInputs);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        uint2    traceDims = GetTraceDims();
+        uint32_t groupX = computeDispatchSize(traceDims.x, 8);
+        uint32_t groupY = computeDispatchSize(traceDims.y, 8);
+        cmdDispatch(cmd, groupX, groupY, 1);
+    }
+}
+void computeDepthHierarchy(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        TextureBarrier barrier[1] = { { pDepthHierarchy, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS } };
+        cmdResourceBarrier(cmd, 0, NULL, 1, barrier, 0, NULL);
+    }
+
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelineSPD);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        uint2    traceDims = GetTraceDims();
+        uint32_t groupX = computeDispatchSize(traceDims.x, 64);
+        uint32_t groupY = computeDispatchSize(traceDims.y, 64);
+        cmdDispatch(cmd, groupX, groupY, 1);
+    }
+
+    // Resource Transition
+    {
+        TextureBarrier barrier[1] = { { pDepthHierarchy, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE } };
+        cmdResourceBarrier(cmd, 0, NULL, 1, barrier, 0, NULL);
+    }
+}
+void traceProbes(Cmd* cmd)
+{
+    if (!gSecondBounceEnabled)
+    {
+        return;
+    }
+
+    // Resource Transition
+    for (int i = 0; i < CASCADE_COUNT; ++i)
+    {
+        TextureBarrier tBarriers[4];
+
+        tBarriers[0] = { pProbeVolumesL0[i], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        tBarriers[1] = { pProbeVolumesL1[i * CASCADE_L1_CHANNELS_COUNT + 0], RESOURCE_STATE_SHADER_RESOURCE,
+                         RESOURCE_STATE_UNORDERED_ACCESS };
+        tBarriers[2] = { pProbeVolumesL1[i * CASCADE_L1_CHANNELS_COUNT + 1], RESOURCE_STATE_SHADER_RESOURCE,
+                         RESOURCE_STATE_UNORDERED_ACCESS };
+        tBarriers[3] = { pProbeVolumesL1[i * CASCADE_L1_CHANNELS_COUNT + 2], RESOURCE_STATE_SHADER_RESOURCE,
+                         RESOURCE_STATE_UNORDERED_ACCESS };
+
+        cmdResourceBarrier(cmd, 0, NULL, 4, tBarriers, 0, NULL);
+    }
+
+    // Execution
+    for (int i = 0; i < CASCADE_COUNT; ++i)
+    {
+        cmdBindPipeline(cmd, pPipelineTraceProbes[i]);
+
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+
+        const uint32_t groupX = computeDispatchSize(CASCADE_SIZE, 4);
+        const uint32_t groupY = computeDispatchSize(CASCADE_SIZE, 4);
+        const uint32_t groupZ = computeDispatchSize(CASCADE_SIZE, 4);
+        cmdDispatch(cmd, groupX, groupY, groupZ);
+    }
+
+    // Resource Transition
+    for (int i = 0; i < CASCADE_COUNT; ++i)
+    {
+        TextureBarrier tBarriers[4];
+
+        tBarriers[0] = { pProbeVolumesL0[i], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+
+        tBarriers[1] = { pProbeVolumesL1[i * CASCADE_L1_CHANNELS_COUNT + 0], RESOURCE_STATE_UNORDERED_ACCESS,
+                         RESOURCE_STATE_SHADER_RESOURCE };
+        tBarriers[2] = { pProbeVolumesL1[i * CASCADE_L1_CHANNELS_COUNT + 1], RESOURCE_STATE_UNORDERED_ACCESS,
+                         RESOURCE_STATE_SHADER_RESOURCE };
+        tBarriers[3] = { pProbeVolumesL1[i * CASCADE_L1_CHANNELS_COUNT + 2], RESOURCE_STATE_UNORDERED_ACCESS,
+                         RESOURCE_STATE_SHADER_RESOURCE };
+
+        cmdResourceBarrier(cmd, 0, NULL, 4, tBarriers, 0, NULL);
+    }
+}
+
+void rayMarch(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        TextureBarrier barrier[1] = { { PREFETCHED_GBUFFER, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS } };
+        cmdResourceBarrier(cmd, 0, NULL, 1, barrier, 0, NULL);
+    }
+
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelinePreTrace);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        uint2    traceDims = GetTraceDims();
+        uint32_t groupX = computeDispatchSize(traceDims.x, 8);
+        uint32_t groupY = computeDispatchSize(traceDims.y, 8);
+        cmdDispatch(cmd, groupX, groupY, 1);
+    }
+}
+
+void prepareDispatchArgs(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        const uint32_t tBarrNum = 2;
+        uint32_t       tBarrCounter = 0;
+        TextureBarrier tBarriers[tBarrNum];
+        tBarriers[tBarrCounter++] = { RAYGEN_OUTPUT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        tBarriers[tBarrCounter++] = { RAYLIST, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        const uint32_t barrNum = 2;
+        uint32_t       barrCounter = 0;
+        BufferBarrier  barriers[barrNum];
+        barriers[barrCounter++] = { pRayCount, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        barriers[barrCounter++] = { pDispatchArgs, RESOURCE_STATE_INDIRECT_ARGUMENT, RESOURCE_STATE_UNORDERED_ACCESS };
+        cmdResourceBarrier(cmd, barrNum, barriers, tBarrNum, tBarriers, 0, NULL);
+    }
+
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelineDispatchArgs);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        cmdDispatch(cmd, 1, 1, 1);
+    }
+}
+
+void rayGen(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        const uint32_t barrNum = 2;
+        uint32_t       barrCounter = 0;
+        BufferBarrier  barriers[barrNum];
+        barriers[barrCounter++] = { pRayCount, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        barriers[barrCounter++] = { pDispatchArgs, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT };
+        cmdResourceBarrier(cmd, barrNum, barriers, 0, NULL, 0, NULL);
+    }
+
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelineRayGen);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        cmdExecuteIndirect(cmd, INDIRECT_DISPATCH, 1, pDispatchArgs, 0, NULL, 0);
+    }
+
+    // Resource Transition
+    {
+        TextureBarrier tBarriers[1] = { { RAYGEN_OUTPUT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS } };
+        cmdResourceBarrier(cmd, 0, NULL, 1, tBarriers, 0, NULL);
+    }
+}
+
+void clearHash(Cmd* cmd)
+{
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelineClearHash);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        const uint32_t groupX = computeDispatchSize(GPU_HASH_SIZE, 64);
+        cmdDispatch(cmd, groupX, 1, 1);
+    }
+
+    // Resource Transition
+    {
+        const uint32_t barrNum = 2;
+        uint32_t       barrCounter = 0;
+        BufferBarrier  barriers[barrNum];
+        barriers[barrCounter++] = { pGPUHashKeys, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        barriers[barrCounter++] = { pGPUHashValues, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        cmdResourceBarrier(cmd, barrNum, barriers, 0, NULL, 0, NULL);
+    }
+}
+
+void applyRadianceHash(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        const uint32_t tBarrNum = 1;
+        uint32_t       tBarrCounter = 0;
+        TextureBarrier tBarriers[tBarrNum];
+        tBarriers[tBarrCounter++] = { RAYGEN_OUTPUT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        cmdResourceBarrier(cmd, 0, NULL, tBarrNum, tBarriers, 0, NULL);
+    }
+
+    uint2    traceDims = GetTraceDims();
+    uint32_t groupX = computeDispatchSize(traceDims.x, 8);
+    uint32_t groupY = computeDispatchSize(traceDims.y, 8);
+
+    // Populate hash
+    {
+        cmdBindPipeline(cmd, pPipelineRadianceHash);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        cmdDispatch(cmd, groupX, groupY, 1);
+    }
+
+    // Resource Transition
+    {
+        const uint32_t barrNum = 2;
+        uint32_t       barrCounter = 0;
+        BufferBarrier  barriers[barrNum];
+        barriers[barrCounter++] = { pGPUHashKeys, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        barriers[barrCounter++] = { pGPUHashValues, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        cmdResourceBarrier(cmd, barrNum, barriers, 0, NULL, 0, NULL);
+    }
+
+    // Resolve hash
+    {
+        cmdBindPipeline(cmd, pPipelineResolveRadianceHash);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        cmdDispatch(cmd, groupX, groupY, 1);
+    }
+}
+
+void temporalResample(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        TextureBarrier tBarriers[3];
+        tBarriers[0] = { RAYGEN_OUTPUT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        tBarriers[1] = { LAST_RESERVOIRS, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        tBarriers[2] = { LAST_PREFETCHED_GBUFFER, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        cmdResourceBarrier(cmd, 0, NULL, 3, tBarriers, 0, NULL);
+    }
+
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelineTemporalResample);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        uint2    traceDims = GetTraceDims();
+        uint32_t groupX = computeDispatchSize(traceDims.x, 8);
+        uint32_t groupY = computeDispatchSize(traceDims.y, 8);
+        cmdDispatch(cmd, groupX, groupY, 1);
+    }
+}
+
+void resample(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        TextureBarrier tBarriers[4];
+        tBarriers[0] = { RAYGEN_OUTPUT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        tBarriers[1] = { LAST_FRAME, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        tBarriers[2] = { LAST_PREFETCHED_GBUFFER, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        tBarriers[3] = { INPUT_HISTORY, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        cmdResourceBarrier(cmd, 0, NULL, 4, tBarriers, 0, NULL);
+    }
+
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelineResample);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        uint2    traceDims = GetTraceDims();
+        uint32_t groupX = computeDispatchSize(traceDims.x, 8);
+        uint32_t groupY = computeDispatchSize(traceDims.y, 8);
+        cmdDispatch(cmd, groupX, groupY, 1);
+    }
+}
+
+void prefilter(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        TextureBarrier tBarriers[1];
+        tBarriers[0] = { LAST_FRAME_INTERMEDIATE, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        cmdResourceBarrier(cmd, 0, NULL, 1, tBarriers, 0, NULL);
+    }
+
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelinePrefilter);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        uint2    traceDims = GetTraceDims();
+        uint32_t groupX = computeDispatchSize(traceDims.x, 8);
+        uint32_t groupY = computeDispatchSize(traceDims.y, 8);
+        cmdDispatch(cmd, groupX, groupY, 1);
+    }
+
+    // Resource Transition
+    {
+        TextureBarrier tBarriers[2];
+        tBarriers[0] = { SPATIAL_WEIGHTS, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        tBarriers[1] = { HISTORY_FIX_INPUT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        cmdResourceBarrier(cmd, 0, NULL, 2, tBarriers, 0, NULL);
+    }
+}
+
+void historyFix(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        BufferBarrier bBarriers[2];
+        bBarriers[0] = { pGPUHashKeys, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        bBarriers[1] = { pGPUHashValues, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        TextureBarrier tBarriers[1];
+        tBarriers[0] = { FILTERED_RESULT, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        cmdResourceBarrier(cmd, 2, bBarriers, 1, tBarriers, 0, NULL);
+    }
+
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelineHistoryFix);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        uint2    traceDims = GetTraceDims();
+        uint32_t groupX = computeDispatchSize(traceDims.x, 8);
+        uint32_t groupY = computeDispatchSize(traceDims.y, 8);
+        cmdDispatch(cmd, groupX, groupY, 1);
+    }
+}
+
+void postBlur(Cmd* cmd)
+{
+    uint2    traceDims = GetTraceDims();
+    uint32_t groupX = computeDispatchSize(traceDims.x, 8);
+    uint32_t groupY = computeDispatchSize(traceDims.y, 8);
+    // Running post blurs twice so that it goes back to the original target
+    for (int i = 0; i < 2; i++)
+    {
+        // Resource Transition
+        {
+            TextureBarrier tBarriers[1];
+            tBarriers[0] = { POST_BLUR_SOURCE, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+            cmdResourceBarrier(cmd, 0, NULL, 1, tBarriers, 0, NULL);
+        }
+        cmdBindPipeline(cmd, pPipelinePostBlur[i % 2]);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        cmdDispatch(cmd, groupX, groupY, 1);
+    }
+}
+
+#if 0
+void shadeHits(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        const uint32_t tBarrNum = 1;
+        uint32_t       tBarrCounter = 0;
+        TextureBarrier tBarriers[tBarrNum];
+        tBarriers[tBarrCounter++] = { pIntermediateGI1, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        const uint32_t barrNum = 2;
+        uint32_t       barrCounter = 0;
+        BufferBarrier  barriers[barrNum];
+        barriers[barrCounter++] = { pRayCount, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        barriers[barrCounter++] = { pDispatchArgs, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_INDIRECT_ARGUMENT };
+        cmdResourceBarrier(cmd, barrNum, barriers, tBarrNum, tBarriers, 0, NULL);
+    }
+
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelineShadeHits);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        cmdExecuteIndirect(cmd, INDIRECT_DISPATCH, 1, pDispatchArgs, 0, NULL, 0);
+    }
+}
+
+
+void reprojectHits(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        const uint32_t tBarrNum = 2;
+        uint32_t       tBarrCounter = 0;
+        TextureBarrier tBarriers[tBarrNum];
+        tBarriers[tBarrCounter++] = { pIntermediateGI1, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+        tBarriers[tBarrCounter++] = { pIntermediateGI2, RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+
+        cmdResourceBarrier(cmd, 0, NULL, tBarrNum, tBarriers, 0, NULL);
+    }
+
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelineReprojectHits);
+        cmdBindDescriptorSet(cmd, 0, pDescriptorRayTracePerBatch);
+        const uint32_t numThreads = 8;
+        const uint32_t groupX = round_up(pNormalTexture->mWidth, numThreads) / numThreads;
+        const uint32_t groupY = round_up(pNormalTexture->mHeight, numThreads) / numThreads;
+        cmdDispatch(cmd, groupX, groupY, 1);
+    }
+}
+#endif
+void debugGI(Cmd* cmd)
+{
+    // Resource Transition
+    {
+        const uint32_t      rtBarrNum = 1;
+        uint32_t            rtBarrCounter = 0;
+        RenderTargetBarrier rtBarriers[rtBarrNum];
+        rtBarriers[rtBarrCounter++] = { pRenderTargetDebugGI, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET };
+
+        cmdResourceBarrier(cmd, 0, NULL, 0, NULL, rtBarrNum, rtBarriers);
+    }
+
+    // Execution
+    {
+        cmdBindPipeline(cmd, pPipelineDebugGI);
+
+        BindRenderTargetsDesc bindRenderTargets = {};
+        bindRenderTargets.mRenderTargetCount = 1;
+        bindRenderTargets.mRenderTargets[0] = { pRenderTargetDebugGI, LOAD_ACTION_CLEAR };
+        cmdBindRenderTargets(cmd, &bindRenderTargets);
+        cmdSetViewport(cmd, 0.0f, 0.0f, (float)pRenderTargetDebugGI->mWidth, (float)pRenderTargetDebugGI->mHeight, 0.0f, 1.0f);
+        cmdSetScissor(cmd, 0, 0, pRenderTargetDebugGI->mWidth, pRenderTargetDebugGI->mHeight);
+
+        cmdDraw(cmd, 3, 0);
+
+        cmdBindRenderTargets(cmd, NULL);
+    }
+    // Resource Transition
+    {
+        const uint32_t      rtBarrNum = 1;
+        uint32_t            rtBarrCounter = 0;
+        RenderTargetBarrier rtBarriers[rtBarrNum];
+        rtBarriers[rtBarrCounter++] = { pRenderTargetDebugGI, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
+
+        cmdResourceBarrier(cmd, 0, NULL, 0, NULL, rtBarrNum, rtBarriers);
+    }
+}
+
+void setupDebugTexturesWindow()
+{
+    float2 screenSize = { (float)pRenderTargetVBPass->mWidth, (float)pRenderTargetVBPass->mHeight };
+    float2 texSize = screenSize * gDebugTextureScale;
+
+    gDebugTexturesWindowDesc = {};
+    gDebugTexturesWindowDesc.mStartPos = vec2(0.0f, screenSize.y - texSize.y - 50.f);
+    gDebugTexturesWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+    gDebugTexturesWindowDesc.pWindowTitle = "Debug RTs";
+    gDebugTexturesWindowDesc.mFlags =
+        UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
+
+    // register Lua
+    {
+        LuaWidgetVariableDesc luaVarDesc = {};
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pLabel = "Texture Scale";
+        luaVarDesc.pFloat = &gDebugTextureScale;
+        luaRegisterWidgetVariable(&luaVarDesc);
+    }
+}
+#endif
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+void cinematicPostFx(uint32_t currentCameraFrame)
+{
+    static float originalCameraWalkingSpeed = -1.0f;
+    float        focusDistance = 10.0f;
+    float        focalLen = 22.f;
+    float        aperture = 1.0f;
+    float        saturation = 0.5f;
+
+    const float3 noFilter = { 1.0f, 1.0f, 1.0f };
+    const float3 warmFilter = { 1.2f, 0.9f, 0.6f };
+    const float  lowMaxCOC = 0.5f;
+    const float  highMaxCOC = 0.2f;
+
+    float3 colorFilters = { 0.8f, 1.0f, 1.2f };
+    float  maxSensorCOC = lowMaxCOC;
+
+    if (originalCameraWalkingSpeed < 0.0f)
+    {
+        originalCameraWalkingSpeed = gCameraWalkingSpeed;
+    }
+
+    // act 1
+    // slightly desaturated, cooler tones and wider FOV to emphasize
+    // confines of the corridor. Slower speed to start with.
+    if (currentCameraFrame < 1000)
+    {
+        gCameraWalkingSpeed = originalCameraWalkingSpeed * 0.6f;
+    }
+
+    // act 2
+    // upstars balcony
+    // speed up again and add a warm color filter. return saturation to 1.
+    // bring in DOF to focus on items on the balcony
+    else if (currentCameraFrame >= 1000 && currentCameraFrame < 1300)
+    {
+        float t = (float)(currentCameraFrame - 1000) / 300.0f;
+        focusDistance = lerp(10.0f, 4.0f, t);
+        colorFilters = lerp({ 0.8f, 1.0f, 1.2f }, warmFilter, t);
+        maxSensorCOC = lerp(lowMaxCOC, highMaxCOC, t);
+        saturation = lerp(0.6f, 1.0f, t);
+        // focalLen = lerp(17.0f, 21.0f, t);
+        aperture = lerp(1.0f, 53.0f, t);
+
+        gCameraWalkingSpeed = lerp(originalCameraWalkingSpeed * 0.6f, originalCameraWalkingSpeed, t);
+    }
+    // continue act 2
+    else if (currentCameraFrame >= 1300 && currentCameraFrame < 3200)
+    {
+        focusDistance = 4.0f;
+        colorFilters = warmFilter;
+        maxSensorCOC = highMaxCOC;
+        saturation = 1.0f;
+        // focalLen = 21.0f;
+        aperture = 53.0f;
+
+        gCameraWalkingSpeed = originalCameraWalkingSpeed;
+    }
+    // act 3
+    // slow down, and bring attention to the tree. decrease aperture
+    // and increase focus distance
+    else if (currentCameraFrame >= 3200 && currentCameraFrame < 3500)
+    {
+        float t = (float)(currentCameraFrame - 3200) / 300.0f;
+        focusDistance = lerp(4.0f, 10.0f, t);
+        colorFilters = lerp(warmFilter, noFilter, t);
+        maxSensorCOC = highMaxCOC;
+        saturation = 1.0f;
+        // focalLen = 21.0f;
+        aperture = lerp(53.0f, 15.0f, t);
+
+        gCameraWalkingSpeed = lerp(originalCameraWalkingSpeed, originalCameraWalkingSpeed * 0.2f, t);
+    }
+    // act 4
+    // walking down stairs looking at photos
+    else if (currentCameraFrame >= 3500 && currentCameraFrame < 3900)
+    {
+        float t = (float)(currentCameraFrame - 3500) / 400.0f;
+        focusDistance = lerp(10.0f, 3.0f, t);
+        colorFilters = noFilter;
+        maxSensorCOC = highMaxCOC;
+        saturation = 1.0f;
+        // focalLen = 21.0f;
+        aperture = lerp(15.0f, 40.0f, t);
+
+        gCameraWalkingSpeed = lerp(originalCameraWalkingSpeed * 0.2f, originalCameraWalkingSpeed * 0.6f, t);
+    }
+    // continue act 4
+    else if (currentCameraFrame >= 3900 && currentCameraFrame < 5100)
+    {
+        focusDistance = 3.0f;
+        colorFilters = noFilter;
+        maxSensorCOC = highMaxCOC;
+        saturation = 1.0f;
+        // focalLen = 21.0f;
+        aperture = 40.0f;
+
+        gCameraWalkingSpeed = originalCameraWalkingSpeed * 0.6f;
+    }
+    // continue act 4
+    else if (currentCameraFrame >= 5100 && currentCameraFrame < 5400)
+    {
+        float t = (float)(currentCameraFrame - 5100) / 300.0f;
+        focusDistance = lerp(3.0f, 10.0f, t);
+        colorFilters = noFilter;
+        maxSensorCOC = lerp(highMaxCOC, lowMaxCOC, t);
+        saturation = 1.0f;
+        // focalLen = 21.0f;
+        aperture = lerp(53.0f, 15.0f, t);
+    }
+    // continue act 4
+    else if (currentCameraFrame >= 5400 && currentCameraFrame < 5700)
+    {
+        float t = (float)(currentCameraFrame - 5400) / 300.0f;
+        focusDistance = lerp(10.0f, 4.0f, t);
+        colorFilters = noFilter;
+        maxSensorCOC = lerp(lowMaxCOC, highMaxCOC, t);
+        saturation = 1.0f;
+        aperture = lerp(15.0f, 53.0f, t);
+
+        gCameraWalkingSpeed = lerp(originalCameraWalkingSpeed * 0.6f, originalCameraWalkingSpeed * 0.3f, t);
+    }
+    // act 5: past stairs through courtyard
+    else if (currentCameraFrame >= 5700 && currentCameraFrame < 6200)
+    {
+        float t = (float)(currentCameraFrame - 5700) / 500.0f;
+        focusDistance = lerp(4.0f, 10.0f, t);
+        colorFilters = lerp(noFilter, warmFilter, t);
+        maxSensorCOC = lerp(highMaxCOC, lowMaxCOC, t);
+        saturation = 1.0f;
+        aperture = lerp(53.0f, 10.f, t);
+        gCameraWalkingSpeed = lerp(originalCameraWalkingSpeed * 0.3f, originalCameraWalkingSpeed, t);
+    }
+    // continue act 5
+    else if (currentCameraFrame >= 6200 && currentCameraFrame < 7500)
+    {
+        focusDistance = 10.0f;
+        colorFilters = warmFilter;
+        maxSensorCOC = lowMaxCOC;
+        saturation = 1.0f;
+        aperture = 10.f;
+    }
+    // act 6: pan around the tree
+    else if (currentCameraFrame >= 7500 && currentCameraFrame < 7700)
+    {
+        float t = (float)(currentCameraFrame - 7500) / 200.0f;
+        focusDistance = 10.0f;
+        colorFilters = warmFilter;
+        maxSensorCOC = lerp(lowMaxCOC, highMaxCOC, t);
+        saturation = 1.0f;
+        aperture = lerp(10.f, 53.f, t);
+    }
+    // continue act 6
+    else if (currentCameraFrame >= 7700 && currentCameraFrame < 8200)
+    {
+        float t = (float)(currentCameraFrame - 7700) / 500.0f;
+        focusDistance = lerp(10.0f, 3.0f, t);
+        colorFilters = warmFilter;
+        maxSensorCOC = highMaxCOC;
+        saturation = 1.0f;
+        aperture = 53.0f;
+    }
+    // continue act 6
+    else if (currentCameraFrame >= 8200 && currentCameraFrame < 8900)
+    {
+        float t = (float)(currentCameraFrame - 8200) / 700.0f;
+        focusDistance = lerp(3.0f, 8.0f, t);
+        colorFilters = warmFilter;
+        maxSensorCOC = highMaxCOC;
+        saturation = 1.0f;
+        aperture = 53.0f;
+    }
+    // continue act 6
+    else if (currentCameraFrame >= 8900 && currentCameraFrame < 9800)
+    {
+        float t = (float)(currentCameraFrame - 8900) / 900.0f;
+        focusDistance = lerp(8.0f, 3.0f, t);
+        colorFilters = warmFilter;
+        maxSensorCOC = highMaxCOC;
+        saturation = 1.0f;
+        aperture = 53.0f;
+    }
+    // act 7
+    // transition to B&W when passing behind banner
+    else if (currentCameraFrame >= 9800 && currentCameraFrame < 10000)
+    {
+        float t = (float)(currentCameraFrame - 9800) / 200.0f;
+        focusDistance = lerp(9.0f, 10.0f, t);
+        colorFilters = lerp(warmFilter, noFilter, t);
+        maxSensorCOC = lerp(highMaxCOC, lowMaxCOC, t);
+        saturation = lerp(1.0f, 0.f, t);
+        aperture = lerp(53.0f, 10.0f, t);
+    }
+    // continue act 7
+    else if (currentCameraFrame >= 10000 && currentCameraFrame < 11000)
+    {
+        focusDistance = 10.0f;
+        colorFilters = noFilter;
+        maxSensorCOC = 0.5f;
+        saturation = 0.f;
+        aperture = 10.0f;
+    }
+    // act 8
+    // focus on fountain
+    else if (currentCameraFrame >= 11000 && currentCameraFrame < 11300)
+    {
+        float t = (float)(currentCameraFrame - 11000) / 300.0f;
+        focusDistance = lerp(9.0f, 5.0f, t);
+        colorFilters = noFilter;
+        maxSensorCOC = lerp(lowMaxCOC, highMaxCOC, t);
+        saturation = 0.f;
+        aperture = lerp(10.0f, 53.0f, t);
+    }
+    // act 9
+    // backwards towards hall
+    else if (currentCameraFrame >= 11300 && currentCameraFrame < 12250)
+    {
+        float t = (float)(currentCameraFrame - 11300) / 950.0f;
+        focusDistance = lerp(5.0f, 4.0f, t);
+        colorFilters = noFilter;
+        maxSensorCOC = highMaxCOC;
+        saturation = lerp(0.0f, 1.0f, t);
+        aperture = 53.0f;
+    }
+    // continue act 9
+    else if (currentCameraFrame >= 12250 && currentCameraFrame < 12500)
+    {
+        focusDistance = 4.0f;
+        colorFilters = noFilter;
+        maxSensorCOC = highMaxCOC;
+        saturation = 1.0f;
+        aperture = 53.0f;
+    }
+    // act 10
+    // focus on all in courtyard
+    else if (currentCameraFrame >= 12500 && currentCameraFrame < 12900)
+    {
+        float t = (float)(currentCameraFrame - 12500) / 400.0f;
+        focusDistance = lerp(4.0f, 10.0f, t);
+        colorFilters = noFilter;
+        maxSensorCOC = lerp(highMaxCOC, lowMaxCOC, t);
+        saturation = 1.0f;
+        aperture = lerp(53.0f, 15.0f, t);
+    }
+    // continue act 10
+    else if (currentCameraFrame >= 12900 && currentCameraFrame < 14000)
+    {
+        focusDistance = 10.0f;
+        colorFilters = noFilter;
+        maxSensorCOC = lowMaxCOC;
+        saturation = 1.0f;
+        aperture = 15.0f;
+    }
+    // transition to start state for the loop
+    else if (currentCameraFrame >= 14000 && currentCameraFrame < 14300)
+    {
+        float t = (float)(currentCameraFrame - 14000) / 300.0f;
+        focusDistance = 10.0f;
+        colorFilters = lerp(noFilter, { 0.8f, 1.0f, 1.2f }, t);
+        maxSensorCOC = lerp(highMaxCOC, lowMaxCOC, t);
+        saturation = lerp(1.0f, 0.6f, t);
+        aperture = lerp(53.0f, 1.0f, t);
+
+        gCameraWalkingSpeed = lerp(originalCameraWalkingSpeed * 0.6f, originalCameraWalkingSpeed, t);
+    }
+    // maintain start state until loop begins
+    else
+    {
+        focusDistance = 10.0f;
+        colorFilters = { 0.8f, 1.0f, 1.2f };
+        maxSensorCOC = lowMaxCOC;
+        saturation = 0.6f;
+        aperture = 1.0f;
+    }
+    gCameraPreset.camSettings.focusDistance = focusDistance;
+    gCameraPreset.camSettings.focalLen = focalLen;
+    gCameraPreset.camSettings.aperture = aperture;
+    gCameraPreset.camSettings.sensorWidth = 36.0f;
+    gCameraPreset.camSettings.sensorHeight = 24.0f;
+    gCameraPreset.camSettings.ISO = 100.0f;
+    gCameraPreset.postFXSettings.colorFilters = colorFilters;
+    gCameraPreset.postFXSettings.colorSaturation = saturation;
+    gCameraPreset.postFXSettings.maxSensorCOC = maxSensorCOC;
+    gCameraPreset.postFXSettings.stages = POST_FX_STAGE_DOF | POST_FX_STAGE_COLOR_FILTERS;
+}
+#endif
+}
+;
+
 DEFINE_APPLICATION_MAIN(Particle_System)

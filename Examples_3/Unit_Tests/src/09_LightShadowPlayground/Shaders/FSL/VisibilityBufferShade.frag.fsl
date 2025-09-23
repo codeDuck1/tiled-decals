@@ -549,15 +549,18 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	float2 texCoordDY = results.dy;
 	float2 texCoord = results.interp;
 
-	//Calculate pixel color using interpolated attributes
-	//reconstruct normal map Z from X and Y
+	// Get textures from arrays.
+	float4 diffuseColor = BASE_COLOR_DEFAULT;
+	float3 normalMap = NORMAL_DEFAULT;
+	float roughness = ROUGHNESS_DEFAULT;
+	float metallic = METALLIC_DEFAULT;
 
-	float4 normalMapData = f4(0);
-	float4 diffuseColor  = f4(0);
-	float4 specularColor = f4(0);
-	uint diffuseID  = meshIdx * TEXTURES_PER_MESH;
-	uint normID		= diffuseID + 1;
-	uint specID		= diffuseID + 2;
+	const uint diffuseID  = meshIdx * TEXTURES_PER_MESH;
+	const uint normID     = diffuseID + 1;
+	const uint specID	  = diffuseID + 2;
+
+	MeshConstants meshConstants = gMeshConstantsBuffer[meshIdx];
+	uint flags = ((meshConstants.materialID_flags >> FLAG_LOW_BIT) & FLAG_MASK);
 
 #ifdef ATLAS_FALLBACK
 
@@ -573,36 +576,60 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	float3 normalTexCoord = float3( texCoord, float(normPlacement.mAtlasSlice) );
 	float3 specularTexCoord = float3( texCoord, float(specPlacement.mAtlasSlice) );
 	
-	BeginNonUniformResourceIndex(diffuseAtlasIndex, MAX_ATLAS_COUNT);
-		diffuseColor = SampleGradTex2DArray(gAtlasTextures[diffuseAtlasIndex], gTextureSampler, diffuseTexCoord, texCoordDX, texCoordDY);
-	EndNonUniformResourceIndex();
+	{
+		BeginNonUniformResourceIndex(diffuseAtlasIndex, MAX_ATLAS_COUNT);
+			diffuseColor = SampleGradTex2DArray(gAtlasTextures[diffuseAtlasIndex], gTextureSampler, diffuseTexCoord, texCoordDX, texCoordDY);
+		EndNonUniformResourceIndex();
 
-	BeginNonUniformResourceIndex(normAtlasIndex, MAX_ATLAS_COUNT);
-		normalMapData = SampleGradTex2DArray(gAtlasTextures[normAtlasIndex], gTextureSampler, normalTexCoord, texCoordDX, texCoordDY);
-	EndNonUniformResourceIndex();
+		float4 normalMapData;
+		BeginNonUniformResourceIndex(normAtlasIndex, MAX_ATLAS_COUNT);
+			normalMapData = SampleGradTex2DArray(gAtlasTextures[normAtlasIndex], gTextureSampler, normalTexCoord, texCoordDX, texCoordDY);
+		EndNonUniformResourceIndex();
 
-	BeginNonUniformResourceIndex(specAtlasIndex, MAX_ATLAS_COUNT);
-		specularColor = SampleGradTex2DArray(gAtlasTextures[specAtlasIndex], gTextureSampler, specularTexCoord, texCoordDX, texCoordDY);
-	EndNonUniformResourceIndex();
+		normalMap = unpack_normal(normalMapData.ba);
+
+		float4 specularColor;
+		BeginNonUniformResourceIndex(specAtlasIndex, MAX_ATLAS_COUNT);
+			specularColor = SampleGradTex2DArray(gAtlasTextures[specAtlasIndex], gTextureSampler, specularTexCoord, texCoordDX, texCoordDY);
+		EndNonUniformResourceIndex();
+
+		// TODO: adapt this to a unified spec
+		roughness = specularColor.a;
+		metallic = specularColor.b;
+	}
 
 #else
 
-	BeginNonUniformResourceIndex(normID, MAX_TEXTURE_UNITS);
-		normalMapData = SampleGradTex2D(gAllTextures[normID],   gTextureSampler, texCoord, texCoordDX, texCoordDY);
-	EndNonUniformResourceIndex();
-	BeginNonUniformResourceIndex(diffuseID, MAX_TEXTURE_UNITS);
-		diffuseColor  = SampleGradTex2D(gAllTextures[diffuseID],  gTextureSampler, texCoord, texCoordDX, texCoordDY);
-	EndNonUniformResourceIndex();
-	BeginNonUniformResourceIndex(specID, MAX_TEXTURE_UNITS);
-		specularColor = SampleGradTex2D(gAllTextures[specID], gTextureSampler, texCoord, texCoordDX, texCoordDY);
-	EndNonUniformResourceIndex();
+	if(FLAG_IS_VALID(flags, MATERIAL_FLAG_BASE_COLOR_TEX))
+    {
+        BeginNonUniformResourceIndex(diffuseID, MAX_TEXTURE_UNITS);
+            diffuseColor  = SampleGradTex2D(gAllTextures[diffuseID],  gSamplerAnisotropic, texCoord, texCoordDX, texCoordDY);
+        EndNonUniformResourceIndex();
+    }
 
+	if(FLAG_IS_VALID(flags, MATERIAL_FLAG_NORMAL_TEX))
+	{
+		float4 normalMapData;
+
+		BeginNonUniformResourceIndex(normID, MAX_TEXTURE_UNITS);
+			normalMapData = SampleGradTex2D(gAllTextures[normID],   gTextureSampler, texCoord, texCoordDX, texCoordDY);
+		EndNonUniformResourceIndex();
+
+		normalMap = unpack_normal(normalMapData.ba);
+	}
+
+	if(FLAG_IS_VALID(flags, MATERIAL_FLAG_SPEC_TEX))
+	{
+		float4 specularColor;
+		BeginNonUniformResourceIndex(specID, MAX_TEXTURE_UNITS);
+			specularColor = SampleGradTex2D(gAllTextures[specID], gTextureSampler, texCoord, texCoordDX, texCoordDY);
+		EndNonUniformResourceIndex();
+
+		// TODO: adapt this to a unified spec
+		roughness = specularColor.a;
+		metallic = specularColor.b;
+	}
 #endif
-
-	// reconstruct encoded normals...
-	float3 reconstructedNormalMap;
-	reconstructedNormalMap.xy = normalMapData.ga * 2.f - 1.f;
-	reconstructedNormalMap.z = sqrt(saturate(1.f - dot(reconstructedNormalMap.xy, reconstructedNormalMap.xy)));
 
 	//Normal interpolation
 	float3x3 normals = make_f3x3_rows(
@@ -621,7 +648,7 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 
 	DerivativesOutput wPosDer = Cal3DDeriv(derivativesOut, wPositions);
 	DerivativesOutput uvDer = { float3(results.dx, 0.0),  float3(results.dy, 0.0) };
-	normal = perturb_normal(reconstructedNormalMap, normal, wPosDer, uvDer);
+	normal = perturb_normal(normalMap, normal, wPosDer, uvDer);
 
 	float shadowFactor = 1.0f;
 
@@ -650,15 +677,12 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 		shadowFactor = calcMSMShadowFactor(WorldPos);
 	}
 
-	float Roughness = clamp(specularColor.a, 0.05f, 0.99f);
-	float Metallic = specularColor.b;
-
 	float3 camPos = gCameraUniformBlock.mCameraPos.xyz;
 
 	float3 ViewVec = normalize(camPos.xyz - WorldPos.xyz);
 	float NoV = dot(normal, ViewVec);
 
-	bool isTwoSided = (geomSet == GEOMSET_ALPHA_CUTOUT) && (gMeshConstantsBuffer[meshIdx].twoSided == 1);
+	bool isTwoSided = FLAG_IS_VALID(flags, MATERIAL_FLAG_TWO_SIDED);
 	if(isTwoSided && NoV < 0.0)
 	{
 		//flip normal
@@ -689,14 +713,14 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 
 	// calculate color contribution from specular lighting
 	float3 F0 = f3(0.08); // 0.08 is the index of refraction
-	float3 SpecularColor = lerp(F0, diffuseColor.rgb, Metallic);
-	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), Metallic);
+	float3 SpecularColor = lerp(F0, diffuseColor.rgb, metallic);
+	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), metallic);
 
 	// Calculate Sun Illumation
 	float3 shadedColor = PBR_shadowFactor(
 					NoL, NoV, 
 					ViewVec, HalfVec, normal, 
-					DiffuseColor, SpecularColor, Roughness, Metallic, shadowFactor);
+					DiffuseColor, SpecularColor, roughness, metallic, shadowFactor);
 	shadedColor *= gCameraUniformBlock.mLight.lightColor.rgb * gCameraUniformBlock.mLight.lightColor.a * NoL * shadowFactor;
 
 	float ambientIntencity = 0.05f;

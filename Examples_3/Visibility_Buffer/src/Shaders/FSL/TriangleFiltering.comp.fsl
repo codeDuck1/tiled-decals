@@ -86,9 +86,14 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 	uint batchMeshIndex = filterDispatchGroupData.meshIndex;
 	uint batchGeomSet = ((filterDispatchGroupData.geometrySet_faceCount & BATCH_GEOMETRY_MASK) >> BATCH_GEOMETRY_LOW_BIT);
 	uint batchFaceCount =  ((filterDispatchGroupData.geometrySet_faceCount & BATCH_FACE_COUNT_MASK) >> BATCH_FACE_COUNT_LOW_BIT);
-	uint batchInputIndexOffset = (gMeshConstantsBuffer[batchMeshIndex].indexOffset + filterDispatchGroupData.indexOffset);
-	uint vertexOffset = gMeshConstantsBuffer[batchMeshIndex].vertexOffset;
-	bool twoSided = (gMeshConstantsBuffer[batchMeshIndex].twoSided == 1);
+
+	MeshConstants meshConstants = gMeshConstantsBuffer[batchMeshIndex];
+
+	uint batchInputIndexOffset = meshConstants.indexOffset + filterDispatchGroupData.indexOffset;
+	uint vertexOffset = meshConstants.vertexOffset;
+
+	uint flags = ((meshConstants.materialID_flags >> FLAG_LOW_BIT) & FLAG_MASK);
+	bool twoSided = FLAG_IS_VALID(flags, MATERIAL_FLAG_TWO_SIDED);
 
 	uint indices[3] = { 0, 0, 0 };
 	if (inGroupId.x < batchFaceCount)

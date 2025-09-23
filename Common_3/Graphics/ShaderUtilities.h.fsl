@@ -196,6 +196,38 @@ float random(float3 seed, float3 freq)
 	return frac(sin(dt) * 2105.2354f);
 }
 
+uint packR8G8B8A8(float4 v)
+{
+    v = saturate(v) * 255.0 + 0.5;
+    return (uint(v.r) & 0xFF) |
+           ((uint(v.g) & 0xFF) << 8) |
+           ((uint(v.b) & 0xFF) << 16) |
+           ((uint(v.a) & 0xFF) << 24);
+}
+
+float4 unpackR8G8B8A8(uint p)
+{
+    float r = (p & 0xFF) / 255.0;
+    float g = ((p >> 8) & 0xFF) / 255.0;
+    float b = ((p >> 16) & 0xFF) / 255.0;
+    float a = ((p >> 24) & 0xFF) / 255.0;
+    return float4(r, g, b, a);
+}
+
+uint packR8G8(float2 v)
+{
+    v = saturate(v) * 255.0 + 0.5;
+    return (uint(v.x) & 0xFF) |
+           ((uint(v.y) & 0xFF) << 8);
+}
+
+float2 unpackR8G8(uint p)
+{
+    float r = (p & 0xFF) / 255.0;
+    float g = ((p >> 8) & 0xFF) / 255.0;
+    return float2(r, g);
+}
+
 /************************************************************************/
 // Shading / PBR functions...
 /************************************************************************/

@@ -52,6 +52,7 @@ typedef struct ParticleSystemInitDesc
     Texture*  pDepthBuffer = NULL;
     Texture*  pShadowMap = NULL;
     Texture*  pRainTopDownMap = NULL;
+    Texture*  pCurlNoiseTexture = NULL;
     Texture** ppParticleTextures = NULL;
 
     Buffer* pParticlesBuffer = NULL;
@@ -83,6 +84,7 @@ typedef struct ParticleSystemInitDesc
     uint32_t mStatsBufferIndex = 0;
     uint32_t mShadowMapIndex = 0;
     uint32_t mShadedSceneIndex = 0;
+    uint32_t mCurlNoiseIndex = 0;
 
 } ParticleSystemInitDesc;
 

@@ -30,14 +30,12 @@
 
 #include "../../../Utilities/ThirdParty/OpenSource/Nothings/stb_ds.h"
 #include "../../../Resources/ResourceLoader/ThirdParty/OpenSource/cgltf/cgltf.h"
-
 #include "../../BunyArchive/Buny.h"
 
 #include "../../../Resources/ResourceLoader/ThirdParty/OpenSource/tinyimageformat/tinyimageformat_query.h"
 
 #define FILE_NAME_LEN     64
 #define MAX_PACKAGE_LIMIT 512
-static const uint16_t          TEX_IDX_INVALID = (uint16_t)-1;
 static const ResourceDirectory INTERMEDIATE_RD = RD_MIDDLEWARE_4;
 
 bool PackagingCleanup(PackagingData* pPackagingData, size_t gltfCount);
@@ -655,6 +653,7 @@ bool InitTextureMetadataForPackage(cgltf_data* pData, TexturePackagedDesc* outTe
     // Allocate buffer for textureIDs
     outTextureMetadata->mMeshCount = pData->meshes_count;
     outTextureMetadata->pTextureBundleIDs = (TextureBundleID*)tf_calloc(outTextureMetadata->mMeshCount, sizeof(TextureBundleID));
+    outTextureMetadata->pMaterialProps = (MaterialProps*)tf_calloc(outTextureMetadata->mMeshCount, sizeof(MaterialProps));
 
     // Allocate buffer for StreamZones
     outTextureMetadata->pStreamZones = (StreamZone*)tf_calloc(outTextureMetadata->mMeshCount, sizeof(StreamZone));
@@ -662,7 +661,7 @@ bool InitTextureMetadataForPackage(cgltf_data* pData, TexturePackagedDesc* outTe
 }
 
 /*
- * Collect all 3 texture indices for a specific mesh.
+ * Collect all 4 texture indices for a specific mesh.
  * Then pack it into a TextureBundleID along with the material flags.
  * Finally store it into the textureMetadata blob
  */
@@ -670,26 +669,62 @@ bool CollectTextureIndicesForPackage(cgltf_data* pData, uint32_t meshIndex, uint
                                      TexturePackagedDesc* outTextureMetadata)
 {
     ASSERT(outTextureMetadata != NULL);
+    ASSERT(outTextureMetadata->pMaterialProps != NULL);
     ASSERT(outTextureMetadata->pTextureBundleIDs != NULL);
 
     // Collect the material data to get the TextureIDs
-    TextureID       baseTexIndex = TEX_IDX_INVALID;
-    TextureID       specTexIndex = TEX_IDX_INVALID;
-    TextureID       normTexIndex = TEX_IDX_INVALID;
+    TextureID baseTexIndex = TEX_IDX_INVALID;
+    TextureID specTexIndex = TEX_IDX_INVALID;
+    TextureID normTexIndex = TEX_IDX_INVALID;
+    TextureID emisTexIndex = TEX_IDX_INVALID;
+
+    float4 baseColor = BASE_COLOR_DEFAULT;
+    float2 spec = SPEC_DEFAULT;
+    float  emissiveStrength = 0.f;
+
+    MaterialFlags matFlags = MATERIAL_FLAG_NONE;
+
     cgltf_material* pMaterial = pData->meshes[meshIndex].primitives[primitiveIndex].material;
     if (pMaterial->has_pbr_metallic_roughness)
     {
-        baseTexIndex = (TextureID)(pMaterial->pbr_metallic_roughness.base_color_texture.texture->image - pData->images);
-        specTexIndex = (TextureID)(pMaterial->pbr_metallic_roughness.metallic_roughness_texture.texture->image - pData->images);
+        if (pMaterial->pbr_metallic_roughness.base_color_texture.texture != NULL)
+        {
+            baseTexIndex = (TextureID)(pMaterial->pbr_metallic_roughness.base_color_texture.texture->image - pData->images);
+            matFlags |= MATERIAL_FLAG_BASE_COLOR_TEX;
+        }
+        else
+        {
+            baseColor =
+                float4(pMaterial->pbr_metallic_roughness.base_color_factor[0], pMaterial->pbr_metallic_roughness.base_color_factor[1],
+                       pMaterial->pbr_metallic_roughness.base_color_factor[2], pMaterial->pbr_metallic_roughness.base_color_factor[3]);
+        }
+
+        if (pMaterial->pbr_metallic_roughness.metallic_roughness_texture.texture != NULL)
+        {
+            specTexIndex = (TextureID)(pMaterial->pbr_metallic_roughness.metallic_roughness_texture.texture->image - pData->images);
+            matFlags |= MATERIAL_FLAG_SPEC_TEX;
+        }
+        else
+        {
+            spec = float2(pMaterial->pbr_metallic_roughness.roughness_factor, pMaterial->pbr_metallic_roughness.metallic_factor);
+        }
     }
+
     if (pMaterial->normal_texture.texture != NULL)
     {
         normTexIndex = (TextureID)(pMaterial->normal_texture.texture->image - pData->images);
+        matFlags |= MATERIAL_FLAG_NORMAL_TEX;
     }
 
-    LOGF(LogLevel::eINFO, "Texture IDs to bundle: base %d | spec %d | norm %d |", baseTexIndex, specTexIndex, normTexIndex);
+    if (pMaterial->has_emissive_strength)
+    {
+        emissiveStrength = pMaterial->emissive_strength.emissive_strength;
+        matFlags |= MATERIAL_FLAG_EMISSIVE;
+    }
 
-    MaterialFlags matFlags = MATERIAL_FLAG_NONE;
+    LOGF(LogLevel::eINFO, "Texture IDs to bundle: base %d | spec %d | norm %d | emis %d |", baseTexIndex, specTexIndex, normTexIndex,
+         emisTexIndex);
+
     switch (pMaterial->alpha_mode)
     {
     case cgltf_alpha_mode_blend:
@@ -707,7 +742,8 @@ bool CollectTextureIndicesForPackage(cgltf_data* pData, uint32_t meshIndex, uint
         matFlags |= MATERIAL_FLAG_TWO_SIDED;
     }
 
-    outTextureMetadata->pTextureBundleIDs[meshIndex] = PackTextureBundle(baseTexIndex, specTexIndex, normTexIndex, matFlags);
+    outTextureMetadata->pTextureBundleIDs[meshIndex] = PackTextureBundle(baseTexIndex, specTexIndex, normTexIndex);
+    outTextureMetadata->pMaterialProps[meshIndex] = PackMaterialProperties(baseColor, spec, emissiveStrength, matFlags);
 
     return true;
 }
@@ -893,10 +929,12 @@ bool StoreTexureMetadata(ResourceDirectory outRD, const char* outFileName, Textu
         totalWriteSize += fsWriteToStream(&fStream, &pTextureMetadata->mMeshCount, sizeof(size_t));
         totalWriteSize +=
             fsWriteToStream(&fStream, pTextureMetadata->pTextureBundleIDs, sizeof(TextureBundleID) * pTextureMetadata->mMeshCount);
+        totalWriteSize += fsWriteToStream(&fStream, pTextureMetadata->pMaterialProps, sizeof(MaterialProps) * pTextureMetadata->mMeshCount);
         totalWriteSize += fsWriteToStream(&fStream, pTextureMetadata->pStreamZones, sizeof(StreamZone) * pTextureMetadata->mMeshCount);
 
         if (totalWriteSize != (sizeof(size_t) + sizeof(size_t) + (sizeof(char) * totalBufferSize) + sizeof(size_t) +
-                               sizeof(TextureBundleID) * pTextureMetadata->mMeshCount + sizeof(StreamZone) * pTextureMetadata->mMeshCount))
+                               sizeof(TextureBundleID) * pTextureMetadata->mMeshCount +
+                               sizeof(MaterialProps) * pTextureMetadata->mMeshCount + sizeof(StreamZone) * pTextureMetadata->mMeshCount))
         {
             LOGF(eERROR, "Error in writing out the TexturePackagedDesc");
             status = false;
@@ -1095,7 +1133,6 @@ PackagingData ProcessMeshesForPackaging(ResourceDirectory inputDir, ResourceDire
                     TextureID        baseID = GET_COLOR_TEXID(*pBundleID);
                     TextureID        specID = GET_SPEC_TEXID(*pBundleID);
                     TextureID        normID = GET_NORMAL_TEXID(*pBundleID);
-                    TextureID        matFlags = GET_MATERIAL_FLAGS(*pBundleID);
 
                     // Each BundleID is processed separately, hence they all start at an index of 0
                     // However when we package the textures, they are packaged contiguously
@@ -1104,9 +1141,9 @@ PackagingData ProcessMeshesForPackaging(ResourceDirectory inputDir, ResourceDire
                     specID += (TextureID)prevTexBundleCount;
                     normID += (TextureID)prevTexBundleCount;
 
-                    *pBundleID = PackTextureBundle(baseID, specID, normID, matFlags);
-                    LOGF(LogLevel::eINFO, "Validate texture ID at Index %u : base %u | spec %u | norm %u | matFlags %u |", meshIndex,
-                         baseID, specID, normID, matFlags);
+                    *pBundleID = PackTextureBundle(baseID, specID, normID);
+                    LOGF(LogLevel::eINFO, "Validate texture ID at Index %u : base %u | spec %u | norm %u", meshIndex, baseID, specID,
+                         normID);
                 }
 
                 // Save the file names and nodeIDs to be packaged later
@@ -1217,6 +1254,12 @@ bool PackagingCleanup(PackagingData* pPackagingData, size_t geoCount)
             {
                 tf_free(pTextureMetadata->pTextureBundleIDs);
                 pTextureMetadata->pTextureBundleIDs = NULL;
+            }
+
+            if (pTextureMetadata->pMaterialProps != NULL)
+            {
+                tf_free(pTextureMetadata->pMaterialProps);
+                pTextureMetadata->pMaterialProps = NULL;
             }
 
             if (pTextureMetadata->pStreamZones != NULL)

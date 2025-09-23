@@ -1145,6 +1145,8 @@ Buffer*        pMarkerBuffer = {};
 const uint32_t gMarkerInitialValue = UINT32_MAX;
 const char*    gMarkerNames[] = { "Draw Visibility Buffer", "Compute Screen Space Shadows", "Shade Visibility Buffer" };
 
+Texture* gNullTextureResource = NULL;
+
 uint32_t gUIRenderingStepIndices[RENDERING_STEP_COUNT];
 COMPILE_ASSERT(TF_ARRAY_COUNT(gMarkerNames) == RENDERING_STEP_COUNT);
 #endif
@@ -5262,6 +5264,25 @@ public:
 
         threadSystemAddTask(gThreadSystem, LoadSkybox, NULL);
 
+        {
+            TextureDesc texDesc = {};
+            texDesc.mArraySize = 1;
+            texDesc.mDepth = 1;
+            texDesc.mFormat = TinyImageFormat_B8G8R8A8_SRGB;
+            texDesc.mWidth = 1;
+            texDesc.mHeight = 2;
+            texDesc.mMipLevels = 1;
+            texDesc.mSampleCount = SAMPLE_COUNT_1;
+            texDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            texDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+            texDesc.pName = "null_texture";
+
+            TextureLoadDesc loadDesc = {};
+            loadDesc.pDesc = &texDesc;
+            loadDesc.ppTexture = &gNullTextureResource;
+            addResource(&loadDesc, NULL);
+        }
+
         PackageLoadDesc packageLoadDesc = {};
         if (gUsingTextureAtlasFallback)
         {
@@ -5280,7 +5301,7 @@ public:
         packageLoadDesc.pOnGeometryLoadedUserData = NULL;
         packageLoadDesc.createAtlas = gUsingTextureAtlasFallback;
         packageLoadDesc.ppOutPackage = &pPackage;
-        bool pakLoaded = addResourcesFromPackage(&packageLoadDesc);
+        bool pakLoaded = addResourcesFromPackage(&packageLoadDesc, gNullTextureResource);
         if (!pakLoaded)
         {
             LOGF(LogLevel::eERROR, "Failed to load package.");
@@ -5311,7 +5332,7 @@ public:
         // Calculate mesh constants and filter containers
         for (uint32_t i = 0; i < gMeshCount; ++i)
         {
-            uint16_t matFlag = GET_MATERIAL_FLAGS(pPackage->pTextureMetadata->pTextureBundleIDs[i]);
+            uint16_t matFlag = pPackage->pTextureMetadata->pMaterialProps[i].mFlags;
             uint32_t geomSet = matFlag & (MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TRANSPARENT) ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
             visibilityBufferFilteredIndexCount[geomSet] += (pGeom->pDrawArgs + i)->mIndexCount;
             pVBMeshInstances[i].mGeometrySet = geomSet;
@@ -5321,8 +5342,7 @@ public:
 
             meshConstants[i].indexOffset = pGeom->pDrawArgs[i].mStartIndex;
             meshConstants[i].vertexOffset = pGeom->pDrawArgs[i].mVertexOffset;
-            meshConstants[i].materialID = i;
-            meshConstants[i].twoSided = (matFlag & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
+            meshConstants[i].materialID_flags = ((matFlag & FLAG_MASK) << FLAG_LOW_BIT) | ((i & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
         }
 
         removeResource(pGeomData);
@@ -5525,7 +5545,7 @@ public:
             exitMarkers();
         }
 #endif
-
+        removeResource(gNullTextureResource);
         removeResource(pGeom);
 
         tf_delete(pASM);

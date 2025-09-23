@@ -483,6 +483,8 @@ bstring          gOutputSupportsHDRText = bempty();
 FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 
+Texture* gNullTextureResource = NULL;
+
 /************************************************************************/
 ICamera*  pCamera = NULL;
 /************************************************************************/
@@ -759,6 +761,28 @@ public:
         HiresTimer sceneLoadTimer;
         initHiresTimer(&sceneLoadTimer);
 
+        {
+            SyncToken   token = {};
+            TextureDesc texDesc = {};
+            texDesc.mArraySize = 1;
+            texDesc.mDepth = 1;
+            texDesc.mFormat = TinyImageFormat_B8G8R8A8_SRGB;
+            texDesc.mWidth = 1;
+            texDesc.mHeight = 2;
+            texDesc.mMipLevels = 1;
+            texDesc.mSampleCount = SAMPLE_COUNT_1;
+            texDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            texDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+            texDesc.pName = "null_texture";
+
+            TextureLoadDesc loadDesc = {};
+            loadDesc.pDesc = &texDesc;
+            loadDesc.ppTexture = &gNullTextureResource;
+            addResource(&loadDesc, &token);
+
+            waitForToken(&token);
+        }
+
         PackageLoadDesc packageLoadDesc = {};
         packageLoadDesc.packageName = "SanMiguelPak.buny";
         packageLoadDesc.loadGeoData = true;
@@ -766,7 +790,7 @@ public:
         packageLoadDesc.geometryLoadFlags = GEOMETRY_LOAD_FLAG_SHADOWED;
         packageLoadDesc.ppOutPackage = &gPackage;
 
-        if (!addResourcesFromPackage(&packageLoadDesc))
+        if (!addResourcesFromPackage(&packageLoadDesc, gNullTextureResource))
         {
             LOGF(LogLevel::eERROR, "Failed to load package");
             return false;
@@ -808,7 +832,7 @@ public:
         // Calculate clusters
         for (uint32_t meshIndex = 0; meshIndex < gMeshCount; ++meshIndex)
         {
-            MaterialFlags material = GET_MATERIAL_FLAGS(gPackage->pTextureMetadata->pTextureBundleIDs[meshIndex]);
+            MaterialFlags material = gPackage->pTextureMetadata->pMaterialProps[meshIndex].mFlags;
 
             FilterContainerDescriptor desc = {};
             // desc.mType = FILTER_CONTAINER_TYPE_CLUSTER;
@@ -929,6 +953,8 @@ public:
         removeResource(pGodRayBlurBuffer[1][0]);
         removeResource(pGodRayBlurBuffer[1][1]);
         removeResource(pBufferBlurWeights);
+
+        removeResource(gNullTextureResource);
 
         removeResource(pSkybox);
         removeTriangleFilteringBuffers();
@@ -2535,10 +2561,10 @@ public:
         uint32_t* alphaTestMaterials = (uint32_t*)tf_malloc(gMeshCount * sizeof(uint32_t));
         for (uint32_t meshIndex = 0; meshIndex < gMeshCount; ++meshIndex)
         {
-            alphaTestMaterials[meshIndex] = (GET_MATERIAL_FLAGS(gPackage->pTextureMetadata->pTextureBundleIDs[meshIndex]) &
-                                             (MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TRANSPARENT))
-                                                ? 1
-                                                : 0;
+            alphaTestMaterials[meshIndex] =
+                (gPackage->pTextureMetadata->pMaterialProps[meshIndex].mFlags & (MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TRANSPARENT))
+                    ? 1
+                    : 0;
         }
 
         BufferLoadDesc materialPropDesc = {};
@@ -2562,8 +2588,7 @@ public:
         {
             meshConstants[i].indexOffset = pGeom->pDrawArgs[i].mStartIndex;
             meshConstants[i].vertexOffset = pGeom->pDrawArgs[i].mVertexOffset;
-            meshConstants[i].twoSided =
-                (GET_MATERIAL_FLAGS(gPackage->pTextureMetadata->pTextureBundleIDs[i]) & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
+            meshConstants[i].flags = gPackage->pTextureMetadata->pMaterialProps[i].mFlags;
         }
 
         BufferLoadDesc meshConstantDesc = {};

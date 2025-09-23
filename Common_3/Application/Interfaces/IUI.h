@@ -609,6 +609,7 @@ FORGE_API void uiToggleRendering(bool enabled);
 FORGE_API bool uiIsFocused();
 
 FORGE_API bool uiIsInitialized();
+FORGE_API void uiForceReferesh();
 
 /****************************************************************************/
 // MARK: - Utilities for Generating Widgets from Reflected Structures

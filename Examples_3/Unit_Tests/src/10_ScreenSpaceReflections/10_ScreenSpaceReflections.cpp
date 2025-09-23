@@ -278,6 +278,8 @@ bool                   gUseEnvMap;
 bool gUsingTextureAtlasFallback = false;
 bool gUsingPrimitiveIDFallback = false;
 
+Texture* gNullTextureResource = NULL;
+
 // We are rendering the scene (geometry, skybox, ...) at this resolution, UI at window resolution (mSettings.mWidth, mSettings.mHeight)
 // Render scene at gSceneRes
 // presentImage -> The scene rendertarget composed into the swapchain/backbuffer
@@ -999,6 +1001,25 @@ public:
         // We need to allocate enough indices for the entire scene
         uint32_t visibilityBufferFilteredIndexCount[NUM_GEOMETRY_SETS] = {};
 
+        {
+            TextureDesc texDesc = {};
+            texDesc.mArraySize = 1;
+            texDesc.mDepth = 1;
+            texDesc.mFormat = TinyImageFormat_B8G8R8A8_SRGB;
+            texDesc.mWidth = 1;
+            texDesc.mHeight = 2;
+            texDesc.mMipLevels = 1;
+            texDesc.mSampleCount = SAMPLE_COUNT_1;
+            texDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            texDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+            texDesc.pName = "null_texture";
+
+            TextureLoadDesc loadDesc = {};
+            loadDesc.pDesc = &texDesc;
+            loadDesc.ppTexture = &gNullTextureResource;
+            addResource(&loadDesc, NULL);
+        }
+
         PackageLoadDesc packageLoadDesc = {};
         if (gUsingTextureAtlasFallback)
         {
@@ -1016,7 +1037,7 @@ public:
         packageLoadDesc.pOnGeometryLoadedUserData = NULL;
         packageLoadDesc.createAtlas = gUsingTextureAtlasFallback;
         packageLoadDesc.ppOutPackage = &pPackage;
-        if (!addResourcesFromPackage(&packageLoadDesc))
+        if (!addResourcesFromPackage(&packageLoadDesc, gNullTextureResource))
         {
             LOGF(LogLevel::eERROR, "Failed to load package.");
             return false;
@@ -1041,7 +1062,7 @@ public:
         // Calculate mesh constants and filter containers
         for (uint32_t i = 0; i < gMeshCount; ++i)
         {
-            uint16_t matFlag = GET_MATERIAL_FLAGS(pPackage->pTextureMetadata->pTextureBundleIDs[i]);
+            uint16_t matFlag = pPackage->pTextureMetadata->pMaterialProps[i].mFlags;
             uint32_t geomSet = matFlag & (MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TRANSPARENT) ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
             visibilityBufferFilteredIndexCount[geomSet] += (pSanMiguelModel->pDrawArgs + i)->mIndexCount;
             pVBMeshInstances[i].mGeometrySet = geomSet;
@@ -1051,7 +1072,7 @@ public:
 
             meshConstants[i].indexOffset = pSanMiguelModel->pDrawArgs[i].mStartIndex;
             meshConstants[i].vertexOffset = pSanMiguelModel->pDrawArgs[i].mVertexOffset;
-            meshConstants[i].twoSided = (matFlag & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
+            meshConstants[i].flags = (matFlag & FLAG_MASK) << FLAG_LOW_BIT;
         }
 
         BufferLoadDesc meshConstantDesc = {};
@@ -1126,7 +1147,7 @@ public:
         exitGpuProfiler(gPPRGpuProfileToken);
 
         exitProfiler();
-
+        removeResource(gNullTextureResource);
         removeResource(pSanMiguelModel);
         removeResource(pGeoData);
         removeResourcesFromPackage(pPackage);

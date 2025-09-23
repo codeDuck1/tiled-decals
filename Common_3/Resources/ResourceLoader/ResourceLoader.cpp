@@ -4687,8 +4687,9 @@ void waitCopyQueueIdle()
  * Will load the package and populate the desc data with the metadata from the package.
  * If loadGeoData is set to true, then will also load the geo data from the package.
  * If loadTexData is set to true, then will also load the tex data from the Package.
+ * Fill pNullTextureResource with a blank texture for when material attributes don't use a texture.
  */
-bool addResourcesFromPackage(PackageLoadDesc* pDesc)
+bool addResourcesFromPackage(PackageLoadDesc* pDesc, Texture* pNullTextureResource)
 {
     ASSERT(pDesc->packageName);
     ASSERT(pDesc->ppOutPackage);
@@ -4715,6 +4716,7 @@ bool addResourcesFromPackage(PackageLoadDesc* pDesc)
     pOutPackage->pTextureMetadata = NULL;
 
     TextureBundleID* pFullTextureBundleIDBuffer = NULL;
+    MaterialProps*   pFullMaterialPropsBuffer = NULL;
 
     const uint32_t geoMetadataNodeID = 0;
     size_t         totalTextureCount = 0;
@@ -4822,6 +4824,7 @@ bool addResourcesFromPackage(PackageLoadDesc* pDesc)
                 const size_t currentMeshCount = pCurrTextureMetadata->mMeshCount;
                 totalMeshCount += currentMeshCount;
                 const size_t readBundleIDsSize = sizeof(TextureBundleID) * currentMeshCount;
+                const size_t readMaterialPropsSize = sizeof(MaterialProps) * currentMeshCount;
                 const size_t readStreamZoneSize = sizeof(StreamZone) * currentMeshCount;
 
                 pFullTextureBundleIDBuffer =
@@ -4833,6 +4836,15 @@ bool addResourcesFromPackage(PackageLoadDesc* pDesc)
                     break;
                 }
                 readSize += fsReadFromStream(&texMetadataStream, pFullTextureBundleIDBuffer + bundleIDOffset, readBundleIDsSize);
+
+                pFullMaterialPropsBuffer = (MaterialProps*)tf_realloc(pFullMaterialPropsBuffer, sizeof(MaterialProps) * totalMeshCount);
+                if (pFullMaterialPropsBuffer == NULL)
+                {
+                    LOGF(LogLevel::eERROR, "Failed to allcoate memory for pFullMaterialPropsBuffer");
+                    loadSuccess = false;
+                    break;
+                }
+                readSize += fsReadFromStream(&texMetadataStream, pFullMaterialPropsBuffer + bundleIDOffset, readMaterialPropsSize);
 
                 pCurrTextureMetadata->pStreamZones = (StreamZone*)tf_malloc(readStreamZoneSize);
                 readSize += fsReadFromStream(&texMetadataStream, pCurrTextureMetadata->pStreamZones, readStreamZoneSize);
@@ -4861,6 +4873,7 @@ bool addResourcesFromPackage(PackageLoadDesc* pDesc)
             TexturePackagedDesc* pCurrTextureMetadata = pOutPackage->pTextureMetadata + texMetadataIndex;
             ASSERT(pCurrTextureMetadata != NULL);
             pCurrTextureMetadata->pTextureBundleIDs = pFullTextureBundleIDBuffer + bundleIDOffset; //-V769 handled by loadSuccess
+            pCurrTextureMetadata->pMaterialProps = pFullMaterialPropsBuffer + bundleIDOffset;      //-V769 handled by loadSuccess
             bundleIDOffset += pCurrTextureMetadata->mMeshCount;                                    //-V522
         }
 
@@ -5097,36 +5110,57 @@ bool addResourcesFromPackage(PackageLoadDesc* pDesc)
                     {
                         TextureBundleID texBundleID = pOutPackage->pTextureMetadata[geoIndex].pTextureBundleIDs[meshIndex];
                         TextureID       colorTexID = GET_COLOR_TEXID(texBundleID);
-                        if (isTokenCompleted(loadTokens + colorTexID))
+                        if (colorTexID != TEX_IDX_INVALID)
                         {
-                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[colorTexID];
+                            if (isTokenCompleted(loadTokens + colorTexID))
+                            {
+                                orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[colorTexID];
+                            }
+                            else
+                            {
+                                waitForToken(loadTokens + colorTexID);
+                                orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[colorTexID];
+                            }
                         }
                         else
                         {
-                            waitForToken(loadTokens + colorTexID);
-                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[colorTexID];
+                            orderedTextures[orderedTexOffset++] = pNullTextureResource;
                         }
 
                         TextureID normTexID = GET_NORMAL_TEXID(texBundleID);
-                        if (isTokenCompleted(loadTokens + normTexID))
+                        if (normTexID != TEX_IDX_INVALID)
                         {
-                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[normTexID];
+                            if (isTokenCompleted(loadTokens + normTexID))
+                            {
+                                orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[normTexID];
+                            }
+                            else
+                            {
+                                waitForToken(loadTokens + normTexID);
+                                orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[normTexID];
+                            }
                         }
                         else
                         {
-                            waitForToken(loadTokens + normTexID);
-                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[normTexID];
+                            orderedTextures[orderedTexOffset++] = pNullTextureResource;
                         }
 
                         TextureID specTexID = GET_SPEC_TEXID(texBundleID);
-                        if (isTokenCompleted(loadTokens + specTexID))
+                        if (specTexID != TEX_IDX_INVALID)
                         {
-                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[specTexID];
+                            if (isTokenCompleted(loadTokens + specTexID))
+                            {
+                                orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[specTexID];
+                            }
+                            else
+                            {
+                                waitForToken(loadTokens + specTexID);
+                                orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[specTexID];
+                            }
                         }
                         else
                         {
-                            waitForToken(loadTokens + specTexID);
-                            orderedTextures[orderedTexOffset++] = pOutPackage->pTextureData->ppTexture[specTexID];
+                            orderedTextures[orderedTexOffset++] = pNullTextureResource;
                         }
                     }
                 }
@@ -5178,7 +5212,9 @@ void removeResourcesFromPackage(Package* pPackage)
             SAFE_FREE(pPackage->pGeoData->ppGeometryData);
         }
 
-        SAFE_FREE(pPackage->pTextureMetadata->pTextureBundleIDs); // The TextureBundleIDs is a single buffer so just one free is required.
+        // The TextureBundleIDs and MaterialProps are single buffers so just one free is required.
+        SAFE_FREE(pPackage->pTextureMetadata->pTextureBundleIDs);
+        SAFE_FREE(pPackage->pTextureMetadata->pMaterialProps);
         SAFE_FREE(pPackage->ppAllTextures);
         SAFE_FREE(pPackage->pTextureMetadata);
 

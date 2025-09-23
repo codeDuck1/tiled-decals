@@ -276,6 +276,8 @@ FORGE_CONSTEXPR uint32_t gResolveFinalPassIndex = 1;
 
 FORGE_CONSTEXPR TinyImageFormat gDebugRTFormat = TinyImageFormat_R8G8B8A8_UNORM;
 
+Texture* gNullTextureResource = NULL;
+
 /************************************************************************/
 // Per frame staging data
 /************************************************************************/
@@ -735,6 +737,28 @@ public:
         blurWeightsBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
         addResource(&blurWeightsBufferDesc, NULL);
 
+        {
+            SyncToken   token = {};
+            TextureDesc texDesc = {};
+            texDesc.mArraySize = 1;
+            texDesc.mDepth = 1;
+            texDesc.mFormat = TinyImageFormat_B8G8R8A8_SRGB;
+            texDesc.mWidth = 1;
+            texDesc.mHeight = 2;
+            texDesc.mMipLevels = 1;
+            texDesc.mSampleCount = SAMPLE_COUNT_1;
+            texDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
+            texDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+            texDesc.pName = "null_texture";
+
+            TextureLoadDesc loadDesc = {};
+            loadDesc.pDesc = &texDesc;
+            loadDesc.ppTexture = &gNullTextureResource;
+            addResource(&loadDesc, &token);
+
+            waitForToken(&token);
+        }
+
         /************************************************************************/
         // Load resources for skybox
         /************************************************************************/
@@ -763,7 +787,7 @@ public:
         packageLoadDesc.createAtlas = gUsingTextureAtlasFallback;
         packageLoadDesc.ppOutPackage = &gPackage;
 
-        if (!addResourcesFromPackage(&packageLoadDesc))
+        if (!addResourcesFromPackage(&packageLoadDesc, gNullTextureResource))
         {
             LOGF(LogLevel::eERROR, "Failed to load package");
             return false;
@@ -794,7 +818,7 @@ public:
             TexturePackagedDesc* pTextureMetadata = &gPackage->pTextureMetadata[geoIndex];
             for (uint32_t meshIndex = 0; meshIndex < pTextureMetadata->mMeshCount; ++meshIndex)
             {
-                MaterialFlags material = GET_MATERIAL_FLAGS(pTextureMetadata->pTextureBundleIDs[meshIndex]);
+                MaterialFlags material = pTextureMetadata->pMaterialProps[meshIndex].mFlags;
                 uint32_t      geomSet =
                     material & (MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TRANSPARENT) ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
                 uint32_t indexCount = pGeom->pDrawArgs[meshOffset].mIndexCount;
@@ -889,6 +913,8 @@ public:
         exitUserInterface();
 
         exitFontSystem();
+
+        removeResource(gNullTextureResource);
 
         /************************************************************************/
         // Remove loaded scene
@@ -2827,8 +2853,9 @@ public:
         {
             meshConstants[meshIndex].indexOffset = (*gPackage->pGeoData->ppGeometry)->pDrawArgs[meshIndex].mStartIndex;
             meshConstants[meshIndex].vertexOffset = (*gPackage->pGeoData->ppGeometry)->pDrawArgs[meshIndex].mVertexOffset;
-            const TextureBundleID texBundleID = gPackage->pTextureMetadata->pTextureBundleIDs[meshIndex];
-            meshConstants[meshIndex].twoSided = (GET_MATERIAL_FLAGS(texBundleID) & MATERIAL_FLAG_TWO_SIDED) ? 1 : 0;
+            const MaterialProps materialProps = gPackage->pTextureMetadata->pMaterialProps[meshIndex];
+            meshConstants[meshIndex].materialID_flags =
+                ((materialProps.mFlags & FLAG_MASK) << FLAG_LOW_BIT) | ((meshIndex & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
         }
 
         BufferLoadDesc meshConstantDesc = {};

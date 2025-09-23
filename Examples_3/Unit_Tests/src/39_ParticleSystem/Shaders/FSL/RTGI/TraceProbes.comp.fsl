@@ -1,0 +1,101 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#define SHADING_AVAILABLE
+#define CASCADES_AVAILABLE
+#define TRACING_AVAILABLE
+#define POINT_LIGHT_AVAILABLE
+
+#include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "../../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferShadingUtilities.h.fsl"
+#include "../ShaderDefs.h.fsl"
+#include "../../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/fsl_ext.h" 
+#include "../VisibilityBufferResources.h.fsl"
+#include "Rt.srt.h"
+#include "../../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleShared.h.fsl"
+#include "../../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
+#include "../../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
+#include "Random.h.fsl"
+#include "../Sky.h.fsl"
+#include "../IESUtils.h.fsl"
+#include "GIHelper.h.fsl"
+#define UNIFORM_SPHERE_PDF_RCP 4 * PI
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(4, 4, 4)
+void CS_MAIN(SV_DispatchThreadID(uint3) threadID)
+{
+    INIT_MAIN;
+
+    int3 probeOffset = int3(threadID.xyz) - CASCADE_EXTENT;
+    float probeSize = PROBE_SIZE(PROBE_CASCADE);
+
+    int3 traceVoxel = int3(floor(gPerFrameConstants.camPos.xyz / probeSize)) + probeOffset;
+    int3 texturePos = traceVoxel % CASCADE_SIZE;
+    texturePos = select(texturePos, texturePos + CASCADE_SIZE, LessThan(texturePos, 0));
+
+    ProbeSH sh = emptySH();
+
+    float3 probePos = (float3(traceVoxel) + 0.5) * probeSize;
+
+    uint   posSeed = rand(rand(texturePos.x, texturePos.y), rand(texturePos.z, PROBE_CASCADE));
+    float3 traceDir = sampleUniformSphere(randf2(posSeed, gGIUniformBuffer.frameIdx));
+
+    float3    litColor = f3(0.f);
+    RayOutput rayOutput;
+    if (traceGIRay(probePos, traceDir, 1, PROBES_RAY_LENGTH, 0, rayOutput, false, 0.f))
+    {
+        float3 hitPos = probePos + traceDir * rayOutput.hitT;
+        float3 hitNormal = f3(0.f);
+        float3 diffuseCol = f3(0.f);
+        litColor = getShadedColor(rayOutput, hitPos, false, 0, hitNormal, diffuseCol);
+    }
+    else
+    {
+        litColor = traceDir.y > 0 ? getSkyColor(traceDir) : f3(0.f);
+    }
+
+    litColor *= UNIFORM_SPHERE_PDF_RCP;
+
+    sh = initSH(litColor, traceDir);
+
+    if (gGIUniformBuffer.frameIdx == 0)
+    {
+        writeSH(texturePos, PROBE_CASCADE, sh);
+        RETURN();
+    }
+
+    bool wasVisible = AllLessThan(abs(probePos - floor(gGIUniformBuffer.prevCamPos.xyz / probeSize) * probeSize), CASCADE_EXTENT_SIZE(PROBE_CASCADE));
+
+    // Accumulate
+    if (wasVisible)
+    {
+        ProbeSH prevSH = readSH_UniformReads(texturePos, PROBE_CASCADE);
+        sh = lerpSH(prevSH, sh, 0.005);
+    }
+
+    writeSH(texturePos, PROBE_CASCADE, sh);
+
+    RETURN();
+}

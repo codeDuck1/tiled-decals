@@ -215,6 +215,14 @@ DerivativesOutput Cal3DDeriv(BarycentricDeriv deriv,f3x3 attributes)
 	return result;
 }
 
+float3 unpack_normal(float2 normalMapData)
+{
+	float3 normalMap;
+	normalMap.xy = normalMapData * -2.0f + 1.0f;
+	normalMap.z = sqrt(saturate(1.0f - dot(normalMap.xy, normalMap.xy)));
+	return normalMap;
+}
+
 float3 perturb_normal(float3 normalMap, float3 normalVertex, DerivativesOutput dposition, DerivativesOutput duv)
 {
 	float3 dPdx = dposition.db_dx;

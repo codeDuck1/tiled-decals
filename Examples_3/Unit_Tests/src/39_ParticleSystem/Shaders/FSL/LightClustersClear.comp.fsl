@@ -48,7 +48,17 @@ void CS_MAIN( SV_DispatchThreadID(uint3) threadID )
 			gDepthBoundsBufferRW[clusterId * DEPTH_BOUNDS_ENTRY_SIZE+1] = 0;
 			gDepthBoundsBufferRW[clusterId * DEPTH_BOUNDS_ENTRY_SIZE+2] = 0;
 		}
-	}	
-
+	}
+#if defined(ENABLE_RTGI)
+    if (bool(gPerFrameConstants.modeRTGI))
+    {
+		UNROLL_N(GRID_Z)
+		for (uint z = 0; z < GRID_Z; z++)
+		{
+			uint cellId = threadID.x + threadID.y * GRID_X + z * GRID_X * GRID_Y;
+			gLightGridCount[cellId] = 0;
+		}
+	}
+#endif
 	RETURN();
 }

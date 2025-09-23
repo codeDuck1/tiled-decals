@@ -37,10 +37,6 @@
 
 #define MAX_TEXTURE_UNITS 1024u
 
-#define TEXTURES_PER_MESH 3
-
-#define MESH_CONSTANT_FLAG_TWO_SIDED (1u << 0)
-
 #define MAX_BLUR_KERNEL_SIZE 8
 
 #define GODRAY_SCALE 2
@@ -62,12 +58,7 @@ STRUCT(MeshData)
 };
 
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferShaderDefs.h.fsl"
-
-#define MATERIAL_ID_LOW_BIT 0   // 16 bits for materialID
-#define FLAG_LOW_BIT  16        // 16 bits for flags
-
-#define MATERIAL_ID_MASK  0x0000FFFF // 0000 0000 0000 0000 1111 1111 1111 1111
-#define FLAG_MASK  0x0000FFFF // 0000 0000 0000 0000 1111 1111 1111 1111
+#include "../../../../../../Common_3/Resources/ResourceLoader/ResourceLoaderShared.h.fsl"
 
 STRUCT(PerFrameConstantsData)
 {

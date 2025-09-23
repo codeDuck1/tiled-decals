@@ -31,9 +31,6 @@
 #define GEOMSET_OPAQUE 0
 #define GEOMSET_ALPHA_CUTOUT 1
 
-#define TEXTURES_PER_MESH 3
-#define MAX_ATLAS_COUNT 48U
-
 // ASM can render up to 4 tiles per frame
 #define NUM_CULLING_VIEWPORTS_SHADOW 4
 #define NUM_CULLING_VIEWPORTS 5 // 4 ASM shadow viewports + Camera viewport
@@ -41,6 +38,7 @@
 #define VIEW_SHADOW 1
 
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferShaderDefs.h.fsl"
+#include "../../../../../../Common_3/Resources/ResourceLoader/ResourceLoaderShared.h.fsl"
 
 
 #endif // !SHADER_DEFS_H

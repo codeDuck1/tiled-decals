@@ -1,0 +1,203 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+#define SHADING_AVAILABLE
+#define CASCADES_AVAILABLE
+
+#include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+#include "Random.h.fsl"
+#include "../ShaderDefs.h.fsl"
+#include "../../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/fsl_ext.h" 
+#include "../VisibilityBufferResources.h.fsl"
+#include "Rt.srt.h"
+#include "GIHelper.h.fsl"
+#include "../Sky.h.fsl"
+
+ENABLE_WAVEOPS(WAVE_OPS_BASIC_BIT | WAVE_OPS_BALLOT_BIT | WAVE_OPS_SHUFFLE_BIT | WAVE_OPS_VOTE_BIT)
+
+
+float3 GIVolumeLookupSkylight(float3 worldPos, float3 rayDir, float3 viewVec)
+{
+    float distance;
+    int cascade = getGIVolumeCascadeDist(worldPos, distance);
+
+    float4 sh = f4(0.f);
+    float probeSize = PROBE_SIZE(cascade);
+    float3 offsetPos = worldPos + computeLeakingBias(rayDir, viewVec, probeSize);
+    readSHLinearSkylight(offsetPos / probeSize, cascade, sh);
+    float ao = saturate(computeSHSkyLight(sh, rayDir));
+             
+    return  getSkyColor(rayDir) * ao;
+}
+
+
+bool computeScreenSpaceColor(uint2 tracePixel, uint2 rtBufferPixel, float depth, inout (float3) litColor, out (float3) hitNormal, out (float) hitT, inout (int) isMotionTracked)
+{
+    uint2 packedTraceHit = LoadTex2D(gRayGenOutput, NO_SAMPLER,tracePixel).xy;
+    bool isScreenSpace = bool(packedTraceHit.x & 1);
+
+    isMotionTracked = 0;
+    litColor = f3(0.f);
+    float rayOffset = 0;
+    uint2 hitCoords = uint2(0, 0);
+    RayOutput rayOutput;
+    // We either got Screenspace hits from RayMarch or Trace hits from RayGen
+    if (isScreenSpace)
+    {
+        unpackScreenSpaceHit(packedTraceHit, hitCoords, hitT, rayOffset, MAX_RAY_OFFSET);
+    }
+    else
+    {
+        unpackTraceHit(packedTraceHit, MAX_RAY_LENGTH, rayOutput);
+        hitT = rayOutput.hitT;
+    }
+    
+    // Retrieve bounce direction
+    uint2 packedDir = LoadTex2D(gSpatialWeightsTex, NO_SAMPLER, tracePixel).xy;
+    float3 rayDir = normalize(decodeNormalOct(unpackDirOct16(packedDir.x)));
+    
+    float2 rtBufferPixelUV = (float2(rtBufferPixel) + 0.5) * gGIUniformBuffer.screenDimsReciprocal;
+    float3 worldPos = reconstructPosition(rtBufferPixelUV, depth, gPerFrameVBConstants.transform[VIEW_CAMERA].invVP.mat);
+   // We hit sky - compute shading
+    if (hitT == 0)
+    {
+        float3 lookupPos = worldPos;
+        if(isScreenSpace)
+        {
+           lookupPos += rayDir * rayOffset;
+           float ao = 0;
+           GIVolumeLookup(lookupPos, rayDir, normalize(gPerFrameConstants.camPos.xyz - worldPos), litColor, ao, 0.0);
+           litColor += ao *  getSkyColor(rayDir);
+        }
+        else
+        {
+            // look up the furthest probe to current ray length, but clipped to highest cascade extents
+           // const float cascadeExtents = CASCADE_EXTENT_SIZE(CASCADES_COUNT - 1) - sProbeSizes[CASCADES_COUNT - 1];
+           // lookupPos = clamp(worldPos + rayDir * MAX_RAY_LENGTH, gPerFrameConstants.camPos.xyz - cascadeExtents, gPerFrameConstants.camPos.xyz + cascadeExtents);
+                
+           // litColor = GIVolumeLookupSkylight(lookupPos, rayDir, rayDir);
+           litColor = getSkyColor(rayDir);
+        }
+        return true;
+    }
+    else
+    {
+        
+        float3 hitPos = worldPos + rayDir * hitT;
+        float2 prevHitUV = getUVfromWorldPos(hitPos, gGIUniformBuffer.prevViewProj);
+        float2 hitUV;
+        // Check for non screenspace hits that might have 
+        // a valid screenspace reprojected position in the previous frame
+        if (!isScreenSpace)
+        {
+            if (AnyGreaterThan(prevHitUV, f2(1.0)) || AnyLessThan(prevHitUV, f2(0.0)) || gGIUniformBuffer.frameIdx < 1)
+            {
+                // hit wasn't screenspace not in current nor in the previous frame
+                return false;
+            }
+        }
+        // Check if we can reproject current screenspace hits
+        else
+        {
+            if (AnyGreaterThan(prevHitUV, f2(1.0)) || AnyLessThan(prevHitUV, f2(0.0)) || gGIUniformBuffer.frameIdx < 1)
+            {
+                // Hit is screenspace, but we can't retrieve a valid color from the previous frame
+                // it is to complicated to get from a current one, so just consider lit color 0
+                return true;
+            }
+        }
+        float hitDepth = mul(gGIUniformBuffer.prevView, float4(hitPos, 1.f)).z;
+        
+        int2 prevHitPixel = int2(prevHitUV * float2(gGIUniformBuffer.texDims));
+        float actualPrevDepth = LoadRWTex2D(gPreviousDepth, prevHitPixel).r;
+        hitNormal = decodeNormalOct(LoadRWTex2D(gNormalTexture, prevHitPixel).xy);
+        
+        if (abs(getLinearDepth(actualPrevDepth) - hitDepth) < REPROJECTION_DEPTH_SCALE && dot(rayDir, hitNormal) < 0 && actualPrevDepth > 0.f)
+        {
+            litColor = unpackRGBE(LoadTex2D(gSpatialWeightsTex, NO_SAMPLER, prevHitPixel).y);
+            return true;
+        }
+        if (isScreenSpace)
+        {
+            return true;
+        }
+
+    }
+    return false;
+}
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(GROUP_SIZE, GROUP_SIZE, 1)
+void CS_MAIN(SV_DispatchThreadID(uint2) threadID)
+{
+	INIT_MAIN;
+    bool needsShading = false;
+
+	if (AllLessThan(threadID, gGIUniformBuffer.texDims))
+    {
+		uint2 rtBufferPixel = rtBufferPixelFromTracePixel(threadID, gGIUniformBuffer.frameIdx, gGIUniformBuffer.rtBufferToTraceSize, gGIUniformBuffer.screenDims, gPerFrameConstants.jitteringEnabled);
+	    float depth = LoadTex2D(gDepthBuffer, NO_SAMPLER, rtBufferPixel).r;
+        if(depth > 0.f)
+        {
+            float3 litColor = f3(0.f);
+            float hitT = 0;
+            int isMotionTracked = 0;
+            float3 hitNormal = f3(0.f);
+
+            needsShading = true;
+            bool shaded = computeScreenSpaceColor(threadID, rtBufferPixel, depth, litColor, hitNormal, hitT, isMotionTracked);
+            if (shaded)
+            {
+                if (bool(gGIUniformBuffer.worldHashEnabled))
+                {
+                    Write2D(gRayGenOutput, threadID, packIrradianceRayWithCache(0, litColor, hitNormal, hitT, MAX_RAY_LENGTH, isMotionTracked, 1, 0));
+                }
+                else
+                {
+                    Write2D(gRayGenOutput, threadID, packIrradianceRay(litColor, hitNormal, hitT, MAX_RAY_LENGTH, isMotionTracked, 1));
+                }
+                needsShading = false;
+            }
+        }
+    }
+
+    // Compact off screen hits that need hit shading evaluation
+    uint waveRayIndex = WavePrefixCountBits(needsShading);
+    uint waveRayCount = WaveActiveCountBits(needsShading);
+    uint baseRayIndex;
+    if (WaveIsFirstLane())
+    {
+		AtomicAdd(gRayCount[0], waveRayCount, baseRayIndex);
+    }
+
+    baseRayIndex = WaveReadLaneFirst(baseRayIndex);
+    if (needsShading)
+    {
+        uint rayIndex = baseRayIndex + waveRayIndex;
+        uint2 texCoord = uint2(rayIndex % gGIUniformBuffer.texDims.x, rayIndex / gGIUniformBuffer.texDims.x);
+        uint2 rayListVal = uint2(packTwoUints(threadID), LoadTex2D(gRayList, NO_SAMPLER, texCoord).y);
+        Write2D(gRayList, texCoord, rayListVal);
+    }
+	RETURN();
+}
+

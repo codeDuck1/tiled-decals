@@ -95,8 +95,6 @@ void                    processRemovals();
 #define STREAMING_MAX_FREE_BLOCKS 1024
 Streamer* gStreamer = NULL;
 
-const uint32_t TEXTURES_PER_MESH = 3;
-
 void prepareStreamingDebugVertexBuffer()
 {
     SyncToken token = {};

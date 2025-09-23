@@ -31,8 +31,6 @@
 
 #define MAX_BLUR_KERNEL_SIZE 8
 
-#define MATERIAL_FLAG_TWO_SIDED      1
-
 STRUCT(VsInVBAlphaTested)
 {
     DATA(float3, position, POSITION);
