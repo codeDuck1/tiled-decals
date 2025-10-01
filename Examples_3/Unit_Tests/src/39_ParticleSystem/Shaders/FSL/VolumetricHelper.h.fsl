@@ -1,0 +1,287 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ *
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#ifndef volumetric_helper_h
+#define volumetric_helper_h
+
+#define VOLUMETRIC_THREAD_X 4
+#define VOLUMETRIC_THREAD_Y 4
+#define VOLUMETRIC_THREAD_Z 4
+
+#define VOLUMETRIC_SCREEN_THREAD_X 8
+#define VOLUMETRIC_SCREEN_THREAD_Y 8
+
+#define FROXEL_WIDTH_LOW  128
+#define FROXEL_HEIGHT_LOW 64
+#define FROXEL_DEPTH_LOW  48
+#define FIRST_SLICE_LOW 0.05f
+#define DEPTH_EXPONENT_LOW 1.12130198f
+
+#define FROXEL_WIDTH_MEDIUM  164
+#define FROXEL_HEIGHT_MEDIUM 96
+#define FROXEL_DEPTH_MEDIUM  64
+#define FIRST_SLICE_MEDIUM 0.03f
+#define DEPTH_EXPONENT_MEDIUM 1.10835072f
+
+// --- Low settings
+#ifdef VOLUMETRIC_LOW_PRESET
+#define FROXEL_WIDTH  FROXEL_WIDTH_LOW
+#define FROXEL_HEIGHT FROXEL_HEIGHT_LOW
+#define FROXEL_DEPTH  FROXEL_DEPTH_LOW
+#define VOLUMETRIC_RANGE 100.0f
+#define DEPTH_EXPONENT DEPTH_EXPONENT_LOW
+#define FIRST_SLICE FIRST_SLICE_LOW
+// --- Medium settings
+#elif defined(VOLUMETRIC_MEDIUM_PRESET)
+#define FROXEL_WIDTH  FROXEL_WIDTH_MEDIUM
+#define FROXEL_HEIGHT FROXEL_HEIGHT_MEDIUM
+#define FROXEL_DEPTH  FROXEL_DEPTH_MEDIUM
+#define VOLUMETRIC_RANGE 200.0f
+#define FIRST_SLICE FIRST_SLICE_MEDIUM
+#define DEPTH_EXPONENT DEPTH_EXPONENT_MEDIUM
+#endif
+
+#define NOISE_TEXTURE_WIDTH  64
+#define NOISE_TEXTURE_HEIGHT 64
+#define NOISE_TEXTURE_DEPTH  64
+
+// if you change this, keep an eye on the halton sequence size in the uniform buffer
+#define TEMPORAL_HISTORY_COUNT 32
+#define TEMPORAL_HISTORY_MASK 0x1F
+
+STRUCT(VolumetricMaterial)
+{
+    float4 scattering;
+
+    float extinction;
+    float density;
+    float noiseScale;
+    float noiseStrength;
+};
+
+STRUCT(VolumetricConstantData)
+{
+    DATA(float4x4, mvp, None);
+    DATA(float4x4, invView, None);
+    DATA(float4x4, prevMVP, None);
+    DATA(float4x4, prevView, None);
+    DATA(float4, haltonSequence[8], None);
+
+    DATA(VolumetricMaterial, heightFogMaterial, None);
+    DATA(VolumetricMaterial, lowLyingMaterial, None);
+
+    DATA(float, fovScaleX, None);
+    DATA(float, fovScaleY, None);
+    DATA(float, invFovScaleX, None);
+    DATA(float, invFovScaleY, None);
+
+    DATA(float, heightFogHeight, None);
+    DATA(float, lowLyingHeight, None);
+    DATA(float, lowLyingHeightFallOff, None);
+    DATA(float, lowLyingGradientStart, None);
+
+    DATA(float, lowLyingGradientLength, None);
+    DATA(float, lowLyingGradientStrength, None);
+    DATA(float, noiseSampleOffset, None);
+    DATA(uint,  temporalIndex, None);
+
+    DATA(uint,  useSeparateGather, None);
+    DATA(uint,  useTemporalFiltering, None);
+    DATA(uint,  useHistoryCount, None);
+    DATA(float, ditherStrength, None);
+
+    DATA(uint,  tileableNoise, None);
+    DATA(float, noiseSeed, None);
+    DATA(float, noiseStrength, None);
+    DATA(uint,  paddA, None);
+};
+
+STRUCT(VolumetricMaterialPacked)
+{
+    // could improve packing here, scattering usually is in the ~0.001 order but add some artifacts
+    DATA(uint, packedData0, None);  // ----- packedData0
+                                    // scattering.x, 16bits
+                                    // scattering.y, 16bits 
+
+
+    DATA(uint, packedData1, None);  // ----- packedData1
+                                    // scattering.z, 16bits
+                                    // extinction, 16bits
+};
+
+struct VolumetricMaterialUnpacked
+{
+    float3 scattering;
+    float  extinction;
+};
+
+// we want the depth slice to increase by a fix ratio at each step and to reach VOLUMETRIC_RANGE after FROXEL_DEPTH slices
+// each slice is separated by FIRST_SLICE * pow(DEPTH_EXPONENT, i)
+// the sum of all the slice equals to VOLUMETRIC_RANGE
+// this becomes a geometric sum, sum[a*r^(i)] -> a * (1 - r^n) / (1 - r) = VOLUMETRIC_RANGE
+// pow(r, FROXEL_DEPTH) - VOLUMETRIC_RANGE / a * r +  VOLUMETRIC_RANGE / a - 1 = 0
+// This is a nonlinear polynomial equation of degree 64 and there is no analytical solution
+// but one can be incrementally be found using a solver
+
+/*
+from scipy.optimize import fsolve
+def equation(r):
+    return 0.03 * (1 - r**64) / (1 - r) - 200
+r_solution = fsolve(equation, 1.1)
+print(r_solution) 
+*/
+
+// 0.03 * (1 - pow(1.10835072, 64)) / (1 - 1.10835072) = 200
+
+#ifdef FSL_SHADER_LIB
+
+#include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
+
+VolumetricMaterialPacked packVolumetricMaterial(VolumetricMaterialUnpacked material)
+{
+    VolumetricMaterialPacked result;
+    result.packedData0 = ((f32tof16(material.scattering.x) & 0xFFFF) << 16) | (f32tof16(material.scattering.y) & 0xFFFF);
+    result.packedData1 = ((f32tof16(material.scattering.z) & 0xFFFF) << 16) | (f32tof16(material.extinction) & 0xFFFF);
+    return result;
+}
+
+VolumetricMaterialUnpacked unpackVolumetricMaterial(VolumetricMaterialPacked packedMaterial)
+{
+    VolumetricMaterialUnpacked result;
+    result.scattering.x = f16tof32((packedMaterial.packedData0 >> 16) & 0xFFFF);
+    result.scattering.y = f16tof32(packedMaterial.packedData0 & 0xFFFF);
+    result.scattering.z = f16tof32((packedMaterial.packedData1 >> 16) & 0xFFFF);
+    result.extinction   = f16tof32(packedMaterial.packedData1 & 0xFFFF);
+    return result;
+}
+
+uint packHistoryAndShadow(uint history)
+{
+    return min(history, uint(TEMPORAL_HISTORY_COUNT - 1));
+}
+
+uint unpackHistoryAndShadow(uint packedHistory)
+{
+    return packedHistory & TEMPORAL_HISTORY_MASK;
+}
+
+float getDepthLinear(float depth) { return (CAMERA_NEAR * CAMERA_FAR) / (CAMERA_NEAR + depth * (CAMERA_FAR - CAMERA_NEAR)); }
+float getDepthNonLinear(float linearDepth) { return (CAMERA_NEAR * (CAMERA_FAR - linearDepth)) / (linearDepth * (CAMERA_FAR - CAMERA_NEAR)); }
+
+// the distance to the camera is equal to the sum of all the slices depth
+float getDepthFromZSliceFloat(float slice)
+{
+    // geometry serie's sum formula: Sum: a*r^(i) -> a * (1 - r^n) / (1 - r)
+    return FIRST_SLICE * (1.0f - float(pow(DEPTH_EXPONENT, slice))) / (1.0f - DEPTH_EXPONENT); 
+}
+
+// we are looking to the sum of the geometric serie equal WSdepth
+// a * (1 - r^n) / (1 - r) = WSdepth, mutiply both side by (1-r) and then apply, ln(a^b) = b * ln(a)
+float getZSliceFromDepth(float WSdepth)
+{
+    return log(1.0f + (DEPTH_EXPONENT - 1.0f) * WSdepth / FIRST_SLICE) / log(DEPTH_EXPONENT);
+}
+
+// give the depth of a slice located at worldDepth distance from the camera
+float getDepthSlice(float worldDepth)
+{
+    return log(worldDepth / FIRST_SLICE) / log(DEPTH_EXPONENT);
+}
+
+// the projection matrix use a reverse depth configuration, using fov is simpler and faster
+float4 convertFroxelCoordinateToViewSpace(uint3 froxelCoordinate, float jitterZ, float fovX, float fovY)
+{
+    float3 froxelSpace;
+    // important to add 0.5 to be at the froxel center, just like screenPixels
+    froxelSpace.x = (float(froxelCoordinate.x) + 0.5f) / FROXEL_WIDTH;
+    // The buffer starts at the top left corner, up vector is in the opposite direction
+    froxelSpace.y = 1.0f - (float(froxelCoordinate.y) + 0.5f) / FROXEL_HEIGHT;
+    froxelSpace.z = max(froxelCoordinate.z + 0.5f + jitterZ, 0.001f);
+
+    float4 viewSpace;
+    viewSpace.x = froxelSpace.x * 2.0f - 1.0f;
+    viewSpace.y = froxelSpace.y * 2.0f - 1.0f;
+    // need to convert the index to a sliceId
+    viewSpace.z = getDepthFromZSliceFloat(froxelSpace.z);
+    viewSpace.x *= fovX * viewSpace.z;
+    viewSpace.y *= fovY * viewSpace.z;
+    viewSpace.w = 1.0f;
+    return viewSpace;
+}
+
+float3 convertWorldSpaceToFroxelSpace(float3 worldPos, float4x4 mvp)
+{
+    float4 ndc = mul(mvp, float4(worldPos, 1.0f));
+    ndc.xyz /= ndc.w;
+    float3 froxelCoord = (ndc.xyz + 1.0f) * 0.5f;
+    // the origin of the froxels is at the top left corner
+    froxelCoord.y = 1.0f - froxelCoord.y;
+    // getDepthLinear(0) -> FAR, getDepthLinear(1) -> NEAR
+    float ZSlice = getZSliceFromDepth(getDepthLinear(ndc.z));
+    froxelCoord.z = ZSlice / float(FROXEL_DEPTH);
+    return froxelCoord;
+}
+
+float3 convertViewSpaceToFroxelSpace(float3 viewSpace, float invFovx, float invFovy)
+{ 
+    float3 froxelCoord;
+    froxelCoord.x = viewSpace.x * invFovx / viewSpace.z;
+    froxelCoord.y = viewSpace.y * invFovy / viewSpace.z;
+    froxelCoord.x = (froxelCoord.x + 1.0f) * 0.5f;
+    froxelCoord.y = 1.0f - (froxelCoord.y + 1.0f) * 0.5f;
+    // important the first slice start at FIRST_SLICE, 0.03cm
+    froxelCoord.z = getZSliceFromDepth(viewSpace.z) / FROXEL_DEPTH;
+    return froxelCoord;
+}
+
+uint3 convertWorldSpaceToFroxelCoordinate(float3 worldPos, float4x4 mvp)
+{
+    float3 froxelSpace = convertWorldSpaceToFroxelSpace(worldPos, mvp);
+    uint3 froxelCoord = uint3(froxelSpace.x  * FROXEL_WIDTH, froxelSpace.y * FROXEL_HEIGHT, froxelSpace.z * FROXEL_DEPTH);
+    return froxelCoord;
+}
+
+uint3 convertFroxelSpaceToFroxelCoord(float3 froxelSpace)
+{
+    uint3 froxelCoord = uint3(froxelSpace.x * FROXEL_WIDTH, froxelSpace.y * FROXEL_HEIGHT, froxelSpace.z * FROXEL_DEPTH);
+    return froxelCoord;
+}
+
+// can be optimized by removing the unused part of the view matrix
+float4 convertViewSpaceToWorldSpace(float4 viewSpace, float4x4 invView)
+{
+    float4 worldSpace = mul(invView, viewSpace);
+    return worldSpace;
+}
+
+float4 convertWorldSpaceToViewSpace(float4 worldspace, float4x4 view)
+{
+    float4 viewSpace = mul(view, worldspace);
+    return viewSpace;
+}
+
+#endif // FSL_SHADER_LIB
+
+
+#endif /* volumetric_helper_h */

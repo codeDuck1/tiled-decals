@@ -1,0 +1,71 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ *
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#ifndef volumetric_gather_h
+#define volumetric_gather_h
+
+#include "VolumetricHelper.h.fsl"
+#include "Volumetric.srt.h"
+
+VolumetricMaterialUnpacked gatherMaterial(float3 worldSpace)
+{
+	VolumetricMaterialUnpacked gatherMaterial;
+	gatherMaterial.scattering = float3(0.0f, 0.0f, 0.0f);
+	gatherMaterial.extinction = 0.0f;
+
+	if(worldSpace.y < gVolumetricConstant.heightFogHeight)
+	{
+		float heightGradient = smoothstep(gVolumetricConstant.heightFogHeight, 0.0f, worldSpace.y);
+		float density = heightGradient * gVolumetricConstant.heightFogMaterial.density;
+		float3 uvw = (worldSpace.xyz + gVolumetricConstant.noiseSampleOffset) / float3(gVolumetricConstant.heightFogMaterial.noiseScale, gVolumetricConstant.heightFogMaterial.noiseScale, gVolumetricConstant.heightFogMaterial.noiseScale);
+		float noise = SampleLvlTex3D(gNoiseTexture, gSamplerBilinearWrap, uvw, 0).r;
+		density *= 1.0f - pow(noise, gVolumetricConstant.heightFogMaterial.noiseStrength);
+
+		gatherMaterial.scattering = density * gVolumetricConstant.heightFogMaterial.scattering.xyz;
+		gatherMaterial.extinction = density * gVolumetricConstant.heightFogMaterial.extinction;
+
+		if(worldSpace.y < gVolumetricConstant.lowLyingHeight)
+		{
+			float gradientStrength = worldSpace.y - gVolumetricConstant.lowLyingGradientStart;
+			gradientStrength = min(max(gradientStrength, 0.0), gVolumetricConstant.lowLyingGradientLength);
+			gradientStrength = gradientStrength / gVolumetricConstant.lowLyingGradientLength;
+			gradientStrength *= gVolumetricConstant.lowLyingGradientStrength;
+
+			float lowLyingDensity = saturate((gVolumetricConstant.lowLyingHeight - worldSpace.y) * gVolumetricConstant.lowLyingHeightFallOff);
+			lowLyingDensity *= gVolumetricConstant.lowLyingMaterial.density;
+
+			float3 uvw = (worldSpace.xyz + gVolumetricConstant.noiseSampleOffset) / float3(gVolumetricConstant.lowLyingMaterial.noiseScale, gVolumetricConstant.lowLyingMaterial.noiseScale, gVolumetricConstant.lowLyingMaterial.noiseScale);
+			float noise = SampleLvlTex3D(gNoiseTexture, gSamplerBilinearWrap, uvw, 0).r;
+			lowLyingDensity *= 1.0f - pow(noise, gVolumetricConstant.lowLyingMaterial.noiseStrength);
+
+			float3 lowerScattering = lowLyingDensity * gVolumetricConstant.lowLyingMaterial.scattering.xyz;
+			gatherMaterial.scattering += lowerScattering * (1.0f + max(gradientStrength, 0.0f));
+			gatherMaterial.extinction += lowLyingDensity * gVolumetricConstant.lowLyingMaterial.extinction;
+		}
+	}
+
+	return gatherMaterial;
+}
+
+#endif /* volumetric_gather_h */

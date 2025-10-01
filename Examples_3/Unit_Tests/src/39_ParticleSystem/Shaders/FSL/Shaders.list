@@ -196,7 +196,6 @@
 #include "VisibilityBufferShade.frag.fsl"
 #end
 
-
 #vert fsq.vert
 #include "FullScreenQuad.vert.fsl"
 #end
@@ -347,3 +346,38 @@
 #endif
 
 #endif
+
+#comp volumetric_compute_light_low.comp
+#define VOLUMETRIC_LOW_PRESET
+#include "VolumetricComputeLight.comp.fsl"
+#end
+
+#comp volumetric_compute_light_medium.comp
+#define VOLUMETRIC_MEDIUM_PRESET
+#include "VolumetricComputeLight.comp.fsl"
+#end
+
+#comp volumetric_gather_low.comp
+#define VOLUMETRIC_LOW_PRESET
+#include "VolumetricGatherMaterial.comp.fsl"
+#end
+
+#comp volumetric_gather_medium.comp
+#define VOLUMETRIC_MEDIUM_PRESET
+#include "VolumetricGatherMaterial.comp.fsl"
+#end
+
+#comp volumetric_screen_space_scatter_low.comp
+#define VOLUMETRIC_LOW_PRESET
+#include "VolumetricScreenSpaceScatter.comp.fsl"
+#end
+
+#comp volumetric_screen_space_scatter_medium.comp
+#define VOLUMETRIC_MEDIUM_PRESET
+#include "VolumetricScreenSpaceScatter.comp.fsl"
+#end
+
+#comp volumetric_generate_noise.comp
+#define VOLUMETRIC_MEDIUM_PRESET
+#include "VolumetricGenerateNoise.comp.fsl"
+#end

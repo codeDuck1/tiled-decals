@@ -1,0 +1,218 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+#define FSL_SHADER_LIB
+
+#include "ShaderDefs.h.fsl"
+#include "VolumetricHelper.h.fsl"
+#include "Volumetric.srt.h"
+
+#define UI0 1597334673U
+#define UI1 3812015801U
+#define UI2 uint2(UI0, UI1)
+#define UI3 uint3(UI0, UI1, 2798796415U)
+#define UIF (1.0f / float(0xffffffffU))
+
+float3 hash33(float3 p)
+{
+	uint3 q = uint3(int3(p)) * UI3;
+	q = (q.x ^ q.y ^ q.z)*UI3;
+	return -1.0f + 2.0f * float3(q) * UIF;
+}
+
+float remap(float x, float a, float b, float c, float d)
+{
+    return (((x - a) / (b - a)) * (d - c)) + c;
+}
+
+float gradientNoise(float3 x, float freq)
+{
+    // grid
+    float3 p = floor(x);
+    float3 w = frac(x);
+    
+    // quintic interpolant
+    float3 u = w * w * w * (w * (w * 6.0f - 15.0f) + 10.0f);
+
+    // gradients
+    float3 ga = hash33(fmod(p + float3(0.0f, 0.0f, 0.0f), freq));
+    float3 gb = hash33(fmod(p + float3(1.0f, 0.0f, 0.0f), freq));
+    float3 gc = hash33(fmod(p + float3(0.0f, 1.0f, 0.0f), freq));
+    float3 gd = hash33(fmod(p + float3(1.0f, 1.0f, 0.0f), freq));
+    float3 ge = hash33(fmod(p + float3(0.0f, 0.0f, 1.0f), freq));
+    float3 gf = hash33(fmod(p + float3(1.0f, 0.0f, 1.0f), freq));
+    float3 gg = hash33(fmod(p + float3(0.0f, 1.0f, 1.0f), freq));
+    float3 gh = hash33(fmod(p + float3(1.0f, 1.0f, 1.0f), freq));
+    
+    // projections
+    float va = dot(ga, w - float3(0., 0., 0.));
+    float vb = dot(gb, w - float3(1., 0., 0.));
+    float vc = dot(gc, w - float3(0., 1., 0.));
+    float vd = dot(gd, w - float3(1., 1., 0.));
+    float ve = dot(ge, w - float3(0., 0., 1.));
+    float vf = dot(gf, w - float3(1., 0., 1.));
+    float vg = dot(gg, w - float3(0., 1., 1.));
+    float vh = dot(gh, w - float3(1., 1., 1.));
+	
+    // interpolation
+    return va + 
+           u.x * (vb - va) + 
+           u.y * (vc - va) + 
+           u.z * (ve - va) + 
+           u.x * u.y * (va - vb - vc + vd) + 
+           u.y * u.z * (va - vc - ve + vg) + 
+           u.z * u.x * (va - vb - ve + vf) + 
+           u.x * u.y * u.z * (-va + vb + vc - vd + ve - vf - vg + vh);
+}
+
+// Tileable 3D worley noise
+float worleyNoise(float3 uv, float freq)
+{    
+    float3 id = floor(uv);
+    float3 p = frac(uv);
+    
+    float minDist = 10000.0f;
+    for (float x = -1.0f; x <= 1.0f; ++x)
+    {
+        for(float y = -1.0f; y <= 1.0f; ++y)
+        {
+            for(float z = -1.0f; z <= 1.0f; ++z)
+            {
+                float3 offset = float3(x, y, z);
+                float3 h = hash33(fmod(id + offset, float3(freq, freq, freq))) * 0.5f + 0.5f;
+                h += offset;
+                float3 d = p - h;
+                minDist = min(minDist, dot(d, d));
+            }
+        }
+    }
+    
+    // inverted worley noise
+    return minDist;
+}
+
+float worleyFbm(float3 p, float freq)
+{
+    return worleyNoise(p*freq, freq) * 0.625f +
+        	 worleyNoise(p*freq*2.0f, freq*2.0f) * 0.25f +
+        	 worleyNoise(p*freq*4.0f, freq*4.0f) * 0.125f;
+}
+
+float perlinfbm(float3 p, float freq, int octaves)
+{
+    float G = exp2(-0.85f);
+    float amp = 1.0f;
+    float noise = 0.;
+    for (int i = 0; i < octaves; ++i)
+    {
+        noise += amp * gradientNoise(p * freq, freq);
+        freq *= 2.0f;
+        amp *= G;
+    }
+    return noise;
+}
+
+// --- Tileable worley, need to add fmod at the boundary of the noise function, the same numbers need to repeat at the edge
+float random3D(float3 st)
+{
+    return frac(sin(dot(st, float3(12.9898, 273.233, 25.164))) * 463.5453 * gVolumetricConstant.noiseSeed);
+}
+
+float tileableNoise3D(float3 st, uint maxRange)
+{
+    float3 i = floor(st);
+    float3 m = frac(st);
+
+    // Eight corners of a cube
+    float a = random3D(i);
+    float b = random3D(fmod(i + float3(1.0, 0.0, 0.0), float(maxRange)));
+    float c = random3D(fmod(i + float3(0.0, 1.0, 0.0), float(maxRange)));
+    float d = random3D(fmod(i + float3(1.0, 1.0, 0.0), float(maxRange)));
+    float e = random3D(fmod(i + float3(0.0, 0.0, 1.0), float(maxRange)));
+    float f = random3D(fmod(i + float3(1.0, 0.0, 1.0), float(maxRange)));
+    float g = random3D(fmod(i + float3(0.0, 1.0, 1.0), float(maxRange)));
+    float h = random3D(fmod(i + float3(1.0, 1.0, 1.0), float(maxRange)));
+
+    float3 u = m * m * (3.0 - 2.0 * m); // smoothstep
+
+    // Trilinear interpolation
+    float lerpXY0 = lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+    float lerpXY1 = lerp(lerp(e, f, u.x), lerp(g, h, u.x), u.y);
+    return lerp(lerpXY0, lerpXY1, u.z);
+}
+
+float tileableWorleyFbm(float3 st, int octaves, int initMaxRange)
+{
+    float value = 0.0;
+    float amplitude = 0.6;
+    float frequency = 1.0;
+    // need to keep track when we need to repeat the same random values
+    int maxRange = int(initMaxRange * frequency);
+
+    for (int i = 0; i < octaves; i++)
+    {
+        value += amplitude * tileableNoise3D(st * frequency, maxRange);
+        frequency *= 2.0;
+        amplitude *= 0.5;
+        maxRange *= 2;
+    }
+
+    return value;
+}
+
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(4, 4, 4)
+void CS_MAIN( SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId )
+{
+    INIT_MAIN;
+
+    uint3 coords = uint3(threadInGroupId.x + groupId.x * 4, 
+                    threadInGroupId.y + groupId.y * 4, 
+                    threadInGroupId.z + groupId.z * 4);
+
+    float3 uv = float3(float(coords.x), float(coords.y), float(coords.z)) / float3(float(NOISE_TEXTURE_WIDTH), float(NOISE_TEXTURE_HEIGHT), float(NOISE_TEXTURE_DEPTH));
+
+    float worley;
+    if(gVolumetricConstant.tileableNoise == 1)
+    {
+        // first octave noise will be applied 4 times and repeat at the last one
+        int initialRange = 8;
+        float3 range = float3(NOISE_TEXTURE_WIDTH, NOISE_TEXTURE_HEIGHT, NOISE_TEXTURE_DEPTH);
+        range *= 1.0f / float(initialRange);
+        float3 st = float3(coords.x / range.x, coords.y / range.y, coords.z / range.z);
+        worley = tileableWorleyFbm(st, 6, initialRange);
+        worley = pow(worley, gVolumetricConstant.noiseStrength);
+    }
+    else
+    {
+        float freq = 4.0f;
+        worley = worleyFbm(uv, freq*2.);
+    }
+
+    float perlin = lerp(1.0f, perlinfbm(float3(uv.x, uv.y, 0.0f), 4.0f, 8), 0.5f);
+    float perlinWorley = remap(perlin, 0.0f, 1.0f, worley, 1.0f); // perlin-worley
+    Write3D(gPrecomputeNoiseTexture, coords, float2(worley, perlinWorley));
+
+    RETURN();
+}

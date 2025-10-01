@@ -3384,8 +3384,10 @@ void addResource_Texture(TextureLoadDesc* pTextureDesc, SyncToken* token)
             void*               ptr = (void*)texture->mDx.pResource->GetGPUVirtualAddress();
             D3D12_RESOURCE_DESC desc = texture->mDx.pResource->GetDesc();
             uint64_t            size = 0;
-            pResourceLoader->ppRenderers[pTextureDesc->mNodeIndex]->mDx.pDevice->GetCopyableFootprints(
-                &desc, 0, desc.MipLevels * desc.DepthOrArraySize, 0, NULL, NULL, NULL, &size);
+            uint32_t            numSubResources =
+                desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D ? desc.MipLevels : desc.MipLevels * desc.DepthOrArraySize;
+            pResourceLoader->ppRenderers[pTextureDesc->mNodeIndex]->mDx.pDevice->GetCopyableFootprints(&desc, 0, numSubResources, 0, NULL,
+                                                                                                       NULL, NULL, &size);
 #else
 #error : Not implemented
 #endif

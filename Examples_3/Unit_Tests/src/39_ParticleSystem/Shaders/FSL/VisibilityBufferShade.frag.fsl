@@ -33,6 +33,7 @@
 #include "VisibilityBufferResources.h.fsl"
 #include "VisibilityBufferShade.srt.h"
 #include "SceneLighting.h.fsl"
+#include "VolumetricSampling.h.fsl"
 #include "../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferShadingUtilities.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleShared.h.fsl"
@@ -637,6 +638,18 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		kD *= 1.0f - metallic;
 		shadedColor += (diffuseColor.xyz * ambientDiffuse * kD);
 	}
+
+	// Volumetric fog
+	if(gPerFrameConstants.enableVolumetricFog == 1)
+	{
+		float3 froxelSpace = convertWorldSpaceToFroxelSpace(wsPosition, gPerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat,
+																		gPerFrameConstants.volumetricFroxelDepth, gPerFrameConstants.volumetricFirstSliceDepth,
+																		gPerFrameConstants.volumetricDepthExponent);
+		froxelSpace = saturate(froxelSpace);
+		float4 scatterAndTransmittance = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, froxelSpace, 0);
+		shadedColor = shadedColor * scatterAndTransmittance.a + scatterAndTransmittance.xyz;
+	}
+
 	// Save shadow data
 	if (currShadow < 1.0)
 		Write2D(gShadowCollectorDest, uint2(In.position.xy), saturate(currShadow));

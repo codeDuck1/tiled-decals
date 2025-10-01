@@ -62,6 +62,41 @@
       <File Name="../../src/39_ParticleSystem/Shaders/FSL/clear_buffers.comp.fsl"/>
       <File Name="../../src/39_ParticleSystem/Shaders/FSL/batch_compaction.comp.fsl"/>
     </VirtualDirectory>
+    <VirtualDirectory Name="RTGI">
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/ClearGpuHash.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/ComputeGIInputs.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/CopyDepth.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/DebugGI.frag.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/DepthSPD.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/GIHelper.h.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/GIResources.h.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/GpuHashImpl.h.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/HistoryFix.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/PostBlur.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/Prefilter.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/PrepareDispatchArgs.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/PreTrace.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/RadianceHash.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/Random.h.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/RayGen.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/ReprojectHits.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/Resample.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/ResolveRadianceHash.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/ShadeHits.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/TemporalResample.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/TraceProbes.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/RTGI/WritePrevCol.comp.fsl"/>
+    </VirtualDirectory>
+    <VirtualDirectory Name="Volumetric">
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/Volumetric.srt.h"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricComputeLight.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricGather.h.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricGatherMaterial.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricGenerateNoise.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricHelper.h.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricSampling.h.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricScreenSpaceScatter.comp.fsl"/>
+    </VirtualDirectory>
   </VirtualDirectory>
   <Dependencies Name="Release">
     <Project Name="Renderer"/>
