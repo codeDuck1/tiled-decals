@@ -162,6 +162,15 @@ STRUCT(PerFrameConstantsData)
 	//========================================
 	DATA(float4, minGrid, None);
 	DATA(float4, maxGrid, None);
+	//========================================
+	DATA(uint,  enableVolumetricFog, None);
+	DATA(uint,  volumetricFroxelDepth, None);
+	DATA(float, volumetricFirstSliceDepth, None);
+	DATA(float, volumetricDepthExponent, None);
+	DATA(float, volumetricDitherStrength, None);
+	DATA(float, paddA, None);
+	DATA(float, paddB, None);
+	DATA(float, paddC, None);
 };
 
 STRUCT(LightData)

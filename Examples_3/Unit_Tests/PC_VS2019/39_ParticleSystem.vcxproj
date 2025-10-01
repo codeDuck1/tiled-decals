@@ -73,6 +73,13 @@
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferPassAlpha.vert.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShade.frag.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShade.vert.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricComputeLight.comp.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricGather.h.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricGatherMaterial.comp.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricGenerateNoise.comp.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricHelper.h.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricSampling.h.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricScreenSpaceScatter.comp.fsl" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\39_ParticleSystem\39_ParticleSystem.cpp" />
@@ -88,6 +95,7 @@
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\Global.srt.h" />
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\TriangleFiltering.srt.h" />
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShade.srt.h" />
+    <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\Volumetric.srt.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\src\39_ParticleSystem\GPUCfg\gpu.cfg" />

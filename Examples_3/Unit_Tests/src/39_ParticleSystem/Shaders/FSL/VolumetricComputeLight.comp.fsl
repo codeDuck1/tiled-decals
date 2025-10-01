@@ -1,0 +1,99 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+// #include "ClusterLights.srt.h"
+
+#define FSL_SHADER_LIB
+
+#include "ShaderDefs.h.fsl"
+#include "VolumetricHelper.h.fsl"
+#include "VolumetricGather.h.fsl"
+#include "Volumetric.srt.h"
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(VOLUMETRIC_THREAD_X, VOLUMETRIC_THREAD_Y, VOLUMETRIC_THREAD_Z)
+void CS_MAIN( SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId )
+{
+	INIT_MAIN;
+	uint3 clusterPos = uint3(threadInGroupId.x + groupId.x * VOLUMETRIC_THREAD_X, 
+							threadInGroupId.y + groupId.y * VOLUMETRIC_THREAD_Y,
+							threadInGroupId.z + groupId.z * VOLUMETRIC_THREAD_Z);
+	uint clusterIndex = clusterPos.z * FROXEL_HEIGHT * FROXEL_WIDTH + clusterPos.y * FROXEL_WIDTH + clusterPos.x;
+
+	// remove leftover threadId
+	if(clusterPos.x >= FROXEL_WIDTH || clusterPos.y >= FROXEL_HEIGHT || clusterPos.z >= FROXEL_DEPTH)
+	{
+		RETURN();
+	}
+
+	float jitterZ = (gVolumetricConstant.useTemporalFiltering == 1) ? gVolumetricConstant.haltonSequence[gVolumetricConstant.temporalIndex / 4][gVolumetricConstant.temporalIndex % 4] : 0.0f;
+	float4 viewSpace = convertFroxelCoordinateToViewSpace(clusterPos, jitterZ, gVolumetricConstant.fovScaleX, gVolumetricConstant.fovScaleY);
+	float4 worldSpace = convertViewSpaceToWorldSpace(viewSpace, gVolumetricConstant.invView);
+
+	VolumetricMaterialUnpacked gatheredMaterial;
+	if(gVolumetricConstant.useSeparateGather == 1)
+	{
+		VolumetricMaterialPacked packedMaterial = gGatherMaterialBuffer[clusterIndex];
+		gatheredMaterial = unpackVolumetricMaterial(packedMaterial);
+	}
+	else
+	{
+		gatheredMaterial = gatherMaterial(worldSpace.xyz);
+	}
+
+	// Add complex lighting
+	float4 scatteringAndExtinction = float4(gatheredMaterial.scattering.x, gatheredMaterial.scattering.y, gatheredMaterial.scattering.z, gatheredMaterial.extinction);
+
+	if(gVolumetricConstant.useTemporalFiltering == 1)
+	{
+		// could save some ALU reusing worldSpace here
+		float4 prevViewSpace = convertFroxelCoordinateToViewSpace(clusterPos, 0.0f, gVolumetricConstant.fovScaleX, gVolumetricConstant.fovScaleY);
+		float4 prevWorldSpace = convertViewSpaceToWorldSpace(prevViewSpace, gVolumetricConstant.invView);
+		float3 prevFroxelSpace = convertWorldSpaceToFroxelSpace(prevWorldSpace.xyz, gVolumetricConstant.prevMVP);
+		if(AllGreaterThan(prevFroxelSpace, 0.0f) && AllLessThan(prevFroxelSpace, 1.0f))
+		{
+			float4 prevScatterAndExtinction = SampleLvlTex3D(gPreviousLitTexture, gSamplerBilinearClamp, prevFroxelSpace, 0);
+
+			uint historyCount = 0;
+			if(gVolumetricConstant.useHistoryCount == 1)
+			{
+				uint3 historyCoord = convertFroxelSpaceToFroxelCoord(prevFroxelSpace);
+				uint historyPacked = LoadRWTex3D(gHistoryAndShadowTexture, historyCoord).x;
+				historyCount = unpackHistoryAndShadow(historyPacked);
+				historyCount++;
+				scatteringAndExtinction = lerp(prevScatterAndExtinction, scatteringAndExtinction, 1.0f / (historyCount));
+				historyCount = packHistoryAndShadow(historyCount);
+				Write3D(gHistoryAndShadowTexture, clusterPos, historyCount);
+			}
+			else
+			{
+				scatteringAndExtinction = lerp(scatteringAndExtinction, prevScatterAndExtinction, 0.95f);
+			}
+		}
+	}
+
+	Write3D(gLitMaterialTexture, clusterPos, scatteringAndExtinction);
+
+	RETURN();
+}

@@ -68,7 +68,6 @@
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), ParticleTextures, MAX_PARTICLE_TEXTURES_COUNT)
         DECL_ARRAY_TEXTURES(Persistent, Tex2DArray(float4), gAtlasTextures, MAX_ATLAS_COUNT)
         DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gAllTextures, MAX_TEXTURE_UNITS)
-
-END_SRT_SET(Persistent)
-
-        
+        // Volumetric
+        DECL_TEXTURE(Persistent, Tex3D(float4), gVolumetricFogTexture)
+    END_SRT_SET(Persistent)
