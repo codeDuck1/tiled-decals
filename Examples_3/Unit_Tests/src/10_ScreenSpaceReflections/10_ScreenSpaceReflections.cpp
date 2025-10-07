@@ -196,7 +196,7 @@ struct UniformPlaneInfoData
 {
     PlaneInfo planeInfo[MAX_PLANES];
     uint32_t  numPlanes;
-    uint32_t  pad00;
+    uint32_t  groundMaterialID;
     uint32_t  pad01;
     uint32_t  pad02;
 };
@@ -279,6 +279,8 @@ bool gUsingTextureAtlasFallback = false;
 bool gUsingPrimitiveIDFallback = false;
 
 Texture* gNullTextureResource = NULL;
+
+static uint32_t gGroundMaterialID = 0;
 
 // We are rendering the scene (geometry, skybox, ...) at this resolution, UI at window resolution (mSettings.mWidth, mSettings.mHeight)
 // Render scene at gSceneRes
@@ -1058,7 +1060,6 @@ public:
         waitForToken(&waitToken);
 
         MeshConstants* meshConstants = (MeshConstants*)tf_malloc(gMeshCount * sizeof(MeshConstants));
-
         // Calculate mesh constants and filter containers
         for (uint32_t i = 0; i < gMeshCount; ++i)
         {
@@ -1074,6 +1075,7 @@ public:
             meshConstants[i].vertexOffset = pSanMiguelModel->pDrawArgs[i].mVertexOffset;
             meshConstants[i].flags = (matFlag & FLAG_MASK) << FLAG_LOW_BIT;
         }
+        gGroundMaterialID = (uint32_t)pPackage->pTextureMetadata->mGroundMaterialID;
 
         BufferLoadDesc meshConstantDesc = {};
         meshConstantDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
@@ -1688,6 +1690,8 @@ public:
 
         gUniformDataPlaneInfo.planeInfo[3].centerPoint = vec4(10.0, 50.0f, 0.9f, 0.0);
         gUniformDataPlaneInfo.planeInfo[3].size = vec4(100.f);
+
+        gUniformDataPlaneInfo.groundMaterialID = gGroundMaterialID;
 
         static const float oneDegreeInRad = 0.01745329251994329576923690768489f;
 

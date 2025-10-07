@@ -182,43 +182,6 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 
 	uint flags = ((meshConstant.materialID_flags >> FLAG_LOW_BIT) & FLAG_MASK);
 
-#ifdef ATLAS_FALLBACK
-
-	AtlasPlacement diffPlacement = gAtlasPlacementsBuffer[diffuseID];
-	AtlasPlacement normPlacement = gAtlasPlacementsBuffer[normID];
-	AtlasPlacement specPlacement = gAtlasPlacementsBuffer[specID];
-
-	uint diffuseAtlasIndex = diffPlacement.mAtlasIndex;
-	uint normAtlasIndex = normPlacement.mAtlasIndex;
-	uint specAtlasIndex = specPlacement.mAtlasIndex;
-
-	float3 diffuseTexCoord = float3( texCoord, float(diffPlacement.mAtlasSlice) );
-	float3 normalTexCoord = float3( texCoord, float(normPlacement.mAtlasSlice) );
-	float3 specularTexCoord = float3( texCoord, float(specPlacement.mAtlasSlice) );
-	
-	{
-		BeginNonUniformResourceIndex(diffuseAtlasIndex, MAX_ATLAS_COUNT);
-			diffuseColor = SampleGradTex2DArray(gAtlasTextures[diffuseAtlasIndex], gVBTextureSampler, diffuseTexCoord, texCoordDX, texCoordDY);
-		EndNonUniformResourceIndex();
-
-		float4 normalMapData;
-		BeginNonUniformResourceIndex(normAtlasIndex, MAX_ATLAS_COUNT);
-			normalMapData = SampleGradTex2DArray(gAtlasTextures[normAtlasIndex], gVBTextureSampler, normalTexCoord, texCoordDX, texCoordDY);
-		EndNonUniformResourceIndex();
-
-		normalMap = unpack_normal(normalMapData.ba);
-
-		float4 specularColor;
-		BeginNonUniformResourceIndex(specAtlasIndex, MAX_ATLAS_COUNT);
-			specularColor = SampleGradTex2DArray(gAtlasTextures[specAtlasIndex], gVBTextureSampler, specularTexCoord, texCoordDX, texCoordDY);
-		EndNonUniformResourceIndex();
-
-		// TODO: adapt this to a unified spec
-		roughness = specularColor.a;
-		metallic = specularColor.b;
-	}
-
-#else
 
 	if(FLAG_IS_VALID(flags, MATERIAL_FLAG_BASE_COLOR_TEX))
     {
@@ -249,7 +212,6 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 		roughness = specularColor.a;
 		metallic = specularColor.b;
 	}
-#endif
 
 	// TheForge UnitTest specific code to test different alpha blend values.
 	{
@@ -402,6 +364,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 #else
 		ShadedFragment shadedFragment = tri_data_to_frag_color(In.position, In.screenPos, primitiveID, geomSet);
 #endif
+
 		OutColor = shadedFragment.color.rgb; // Alpha is 1 for GEOMSET_OPAQUE and GEOMSET_ALPHA_CUTOUT, we can ignore it
 		VisDepth = shadedFragment.depth;
 
@@ -511,7 +474,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	}
 
 #if defined(ENABLED_GODRAY)
-	OutColor += godrayColor;
+	//OutColor += godrayColor;
 #endif
 
 	float OutAlpha = (transparentShaded == 1 && opaqueShaded == 0) ? transAlpha : 1.0f; 

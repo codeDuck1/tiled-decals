@@ -482,13 +482,24 @@ int furthestStreamingBoxIndex(const StreamingUpdateDesc* pStreamingLocation)
     return furthestBoxIndex;
 }
 
-// Pixel coverage data is populated using the pixel converage compute shader
+// Pixel coverage data is populated using the pixel coverage compute shader
 // where each texture id in order in the array contains roughly how many pixels are using it in the TVB
 // the highest numbers is the set id covering most pixels
 int highestPixelCoverageIndex(const StreamingUpdateDesc* pStreamingLocation)
 {
     uint32_t pixelCoverage = 0;
     int      highPixelCoverageIndex = -1;
+
+    // pinned ones get highest priority
+    for (uint32_t i = 0; i < pStreamingLocation->mPinnedMaterialsCount; i++)
+    {
+        uint32_t pinnedMaterialID = pStreamingLocation->pPinnedMaterialIDs[i];
+        if (gStreamer->pTexLoadedForMesh[pinnedMaterialID] == false)
+        {
+            return pinnedMaterialID;
+        }
+    }
+
     for (uint32_t i = 0; i < gStreamer->mZonesCount; i++)
     {
         uint32_t currCoverage = pStreamingLocation->pPixelCoverageData[i];

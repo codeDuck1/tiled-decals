@@ -610,6 +610,8 @@ typedef struct TexturePackagedDesc
 {
     // Total number of textures available in the package
     size_t           mTextureCount;
+    /// ground material id
+    size_t           mGroundMaterialID;
     // Names of the textures available in the package
     char*            pTextureNames;
     // Number of meshes that each use a different textureBundleID.

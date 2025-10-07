@@ -1624,6 +1624,8 @@ bool ProcessTextures(AssetPipelineParams* assetParams, ProcessTexturesParams* te
             if (strstr(inFileName, "_SPEC") != NULL)
             {
                 copyTextureParams.mInputLinearColorSpace = true;
+                // using the slow algorithm here fixes artifacts on some textures
+                copyTextureParams.mOverrideASTC = ASTC_4x4_SLOW;
             }
 
             if (strstr(inFileName, "_NRM") != NULL)

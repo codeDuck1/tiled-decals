@@ -216,8 +216,8 @@ PsOut PS_MAIN( PsIn In )
 	DerivativesOutput uvDer = { float3(results.dx, 0.0),  float3(results.dy, 0.0) };
 	normal = perturb_normal(normalMap, normal, wPosDer, uvDer);
 
-	// a hack to make the San Miguel floor reflective
-	if(meshIdx == 203)
+	// make the San Miguel floor reflective
+	if(meshIdx == gPlaneInfoBuffer.groundMaterialID)
 	{
 		roughness = gCBExtendCamera.mGroundRoughness;
 		metallic = gCBExtendCamera.mGroundMetallic;
