@@ -404,6 +404,7 @@ bool ProcessPackaging(AssetPipelineParams* assetParams, ProcessPackageParams* pa
 bool InitPackageMetadataForPackage(uint32_t processedFileCount, struct PackageDesc* outPackageMetadata);
 bool CollectGeoNameForPackage(const char* processedGltfName, struct PackageDesc* outPackageMetadata);
 bool InitTextureMetadataForPackage(struct cgltf_data* pData, struct TexturePackagedDesc* outTextureMetadata);
+bool IsGroundMaterial(cgltf_data* pData, uint32_t meshIndex, uint32_t primitiveIndex);
 bool CollectTextureIndicesForPackage(struct cgltf_data* pData, uint32_t meshIndex, uint32_t primitiveIndex,
                                      struct TexturePackagedDesc* outTextureMetadata);
 bool GenerateStreamZonesForPackage(struct cgltf_data* pData, uint32_t meshIndex, uint32_t primitiveIndex,

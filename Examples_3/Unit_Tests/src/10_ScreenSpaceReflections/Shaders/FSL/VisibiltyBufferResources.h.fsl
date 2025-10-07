@@ -132,7 +132,7 @@ STRUCT(planeInfoBufferData)
 {
 	DATA(PlaneInfo, planeInfo[MAX_PLANES], None);
 	DATA(uint, numPlanes, None);
-	DATA(uint, pad00, None);
+	DATA(uint, groundMaterialID, None);
 	DATA(uint, pad01, None);
 	DATA(uint, pad02, None);
 };

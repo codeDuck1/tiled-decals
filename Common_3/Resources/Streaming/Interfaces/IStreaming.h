@@ -82,6 +82,8 @@ typedef struct StreamingUpdateDesc
     uint32_t      mMaxLiveMaterials;
     StreamingMode mMode;
     uint32_t*     pPixelCoverageData;
+    uint32_t      mPinnedMaterialsCount;
+    uint32_t*     pPinnedMaterialIDs;
     // more here : camera frustum, multiple streaming spots.. etc..
 } StreamingUpdateDesc;
 
