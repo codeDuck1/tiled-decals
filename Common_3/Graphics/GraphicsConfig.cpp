@@ -96,6 +96,10 @@ uint32_t       gAvailableSceneResolutionCount = {};
 uint32_t       gSceneResolutionIndex = {};
 GPUTarget      gDefaultTarget = GPU_TARGET_UNDEFINED;
 
+#if defined(SUPPORT_LOW_ENERGY_MODE)
+extern bool gLowEnergyMode;
+#endif
+
 ///////////////////////////////////////////////////////////
 // HELPER DECLARATIONS
 #define INVALID_OPTION                  UINT_MAX
@@ -269,7 +273,10 @@ const GPUProperty availableGpuProperties[] = {
         [](uint32_t stage) { return shaderStageToString(stage); }),
     GPU_CONFIG_PROPERTY("64bitatomicssupported", m64BitAtomicsSupported),
     GPU_CONFIG_PROPERTY_GLOBAL("sceneres", gSceneResolutionIndex),
-    GPU_CONFIG_PROPERTY("target", mGPUTarget, [](const char* str) { return (uint32_t)stringToTarget(str); })
+    GPU_CONFIG_PROPERTY("target", mGPUTarget, [](const char* str) { return (uint32_t)stringToTarget(str); }),
+#if defined(SUPPORT_LOW_ENERGY_MODE)
+    GPU_CONFIG_PROPERTY_READ_ONLY_GLOBAL("lowenergymode", gLowEnergyMode),
+#endif
 };
 
 void setDefaultGPUProperties(GpuDesc* pGpuDesc)
