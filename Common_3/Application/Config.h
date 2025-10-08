@@ -428,3 +428,7 @@ COMPILE_ASSERT(sizeof(ssize_t) == sizeof(int64_t));
 #endif
 
 #define VR_API_OPENXR
+
+#if defined(PROSPERO)
+#define SUPPORT_LOW_ENERGY_MODE 1
+#endif
