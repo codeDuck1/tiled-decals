@@ -24,8 +24,6 @@
 #ifndef _GIHelper_H
 #define _GIHelper_H
 
-#define NORMAL_BIAS      0.01f
-
 #define NORMAL_THRESHOLD 0.707f // Don't reuse normals further than 45 degrees appart.
 #define DISK_SCALE       4.f
 
@@ -47,7 +45,8 @@
 // PI / 4
 #define PI_OVER_4      0.78539816339f
 
-#include "Random.h.fsl"
+#include "../Random.h.fsl"
+#include "../CubemapHelper.h.fsl"
 #define FRAME_ITERATION bool(gGIUniformBuffer.frameIdx & 1)
 
 struct RayOutput
@@ -210,32 +209,6 @@ float3 unpackRGBE(uint p)
     uint3 rgb = uint3(p & 0x1FF, (p >> 9) & 0x1FF, (p >> 18) & 0x1FF);
     int   exponent = (int(p >> 27)) - 24;
     return ldexp(float3(rgb), int3(exponent, exponent, exponent));
-}
-
-float rgbToLuminance(float3 color) { return dot(color, float3(0.299, 0.587, 0.114)); }
-
-// Octahedron normal encoding from this article
-// https://knarkowicz.wordpress.com/2014/04/16/octahedron-normal-vector-encoding/
-float2 encodeNormalOct(float3 n)
-{
-    n /= (abs(n.x) + abs(n.y) + abs(n.z));
-    if (n.z + NORMAL_BIAS < 0.f)
-    {
-        float2 signV = float2(sign(n.x + NORMAL_BIAS), sign(n.y + NORMAL_BIAS));
-        n.xy = (float2(1.0, 1.0) - abs(n.yx)) * signV;
-    }
-    n.xy = n.xy * 0.5 + 0.5;
-    return n.xy;
-}
-
-float3 decodeNormalOct(float2 f)
-{
-    f = f * 2.0 - 1.0;
-    float3 n = float3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
-    float  t = saturate(-n.z);
-    float2 zComp = -t * float2(sign(n.x + NORMAL_BIAS), sign(n.y + NORMAL_BIAS));
-    n.xy += zComp;
-    return normalize(n);
 }
 
 uint packNormalOct(float2 normal)
@@ -763,11 +736,21 @@ float3 getShadedColor(RayOutput rayOutput, float3 hitPos, bool secondBounce, flo
 	// http://asawicki.info/news_1608_direct3d_12_-_watch_out_for_non-uniform_resource_index.html
 
 	// Get textures from arrays.
-	float4 diffuseColor;
-	BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
-	// TODO: Add mip maps (with dist co camera / ray cones)
-    diffuseColor = SampleLvlTex2D(gAllTextures[texID], gSamplerTrilinearClamp, texCoord, 0.f);
-	EndNonUniformResourceIndex();
+	float4 diffuseColor = f4(0.);
+
+    uint flags = ((meshConstant.materialID_flags >> FLAG_LOW_BIT) & FLAG_MASK);
+
+    if(FLAG_IS_VALID(flags, MATERIAL_FLAG_BASE_COLOR_TEX))
+    {
+	    // TODO: Add mip maps (with dist co camera / ray cones)
+        BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
+            diffuseColor  = SampleLvlTex2D(gAllTextures[texID],  gSamplerTrilinearClamp, texCoord, 0.f);
+        EndNonUniformResourceIndex();
+    }
+    else
+    {
+        diffuseColor = unpackR8G8B8A8(meshConstant.baseColor);
+    }
 
 	// NORMAL INTERPOLATION
 	float3x3 normals = make_f3x3_rows(
@@ -800,7 +783,7 @@ float3 getShadedColor(RayOutput rayOutput, float3 hitPos, bool secondBounce, flo
 	    int3 cell = WorldToCell(wPos);
         cell = ClampCell(cell);
         uint cellIdx = CellLinearIndex(uint3(cell));
-        uint numPointLights = UnpackPointLights(gPerFrameConstants.numPointLightsPacked);
+        uint numPointLights = UnpackNumPointLights(gPerFrameConstants.pointLightMiscDataPacked);
        
         uint numLights = gLightGridCount[cellIdx];
         
@@ -821,7 +804,7 @@ float3 getShadedColor(RayOutput rayOutput, float3 hitPos, bool secondBounce, flo
 		    float2 params;
             if (lightId < numPointLights)
 		    {
-			    uint numPointLightShadows = UnpackPointLightShadows(gPerFrameConstants.numPointLightsPacked);
+			    uint numPointLightShadows = UnpackNumPointLightShadows(gPerFrameConstants.pointLightMiscDataPacked);
 
 			    LightData lightData = gPointLightBuffer[lightId];
 			    pointLightPos = lightData.position;
@@ -845,8 +828,8 @@ float3 getShadedColor(RayOutput rayOutput, float3 hitPos, bool secondBounce, flo
 
 		        castShadows = false;//(Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) > 0;
 			    pointLightPos = UnpackParticlePosition(float3(0,0,0), particle);
-			    lightRadius = 0.5 * UnpackFadeValue(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), particleLightId, UnpackParticleAgeOverMaxAge(particle));
-                lightColor = UnpackParticleColorLifetime(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), particleLightId, UnpackParticleAgeOverMaxAge(particle)).xyz;
+			    lightRadius = 0.5 * UnpackFadeValue(gParticleSetsBuffer[setIndex].GradientIdxAndFade, UnpackParticleAgeOverMaxAge(particle));
+			    lightColor = UnpackParticleColor(particle.AnimationTimeAndColor);
             }
 		    float3 fragToLight = wPos - pointLightPos;
 		    float lightDistance = length(fragToLight);
@@ -854,7 +837,7 @@ float3 getShadedColor(RayOutput rayOutput, float3 hitPos, bool secondBounce, flo
 		    if (lightDistance > lightRadius)
 			    continue;
             int iesLod = GetIESLod(iesProfile, gPerFrameConstants.camPos.xyz, wPos);
-		    float lightMaxIntensity = GetMaxIntensity(iesProfile, useIESIntensity, intensityScale);
+		    float lightMaxIntensity = GetIESMaxIntensity(iesProfile, useIESIntensity, intensityScale);
 		    float lightIntensity = GetIESIntensity(iesProfile, -fragToLight, lightRot, iesLod, params, lightMaxIntensity);
 
 	        float dist = lightDistance / lightRadius;
@@ -880,6 +863,16 @@ float3 getShadedColor(RayOutput rayOutput, float3 hitPos, bool secondBounce, flo
         }
     }
 #endif
+    
+#if defined(EMISSIVE_ENABLED)
+    float3 emissive = f3(0.);
+    if(FLAG_IS_VALID(flags, MATERIAL_FLAG_EMISSIVE))
+	{
+		emissive = diffuseColor.rgb * f16tof32(meshConstant.specEmissiveStrength & 0xffff);
+	}
+    shadedColor.rgb += emissive;
+#endif
+
     return shadedColor;
 
 }

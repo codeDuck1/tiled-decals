@@ -22,8 +22,9 @@
  * under the License.
 */
 
+#define MAX_CANDELA_LIMIT 10000.0f
 #define CANDELA_SCALE 1000.0f
-#define MAX_LOD 4
+#define MAX_LOD 3
 
 float3 quatRotateVector(float4 q, float3 v)
 {
@@ -37,7 +38,13 @@ float3 quatRotateVector(float4 q, float3 v)
 				tmpW * q.z + tmpZ * q.w - tmpX * q.y + tmpY * q.x);
 }
 
-float GetMaxIntensity(uint lightProfile, bool useIntensity, float scale)
+// Radius for culling with area lights
+float GetIESMaxRadius(uint lightProfile, float2 params, float radius)
+{
+	return radius + (lightProfile == LIGHT_PROFILE_AREA ? length(params) : 0);
+}
+
+float GetIESMaxIntensity(uint lightProfile, bool useIntensity, float scale)
 {
 	if (!useIntensity || lightProfile < LIGHT_PROFILE_FIRST_IES)
 	{
@@ -50,6 +57,9 @@ float GetMaxIntensity(uint lightProfile, bool useIntensity, float scale)
 		BeginNonUniformResourceIndex(iesTextureIndex, MAX_IES_PROFILES);
 			maxCandela = LoadTex2D(gIESTextures[iesTextureIndex], gSamplerPointClamp, float2(0.0f, 0.0f), MAX_LOD + 1).r;
 		EndNonUniformResourceIndex();
+
+		maxCandela *= MAX_CANDELA_LIMIT;
+		
 		return (maxCandela / CANDELA_SCALE) * scale;
 	}
 }
@@ -66,14 +76,29 @@ int GetIESLod(uint lightProfile, float3 camPos, float3 wsPos)
 	return lod;
 }
 
+float3 GetIESLightPos(uint lightProfile, float3 lightPos, float3 fragPos, float4 rotation, float2 params)
+{
+	if (lightProfile == LIGHT_PROFILE_AREA)
+	{
+		float halfWidth = params.x;
+		float halfHeight = params.y;
+		float3 rotatedLightToFrag = quatRotateVector(rotation, fragPos - lightPos);
+		float3 correction = float3(clamp(rotatedLightToFrag.x, -halfWidth, halfWidth), 0.0f, clamp(rotatedLightToFrag.z, -halfHeight, halfHeight));
+		rotation.w = -rotation.w;
+		correction = quatRotateVector(rotation, correction);
+		return lightPos + correction;
+	}
+
+	return lightPos;
+}
+
 float GetIESIntensity(uint lightProfile, float3 lightToFrag, float4 rotation, int lod, float2 params, float maxIntensity)
 {
-	if (lightProfile == LIGHT_PROFILE_POINT)
+	if (lightProfile == LIGHT_PROFILE_POINT || lightProfile == LIGHT_PROFILE_AREA)
 	{
 		return maxIntensity;
 	}
 	
-	rotation.w = -rotation.w;
 	lightToFrag = quatRotateVector(rotation, lightToFrag);
 	float3 fromLightDir = normalize(lightToFrag);
 	float2 lightAngleCos;
@@ -83,14 +108,14 @@ float GetIESIntensity(uint lightProfile, float3 lightToFrag, float4 rotation, in
 	{
 		float outerAngleCos = params.x;
 		float innerAngleCos = params.y;
-		return smoothstep(outerAngleCos, innerAngleCos, max(-lightAngleCos.y, 0.0f)) * maxIntensity;
+		return smoothstep(outerAngleCos, innerAngleCos, -lightAngleCos.y) * maxIntensity;
 	}
 
 	float3 fromLightDirXZ = normalize(float3(lightToFrag.x, 0.0f, lightToFrag.z));
 	lightAngleCos.x = dot(fromLightDirXZ, float3(0.0f, 0.0f, -1.0f));
 
 	uint iesTextureIndex = lightProfile - LIGHT_PROFILE_FIRST_IES;
-	float factor = 0.0f;
+	float factor;
 	BeginNonUniformResourceIndex(iesTextureIndex, MAX_IES_PROFILES);
 		factor = SampleLvlTex2D(gIESTextures[iesTextureIndex], gSamplerBilinearClamp, (lightAngleCos + 1.0f) / 2.0f, lod).r;
 	EndNonUniformResourceIndex();

@@ -31,9 +31,11 @@
 #include "ParticlePacking.h.fsl"
 #include "ParticleRandom.h.fsl"
 
+#define EPSILON 1e-7f
+
 bool IsParticleSetVisible(uint setIdx)
 {
-	if (!IsParticleSetAllocated(LoadParticleSetUint(StartIdx, setIdx)))
+	if (!IsParticleSetAllocated(gParticleSetsBuffer[setIdx].StartIdx))
 		return false;
 
 	uint2 colorBufferSize = gParticleConstantBuffer.ScreenSize;
@@ -113,10 +115,9 @@ uint GetBufferSectionFromBitfield(uint bitfield)
 	Stores a particle and its bitfield in the particles / bitfield buffers, initializing the particles with 
 		the attributes passed as arguments.
 */
-void SaveParticle(uint setIndex, uint particleIdx, uint bitfield, float3 position, float4 velocityAge, float animationTime)
+void SaveParticle(uint setIndex, uint particleIdx, uint bitfield, float3 position, float4 velocityAge, float animationTime, float3 color)
 {
-	ParticleData particleData = PackParticle(setIndex, bitfield, PARTICLE_VELOCITY_PACKING_FACTOR, particleIdx, position, velocityAge);
-	particleData.AnimationTime = animationTime;
+	ParticleData particleData = PackParticle(setIndex, bitfield, PARTICLE_VELOCITY_PACKING_FACTOR, particleIdx, position, velocityAge, animationTime, color);
 
 	SetParticleData(particleData, gParticlesDataBufferRW, particleIdx);
 	gBitfieldBufferRW[particleIdx] = bitfield;
@@ -151,6 +152,358 @@ float4 RefractLight(float4 currColor, float2 uv, float2 screenPos, float depth)
 		return refractedColor;
 	}
 	return f4(0.f);
+}
+
+//////////////////////////////////////////////////////////////////
+// https://www.weather.gov/mfl/beaufort
+//////////////////////////////////////////////////////////////////
+// Wind speed ranges in meters per second.
+STATIC const float2 BeaufortWindScale[WIND_COUNT] = 
+{
+	float2(0.0f, 0.2f),
+	float2(0.3f, 1.5f),
+	float2(1.6f, 3.3f),
+	float2(3.4f, 5.4f),
+	float2(5.5f, 7.9f),
+	float2(8.0f, 10.7f),
+	float2(10.8f, 13.8f),
+	float2(13.9f, 17.1f),
+	float2(17.2f, 20.7f),
+	float2(20.8f, 24.4f),
+	float2(24.5f, 28.4f),
+	float2(28.5f, 32.6f),
+	float2(32.7f, 113.5f) // Max here is the fastest wind gust ever recorded.
+};
+
+// https://www.shadertoy.com/view/Ws23RD
+float3 hash33(float3 p3)
+{
+	p3 = frac(p3 *  float3(.1031,.11369,.13787));
+    p3 += dot(p3, p3.yxz+19.19);
+    return -1.0 + 2.0 * frac(float3((p3.x + p3.y)*p3.z, (p3.x+p3.z)*p3.y, (p3.y+p3.z)*p3.x));
+}
+// https://www.shadertoy.com/view/Ws23RD
+float SimplexNoise(float3 p)
+{
+    const float K1 = 0.333333333;
+    const float K2 = 0.166666667;
+    
+    float3 i = floor(p + (p.x + p.y + p.z) * K1);
+    float3 d0 = p - (i - (i.x + i.y + i.z) * K2);
+
+    float3 e = step(float3(0.0, 0.0, 0.0), d0 - d0.yzx);
+	float3 i1 = e * (1.0 - e.zxy);
+	float3 i2 = 1.0 - e.zxy * (1.0 - e);
+    
+    float3 d1 = d0 - (i1 - 1.0 * K2);
+    float3 d2 = d0 - (i2 - 2.0 * K2);
+    float3 d3 = d0 - (1.0 - 3.0 * K2);
+    
+    float4 h = max(0.6 - float4(dot(d0, d0), dot(d1, d1), dot(d2, d2), dot(d3, d3)), 0.0);
+    float4 n = h * h * h * h * float4(dot(d0, hash33(i)), dot(d1, hash33(i + i1)), dot(d2, hash33(i + i2)), dot(d3, hash33(i + 1.0)));
+    
+    return dot(float4(31.316, 31.316, 31.316, 31.316), n);
+}
+
+float3 ApplyWind(float3 position, float3 velocity, float windInfluence, float deltaTime)
+{
+	uint bws = gParticleConstantBuffer.WindCondition;
+	float3 windDirection = float3(gParticleConstantBuffer.WindDirection.x, 0.0f, gParticleConstantBuffer.WindDirection.y);
+	float gustStrength = gParticleConstantBuffer.WindGustStrength;
+	float gustModifier = gParticleConstantBuffer.BaseWindGustIncrease;
+
+	float2 range = BeaufortWindScale[bws];
+
+	range.x += gustStrength * gustModifier;
+	range.y += gustStrength * gustModifier;
+
+	float windSpeed = lerp(range.x, range.y, gustStrength) * windInfluence;
+
+	float3 windVelocity = windDirection * windSpeed;
+
+	float particleWindDirectionSpeed = dot(velocity, windDirection);
+	if (particleWindDirectionSpeed < windSpeed)
+	{
+		if (gParticleConstantBuffer.UseSimplexNoiseTurbulence == true)
+		{
+			float3 dampening;
+			dampening.x = SimplexNoise(position) * 0.5 + 0.5;
+			dampening.y = 1.0f;
+			dampening.z = SimplexNoise(position  + float3(17.0, 37.0, 29.0)) * 0.5 + 0.5;
+		
+			windVelocity *= dampening;
+		}
+
+		float3 particleWindDirectionVelocity = windDirection * particleWindDirectionSpeed;
+		float3 accelerationTowardWindDirection =  (windVelocity - particleWindDirectionVelocity) * windInfluence;
+		velocity += accelerationTowardWindDirection;
+	}
+
+	return velocity;
+}
+
+float3 ApplyCurl(float3 velocity, float3 position, float influence, float scale, float3 pan)
+{
+	position /= scale;
+	position += pan;
+
+	position /= CURL_TEXTURE_DIMENSION;
+	float3 curlSample = SampleLvlTex3D(gCurlNoise, gSamplerBilinearWrap, position, 0).rgb;
+	float3 curl = (curlSample * 2.0) - 1.0;
+
+	return velocity + curl * (influence / 10.0);
+}
+
+INLINE bool IsPointInTriangle(float2 p, float2 a, float2 b, float2 c, inout(float2) baryCoords)
+{
+	float u = ((b.y - c.y)*(p.x - c.x) + (c.x - b.x)*(p.y - c.y)) / ((b.y - c.y)*(a.x - c.x) + (c.x - b.x)*(a.y - c.y));
+	float v = ((c.y - a.y)*(p.x - c.x) + (a.x - c.x)*(p.y - c.y)) / ((b.y - c.y)*(a.x - c.x) + (c.x - b.x)*(a.y - c.y));
+	float w = 1 - u - v;
+
+	if (0 <= u  && u <= 1 && 0 <= v && v <= 1 && 0 <= w && w <= 1)
+	{
+		baryCoords.x = u;
+		baryCoords.y = v;
+		return true;
+	}
+
+    return false;
+}
+
+INLINE float3 quatRotateVector(float4 q, float3 v)
+{
+	float tmpX = (q.w * v.x) + (q.y * v.z) - (q.z * v.y);
+	float tmpY = (q.w * v.y) + (q.z * v.x) - (q.x * v.z);
+	float tmpZ = (q.w * v.z) + (q.x * v.y) - (q.y * v.x);
+	float tmpW = (q.x * v.x) + (q.y * v.y) + (q.z * v.z);
+
+	return float3(tmpW * q.x + tmpX * q.w - tmpY * q.z + tmpZ * q.y, 
+				tmpW * q.y + tmpY * q.w - tmpZ * q.x + tmpX * q.z,
+				tmpW * q.z + tmpZ * q.w - tmpX * q.y + tmpY * q.x);
+}
+
+INLINE float3 randBoxPoint(float3 extend, bool surfaceOnly, inout(uint) seed)
+{
+	if(surfaceOnly)
+	{
+		float3 p = float3(randFloat_negOneToPlusOne(seed), randFloat_negOneToPlusOne(seed), randFloat_negOneToPlusOne(seed)); 
+		float3 aP = abs(p);
+		if(aP.x <= EPSILON && aP.y <= EPSILON && aP.z <= EPSILON)
+		{
+			p = float3(1, 0, 0);
+		}
+		else if(aP.x >= aP.y && aP.x >= aP.z)
+		{
+			p /= aP.x;
+		}
+		else if(aP.y >= aP.x && aP.y >= aP.z)
+		{
+			p /= aP.y;
+		}
+		else
+		{
+			p /= aP.z;
+		}
+		
+		return extend * p;
+	}	
+	else
+	{
+		return float3(extend.x * randFloat_negOneToPlusOne(seed), 
+						extend.y * randFloat_negOneToPlusOne(seed), 
+						extend.z * randFloat_negOneToPlusOne(seed));
+	}
+}
+
+INLINE float3 randRectPoint(float2 extend, bool surfaceOnly, inout(uint) seed)
+{
+	if(surfaceOnly)
+	{
+		float2 p = float2(randFloat_negOneToPlusOne(seed), randFloat_negOneToPlusOne(seed)); 
+		float2 aP = abs(p);
+		if(aP.x <= EPSILON && aP.y <= EPSILON)
+		{
+			p = float2(1, 0);
+		}
+		else if(aP.x >= aP.y)
+		{
+			p /= aP.x;
+		}
+		else
+		{
+			p /= aP.y;
+		}
+
+		return float3(extend.x * p.x, 0, extend.y * p.y);
+	}	
+	else
+	{
+		return float3(extend.x * randFloat_negOneToPlusOne(seed), 0, 
+						extend.y * randFloat_negOneToPlusOne(seed));
+	}
+}
+
+INLINE float3 randCirclePoint(float radius, bool surfaceOnly, inout(uint) seed)
+{
+	if(!surfaceOnly)
+	{
+		radius *= sqrt(randFloat_zeroToPlusOne(seed));
+	}
+
+	float theta = 2 * PI * randFloat_zeroToPlusOne(seed);
+	return float3(sin(theta) * radius, 0, cos(theta) * radius);
+}
+
+INLINE float3 randSpherePoint(float radius, bool surfaceOnly, inout(uint) seed)
+{
+	if(!surfaceOnly)
+	{
+		radius *= pow(randFloat_zeroToPlusOne(seed), 1.0 / 3.0);
+	}
+
+	float phi = acos(randFloat_negOneToPlusOne(seed));
+	float theta = 2 * PI * randFloat_zeroToPlusOne(seed);
+	float sinTheta = sin(theta);
+	float cosTheta = cos(theta);
+	float sinPhi = sin(phi);
+	float cosPhi = cos(phi);
+	return float3(radius * sinPhi * cosTheta, radius * sinPhi * sinTheta, radius * cosPhi);
+}
+
+INLINE float3 randConePoint(float radius, float height, bool surfaceOnly, inout(uint) seed)
+{
+	float theta = 2 * PI * randFloat_zeroToPlusOne(seed);
+	float2 rot = float2(sin(theta), cos(theta));
+	float r = radius * sqrt(randFloat_zeroToPlusOne(seed));
+
+	if(surfaceOnly)
+	{
+		float baseSquare = PI * radius * radius;
+		float coneSideSquare = sqrt(height * height + radius * radius) * PI * radius;
+		float useBase = step(coneSideSquare / (baseSquare + coneSideSquare), randFloat_zeroToPlusOne(seed));
+		
+		float r = radius * sqrt(randFloat_zeroToPlusOne(seed)); 
+		float3 randomBasePoint = float3(rot.x * r, height, rot.y * r);
+
+		float randomHeight = sqrt(randFloat_zeroToPlusOne(seed));
+		float h = randomHeight * height;
+		float3 randomConeSidePoint = float3(rot.x * radius * randomHeight, h * 2 - height, rot.y * radius * randomHeight);
+		
+		return lerp(randomConeSidePoint, randomBasePoint, useBase);
+	}	
+	else
+	{
+		float randomHeight = pow(randFloat_zeroToPlusOne(seed), 1.0 / 3.0);
+		float h = randomHeight * height;
+		return float3(rot.x * r * randomHeight, h * 2 - height, rot.y * r * randomHeight);
+	}
+}
+
+INLINE float3 randCylinderPoint(float radius, float height, bool surfaceOnly, inout(uint) seed)
+{
+	float theta = 2 * PI * randFloat_zeroToPlusOne(seed);
+	float2 rot = float2(sin(theta), cos(theta));
+
+	if(surfaceOnly)
+	{
+		float tubeSquare = 2 * PI * radius * height;
+		float caps = PI * radius * radius;
+		float useCaps = step(tubeSquare / (tubeSquare + caps), randFloat_zeroToPlusOne(seed));
+
+		float h = height * randFloat_zeroToPlusOne(seed);
+		float r = radius * sqrt(randFloat_zeroToPlusOne(seed)); 
+		float3 randomTubePoint = float3(rot.x * radius, h, rot.y * radius);
+		float3 randomCapPoint = float3(rot.x * r, height, rot.y * r);
+		
+		float3 randomPoint = lerp(randomTubePoint, randomCapPoint, useCaps);
+		randomPoint.y *= sign(randFloat_negOneToPlusOne(seed));
+		return randomPoint;
+	}
+	else
+	{
+		radius *= sqrt(randFloat_zeroToPlusOne(seed));
+		height *= randFloat_negOneToPlusOne(seed);
+		return float3(rot.x * radius, height, rot.y * radius);
+	}
+}
+
+INLINE float3 randCapsulePoint(float radius, float height, bool surfaceOnly, inout(uint) seed)
+{
+	float r = radius;
+	float h = height - r;
+	if(surfaceOnly)
+	{
+		float sphereSquare = 4 * PI * r * r;
+		float tubeSquare = 4 * PI * r * h;
+		float useTube = step(sphereSquare / (tubeSquare + sphereSquare), randFloat_zeroToPlusOne(seed));
+
+		float tybeH = h * randFloat_negOneToPlusOne(seed);
+		float theta = 2 * PI * randFloat_zeroToPlusOne(seed);
+		float3 randomTubePoint = float3(sin(theta) * r, tybeH, cos(theta) * r);
+
+		float3 randomSpherePoint = randSpherePoint(r, true, seed);
+		randomSpherePoint.y += sign(randomSpherePoint.y) * h;
+		return lerp(randomSpherePoint, randomTubePoint, useTube);
+	}
+	else
+	{
+		float sphereVolume = 4.0 / 3.0 * PI * r * r * r;
+		float cylinderVolume = PI * r * r * h * 2;
+		float useCylinder = step(sphereVolume / (cylinderVolume + sphereVolume), randFloat_zeroToPlusOne(seed));
+
+		float3 randomCylinderPoint = randCylinderPoint(r, h, false, seed);
+		float3 randomSpherePoint = randSpherePoint(r, false, seed);
+		randomSpherePoint.y += sign(randomSpherePoint.y) * h;
+
+		return lerp(randomSpherePoint, randomCylinderPoint, useCylinder);
+	}
+}
+
+
+INLINE float3 randPointInSpawnVolume(float3 spawnVolume, uint type, uint bitfield, inout(uint) seed)
+{
+	bool surfaceOnly = (bitfield & PARTICLE_BITFIELD_SPAWN_MODE_SURFACE_ONLY) != 0 ? true : false;
+
+	if(type == PARTICLE_SPAWN_VOLUME_TYPE_BOX)
+	{
+		return randBoxPoint(spawnVolume, surfaceOnly, seed);
+	}
+	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_RECT)
+	{
+		return randRectPoint(float2(spawnVolume.x, spawnVolume.z), surfaceOnly, seed);
+	}
+	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_CIRCLE)
+	{
+		return randCirclePoint(spawnVolume.x, surfaceOnly, seed);
+	}
+	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_CONE)
+	{
+		return randConePoint(spawnVolume.x, spawnVolume.y, surfaceOnly, seed);
+	}
+	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_SPHERE)
+	{
+		return randSpherePoint(spawnVolume.x, surfaceOnly, seed);
+	}
+	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_CYLINDER)
+	{
+		return randCylinderPoint(spawnVolume.x, spawnVolume.y, surfaceOnly, seed);
+	}
+	else if(type == PARTICLE_SPAWN_VOLUME_TYPE_CAPSULE)
+	{
+		return randCapsulePoint(spawnVolume.x, spawnVolume.y, surfaceOnly, seed);
+	}
+	return float3(0, 0, 0);
+}
+
+bool ParticleCollided(float4 particleWorldPos, float threshold)
+{
+	float4 scenePos = mul( gPerFrameVBConstants.transform[VIEW_TOP_DOWN].vp.mat, particleWorldPos );
+	scenePos.xy = scenePos.xy * 0.5 + f2(0.5);
+	scenePos.y = 1.0 - scenePos.y;
+
+	float particleDepth = linearizeDepthReverseZ(scenePos.z, 0.1f, 100.0f);
+	float sceneDepth = linearizeDepthReverseZ(SampleLvlTex2D(gRainTopDownMap, gSamplerPointClamp, scenePos.xy, 0).r, 0.1f, 100.0f);
+	return particleDepth > sceneDepth && (particleDepth - sceneDepth) < threshold;
 }
 
 #endif // PARTICLE_SIMULATE_H

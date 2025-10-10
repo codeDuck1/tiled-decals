@@ -5151,6 +5151,36 @@ struct nk_style_button {
     void(*draw_end)(struct nk_command_buffer*, nk_handle userdata);
 };
 
+struct nk_style_gradient {
+    /* background */
+    struct nk_style_item normal;
+    struct nk_style_item hover;
+    struct nk_style_item active;
+    struct nk_color border_color;
+    float color_factor_background;
+    float color_factor_hover;
+    float color_factor_active;
+
+    /* key frames*/
+    float keyframe_normal_color_factor;
+    float keyframe_hover_color_factor;
+    float keyframe_active_color_factor;
+    float keyframe_size;
+
+    /* properties */
+    float border;
+    float rounding;
+    struct nk_vec2 padding;
+    struct nk_vec2 touch_padding;
+    float disabled_factor;
+
+    /* optional user callbacks */
+    nk_handle userdata;
+    void(*draw_begin)(struct nk_command_buffer*, nk_handle userdata);
+    void(*draw_end)(struct nk_command_buffer*, nk_handle userdata);
+};
+
+
 struct nk_style_toggle {
     /* background */
     struct nk_style_item normal;
@@ -5594,6 +5624,7 @@ struct nk_style {
     struct nk_style_tab tab;
     struct nk_style_combo combo;
     struct nk_style_window window;
+    struct nk_style_gradient gradient;
 };
 
 NK_API struct nk_style_item nk_style_item_color(struct nk_color);
@@ -5927,6 +5958,24 @@ struct nk_pool {
     nk_size cap;
 };
 
+struct nk_gradient {
+    nk_colorf*      keyColors;
+    float*          keyValues;
+    unsigned int    keyCount;
+    int             selectedKeyIdx;
+    float           startKeyValue;
+    float           endKeyValue;
+    nk_color_format format;
+    bool            fixedEndings;
+};
+
+struct nk_gradient_input {
+    int             hoverKey;
+    bool            isHoverGradient;
+    bool            isActiveKey;
+    float           mousePosGradientValue;
+};
+
 struct nk_context {
 /* public: can be accessed freely */
     struct nk_input input;
@@ -6049,6 +6098,7 @@ template<typename T> struct nk_alignof{struct Big {T x; char c;}; enum {
 
 #endif /* NK_NUKLEAR_H_ */
 
+//#define NK_IMPLEMENTATION 0
 #ifdef NK_IMPLEMENTATION
 
 #ifndef NK_INTERNAL_H
@@ -18572,6 +18622,7 @@ nk_style_from_table(struct nk_context *ctx, const struct nk_color *table)
     struct nk_style *style;
     struct nk_style_text *text;
     struct nk_style_button *button;
+    struct nk_style_gradient *gradient;
     struct nk_style_toggle *toggle;
     struct nk_style_selectable *select;
     struct nk_style_slider *slider;
@@ -18620,6 +18671,30 @@ nk_style_from_table(struct nk_context *ctx, const struct nk_color *table)
     button->disabled_factor            = NK_WIDGET_DISABLED_FACTOR;
     button->draw_begin                 = 0;
     button->draw_end                   = 0;
+
+    /* gradient button */
+    gradient = &style->gradient;
+    nk_zero_struct(*gradient);
+    gradient->normal                        = nk_style_item_color(table[NK_COLOR_BUTTON]);
+    gradient->hover                         = nk_style_item_color(table[NK_COLOR_BUTTON_HOVER]);
+    gradient->active                        = nk_style_item_color(table[NK_COLOR_BUTTON_ACTIVE]);
+    gradient->border_color                  = table[NK_COLOR_BORDER];
+    gradient->padding                       = nk_vec2(2.0f,2.0f);
+    gradient->touch_padding                 = nk_vec2(0.0f, 0.0f);
+    gradient->userdata                      = nk_handle_ptr(0);
+    gradient->border                        = 1.0f;
+    gradient->rounding                      = 4.0f;
+    gradient->color_factor_background       = 1.0f;
+    gradient->color_factor_hover            = table[NK_COLOR_BUTTON_HOVER].r;
+    gradient->color_factor_active           = table[NK_COLOR_BUTTON_ACTIVE].r;
+    gradient->color_factor_background       = 1.0f;
+    gradient->keyframe_normal_color_factor  = 0.4f;
+    gradient->keyframe_hover_color_factor   = 0.7f;
+    gradient->keyframe_active_color_factor  = 1.0f;
+    gradient->keyframe_size                 = 8;
+    gradient->disabled_factor               = NK_WIDGET_DISABLED_FACTOR;
+    gradient->draw_begin                    = 0;
+    gradient->draw_end                      = 0;
 
     /* contextual button */
     button = &style->contextual_button;
@@ -24925,6 +25000,467 @@ nk_button_text_styled(struct nk_context *ctx,
                     title, len, style->text_alignment, ctx->button_behavior,
                     style, in, ctx->style.font);
 }
+NK_API nk_colorf nk_get_color_gradient(nk_gradient *gradient, float value)
+{
+    int nearIdx = -1;
+    for(int i = (int)gradient->keyCount - 1; i >= 0 ; i--)
+    {
+        if(value >= gradient->keyValues[i])
+        {
+            nearIdx = i;
+            break;
+        }
+    }
+
+    int nextIndex = -1;
+    float lerp = 0;
+    if(nearIdx == -1)
+    {
+        nextIndex = 0;
+        nearIdx = (int)gradient->keyCount - 1;
+        float endDiff = gradient->endKeyValue - gradient->keyValues[nearIdx];
+        lerp = (endDiff + (value - gradient->startKeyValue)) / (endDiff + (gradient->keyValues[nextIndex] - gradient->startKeyValue));
+    }
+    else if(nearIdx == (int)gradient->keyCount - 1)
+    {
+        nextIndex = 0;
+
+        float beginValue = gradient->keyValues[nearIdx];
+        float endValue = gradient->keyValues[nextIndex];
+        lerp = (value - beginValue) / ((gradient->endKeyValue - beginValue) + (endValue - gradient->startKeyValue));
+    }
+    else
+    {
+        nextIndex = nearIdx + 1;
+        lerp = (value - gradient->keyValues[nearIdx]) / (gradient->keyValues[nextIndex] - gradient->keyValues[nearIdx]);
+    }
+
+    struct nk_colorf beginColor = gradient->keyColors[nearIdx];
+    struct nk_colorf endColor = gradient->keyColors[nextIndex];
+
+    struct nk_colorf lerpColor = {(endColor.r - beginColor.r) * lerp + beginColor.r, 
+                                    (endColor.g - beginColor.g) * lerp + beginColor.g,
+                                    (endColor.b - beginColor.b) * lerp + beginColor.b, 
+                                    (endColor.a - beginColor.a) * lerp + beginColor.a};
+    return lerpColor;
+}
+NK_API void nk_draw_gradient(struct nk_context *ctx, nk_gradient *gradient, struct nk_rect content, float colorFactor, nk_bool onlyAlpha)
+{
+    struct nk_window *win = ctx->current;
+
+    for(int i = 0; i < (int)gradient->keyCount - 1; i++)
+    {
+        float start = (gradient->keyValues[i] - gradient->startKeyValue) / (gradient->endKeyValue - gradient->startKeyValue);
+        float end = (gradient->keyValues[i + 1] - gradient->startKeyValue) / (gradient->endKeyValue - gradient->startKeyValue);
+        
+        nk_color startColor;
+        nk_color endColor;
+        if(onlyAlpha)
+        {
+            float startAlpha = gradient->keyColors[i].a;
+            float endAlpha = gradient->keyColors[i + 1].a;
+            startColor = nk_rgb_factor(nk_rgba_f(startAlpha, startAlpha, startAlpha, 1.0f), colorFactor);
+            endColor = nk_rgb_factor(nk_rgba_f(endAlpha, endAlpha, endAlpha, 1.0f), colorFactor);
+        }
+        else
+        {
+            startColor = nk_rgb_factor(nk_rgba_fv(&gradient->keyColors[i].r), colorFactor);
+            endColor = nk_rgb_factor(nk_rgba_fv(&gradient->keyColors[i + 1].r), colorFactor);
+            startColor.a = 255;
+            endColor.a = 255;
+        }
+
+        start = (float)nk_iceilf(content.w * start);
+        end = (float)nk_iceilf(content.w * end);
+
+        nk_fill_rect_multi_color(&win->buffer,
+            nk_rect(content.x + start, content.y,
+                end - start, content.h), startColor, endColor, endColor, startColor);
+    }
+
+    nk_bool fullGradient = gradient->keyCount >= 2 && gradient->keyValues[0] == gradient->startKeyValue 
+                                                    && gradient->keyValues[gradient->keyCount - 1] == gradient->endKeyValue;
+    if(!fullGradient)
+    {
+
+        // begin 
+        {
+            struct nk_colorf beginColor;
+            struct nk_colorf endColor;
+
+            if(onlyAlpha)
+            {
+                float startAlpha = nk_get_color_gradient(gradient, gradient->startKeyValue).a;
+                float endAlpha = gradient->keyColors[0].a;
+                beginColor = { startAlpha, startAlpha, startAlpha, 1.0f };
+                endColor = { endAlpha, endAlpha, endAlpha, 1.0f };
+            }
+            else
+            {
+                beginColor = nk_get_color_gradient(gradient, gradient->startKeyValue);
+                endColor = gradient->keyColors[0];
+                beginColor.a = 1.0f;
+                endColor.a = 1.0f;
+            }
+
+            struct nk_color colorBeginF = nk_rgb_factor(nk_rgba_fv(&beginColor.r), colorFactor);
+            struct nk_color colorEndF = nk_rgb_factor(nk_rgba_fv(&endColor.r), colorFactor);
+
+            float endValue = gradient->keyValues[0];
+            endValue = (float)nk_iceilf(content.w * ((endValue - gradient->startKeyValue) / (gradient->endKeyValue - gradient->startKeyValue)));
+
+            nk_fill_rect_multi_color(&win->buffer,
+                nk_rect(content.x, content.y,
+                    endValue, content.h), colorBeginF, colorEndF, colorEndF, colorBeginF);
+        }
+        //end
+        {
+            struct nk_colorf beginColor;
+            struct nk_colorf endColor;
+
+            if(onlyAlpha)
+            {
+                float startAlpha = gradient->keyColors[gradient->keyCount - 1].a;
+                float endAlpha = nk_get_color_gradient(gradient, gradient->endKeyValue).a;
+                beginColor = { startAlpha, startAlpha, startAlpha, 1.0f };
+                endColor = { endAlpha, endAlpha, endAlpha, 1.0f };
+            }
+            else
+            {
+                beginColor = gradient->keyColors[gradient->keyCount - 1];
+                endColor = nk_get_color_gradient(gradient, gradient->endKeyValue);
+                beginColor.a = 1.0f;
+                endColor.a = 1.0f;
+            }
+            
+            struct nk_color colorBeginF = nk_rgb_factor(nk_rgba_fv(&beginColor.r), colorFactor);
+            struct nk_color colorEndF = nk_rgb_factor(nk_rgba_fv(&endColor.r), colorFactor);
+
+            float beginValue = gradient->keyValues[gradient->keyCount - 1];
+            float start = (float)nk_iceilf(content.w * ((beginValue - gradient->startKeyValue) / (gradient->endKeyValue - gradient->startKeyValue)));
+
+            nk_fill_rect_multi_color(&win->buffer,
+                nk_rect(content.x + start, content.y,
+                    content.w - start, content.h), colorBeginF, colorEndF, colorEndF, colorBeginF);
+        }
+    }
+}
+
+
+
+NK_API nk_bool
+nk_button_gradient(struct nk_context *ctx, nk_gradient *gradient)
+{
+    struct nk_window *win;
+    struct nk_panel *layout;
+    const struct nk_input *in;
+
+    struct nk_rect bounds;
+    enum nk_widget_layout_states state;
+    int ret = nk_false;
+
+    NK_ASSERT(ctx);
+    NK_ASSERT(ctx->current);
+    NK_ASSERT(ctx->current->layout);
+    if (!ctx || !ctx->current || !ctx->current->layout) return 0;
+
+    win = ctx->current;
+    layout = win->layout;
+    state = nk_widget(&bounds, ctx);
+
+    if (!state) return 0;
+    in = (state == NK_WIDGET_ROM || state == NK_WIDGET_DISABLED || layout->flags & NK_WINDOW_ROM) ? 0 : &ctx->input;
+    
+    struct nk_rect content;
+
+    struct nk_style_button buttonStyle = ctx->style.button;
+    const struct nk_style_gradient *gradientStyle = &ctx->style.gradient;
+
+    buttonStyle.touch_padding = gradientStyle->touch_padding;
+    buttonStyle.padding = gradientStyle->padding;
+    buttonStyle.border = gradientStyle->border;
+    buttonStyle.rounding = gradientStyle->rounding;
+    ret = nk_do_button(&ctx->last_widget_state, &win->buffer, bounds, &buttonStyle, in, ctx->button_behavior, &content);
+
+    const struct nk_style_item *background;
+    float gradientColorFactor = 1.0f;
+
+    if (ctx->last_widget_state & NK_WIDGET_STATE_HOVER)
+    {
+        background = &gradientStyle->hover;
+        gradientColorFactor = gradientStyle->color_factor_hover;
+    }
+    else if (ctx->last_widget_state & NK_WIDGET_STATE_ACTIVED)
+    {
+        background = &gradientStyle->active;
+        gradientColorFactor = gradientStyle->color_factor_active;
+    }
+    else
+    {
+        background = &gradientStyle->normal;
+    }
+
+    // draw button main
+    {
+        nk_fill_rect(&win->buffer, bounds, gradientStyle->rounding, nk_rgb_factor(background->data.color, gradientStyle->color_factor_background));
+        nk_stroke_rect(&win->buffer, bounds, gradientStyle->rounding, gradientStyle->border, nk_rgb_factor(gradientStyle->border_color, gradientStyle->color_factor_background));
+    }
+    
+    nk_draw_gradient(ctx, gradient, content, gradientColorFactor, false);
+    return ret;
+}
+NK_API void nk_get_gradient_keyframe_bounds(struct nk_context *ctx, struct nk_gradient *gradient, unsigned int keyIdx, struct nk_rect content, struct nk_rect *visual, struct nk_rect *logical)
+{
+    const struct nk_style_gradient *style =  &ctx->style.gradient;
+
+    float step = 0.01f;
+    float slider_value = NK_CLAMP(gradient->startKeyValue, gradient->keyValues[keyIdx], gradient->endKeyValue);
+    float slider_range = gradient->endKeyValue - gradient->startKeyValue;
+    float slider_steps = slider_range / step;
+    float cursor_offset = (slider_value - gradient->startKeyValue) / step;
+
+    logical->h = content.h;
+    logical->w = content.w / slider_steps;
+    logical->x = content.x + (logical->w * cursor_offset);
+    logical->y = content.y;
+
+    visual->h = style->keyframe_size;
+    visual->w = style->keyframe_size;
+    visual->y = (content.y + content.h * 0.5f) - visual->h * 0.5f;
+    visual->x = logical->x - visual->w * 0.5f;
+}
+NK_API void nk_sort_gradient_keyframes(struct nk_gradient *gradient, struct nk_gradient_input *gradient_input)
+{
+    if(gradient->fixedEndings && gradient->keyCount >= 2)
+    {
+        gradient->keyValues[0] = gradient->startKeyValue;
+        gradient->keyValues[gradient->keyCount - 1] = gradient->endKeyValue;
+    }
+
+    // clamp
+    for(int i = 0; i < (int)gradient->keyCount; i++)
+    {
+        gradient->keyValues[i] = NK_CLAMP(gradient->startKeyValue, gradient->keyValues[i], gradient->endKeyValue);
+    }
+
+    for(int i = 0; i < (int)gradient->keyCount - 1; i++)
+    {
+        for(int i2 = i; i2 < (int)gradient->keyCount; i2++)
+        {
+            if(gradient->keyValues[i] > gradient->keyValues[i2])
+            {
+                float tempF = gradient->keyValues[i];
+                gradient->keyValues[i] = gradient->keyValues[i2];
+                gradient->keyValues[i2] = tempF;
+                nk_colorf tempColor = gradient->keyColors[i];
+                gradient->keyColors[i] = gradient->keyColors[i2];
+                gradient->keyColors[i2] = tempColor;
+                
+                if(gradient->selectedKeyIdx == i)
+                    gradient->selectedKeyIdx = i2;
+                else if(gradient->selectedKeyIdx == i2)
+                    gradient->selectedKeyIdx = i;
+
+                if(gradient_input)
+                {
+                    if(gradient_input->hoverKey == i)
+                        gradient_input->hoverKey = i2;
+                    else if(gradient_input->hoverKey == i2)
+                        gradient_input->hoverKey = i;
+                }
+            }
+        }
+    }
+}
+NK_API nk_bool
+nk_gradient_picker(struct nk_context *ctx, struct nk_gradient *gradient, struct nk_gradient_input *gradient_input)
+{
+    struct nk_window *win;
+    struct nk_panel *layout;
+    struct nk_input *in;
+
+    struct nk_rect bounds;
+    struct nk_rect content;
+    struct nk_rect slidersContent;
+    struct nk_rect gradientContent;
+    enum nk_widget_layout_states state;
+
+    NK_ASSERT(ctx);
+    NK_ASSERT(ctx->current);
+    NK_ASSERT(ctx->current->layout);
+    if (!ctx || !ctx->current || !ctx->current->layout) return 0;
+
+    win = ctx->current;
+    layout = win->layout;
+    state = nk_widget(&bounds, ctx);
+
+    if (!state) return 0;
+    in = (state == NK_WIDGET_ROM || state == NK_WIDGET_DISABLED || layout->flags & NK_WINDOW_ROM) ? 0 : &ctx->input;
+
+    const struct nk_style_gradient *style = &ctx->style.gradient;
+
+    // draw background main
+    {
+        nk_fill_rect(&win->buffer, bounds, style->rounding, nk_rgb_factor(style->normal.data.color, style->color_factor_background));
+        nk_stroke_rect(&win->buffer, bounds, style->rounding, style->border, nk_rgb_factor(style->border_color, style->color_factor_background));
+    }
+
+    float step = 0.01f;
+    float slider_range = gradient->endKeyValue - gradient->startKeyValue;
+    float slider_steps = slider_range / step;
+
+    content = bounds;
+    content.x += style->padding.x + style->border + style->rounding + style->keyframe_size / 2.0f;
+    content.y += style->padding.y + style->border + style->rounding;
+    content.w -= 2 * (style->padding.x + style->border + style->rounding) + style->keyframe_size;
+    content.h -= 2 * (style->padding.y + style->border + style->rounding);
+
+    slidersContent = content;
+    slidersContent.h = style->keyframe_size;
+
+    gradientContent = content;
+    gradientContent.h -= style->keyframe_size;
+    gradientContent.y += style->keyframe_size;
+
+    gradient_input->hoverKey = -1;
+    gradient_input->isActiveKey = false;
+    gradient_input->isHoverGradient = false;
+    gradient_input->mousePosGradientValue = 0.0f;
+
+    if(nk_input_is_mouse_hovering_rect(in, gradientContent))
+    {
+        gradient_input->mousePosGradientValue = (in->mouse.pos.x - gradientContent.x) / gradientContent.w;
+        gradient_input->mousePosGradientValue = gradient_input->mousePosGradientValue * (gradient->endKeyValue - gradient->startKeyValue) + gradient->startKeyValue;
+        gradient_input->isHoverGradient = true;
+    }
+
+    if(gradient->format == NK_RGBA)
+    {
+        float x = (gradientContent.h - style->padding.y) / 3;
+        struct nk_rect rgbGradientContent = gradientContent;
+        rgbGradientContent.h = x * 2;
+        struct nk_rect alphaGradientContent = rgbGradientContent;
+        alphaGradientContent.h = x;
+        alphaGradientContent.y += rgbGradientContent.h + style->padding.y;
+        
+        nk_draw_gradient(ctx, gradient, rgbGradientContent, 1.0f, false);
+        nk_draw_gradient(ctx, gradient, alphaGradientContent, 1.0f, true);
+    }
+    else
+    {
+        nk_draw_gradient(ctx, gradient, gradientContent, 1.0f, false);
+    }
+
+    struct nk_rect visual_key;
+    struct nk_rect logical_key;
+    nk_bool wasChanged = false;
+
+    if(gradient->selectedKeyIdx != -1)
+    {
+        unsigned int keyIdx = (unsigned int)gradient->selectedKeyIdx;
+        nk_get_gradient_keyframe_bounds(ctx, gradient, keyIdx, slidersContent, &visual_key, &logical_key);
+        
+        float before = gradient->keyValues[keyIdx];
+        gradient->keyValues[keyIdx] = nk_slider_behavior(&ctx->last_widget_state, &logical_key, &visual_key,
+                in, slidersContent, gradient->startKeyValue, gradient->endKeyValue, before, step, slider_steps);
+        if(before != gradient->keyValues[keyIdx])
+        {
+            wasChanged = true;
+        }
+        
+        nk_bool isHover = nk_input_is_mouse_hovering_rect(in, visual_key);
+        if(isHover)
+        {
+            gradient_input->hoverKey = gradient->selectedKeyIdx;
+        }
+        nk_bool isActive = (NK_WIDGET_STATE_ACTIVE & ctx->last_widget_state) == NK_WIDGET_STATE_ACTIVE;
+        if(isActive)
+        {
+            gradient_input->hoverKey = gradient->selectedKeyIdx;
+            gradient_input->isActiveKey = true;
+            gradient->selectedKeyIdx = gradient->selectedKeyIdx;
+        }
+    }
+
+    nk_widget_state_reset(&ctx->last_widget_state); 
+
+    if(gradient_input->hoverKey == -1)
+    {
+        for(int i = 0; i < (int)gradient->keyCount; i++)
+        {
+            nk_get_gradient_keyframe_bounds(ctx, gradient, i, slidersContent, &visual_key, &logical_key);
+            
+            if(i != gradient->selectedKeyIdx)
+            {
+                float before = gradient->keyValues[i];
+                gradient->keyValues[i] = nk_slider_behavior(&ctx->last_widget_state, &logical_key, &visual_key,
+                    in, slidersContent, gradient->startKeyValue, gradient->endKeyValue, before, step, slider_steps);
+                if(before != gradient->keyValues[i])
+                {
+                    wasChanged = true;
+                }
+                
+                nk_bool isHover = nk_input_is_mouse_hovering_rect(in, visual_key);
+                if(isHover)
+                {
+                    gradient_input->hoverKey = i;
+                }
+                nk_bool isActive = (NK_WIDGET_STATE_ACTIVE & ctx->last_widget_state) == NK_WIDGET_STATE_ACTIVE;
+                if(isActive)
+                {
+                    gradient_input->hoverKey = i;
+                    gradient_input->isActiveKey = true;
+                    gradient->selectedKeyIdx = i;
+                }
+
+                if(isHover || isActive)
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    if(wasChanged)
+    {
+        nk_sort_gradient_keyframes(gradient, gradient_input);
+    }
+
+    struct nk_rect visual_selected_key;
+    for(int i = 0; i < (int)gradient->keyCount; i++)
+    {
+        nk_get_gradient_keyframe_bounds(ctx, gradient, i, slidersContent, &visual_key, &logical_key);
+        visual_key.x = logical_key.x - visual_key.w * 0.5f;
+        if(i == gradient->selectedKeyIdx)
+        {
+            visual_selected_key = visual_key;
+        }
+        else
+        {
+            float factor = style->keyframe_normal_color_factor;
+            if(gradient_input->hoverKey == i)
+            {
+                factor = style->keyframe_hover_color_factor;
+            }
+            nk_colorf colorf = gradient->keyColors[i];
+            colorf.a = 1.0f;
+            colorf.a *= factor;
+            nk_color col = nk_rgba_fv(&colorf.r);
+            nk_draw_symbol(&win->buffer, NK_SYMBOL_TRIANGLE_DOWN, visual_key, col, col, 0, ctx->style.font);
+        }
+    }
+
+    if(gradient->selectedKeyIdx != -1)
+    {
+        nk_colorf colorf = gradient->keyColors[gradient->selectedKeyIdx];
+        colorf.a = 1.0f;
+        colorf.a *= style->keyframe_active_color_factor;
+        nk_color col = nk_rgba_fv(&colorf.r);
+        nk_draw_symbol(&win->buffer, NK_SYMBOL_TRIANGLE_DOWN, visual_selected_key, col, col, 0, ctx->style.font);
+    }
+
+    return wasChanged;
+}
 NK_API nk_bool
 nk_button_text(struct nk_context *ctx, const char *title, int len)
 {
@@ -26003,16 +26539,19 @@ nk_slider_behavior(nk_flags *state, struct nk_rect *logical_cursor,
             in->mouse.buttons[NK_BUTTON_LEFT].clicked_pos.x = logical_cursor->x;
         }
     }
-
-    /* slider widget state */
-    if (nk_input_is_mouse_hovering_rect(in, bounds))
-        *state = NK_WIDGET_STATE_HOVERED;
-    if (*state & NK_WIDGET_STATE_HOVER &&
-        !nk_input_is_mouse_prev_hovering_rect(in, bounds))
-        *state |= NK_WIDGET_STATE_ENTERED;
-    else if (nk_input_is_mouse_prev_hovering_rect(in, bounds))
-        *state |= NK_WIDGET_STATE_LEFT;
+    else
+    {
+        /* slider widget state */
+        if (nk_input_is_mouse_hovering_rect(in, bounds))
+            *state = NK_WIDGET_STATE_HOVERED;
+        if (*state & NK_WIDGET_STATE_HOVER &&
+            !nk_input_is_mouse_prev_hovering_rect(in, bounds))
+            *state |= NK_WIDGET_STATE_ENTERED;
+        else if (nk_input_is_mouse_prev_hovering_rect(in, bounds))
+            *state |= NK_WIDGET_STATE_LEFT;
+    }
     return slider_value;
+
 }
 NK_LIB void
 nk_draw_slider(struct nk_command_buffer *out, nk_flags state,
@@ -29743,8 +30282,8 @@ nk_draw_color_picker(struct nk_command_buffer *o, const struct nk_rect *matrix,
             {0,0,255,255}, {255, 0, 255, 255}, {255, 0, 0, 255}
         };
         nk_fill_rect_multi_color(o,
-            nk_rect(hue_bar->x, hue_bar->y + (float)i * (hue_bar->h/6.0f) + 0.5f,
-                hue_bar->w, (hue_bar->h/6.0f) + 0.5f), hue_colors[i], hue_colors[i],
+            nk_rect(hue_bar->x, hue_bar->y + ((float)i * (hue_bar->h/6.0f)),
+                hue_bar->w, (float)nk_iceilf((hue_bar->h/6.0f))), hue_colors[i], hue_colors[i],
                 hue_colors[i+1], hue_colors[i+1]);
     }
     line_y = (float)(int)(hue_bar->y + hsva[0] * matrix->h + 0.5f);
@@ -29803,8 +30342,8 @@ nk_do_color_picker(nk_flags *state,
 
     matrix.x = bounds.x;
     matrix.y = bounds.y;
-    matrix.w = bounds.w - (3 * padding.x + 2 * bar_w);
-    matrix.h = matrix.w;
+    matrix.h = bounds.h - (3 * padding.x + ((fmt == NK_RGBA) ? 3 : 2) * bar_w);
+    matrix.w = matrix.h;
 
     hue_bar.w = bar_w;
     hue_bar.y = bounds.y;
@@ -29856,10 +30395,6 @@ nk_color_picker(struct nk_context *ctx, struct nk_colorf color,
     nk_color_pick(ctx, &color, fmt);
     return color;
 }
-
-
-
-
 
 /* ==============================================================
  *

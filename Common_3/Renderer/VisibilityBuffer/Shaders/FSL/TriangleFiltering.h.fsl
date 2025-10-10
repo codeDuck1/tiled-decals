@@ -67,10 +67,12 @@ GroupShared(FilterDispatchGroupData, filterDispatchGroupData);
 #define ENABLE_CULL_SMALL_PRIMITIVES	1
 #define ENABLE_GUARD_BAND				0
 
+#ifndef LoadVertex
 float4 LoadVertex(uint index)
 {
 	return float4(asfloat(LoadByte4(gVertexPositionBuffer, index * 12)).xyz, 1);
 }
+#endif
 
 STATIC const uint cullFlags = 0xFFFFFFFF;
 

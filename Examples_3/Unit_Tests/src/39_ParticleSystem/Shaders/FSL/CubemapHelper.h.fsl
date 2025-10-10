@@ -1,0 +1,64 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+#ifndef _CubemapHelper_H
+#define _CubemapHelper_H
+
+STRUCT(PsInCubemap)
+{
+	DATA(float4, position, SV_Position);
+	DATA(float3, normal, NORMAL);
+	DATA(float2, texCoord, TEXCOORD0);
+	DATA(FLAT(uint), meshIdx, TEXCOORD1);
+};
+
+float rgbToLuminance(float3 color) { return dot(color, float3(0.299, 0.587, 0.114)); }
+
+#define NORMAL_BIAS      0.01f
+
+// Octahedron normal encoding from this article
+// https://knarkowicz.wordpress.com/2014/04/16/octahedron-normal-vector-encoding/
+float2 encodeNormalOct(float3 n)
+{
+    n /= (abs(n.x) + abs(n.y) + abs(n.z));
+    if (n.z + NORMAL_BIAS < 0.f)
+    {
+        float2 signV = float2(sign(n.x + NORMAL_BIAS), sign(n.y + NORMAL_BIAS));
+        n.xy = (float2(1.0, 1.0) - abs(n.yx)) * signV;
+    }
+    n.xy = n.xy * 0.5 + 0.5;
+    return n.xy;
+}
+
+float3 decodeNormalOct(float2 f)
+{
+    f = f * 2.0 - 1.0;
+    float3 n = float3(f.x, f.y, 1.0 - abs(f.x) - abs(f.y));
+    float  t = saturate(-n.z);
+    float2 zComp = -t * float2(sign(n.x + NORMAL_BIAS), sign(n.y + NORMAL_BIAS));
+    n.xy += zComp;
+    return normalize(n);
+}
+
+#endif

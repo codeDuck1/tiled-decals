@@ -54,12 +54,20 @@ void CS_MAIN( SV_DispatchThreadID(uint2) threadID )
 	}
 	float3 lightPos;
 	float lightSize;
-	uint numPointLights = UnpackPointLights(gPerFrameConstants.numPointLightsPacked);
+	uint numPointLights = UnpackNumPointLights(gPerFrameConstants.pointLightMiscDataPacked);
 	if (lightId < numPointLights)
 	{
 		LightData lightData = gPointLightBuffer[lightId];
+
+		if (!TimeOfDayInParticleAlivePeriod(gParticleConstantBuffer.TimeOfDay, lightData.activePeriod))
+		{
+			RETURN();
+		}
+
 		lightPos = lightData.position;
-		lightSize = lightData.radius;
+		float2 timeFromSwitch = abs(lightData.activePeriod - gParticleConstantBuffer.TimeOfDay);
+		float timeFromSwitchFactor = clamp(0.0f, 1.0f, min(timeFromSwitch.x, timeFromSwitch.y) / lightData.transitionTime);
+		lightSize = lightData.transitionTime > 0.0f ? lerp(0, lightData.radius, timeFromSwitchFactor) : lightData.radius;
 	}
 	else
 	{
@@ -75,7 +83,7 @@ void CS_MAIN( SV_DispatchThreadID(uint2) threadID )
 		ParticleData lightData;
 		GetParticleData(lightData, gParticlesDataBuffer, particleLightId);
 		lightPos = UnpackParticlePosition(float3(0,0,0), lightData);
-		lightSize = 0.5 * UnpackFadeValue(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), particleLightId, UnpackParticleAgeOverMaxAge(lightData));
+		lightSize = 0.5 * UnpackFadeValue(gParticleSetsBuffer[setIndex].GradientIdxAndFade, UnpackParticleAgeOverMaxAge(lightData));
 	}
 	int3 minCell = WorldToCell(lightPos - lightSize);
     int3 maxCell = WorldToCell(lightPos + lightSize);

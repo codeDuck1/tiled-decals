@@ -345,6 +345,8 @@ void AtomicMaxU64(device uint64_t& DEST, ulong VALUE)
 #define LoadRWTex2D(TEX, P) (TEX).read(uint2((P).xy))
 #define LoadRWTex3D(TEX, P) (TEX).read(uint3((P).xyz))
 
+#define LoadRWTex2DArray(TEX, P) (TEX).read(uint2((P).xy), uint(P.z))
+
 #define LoadTex1D(NAME, SAMPLER, COORD, L) NAME.read( uint((COORD)), uint(L) )
 #define LoadTex2D(NAME, SAMPLER, COORD, L) NAME.read( uint2((COORD).xy), uint(L) )
 // #define LoadLvlTex2D(TEX, SMP, P, L) (TEX).read(ushort2((P).xy), L)

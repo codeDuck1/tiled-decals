@@ -55,7 +55,6 @@
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\RTGI\PrepareDispatchArgs.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\RTGI\PreTrace.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\RTGI\RadianceHash.comp.fsl" />
-    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\RTGI\Random.h.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\RTGI\RayGen.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\RTGI\ReprojectHits.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\RTGI\Resample.comp.fsl" />
@@ -80,7 +79,6 @@
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferPassAlpha.frag.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferPassAlpha.vert.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferResources.h.fsl" />
-    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferResourcesUtil.h.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShade.frag.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShade.vert.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShadeClearTexture.comp.fsl" />

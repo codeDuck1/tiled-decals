@@ -189,6 +189,10 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
             diffuseColor  = SampleGradTex2D(gAllTextures[diffuseID],  gSamplerAnisotropic, texCoord, texCoordDX, texCoordDY);
         EndNonUniformResourceIndex();
     }
+	else
+    {
+        diffuseColor = unpackR8G8B8A8(meshConstant.baseColor);
+    }
 
 	if(FLAG_IS_VALID(flags, MATERIAL_FLAG_NORMAL_TEX))
 	{
@@ -212,6 +216,12 @@ ShadedFragment tri_data_to_frag_color(float4 inPosition, float2 screenPos, uint 
 		roughness = specularColor.a;
 		metallic = specularColor.b;
 	}
+	else
+    {
+        float2 specUnpacked = unpackR8G8(meshConstant.specEmissiveStrength >> 16);
+        roughness = specUnpacked.x;
+        metallic = specUnpacked.y;
+    }
 
 	// TheForge UnitTest specific code to test different alpha blend values.
 	{
@@ -474,7 +484,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	}
 
 #if defined(ENABLED_GODRAY)
-	//OutColor += godrayColor;
+	OutColor += godrayColor;
 #endif
 
 	float OutAlpha = (transparentShaded == 1 && opaqueShaded == 0) ? transAlpha : 1.0f; 

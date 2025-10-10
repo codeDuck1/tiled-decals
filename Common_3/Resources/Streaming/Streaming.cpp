@@ -340,18 +340,36 @@ void exitStreamingInterface()
         StreamingZone* currZone = gStreamer->pZones + i;
         if (gStreamer->pTextureReferenceCount[currZone->colorTexID] > 0)
         {
-            removeResource(gStreamer->ppAllTextures[currZone->colorTexID]);
-            gStreamer->pTextureReferenceCount[currZone->colorTexID] = 0;
+            if (currZone->colorTexID != TEX_IDX_INVALID)
+            {
+                if (gStreamer->ppAllTextures[currZone->colorTexID])
+                {
+                    removeResource(gStreamer->ppAllTextures[currZone->colorTexID]);
+                    gStreamer->pTextureReferenceCount[currZone->colorTexID] = 0;
+                }
+            }
         }
         if (gStreamer->pTextureReferenceCount[currZone->normTexID] > 0)
         {
-            removeResource(gStreamer->ppAllTextures[currZone->normTexID]);
-            gStreamer->pTextureReferenceCount[currZone->normTexID] = 0;
+            if (currZone->normTexID != TEX_IDX_INVALID)
+            {
+                if (gStreamer->ppAllTextures[currZone->normTexID])
+                {
+                    removeResource(gStreamer->ppAllTextures[currZone->normTexID]);
+                    gStreamer->pTextureReferenceCount[currZone->normTexID] = 0;
+                }
+            }
         }
         if (gStreamer->pTextureReferenceCount[currZone->specTexID] > 0)
         {
-            removeResource(gStreamer->ppAllTextures[currZone->specTexID]);
-            gStreamer->pTextureReferenceCount[currZone->specTexID] = 0;
+            if (currZone->specTexID != TEX_IDX_INVALID)
+            {
+                if (gStreamer->ppAllTextures[currZone->specTexID])
+                {
+                    removeResource(gStreamer->ppAllTextures[currZone->specTexID]);
+                    gStreamer->pTextureReferenceCount[currZone->specTexID] = 0;
+                }
+            }
         }
     }
     removeResource(gStreamer->pDebugDrawVertexBuffer);
@@ -634,7 +652,7 @@ void requestStreamLoad(uint32_t closestBoxIndex)
         }
     }
 
-    if (!haveTextures)
+    if (!haveTextures && requestedZone->colorTexID != TEX_IDX_INVALID)
     {
         // request loading a material ( 3 textures )
         TextureLoadDesc* pDesc = requestedZone->pColorLoadDesc;
@@ -645,7 +663,7 @@ void requestStreamLoad(uint32_t closestBoxIndex)
         arrput(gStreamer->pLoadRequestQueue, loadRequest);
     }
 
-    if (!haveNorms)
+    if (!haveNorms && requestedZone->normTexID != TEX_IDX_INVALID)
     {
         TextureLoadDesc* pDesc = requestedZone->pNormLoadDesc;
         LoadRequest      loadRequest = { requestedZone->normTexID, loadTexID + 1, 0 };
@@ -653,7 +671,7 @@ void requestStreamLoad(uint32_t closestBoxIndex)
         arrput(gStreamer->pLoadRequestQueue, loadRequest);
     }
 
-    if (!haveSpecs)
+    if (!haveSpecs && requestedZone->specTexID != TEX_IDX_INVALID)
     {
         TextureLoadDesc* pDesc = requestedZone->pSpecTexLoadDesc;
         LoadRequest      loadRequest = { requestedZone->specTexID, loadTexID + 2, 0 };

@@ -124,8 +124,9 @@ struct UniformExtendedCamData
     float3 mEnvColor;
     float  _pad1;
 
-    float mGroundRoughness;
-    float mGroundMetallic;
+    float mOverrideRoughness;
+    float mOverrideMetallic;
+    uint  mOverrideRoughnessMetallic;
     uint  mUseEnvMap;
 };
 
@@ -196,9 +197,9 @@ struct UniformPlaneInfoData
 {
     PlaneInfo planeInfo[MAX_PLANES];
     uint32_t  numPlanes;
-    uint32_t  groundMaterialID;
     uint32_t  pad01;
     uint32_t  pad02;
+    uint32_t  pad03;
 };
 
 struct UniformSSSRConstantsData
@@ -274,13 +275,12 @@ static bool gSSSRSupported;
 
 UniformExtendedCamData gUniformDataExtenedCamera;
 bool                   gUseEnvMap;
+bool                   gOverrideRoughnessMetallic;
 
 bool gUsingTextureAtlasFallback = false;
 bool gUsingPrimitiveIDFallback = false;
 
 Texture* gNullTextureResource = NULL;
-
-static uint32_t gGroundMaterialID = 0;
 
 // We are rendering the scene (geometry, skybox, ...) at this resolution, UI at window resolution (mSettings.mWidth, mSettings.mHeight)
 // Render scene at gSceneRes
@@ -326,8 +326,10 @@ static void InitAppSettings()
     gSSSRSupported = false;
 
     gUseEnvMap = false;
-    gUniformDataExtenedCamera.mGroundRoughness = 0.05f;
-    gUniformDataExtenedCamera.mGroundMetallic = 1.0f;
+    gOverrideRoughnessMetallic = false;
+    gUniformDataExtenedCamera.mOverrideRoughness = 0.05f;
+    gUniformDataExtenedCamera.mOverrideMetallic = 1.0f;
+    gUniformDataExtenedCamera.mOverrideRoughnessMetallic = 0;
     gUniformDataExtenedCamera.mEnvColor = float3(0.095f, 0.095f, 0.11f);
 }
 
@@ -1073,9 +1075,10 @@ public:
 
             meshConstants[i].indexOffset = pSanMiguelModel->pDrawArgs[i].mStartIndex;
             meshConstants[i].vertexOffset = pSanMiguelModel->pDrawArgs[i].mVertexOffset;
-            meshConstants[i].flags = (matFlag & FLAG_MASK) << FLAG_LOW_BIT;
+            meshConstants[i].materialID_flags = ((matFlag & FLAG_MASK) << FLAG_LOW_BIT) | ((i & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
+            meshConstants[i].specEmissiveStrength = pPackage->pTextureMetadata->pMaterialProps[i].mSpecEmissiveStrength;
+            meshConstants[i].baseColor = pPackage->pTextureMetadata->pMaterialProps[i].mBaseColor;
         }
-        gGroundMaterialID = (uint32_t)pPackage->pTextureMetadata->mGroundMaterialID;
 
         BufferLoadDesc meshConstantDesc = {};
         meshConstantDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
@@ -1666,6 +1669,7 @@ public:
         gUniformDataExtenedCamera.mNear = nearPlane;
         gUniformDataExtenedCamera.mFar = farPlane;
         gUniformDataExtenedCamera.mUseEnvMap = gUseEnvMap ? 1 : 0;
+        gUniformDataExtenedCamera.mOverrideRoughnessMetallic = gOverrideRoughnessMetallic ? 1 : 0;
 
         // projection uniforms
         gUniformPPRProData.renderMode = gRenderMode;
@@ -1690,8 +1694,6 @@ public:
 
         gUniformDataPlaneInfo.planeInfo[3].centerPoint = vec4(10.0, 50.0f, 0.9f, 0.0);
         gUniformDataPlaneInfo.planeInfo[3].size = vec4(100.f);
-
-        gUniformDataPlaneInfo.groundMaterialID = gGroundMaterialID;
 
         static const float oneDegreeInRad = 0.01745329251994329576923690768489f;
 
@@ -3336,10 +3338,11 @@ void UpdateUI()
         uiLabel("Reflection Type", ALIGN_LEFT);
         gReflectionType = UI_WIDGET_GET_SELECTED(uiDropdown(enumReflectionTypeNames, enumReflectionTypeNamesCount, gReflectionType));
 
-        uiLabel("Ground roughness", ALIGN_LEFT);
-        uiSliderFloat(&gUniformDataExtenedCamera.mGroundRoughness, 0.0f, 1.0f, 0.01f);
-        uiLabel("Ground metallic", ALIGN_LEFT);
-        uiSliderFloat(&gUniformDataExtenedCamera.mGroundMetallic, 0.0f, 1.0f, 0.01f);
+        uiCheckbox("Override roughness metallic", &gOverrideRoughnessMetallic);
+        uiLabel("Override roughness", ALIGN_LEFT);
+        uiSliderFloat(&gUniformDataExtenedCamera.mOverrideRoughness, 0.0f, 1.0f, 0.01f);
+        uiLabel("Override metallic", ALIGN_LEFT);
+        uiSliderFloat(&gUniformDataExtenedCamera.mOverrideMetallic, 0.0f, 1.0f, 0.01f);
 
         uiLayoutAutoRows(1);
         uiCheckbox("Use Env map", &gUseEnvMap);
@@ -3454,11 +3457,11 @@ void LuaRegisterUI()
 
     // float sliders
     luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-    luaVarDesc.pLabel = "Ground roughness";
-    luaVarDesc.pFloat = &gUniformDataExtenedCamera.mGroundRoughness;
+    luaVarDesc.pLabel = "Override roughness";
+    luaVarDesc.pFloat = &gUniformDataExtenedCamera.mOverrideRoughness;
     luaRegisterWidgetVariable(&luaVarDesc);
-    luaVarDesc.pLabel = "Ground metallic";
-    luaVarDesc.pFloat = &gUniformDataExtenedCamera.mGroundMetallic;
+    luaVarDesc.pLabel = "Override metallic";
+    luaVarDesc.pFloat = &gUniformDataExtenedCamera.mOverrideMetallic;
     luaRegisterWidgetVariable(&luaVarDesc);
     luaVarDesc.pLabel = "Intensity of PPR";
     luaVarDesc.pFloat = &gRRP_Intensity;
@@ -3480,6 +3483,9 @@ void LuaRegisterUI()
     luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
     luaVarDesc.pLabel = "Use Env map";
     luaVarDesc.pBool = &gUseEnvMap;
+    luaRegisterWidgetVariable(&luaVarDesc);
+    luaVarDesc.pLabel = "Override roughness metallic";
+    luaVarDesc.pBool = &gOverrideRoughnessMetallic;
     luaRegisterWidgetVariable(&luaVarDesc);
     luaVarDesc.pLabel = "Use Holepatching";
     luaVarDesc.pBool = &gUseHolePatching;

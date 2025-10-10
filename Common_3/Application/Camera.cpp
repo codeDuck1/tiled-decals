@@ -102,13 +102,14 @@ REFLECT_STRUCT_MEMBER(PostFXSettings, R_FLOAT(float), grainAmount)
 REFLECT_STRUCT_END(PostFXSettings)
 
 REFLECT_STRUCT_BEGIN(CameraPreset)
+R_HINT_FLAGS(REFLECT_MEMBER_FLAG_STRING)
+REFLECT_STRUCT_MEMBER(CameraPreset, R_ARRAY(R_INT(char), 64), name)
 REFLECT_STRUCT_MEMBER(CameraPreset, R_STRUCT(CameraMotionParameters), camMotion)
 REFLECT_STRUCT_MEMBER(CameraPreset, R_STRUCT(CameraInputMapping), camInputMapping)
 REFLECT_STRUCT_MEMBER(CameraPreset, R_STRUCT(CameraSettings), camSettings)
 REFLECT_STRUCT_MEMBER(CameraPreset, R_STRUCT(PostFXSettings), postFXSettings)
 REFLECT_STRUCT_MEMBER(CameraPreset, R_STRUCT(float3), startPosition)
 REFLECT_STRUCT_MEMBER(CameraPreset, R_STRUCT(float3), startLookAt)
-REFLECT_STRUCT_MEMBER(CameraPreset, R_ARRAY(R_INT(char), 64), name)
 REFLECT_STRUCT_END(CameraPreset)
 
 static const float k_scrollSpeed = -5.0f;

@@ -302,6 +302,7 @@ struct GizmoInnerData
         // bound
         struct
         {
+            uint32_t       mMaskDisabledPoints;
             GizmoBoundType mBoundType;
         };
 
@@ -405,6 +406,9 @@ typedef struct GizmoSystem
 static GizmoSystem* pGizmoSystem = NULL;
 
 static bool gGizmoTransformIsRequired[GIZMO_TYPE_ALL] = { true, true, false, false };
+
+static uint32_t gBoundPointsCount[] = { B_BOX_POINT_COUNT,    B_RECT_POINT_COUNT,     B_CIRCLE_POINT_COUNT, B_CONE_POINT_COUNT,
+                                        B_SPHERE_POINT_COUNT, B_CYLINDER_POINT_COUNT, B_CAPSULE_POINT_COUNT };
 
 /****************************************************************************/
 // MARK: - Private Static Load Gizmo Resources
@@ -2688,16 +2692,24 @@ static bool getBoundPoint(const Gizmo* pGizmo, uint32_t axisType, float3* pPoint
 
 static bool generateContactBound(Gizmo* pGizmo, const GizmoUpdateData* pData, GizmoContactData* pContactData)
 {
+    uint32_t offsetIndex = 0;
     for (int32_t i = 0; i < B_POINT_COUNT; i++)
     {
         float3 point;
         float3 direction;
-        if (getBoundPoint(pGizmo, i, &point, &direction) && generateContactWithBoundPoint(pGizmo, pData, i, point, direction, pContactData))
+        if (getBoundPoint(pGizmo, i, &point, &direction))
         {
-            return true;
+            if (gizmoGetBoundPointEnable(pGizmo, offsetIndex) &&
+                generateContactWithBoundPoint(pGizmo, pData, i, point, direction, pContactData))
+            {
+                return true;
+            }
+            else
+            {
+                offsetIndex++;
+            }
         }
     }
-
     return false;
 }
 
@@ -2923,16 +2935,22 @@ static void fillBoundData(Gizmo* pGizmo, const GizmoUpdateCameraDesc* pCameraDes
         float3 direction;
         if (getBoundPoint(pGizmo, i, &point, &direction))
         {
-            pWrite[offsetIndex].mTRS = makePointInstanceMatrix(point, pointScale);
-            if (pInnerData->mHasContact && pInnerData->mContact.mAxisType == i)
+            if (!gizmoGetBoundPointEnable(pGizmo, offsetIndex))
             {
-                pWrite[offsetIndex].mColor = pStyle->mBoundColorSelected;
+                memset(&pWrite[offsetIndex], 0, sizeof(GizmoInstanceData));
             }
             else
             {
-                pWrite[offsetIndex].mColor = pStyle->mBoundNoselectedColor;
+                pWrite[offsetIndex].mTRS = makePointInstanceMatrix(point, pointScale);
+                if (pInnerData->mHasContact && pInnerData->mContact.mAxisType == i)
+                {
+                    pWrite[offsetIndex].mColor = pStyle->mBoundColorSelected;
+                }
+                else
+                {
+                    pWrite[offsetIndex].mColor = pStyle->mBoundNoselectedColor;
+                }
             }
-
             offsetIndex++;
         }
     }
@@ -3040,17 +3058,16 @@ static void drawBound(GizmoInnerData* pInnerData, Cmd* pCmd, uint32_t frameIdx, 
     }
 
     IndirectDrawArguments point = pGizmoSystem->mGizmoBoundMeshes.mPoints;
-    static uint32_t       pointsCount[] = { B_BOX_POINT_COUNT,    B_RECT_POINT_COUNT,     B_CIRCLE_POINT_COUNT, B_CONE_POINT_COUNT,
-                                      B_SPHERE_POINT_COUNT, B_CYLINDER_POINT_COUNT, B_CAPSULE_POINT_COUNT };
 
     cmdBindPipeline(pCmd, pGizmoSystem->pGizmoFaceOpaquePipeline);
     cmdBindVertexBuffer(pCmd, 1, &vertexBuffer, &stride, &offset);
     cmdBindDescriptorSet(pCmd, startInstanceFrame + point.mStartInstance, pInnerData->pDescriptorSetPerBatch);
-    cmdDrawInstanced(pCmd, point.mVertexCount, point.mStartVertex, pointsCount[pInnerData->mBoundType], 0);
+    cmdDrawInstanced(pCmd, point.mVertexCount, point.mStartVertex, gBoundPointsCount[pInnerData->mBoundType], 0);
 }
 
 typedef struct ALIGNAS(8) SerializedBoundData
 {
+    uint32_t       mMaskDisabledPoints;
     GizmoBoundType mBoundType;
 } SerializedBoundData;
 
@@ -3066,6 +3083,7 @@ static size_t serializeBound(GizmoInnerData* pInnerData, uint8_t* pBuffer, size_
     }
 
     SerializedBoundData data{};
+    data.mMaskDisabledPoints = pInnerData->mMaskDisabledPoints;
     data.mBoundType = pInnerData->mBoundType;
     memcpy(pBuffer, &data, sizeof(SerializedBoundData));
     return sizeof(SerializedBoundData);
@@ -3078,6 +3096,7 @@ static size_t deserializeBound(GizmoInnerData* pInnerData, const uint8_t* pBuffe
     SerializedBoundData data;
     memcpy(&data, pBuffer, sizeof(SerializedBoundData));
     pInnerData->mBoundType = data.mBoundType;
+    pInnerData->mMaskDisabledPoints = data.mMaskDisabledPoints;
     return sizeof(SerializedBoundData);
 }
 
@@ -3865,10 +3884,33 @@ GizmoHandlesScaleMode gizmoGetHandlesScaleMode(const Gizmo* pGizmo) { return ((G
 void gizmoSetBoundType(Gizmo* pGizmo, GizmoBoundType type)
 {
     gizmoReset(pGizmo);
-    ((GizmoInnerData*)pGizmo->pGizmo)->mBoundType = type;
+    GizmoInnerData* innerData = (GizmoInnerData*)pGizmo->pGizmo;
+    innerData->mMaskDisabledPoints = 0;
+    innerData->mBoundType = type;
 }
 
 GizmoBoundType gizmoGetBoundType(const Gizmo* pGizmo) { return ((GizmoInnerData*)pGizmo->pGizmo)->mBoundType; }
+
+uint32_t gizmoGetBoundPointsCount(Gizmo* pGizmo) { return gBoundPointsCount[gizmoGetBoundType(pGizmo)]; }
+
+bool gizmoGetBoundPointEnable(Gizmo* pGizmo, uint32_t pointIdx)
+{
+    ASSERT(gizmoGetBoundPointsCount(pGizmo) > pointIdx);
+    return (((GizmoInnerData*)pGizmo->pGizmo)->mMaskDisabledPoints & (1 << pointIdx)) == 0;
+}
+
+void gizmoSetBoundPointEnable(Gizmo* pGizmo, uint32_t pointIdx, bool enable)
+{
+    ASSERT(gizmoGetBoundPointsCount(pGizmo) > pointIdx);
+    if (enable)
+    {
+        ((GizmoInnerData*)pGizmo->pGizmo)->mMaskDisabledPoints &= ~(1 << pointIdx);
+    }
+    else
+    {
+        ((GizmoInnerData*)pGizmo->pGizmo)->mMaskDisabledPoints |= (1 << pointIdx);
+    }
+}
 
 void gizmoSetActive(Gizmo* pGizmo, bool active)
 {

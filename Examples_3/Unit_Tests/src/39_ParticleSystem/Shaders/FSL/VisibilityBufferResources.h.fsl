@@ -76,5 +76,8 @@ STRUCT(AtlasPlacement)
     DATA(uint, mPad1, None);
 };
 
+#define LoadVertex(index)	(float4(asfloat(LoadByte4(gVertexPositionBuffer, index * 12)).xyz, 1))
+#define LoadTexCoord(index) (unpack2Floats(LoadByte(gVertexTexCoordBuffer, index << 2)))
+#define LoadNormal(index)	(decodeDir(unpackUnorm2x16(LoadByte(gVertexNormalBuffer, index << 2))))
 
 #endif /* vb_resources_h */

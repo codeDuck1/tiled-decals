@@ -68,8 +68,9 @@ STRUCT(cbExtendCameraData)
 
 	DATA(float4, mEnvColor, None);
 
-	DATA(float,  mGroundRoughness, None);
-	DATA(float,  mGroundMetallic, None);
+	DATA(float,  mOverrideRoughness, None);
+	DATA(float,  mOverrideMetallic, None);
+	DATA(uint,   mOverrideRoughnessMetallic, None);
 	DATA(uint,   mUseEnvMap, None);
 };
 
@@ -132,9 +133,9 @@ STRUCT(planeInfoBufferData)
 {
 	DATA(PlaneInfo, planeInfo[MAX_PLANES], None);
 	DATA(uint, numPlanes, None);
-	DATA(uint, groundMaterialID, None);
 	DATA(uint, pad01, None);
 	DATA(uint, pad02, None);
+	DATA(uint, pad03, None);
 };
 
 

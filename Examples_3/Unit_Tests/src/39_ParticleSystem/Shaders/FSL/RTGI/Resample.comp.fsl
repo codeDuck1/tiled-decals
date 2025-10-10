@@ -26,7 +26,7 @@
 #define TRACING_AVAILABLE
 #endif
 #define SHADING_AVAILABLE
-#include "Random.h.fsl"
+#include "../Random.h.fsl"
 #include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "../ShaderDefs.h.fsl"
 #include "../../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/fsl_ext.h" 
@@ -348,7 +348,7 @@ void CS_MAIN(SV_DispatchThreadID(uint2) threadID, SV_GroupID(uint2) groupID, SV_
         unpackIrradianceRay(LoadRWTex2D(RAYGEN_OUTPUT, tracePixel).xy, MAX_RAY_LENGTH, irradiance, hitNormal, hitT);
 
         float3 rayDir = getRayDir(tracePixel, normal, gGIUniformBuffer.frameIdx);
-        rtgi = initRTGIPayload(irradiance, rayDir, blurKernelScale, tracedCoord);
+        rtgi = initRTGIPayload(irradiance * 2.0, rayDir, blurKernelScale, tracedCoord);
     }
 
     // Reprojection outputs

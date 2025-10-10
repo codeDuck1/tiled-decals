@@ -60,7 +60,7 @@ float4 PS_MAIN( PsInVBAlphaTested In, SV_PrimitiveID(uint) primitiveId )
 #else
 
 	BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
-    	alpha = SampleTex2D(gAllTextures[texID], gVBTextureFilter, In.texCoord).a;
+    	alpha = SampleTex2D(gAllTextures[texID], gPointClampSampler, In.texCoord).a;
 	EndNonUniformResourceIndex();
 
 #endif

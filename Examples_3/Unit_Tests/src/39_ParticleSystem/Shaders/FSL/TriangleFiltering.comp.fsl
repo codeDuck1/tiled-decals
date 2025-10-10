@@ -55,7 +55,7 @@
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/TriangleFiltering.h.fsl"
-#include "IESUtils.h.fsl"
+#include "IESLights.h.fsl"
 
 bool TriangleIntersectsSphere(float3 A, float3 B, float3 C, float3 P, float r, bool twoSided)
 {
@@ -165,7 +165,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 		};
 
 		// Filter for main camera and shadow viewport
-		for (uint i=0; i<VIEW_POINT_SHADOW; i++)
+		for (uint i=0; i<VIEW_POINT_SHADOW-1; i++)
 		{
 			float4 vertices[3] =
 			{
@@ -180,16 +180,25 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 		}
 
 		// Filter for point light shadows
-		uint numPointLightShadows = UnpackPointLightShadows(gPerFrameConstants.numPointLightsPacked);
+		uint numPointLightShadows = UnpackNumPointLightShadows(gPerFrameConstants.pointLightMiscDataPacked);
 		for (uint j=0; j<MAX_SHADOW_COUNT; j++)
 		{
 			float3 lightPos;
+			uint iesProfile = LIGHT_PROFILE_POINT;
+			float2 lightParams;
 			float lightRadius = 1.0f;
 			if (j < numPointLightShadows)
 			{
 				LightData lightData = gPointLightBuffer[j];
 				lightPos = lightData.position;
 				lightRadius = lightData.radius;
+				iesProfile = lightData.iesProfile;
+				lightParams = lightData.params;
+
+				if (UnpackIsPointLightDirty(gPerFrameConstants.pointLightMiscDataPacked, j) == 0)
+				{
+					continue;
+				}
 			}
 			else
 			{
@@ -203,6 +212,8 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId )
 				// TODO: add back when adding back fireflies
 				lightRadius = 0.0f;
 			}
+
+			lightRadius = GetIESMaxRadius(iesProfile, lightParams, lightRadius);
 
 			// Skip triangle if it is outside of the area of influence of the light
 			if (!TriangleIntersectsSphere(vert[0].xyz, vert[1].xyz, vert[2].xyz, lightPos, lightRadius, twoSided))

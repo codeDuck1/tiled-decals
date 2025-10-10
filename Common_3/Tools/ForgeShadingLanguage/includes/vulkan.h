@@ -259,6 +259,8 @@ ivec4 _LoadTex2D(itexture2D TEX, sampler SMP, ivec2 P, int lod) { return texelFe
 #define LoadRWTex2D(TEX, P) imageLoad(TEX, ivec2(P))
 #define LoadRWTex3D(TEX, P) imageLoad(TEX, ivec3(P))
 
+#define LoadRWTex2DArray(TEX, P) imageLoad(TEX, ivec3(P))
+
 // vec4 _LoadTex2D(writeonly image2D img, sampler SMP, ivec2 P, int lod) { return imageLoad(img, P); }
 
 // #define Load2D( NAME, COORD ) imageLoad( (NAME), ivec2((COORD).xy) )

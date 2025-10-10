@@ -1806,11 +1806,6 @@ bool ProcessGLTF(AssetPipelineParams* assetParams, ProcessGLTFParams* glTFParams
                                                     &glTFParams->outPackagingData.pTextureMetadata[gltfFileIndex]);
                     GenerateStreamZonesForPackage(data, meshIndex, primitiveIndex,
                                                   &glTFParams->outPackagingData.pTextureMetadata[gltfFileIndex]);
-
-                    if (IsGroundMaterial(data, meshIndex, primitiveIndex))
-                    {
-                        glTFParams->outPackagingData.pTextureMetadata[gltfFileIndex].mGroundMaterialID = meshIndex;
-                    }
                 }
             }
         }

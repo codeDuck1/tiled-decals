@@ -333,6 +333,15 @@ extern "C"
     // Get gizmo bound type
     FORGE_API GizmoBoundType gizmoGetBoundType(const Gizmo* pGizmo);
 
+    // Get gizmo bound point count
+    FORGE_API uint32_t gizmoGetBoundPointsCount(Gizmo* pGizmo);
+
+    // Get is gizmo bound point enable
+    FORGE_API bool gizmoGetBoundPointEnable(Gizmo* pGizmo, uint32_t pointIdx);
+
+    // Set is gizmo bound point enable
+    FORGE_API void gizmoSetBoundPointEnable(Gizmo* pGizmo, uint32_t pointIdx, bool enable);
+
     // Check gizmo locked
     FORGE_API void gizmoSetActive(Gizmo* pGizmo, bool active);
 

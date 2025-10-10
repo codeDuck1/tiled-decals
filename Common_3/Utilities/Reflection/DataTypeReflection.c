@@ -211,26 +211,6 @@ const char* lookupEnumDisplayName(TypeInfoEnum* enumInfo, uint64_t valueU64)
     return NULL;
 }
 
-int32_t lookupMemberByOffset(TypeInfoStruct* type, size_t offset)
-{
-    for (size_t i = 0; i < type->mMemberCount; i++)
-    {
-        TypeInfoStructMember member = type->pMembers[i];
-        if (member.mOffsetInStruct == offset)
-        {
-            return (int32_t)i;
-        }
-        else if (member.pType && member.pType->mKind == TYPE_INFO_TAG_STRUCT && offset >= member.mOffsetInStruct)
-        {
-            TypeInfoStruct* subType = (TypeInfoStruct*)(member.pType);
-            int32_t         subIndex = lookupMemberByOffset(subType, offset - member.mOffsetInStruct);
-            if (subIndex != -1)
-                return subIndex + (int32_t)i;
-        }
-    }
-    return -1;
-}
-
 void getMemberMinMax(TypeInfoStructMember m, void* pMin, void* pMax)
 {
     ASSERTMSG(m.pType, "Tried calling getMemberMinMax on a TypeInfoStructMember who's type was not reflected.");

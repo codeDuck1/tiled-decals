@@ -796,40 +796,27 @@ public:
         LOGF(LogLevel::eINFO, "Load scene : %f ms", getHiresTimerUSec(&sceneLoadTimer, true) / 1000.0f);
 
         pGeom = *gPackage->pGeoData->ppGeometry;
-        for (uint32_t geoIndex = 0; geoIndex < gPackage->pPackageMetadata->mGeoCount; geoIndex++)
-        {
-            gMeshCount += gPackage->pTextureMetadata[geoIndex].mMeshCount;
-        }
+        gMeshCount = gPackage->pTextureMetadata->mMeshCount;
 
         pVBMeshInstances = (VBMeshInstance*)tf_calloc(gMeshCount, sizeof(VBMeshInstance));
 
         /************************************************************************/
         // Init visibility buffer
         /************************************************************************/
-        uint32_t visibilityBufferFilteredIndexCount[NUM_GEOMETRY_SETS] = {};
+        uint32_t visibilityBufferFilteredIndexCount[NUM_GEOMETRY_SETS] = { 0, 0 };
 
         HiresTimer vbSetupTimer;
         initHiresTimer(&vbSetupTimer);
 
-        // Calculate clusters
-        uint32_t meshOffset = 0;
-        for (uint32_t geoIndex = 0; geoIndex < gPackage->pPackageMetadata->mGeoCount; geoIndex++)
+        for (uint32_t i = 0; i < gMeshCount; ++i)
         {
-            TexturePackagedDesc* pTextureMetadata = &gPackage->pTextureMetadata[geoIndex];
-            for (uint32_t meshIndex = 0; meshIndex < pTextureMetadata->mMeshCount; ++meshIndex)
-            {
-                MaterialFlags material = pTextureMetadata->pMaterialProps[meshIndex].mFlags;
-                uint32_t      geomSet =
-                    material & (MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TRANSPARENT) ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
-                uint32_t indexCount = pGeom->pDrawArgs[meshOffset].mIndexCount;
-                visibilityBufferFilteredIndexCount[geomSet] += indexCount;
-
-                pVBMeshInstances[meshOffset].mGeometrySet = geomSet;
-                pVBMeshInstances[meshOffset].mMeshIndex = meshOffset;
-                pVBMeshInstances[meshOffset].mTriangleCount = indexCount / 3;
-                pVBMeshInstances[meshOffset].mInstanceIndex = INSTANCE_INDEX_NONE;
-                meshOffset++;
-            }
+            uint16_t matFlag = gPackage->pTextureMetadata->pMaterialProps[i].mFlags;
+            uint32_t geomSet = matFlag & (MATERIAL_FLAG_ALPHA_TESTED | MATERIAL_FLAG_TRANSPARENT) ? GEOMSET_ALPHA_CUTOUT : GEOMSET_OPAQUE;
+            visibilityBufferFilteredIndexCount[geomSet] += (pGeom->pDrawArgs + i)->mIndexCount;
+            pVBMeshInstances[i].mGeometrySet = geomSet;
+            pVBMeshInstances[i].mMeshIndex = i;
+            pVBMeshInstances[i].mTriangleCount = (pGeom->pDrawArgs + i)->mIndexCount / 3;
+            pVBMeshInstances[i].mInstanceIndex = INSTANCE_INDEX_NONE;
         }
 
         VisibilityBufferDesc vbDesc = {};
@@ -2856,6 +2843,8 @@ public:
             const MaterialProps materialProps = gPackage->pTextureMetadata->pMaterialProps[meshIndex];
             meshConstants[meshIndex].materialID_flags =
                 ((materialProps.mFlags & FLAG_MASK) << FLAG_LOW_BIT) | ((meshIndex & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
+            meshConstants[meshIndex].specEmissiveStrength = materialProps.mSpecEmissiveStrength;
+            meshConstants[meshIndex].baseColor = materialProps.mBaseColor;
         }
 
         BufferLoadDesc meshConstantDesc = {};

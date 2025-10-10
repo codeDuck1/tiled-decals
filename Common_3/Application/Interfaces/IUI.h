@@ -64,6 +64,7 @@ typedef void*           UIWindowHandle;
 
 enum UIWidgetType
 {
+    WIDGET_TYPE_NONE,
     WIDGET_TYPE_COLLAPSING_HEADER,
     WIDGET_TYPE_COLLAPSING_SELECTABLE_HEADER,
     WIDGET_TYPE_SELECTABLE_LABEL,
@@ -78,6 +79,7 @@ enum UIWidgetType
     WIDGET_TYPE_SLIDER_FLOAT2,
     WIDGET_TYPE_SLIDER_FLOAT3,
     WIDGET_TYPE_SLIDER_FLOAT4,
+    WIDGET_TYPE_PROPERTY_INT,
     WIDGET_TYPE_SLIDER_INT,
     WIDGET_TYPE_SLIDER_UINT,
     WIDGET_TYPE_RADIO_BUTTON,
@@ -88,6 +90,8 @@ enum UIWidgetType
     WIDGET_TYPE_PROGRESS_BAR,
     WIDGET_TYPE_COLOR_RGBA8_SLIDER,
     WIDGET_TYPE_COLOR_RGBA32_SLIDER,
+    WIDGET_TYPE_GRADIENT_RGB32,
+    WIDGET_TYPE_GRADIENT_RGBA32,
     WIDGET_TYPE_HISTOGRAM,
     WIDGET_TYPE_PLOT_LINES,
     WIDGET_TYPE_COLOR_PICKER,
@@ -214,6 +218,18 @@ typedef struct UIContextMenuItem
     void*       pOnSelectUserData;
 } UIContextMenuItem;
 
+typedef struct UIGradientColor
+{
+    float4*   pKeyColors;
+    float*    pKeyValues;
+    uint32_t* pAllocatedKeyCount;
+    int32_t*  pSelectedKeyIdx;
+    uint32_t  mMaxKeyCount;
+    float     mStartKeyValue;
+    float     mEndKeyValue;
+    bool      mFixedEndings;
+} UIGradientColor;
+
 /// Macros for more concise definition of UI code with result type checking.
 /// "interaction" should be the full call to one of the widget functions that return UIWidgetInteraction.
 /// example: if ( UI_WIDGET_IS_PRESSED( uiButton( label ) ) ) { ... }
@@ -247,8 +263,11 @@ void uiText(const bstring* text, UIAlignmentText alignment);
 // Widgets: Main
 // Disable unused return value PVS warnings, since using UIWidgetInteraction is optional
 //-V::1071
-FORGE_API UIWidgetInteraction uiCollapsingHeaderBegin(const char* label, bool collapsed);
-FORGE_API UIWidgetInteraction uiCollapsingHeaderSelectedBegin(const char* label, bool collapsed, bool* selected);
+FORGE_API UIWidgetInteraction uiCollapsingHeaderBegin(const char* label, bool initCollapsed);
+FORGE_API UIWidgetInteraction uiCollapsingHeaderSelectedBegin(const char* label, bool initCollapsed, bool* selected);
+FORGE_API UIWidgetInteraction uiCollapsingHeaderBeginWithState(const char* label, bool* expanded);
+FORGE_API UIWidgetInteraction uiCollapsingHeaderSelectedBeginWithState(const char* label, bool* expanded, bool* selected);
+
 FORGE_API void                uiCollapsingHeaderEnd();
 FORGE_API UIWidgetInteraction uiSelectableLabelBegin(const char* label, bool* selected);
 FORGE_API UIWidgetInteraction uiDebugTexture(const Texture* handle, float2 textureDisplaySize);
@@ -266,6 +285,7 @@ FORGE_API UIWidgetInteraction uiSliderFloat(float* val, float min, float max, fl
 FORGE_API UIWidgetInteraction uiSliderFloat2(float2* val, float2 min, float2 max, float2 step);
 FORGE_API UIWidgetInteraction uiSliderFloat3(float3* val, float3 min, float3 max, float3 step);
 FORGE_API UIWidgetInteraction uiSliderFloat4(float4* val, float4 min, float4 max, float4 step);
+FORGE_API UIWidgetInteraction uiPropertyInt(int32_t* val, int32_t min, int32_t max, int32_t step);
 FORGE_API UIWidgetInteraction uiSliderInt(int32_t* val, int32_t min, int32_t max, int32_t step);
 FORGE_API UIWidgetInteraction uiSliderUint(uint32_t* val, uint32_t min, uint32_t max, uint32_t step);
 FORGE_API UIWidgetInteraction uiRadioButton(const char* label, bool* active);
@@ -283,6 +303,10 @@ FORGE_API UIWidgetInteraction uiColorPicker(float4* color);
 FORGE_API UIWidgetInteraction uiColor3Picker(float3* color);
 FORGE_API UIWidgetInteraction uiColorButton(float4* color);
 FORGE_API UIWidgetInteraction uiColor3Button(float3* color);
+FORGE_API UIWidgetInteraction uiGradientColor3Button(UIGradientColor* gradientData);
+FORGE_API UIWidgetInteraction uiGradientColor4Button(UIGradientColor* gradientData);
+FORGE_API float4              uiGetGradientColor(UIGradientColor* gradientData, float value);
+FORGE_API void                uiSortGradient(UIGradientColor* gradientData);
 FORGE_API UIWidgetInteraction uiTextbox(const char* label, bstring* text, UIWidgetEditFilter textFilter);
 FORGE_API UIWidgetInteraction uiDynamicText(bstring* text, float4 rgbaColor, UITextMode mode, UIAlignmentText alignment);
 FORGE_API UIWidgetInteraction uiFilledRect(float4 rgbaColor, float rounding);
@@ -292,6 +316,7 @@ FORGE_API void                uiTooltipEnd();
 FORGE_API UIWidgetInteraction uiLine(vec2 p0, vec2 p1, float thickness, float4 rgbaColor);
 FORGE_API UIWidgetInteraction uiCurve(vec2 p0, vec2 ctrl0, vec2 ctrl1, vec2 p1, float thickness, float4 rgbaColor);
 FORGE_API void                uiSpacer(uint32_t widgetCount = 1);
+FORGE_API bool                uiIsOpenContextMenu();
 FORGE_API bool                uiAddContextMenu(UIContextMenuItem* pItems, uint32_t countItems, float2 size);
 FORGE_API bool                uiRemoveContextMenu();
 FORGE_API void                uiUpdateContextMenu();
@@ -440,13 +465,31 @@ FORGE_API void uiPopWindowTransparency();
 FORGE_API void uiUpdateWindowVisibilityByTitle(const char* title, bool visible);
 FORGE_API void uiUpdateWindowVisibilityByHandle(UIWindowHandle handle, bool visible);
 
+typedef struct WidgetData
+{
+    TypeInfoStructMember* pMember;
+    UIWidgetType          mType;
+    bool                  mActive;
+    bool                  mChanged;
+
+    // additional data
+    union
+    {
+        // collapsed header
+        struct
+        {
+            bool     mIsCollapsed;
+            uint32_t internalWidgetsCount;
+        };
+    };
+} WidgetData;
+
 typedef struct ReflectedWidgetData
 {
-    bool*    pWidgetChanged;
-    bool*    pWidgetActive;
-    uint32_t mWidgetCount;
-    uint32_t mInternalDepth;
-    uint32_t mInternalCurrWidgetIndex;
+    WidgetData* pWidgets;
+    uint32_t    mWidgetCount;
+    uint32_t    mInternalDepth;
+    uint32_t    mInternalCurrWidgetIndex;
 } ReflectedWidgetData;
 
 /****************************************************************************/
@@ -618,10 +661,9 @@ FORGE_API void uiForceReferesh();
 /// Generates TF UI widgets from a reflected type
 /// It DOES allocate some memory, so make sure you store the result and free it with 'uiRemoveReflectedWidget' when done.
 FORGE_API ReflectedWidgetData uiAddReflectedWidgetData(TypeInfoStruct* typeInfo, void* data);
-
-FORGE_API void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* structType, void* structData);
-
 /// Free all memory allocated with uiAddReflectedWidget
-FORGE_API void uiRemoveReflectedWidgetData(ReflectedWidgetData data);
+FORGE_API void                uiRemoveReflectedWidgetData(ReflectedWidgetData* data);
+
+FORGE_API WidgetData* uiFindReflectedWidgetDataByOffset(ReflectedWidgetData* data, size_t offset);
 
 #endif // IUI_H

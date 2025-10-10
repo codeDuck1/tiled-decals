@@ -36,9 +36,9 @@
 #include "../../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleShared.h.fsl"
 #include "../../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
 #include "../../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
-#include "Random.h.fsl"
+#include "../Random.h.fsl"
 #include "../Sky.h.fsl"
-#include "../IESUtils.h.fsl"
+#include "../IESLights.h.fsl"
 #include "GIHelper.h.fsl"
 #define UNIFORM_SPHERE_PDF_RCP 4 * PI
 

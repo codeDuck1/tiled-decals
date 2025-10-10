@@ -67,6 +67,8 @@ STRUCT(MeshConstants)
 	DATA(uint, indexOffset, None);
 	DATA(uint, vertexOffset, None);
 	DATA(uint, materialID_flags, None);
+	DATA(uint, baseColor, None);
+	DATA(uint, specEmissiveStrength, None);
 };
 
 STRUCT(PerFrameConstantsData)

@@ -661,21 +661,6 @@ bool InitTextureMetadataForPackage(cgltf_data* pData, TexturePackagedDesc* outTe
 }
 
 /*
- * Determine if material is the ground material based on a conventional name
- */
-bool IsGroundMaterial(cgltf_data* pData, uint32_t meshIndex, uint32_t primitiveIndex)
-{
-    bool            isGroundMaterial = false;
-    cgltf_material* pMaterial = pData->meshes[meshIndex].primitives[primitiveIndex].material;
-
-    if (strcmp(pMaterial->name, "ground_material") == 0)
-    {
-        isGroundMaterial = true;
-    }
-    return isGroundMaterial;
-}
-
-/*
  * Collect all 4 texture indices for a specific mesh.
  * Then pack it into a TextureBundleID along with the material flags.
  * Finally store it into the textureMetadata blob
@@ -920,7 +905,6 @@ bool StoreTexureMetadata(ResourceDirectory outRD, const char* outFileName, Textu
         // Write out the TextureMetadata in the same format as the TexturePackagedDesc struct
         size_t totalWriteSize = 0;
         totalWriteSize += fsWriteToStream(&fStream, &pTextureMetadata->mTextureCount, sizeof(size_t));
-        totalWriteSize += fsWriteToStream(&fStream, &pTextureMetadata->mGroundMaterialID, sizeof(size_t));
 
         // Remove the extensions from the textureNames before saving it in the file
         size_t         fileNameIndex = 0;
@@ -948,12 +932,10 @@ bool StoreTexureMetadata(ResourceDirectory outRD, const char* outFileName, Textu
         totalWriteSize += fsWriteToStream(&fStream, pTextureMetadata->pMaterialProps, sizeof(MaterialProps) * pTextureMetadata->mMeshCount);
         totalWriteSize += fsWriteToStream(&fStream, pTextureMetadata->pStreamZones, sizeof(StreamZone) * pTextureMetadata->mMeshCount);
 
-        size_t expectedSize = sizeof(size_t) + sizeof(size_t) + (sizeof(char) * totalBufferSize) + sizeof(size_t) +
-                              sizeof(TextureBundleID) * pTextureMetadata->mMeshCount +
-                              sizeof(MaterialProps) * pTextureMetadata->mMeshCount + sizeof(StreamZone) * pTextureMetadata->mMeshCount +
-                              sizeof(size_t);
+        if (totalWriteSize != (sizeof(size_t) + sizeof(size_t) + (sizeof(char) * totalBufferSize) + sizeof(size_t) +
+                               sizeof(TextureBundleID) * pTextureMetadata->mMeshCount +
+                               sizeof(MaterialProps) * pTextureMetadata->mMeshCount + sizeof(StreamZone) * pTextureMetadata->mMeshCount))
 
-        if (totalWriteSize != expectedSize)
         {
             LOGF(eERROR, "Error in writing out the TexturePackagedDesc");
             status = false;

@@ -59,13 +59,15 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 
 	float4 VelocityAge;
 	float3 position;
+	float animationTime;
+	float3 color;
 
 	uint setIndex = UnpackParticleSetIndex(Bitfield);
-	UnpackParticle(setIndex, Bitfield, PARTICLE_VELOCITY_PACKING_FACTOR, particleIdx, particleData, position, VelocityAge);
+	UnpackParticle(setIndex, Bitfield, PARTICLE_VELOCITY_PACKING_FACTOR, particleIdx, particleData, position, VelocityAge, animationTime, color);
 
-	float scale = UnpackParticleSize(LoadParticleSetUint(MinAndMaxSize, setIndex), particleIdx);
+	float scale = UnpackParticleSize(gParticleSetsBuffer[setIndex].MinAndMaxSize, particleIdx);
 	if ((Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0)
-		scale *= ANIMATION_TEXTURE_SCALE_FACTOR;
+		scale = UnpackSplashSize(gParticleSetsBuffer[setIndex].SplashSizeAnimationSpeed);
 
 	const float3 vertexPosCache_indexed[4] =
 	{
@@ -106,7 +108,7 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 
 			result.Position.xyz = vertexPosCache_indexed[vertIndex].xyz;
 			result.Position.xyz += dot(result.Position.xyz, velocityViewSpace) * velocityViewSpace * 
-				 UnpackVelocityStretch(LoadParticleSetUint(VelocityStretchAndAnimationSpeed, setIndex));
+				 UnpackVelocityStretch(gParticleSetsBuffer[setIndex].VelocityStretchAndMaxSpeed);
 			result.Position += 	mul(gParticleConstantBuffer.ViewTransform, float4(position, 1.0f));
 
 		} break;
@@ -133,17 +135,17 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 			break;
 	}
 
-	uint texIndex = (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0 ? UnpackSecondaryTextureIndex(LoadParticleSetUint(TextureIndices, setIndex)) : 
-		UnpackPrimaryTextureIndex(LoadParticleSetUint(TextureIndices, setIndex));
+	uint texIndex = (Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0 ? UnpackSecondaryTextureIndex(gParticleSetsBuffer[setIndex].TextureIndices) : 
+		UnpackPrimaryTextureIndex(gParticleSetsBuffer[setIndex].TextureIndices);
 	float2 tileOffset = float2(0,0);
 	uint2 tileAmount = uint2(1,1);
 	
 	if ((Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0)
 	{
-		uint animationTiles = LoadParticleSetUint(AnimationTiles, setIndex);
+		uint animationTiles = gParticleSetsBuffer[setIndex].AnimationTiles;
 		tileAmount = uint2(UnpackAnimationTilesX(animationTiles), UnpackAnimationTilesY(animationTiles));
 
-		uint frameIndex = uint(particleData.AnimationTime * tileAmount.x * tileAmount.y);
+		uint frameIndex = uint(animationTime * tileAmount.x * tileAmount.y);
 		frameIndex = (Bitfield & PARTICLE_BITFIELD_LOOP_ANIMATION) > 0 ? (frameIndex % (tileAmount.x * tileAmount.y)) : clamp(frameIndex, uint(0), tileAmount.x * tileAmount.y);
 
 		tileOffset = float2(frameIndex % tileAmount.x, frameIndex / tileAmount.x);
@@ -151,10 +153,8 @@ VSOutput VS_MAIN( SV_VertexID(uint) vertexId, SV_InstanceID(uint) instanceId )
 	}
 
 	float ageOverMaxAge = UnpackParticleAgeOverMaxAge(particleData);
-	float4 col = float4(1,1,1,1);
-	col *= float4(UnpackParticleColorLifetime(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), 
-			particleIdx, 1.0 - ageOverMaxAge).xyz, UnpackAlpha(LoadParticleSetUint(MinAndMaxAlpha, setIndex), particleIdx));
-	col.w *= ((Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0) ? randFloat_zeroToPlusOne(particleIdx) * 0.6  : 1.0;
+	float4 col = UnpackParticleColorLifetime(gParticleSetsBuffer[setIndex].Color, gParticleSetsBuffer[setIndex].GradientIdxAndFade, ageOverMaxAge);
+	col.w *= ((Bitfield & PARTICLE_BITFIELD_HAS_COLLIDED) > 0) ? randFloat_zeroToPlusOne(particleIdx) * 0.8 : 1.0;
 
 	result.Position = mul(gParticleConstantBuffer.ProjTransform, result.Position);
 	result.TexCoord = vertexTexCache_indexed[vertIndex] / float2(tileAmount) + tileOffset;

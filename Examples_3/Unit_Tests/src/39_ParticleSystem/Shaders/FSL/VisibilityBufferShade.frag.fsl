@@ -29,6 +29,8 @@
 // #define USE_RAY_DIFFERENTIALS
 #define USE_POINT_LIGHT_RECIPROCAL_ATTENUATION
 
+#define MANUAL_SHADOW_BILINEAR_SAMPLING
+
 #include "ShaderDefs.h.fsl"
 #include "VisibilityBufferResources.h.fsl"
 #include "VisibilityBufferShade.srt.h"
@@ -39,7 +41,7 @@
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleShared.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
-#include "IESUtils.h.fsl"
+#include "IESLights.h.fsl"
 
 #if defined(ENABLE_RTGI)
 #include "RTGI/GIHelper.h.fsl"
@@ -159,7 +161,7 @@ void exctractDominantSpecular(RTGIPayload rtgi, float roughness, float3 normal, 
     modifiedRoughness = saturate(roughness / sqrt(avgL1Len));
 }
 
-float3 processRTGISpecular(RTGIPayload rtgi, float3 N, float3 V, float NoV, float roughness, inout(float3) specColor, float metallic,
+float3 processRTGISpecular(RTGIPayload rtgi, float3 N, float3 V, float NoV, float roughness, float3 F0, float metallic,
                            bool isTwoSided)
 {
     float3 L = f3(0.f);
@@ -174,9 +176,136 @@ float3 processRTGISpecular(RTGIPayload rtgi, float3 N, float3 V, float NoV, floa
     // Deal with edge case scenario
     if (NoL + NoV <= 0.f || NoL <= 0.f || NoV <= 0.f)
         return f3(0.f);
-    return lightColor * NoL* PBR(NoL, NoV, V, HalfVec, N, f3(0.f), specColor, modifiedRoughness, metallic);
+    return lightColor * NoL* PBR(NoL, NoV, V, HalfVec, N, f3(0.f), F0, modifiedRoughness, metallic);
 }
 #endif
+
+//
+// LIGHTING FUNCTIONS
+//
+float GeometrySchlickGGX(float NdotV, float roughness)
+{
+	float r = (roughness + 1.0f);
+	float k = (r*r) / 8.0f;
+
+	float nom = NdotV;
+	float denom = NdotV * (1.0 - k) + k;
+
+	return nom / denom;
+}
+
+float GeometrySmith(float NdotV, float NdotL, float roughness)
+{
+	float ggx2 = GeometrySchlickGGX(NdotV, roughness);
+	float ggx1 = GeometrySchlickGGX(NdotL, roughness);
+
+	return ggx1 * ggx2;
+}
+
+float3 OrenNayarDiffuse(float3 L, float3 V, float3 N, float NdotV, float NdotL, float roughness, float3 albedo, float3 kD)
+{
+	// src: https://www.gamasutra.com/view/feature/131269/implementing_modular_hlsl_with_.php?page=3
+
+	// gamma: the azimuth (circular angle) between L and V
+	//
+	const float gamma = max(0.0f, dot( normalize(V - N * NdotV), normalize(L - N * NdotL) ));
+
+	// alpha and beta represent the polar angles in spherical coord system
+	//
+	// alpha = min(theta_L, theta_V)
+	// beta  = max(theta_L, theta_V)
+	//
+	// where theta_L is the angle between N and L
+	//   and theta_V is the angle between N and V
+	//
+	const float alpha = max( acos(NdotV), acos(NdotL) );
+	const float beta  = min( acos(NdotV), acos(NdotL) );
+
+	const float sigma2 = roughness * roughness;
+
+	// Oren-Nayar constants
+	const float A = 1.0f - 0.5f * sigma2 / (sigma2 + 0.33f);
+	float B = 0.45f * sigma2 / (sigma2 + 0.09f);
+	if (gamma >= 0)
+		B *= sin(alpha) * clamp(tan(beta), -(PI / 2.f), (PI / 2.f));
+	else
+		B = 0.0f;
+
+	return (A + B) * albedo * kD / PI;
+}
+
+float3 BRDF(float NoV, float NoL, float3 N, float3 V, float3 L, float3 albedo, float3 F0, float roughness, float metalness, int isOrenNayar)
+{	
+	const float3 H = normalize(V + L);
+	float NoH = saturate(dot(N, H));
+
+	// Calculate surface reflection..
+	float3 F = F_Schlick(F0, NoH);
+
+	float3 kS = F;
+	float3 kD = (float3(1.0f, 1.0f, 1.0f) - kS) * (1.0f - metalness);
+
+	if (isOrenNayar != 0)
+	{
+		return OrenNayarDiffuse(L, V, N, NoV, NoL, roughness, albedo, kD);
+	}
+
+	float a = roughness*roughness;
+	float a2 = a*a;
+
+	// Calculate normal distribution.. Approx. microfacets..
+	float NDF = D_GGX(a2, NoH);
+	// Calculate Geometry func.. Self-shadowing for microfacets..
+	float G = GeometrySmith(NoV, NoL, roughness);
+
+	// Id & Is: diffuse & specular illumination
+	float3 Is = NDF * G * F / (4.0f * NoV * NoL + 0.001f);
+	// Lambert diffuse..
+	float3 Id = kD * albedo / PI;
+
+	return Id + Is;
+}
+
+// Isotropic roughness filter for geometric specular antialiasing
+float filteredAlpha_ISO(float3 H, float roughness2)
+{
+    float2 H2 = H.xy / abs(H.z);
+    float2 du = ddx(H2);
+    float2 dv = ddy(H2);
+    float2x2 delta = float2x2(du, dv);
+    const float SIGMA2 = 0.15915494;
+    float2x2 kernelMat = 2.0 * SIGMA2 * (transpose(delta) * delta);
+
+    // Sum of diagonal (trace) as isotropic variance estimate
+    float var = kernelMat[0][0] + kernelMat[1][1];
+
+    float filtered = roughness2 + var;
+
+    return saturate(filtered);
+}
+
+void EnvironmentBRDF(float NoV, float3 N, float3 V, float3 F, float roughness, float metalness, inout(float3) Id, inout(float3) Is)
+{
+	const float3 R = reflect(-V, N);
+
+#if !defined(USE_RTGI)
+	// Sample Prefiltered specular map and Indirect light map..
+	float3 irradiance = SampleTexCube(gIrradianceMap, gBilinearRepeatSampler, N).rgb;
+	Id = irradiance / PI;
+#endif
+	
+	float3 halfVec = normalize(-V + R);
+	roughness = sqrt(filteredAlpha_ISO(halfVec, roughness * roughness));	
+
+	float3 specular = SampleLvlTexCube(gSpecularMap, gBilinearRepeatSampler, R, roughness * SPECULAR_MIPS).rgb;
+
+	float2 maxNVRough = float2(NoV, roughness);
+
+	// Specular Integral map.
+	float2 brdf = SampleLvlTex2D(gBRDFIntegrationMap, gBilinearClampSampler, maxNVRough, 0).rg;
+
+	Is = specular * (F * brdf.x + brdf.y);
+}
 
 // This shader loads draw / triangle Id per pixel and reconstruct interpolated vertex data.
 STRUCT(VSOutput)
@@ -231,7 +360,7 @@ float calcESMShadowFactorCubeArray(float3 dirNorm, float distance, float distanc
 		{ 1.0, 2.0, 1.0 }
 	};
 
-	float offset = (1.0 - distance) / 500.0f;
+	float offset = (1.0 - distance) / 100.0f;
 	float3 right = normalize(cross(dirNorm, float3(0.0f, -1.0f, 0.0f))) * offset;
 	float3 up = normalize(cross(dirNorm, right)) * offset;
 
@@ -261,9 +390,9 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	INIT_MAIN;
 	// Load Visibility Buffer raw packed float4 data from render target
 #if(SAMPLE_COUNT > 1)
-	float4 visRaw = LoadTex2DMS(gVBTex, gDepthSampler, uint2(In.position.xy), i);
+	float4 visRaw = LoadTex2DMS(gVBTex, gBilinearClampSampler, uint2(In.position.xy), i);
 #else
-	float4 visRaw = LoadTex2D(gVBTex, gDepthSampler, uint2(In.position.xy), 0);
+	float4 visRaw = LoadTex2D(gVBTex, gBilinearClampSampler, uint2(In.position.xy), 0);
 #endif
 	// Unpack float4 render target data into uint to extract data
 	uint geomSetPrimID = packUnorm4x8(visRaw);
@@ -277,7 +406,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		float3 worldDir = normalize(mul(float3x3(gPerFrameConstants.viewMat[0].xyz, gPerFrameConstants.viewMat[1].xyz, gPerFrameConstants.viewMat[2].xyz), normalize(viewDirH.xyz / viewDirH.w)));
 
 		// Draw the skybox
-		float4 skyboxCol = float4(getSkyColor(worldDir), 1.0);
+		float4 skyboxCol = float4(getSkyColor(worldDir) / 4, 1.0);
 		RETURN(skyboxCol);
 	}
 	// Extract packed data
@@ -410,6 +539,10 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
             diffuseColor  = SampleGradTex2D(gAllTextures[diffuseID],  gSamplerAnisotropic, texCoord, texCoordDX, texCoordDY);
         EndNonUniformResourceIndex();
     }
+	else
+    {
+        diffuseColor = unpackR8G8B8A8(meshConstant.baseColor);
+    }
 
 	if(FLAG_IS_VALID(flags, MATERIAL_FLAG_NORMAL_TEX))
 	{
@@ -433,6 +566,12 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		roughness = specularColor.a;
 		metallic = specularColor.b;
 	}
+	else
+    {
+        float2 specUnpacked = unpackR8G8(meshConstant.specEmissiveStrength >> 16);
+        roughness = specUnpacked.x;
+        metallic = specUnpacked.y;
+    }
 
 #endif
 
@@ -454,12 +593,6 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	DerivativesOutput wPosDer = Cal3DDeriv(derivativesOut, wPositions);
 	DerivativesOutput uvDer = { float3(results.dx, 0.0),  float3(results.dy, 0.0) };
 	normal = perturb_normal(normalMap, normal, wPosDer, uvDer);
-	
-	if (meshIdx == 203)
-	{
-		roughness = gPerFrameConstants.groundRoughness;
-		metallic = gPerFrameConstants.groundMetallic;
-	}
 
 	bool isTwoSided = FLAG_IS_VALID(flags, MATERIAL_FLAG_TWO_SIDED);
 
@@ -492,37 +625,59 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		}
 	}
 	
-
 	float3 ambientDiffuse = f3(0.f);
-	uint nextTimeOfTheDay = (currentTimeOfTheDay + 1) % DAY_CYCLE_KEY_FRAME_COUNT;
-	float currentKeyFrame = gPerFrameConstants.dayCycleKeyFrames[currentTimeOfTheDay/4][currentTimeOfTheDay%4];
-	float nextKeyFrame = gPerFrameConstants.dayCycleKeyFrames[nextTimeOfTheDay/4][nextTimeOfTheDay%4];
+	float3 ambientSpecular = f3(0.f);
+	float3 F0 = f3(0.08); // 0.08 is the index of refraction
 
-	float timeOfDayT = clamp(abs(gPerFrameConstants.timeOfDay - currentKeyFrame) / 
-		abs((nextTimeOfTheDay == 0 ? 1.0 - nextKeyFrame  : nextKeyFrame) - currentKeyFrame), 0.0f, 1.0f);
+	float3 SpecularColor = lerp(F0, diffuseColor.rgb, metallic);
+
+	float3 F = FresnelSchlickRoughness(NoV, SpecularColor, roughness);
+	float3 kD = (f3(1.0) - F) * (1.0f - metallic);
+
+	float3 DiffuseColor = diffuseColor.rgb * kD;
+
+	float3 shadedColor = f3(0.f);
+
 	float ambientIntensity = 0.05f + gPerFrameConstants.indirectLightIntensity * pow(NoL, 2.0);
-	ambientDiffuse = lerp(gPerFrameConstants.indirectLightingColors[currentTimeOfTheDay].xyz,
-							gPerFrameConstants.indirectLightingColors[nextTimeOfTheDay].xyz,
-							timeOfDayT) * ambientIntensity;
-	// Lightning strikes
-	if((timeOfDayT >= 0.3f && timeOfDayT <= 0.32f || timeOfDayT >= 0.6f && timeOfDayT <= 0.62f) && currentTimeOfTheDay == 4){
-		ambientDiffuse = float3(0.85f, 0.6f, 1.0f) * (0.05f + pow(-NoL, 2.0));
+	EnvironmentBRDF(NoV, normal, ViewVec, F, roughness, metallic, ambientDiffuse, ambientSpecular);
+
+	if (gPerFrameConstants.useEnvSpecular == 0)
+	{
+		ambientSpecular = f3(0.f);
 	}
 
-	float3 F0 = f3(0.08); // 0.08 is the index of refraction
-	float3 SpecularColor = lerp(F0, diffuseColor.rgb, metallic);
-	float3 DiffuseColor = lerp(diffuseColor.rgb, f3(0.0), metallic);
+#if !defined(USE_RTGI)
+	if (gPerFrameConstants.useEnvDiffuse == 0)
+	{
+		uint nextTimeOfTheDay = (currentTimeOfTheDay + 1) % DAY_CYCLE_KEY_FRAME_COUNT;
+		float currentKeyFrame = gPerFrameConstants.dayCycleKeyFrames[currentTimeOfTheDay/4][currentTimeOfTheDay%4];
+		float nextKeyFrame = gPerFrameConstants.dayCycleKeyFrames[nextTimeOfTheDay/4][nextTimeOfTheDay%4];
+
+		float timeOfDayT = clamp(abs(gPerFrameConstants.timeOfDay - currentKeyFrame) / 
+			abs((nextTimeOfTheDay == 0 ? 1.0 - nextKeyFrame  : nextKeyFrame) - currentKeyFrame), 0.0f, 1.0f);
+		float ambientIntensity = 0.05f + gPerFrameConstants.indirectLightIntensity * pow(NoL, 2.0) + (gPerFrameConstants.indirectLightAdjuster * dot(normal, float3(0, 1, 0)));
+		ambientDiffuse = lerp(gPerFrameConstants.indirectLightingColors[currentTimeOfTheDay].xyz,
+								gPerFrameConstants.indirectLightingColors[nextTimeOfTheDay].xyz,
+								timeOfDayT) * ambientIntensity;
+		// Lightning strikes
+		if((timeOfDayT >= 0.3f && timeOfDayT <= 0.32f || timeOfDayT >= 0.6f && timeOfDayT <= 0.62f) && currentTimeOfTheDay == 4){
+			ambientDiffuse = float3(0.85f, 0.6f, 1.0f) * (0.05f + pow(-NoL, 2.0));
+		}
+	}
+#endif
 
 	// Calculate Shadow Factor
 	float4 posLS = mul(gPerFrameVBConstants.transform[VIEW_SHADOW].mvp.mat, float4(wsPosition, 1.0f));
-	float shadowFactor = gPerFrameConstants.lightDir.y <= 0 ? calcESMShadowFactor(posLS, gShadowMap, gDepthSampler, gPerFrameConstants.esmControl) : 0.0;
+	float shadowFactor = gPerFrameConstants.lightDir.y <= 0 ? calcESMShadowFactor(posLS, gShadowMap, gBilinearClampSampler, gPerFrameConstants.esmControl) : 0.0;
 
 	// Calculate Sun Illumation
-	float3 shadedColor = PBR_shadowFactor(
+	float3 sunL = PBR_shadowFactor(
 					NoL, NoV, 
 					ViewVec, HalfVec, normal, 
-					DiffuseColor, F0, roughness, metallic, shadowFactor);
-	shadedColor *= gPerFrameConstants.lightColor.rgb * gPerFrameConstants.lightColor.a * NoL * shadowFactor;
+					DiffuseColor, SpecularColor, roughness, metallic, shadowFactor);
+	sunL *= gPerFrameConstants.lightColor.rgb * gPerFrameConstants.lightColor.a * NoL * shadowFactor;
+
+	shadedColor += sunL;
 
 	// Find the light cluster for the current pixel
 	uint2 clusterCoords = uint2(floor((In.screenPos * 0.5f + 0.5f) * float2(LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT, LIGHT_CLUSTER_HEIGHT * HORIZONTAL_SUBCLUSTER_COUNT)));
@@ -531,7 +686,7 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	float currShadow = 1.0;
 
 	// Accumulate light contributions
-	uint numPointLights = UnpackPointLights(gPerFrameConstants.numPointLightsPacked);
+	uint numPointLights = UnpackNumPointLights(gPerFrameConstants.pointLightMiscDataPacked);
 	for (uint j = 0; j < numLightsInCluster; ++j)
 	{
 		uint lightId = gLightClusters[(clusterCoords.x + clusterCoords.y * LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT) * MAX_LIGHTS_PER_CLUSTER + j];
@@ -547,11 +702,13 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		float2 params;
 		if (lightId < numPointLights)
 		{
-			uint numPointLightShadows = UnpackPointLightShadows(gPerFrameConstants.numPointLightsPacked);
+			uint numPointLightShadows = UnpackNumPointLightShadows(gPerFrameConstants.pointLightMiscDataPacked);
 
 			LightData lightData = gPointLightBuffer[lightId];
 			pointLightPos = lightData.position;
-			lightRadius = lightData.radius;
+			float2 timeFromSwitch = abs(lightData.activePeriod - gParticleConstantBuffer.TimeOfDay);
+			float timeFromSwitchFactor = clamp(0.0f, 1.0f, min(timeFromSwitch.x, timeFromSwitch.y) / lightData.transitionTime);
+			lightRadius = lightData.transitionTime > 0.0f ? lerp(0, lightData.radius, timeFromSwitchFactor) : lightData.radius;
 			intensityScale = lightData.intensity;
 			lightRot = lightData.rotation;
 			lightColor = lightData.color;
@@ -568,22 +725,23 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			uint setIndex = UnpackParticleSetIndex(Bitfield);
 			ParticleData particle;
 			GetParticleData(particle, gParticlesDataBuffer, particleLightId);
-			float modulationFactor = UnpackFadeValue(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), lightId, UnpackParticleAgeOverMaxAge(particle));
+			float modulationFactor = UnpackFadeValue(gParticleSetsBuffer[setIndex].GradientIdxAndFade, UnpackParticleAgeOverMaxAge(particle)) * 
+				UnpackLightModulationFactor(gParticleSetsBuffer[setIndex].LightPulseAndOffset, gParticleConstantBuffer.Time, lightId);
 			
 			castShadows = (Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) > 0;
 			pointLightPos = UnpackParticlePosition(float3(0,0,0), particle);
-			// TODO: restore when adding back fireflies
-			// 			 lightIntensityMultiplier = unpack2Floats(currParticleSet.LightRadiusAndVelocityNoise).x * modulationFactor;
-			lightRadius = 0.0;
-
-			lightColor = UnpackParticleColorLifetime(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), lightId, UnpackParticleAgeOverMaxAge(particle)).rgb;
+			lightRadius = UnpackLightRadius(gParticleSetsBuffer[setIndex].WindInfluenceLightRadius) * modulationFactor;
+			lightColor = UnpackParticleColor(particle.AnimationTimeAndColor);
 		}
 		
+		float3 shadowPointLightPos = pointLightPos;
+		pointLightPos = GetIESLightPos(iesProfile, pointLightPos, wsPosition, lightRot, params);
+
 		float3 fragToLight = wsPosition - pointLightPos;
 		float lightDistance = length(fragToLight);
 
 		int iesLod = GetIESLod(iesProfile, gPerFrameConstants.camPos.xyz, wsPosition);
-		float lightMaxIntensity = GetMaxIntensity(iesProfile, useIESIntensity, intensityScale);
+		float lightMaxIntensity = GetIESMaxIntensity(iesProfile, useIESIntensity, intensityScale);
 		float lightIntensity = GetIESIntensity(iesProfile, -fragToLight, lightRot, iesLod, params, lightMaxIntensity);
 
 		// Don't apply if world distance between light and fragment is more than the area of influence of the light
@@ -596,48 +754,33 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		{
 			float distScreen = (lightDistance + 0.01) / (CAMERA_FAR - 0.01);
 			float distRadius = lightDistance / lightRadius;
-			float esmControl = 250 * (1.0 / pow(1.0 + distRadius * distRadius, 8));
-			pointShadow = calcESMShadowFactorCubeArray(normalize(fragToLight), distRadius, distScreen, gDepthCube, lightId, gTextureSampler, esmControl);
+			float esmControl = 1000 * (1.0 / pow(1.0 + distRadius * distRadius, 8));
+			pointShadow = calcESMShadowFactorCubeArray(normalize(wsPosition - shadowPointLightPos), distRadius, distScreen, gDepthCube, lightId, gTextureSampler, esmControl);
 		}
 
 		shadedColor += calcPointLightShadeIntensity(
 						NoV, 
 						ViewVec, normal,
-						DiffuseColor, F0, roughness, metallic,
+						DiffuseColor, SpecularColor, roughness, metallic,
 						wsPosition, pointLightPos, lightColor.xyz, lightRadius, isTwoSided, lightIntensity) * pointShadow;
 	}
-	float3 rtgiCol = f3(0.f);
-#if defined(ENABLE_RTGI)
-    if (bool(gPerFrameConstants.modeRTGI))
+
+#if defined(USE_RTGI) && defined(ENABLE_RTGI)
+	float2 uv = In.screenPos * float2(0.5, -0.5) + 0.5;
+
+    RTGIPayload rtgi = lookupRTGIInputs(uv, z/w, gGIUniformBuffer.screenDims, gPerFrameConstants.traceResScale);
+
+    if (bool(gPerFrameConstants.compositeSpecular))
     {
-		float2 uv = In.screenPos * float2(0.5, -0.5) + 0.5;
-
-        RTGIPayload rtgi = lookupRTGIInputs(uv, z/w, gGIUniformBuffer.screenDims, gPerFrameConstants.traceResScale);
-
-        float3 specGI = f3(0.f);
-        if (bool(gPerFrameConstants.compositeSpecular))
-        {
-            specGI = processRTGISpecular(rtgi, normal, ViewVec, NoV, roughness, SpecularColor, metallic, isTwoSided);
-			specGI *= smoothstep(0.5, 1.0, roughness);
-        }
-        float3 rtgiRadiance = processRTGIDirectional(rtgi, normal);
-        rtgiCol = clamp(diffuseColor.rgb * rtgiRadiance + specGI, f3(0.f), f3(1.f));
-		shadedColor.xyz += rtgiCol;
-		if (gPerFrameConstants.modeRTGI == 2)
-		{
-			shadedColor.rgb = rtgiRadiance;
-			//shadedColor.rgb = GIVolumeRadianceLookup(wsPosition, normal);
-		}
+        float3 specGI = processRTGISpecular(rtgi, normal, ViewVec, NoV, roughness, SpecularColor, metallic, isTwoSided);
+		ambientSpecular = lerp(ambientSpecular, specGI, roughness);
     }
-	else
+
+    float3 rtgiRadiance = processRTGIDirectional(rtgi, normal);
+	shadedColor += (DiffuseColor * rtgiRadiance) + ambientSpecular;
+#else
+	shadedColor += (DiffuseColor * ambientDiffuse) + ambientSpecular;
 #endif
-	{
-		float3 F = FresnelSchlickRoughness(NoV, F0, roughness);
-		float3 kS = F;
-		float3 kD = f3(1.0f) - kS;
-		kD *= 1.0f - metallic;
-		shadedColor += (diffuseColor.xyz * ambientDiffuse * kD);
-	}
 
 	// Volumetric fog
 	if(gPerFrameConstants.enableVolumetricFog == 1)
@@ -650,9 +793,15 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		shadedColor = shadedColor * scatterAndTransmittance.a + scatterAndTransmittance.xyz;
 	}
 
-	// Save shadow data
-	if (currShadow < 1.0)
-		Write2D(gShadowCollectorDest, uint2(In.position.xy), saturate(currShadow));
+	// disabling emissives until remote editor controls are added
+#if defined(EMISSIVE_ENABLED)
+	float3 emissive = f3(0.f);
+	if(FLAG_IS_VALID(flags, MATERIAL_FLAG_EMISSIVE))
+	{
+		emissive = diffuseColor.rgb * f16tof32(meshConstant.specEmissiveStrength & 0xffff);
+	}
+	shadedColor.rgb += emissive;
+#endif
 
 	RETURN(float4(shadedColor, 1.0));
 }
