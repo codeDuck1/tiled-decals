@@ -178,6 +178,9 @@ def GetScreenshotPaths(basePath, utPath, config, device, browserstack=False, pho
 	return resultsUTDirectory, referenceUTDirectory, platformName, utName
 
 def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignoreCmp = "", phoneName="", browserstack=False) -> bool:
+	if arguments is not None and arguments.fslanalysisonly:
+		return True
+	
 	print()
 	print("-------------------------------------")
 	print("-------Screenshot test results-------")
@@ -370,6 +373,13 @@ def TestFSLAnalysis(basePath, utPath, conf, device):
 		return True
 
 	_, referencePath, platformName, utName = GetScreenshotPaths(basePath, utPath, conf, device)
+	
+	utNameClean = utName
+	remoteServer = False
+	if "39_particlesystem" in utName.lower() and "RemoteServer" in utPath:
+		utName += "_Server"
+		remoteServer = True
+		print("Detected remote server, patching unit test name")
 
 	# Disable analysis test on unsupported platforms
 	supportedPlatforms = ['Orbis', 'Prospero', 'Xbox', 'Android', 'Windows', 'Switch', 'Quest']
@@ -418,7 +428,9 @@ def TestFSLAnalysis(basePath, utPath, conf, device):
 				return True, candidates[occurenceCount.index(maxOccurenceCount)]
 		return False, root
 	
-	analysisPathComponents = [f'/{utName}', f'/{conf}', platformComponent]
+	analysisPathComponents = [f'/{utNameClean}', f'/{conf}', platformComponent]
+	if remoteServer:
+		analysisPathComponents += '/RemoteServer'
 	analysisPathFound, analysisPath = findAnalysisPath(analysisPath, analysisPathComponents)
 	while not analysisPathFound and len(analysisPath) >= len(basePath):
 		analysisPathFound, analysisPath = findAnalysisPath(os.path.dirname(analysisPath), analysisPathComponents)
@@ -457,7 +469,7 @@ def TestFSLAnalysis(basePath, utPath, conf, device):
 	# offline compilers. On platforms where offline compilers are not used,
 	# the analysis is done during shader compilation, the files already contain 
 	# the results and analysis.py will exit without doing any additional work.
-	print("Performing remaining analysis")
+	print(f"Performing remaining analysis ({conf})")
 	with multiprocessing.Pool(processes=multiprocessing.cpu_count()) as pool:
 		for jsonPath in jsonList:
 			pool.apply_async(invokeAnalysis, (basePath, jsonPath, utName))
@@ -811,6 +823,9 @@ def ExecuteCommandWOutput(cmdList, printException = True):
 	return ""
 
 def XBoxCommand(cmdList, verbose=True):
+	if arguments.fslanalysisonly:
+		return ["Game unknown running", "successfully"]
+	
 	if verbose:
 		print("Executing command: " + ' '.join(cmdList), file = sys.stderr)
 	try:
@@ -955,6 +970,9 @@ def ExecuteBuild(cmdList, fileName, configuration, platform):
 
 def ExecuteTest(cmdList, fileName, regularCommand, gpuLine = "", printStdout: bool = False, check_ub_error = False, is_iOS = False):
 	returnCode = 0
+
+	if arguments.fslanalysisonly:
+		return 0
 
 	startTime = time.time()
 
@@ -2363,6 +2381,9 @@ def GetWinDbgLogFile(exeFilePath) -> str:
 	return logFile
 
 def PrintAndCheckWindowsLog(exeFilePath) -> int:
+	if arguments.fslanalysisonly:
+		return RET_CODE_NORMAL
+	
 	winDbgLogFile = GetWinDbgLogFile(exeFilePath)
 	if not os.path.exists(winDbgLogFile):
 		print(f"Log file doesn't exist: {winDbgLogFile}")
@@ -2820,7 +2841,7 @@ def TestXboxProjects(benchmarkFrames):
 
 		utPath = appRoot
 		utPath = utPath.replace("/",os.sep)
-		config = "Release" if "Release" in filename else "Debug"
+		config = "Release" if "Release" in appRoot else "Debug"
 
 		# Timeout Error
 		if isRunning != 0:
@@ -3511,6 +3532,8 @@ class AndroidTester:
 		zip.extractall(Path(targetDir).absolute())
 
 	def Run(self, args:str, quest = False):
+		if not quest and arguments.fslanalysisonly:
+			return
 
 		from appium import webdriver
 		from selenium.webdriver.support.ui import WebDriverWait
@@ -3623,6 +3646,19 @@ class AndroidTester:
 						print("Can't print a stack trace because the logcat file is missing or empty")
 
 	def RunBrowserStackTest(self, bStackAndroidPythonFile, phoneListFile, testArgs=""):
+		if arguments.fslanalysisonly:
+			path = os.getcwd()
+			projName = "The-Forge"
+			if "Custom-Middleware" in path:
+				projName = "Custom-Middleware"
+			basePath, utPath = path.split(projName)
+			basePath = os.path.join(basePath, "The-Forge")
+			utPath = os.path.join(utPath, "files")
+			utPath = utPath[1:]
+
+			fslAnalysisTestingPassed = TestFSLAnalysis(basePath, self.UNIT_TEST_NAME, "Release", "android")
+			return (0 if fslAnalysisTestingPassed else -1, False, 0, 0, 0 if fslAnalysisTestingPassed else 1)
+		
 		bstackYaml, phoneCount = MakeBrowserStackYaml("android", "apk", self.UNIT_TEST_NAME, phoneListFile)
 
 		if phoneCount <= 0:
@@ -3771,7 +3807,7 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 	solutionDir = "Android_VS2019" if not quest else "Quest_VS2019"
 
 	projects = GetFilesPathByExtension(solutionPath,"apk",False)
-	if (browserstackTesting == False):
+	if (browserstackTesting == False and arguments.fslanalysisonly == False):
 		projects.extend(GetFilesPathByExtension("../Remote-Editor/", "apk", False))
 
 	vb_solutionPath = f"./Examples_3/Visibility_Buffer/{solutionDir}"
@@ -4056,7 +4092,13 @@ def BuildAndroidProjects(skipDebug, skipRelease, printMSBuild, quest):
 					if ShouldRunStep(f'{proj}|{platform}|{conf}'):
 						retCode = ExecuteBuild(command, filename, conf, platform)
 			elif ".buildproj" in proj:
-				command = [msBuildPath, filename, "/p:Platform=" + platform, "/m","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build","/m:1"]
+				target = "Build"
+				if skipDebug:
+					target = "BuildRelease"
+				elif skipRelease:
+					target = "BuildDebug"
+				
+				command = [msBuildPath, filename, "/p:Platform=" + platform, "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:" + target,"/m:1"]
 				if ShouldRunStep(f'{proj}|{platform}'):
 					retCode = ExecuteBuild(command, filename, "All Configurations", platform)
 
@@ -4365,7 +4407,13 @@ def BuildWindowsProjects(args):
 				if ShouldRunStep(f'{filename}|{currPlatform}|{conf}'):
 					retCode = ExecuteBuild(command, filename,conf, currPlatform)
 		else:
-			command = [msBuildPath ,filename,"/p:Platform=" + currPlatform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build", "/m:1"]
+			target = "Build"
+			if arguments.skipdebugbuild:
+				target = "BuildRelease"
+			elif arguments.skipreleasebuild:
+				target = "BuildDebug"
+			
+			command = [msBuildPath ,filename,"/p:Platform=" + currPlatform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:" + target, "/m:1"]
 
 			if isWindows7:
 				command.append("/p:WindowsTargetPlatformVersion=8.1")
@@ -4465,7 +4513,13 @@ def BuildOrbisProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 				if ShouldRunStep(f'{filename}|{platform}|{conf}'):
 					retCode = ExecuteBuild(command, filename,conf, platform)
 		else:
-			command = [msBuildPath ,filename,"/p:Platform=" + platform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build","/m:1"]
+			target = "Build"
+			if arguments.skipdebugbuild:
+				target = "BuildRelease"
+			elif arguments.skipreleasebuild:
+				target = "BuildDebug"
+			
+			command = [msBuildPath ,filename,"/p:Platform=" + platform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:" + target,"/m:1"]
 			if ShouldRunStep(f'{filename}|{platform}'):
 				retCode = ExecuteBuild(command, filename,"All Configurations", platform)
 
@@ -4635,7 +4689,13 @@ def BuildProsperoProjects(skipDebug, skipRelease, printMSBuild, ubsan, asan):
 				if ShouldRunStep(f'{filename}|{platform}|{conf}'):
 					retCode = ExecuteBuild(command, filename,conf, platform)
 		else:
-			command = [msBuildPath ,filename,"/p:Platform=" + platform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build","/m:1"]
+			target = "Build"
+			if arguments.skipdebugbuild:
+				target = "BuildRelease"
+			elif arguments.skipreleasebuild:
+				target = "BuildDebug"
+			
+			command = [msBuildPath ,filename,"/p:Platform=" + platform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:" + target,"/m:1"]
 			if ShouldRunStep(f'{filename}|{platform}'):
 				retCode = ExecuteBuild(command, filename,"All Configurations", platform)
 
@@ -4927,6 +4987,7 @@ def MainLogic():
 	parser.add_argument("--phonelist", nargs='+', default=None, help='List of phone info to test')
 	parser.add_argument('--bstriggertype', type=str, default="Local", help=f'Specify the Browserstack Trigger Type. Supported Types: {supported_bs_trigger_types}')
 	parser.add_argument('--rundebug', action="store_true", default=False, help='Flag to run the Debug build instead of the default Release')
+	parser.add_argument('--fslanalysisonly', action="store_true", default=False, help='Limit testing to the minimum to obtain FSL Analysis results')
 
 	AddConfigFileArgs(parser)
 
@@ -4938,6 +4999,10 @@ def MainLogic():
 	# filter out arguments
 	sanitizer_pass = arguments.ubsan or arguments.asan or arguments.tsan
 	sanitizers_cleanup = sanitizer_pass and (arguments.orbis or arguments.prospero or arguments.switchNX) and not arguments.testing
+
+	if sanitizer_pass and arguments.fslanalysisonly:
+		print("Skipping sanitizer pass due to fslanalysisonly flag")
+		exit(0)
 
 	#Handle browserstack arguments
 	if arguments.bsonly or arguments.bsparams:

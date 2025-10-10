@@ -58,22 +58,26 @@ float3 YxyToRGB(float3 Yxy)
 	return RGB;
 }
 
-float3 calculateSkyLuminanceRGB(float3 s, float3 r, float3 A, float3 B, float3 C, float3 D, float3 E, float3 yZOverThetaS)
-{
-	float thetaE = saturate(dot(r, float3(0, 1, 0)));
-	float gammaE = saturate(dot(s, r));
-	float3 thetaGamma = (1.0 + A * exp(B / thetaE)) * (1.0 + C * exp(D * acos(gammaE)) + E * gammaE * gammaE);
-	float3 Yp = yZOverThetaS * thetaGamma;
+	float3 calculateSkyLuminanceRGB(float3 s, float3 r, float3 A, float3 B, float3 C, float3 D, float3 E, float3 yZOverThetaS)
+	{
+		float thetaE = saturate(dot(r, float3(0, 1, 0)));
+		float gammaE = saturate(dot(s, r));
+		float3 sunTerm = f3(0.f);
+#if !defined(EXCLUDE_SUN_TERM)
+		sunTerm = C * exp(D * acos(gammaE));
+#endif
+		float3 thetaGamma = (1.0 + A * exp(B / thetaE)) * (1.0 + sunTerm + E * gammaE * gammaE);
+		float3 Yp = yZOverThetaS * thetaGamma;
 	
-	return YxyToRGB(Yp) / 25.0;
-}
+		return max(YxyToRGB(Yp) / 6.5, f3(0.f));
+	}
 
 float3 getSkyColor(float3 rayDir){
     float3 yZOverThetaS = float3(gPerFrameConstants.perezA.w, gPerFrameConstants.perezB.w, gPerFrameConstants.perezC.w);
 	float dayNightMultiplier = 1.f;
-	if(gPerFrameConstants.timeOfDay > 0.5f)
+	if (gPerFrameConstants.timeOfDay <= 0.25 || gPerFrameConstants.timeOfDay >= 0.75)
 		dayNightMultiplier = -1.f;
-    float3 skyColor = calculateSkyLuminanceRGB(normalize(-gPerFrameConstants.lightDir.xyz * dayNightMultiplier), rayDir, gPerFrameConstants.perezA.xyz,
+    float3 skyColor = calculateSkyLuminanceRGB(-gPerFrameConstants.lightDir.xyz * dayNightMultiplier, rayDir, gPerFrameConstants.perezA.xyz,
 		   										                                    	gPerFrameConstants.perezB.xyz, gPerFrameConstants.perezC.xyz,
 		   										                                    	gPerFrameConstants.perezD.xyz, gPerFrameConstants.perezE.xyz, yZOverThetaS);
     return skyColor;

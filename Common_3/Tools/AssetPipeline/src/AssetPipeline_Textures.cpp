@@ -2022,7 +2022,9 @@ bool ProcessIES(AssetPipelineParams* assetParams, TextureContainer outContainer)
 
     if (assetParams->mPathMode == PROCESS_MODE_FILE)
     {
-        arrpush(iesFiles, bdynfromcstr(assetParams->mInFilePath));
+        bstring bstrPath = bempty();
+        bassigncstr(&bstrPath, assetParams->mInFilePath);
+        arrpush(iesFiles, bstrPath);
     }
     else
     {
@@ -2145,8 +2147,8 @@ bool ProcessIES(AssetPipelineParams* assetParams, TextureContainer outContainer)
         tf_free(fileData);
 
         // Bake to texture
-        const uint32_t width = 45;  // Horizontal
-        const uint32_t height = 45; // Vertical
+        const uint32_t width = 32;  // Horizontal
+        const uint32_t height = 32; // Vertical
         float*         pImageData = (float*)tf_malloc(width * height * sizeof(float));
         float          maxCandela = 0;
         {
@@ -2232,12 +2234,10 @@ bool ProcessIES(AssetPipelineParams* assetParams, TextureContainer outContainer)
 
         arrfree(pValues);
 
-        void*    ppData[MAX_MIPLEVELS] = { NULL };
+        float*   ppFloatData[MAX_MIPLEVELS] = { NULL };
         uint32_t pImageDataSize[MAX_MIPLEVELS] = { 0 };
-        ppData[0] = pImageData;
+        ppFloatData[0] = pImageData;
         pImageDataSize[0] = width * height * sizeof(float);
-
-        TinyImageFormat outFormat = TinyImageFormat_R32_SFLOAT;
 
         // Generate mipmaps
         uint32_t numLevels = max((uint32_t)log2(width), (uint32_t)log2(height)) + 1u;
@@ -2247,19 +2247,37 @@ bool ProcessIES(AssetPipelineParams* assetParams, TextureContainer outContainer)
             uint32_t prevHeight = max(height >> (j - 1u), 1u);
             uint32_t mipWidth = max(width >> j, 1u);
             uint32_t mipHeight = max(height >> j, 1u);
-            ppData[j] = (uint8_t*)tf_malloc(mipWidth * mipHeight * sizeof(float));
+            ppFloatData[j] = (float*)tf_malloc(mipWidth * mipHeight * sizeof(float));
             pImageDataSize[j] = mipWidth * mipHeight * sizeof(float);
 
-            float* inImageData = (float*)ppData[j - 1];
-            float* outImageData = (float*)ppData[j];
+            float* inImageData = ppFloatData[j - 1];
+            float* outImageData = ppFloatData[j];
             int result = stbir_resize_float_generic(inImageData, prevWidth, prevHeight, prevWidth * sizeof(float), outImageData, mipWidth,
                                                     mipHeight, mipWidth * sizeof(float), 1, -1, 1 << 1, STBIR_EDGE_CLAMP,
                                                     STBIR_FILTER_DEFAULT, STBIR_COLORSPACE_LINEAR, nullptr);
             ASSERT(result == 1);
         }
 
-        // Maximum value in lowest mip (1x1)
-        ((float*)ppData[numLevels - 1])[0] = maxCandela;
+        // Maximum value in 1x1 and 2x2 mips
+        const float maxCandelaLimit = 10000.0f;
+        float       maxCandelaFactor = clamp(maxCandela, 0.0f, maxCandelaLimit) / maxCandelaLimit;
+        ppFloatData[numLevels - 1][0] = maxCandelaFactor;
+        for (uint32_t j = 0; j < 4; j++)
+            ppFloatData[numLevels - 2][j] = maxCandelaFactor;
+
+        // Convert to R16_SFLOAT
+        TinyImageFormat outFormat = TinyImageFormat_R16_SFLOAT;
+        half*           ppData[MAX_MIPLEVELS] = { NULL };
+        for (uint32_t lvl = 0; lvl < numLevels; lvl++)
+        {
+            pImageDataSize[lvl] /= sizeof(float) / sizeof(half);
+            ppData[lvl] = (half*)tf_malloc(pImageDataSize[lvl]);
+            for (uint32_t j = 0; j < pImageDataSize[lvl] / sizeof(half); j++)
+            {
+                ppData[lvl][j] = half(ppFloatData[lvl][j]);
+            }
+            tf_free(ppFloatData[lvl]);
+        }
 
         // Write output
         {

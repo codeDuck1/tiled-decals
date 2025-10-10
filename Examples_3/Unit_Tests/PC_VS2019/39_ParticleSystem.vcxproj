@@ -18,9 +18,16 @@
     <FSLShader Include="..\..\..\Common_3\Renderer\ParticleSystem\Shaders\ParticleSets.h.fsl" />
     <FSLShader Include="..\..\..\Common_3\Renderer\ParticleSystem\Shaders\ParticleShared.h.fsl" />
     <FSLShader Include="..\..\..\Common_3\Renderer\ParticleSystem\Shaders\ParticleUtils.h.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\CubemapBasePass.frag.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\CubemapBasePass.vert.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\CubemapHelper.h.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\CubemapShade.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\FullScreenQuad.vert.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\Gradient.frag.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\Gradient.vert.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\LightGrid.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\OitCompose.frag.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\Random.h.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\ClearGpuHash.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\ComputeGIInputs.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\CopyDepth.comp.fsl" />
@@ -35,7 +42,6 @@
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\PrepareDispatchArgs.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\PreTrace.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\RadianceHash.comp.fsl" />
-    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\Random.h.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\RayGen.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\ReprojectHits.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\Resample.comp.fsl" />
@@ -44,6 +50,9 @@
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\TemporalResample.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\TraceProbes.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\WritePrevCol.comp.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\PBR_BRDFIntegration.comp.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\PBR_ComputeIrradianceMap.comp.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\PBR_ComputeSpecularMap.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\SceneLighting.h.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\Shaders.list" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\Sky.h.fsl" />
@@ -66,7 +75,6 @@
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\ShadowPassAlpha.vert.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\TriangleFiltering.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferResources.h.fsl" />
-    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferResourcesUtil.h.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferPass.frag.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferPass.vert.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferPassAlpha.frag.fsl" />
@@ -87,6 +95,7 @@
   <ItemGroup>
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\LightClusters.srt.h" />
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\Particle.srt.h" />
+    <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\PBR.srt.h" />
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\PersistentSet.h" />
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\PerFrameSet.h" />
     <ClInclude Include="..\src\39_ParticleSystem\Shaders\FSL\RTGI\Rt.srt.h" />

@@ -85,7 +85,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 	MeshConstants meshConstant = gMeshConstantsBuffer[batchMeshIndex];
 	uint batchInputIndexOffset = (meshConstant.indexOffset + filterDispatchGroupData.indexOffset);
 	uint vertexOffset = meshConstant.vertexOffset;
-	bool twoSided = FLAG_IS_VALID((meshConstant.flags >> FLAG_LOW_BIT) & FLAG_MASK, MATERIAL_FLAG_TWO_SIDED);
+	bool twoSided = FLAG_IS_VALID((meshConstant.materialID_flags >> FLAG_LOW_BIT) & FLAG_MASK, MATERIAL_FLAG_TWO_SIDED);
 
 	uint indices[3] = { 0, 0, 0 };
 	if (inGroupId.x < batchFaceCount)

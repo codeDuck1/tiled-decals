@@ -5343,6 +5343,8 @@ public:
             meshConstants[i].indexOffset = pGeom->pDrawArgs[i].mStartIndex;
             meshConstants[i].vertexOffset = pGeom->pDrawArgs[i].mVertexOffset;
             meshConstants[i].materialID_flags = ((matFlag & FLAG_MASK) << FLAG_LOW_BIT) | ((i & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
+            meshConstants[i].specEmissiveStrength = pPackage->pTextureMetadata->pMaterialProps[i].mSpecEmissiveStrength;
+            meshConstants[i].baseColor = pPackage->pTextureMetadata->pMaterialProps[i].mBaseColor;
         }
 
         removeResource(pGeomData);

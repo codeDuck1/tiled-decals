@@ -30,7 +30,7 @@
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleShared.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
-#include "IESUtils.h.fsl"
+#include "IESLights.h.fsl"
 
 // This compute shader determines if a light of index groupId overlaps
 // the cluster (thread.x,thread.y). Then the light is added to the cluster.
@@ -49,13 +49,25 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId
 
 	float3 lightPos;
 	float lightSize;
+	uint iesProfile = LIGHT_PROFILE_POINT;
+	float2 lightParams;
 
-	uint numPointLights = UnpackPointLights(gPerFrameConstants.numPointLightsPacked);
+	uint numPointLights = UnpackNumPointLights(gPerFrameConstants.pointLightMiscDataPacked);
 	if (lightId < numPointLights)
 	{
 		LightData lightData = gPointLightBuffer[lightId];
+
+		if (!TimeOfDayInParticleAlivePeriod(gParticleConstantBuffer.TimeOfDay, lightData.activePeriod))
+		{
+			RETURN();
+		}
+
 		lightPos = lightData.position;
-		lightSize = lightData.radius;
+		float2 timeFromSwitch = abs(lightData.activePeriod - gParticleConstantBuffer.TimeOfDay);
+		float timeFromSwitchFactor = clamp(0.0f, 1.0f, min(timeFromSwitch.x, timeFromSwitch.y) / lightData.transitionTime);
+		lightSize = lightData.transitionTime > 0.0f ? lerp(0, lightData.radius, timeFromSwitchFactor) : lightData.radius;
+		iesProfile = lightData.iesProfile;
+		lightParams = lightData.params;
 	}
 	else
 	{
@@ -72,8 +84,11 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId
 		ParticleData lightData;
 		GetParticleData(lightData, gParticlesDataBuffer, particleLightId);
 		lightPos = UnpackParticlePosition(float3(0,0,0), lightData);
-		lightSize = 0.5 * UnpackFadeValue(LoadParticleSetUint(StartColor, setIndex), LoadParticleSetUint(EndColor, setIndex), lightId, UnpackParticleAgeOverMaxAge(lightData));
+		lightSize = UnpackLightRadius(gParticleSetsBuffer[setIndex].WindInfluenceLightRadius) * 
+					UnpackFadeValue(gParticleSetsBuffer[setIndex].GradientIdxAndFade, UnpackParticleAgeOverMaxAge(lightData));
 	}
+
+	lightSize = GetIESMaxRadius(iesProfile, lightParams, lightSize);
 
 	float4 lightPosClipSpace = mul(gPerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat, float4(lightPos.xyz, 1));
 	// Early exit light if it's behind the camera

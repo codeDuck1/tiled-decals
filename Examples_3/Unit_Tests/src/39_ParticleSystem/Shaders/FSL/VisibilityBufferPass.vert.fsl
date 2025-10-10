@@ -27,7 +27,6 @@
 #include "ShaderDefs.h.fsl"
 #include "VisibilityBufferResources.h.fsl"
 #include "Global.srt.h"
-#include "VisibilityBufferResourcesUtil.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleDefs.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
 #include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"

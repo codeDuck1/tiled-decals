@@ -73,19 +73,19 @@ enum ExposureType
 
 struct CameraSettings
 {
-    float ISO;
-    float fStop;
+    float ISO = 160.0f;
+    float fStop = 11.0f;
     // in millimeters
-    float focalLen;
-    float aperture;
+    float focalLen = 21.0f;
+    float aperture = 53.0f;
     // in seconds
-    float shutterSpeed;
+    float shutterSpeed = 250.0f;
     // in meters
-    float focusDistance;
-    float sensorWidth;
-    float sensorHeight;
+    float focusDistance = 4.0f;
+    float sensorWidth = 36.0f;
+    float sensorHeight = 24.0f;
 
-    ExposureType exposureType;
+    ExposureType exposureType = EXPOSURE_TYPE_NONE;
 };
 
 enum PostFXStages
@@ -107,12 +107,12 @@ enum PostFXColorSpaces
 
 struct PostFXSettings
 {
-    float3            colorFilters;
-    PostFXStages      stages;
-    PostFXColorSpaces colorSpace;
-    float             maxSensorCOC;
-    float             colorSaturation;
-    float             grainAmount;
+    float3            colorFilters = { 1.0f, 1.0f, 1.0f };
+    PostFXStages      stages = POST_FX_STAGE_NONE;
+    PostFXColorSpaces colorSpace = POST_FX_COLOR_SPACE_RGB;
+    float             maxSensorCOC = 0.2f;
+    float             colorSaturation = 1.0f;
+    float             grainAmount = 0.01f;
 };
 
 struct CameraPreset

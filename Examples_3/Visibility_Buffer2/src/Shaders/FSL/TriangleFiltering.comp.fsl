@@ -60,9 +60,9 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 		}
 	}
 	uint threadOutputOffsets[NUM_CULLING_VIEWPORTS][TILE_COUNTX][TILE_COUNTY];
- #endif
 
-    GroupMemoryBarrier();
+	GroupMemoryBarrier();
+ #endif
 
 	// vgprs ...
 	bool cull[NUM_CULLING_VIEWPORTS];
@@ -178,14 +178,17 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 					float2 viewportBaryBase = viewportBaryDx * t.x + viewportBaryDy * t.y;
 
 					float2 uvs[3];
+					float2 uv10;
+					float2 uv20;
 					if (geomSet == 1)
 					{
 						uvs[0] = unpack2Floats(LoadByte(gVertexTexCoordBuffer, indices[0] << 2));
 						uvs[1] = unpack2Floats(LoadByte(gVertexTexCoordBuffer, indices[1] << 2));
 						uvs[2] = unpack2Floats(LoadByte(gVertexTexCoordBuffer, indices[2] << 2));
+
+						uv10 = uvs[1] - uvs[0];
+						uv20 = uvs[2] - uvs[0];
 					}
-					float2 uv10 = uvs[1] - uvs[0];
-					float2 uv20 = uvs[2] - uvs[0];
 
 					for (float iy = 0; iy <= sizef.y; iy += 1.0f)
 					{
@@ -196,10 +199,11 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 							float2 viewportBary = viewportBaryBase + viewportBaryDx * ix + viewportBaryDy * iy;
 							if (viewportBary.x >= 0.0f && viewportBary.y >= 0.0f && viewportBary.x + viewportBary.y <= 1.0f)
 							{
-								float2 uv = uv10 * viewportBary.x + uv20 * viewportBary.y + uvs[0];
 								bool   visible = true;
 								if (visible && geomSet == 1) // needs alpha testing
 								{
+									float2 uv = uv10 * viewportBary.x + uv20 * viewportBary.y + uvs[0];
+
 									float4 diffuseColor;
 									float  d = 1.5;// max(dot(texCoordDxy.xy, texCoordDxy.xy), dot(texCoordDxy.zw, texCoordDxy.zw));
 									float  lod = log2(d) * 4;// *0.5f;
@@ -247,7 +251,7 @@ void CS_MAIN( SV_GroupThreadID(uint3) inGroupId, SV_GroupID(uint3) groupId )
 					{
 #if defined(SHARED_FILTERING)
 						AtomicAdd(tileTriangleCount[i][tx][ty], 1, threadOutputOffsets[i][tx][ty]);
-#else                   
+#else
                         uint offset = 0;
                         AtomicAdd(gBinBufferRW[BinBufferViewOffset(i) + TIDX(tx, ty)], 1, offset);
 						if (offset < TILE_CAPACITY)

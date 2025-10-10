@@ -29,7 +29,7 @@
 #include "Rt.srt.h"
 #include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "GIHelper.h.fsl"
-#include "Random.h.fsl"
+#include "../Random.h.fsl"
 
 ROOT_SIGNATURE(ComputeRootSignature)
 NUM_THREADS(8, 8, 1)

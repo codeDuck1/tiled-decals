@@ -30,18 +30,13 @@
 
 // Utility macros to unpack particle set data
 // Random interpolator
-#define UnpackRandomInterpolator(seed)						randFloat_zeroToPlusOneFixedSeed(seed)
+#define UnpackRandomInterpolator(seed)							randFloat_zeroToPlusOneFixedSeed(seed)
 
-// Particle struct data
-#define LoadParticleSetUint(data, idx)							(LoadByte(gParticleSetsBuffer, (idx + data##Offset) << 2))
-#define LoadParticleSetUint2(data, idx)							uint2(LoadByte(gParticleSetsBuffer, (idx + data##Offset) << 2),	\
-																	LoadByte(gParticleSetsBuffer, (idx + 1 + data##Offset) << 2))
 #define UnpackParticleAgeOverMaxAge(particleData)				(1.0 - unpack2Floats(particleData.VelocityAndAge.y).y)
-#define UnpackParticleSetIndex(bitfield)						((bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK) * MAX_PARTICLE_SET_STRIDE);
-#define UnpackParticleSetPosition(idx)							gParticleConstantBuffer.CameraPosition
+#define UnpackParticleSetIndex(bitfield)						(bitfield & PARTICLE_BITFIELD_SET_INDEX_MASK);
+#define UnpackParticleSetPosition(idx)							gParticleConstantBuffer.CameraPosition	// TODO: rain only
 #define UnpackParticlePosition(particleSetPos, particleData)	(unpackFloat3FixedPoint(particleData.Position) * PARTICLE_PACKING_SCALE + particleSetPos);
 
-// Common
 #define UnpackInitialAge(value, seed)				lerp(unpack2Floats(value).x, unpack2Floats(value).y, UnpackRandomInterpolator(seed))
 #define UnpackAlivePeriod(value)					unpack2Floats(value)
 #define UnpackMinMaxAlpha(value)					unpack2Floats(value)
@@ -49,17 +44,12 @@
 #define UnpackStartColor(value)						unpackUnorm4x8(value)
 #define UnpackEndColor(value)						unpackUnorm4x8(value)
 #define IsParticleSetAllocated(value)				(value != uint(-1))
-#define UnpackMaxParticles(setIdx)					ceil(asfloat(LoadParticleSetUint(ParticlesPerSecond, setIdx)) * unpack2Floats(LoadParticleSetUint(MinMaxInitialAge, setIdx)).y)
+#define UnpackMaxParticles(particleSet)				ceil(particleSet.ParticlesPerSecond * unpack2Floats(particleSet.MinMaxInitialAge).y)
 #define TimeOfDayInParticleAlivePeriod(timeOfDay, bounds)				((((timeOfDay >= bounds.x && timeOfDay <= 1) || (timeOfDay >= 0 && timeOfDay <= bounds.y)) && (bounds.x >= bounds.y)) || \
 																			((bounds.x < bounds.y) && (bounds.x <= timeOfDay && timeOfDay <= bounds.y)))
 
-#define UnpackFadeValue(startColor, endColor, seed, ageOverMaxAge)				(saturate((ageOverMaxAge) / max(0.01f, UnpackStartColor(startColor).w)) *	\
-																					(saturate((1.0 - (ageOverMaxAge)) / max(0.01f, 1.0f - UnpackEndColor(endColor).w))))
-#define UnpackParticleColorLifetime(startColor, endColor, seed, ageOverMaxAge)	float4(lerp(UnpackStartColor(startColor).xyz, UnpackEndColor(endColor).xyz, saturate(ageOverMaxAge)), \
-																					UnpackFadeValue(startColor, endColor, seed, saturate(ageOverMaxAge)))
 #define UnpackAlpha(value, seed)												lerp(UnpackMinMaxAlpha(value).x, UnpackMinMaxAlpha(value).y, UnpackRandomInterpolator(seed))
 
-// Rain
 #define UnpackMinAndMaxStartSpeed(value)		unpack2Floats(value)
 #define UnpackTextureIndices(value)				uint2(value >> 16, value & 0xFF)
 #define UnpackPrimaryTextureIndex(value)		UnpackTextureIndices(value).x
@@ -72,34 +62,69 @@
 #define UnpackVelocityStretch(value)			(unpack2Floats(value).x)
 #define UnpackSplashSize(value)					(unpack2Floats(value).x)
 #define UnpackMaxSpeed(value)					(unpack2Floats(value).y)
+#define UnpackRotation(value)					float4(unpack2Floats(value.x), unpack2Floats(value.y))
 
 #define UnpackCurlOffsetInfluence(value)		float4(unpack2Floats(value.x), unpack2Floats(value.y))
 #define UnpackCurlPanScale(value)				float4(unpack2Floats(value.x), unpack2Floats(value.y))
+#define UnpackWindInfluence(value)				unpack2Floats(value).x
 
-float UnpackParticleSize(uint value, uint seed)
+#define UnpackStartVelocity(value)				float4(unpack2Floats(value.x), unpack2Floats(value.y))
+#define UnpackSpawnVolume(value)				float4(unpack2Floats(value.x), unpack2Floats(value.y))
+#define UnpackPosition(value)					float3(unpack2Floats(value.x), unpack2Floats(value.y).x)
+
+#define UnpackLightModulationFactor(pulseOffset, time, particleIdx)		clamp(sin(unpack2Floats(pulseOffset).x * float(time + particleIdx)) + unpack2Floats(pulseOffset).y, 0.0, 1.0)
+#define UnpackLightRadius(value)				unpack2Floats(value).y
+
+INLINE float UnpackParticleSize(uint value, uint seed)
 {
 	float2 minMaxSize = UnpackMinAndMaxSize(value);
 	return lerp(minMaxSize.x, minMaxSize.y, UnpackRandomInterpolator(seed));
 }
 
-float UnpackParticleStartSpeed(uint value, uint seed)
+INLINE float UnpackParticleStartSpeed(uint value, uint seed)
 {
 	// Speed: we multiply the seed by 7 to avoid having a correlation between size and speed
 	float2 minMaxSpeed = UnpackMinAndMaxStartSpeed(value);
 	return lerp(minMaxSpeed.x, minMaxSpeed.y, UnpackRandomInterpolator(seed * 7));
 }
 
+float UnpackFadeValue(uint gradientIdxAndFade, float ageOverMaxAge)
+{
+	float2 fade = unpackUnorm4x8(gradientIdxAndFade).zw;
+	fade.x = clamp(fade.x, 0.01, 0.99);
+	fade.y = clamp(fade.y, 0.01, 0.99);
+	float fadeVal = saturate(min(ageOverMaxAge / fade.x, (1.0 - ageOverMaxAge) / (1.0 - fade.y)));
+	return fadeVal;
+}
+
+float4 UnpackParticleColorLifetime(uint defaultColor, uint gradientIdxAndFade, float ageOverMaxAge)
+{
+	uint gradientIdx = uint(unpackUnorm4x8(gradientIdxAndFade).x * 255.0);	
+	float4 color;
+	if(gradientIdx != 255)
+	{
+		float2 dim = float2(GetDimensions(gGradientsTexture, NO_SAMPLER).xy);
+		float2 uvGradient = float2(ageOverMaxAge, 1.0 - (float(gradientIdx) + 0.5) / dim.y);
+		color = SampleLvlTex2D(gGradientsTexture, gGradientsSampler, uvGradient, 0);
+	}
+	else
+	{
+		color = unpackUnorm4x8(defaultColor);
+	}
+	return float4(color.xyz, color.w * UnpackFadeValue(gradientIdxAndFade, saturate(ageOverMaxAge)));
+}
+
 #define GetParticleData(result, particlesDataBuffer, particleIdx)					result.VelocityAndAge.x =					LoadByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx)    ) << 2); \
-																																					result.VelocityAndAge.y =					LoadByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 1) << 2); \
-																																					result.Position.x       =					LoadByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 2) << 2); \
-																																					result.Position.y       =					LoadByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 3) << 2); \
-																																					result.AnimationTime    = asfloat(LoadByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 4) << 2))
+																					result.VelocityAndAge.y =					LoadByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 1) << 2); \
+																					result.Position.x       =					LoadByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 2) << 2); \
+																					result.Position.y       =					LoadByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 3) << 2); \
+																					result.AnimationTimeAndColor    = 			LoadByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 4) << 2)
 
 #define SetParticleData(particleData, particlesDataBuffer, particleIdx)   StoreByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx)    ) << 2, particleData.VelocityAndAge.x); \
 																																					StoreByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 1) << 2, particleData.VelocityAndAge.y); \
 																																					StoreByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 2) << 2, particleData.Position.x); \
 																																					StoreByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 3) << 2, particleData.Position.y); \
-																																					StoreByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 4) << 2, asuint(particleData.AnimationTime))
+																																					StoreByte(particlesDataBuffer, (PARTICLE_DATA_STRIDE * (particleIdx) + 4) << 2, particleData.AnimationTimeAndColor)
 
 uint FirstBits(uint v, uint nBits)
 {
@@ -157,7 +182,13 @@ float2 unpackFloat2(uint v)
 	return float2(asfloat(aUint << 16), asfloat(bUint << 16));
 }
 
-void UnpackParticle(uint setIndex, uint Bitfield, float speedNormFactor, uint particleIdx, ParticleData particleData, out(float3) position, out(float4) velocityAndAge)
+float3 UnpackParticleColor(uint animationTimeAndColor)
+{
+	float4 color = unpackUnorm4x8(animationTimeAndColor);
+	return float3(color.y, color.z, color.w);
+}
+
+void UnpackParticle(uint setIndex, uint Bitfield, float speedNormFactor, uint particleIdx, ParticleData particleData, out(float3) position, out(float4) velocityAndAge, out(float) animationTime, out(float3) color)
 {
 	position = unpackFloat3FixedPoint(particleData.Position);
 	position.xyz *= PARTICLE_PACKING_SCALE;
@@ -167,10 +198,14 @@ void UnpackParticle(uint setIndex, uint Bitfield, float speedNormFactor, uint pa
 	velocityAndAge.xy = unpack2Floats(particleData.VelocityAndAge.x);
 	velocityAndAge.zw = unpack2Floats(particleData.VelocityAndAge.y);
 	velocityAndAge.xyz *= (speedNormFactor + 0.01);
-	velocityAndAge.w *= UnpackInitialAge(LoadParticleSetUint(MinMaxInitialAge, setIndex), particleIdx);
+	velocityAndAge.w *= UnpackInitialAge(gParticleSetsBuffer[setIndex].MinMaxInitialAge, particleIdx);
+
+	float4 animationTimeAndColor = unpackUnorm4x8(particleData.AnimationTimeAndColor);
+	animationTime = animationTimeAndColor.x;
+	color = float3(animationTimeAndColor.y, animationTimeAndColor.z, animationTimeAndColor.w);
 }
 
-ParticleData PackParticle(uint setIndex, uint Bitfield, float speedNormFactor, uint particleIdx, float3 position, float4 velocityAndAge)
+ParticleData PackParticle(uint setIndex, uint Bitfield, float speedNormFactor, uint particleIdx, float3 position, float4 velocityAndAge, float animationTIme, float3 color)
 {
 	ParticleData ret;
 	position.xyz -= float3(0, 0, 0);
@@ -180,8 +215,8 @@ ParticleData PackParticle(uint setIndex, uint Bitfield, float speedNormFactor, u
 
 	ret.Position = packFloat3FixedPoint(position);
 	ret.VelocityAndAge = uint2(pack2Floats(velocityAndAge.x, velocityAndAge.y), 
-		pack2Floats(velocityAndAge.z, velocityAndAge.w / UnpackInitialAge(LoadParticleSetUint(MinMaxInitialAge, setIndex), particleIdx)));
-
+		pack2Floats(velocityAndAge.z, velocityAndAge.w / UnpackInitialAge(gParticleSetsBuffer[setIndex].MinMaxInitialAge, particleIdx)));
+	ret.AnimationTimeAndColor = packUnorm4x8(float4(saturate(animationTIme), color.r, color.g, color.b));
 	return ret;
 }
 

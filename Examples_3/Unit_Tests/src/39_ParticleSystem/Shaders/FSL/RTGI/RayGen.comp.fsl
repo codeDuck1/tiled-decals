@@ -26,7 +26,7 @@
 #define SHADING_AVAILABLE
 #define POINT_LIGHT_AVAILABLE
 
-#include "Random.h.fsl"
+#include "../Random.h.fsl"
 #include "../ShaderDefs.h.fsl"
 #include "../../../../../../../Common_3/Tools/ForgeShadingLanguage/includes/fsl_ext.h"
 #include "../VisibilityBufferResources.h.fsl"
@@ -35,7 +35,7 @@
 #include "../../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
 #include "../../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
 #include "../../../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
-#include "../IESUtils.h.fsl"
+#include "../IESLights.h.fsl"
 #include "../../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferShadingUtilities.h.fsl"
 #include "GIHelper.h.fsl"
 #include "../Sky.h.fsl"

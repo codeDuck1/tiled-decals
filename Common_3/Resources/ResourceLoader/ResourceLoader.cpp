@@ -4812,9 +4812,6 @@ bool addResourcesFromPackage(PackageLoadDesc* pDesc, Texture* pNullTextureResour
                                              sizeof(size_t));
                 totalTextureCount += (uint32_t)pCurrTextureMetadata->mTextureCount;
 
-                readSize += fsReadFromStream(&texMetadataStream, &pCurrTextureMetadata->mGroundMaterialID, //-V522 handled by loadSuccess
-                                             sizeof(size_t));
-
                 readSize += fsReadFromStream(&texMetadataStream, &currNameBufferSize, sizeof(size_t));
 #ifdef PACKAGE_STRINGS_ENABLED
                 pCurrTextureMetadata->pTextureNames = (char*)tf_malloc(sizeof(char) * currNameBufferSize);

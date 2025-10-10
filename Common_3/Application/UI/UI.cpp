@@ -247,6 +247,13 @@ enum UIPerDrawSetIndex
     DRAW_TEXTURE_SET_INDEX = MAX_UI_FONTS + 1
 };
 
+enum UIPopupEditorType
+{
+    UI_POPOP_EDITOR_NONE = 0,
+    UI_POPOP_EDITOR_COLOR_PICKER = 1,
+    UI_POPOP_EDITOR_GRADIENT_PICKER = 2,
+};
+
 typedef struct UIContextMenu
 {
     float2             mPosition;
@@ -349,9 +356,21 @@ typedef struct UserInterface
     /// Default states
     VertexLayout   mVertexLayoutTextured = {};
 
-    // Color button IDs and state
-    uint64_t mCurrColorButtonID = 0;
-    uint64_t mCurrentlyOpenColorButton = (uint64_t)-1;
+    // Editor button IDs and state
+    uint64_t          mCurrEditorButtonID = 0;
+    uint64_t          mCurrentlyOpenEditorButton = (uint64_t)-1;
+    UIPopupEditorType mCurrentlyOpenEditorType = UI_POPOP_EDITOR_NONE;
+
+    UIContextMenuItem mContextMenuGradientItems[2]; // delet key, add key
+
+    struct GradientContext
+    {
+        UIGradientColor mGradientData;
+        uint32_t        mRemoveKey;
+        float           mAddKeyCoord;
+    };
+
+    GradientContext mContextMenuDeleteGradientData;
 
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
     // Virtual joystick UI
@@ -488,35 +507,79 @@ void uiText(const bstring* text, UIAlignmentText alignment)
 /****************************************************************************/
 // MARK: - Main Widgets Public Functions
 /****************************************************************************/
-UIWidgetInteraction uiCollapsingHeaderBegin(const char* label, bool collapsed)
+
+static UIWidgetInteraction collapsingHeaderBeginImp(const char* label, bool initCollapsed, bool* expanded)
 {
     UIWidgetInteraction result;
     UIBlackboard*       bb = &pUserInterface->mBlackboard;
     saveLastWidgetOffset();
     result.type = WIDGET_INTERACTION_VISIBLE;
-    int treeId = bb->pWindowCache->mTreeCounter++;
-    result.visible = nk_tree_push_id(getContext(), NK_TREE_NODE, label, collapsed ? NK_MINIMIZED : NK_MAXIMIZED, NULL, treeId);
+    if (expanded == NULL)
+    {
+        int treeId = bb->pWindowCache->mTreeCounter++;
+        result.visible = nk_tree_push_id(getContext(), NK_TREE_NODE, label, initCollapsed ? NK_MINIMIZED : NK_MAXIMIZED, NULL, treeId);
+    }
+    else
+    {
+        nk_collapse_states state = *expanded ? NK_MAXIMIZED : NK_MINIMIZED;
+        result.visible = nk_tree_state_base(getContext(), NK_TREE_NODE, NULL, label, &state, NULL);
+        *expanded = state == NK_MAXIMIZED ? true : false;
+    }
     result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_COLLAPSING_HEADER));
     return result;
 }
 
-UIWidgetInteraction uiCollapsingHeaderSelectedBegin(const char* label, bool collapsed, bool* selected)
+static UIWidgetInteraction collapsingHeaderSelectedBeginImp(const char* label, bool initCollapsed, bool* expanded, bool* selected)
 {
     UIWidgetInteraction result;
     UIBlackboard*       bb = &pUserInterface->mBlackboard;
     saveLastWidgetOffset();
     result.type = WIDGET_INTERACTION_VISIBLE;
-    int treeId = bb->pWindowCache->mTreeCounter++;
+
 #ifndef NK_INCLUDE_STANDARD_BOOL
     nk_bool internalSelected = (nk_bool)*selected;
-    result.visible = nk_tree_push_id(getContext(), NK_TREE_NODE, label, collapsed ? NK_MINIMIZED : NK_MAXIMIZED, &internalSelected, treeId);
+#else
+    nk_bool internalSelected = *selected;
+#endif
+
+    if (expanded == NULL)
+    {
+        int treeId = bb->pWindowCache->mTreeCounter++;
+
+        result.visible =
+            nk_tree_push_id(getContext(), NK_TREE_NODE, label, initCollapsed ? NK_MINIMIZED : NK_MAXIMIZED, &internalSelected, treeId);
+    }
+    else
+    {
+        nk_collapse_states state = *expanded ? NK_MAXIMIZED : NK_MINIMIZED;
+        result.visible = nk_tree_state_base(getContext(), NK_TREE_NODE, NULL, label, &state, &internalSelected);
+        *expanded = state == NK_MAXIMIZED ? true : false;
+    }
+
+#ifndef NK_INCLUDE_STANDARD_BOOL
     *selected = (bool)internalSelected;
 #else
-    result.visible =
-        nk_tree_push_id(getContext(), NK_TREE_NODE, label, collapsed ? NK_MINIMIZED : NK_MAXIMIZED, (nk_bool*)selected, treeId);
+    *selected = internalSelected;
 #endif
     result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_COLLAPSING_SELECTABLE_HEADER));
     return result;
+}
+
+UIWidgetInteraction uiCollapsingHeaderBegin(const char* label, bool collapsed) { return collapsingHeaderBeginImp(label, collapsed, NULL); }
+
+UIWidgetInteraction uiCollapsingHeaderSelectedBegin(const char* label, bool collapsed, bool* selected)
+{
+    return collapsingHeaderSelectedBeginImp(label, collapsed, NULL, selected);
+}
+
+UIWidgetInteraction uiCollapsingHeaderBeginWithState(const char* label, bool* expanded)
+{
+    return collapsingHeaderBeginImp(label, false, expanded);
+}
+
+UIWidgetInteraction uiCollapsingHeaderSelectedBeginWithState(const char* label, bool* expanded, bool* selected)
+{
+    return collapsingHeaderSelectedBeginImp(label, false, expanded, selected);
 }
 
 void uiCollapsingHeaderEnd() { nk_tree_pop(getContext()); }
@@ -809,6 +872,20 @@ UIWidgetInteraction uiSliderFloat4(float4* val, float4 min, float4 max, float4 s
     }
     result.changed = f4MaxElem(f4FabsfPerElem(f4Sub(prevVal, *val))) > UI_FLOAT_EPSILON;
     result.id = getWidgetId(updateLastWidget("sliderf3", WIDGET_TYPE_SLIDER_FLOAT4));
+    return result;
+}
+
+UIWidgetInteraction uiPropertyInt(int32_t* val, int32_t min, int32_t max, int32_t step)
+{
+    UIWidgetInteraction result;
+    struct nk_context*  ctx = getContext();
+    saveLastWidgetOffset();
+    result.type = WIDGET_INTERACTION_CHANGED;
+    int32_t prevVal = *val;
+    nk_property_int(ctx, "#", min, val, max, step, 0.0f);
+
+    result.changed = (prevVal - *val) != 0;
+    result.id = getWidgetId(updateLastWidget("propertyint", WIDGET_TYPE_PROPERTY_INT));
     return result;
 }
 
@@ -1335,6 +1412,26 @@ UIWidgetInteraction uiColor3Picker(float3* color)
     return result;
 }
 
+static struct nk_vec2 calculateAlignmentPopup(float width, float height, struct nk_vec2 startPos)
+{
+    const float padding = 20;
+    startPos.x -= maxf(startPos.x + width + padding - pUserInterface->mWidth, 0);
+    startPos.y -= maxf(startPos.y + height + padding - pUserInterface->mHeight, 0);
+    return startPos;
+}
+
+static struct nk_rect calculateLocalRectPopup(float width, float height, struct nk_vec2 popupPos)
+{
+    struct nk_rect windowPos = nk_window_get_content_region(getContext());
+    struct nk_vec2 localPos = nk_vec2(popupPos.x - windowPos.x, popupPos.y - windowPos.y);
+    return nk_rect(localPos.x, localPos.y, width, height);
+}
+
+static bool isPosibleToOpenPoputEditor(UIPopupEditorType type)
+{
+    return pUserInterface->mCurrentlyOpenEditorType == UI_POPOP_EDITOR_NONE || pUserInterface->mCurrentlyOpenEditorType == type;
+}
+
 static UIWidgetInteraction colorButtonImpl(const char* label, UIWidgetType type, float* r, float* g, float* b, float* a,
                                            nk_color_format format)
 {
@@ -1342,19 +1439,18 @@ static UIWidgetInteraction colorButtonImpl(const char* label, UIWidgetType type,
     UIWidgetInteraction result = {};
     result.type = WIDGET_INTERACTION_CHANGED;
 
-    if (nk_button_color(getContext(), btnColor) || pUserInterface->mCurrentlyOpenColorButton == pUserInterface->mCurrColorButtonID)
+    if ((nk_button_color(getContext(), btnColor) || pUserInterface->mCurrentlyOpenEditorButton == pUserInterface->mCurrEditorButtonID) &&
+        isPosibleToOpenPoputEditor(UI_POPOP_EDITOR_COLOR_PICKER))
     {
-        pUserInterface->mCurrentlyOpenColorButton = pUserInterface->mCurrColorButtonID;
-        const float    widthPopup = 300;
-        const float    heightPopup = 300;
-        struct nk_vec2 pickerPos = nk_widget_position(getContext());
-        pickerPos.x -= maxf(pickerPos.x + widthPopup - pUserInterface->mWidth, 0);
-        pickerPos.y -= maxf(pickerPos.y + heightPopup - pUserInterface->mHeight, 0);
-        struct nk_rect windowPos = nk_window_get_content_region(getContext());
-        struct nk_vec2 localPos = nk_vec2(pickerPos.x - windowPos.x, pickerPos.y - windowPos.y);
+        pUserInterface->mCurrentlyOpenEditorButton = pUserInterface->mCurrEditorButtonID;
+        pUserInterface->mCurrentlyOpenEditorType = UI_POPOP_EDITOR_COLOR_PICKER;
 
-        if (nk_popup_begin(getContext(), NK_POPUP_DYNAMIC, "Color picker", NK_WINDOW_CLOSABLE | NK_WINDOW_NO_SCROLLBAR,
-                           nk_rect(localPos.x, localPos.y, widthPopup, heightPopup)))
+        const float    widthPopup = 320;
+        const float    heightPopup = 300;
+        struct nk_vec2 pickerPos = calculateAlignmentPopup(widthPopup, heightPopup, nk_widget_position(getContext()));
+        struct nk_rect pickerRect = calculateLocalRectPopup(widthPopup, heightPopup, pickerPos);
+
+        if (nk_popup_begin(getContext(), NK_POPUP_DYNAMIC, "Color picker", NK_WINDOW_CLOSABLE | NK_WINDOW_NO_SCROLLBAR, pickerRect))
         {
             nk_layout_row_dynamic(getContext(), widthPopup, 1);
             result = colorPickerImpl(label, type, r, g, b, a, format);
@@ -1362,7 +1458,8 @@ static UIWidgetInteraction colorButtonImpl(const char* label, UIWidgetType type,
         }
         else
         {
-            pUserInterface->mCurrentlyOpenColorButton = (uint64_t)-1;
+            pUserInterface->mCurrentlyOpenEditorButton = (uint64_t)-1;
+            pUserInterface->mCurrentlyOpenEditorType = UI_POPOP_EDITOR_NONE;
         }
     }
 
@@ -1382,7 +1479,7 @@ UIWidgetInteraction uiColor3Button(float3* color)
     color->y = g;
     color->z = b;
 
-    pUserInterface->mCurrColorButtonID++;
+    pUserInterface->mCurrEditorButtonID++;
     return result;
 }
 
@@ -1400,8 +1497,356 @@ UIWidgetInteraction uiColorButton(float4* color)
     color->z = b;
     color->w = a;
 
-    pUserInterface->mCurrColorButtonID++;
+    pUserInterface->mCurrEditorButtonID++;
     return result;
+}
+
+static void removeGradientKey(void* pUserData)
+{
+    UserInterface::GradientContext* context = (UserInterface::GradientContext*)pUserData;
+
+    uint32_t* pAllocatedKeyCount = context->mGradientData.pAllocatedKeyCount;
+    int32_t*  pSelectedKeyIdx = context->mGradientData.pSelectedKeyIdx;
+
+    if (*pAllocatedKeyCount <= 1)
+    {
+        return;
+    }
+
+    for (uint32_t i = context->mRemoveKey; i < *pAllocatedKeyCount - 1; i++)
+    {
+        context->mGradientData.pKeyValues[i] = context->mGradientData.pKeyValues[i + 1];
+        context->mGradientData.pKeyColors[i] = context->mGradientData.pKeyColors[i + 1];
+    }
+
+    if (*pSelectedKeyIdx == (int32_t)context->mRemoveKey)
+    {
+        *pSelectedKeyIdx = (int32_t)maxu(0, *pSelectedKeyIdx - 1);
+    }
+
+    (*pAllocatedKeyCount)--;
+
+    uiSortGradient(&context->mGradientData);
+}
+
+static void addGradientKey(void* pUserData)
+{
+    UserInterface::GradientContext* context = (UserInterface::GradientContext*)pUserData;
+
+    uint32_t* pAllocatedKeyCount = context->mGradientData.pAllocatedKeyCount;
+    int32_t*  pSelectedKeyIdx = context->mGradientData.pSelectedKeyIdx;
+
+    if (*pAllocatedKeyCount == context->mGradientData.mMaxKeyCount)
+    {
+        return;
+    }
+
+    nk_gradient gradient{};
+    gradient.startKeyValue = context->mGradientData.mStartKeyValue;
+    gradient.endKeyValue = context->mGradientData.mEndKeyValue;
+    gradient.keyColors = (nk_colorf*)context->mGradientData.pKeyColors;
+    gradient.keyValues = context->mGradientData.pKeyValues;
+    gradient.keyCount = *pAllocatedKeyCount;
+    gradient.selectedKeyIdx = *pSelectedKeyIdx;
+
+    nk_colorf color = nk_get_color_gradient(&gradient, context->mAddKeyCoord);
+
+    uint32_t idx = *pAllocatedKeyCount;
+
+    context->mGradientData.pKeyValues[idx] = context->mAddKeyCoord;
+    context->mGradientData.pKeyColors[idx] = f4Make(color.r, color.g, color.b, color.a);
+    (*pAllocatedKeyCount)++;
+
+    gradient.keyCount = *pAllocatedKeyCount;
+    nk_sort_gradient_keyframes(&gradient, NULL);
+}
+
+static bool checkAndCorrectGradientData(UIGradientColor* gradientData)
+{
+    nk_bool changed = false;
+    ASSERT(gradientData->mMaxKeyCount >= 1);
+    ASSERT((gradientData->mMaxKeyCount >= 2 && gradientData->mFixedEndings) || !gradientData->mFixedEndings);
+
+    uint32_t* pAllocatedKeyCount = gradientData->pAllocatedKeyCount;
+    int32_t*  pSelectedKeyIdx = gradientData->pSelectedKeyIdx;
+    if (*pSelectedKeyIdx == -1)
+    {
+        *pSelectedKeyIdx = 0;
+    }
+    if (*pAllocatedKeyCount == 0)
+    {
+        gradientData->pKeyValues[0] = gradientData->mStartKeyValue;
+        gradientData->pKeyColors[0] = f4Make(1, 1, 1, 1);
+        *pAllocatedKeyCount = 1;
+
+        changed = true;
+    }
+    if (gradientData->mFixedEndings && *pAllocatedKeyCount < 2)
+    {
+        gradientData->pKeyValues[1] = gradientData->mEndKeyValue;
+        gradientData->pKeyColors[1] = f4Make(1, 1, 1, 1);
+        *pAllocatedKeyCount = 2;
+
+        changed = true;
+    }
+    if (gradientData->mFixedEndings)
+    {
+        if (gradientData->pKeyValues[0] != gradientData->mStartKeyValue)
+        {
+            gradientData->pKeyValues[0] = gradientData->mStartKeyValue;
+            changed = true;
+        }
+        if (gradientData->pKeyValues[*pAllocatedKeyCount - 1] != gradientData->mEndKeyValue)
+        {
+            gradientData->pKeyValues[*pAllocatedKeyCount - 1] = gradientData->mEndKeyValue;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+static bool gradientPickerImp(UIGradientColor* gradientData, nk_color_format format)
+{
+    nk_bool changed = false;
+
+    nk_gradient gradient{};
+    gradient.startKeyValue = gradientData->mStartKeyValue;
+    gradient.endKeyValue = gradientData->mEndKeyValue;
+    gradient.keyColors = (nk_colorf*)gradientData->pKeyColors;
+    gradient.keyValues = gradientData->pKeyValues;
+    gradient.keyCount = *gradientData->pAllocatedKeyCount;
+    gradient.selectedKeyIdx = *gradientData->pSelectedKeyIdx;
+    gradient.fixedEndings = (nk_bool)gradientData->mFixedEndings;
+    gradient.format = format;
+
+    nk_gradient_input input{};
+
+    nk_layout_row_dynamic(getContext(), 40, 1);
+    struct nk_rect gradientBounds = nk_layout_space_bounds(getContext());
+    changed = nk_gradient_picker(getContext(), &gradient, &input);
+
+    *gradientData->pSelectedKeyIdx = gradient.selectedKeyIdx;
+
+    if (!uiIsOpenContextMenu())
+    {
+        if (input.hoverKey != -1)
+        {
+            pUserInterface->mContextMenuDeleteGradientData.mRemoveKey = input.hoverKey;
+
+            uiRemoveContextMenu();
+            uiAddContextMenu(pUserInterface->mContextMenuGradientItems, 1, f2Make(80, 30));
+        }
+        else if (input.isHoverGradient)
+        {
+            pUserInterface->mContextMenuDeleteGradientData.mAddKeyCoord = input.mousePosGradientValue;
+
+            uiRemoveContextMenu();
+            uiAddContextMenu(pUserInterface->mContextMenuGradientItems + 1, 1, f2Make(80, 30));
+        }
+    }
+    pUserInterface->mContextMenuDeleteGradientData.mGradientData = *gradientData;
+
+    nk_layout_row_dynamic(getContext(), 14, 1);
+    struct nk_rect rangeBound;
+    nk_widget(&rangeBound, getContext());
+
+    const float                     verticalOffset = 8;
+    const struct nk_style_gradient* style = &getContext()->style.gradient;
+
+    rangeBound.x += style->padding.x + style->border + style->rounding + style->keyframe_size / 2.0f;
+    rangeBound.w -= 2 * (style->padding.x + style->border + style->rounding) + style->keyframe_size;
+    rangeBound.y += verticalOffset;
+
+    nk_stroke_line(&getContext()->current->buffer, rangeBound.x, rangeBound.y, rangeBound.x + rangeBound.w, rangeBound.y, 2.0f,
+                   style->border_color);
+
+    for (int i = 0; i < 13; i++)
+    {
+        float pos = rangeBound.x + (rangeBound.w / 12) * i;
+        float height = 4;
+        if ((i & 1) == 0)
+            height *= 2;
+
+        nk_stroke_line(&getContext()->current->buffer, pos, rangeBound.y - height, pos, rangeBound.y + height, 2.0f, style->border_color);
+    }
+
+    // draw limit numbers
+    char floatStr[NK_MAX_NUMBER_BUFFER];
+    int  len = 0;
+
+    nk_layout_space_begin(getContext(), NK_STATIC, 10, 2);
+    nk_layout_space_push(getContext(), nk_rect(0, 0, gradientBounds.w / 2.0f, 30));
+    NK_DTOA(floatStr, gradient.startKeyValue);
+    len = nk_string_float_limit(floatStr, NK_MAX_FLOAT_PRECISION);
+    nk_text(getContext(), floatStr, len, NK_TEXT_ALIGN_LEFT);
+
+    nk_layout_space_push(getContext(), nk_rect(gradientBounds.w / 2.0f, 0, gradientBounds.w / 2.0f, 30));
+    NK_DTOA(floatStr, gradient.endKeyValue);
+    len = nk_string_float_limit(floatStr, NK_MAX_FLOAT_PRECISION);
+    nk_text(getContext(), floatStr, len, NK_TEXT_ALIGN_RIGHT);
+    nk_layout_space_end(getContext());
+
+    const float pickerHeight = 208;
+    nk_win_spacer(getContext());
+    nk_layout_row_dynamic(getContext(), pickerHeight, 1);
+    changed |= nk_color_pick(getContext(), &gradient.keyColors[gradient.selectedKeyIdx], format);
+
+    // fields
+    {
+        const float coordFiledPosY = -pickerHeight;
+        const float coordFieldWidth = 120;
+        const float offsetFromPicker = gradientBounds.w;
+        const float labelPadding = 10;
+        const float fieldheight = 25;
+        const float labelOffsetY = (fieldheight - getContext()->style.font->height) / 2.0f;
+
+        // coord
+        nk_layout_space_begin(getContext(), NK_STATIC, 0, 2);
+        nk_layout_space_push(getContext(), nk_rect(offsetFromPicker - coordFieldWidth * 2.0f, coordFiledPosY + labelOffsetY,
+                                                   coordFieldWidth - labelPadding, fieldheight));
+        nk_label(getContext(), "Coord", NK_TEXT_ALIGN_RIGHT);
+        nk_layout_space_push(getContext(), nk_rect(offsetFromPicker - coordFieldWidth, coordFiledPosY, coordFieldWidth, fieldheight));
+        nk_bool coordWasChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat(&gradientData->pKeyValues[*gradientData->pSelectedKeyIdx],
+                                                                     gradientData->mStartKeyValue, gradientData->mEndKeyValue, 0.01f));
+        if (coordWasChanged)
+        {
+            nk_sort_gradient_keyframes(&gradient, NULL);
+            *gradientData->pSelectedKeyIdx = gradient.selectedKeyIdx;
+        }
+
+        changed |= coordWasChanged;
+
+        const float colorFiledPosY = coordFiledPosY + 5;
+        const float colorLabelWidth = 10;
+        const float colorFieldWidth = 60;
+        const float distBetweenFields = 15;
+
+        // color
+        nk_layout_space_begin(getContext(), NK_STATIC, 0, 6);
+
+        const char* label[4] = { "B", "G", "R", "A" };
+        int         colorValues[4];
+        float*      colorData = &gradientData->pKeyColors[*gradientData->pSelectedKeyIdx].x;
+
+        colorValues[0] = (int32_t)(colorData[2] * 255.0f);
+        colorValues[1] = (int32_t)(colorData[1] * 255.0f);
+        colorValues[2] = (int32_t)(colorData[0] * 255.0f);
+        colorValues[3] = (int32_t)(colorData[3] * 255.0f);
+
+        for (int i = 0; i < 4; i++)
+        {
+            float totalOffset = (colorFieldWidth + colorLabelWidth + labelPadding + distBetweenFields) * (i % 3);
+            float offsetLabel = colorLabelWidth + colorFieldWidth + labelPadding + totalOffset;
+            float offsetField = colorFieldWidth + totalOffset;
+
+            nk_layout_space_push(getContext(),
+                                 nk_rect(offsetFromPicker - offsetLabel, colorFiledPosY + labelOffsetY, colorLabelWidth, fieldheight));
+            nk_label(getContext(), label[i], NK_TEXT_ALIGN_RIGHT);
+
+            nk_layout_space_push(getContext(), nk_rect(offsetFromPicker - offsetField, colorFiledPosY, colorFieldWidth, fieldheight));
+            changed |= UI_WIDGET_IS_CHANGED(uiPropertyInt(&colorValues[i], 0, 255, 1));
+        }
+
+        colorData[2] = (float)colorValues[0] / 255.0f;
+        colorData[1] = (float)colorValues[1] / 255.0f;
+        colorData[0] = (float)colorValues[2] / 255.0f;
+        colorData[3] = (float)colorValues[3] / 255.0f;
+
+        nk_layout_space_end(getContext());
+    }
+
+    *gradientData->pSelectedKeyIdx = gradient.selectedKeyIdx;
+
+#ifndef NK_INCLUDE_STANDARD_BOOL
+    return (bool)changed;
+#else
+    return changed;
+#endif
+}
+
+static UIWidgetInteraction gradientButtonImp(UIGradientColor* gradientData, nk_color_format format)
+{
+    UIWidgetInteraction result = {};
+    result.type = WIDGET_INTERACTION_CHANGED;
+    result.changed = checkAndCorrectGradientData(gradientData);
+
+    nk_gradient gradient{};
+    gradient.startKeyValue = gradientData->mStartKeyValue;
+    gradient.endKeyValue = gradientData->mEndKeyValue;
+    gradient.keyColors = (nk_colorf*)gradientData->pKeyColors;
+    gradient.keyValues = gradientData->pKeyValues;
+    gradient.keyCount = *gradientData->pAllocatedKeyCount;
+    gradient.selectedKeyIdx = *gradientData->pSelectedKeyIdx;
+
+    if ((nk_button_gradient(getContext(), &gradient) ||
+         pUserInterface->mCurrentlyOpenEditorButton == pUserInterface->mCurrEditorButtonID) &&
+        isPosibleToOpenPoputEditor(UI_POPOP_EDITOR_GRADIENT_PICKER))
+    {
+        pUserInterface->mCurrentlyOpenEditorButton = pUserInterface->mCurrEditorButtonID;
+        pUserInterface->mCurrentlyOpenEditorType = UI_POPOP_EDITOR_GRADIENT_PICKER;
+
+        const float    widthPopup = 500;
+        const float    heightPopup = 300;
+        struct nk_vec2 pickerPos = calculateAlignmentPopup(widthPopup, heightPopup, nk_widget_position(getContext()));
+        struct nk_rect pickerRect = calculateLocalRectPopup(widthPopup, heightPopup, pickerPos);
+
+        if (nk_popup_begin(getContext(), NK_POPUP_STATIC, "Gradient picker", NK_WINDOW_CLOSABLE | NK_WINDOW_NO_SCROLLBAR, pickerRect))
+        {
+            result.changed |= gradientPickerImp(gradientData, format);
+            nk_popup_end(getContext());
+        }
+        else
+        {
+            pUserInterface->mCurrentlyOpenEditorButton = (uint64_t)-1;
+            pUserInterface->mCurrentlyOpenEditorType = UI_POPOP_EDITOR_NONE;
+        }
+    }
+
+    result.id = getWidgetId(updateLastWidget("gradientbutton", WIDGET_TYPE_GRADIENT_RGBA32));
+    return result;
+}
+
+UIWidgetInteraction uiGradientColor3Button(UIGradientColor* gradientData)
+{
+    UIWidgetInteraction result = gradientButtonImp(gradientData, NK_RGB);
+    pUserInterface->mCurrEditorButtonID++;
+    return result;
+}
+
+UIWidgetInteraction uiGradientColor4Button(UIGradientColor* gradientData)
+{
+    UIWidgetInteraction result = gradientButtonImp(gradientData, NK_RGBA);
+    pUserInterface->mCurrEditorButtonID++;
+    return result;
+}
+
+float4 uiGetGradientColor(UIGradientColor* gradientData, float value)
+{
+    nk_gradient gradient{};
+    gradient.startKeyValue = gradientData->mStartKeyValue;
+    gradient.endKeyValue = gradientData->mEndKeyValue;
+    gradient.keyColors = (nk_colorf*)gradientData->pKeyColors;
+    gradient.keyValues = gradientData->pKeyValues;
+    gradient.keyCount = *gradientData->pAllocatedKeyCount;
+    gradient.selectedKeyIdx = *gradientData->pSelectedKeyIdx;
+
+    nk_colorf col = nk_get_color_gradient(&gradient, value);
+    return f4Make(col.r, col.g, col.b, col.a);
+}
+
+void uiSortGradient(UIGradientColor* gradientData)
+{
+    nk_gradient gradient{};
+    gradient.startKeyValue = gradientData->mStartKeyValue;
+    gradient.endKeyValue = gradientData->mEndKeyValue;
+    gradient.keyColors = (nk_colorf*)gradientData->pKeyColors;
+    gradient.keyValues = gradientData->pKeyValues;
+    gradient.keyCount = *gradientData->pAllocatedKeyCount;
+    gradient.selectedKeyIdx = *gradientData->pSelectedKeyIdx;
+
+    nk_sort_gradient_keyframes(&gradient, NULL);
+
+    *gradientData->pSelectedKeyIdx = gradient.selectedKeyIdx;
 }
 
 static nk_plugin_filter getNkFilter(UIWidgetEditFilter textFilter)
@@ -1504,6 +1949,8 @@ void uiSpacer(uint32_t widgetCount)
         nk_spacer(getContext());
     }
 }
+
+bool uiIsOpenContextMenu() { return pUserInterface->mContextMenu.mOpenedContextMenu; }
 
 bool uiAddContextMenu(UIContextMenuItem* pItems, uint32_t countItems, float2 size)
 {
@@ -3528,7 +3975,7 @@ void clearUserInterface()
         nk_clear(getContext());
         nk_buffer_clear(&pUserInterface->mCmdBuffer);
         pUserInterface->mHaveWindow = false;
-        pUserInterface->mCurrColorButtonID = 0;
+        pUserInterface->mCurrEditorButtonID = 0;
     }
 #endif
 }
@@ -4003,6 +4450,9 @@ bool platformInitUserInterface()
     pAppUI->pWindowsToDraw = NULL;
 
     pUserInterface = pAppUI;
+
+    pUserInterface->mContextMenuGradientItems[0] = { "Remove key", &removeGradientKey, &pUserInterface->mContextMenuDeleteGradientData };
+    pUserInterface->mContextMenuGradientItems[1] = { "Add key", &addGradientKey, &pUserInterface->mContextMenuDeleteGradientData };
 #endif
 
     return true;
@@ -4316,6 +4766,7 @@ static void setDefaultStyle()
     currStyle->edit.padding = nk_vec2(3, 3);
     currStyle->tab.padding = nk_vec2(3, 3);
     currStyle->menu_button.padding = nk_vec2(8, 4);
+    currStyle->gradient.padding = nk_vec2(1, 1);
 
     // Borders
     currStyle->slider.border = 1.0f;
@@ -4324,6 +4775,8 @@ static void setDefaultStyle()
     currStyle->window.rounding = 0.0f;
     currStyle->button.rounding = 1.0f;
     currStyle->button.border = 1.0f;
+    currStyle->gradient.rounding = 1.0f;
+    currStyle->gradient.border = 1.0f;
     currStyle->edit.rounding = 0.0f;
     currStyle->property.border = 1.0f;
     currStyle->property.rounding = 0.0f;
@@ -4564,284 +5017,107 @@ uiKeyLeft; button; )")
     *scrollUp = inputGetCustomBindingEnum("uiKeyScrollUp");
 }
 
+static inline UIWidgetType getReflectedWidgetType(TypeInfoStructMember* pMember)
+{
+    if (pMember->pType->mKind == TYPE_INFO_TAG_STRUCT)
+    {
+        if (strcmp(pMember->pType->pName, "float2") == 0)
+        {
+            return WIDGET_TYPE_SLIDER_FLOAT2;
+        }
+        else if (strcmp(pMember->pType->pName, "float3") == 0)
+        {
+            return WIDGET_TYPE_SLIDER_FLOAT3;
+        }
+        else if (strcmp(pMember->pType->pName, "float4") == 0)
+        {
+            return WIDGET_TYPE_SLIDER_FLOAT4;
+        }
+        else if (strcmp(pMember->pType->pName, "GradientType") == 0)
+        {
+            return WIDGET_TYPE_GRADIENT_RGBA32;
+        }
+        else
+        {
+            return WIDGET_TYPE_COLLAPSING_HEADER;
+        }
+    }
+    else if (pMember->pType->mKind == TYPE_INFO_TAG_INT)
+    {
+        return WIDGET_TYPE_SLIDER_INT;
+    }
+    else if (pMember->pType->mKind == TYPE_INFO_TAG_FLOAT)
+    {
+        return WIDGET_TYPE_SLIDER_FLOAT;
+    }
+    else if (pMember->pType->mKind == TYPE_INFO_TAG_ENUM)
+    {
+        return WIDGET_TYPE_DROPDOWN;
+    }
+    else if (pMember->pType->mKind == TYPE_INFO_TAG_ENUM)
+    {
+        return WIDGET_TYPE_DROPDOWN;
+    }
+    else
+    {
+        return WIDGET_TYPE_NONE;
+    }
+}
+
 static inline void measureReflectedWidgetDataRecursive(ReflectedWidgetData* result, TypeInfoStruct* structType)
 {
     for (uint32_t i = 0; i < structType->mMemberCount; i += 1)
     {
-        TypeInfoStructMember member = structType->pMembers[i];
+        TypeInfoStructMember* pMember = structType->pMembers + i;
 
         // Skip hidden
-        if (member.mFlags & REFLECT_MEMBER_FLAG_HIDDEN)
+        if (pMember->mFlags & REFLECT_MEMBER_FLAG_HIDDEN)
         {
             continue;
         }
 
         result->mWidgetCount++;
-        if (member.pType && member.pType->mKind == TYPE_INFO_TAG_STRUCT)
+        if (pMember->pType && getReflectedWidgetType(pMember) == WIDGET_TYPE_COLLAPSING_HEADER)
         {
-            if (strcmp(member.pType->pName, "float2") != 0 && strcmp(member.pType->pName, "float3") != 0 &&
-                strcmp(member.pType->pName, "float4") != 0)
-            {
-                result->mInternalDepth += 1;
-                measureReflectedWidgetDataRecursive(result, (TypeInfoStruct*)member.pType);
-                result->mInternalDepth -= 1;
-            }
-        }
-
-        if (member.pDescription != NULL)
-        {
-            result->mWidgetCount++;
+            result->mInternalDepth += 1;
+            measureReflectedWidgetDataRecursive(result, (TypeInfoStruct*)pMember->pType);
+            result->mInternalDepth -= 1;
         }
     }
 }
 
-static void UpdateReflectedWidgetsImpl(ReflectedWidgetData* result, TypeInfoStruct* structType, void* structData)
+static inline uint32_t initReflectedWidgetData(WidgetData* pWidgets, TypeInfoStruct* structType)
 {
-    for (uint32_t i = 0; i < structType->mMemberCount; i += 1)
+    uint32_t offset = 0;
+    for (uint32_t i = 0; i < structType->mMemberCount; i++)
     {
-        TypeInfoStructMember member = structType->pMembers[i];
-
-#define MAKE_TEXT_WIDGET(Literal, Name)                                \
-    {                                                                  \
-        static bstring  text = {};                                     \
-        static bstring* pText = NULL;                                  \
-        static float4   color = { 1.0f, 1.0f, 1.0f, 1.0f };            \
-        if (!pText)                                                    \
-        {                                                              \
-            text = bconstfromcstr(Literal);                            \
-            pText = &text;                                             \
-        }                                                              \
-        uiDynamicText(pText, color, TEXT_MODE_WRAPPED, ALIGN_WRAPPED); \
-        *isWidgetChanged = false;                                      \
-    }
+        TypeInfoStructMember* pMember = structType->pMembers + i;
 
         // Skip hidden
-        if (member.mFlags & REFLECT_MEMBER_FLAG_HIDDEN)
+        if (pMember->mFlags & REFLECT_MEMBER_FLAG_HIDDEN)
         {
             continue;
         }
 
-        result->mInternalCurrWidgetIndex++;
-        bool* isWidgetChanged = &result->pWidgetChanged[result->mInternalCurrWidgetIndex - 1];
-        bool  isWidgetHovered = false;
+        memset(pWidgets + offset, 0, sizeof(WidgetData));
+        pWidgets[offset].mActive = true;
+        pWidgets[offset].pMember = pMember;
 
-        bool isActive = result->pWidgetActive[result->mInternalCurrWidgetIndex - 1];
-
-        if (!member.pType)
+        UIWidgetType widgetType = getReflectedWidgetType(pMember);
+        if (widgetType == WIDGET_TYPE_COLLAPSING_HEADER)
         {
-            uiLayoutAutoRows(1);
-            MAKE_TEXT_WIDGET("<Unreflected member type>", member.pName);
+            pWidgets[offset].mType = widgetType;
+            pWidgets[offset].internalWidgetsCount = initReflectedWidgetData(pWidgets + offset + 1, (TypeInfoStruct*)pMember->pType);
+            offset += pWidgets[offset].internalWidgetsCount;
+            offset++;
         }
         else
         {
-            static char labelBuf[256] = {};
-            void*       pMember = ((uint8_t*)structData + member.mOffsetInStruct);
-
-            if (member.pDisplayName || member.mFlags & REFLECT_MEMBER_FLAG_DISPLAY_NAME_LITERAL)
-            {
-                strcpy(labelBuf, member.pDisplayName ? member.pDisplayName : member.pName);
-            }
-            else
-            {
-                // Create display name from member name
-                uint32_t nameLen = (uint32_t)strlen(member.pName);
-                bool     hasPrefix = nameLen >= 2 && (member.pName[0] >= 'a' && member.pName[1] <= 'Z');
-                uint32_t outIndex = 0;
-                bool     wasUppercase = false, wasNumeric = false;
-                for (uint32_t j = hasPrefix ? 1 : 0; j < nameLen; j++)
-                {
-                    char inChar = member.pName[j];
-
-                    bool uppercase = inChar <= 'Z' && inChar >= 'A';
-                    bool numeric = inChar <= '9' && inChar >= '0';
-
-                    if (outIndex > 0 && ((!wasUppercase && uppercase) || (!wasNumeric && numeric)))
-                    {
-                        labelBuf[outIndex++] = ' ';
-                    }
-                    labelBuf[outIndex++] = inChar;
-
-                    wasUppercase = uppercase;
-                    wasNumeric = numeric;
-                }
-                labelBuf[outIndex] = 0;
-            }
-
-            if (member.pType->mKind == TYPE_INFO_TAG_FLOAT)
-            {
-                if (isActive)
-                {
-                    float min, max;
-                    getMemberMinMax(member, &min, &max);
-
-                    uiLayoutAutoRows(2);
-                    if (uiIsNextWidgetHovered())
-                        isWidgetHovered = true;
-                    uiLabel(labelBuf, ALIGN_LEFT);
-                    *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat((float*)pMember, min, max, member.mStepRate));
-                }
-            }
-            else if (member.pType->mKind == TYPE_INFO_TAG_ENUM || (member.pType->mKind == TYPE_INFO_TAG_INT && member.pEnumType != NULL))
-            {
-                if (isActive)
-                {
-                    TypeInfoEnum* enumType = member.pType->mKind == TYPE_INFO_TAG_ENUM ? (TypeInfoEnum*)member.pType : member.pEnumType;
-
-                    uiLayoutAutoRows(2);
-                    if (uiIsNextWidgetHovered())
-                        isWidgetHovered = true;
-                    uiLabel(labelBuf, ALIGN_LEFT);
-                    int* v = (int*)pMember;
-                    int  selected = *v;
-                    selected = UI_WIDGET_GET_SELECTED(uiDropdown(enumType->pDisplayNames, (int)enumType->mMemberCount, selected));
-                    *isWidgetChanged = selected != *v;
-                    *v = selected;
-                }
-            }
-            else if (member.pType->mKind == TYPE_INFO_TAG_INT)
-            {
-                if (isActive)
-                {
-                    if (member.mIsBool)
-                    {
-                        uiLayoutAutoRows(1);
-                        if (uiIsNextWidgetHovered())
-                            isWidgetHovered = true;
-                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiCheckbox(labelBuf, (bool*)pMember));
-                    }
-                    else if (member.pType->mSize != 4)
-                    {
-                        MAKE_TEXT_WIDGET("<Integer bit width was not 32, not supported>", member.pType->pName);
-                    }
-                    else
-                    {
-                        int32_t min, max;
-                        getMemberMinMax(member, &min, &max);
-
-                        uiLayoutAutoRows(2);
-                        if (uiIsNextWidgetHovered())
-                            isWidgetHovered = true;
-                        uiLabel(labelBuf, ALIGN_LEFT);
-                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderInt((int32_t*)pMember, min, max, 1));
-                    }
-                }
-            }
-            else if (member.pType->mKind == TYPE_INFO_TAG_STRUCT)
-            {
-                if (strcmp(member.pType->pName, "float2") == 0)
-                {
-                    if (isActive)
-                    {
-                        float2 min, max;
-                        getMemberMinMax(member, &min, &max);
-
-                        uiLayoutAutoRows(3);
-                        if (uiIsNextWidgetHovered())
-                            isWidgetHovered = true;
-                        uiLabel(labelBuf, ALIGN_LEFT);
-                        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat2((float2*)pMember, min, max, float2(member.mStepRate)));
-                    }
-                }
-                else if (strcmp(member.pType->pName, "float3") == 0)
-                {
-                    if (isActive)
-                    {
-                        if (member.mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
-                        {
-                            uiLayoutAutoRows(2);
-                            if (uiIsNextWidgetHovered())
-                                isWidgetHovered = true;
-                            uiLabel(labelBuf, ALIGN_LEFT);
-                            *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColor3Button((float3*)pMember));
-                        }
-                        else
-                        {
-                            float3 min, max;
-                            getMemberMinMax(member, &min, &max);
-
-                            uiLayoutAutoRows(4);
-                            if (uiIsNextWidgetHovered())
-                                isWidgetHovered = true;
-                            uiLabel(labelBuf, ALIGN_LEFT);
-                            *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat3((float3*)pMember, min, max, float3(member.mStepRate)));
-                        }
-                    }
-                }
-                else if (strcmp(member.pType->pName, "float4") == 0)
-                {
-                    if (isActive)
-                    {
-                        if (member.mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
-                        {
-                            uiLayoutAutoRows(2);
-                            if (uiIsNextWidgetHovered())
-                                isWidgetHovered = true;
-                            uiLabel(labelBuf, ALIGN_LEFT);
-                            *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColorButton((float4*)pMember));
-                        }
-                        else
-                        {
-                            float4 min, max;
-                            getMemberMinMax(member, &min, &max);
-
-                            uiLayoutAutoRows(5);
-                            uiLabel(labelBuf, ALIGN_LEFT);
-                            if (uiIsNextWidgetHovered())
-                                isWidgetHovered = true;
-                            *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat4((float4*)pMember, min, max, float4(member.mStepRate)));
-                        }
-                    }
-                }
-                else
-                {
-                    if (isActive && UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(labelBuf, true)))
-                    {
-                        UpdateReflectedWidgetsImpl(result, (TypeInfoStruct*)member.pType, pMember);
-                        uiCollapsingHeaderEnd();
-                    }
-                    else
-                    {
-                        TypeInfoStruct* currStruct = ((TypeInfoStruct*)member.pType);
-                        result->mInternalCurrWidgetIndex += (uint32_t)currStruct->mMemberCount;
-                        for (uint32_t j = 0; j < currStruct->mMemberCount; j++)
-                        {
-                            TypeInfoStructMember hiddenMember = currStruct->pMembers[j];
-                            if (hiddenMember.pDescription)
-                                result->mInternalCurrWidgetIndex++;
-                            if (hiddenMember.mFlags & REFLECT_MEMBER_FLAG_HIDDEN)
-                                result->mInternalCurrWidgetIndex--;
-                        }
-                    }
-                }
-            }
-            else
-            {
-                MAKE_TEXT_WIDGET("<Unhandled member type>", member.pName);
-            }
+            pWidgets[offset].mType = widgetType;
+            offset++;
         }
-
-        if (member.pDescription != NULL)
-        {
-            result->mInternalCurrWidgetIndex++;
-            if (isWidgetHovered)
-            {
-                uiTooltipText((const char*)member.pDescription);
-            }
-            *(isWidgetChanged + 1) = false;
-        }
-
-#undef MAKE_TEXT_WIDGET
     }
-}
-
-void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* structType, void* structData)
-{
-    ASSERT(result && structType && structData);
-    memset(result->pWidgetChanged, 0, result->mWidgetCount * sizeof(bool));
-    result->mInternalCurrWidgetIndex = 0;
-
-    UpdateReflectedWidgetsImpl(result, structType, structData);
-    ASSERT(result->mInternalCurrWidgetIndex == result->mWidgetCount);
+    return offset;
 }
 
 ReflectedWidgetData uiAddReflectedWidgetData(TypeInfoStruct* typeType, void* data)
@@ -4853,18 +5129,52 @@ ReflectedWidgetData uiAddReflectedWidgetData(TypeInfoStruct* typeType, void* dat
     // We need to do one loop first to find out how many widgets we need.
     measureReflectedWidgetDataRecursive(&result, typeType);
 
-    result.pWidgetChanged = (bool*)tf_malloc(result.mWidgetCount * sizeof(bool));
-    result.pWidgetActive = (bool*)tf_malloc(result.mWidgetCount * sizeof(bool));
-    memset(result.pWidgetChanged, 0, result.mWidgetCount * sizeof(bool));
-    memset(result.pWidgetActive, ~0, result.mWidgetCount * sizeof(bool));
-
+    result.pWidgets = (WidgetData*)tf_malloc(result.mWidgetCount * sizeof(WidgetData));
+    initReflectedWidgetData(result.pWidgets, typeType);
     return result;
 }
 
-void uiRemoveReflectedWidgetData(ReflectedWidgetData result)
+void uiRemoveReflectedWidgetData(ReflectedWidgetData* result)
 {
-    tf_free(result.pWidgetChanged);
-    tf_free(result.pWidgetActive);
+    if (result->pWidgets)
+        tf_free(result->pWidgets);
+
+    result->pWidgets = NULL;
+}
+
+int32_t uiFindReflectedWidgetDataByOffsetImpl(WidgetData* widgets, uint32_t widgetIdx, uint32_t endIdx, size_t offset)
+{
+    for (uint32_t i = widgetIdx; i < endIdx; i++)
+    {
+        TypeInfoStructMember* pMember = widgets[i].pMember;
+        if (widgets[i].mType != WIDGET_TYPE_COLLAPSING_HEADER && pMember->mOffsetInStruct == offset)
+        {
+            return i;
+        }
+        else if (widgets[i].mType == WIDGET_TYPE_COLLAPSING_HEADER && offset >= pMember->mOffsetInStruct)
+        {
+            int32_t subIndex = uiFindReflectedWidgetDataByOffsetImpl(widgets, i + 1, i + widgets[i].internalWidgetsCount + 1,
+                                                                     offset - pMember->mOffsetInStruct);
+            if (subIndex != -1)
+            {
+                return subIndex;
+            }
+        }
+    }
+    return -1;
+}
+
+WidgetData* uiFindReflectedWidgetDataByOffset(ReflectedWidgetData* data, size_t offset)
+{
+    int32_t idx = uiFindReflectedWidgetDataByOffsetImpl(data->pWidgets, 0, data->mWidgetCount, offset);
+    if (idx != -1)
+    {
+        return data->pWidgets + idx;
+    }
+    else
+    {
+        return NULL;
+    }
 }
 
 #endif

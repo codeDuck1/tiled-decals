@@ -559,8 +559,8 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 	const uint normID     = diffuseID + 1;
 	const uint specID	  = diffuseID + 2;
 
-	MeshConstants meshConstants = gMeshConstantsBuffer[meshIdx];
-	uint flags = ((meshConstants.materialID_flags >> FLAG_LOW_BIT) & FLAG_MASK);
+	MeshConstants meshConstant = gMeshConstantsBuffer[meshIdx];
+	uint flags = ((meshConstant.materialID_flags >> FLAG_LOW_BIT) & FLAG_MASK);
 
 #ifdef ATLAS_FALLBACK
 
@@ -606,6 +606,10 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
             diffuseColor  = SampleGradTex2D(gAllTextures[diffuseID],  gSamplerAnisotropic, texCoord, texCoordDX, texCoordDY);
         EndNonUniformResourceIndex();
     }
+	else
+    {
+        diffuseColor = unpackR8G8B8A8(meshConstant.baseColor);
+    }
 
 	if(FLAG_IS_VALID(flags, MATERIAL_FLAG_NORMAL_TEX))
 	{
@@ -629,6 +633,12 @@ PsOut PS_MAIN( PsIn In, SV_SampleIndex(uint) i )
 		roughness = specularColor.a;
 		metallic = specularColor.b;
 	}
+	else
+    {
+        float2 specUnpacked = unpackR8G8(meshConstant.specEmissiveStrength >> 16);
+        roughness = specUnpacked.x;
+        metallic = specUnpacked.y;
+    }
 #endif
 
 	//Normal interpolation

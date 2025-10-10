@@ -50,14 +50,14 @@ PsOutShadowAlphaTested PS_MAIN( PsInShadowAlphaTested In )
 	uint diffuseAtlasIndex = gAtlasPlacementsBuffer[texID].mAtlasIndex;
 	float3 diffuseTexCoord = float3( In.texCoord, float(diffuseSlice) );
 	BeginNonUniformResourceIndex(diffuseAtlasIndex, MAX_ATLAS_COUNT);
-		alpha = SampleTex2DArray(gAtlasTextures[diffuseAtlasIndex], gVBTextureFilter, diffuseTexCoord).a;
+		alpha = SampleTex2DArray(gAtlasTextures[diffuseAtlasIndex], gPointClampSampler, diffuseTexCoord).a;
 	EndNonUniformResourceIndex();
 
 #else
 
 
     BeginNonUniformResourceIndex(texID, MAX_TEXTURE_UNITS);
-		alpha = SampleTex2D(gAllTextures[texID], gVBTextureFilter, In.texCoord).a;
+		alpha = SampleTex2D(gAllTextures[texID], gPointClampSampler, In.texCoord).a;
     EndNonUniformResourceIndex();
 
 #endif

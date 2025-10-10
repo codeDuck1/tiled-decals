@@ -34,13 +34,7 @@ void CS_MAIN( SV_DispatchThreadID(uint3) threadID )
 {
 	INIT_MAIN;
 
-	uint2 screenSize = uint2(GetDimensions(gShadowCollectorDest, NO_SAMPLER));
-	if (threadID.x >= screenSize.x || threadID.y >= screenSize.y)
-	{
-		RETURN();
-	}
-
-	Write2D(gShadowCollectorDest, threadID.xy, 1.0);
+	uint2 screenSize = uint2(GetDimensions(gShadedScene, NO_SAMPLER));
 	gTransparencyListHeadsRW[threadID.y * screenSize.x + threadID.x] = 0;
 
 	RETURN();

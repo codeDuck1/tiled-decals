@@ -554,7 +554,7 @@ inline TYPE LoadTex3D(Texture3D<TYPE> tex,          SamplerState smp, int3 p, in
 inline TYPE LoadTex3D(Texture2DArray<TYPE> tex,     int _, int3 p, int lod) { return tex.Load(int4(p, lod)); } \
 inline TYPE LoadTex3D(Texture3D<TYPE> tex,          int _, int3 p, int lod) { return tex.Load(int4(p, lod)); } \
 inline TYPE LoadRWTex3D(RWTexture3D<TYPE> tex,      int3 p) { return tex[p]; } \
-inline TYPE LoadRWTex3D(RWTexture2DArray<TYPE> tex, int3 p) { return tex[p]; }
+inline TYPE LoadRWTex2DArray(RWTexture2DArray<TYPE> tex, int3 p) { return tex[p]; }
 _DECL_TYPES(_DECL_LoadTex3D)
 
 #define LoadTex2DMS(NAME, SAMPLER, COORD, SMP) NAME.Load(COORD, SMP)

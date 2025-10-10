@@ -834,13 +834,17 @@ void updateWorldSectorMeshConstants(WorldSector* pSector)
             gPerFrame[i].pMeshData[meshCount].vertexOffset =
                 part->mVertexBufferChunks[0].mOffset / part->mVertexStrides[0] + part->pDrawArgs[di].mVertexOffset;
             gPerFrame[i].pMeshData[meshCount].vertexOffset += globalVertexOffset;
-            gPerFrame[i].pMeshData[meshCount].materialID_flags =
-                ((flag & FLAG_MASK) << FLAG_LOW_BIT) | ((materialId & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
             gPerFrame[i].pMeshData[meshCount].modelMtx = sectorMtx;
             gPerFrame[i].pMeshData[meshCount].invModelMtx = sectorInvMtx;
             gPerFrame[i].pMeshData[meshCount].prevModelMtx = sectorMtx;
             gPerFrame[i].pMeshData[meshCount].preSkinnedVertexOffset = PRE_SKINNED_VERTEX_OFFSET_NONE;
             gPerFrame[i].pMeshData[meshCount].indirectVertexOffset = globalVertexOffset;
+
+            gPerFrame[i].pMeshData[meshCount].materialID_flags =
+                ((flag & FLAG_MASK) << FLAG_LOW_BIT) | ((materialId & MATERIAL_ID_MASK) << MATERIAL_ID_LOW_BIT);
+            gPerFrame[i].pMeshData[meshCount].specEmissiveStrength =
+                pSharedPackage->pTextureMetadata->pMaterialProps[di].mSpecEmissiveStrength;
+            gPerFrame[i].pMeshData[meshCount].baseColor = pSharedPackage->pTextureMetadata->pMaterialProps[di].mBaseColor;
         }
 
         uint32_t geomSet = GEOMSET_OPAQUE;
@@ -2084,8 +2088,7 @@ public:
         streamingUpdate.mCameraPosition = camInSector;
         streamingUpdate.mMaxLiveMaterials = gAppSettings.mLiveTexturesMaxCount;
         streamingUpdate.mMode = (gAppSettings.mUsePixelCoverage) ? StreamingPixelCoverage : StreamingBoundingBoxes;
-        streamingUpdate.mPinnedMaterialsCount = 1;
-        streamingUpdate.pPinnedMaterialIDs = &gTransparentMaterialID;
+        streamingUpdate.mPinnedMaterialsCount = 0;
         uint32_t frameIdx = 1 - (gFrameCount % gDataBufferCount);
 
         if (gPixelCoverageBuffers[frameIdx]->pCpuMappedAddress)

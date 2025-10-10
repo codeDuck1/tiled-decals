@@ -42,7 +42,7 @@
 #define MAX_PARTICLES_COUNT MAX_PARTICLES_COUNT_LOW
 #endif
 
-#define PARTICLES_BATCH_X			32
+#define PARTICLES_BATCH_X			64
 #define PARTICLES_BATCH_Y			1
 #define MAX_PARTICLE_SET_COUNT		128
 #define MAX_PARTICLE_TEXTURES_COUNT	16
@@ -50,14 +50,14 @@
 #define CURL_TEXTURE_DIMENSION      32
 
 // Threshold used to check whether or not a particle collided with the depth buffer
-#define PARTICLE_FINE_COLLISION_THRESHOLD	0.5
-#define PARTICLE_COARSE_COLLISION_THRESHOLD	1.0
+#define PARTICLE_FINE_COLLISION_THRESHOLD	0.1
+#define PARTICLE_COARSE_COLLISION_THRESHOLD	0.5
 #define MAX_PARTICLE_ATTRACTORS_COUNT		4
 
 // The particle buffer is divided in 3 sections, one for each light mode
 #define PARTICLE_BUFFER_SECTION_COUNT	3
 // Maximum screen space area that allows for software rasterization. Bigger particles are forwarded to the hardware rasterizer
-#define PARTICLE_HW_RASTERIZATION_THRESHOLD	64
+#define PARTICLE_HW_RASTERIZATION_THRESHOLD	32
 // Max particle set size, used to clamp position values between 0 and 1
 #define PARTICLE_PACKING_SCALE		64.0
 // Max distance between particles to be considered neighbors
@@ -107,6 +107,7 @@
 #define PARTICLE_BITFIELD_TYPE_BITS_MASK		    0x180000U
 #define PARTICLE_BITFIELD_TYPE_NONE				    0x0U
 #define PARTICLE_BITFIELD_TYPE_RAIN				    0x80000U
+#define PARTICLE_BITFIELD_TYPE_FIREFLIES			0x100000U
 #define PARTICLE_BITFIELD_COLLIDE_WITH_SCENE		0x200000U
 #define PARTICLE_BITFIELD_APPLY_WIND                0x20000000U
 #define PARTICLE_BITFIELD_APPLY_CURL				0x40000000U
@@ -122,8 +123,6 @@
 #define PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW	0x2000000U
 
 #define PARTICLE_BITFIELD_LIGHT_CULLED					0x4000000U
-#define PARTICLE_BITFIELD_MODULATION_TYPE_LIFETIME		0x8000000U
-#define PARTICLE_BITFIELD_MODULATION_TYPE_SPEED			0x0000000U
 
 #define PARTICLE_SPAWN_VOLUME_TYPE_BOX 					0
 #define PARTICLE_SPAWN_VOLUME_TYPE_RECT 				1
@@ -205,49 +204,44 @@ STRUCT(ParticleData)
 {
 	DATA(uint2, VelocityAndAge, None);
 	DATA(uint2, Position, None);
-	DATA(float, AnimationTime, None);
+	DATA(uint, AnimationTimeAndColor, None);
 };
 
-#define RAIN_STRIDE	15
-STRUCT(RainParticleSet)
+STRUCT(ParticleSet)
 {
 	DATA(uint, ParticleSetBitfield, None);
 	DATA(float, ParticlesPerSecond, None);
 	DATA(uint, MinMaxInitialAge, None);
 	DATA(uint, AlivePeriod, None);
 
-	DATA(uint, MinAndMaxAlpha, None);
+	DATA(uint, FreeMemory, None);
 	DATA(uint, MinAndMaxSize, None);
 	DATA(uint, MinMaxStartSpeed, None);
+	DATA(uint, StartIdx, None);
+
+	DATA(uint, Color, None);
+	// x - gradient idx (255 - null), y - not used, z - fade in, w - fade out 
+	DATA(uint, GradientIdxAndFade, None);		
+	DATA(uint, VelocityStretchAndMaxSpeed, None);
 	DATA(uint, TextureIndices, None);
 
-	DATA(uint, StartColor, None);
-	DATA(uint, EndColor, None);
-	DATA(uint, StartIdx, None);
+	DATA(uint2, SpawnVolumeAndType, None);
+	DATA(uint2, Position, None);
+
 	DATA(uint, AnimationTiles, None);
+	DATA(uint, SplashSizeAnimationSpeed, None);
+	// 0 to 1 scalar for how strongly wind affects particle velocity + light radius
+	DATA(uint, WindInfluenceLightRadius, None);
+	DATA(uint, LightPulseAndOffset, None);
 
-	DATA(uint, VelocityStretchAndAnimationSpeed, None);
-	DATA(uint, SplashSizeMaxSpeed, None);
-	// 0 to 1 scalar for how strongly wind affects particle velocity
-	DATA(float, WindInfluence, None);
+	// float4 packed into a uint2. X,Y,Z: Vector field offset, W: Curl noise strength
+	DATA(uint2, CurlOffsetInfluence, None);
+	// float4 packed into a uint2. X,Y,Z: Pan, W: Frequency
+	DATA(uint2, CurlPanScale, None);
+
+	DATA(uint2, Rotation, None);
+	DATA(uint2, StartVelocity, None);
 };
-
-#define MAX_PARTICLE_SET_STRIDE					RAIN_STRIDE
-#define BitfieldOffset							0
-#define ParticlesPerSecondOffset				1
-#define MinMaxInitialAgeOffset					2
-#define AlivePeriodOffset						3
-#define MinAndMaxAlphaOffset					4
-#define MinAndMaxSizeOffset						5
-#define MinMaxStartSpeedOffset					6
-#define TextureIndicesOffset					7
-#define StartColorOffset						8
-#define EndColorOffset							9
-#define StartIdxOffset							10
-#define AnimationTilesOffset					11
-#define VelocityStretchAndAnimationSpeedOffset	12
-#define SplashSizeMaxSpeedOffset				13
-#define WindInfluenceOffset						14
 
 #define PARTICLE_POSITION_PACKING_FACTOR		64.0
 #define PARTICLE_VELOCITY_PACKING_FACTOR		20.0

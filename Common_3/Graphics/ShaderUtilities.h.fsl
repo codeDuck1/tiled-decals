@@ -32,6 +32,23 @@
 
 STATIC const float PI = 3.1415926535897932384626422832795028841971f;
 
+#if !defined(MANUAL_SHADOW_BILINEAR_SAMPLING)
+#define getShadowMapValue(sm, ss, coords, lvl, offset)	SampleLvlOffsetTex2D(sm, ss, coords, lvl, offset).r
+#else
+#define getShadowMapValue(sm, ss, coords, lvl, offset)	interpolateShadowBilinear(GatherRedOffsetTex2D(sm, ss, coords, offset), coords, offset, GetDimensions(sm, sh))
+#endif
+
+// Assumes counter-clockwise ordering from bottom left
+float interpolateShadowBilinear(float4 values, float2 uv, int2 offset, int2 texDim)
+{
+    float2 texelPos = uv * float2(texDim) - f2(0.5);
+    float2 f = frac(texelPos);
+
+    float cx0 = lerp(values.w, values.z, f.x);
+    float cx1 = lerp(values.x, values.y, f.x);
+    return lerp(cx0, cx1, f.y);
+}
+
 uint pack2Floats(float low, float high)
 {
 #if defined(VULKAN)
@@ -267,17 +284,13 @@ float Vis_SmithJointApprox(float a2, float NoV, float NoL)
 }
 
 // [Schlick 1994, "An Inexpensive BRDF Model for Physically-Based Rendering"]
-float3 F_Schlick(float3 SpecularColor, float VoH)
+float3 F_Schlick(float3 F0, float VoH)
 {
-	float Fc = Pow5(1.0f - VoH);		// 1 sub, 3 mul
-										//return Fc + (1 - Fc) * SpecularColor;		// 1 add, 3 mad
-
-	// Anything less than 2% is physically impossible and is instead considered to be shadowing
-	return saturate(SpecularColor.g) * Fc + (1.0f - Fc) * SpecularColor;
+	float Fc = Pow5(1.0 - VoH);
+    return F0 + (1 - F0) * Fc;
 }
-
 // Cook-Torrance Specular BRDF term
-float3 SpecularGGX(float Roughness, inout(float3) SpecularColor, float NoL, float Nov, float NoH, float VoH)
+float3 SpecularGGX(float Roughness, float3 SpecularColor, float NoL, float Nov, float NoH, float VoH)
 {
 	float a = Roughness * Roughness;
 	float a2 = a * a;
@@ -296,7 +309,7 @@ float3 SpecularGGX(float Roughness, inout(float3) SpecularColor, float NoL, floa
 float3 PBR_shadowFactor(
 	float NoL, float NoV, 
 	float3 ViewVec, float3 HalfVec, float3 NormalVec,
-	float3 albedo, inout(float3) specColor, float Roughness, float Metallic, float shadowFactor)
+	float3 albedo, float3 specColor, float Roughness, float Metallic, float shadowFactor)
 {
 	float NoH = saturate(dot(NormalVec, HalfVec));
 	float VoH = saturate(dot(ViewVec, HalfVec));
@@ -309,7 +322,7 @@ float3 PBR_shadowFactor(
 float3 PBR(
 	float NoL, float NoV, 
 	float3 ViewVec, float3 HalfVec, float3 NormalVec, 
-	float3 albedo, inout(float3) specColor, float Roughness, float Metallic)
+	float3 albedo, float3 specColor, float Roughness, float Metallic)
 {
 	float NoH = saturate(dot(NormalVec, HalfVec));
 	float VoH = saturate(dot(ViewVec, HalfVec));
@@ -383,15 +396,15 @@ float calcESMShadowFactor(inout(float4) posLS, Tex2D(float) pShadowMap, SamplerS
 		float avgShadowDepthSample = 0.0;
 
 		// 9-tap Gaussian filtering produces softer appearance than averaging
-		avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2(-1, -1)).r * GaussianKernel[0][0];
-		avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2(-1,  0)).r * GaussianKernel[0][1];
-		avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2(-1,  1)).r * GaussianKernel[0][2];
-		avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2( 0, -1)).r * GaussianKernel[1][0];
-		avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2( 0,  0)).r * GaussianKernel[1][1];
-		avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2( 0,  1)).r * GaussianKernel[1][2];
-		avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2( 1, -1)).r * GaussianKernel[2][0];
-		avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2( 1,  0)).r * GaussianKernel[2][1];
-		avgShadowDepthSample += SampleLvlOffsetTex2D(pShadowMap, sh, posLS.xy, 0, int2( 1,  1)).r * GaussianKernel[2][2];
+		avgShadowDepthSample += getShadowMapValue(pShadowMap, sh, posLS.xy, 0, int2(-1, -1)) * GaussianKernel[0][0];
+		avgShadowDepthSample += getShadowMapValue(pShadowMap, sh, posLS.xy, 0, int2(-1,  0)) * GaussianKernel[0][1];
+		avgShadowDepthSample += getShadowMapValue(pShadowMap, sh, posLS.xy, 0, int2(-1,  1)) * GaussianKernel[0][2];
+		avgShadowDepthSample += getShadowMapValue(pShadowMap, sh, posLS.xy, 0, int2( 0, -1)) * GaussianKernel[1][0];
+		avgShadowDepthSample += getShadowMapValue(pShadowMap, sh, posLS.xy, 0, int2( 0,  0)) * GaussianKernel[1][1];
+		avgShadowDepthSample += getShadowMapValue(pShadowMap, sh, posLS.xy, 0, int2( 0,  1)) * GaussianKernel[1][2];
+		avgShadowDepthSample += getShadowMapValue(pShadowMap, sh, posLS.xy, 0, int2( 1, -1)) * GaussianKernel[2][0];
+		avgShadowDepthSample += getShadowMapValue(pShadowMap, sh, posLS.xy, 0, int2( 1,  0)) * GaussianKernel[2][1];
+		avgShadowDepthSample += getShadowMapValue(pShadowMap, sh, posLS.xy, 0, int2( 1,  1)) * GaussianKernel[2][2];
 		// Divide by the sum of Gaussian kernel weights (16.0)
 		avgShadowDepthSample /= 16.0;
 

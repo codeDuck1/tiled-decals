@@ -34,7 +34,7 @@
 
 #define CAMERA_NEAR		0.1f
 #define CAMERA_FAR		200.0f
-#define DAY_CYCLE_KEY_FRAME_COUNT	6
+#define DAY_CYCLE_KEY_FRAME_COUNT	8
 
 #ifndef USE_RELAXED_LOCAL_GROUP
 #define USE_RELAXED_LOCAL_GROUP 0
@@ -49,6 +49,8 @@
 #endif
 
 #define MAX_ATLAS_COUNT 48U
+
+#define CUBE_FACE_SIZE 6
 
 #define MAX_TRANSPARENCY_LAYERS	8
 // Pixels with a transparency lower than this value are discarded
@@ -66,15 +68,22 @@
 #define GRID_Z THREADS_X
 #define GRID_CELL_COUNT (GRID_X * GRID_Y * GRID_Z)
 #define MAX_LIGHTS_PER_CELL 64
-#define CELL_SIZE 1.f
+#define CELL_SIZE 0.1f
 
-#define MAX_POINT_LIGHTS				 64
-#define UnpackPointLights(packed)		 ((packed) & 0xffff)
-#define UnpackPointLightShadows(packed)  ((packed) >> 16)
-#define MAX_IES_PROFILES				 16
-#define LIGHT_PROFILE_POINT			     0
-#define LIGHT_PROFILE_SPOT				 1
-#define LIGHT_PROFILE_FIRST_IES			 2
+#define MAX_POINT_LIGHTS				   64
+#define MAX_IES_PROFILES				   16
+#define LIGHT_PROFILE_POINT			       0
+#define LIGHT_PROFILE_SPOT				   1
+#define LIGHT_PROFILE_AREA				   2
+#define LIGHT_PROFILE_FIRST_IES			   3
+
+#define PackPointLightMiscData(numTotal, numShadows, dirtyField) \
+										   ((numTotal) | (numShadows) << 8 | (dirtyField) << 16)
+#define UnpackNumPointLights(packed)	   ((packed) & 0xff)
+#define UnpackNumPointLightShadows(packed) (((packed) >> 8) & 0xff)
+#define UnpackIsPointLightDirty(packed, index) \
+										   (((packed) >> (16 + (index))) & 0x1)
+#define UnpackPointLightDirtyField(packed) (((packed) >> 16) & 0xff)
 
 // 3 elements per depth bounds buffer entry: 0 = minDepth, 1 = maxDepth, 2 = bitmask
 #define DEPTH_BOUNDS_ENTRY_SIZE		3
@@ -105,14 +114,31 @@
 
 #define SKYBOX_INTENSITY	2.0
 
-#define MAX_TEXTURE_UNITS (220 * TEXTURES_PER_MESH)
+#define MAX_TEXTURE_UNITS (221 * TEXTURES_PER_MESH)
+
+#define ENV_CUBE_FACE_SIZE    256
+#define ENV_MAP_ORIGIN float3(0.25f, 4.f, 8.25f)
+#define ENV_MAP_RADIUS 100.f
+
+#define ENV_MAP_CONVOLUTION_FRAMES 100
+// Needed so that indirect doesn't go pitch dark
+#define ENV_MAP_MIN_SKYLIGHT 0.2f
+
+#define BRDF_INTEGRATION_SIZE 512
+#define IRRADIANCE_SIZE 32
+
+#define SPECULAR_SIZE 128
+// log2(SPECULAR_SIZE) + 1
+#define SPECULAR_MIPS 8
+
 
 STRUCT(MeshConstants)
 {
 	DATA(uint, indexOffset, None);
 	DATA(uint, vertexOffset, None);
 	DATA(uint, materialID_flags, None);
-	DATA(uint, pad, None);
+	DATA(uint, baseColor, None);
+	DATA(uint, specEmissiveStrength, None);
 };
 
 STRUCT(PerFrameConstantsData)
@@ -124,24 +150,13 @@ STRUCT(PerFrameConstantsData)
 	DATA(float4, lightColor, None);
 	//========================================
 	DATA(float2, CameraPlane, None); //x : near, y : far
-	DATA(float, groundRoughness, None);
-	DATA(uint, outputMode, None);
-	//========================================
 	DATA(float2, twoOverRes, None);
-	DATA(float, esmControl, None);
-	DATA(float, groundMetallic, None);
 	//========================================
 	DATA(uint2, downSampleSize, None); 
 	DATA(uint2, finalPresentSize, None); 
 	//========================================
 	DATA(float4x4, invProj, None);
 	DATA(float4x4, viewMat, None);
-    DATA(float4, indirectLightingColors[DAY_CYCLE_KEY_FRAME_COUNT], None);
-	//========================================
-	DATA(float, timeOfDay, None);
-    DATA(float, indirectLightIntensity, None);
-	DATA(uint,  ambientLightFromSky, None);
-	DATA(uint,  numPointLightsPacked, None);
 	//========================================
     DATA(float4, dayCycleKeyFrames[(DAY_CYCLE_KEY_FRAME_COUNT + 3) / 4], None);
 	//========================================
@@ -157,20 +172,33 @@ STRUCT(PerFrameConstantsData)
     DATA(uint, modeRTGI, None);
 	//========================================
 	DATA(float2, traceToScreenSize, None);
-	DATA(float, nearPlane, None);
-	DATA(float, farPlane, None);
+	DATA(uint, outputMode, None);
+	DATA(float, esmControl, None);
 	//========================================
 	DATA(float4, minGrid, None);
 	DATA(float4, maxGrid, None);
 	//========================================
+	DATA(float4, indirectLightingColors[DAY_CYCLE_KEY_FRAME_COUNT], None);
+	//========================================
+	DATA(float, nearPlane, None);
+	DATA(float, farPlane, None);
+	DATA(float, timeOfDay, None);
+    DATA(float, indirectLightIntensity, None);
+	//========================================
+    DATA(float, indirectLightAdjuster, None);
+	DATA(uint,  ambientLightFromSky, None);
+	DATA(uint,  numPointLightsPacked, None);
+	DATA(float, convolutionAlpha, None);
+	//========================================
+	DATA(uint,  useEnvDiffuse, None);
+	DATA(uint,  useEnvSpecular, None);
 	DATA(uint,  enableVolumetricFog, None);
 	DATA(uint,  volumetricFroxelDepth, None);
+	//========================================
 	DATA(float, volumetricFirstSliceDepth, None);
 	DATA(float, volumetricDepthExponent, None);
 	DATA(float, volumetricDitherStrength, None);
-	DATA(float, paddA, None);
-	DATA(float, paddB, None);
-	DATA(float, paddC, None);
+	DATA(uint, pointLightMiscDataPacked, None);
 };
 
 STRUCT(LightData)
@@ -183,6 +211,10 @@ STRUCT(LightData)
 	DATA(float, radius, None);
 	DATA(float, intensity, None);
 	DATA(float2, params, None); // Angle cosines for spot
+	DATA(float2, activePeriod, None);
+	DATA(float, transitionTime, None);
+
+	DATA(uint, padding, None);
 };
 
 STRUCT(ShadowRootConstantsData)
@@ -201,6 +233,12 @@ STRUCT(ShadowFilteringConstants)
 	DATA(uint2, ShadowmapSize, None);
 	DATA(uint, Horizontal, None);
 	DATA(uint, Pad, None);
+};
+
+STRUCT(SpecularConfig)
+{
+	DATA(uint, mipSize, None);
+	DATA(float, roughness, None);
 };
 
 #include "../../../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VisibilityBufferShaderDefs.h.fsl"

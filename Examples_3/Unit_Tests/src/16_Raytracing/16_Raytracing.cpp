@@ -302,8 +302,13 @@ public:
 
             for (uint32_t i = 0; i < SanMiguelProp.mTextureCount; ++i)
             {
-                TextureBundleID  texBundle = pPackage->pTextureMetadata->pTextureBundleIDs[i];
-                TextureID        colorTexID = GET_COLOR_TEXID(texBundle);
+                TextureBundleID texBundle = pPackage->pTextureMetadata->pTextureBundleIDs[i];
+                TextureID       colorTexID = GET_COLOR_TEXID(texBundle);
+                if (colorTexID == TEX_IDX_INVALID)
+                {
+                    SanMiguelProp.pTextureStorage[i] = gNullTextureResource;
+                    continue;
+                }
                 TextureLoadDesc* texDesc = &pPackage->pTextureData[colorTexID];
                 texDesc->ppTexture = &SanMiguelProp.pTextureStorage[i];
                 addResource(texDesc, NULL);
@@ -474,21 +479,30 @@ public:
             SanMiguelProp.pIndexBufferOffsetStream = NULL;
         }
 
-        if (pPackage)
-        {
-            removeResourcesFromPackage(pPackage);
-            pPackage = NULL;
-        }
-
         if (SanMiguelProp.pTextureStorage)
         {
             for (uint32_t i = 0; i < SanMiguelProp.mTextureCount; ++i)
             {
+                if (pPackage)
+                {
+                    TextureBundleID texBundle = pPackage->pTextureMetadata->pTextureBundleIDs[i];
+                    TextureID       colorTexID = GET_COLOR_TEXID(texBundle);
+                    if (colorTexID == TEX_IDX_INVALID)
+                    {
+                        continue;
+                    }
+                }
                 removeResource(SanMiguelProp.pTextureStorage[i]);
                 SanMiguelProp.pTextureStorage[i] = NULL;
             }
             tf_free(SanMiguelProp.pTextureStorage);
             SanMiguelProp.pTextureStorage = NULL;
+        }
+
+        if (pPackage)
+        {
+            removeResourcesFromPackage(pPackage);
+            pPackage = NULL;
         }
 
         if (gRaytracingTechniqueSupported[RAY_QUERY])
