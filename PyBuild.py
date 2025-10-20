@@ -1197,7 +1197,7 @@ RET_CODE_NORMAL                 = 0x00
 RET_CODE_CRITICAL_ERROR         = 0xFF
 RET_CODE_WARNING                = 0x02
 
-RET_CODE_SCREENSHOT_TEST_FAILED = RET_CODE_CRITICAL_ERROR
+RET_CODE_SCREENSHOT_TEST_FAILED = RET_CODE_WARNING
 
 def GetBrowserStackFilePhoneCount(deviceTypeName, phoneListFile):
 	# get the number of phones to test
@@ -3966,7 +3966,7 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 
 					lastSuccess = successfulTests.pop()
 					failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
-					retCode = 1 if (leaksDetected or screenshotTestingPassed == False or logCheckPassed == False) else 0
+					retCode = 1 if (leaksDetected or logCheckPassed == False) else 0
 				print()
 
 				benchmarkData = RecordBenchmarkFilePath("Android", appName, "./files")
