@@ -2543,11 +2543,11 @@ def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 		
 		# Test screenshots
 		if startAdditionalTests and not TestScreenshots(basePath, utPath, config, "windows", True, "ReloadShader"):
-			returnCode = RET_CODE_CRITICAL_ERROR
+			returnCode = RET_CODE_SCREENSHOT_TEST_FAILED
 
 		# Test FSL analysis
 		if startAdditionalTests and not TestFSLAnalysis(basePath, utPath, config, "windows"):
-			returnCode = RET_CODE_CRITICAL_ERROR
+			returnCode = RET_CODE_SCREENSHOT_TEST_FAILED
 
 		if returnCode != RET_CODE_NORMAL:
 			reason: str = "Unknown error"
