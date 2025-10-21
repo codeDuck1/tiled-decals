@@ -1652,7 +1652,7 @@ public:
         CameraMatrix mvp = camMatMulMat4(&ViewProjMat, &gSanMiguelModelMat);
 
         gMeshInfoUniformData[gFrameIndex].mPrevWorldViewProjMat = gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat;
-        gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat = mvp.mCamera;
+        gMeshInfoUniformData[gFrameIndex].mWorldViewProjMat = mvp.mMatrices[MONO_CAMERA_VIEW_INDEX];
 
         gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = mvp;
         gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)gSceneRes.mWidth, (float)gSceneRes.mHeight };
@@ -1660,11 +1660,11 @@ public:
 
         // data uniforms
         gUniformDataExtenedCamera.mCameraWorldPos = vec4(pCamera->getViewPosition(), 1.0);
-        gUniformDataExtenedCamera.mViewMat = viewMat.mCamera;
+        gUniformDataExtenedCamera.mViewMat = viewMat.mMatrices[MONO_CAMERA_VIEW_INDEX];
         gUniformDataExtenedCamera.mInvViewMat = inverse(gUniformDataExtenedCamera.mViewMat);
-        gUniformDataExtenedCamera.mProjMat = projMat.mCamera;
-        gUniformDataExtenedCamera.mViewProjMat = ViewProjMat.mCamera;
-        gUniformDataExtenedCamera.mInvViewProjMat = inverse(ViewProjMat.mCamera);
+        gUniformDataExtenedCamera.mProjMat = projMat.mMatrices[MONO_CAMERA_VIEW_INDEX];
+        gUniformDataExtenedCamera.mViewProjMat = ViewProjMat.mMatrices[MONO_CAMERA_VIEW_INDEX];
+        gUniformDataExtenedCamera.mInvViewProjMat = inverse(ViewProjMat.mMatrices[MONO_CAMERA_VIEW_INDEX]);
         gUniformDataExtenedCamera.mViewPortSize = { (float)gSceneRes.mWidth, (float)gSceneRes.mHeight };
         gUniformDataExtenedCamera.mNear = nearPlane;
         gUniformDataExtenedCamera.mFar = farPlane;
@@ -1711,8 +1711,8 @@ public:
         gUniformSSSRConstantsData.g_prev_view_proj =
             transpose(transpose(gUniformSSSRConstantsData.g_proj) * transpose(gUniformSSSRConstantsData.g_view));
         gUniformSSSRConstantsData.g_inv_view_proj = transpose(gUniformDataExtenedCamera.mInvViewProjMat);
-        gUniformSSSRConstantsData.g_proj = transpose(projMat.mCamera);
-        gUniformSSSRConstantsData.g_inv_proj = transpose(inverse(projMat.mCamera));
+        gUniformSSSRConstantsData.g_proj = transpose(projMat.mMatrices[MONO_CAMERA_VIEW_INDEX]);
+        gUniformSSSRConstantsData.g_inv_proj = transpose(inverse(projMat.mMatrices[MONO_CAMERA_VIEW_INDEX]));
         gUniformSSSRConstantsData.g_view = transpose(gUniformDataExtenedCamera.mViewMat);
         gUniformSSSRConstantsData.g_inv_view = transpose(inverse(gUniformDataExtenedCamera.mViewMat));
 
@@ -1729,7 +1729,7 @@ public:
         gUniformSSSRConstantsData.g_skip_denoiser = gSSSR_SkipDenoiser;
 
         viewMat = camMatSetTranslation(&viewMat, vec3(0));
-        gUniformDataSky.mProjectView = projMat.mCamera * viewMat.mCamera;
+        gUniformDataSky.mProjectView = projMat.mMatrices[MONO_CAMERA_VIEW_INDEX] * viewMat.mMatrices[MONO_CAMERA_VIEW_INDEX];
 
         if (gReflectionType != gLastReflectionType)
         {

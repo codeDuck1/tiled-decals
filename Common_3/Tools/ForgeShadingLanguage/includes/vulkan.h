@@ -869,5 +869,10 @@ bool any(vec3 x) { return any(notEqual(x, vec3(0))); }
 #define SET_OUTPUT_FORMAT(target, fmt)
 #define PS_ZORDER_EARLYZ()
 
+#ifndef STAGE_VERT
+    #define VR_VIEW_ID(VID) (0)
+#else
+    #define VR_VIEW_ID 0
+#endif
 
 #endif // _VULKAN_H

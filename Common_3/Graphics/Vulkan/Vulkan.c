@@ -9120,7 +9120,6 @@ void acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSi
     ASSERT(VK_NULL_HANDLE != pRenderer->mVk.pDevice);
 
 #if defined(QUEST_VR)
-    BeginOpenXRFrame();
     AcquireOpenXRSwapchainImage(pSwapChain->mVR.pSwapchain, pImageIndex);
     pRenderer->mVR.pCurrentFDM = pSwapChain->mVR.ppFoveationFragmentDensityMaps[*pImageIndex];
     SwapChain* p2DLayerSwapchain = pSwapChain->mVR.m2DLayer.pSwapchain;
@@ -10146,41 +10145,6 @@ void SetOpenXRFoveation(XrFoveationLevelFB level, float verticalOffset, XrFoveat
     pfnUpdateSwapchainFB(swapchainHandle, (XrSwapchainStateBaseHeaderFB*)(&foveationUpdateState));
 
     pfnDestroyFoveationProfileFB(foveationProfile);
-}
-
-void BeginOpenXRFrame()
-{
-    XrSession xrSession = GetCurrentXRSession();
-    ASSERT(xrSession != XR_NULL_HANDLE);
-
-    XrFrameState*   pXrFrameState = GetCurrentXRFrameState();
-    XrFrameWaitInfo frameWaitInfo = { .type = XR_TYPE_FRAME_WAIT_INFO };
-    memset(pXrFrameState, 0, sizeof(XrFrameState));
-    pXrFrameState->type = XR_TYPE_FRAME_STATE;
-    CHECK_OXRRESULT(xrWaitFrame(xrSession, &frameWaitInfo, pXrFrameState));
-
-    XrFrameBeginInfo frameBeginInfo = { .type = XR_TYPE_FRAME_BEGIN_INFO };
-    CHECK_OXRRESULT(xrBeginFrame(xrSession, &frameBeginInfo));
-
-    XrViewState viewState;
-    viewState.type = XR_TYPE_VIEW_STATE;
-    uint32_t viewCapacityInput = (uint32_t)MAX_OPENXR_VIEWS;
-    uint32_t viewCountOutput;
-
-    XrViewLocateInfo viewLocateInfo = { .type = XR_TYPE_VIEW_LOCATE_INFO };
-    viewLocateInfo.viewConfigurationType = GetXRViewConfig().viewConfigurationType;
-    viewLocateInfo.displayTime = pXrFrameState->predictedDisplayTime;
-    viewLocateInfo.space = GetXRLocalSpace();
-
-    CHECK_OXRRESULT(xrLocateViews(xrSession, &viewLocateInfo, &viewState, viewCapacityInput, &viewCountOutput, GetXRViews()));
-    ASSERTMSG(viewCountOutput == GetXRViewCount(), "Mismatch in Viewcount from xrLocateViews");
-
-    XrView mViewSpaceViews[MAX_OPENXR_VIEWS];
-    mViewSpaceViews[0].type = XR_TYPE_VIEW;
-    mViewSpaceViews[1].type = XR_TYPE_VIEW;
-
-    viewLocateInfo.space = GetXRViewSpace();
-    CHECK_OXRRESULT(xrLocateViews(xrSession, &viewLocateInfo, &viewState, viewCapacityInput, &viewCountOutput, mViewSpaceViews));
 }
 
 void EndOpenXRFrame(OpenXRPresentDesc* desc)

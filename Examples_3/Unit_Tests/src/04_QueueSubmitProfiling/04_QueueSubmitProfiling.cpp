@@ -964,7 +964,7 @@ public:
         currentTime += deltaTime * 1000.0f;
 
         // update camera with time
-        mat4 viewMat = PRIMARY_CAMERA_MAT(pCamera->getViewMatrix());
+        Matrix4 viewMat = pCamera->getViewMatrix().mMatrices[LEFT_EYE_VIEW_INDEX];
 
         const float  aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float  horizontal_fov = PI / 2.0f;

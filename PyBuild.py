@@ -3812,11 +3812,13 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 
 	vb_solutionPath = f"./Examples_3/Visibility_Buffer/{solutionDir}"
 	projects += GetFilesPathByExtension(vb_solutionPath,"apk",False)
+
+	ephemeris_solutionPath = f"../Custom-Middleware/Examples_3/Ephemeris/{solutionDir}"
+	projects += GetFilesPathByExtension(ephemeris_solutionPath,"apk",False)
+
 	if not quest:
 		vb2_solutionPath = "./Examples_3/Visibility_Buffer2/Android_VS2019"
 		projects += GetFilesPathByExtension(vb2_solutionPath,"apk",False)
-		ephemeris_solutionPath = "../Custom-Middleware/Examples_3/Ephemeris/Android_VS2019"
-		projects += GetFilesPathByExtension(ephemeris_solutionPath,"apk",False)
 		rtgi_solutionPath = "../Custom-Middleware/Examples_3/RTGI/Android_VS2019"
 		projects += GetFilesPathByExtension(rtgi_solutionPath,"apk",False)
 

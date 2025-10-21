@@ -167,12 +167,11 @@ static void fonsImplementationRenderText(void* userPtr, const float* verts, cons
         mvp = camMatMulMat4(&draw->mProjView, &draw->mWorldMat);
         uniformBlockData.scaleBias.x = -uniformBlockData.scaleBias.x;
     }
-#if defined(QUEST_VR)
-    uniformBlockData.mvp[0] = mvp.mLeftEye;
-    uniformBlockData.mvp[1] = mvp.mRightEye;
-#else
-    uniformBlockData.mvp[0] = mvp.mCamera;
-#endif
+
+    for (uint viewIndex = 0; viewIndex < VR_MULTIVIEW_COUNT; ++viewIndex)
+    {
+        uniformBlockData.mvp[viewIndex] = mvp.mMatrices[viewIndex];
+    }
 
     memcpy(updateDesc.pMappedData, &uniformBlockData, size);
     endUpdateResource(&updateDesc);
