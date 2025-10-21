@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(ConfigurationType)' == 'Application'">
-    <ClCompile Include="$(SolutionDir)..\..\..\Common_3\OS\Android\android_native_app_glue.c" />
+    <ClCompile Include="$(TheForgeRoot)Common_3\OS\Android\android_native_app_glue.c" />
   </ItemGroup>
   <ItemDefinitionGroup>
     <ClCompile>

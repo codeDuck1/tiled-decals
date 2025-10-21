@@ -1284,15 +1284,13 @@ public:
         pLightView->lookAt(vec3(0.f));
         viewMat = pLightView->getViewMatrix();
 
-        mat4 projMat4 = PRIMARY_CAMERA_MAT(projMat);
-        mat4 viewMat4 = PRIMARY_CAMERA_MAT(viewMat);
-
         // lights
         gUniformDataDirectionalLights.mDirectionalLights[0].mDirection = (normalize((gDirectionalLightDirection)));
         gUniformDataDirectionalLights.mDirectionalLights[0].mShadowMap = 0;
         gUniformDataDirectionalLights.mDirectionalLights[0].mIntensity = gDirectionalLightIntensity;
         gUniformDataDirectionalLights.mDirectionalLights[0].mColor = gDirectionalLightColor.getXYZ();
-        gUniformDataDirectionalLights.mDirectionalLights[0].mViewProj = projMat4 * viewMat4;
+        gUniformDataDirectionalLights.mDirectionalLights[0].mViewProj =
+            projMat.mMatrices[MONO_CAMERA_VIEW_INDEX] * viewMat.mMatrices[MONO_CAMERA_VIEW_INDEX];
         gUniformDataDirectionalLights.mDirectionalLights[0].mShadowMapDimensions = gShadowMapDimensions;
         gUniformDataDirectionalLights.mNumDirectionalLights = 1;
 
@@ -1344,12 +1342,12 @@ public:
             }
 
             if (gUniformDataDirectionalLights.mNumDirectionalLights > 0)
-                gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, viewMat4,
+                gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, viewMat.mMatrices[MONO_CAMERA_VIEW_INDEX],
                                                    (gUniformDataDirectionalLights.mDirectionalLights[0].mDirection),
                                                    (gUniformDataDirectionalLights.mDirectionalLights[0].mColor));
             else
-                gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, viewMat4, vec3(0.0f, 10.0f, 2.0f),
-                                                   vec3(1.0f, 1.0f, 1.0f));
+                gSkeletonBatcher.SetSharedUniforms(gUniformDataCamera.mProjectView, viewMat.mMatrices[MONO_CAMERA_VIEW_INDEX],
+                                                   vec3(0.0f, 10.0f, 2.0f), vec3(1.0f, 1.0f, 1.0f));
 
             // Update animated objects
             for (uint hairType = 0; hairType < HAIR_TYPE_COUNT; ++hairType)

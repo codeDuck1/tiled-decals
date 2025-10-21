@@ -3057,10 +3057,10 @@ public:
             camMatMulMat4(&currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp, &cameraModel);
 #ifdef QUEST_VR
         currentFrame->gPerFrameVBUniformData.cullingMVP[VIEW_SHADOW] =
-            PRIMARY_CAMERA_MAT(currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].mvp);
+            currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].mvp.mMatrices[MONO_CAMERA_VIEW_INDEX];
         mat4 superFrustumView;
         mat4 superFrustumProject;
-        camMatSuperFrustumReverseZ(&cameraView, gAppSettings.nearPlane, gAppSettings.farPlane, &superFrustumView, &superFrustumProject);
+        camMatSuperFrustum(&cameraView, gAppSettings.nearPlane, gAppSettings.farPlane, &superFrustumView, &superFrustumProject, true);
         currentFrame->gPerFrameVBUniformData.cullingMVP[VIEW_CAMERA] = superFrustumProject * superFrustumView * cameraModel;
 #endif
         /************************************************************************/
@@ -3074,8 +3074,9 @@ public:
 
         // Cache eye position in object space for cluster culling on the CPU
         currentFrame->gEyeObjectSpace[VIEW_SHADOW] = (inverse(lightView * lightModel) * vec4(0, 0, 0, 1)).getXYZ();
-        currentFrame->gEyeObjectSpace[VIEW_CAMERA] = (inverse(PRIMARY_CAMERA_MAT(cameraView) * cameraModel) * vec4(0, 0, 0, 1))
-                                                         .getXYZ(); // vec4(0,0,0,1) is the camera position in eye space
+        currentFrame->gEyeObjectSpace[VIEW_CAMERA] =
+            (inverse(cameraView.mMatrices[MONO_CAMERA_VIEW_INDEX] * cameraModel) * vec4(0, 0, 0, 1))
+                .getXYZ(); // vec4(0,0,0,1) is the camera position in eye space
         /************************************************************************/
         // Shading data
         /************************************************************************/

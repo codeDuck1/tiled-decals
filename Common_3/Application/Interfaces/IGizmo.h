@@ -439,9 +439,9 @@ static void getCameraUpdateDesc(const ICamera* pCamera, GizmoUpdateCameraDesc* p
     pCameraDesc->mFovTangent = tanf(projection.mFovxRadians / 2.0f);
     pCameraDesc->mNearPlane = projection.mZNear;
     pCameraDesc->mFarPlane = projection.mZFar;
-    pCameraDesc->mCameraWorldtoLocal = pCamera->getViewMatrix().mCamera;
-    pCameraDesc->mCameraLocalToWorld = pCamera->getInverseViewMatrix().mCamera;
-    pCameraDesc->mProjection = pCamera->getProjectionMatrix().mCamera;
+    pCameraDesc->mCameraWorldtoLocal = pCamera->getViewMatrix().mMatrices[MONO_CAMERA_VIEW_INDEX];
+    pCameraDesc->mCameraLocalToWorld = pCamera->getInverseViewMatrix().mMatrices[MONO_CAMERA_VIEW_INDEX];
+    pCameraDesc->mProjection = pCamera->getProjectionMatrix().mMatrices[MONO_CAMERA_VIEW_INDEX];
 }
 
 //  The same like main updateGizmo, but take CameraUpdateDesc from ICamera

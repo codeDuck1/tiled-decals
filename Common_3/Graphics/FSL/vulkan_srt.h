@@ -86,6 +86,7 @@
 #define Tex2DArray(p)        TEXTURE_DIM_2D_ARRAY
 #define Tex2DMSArray(p, m)   TEXTURE_DIM_2DMS_ARRAY
 #define RWTex2DArray(p)      TEXTURE_DIM_2D_ARRAY
+#define WTex2DArray          RWTex2DArray
 #define Depth2DArray(p)      TEXTURE_DIM_2D_ARRAY
 #define Tex3DArray(p)        TEXTURE_DIM_3D_ARRAY
 #define TexCube(p)           TEXTURE_DIM_CUBE

@@ -752,7 +752,7 @@ public:
             mPathTracingData = {};
         }
 
-        mat4 viewMat = pCamera->getViewMatrix().mCamera;
+        mat4 viewMat = pCamera->getViewMatrix().mMatrices[MONO_CAMERA_VIEW_INDEX];
 
         const float aspectInverse = (float)mSettings.mHeight / (float)mSettings.mWidth;
         const float horizontalFOV = PI / 2.0f;

@@ -105,12 +105,7 @@ Buffer*   pZipTextureVertexBuffer = NULL;
 Pipeline* pZipTexturePipeline = NULL;
 
 // Occlusion Query
-#ifdef QUEST_VR
-const uint32_t gViewCount = 2;
-#else
-const uint32_t gViewCount = 1;
-#endif
-const uint32_t gMaxOcclusionQueries = 2 * gViewCount;
+const uint32_t gMaxOcclusionQueries = 2 * VR_MULTIVIEW_COUNT;
 const uint32_t gOccTestOcclusionSphereMaxIndex = 0;
 const uint32_t gOccTestOcclusionSphereIndex = 1;
 
@@ -1207,7 +1202,7 @@ public:
             QueryData occlusionData = {};
             getQueryData(pRenderer, pOcclusionQueryPool[gFrameIndex], gOccTestOcclusionSphereMaxIndex, &occlusionData);
             const uint64_t maxOcclusion = occlusionData.mOcclusionCounts;
-            getQueryData(pRenderer, pOcclusionQueryPool[gFrameIndex], gOccTestOcclusionSphereIndex * gViewCount, &occlusionData);
+            getQueryData(pRenderer, pOcclusionQueryPool[gFrameIndex], gOccTestOcclusionSphereIndex * VR_MULTIVIEW_COUNT, &occlusionData);
             const uint64_t testOcclusion = occlusionData.mOcclusionCounts;
             float          visibility = ((maxOcclusion == 0.0f) ? 0.0f : (((float)testOcclusion) / ((float)maxOcclusion))) * 100.0f;
             bformat(&gOcclusionbstr, "Visible texels %u | Total texels %u | (%f%%)", testOcclusion, maxOcclusion, visibility);
@@ -1305,7 +1300,7 @@ public:
 
             cmdBindDescriptorSet(cmd, gFrameIndex, pDescriptorSetFramePerFrame);
 
-            occlusionQueryDesc.mIndex = gOccTestOcclusionSphereIndex * gViewCount;
+            occlusionQueryDesc.mIndex = gOccTestOcclusionSphereIndex * VR_MULTIVIEW_COUNT;
             cmdBeginQuery(cmd, pOcclusionQueryPool[gFrameIndex], &occlusionQueryDesc);
             cmdBindVertexBuffer(cmd, 1, &pSphereVertexBuffer, &sphereStride, NULL);
             cmdDraw(cmd, gNumberOfSpherePoints / 6, 0);

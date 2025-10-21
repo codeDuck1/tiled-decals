@@ -2638,7 +2638,7 @@ public:
         Vector3 stickPos = (gStickFigureAnimObject[0].mJointWorldMats[0])[3].getXYZ();
         gAimTarget = Point3(sinf(time * .5f), cosf(time * .25f), cosf(time) * .5f + .5f);
 
-        gUniformDataTarget.mViewMatrix = PRIMARY_CAMERA_MAT(viewMat);
+        gUniformDataTarget.mViewMatrix = viewMat.mMatrices[MONO_CAMERA_VIEW_INDEX];
         gUniformDataTarget.mProjectView = projViewMat;
         gUniformDataTarget.mLightPosition = Vector4(lightPos);
         gUniformDataTarget.mLightColor = Vector4(lightColor);
@@ -2745,7 +2745,7 @@ public:
 
             gOzzLogoAnimObject.mJointWorldMats[gCameraIndex] = mat4::scale(vec3(0));
 
-            gOzzLogoSkeletonBatcher.SetSharedUniforms(projViewMat, PRIMARY_CAMERA_MAT(viewMat), lightPos, lightColor);
+            gOzzLogoSkeletonBatcher.SetSharedUniforms(projViewMat, viewMat.mMatrices[MONO_CAMERA_VIEW_INDEX], lightPos, lightColor);
         }
         else
         {
@@ -2753,7 +2753,7 @@ public:
         }
 
         // Update uniforms that will be shared between all skeletons
-        gSkeletonBatcher.SetSharedUniforms(projViewMat, PRIMARY_CAMERA_MAT(viewMat), lightPos, lightColor);
+        gSkeletonBatcher.SetSharedUniforms(projViewMat, viewMat.mMatrices[MONO_CAMERA_VIEW_INDEX], lightPos, lightColor);
         /************************************************************************/
         // Attached object
         /************************************************************************/

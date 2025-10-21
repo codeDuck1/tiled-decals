@@ -836,7 +836,7 @@ public:
         getHiresTimerUSec(&gAnimationUpdateTimer, true);
 
         // Update uniforms that will be shared between all skeletons
-        gSkeletonBatcher.SetSharedUniforms(projViewMat, PRIMARY_CAMERA_MAT(viewMat), lightPos, lightColor);
+        gSkeletonBatcher.SetSharedUniforms(projViewMat, viewMat.mMatrices[MONO_CAMERA_VIEW_INDEX], lightPos, lightColor);
 
         for (uint i = 0; i < pGeomData->mJointCount; ++i)
         {

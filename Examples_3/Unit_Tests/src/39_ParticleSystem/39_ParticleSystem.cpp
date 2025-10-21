@@ -4820,7 +4820,7 @@ public:
         // Update visibility buffer uniforms
         /***********************************/
         mat4 vbCameraModel = mat4::identity();
-        mat4 vbCameraView = pCamera->getViewMatrix().mCamera;
+        mat4 vbCameraView = pCamera->getViewMatrix().mMatrices[MONO_CAMERA_VIEW_INDEX];
 
         float4      lightColor = float4(1.0f, 1.0f, 0.9f, 1.0f);
         float       timeOfTheDay = (gSunControl.x + PI) / (2 * PI);
@@ -4923,7 +4923,7 @@ public:
         RenderTarget* finalTarget = pSwapChain->ppRenderTargets[frameIdx];
         currentFrame->gPerFrameUniformData.camPos = (vec4(pCamera->getViewPosition()));
         currentFrame->gPerFrameUniformData.viewMat = transpose(vbCameraView);
-        currentFrame->gPerFrameUniformData.invProj = inverse(cameraProj.mCamera);
+        currentFrame->gPerFrameUniformData.invProj = inverse(cameraProj.mMatrices[MONO_CAMERA_VIEW_INDEX]);
         currentFrame->gPerFrameUniformData.lightDir = (vec4(lightDir));
         currentFrame->gPerFrameUniformData.timeOfDay = timeOfTheDay;
         currentFrame->gPerFrameUniformData.indirectLightIntensity = dayNightTransitionMultiplier;
@@ -4980,10 +4980,10 @@ public:
             camMatMulMat4(&currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp, &vbCameraModel);
 
         // Shadow map view
-        currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp.mCamera = lightProj * lightView;
+        currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp.mMatrices[MONO_CAMERA_VIEW_INDEX] = lightProj * lightView;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].invVP =
             camMatInverse(&currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp);
-        currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].projection.mCamera = lightProj;
+        currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].projection.mMatrices[MONO_CAMERA_VIEW_INDEX] = lightProj;
         currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].mvp = currentFrame->gPerFrameVBUniformData.transform[VIEW_SHADOW].vp;
 
         // Point light cubemaps view
@@ -5084,12 +5084,12 @@ public:
         /*********************************************************/
         // Update particle system uniforms
         /*********************************************************/
-        mat4     cameraView = pCamera->getViewMatrix().mCamera;
+        mat4     cameraView = pCamera->getViewMatrix().mMatrices[MONO_CAMERA_VIEW_INDEX];
         uint32_t prevFrameIdx = currentFrameIdx == 0 ? (gDataBufferCount - 1) : currentFrameIdx - 1;
         pParticleSystemConstantData[currentFrameIdx].PrevViewProjTransform = pParticleSystemConstantData[prevFrameIdx].ViewProjTransform;
         pParticleSystemConstantData[currentFrameIdx].ViewTransform = cameraView;
-        pParticleSystemConstantData[currentFrameIdx].ProjTransform = cameraProj.mCamera;
-        pParticleSystemConstantData[currentFrameIdx].ViewProjTransform = cameraProj.mCamera * cameraView;
+        pParticleSystemConstantData[currentFrameIdx].ProjTransform = cameraProj.mMatrices[MONO_CAMERA_VIEW_INDEX];
+        pParticleSystemConstantData[currentFrameIdx].ViewProjTransform = cameraProj.mMatrices[MONO_CAMERA_VIEW_INDEX] * cameraView;
         pParticleSystemConstantData[currentFrameIdx].InvViewProjTransform =
             inverse(pParticleSystemConstantData[currentFrameIdx].ViewProjTransform);
         pParticleSystemConstantData[currentFrameIdx].CameraPosition = float4((pCamera->getViewPosition()), 1.0f);
@@ -5188,17 +5188,21 @@ public:
         {
             float   aspectRatio = (float)width / (float)height;
             uint8_t prevIndex = (frameIdx + gDataBufferCount - 1) % gDataBufferCount;
-            gUniformDataGI[frameIdx].prevViewProj = gPerFrame[prevIndex].gPerFrameVBUniformData.transform[VIEW_CAMERA].vp.mCamera;
+            gUniformDataGI[frameIdx].prevViewProj =
+                gPerFrame[prevIndex].gPerFrameVBUniformData.transform[VIEW_CAMERA].vp.mMatrices[MONO_CAMERA_VIEW_INDEX];
             gUniformDataGI[frameIdx].prevInvViewProj =
-                inverse(gPerFrame[prevIndex].gPerFrameVBUniformData.transform[VIEW_CAMERA].vp.mCamera);
+                inverse(gPerFrame[prevIndex].gPerFrameVBUniformData.transform[VIEW_CAMERA].vp.mMatrices[MONO_CAMERA_VIEW_INDEX]);
             gUniformDataGI[frameIdx].prevView = gUniformDataGI[prevIndex].view;
             gUniformDataGI[frameIdx].prevCamPos = gPerFrame[prevIndex].gPerFrameUniformData.camPos;
             gUniformDataGI[frameIdx].deltaCamPos = (vec4(pCamera->getViewPosition())) - gPerFrame[prevIndex].gPerFrameUniformData.camPos;
             gUniformDataGI[frameIdx].view = vbCameraView;
-            gUniformDataGI[frameIdx].proj = currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].projection.mCamera;
-            gUniformDataGI[frameIdx].viewProj = currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp.mCamera;
+            gUniformDataGI[frameIdx].proj =
+                currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].projection.mMatrices[MONO_CAMERA_VIEW_INDEX];
+            gUniformDataGI[frameIdx].viewProj =
+                currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].vp.mMatrices[MONO_CAMERA_VIEW_INDEX];
             gUniformDataGI[frameIdx].invView = inverse(vbCameraView);
-            gUniformDataGI[frameIdx].invProj = inverse(currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].projection.mCamera);
+            gUniformDataGI[frameIdx].invProj =
+                inverse(currentFrame->gPerFrameVBUniformData.transform[VIEW_CAMERA].projection.mMatrices[MONO_CAMERA_VIEW_INDEX]);
             // Modulating frame index to keep within a reasonable range for precision
             gUniformDataGI[frameIdx].frameIdx = uint32_t(gFrameCount % (1 << 16));
             gUniformDataGI[frameIdx].secondBounceEnabled = uint32_t(gSecondBounceEnabled);
@@ -7776,12 +7780,12 @@ void Particle_System::computeVolumetricScattering(Cmd* cmd, ProfileToken token, 
     VolumetricConstantData uniformData;
     CameraMatrix           viewMat = pCamera->getViewMatrix();
     gNoiseOffset = float(fmod(gNoiseOffset + gNoiseSpeed * 0.1, 19.9));
-    uniformData.mvp = gPerFrame[frameIdx].gPerFrameVBUniformData.transform[VIEW_CAMERA].mvp.mCamera;
-    uniformData.invView = camMatInverse(&viewMat).mCamera;
+    uniformData.mvp = gPerFrame[frameIdx].gPerFrameVBUniformData.transform[VIEW_CAMERA].mvp.mMatrices[MONO_CAMERA_VIEW_INDEX];
+    uniformData.invView = camMatInverse(&viewMat).mMatrices[MONO_CAMERA_VIEW_INDEX];
     uniformData.prevMVP = gPrevMVPMat;
     uniformData.prevView = gPrevView;
     gPrevMVPMat = uniformData.mvp;
-    gPrevView = viewMat.mCamera;
+    gPrevView = viewMat.mMatrices[MONO_CAMERA_VIEW_INDEX];
 
     float fovx = pCamera->getProjectionParameters().mFovxRadians;
     float aspect = pCamera->getProjectionParameters().mAspectInverse;

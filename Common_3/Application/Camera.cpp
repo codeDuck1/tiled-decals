@@ -319,18 +319,18 @@ CameraMatrix FpsCamera::getViewMatrix() const
     mat4         r = mat4::rotationXY(-viewRotation.x, -viewRotation.y);
 
 #if !defined(QUEST_VR)
-    result.mCamera = r;
+    result.mMatrices[MONO_CAMERA_VIEW_INDEX] = r;
     vec4 t = r * vec4(-viewPosition, 1.0f);
-    result.mCamera.setTranslation(t.getXYZ());
+    result.mMatrices[MONO_CAMERA_VIEW_INDEX].setTranslation(t.getXYZ());
 #else
-    GetOpenXRViewMatrix(LEFT_EYE_VIEW, &result.mLeftEye);
-    GetOpenXRViewMatrix(RIGHT_EYE_VIEW, &result.mRightEye);
-    result.mLeftEye = result.mLeftEye * r;
-    result.mRightEye = result.mRightEye * r;
-    vec4 tLeft = result.mLeftEye * vec4(-viewPosition, 1.0f);
-    vec4 tRight = result.mRightEye * vec4(-viewPosition, 1.0f);
-    result.mLeftEye.setTranslation(tLeft.getXYZ());
-    result.mRightEye.setTranslation(tRight.getXYZ());
+    GetOpenXRViewMatrix(LEFT_EYE_VIEW_INDEX, &result.mMatrices[LEFT_EYE_VIEW_INDEX]);
+    GetOpenXRViewMatrix(RIGHT_EYE_VIEW_INDEX, &result.mMatrices[RIGHT_EYE_VIEW_INDEX]);
+    result.mMatrices[LEFT_EYE_VIEW_INDEX] = result.mMatrices[LEFT_EYE_VIEW_INDEX] * r;
+    result.mMatrices[RIGHT_EYE_VIEW_INDEX] = result.mMatrices[RIGHT_EYE_VIEW_INDEX] * r;
+    vec4 tLeft = result.mMatrices[LEFT_EYE_VIEW_INDEX] * vec4(-viewPosition, 1.0f);
+    vec4 tRight = result.mMatrices[RIGHT_EYE_VIEW_INDEX] * vec4(-viewPosition, 1.0f);
+    result.mMatrices[LEFT_EYE_VIEW_INDEX].setTranslation(tLeft.getXYZ());
+    result.mMatrices[RIGHT_EYE_VIEW_INDEX].setTranslation(tRight.getXYZ());
 #endif // QUEST_VR
 
     return result;
@@ -341,15 +341,15 @@ CameraMatrix FpsCamera::getInverseViewMatrix() const
     CameraMatrix result;
 
 #if !defined(QUEST_VR)
-    result.mCamera = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
-    result.mCamera.setTranslation(viewPosition);
+    result.mMatrices[MONO_CAMERA_VIEW_INDEX] = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
+    result.mMatrices[MONO_CAMERA_VIEW_INDEX].setTranslation(viewPosition);
 #else
-    GetOpenXRViewMatrix(LEFT_EYE_VIEW, &result.mLeftEye);
-    GetOpenXRViewMatrix(RIGHT_EYE_VIEW, &result.mRightEye);
+    GetOpenXRViewMatrix(LEFT_EYE_VIEW_INDEX, &result.mMatrices[LEFT_EYE_VIEW_INDEX]);
+    GetOpenXRViewMatrix(RIGHT_EYE_VIEW_INDEX, &result.mMatrices[RIGHT_EYE_VIEW_INDEX]);
     mat4 m = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
     m.setTranslation(viewPosition);
-    result.mLeftEye = result.mLeftEye * m;
-    result.mRightEye = result.mRightEye * m;
+    result.mMatrices[LEFT_EYE_VIEW_INDEX] = result.mMatrices[LEFT_EYE_VIEW_INDEX] * m;
+    result.mMatrices[RIGHT_EYE_VIEW_INDEX] = result.mMatrices[RIGHT_EYE_VIEW_INDEX] * m;
 #endif // QUEST_VR
 
     return result;
@@ -398,14 +398,14 @@ public:
     {
         CameraMatrix result;
 #if !defined(QUEST_VR)
-        result.mCamera = mat4::rotationXY(-viewRotation.x, -viewRotation.y);
-        vec4 t = result.mCamera * vec4(-viewPosition, 1.0f);
-        result.mCamera.setTranslation(t.getXYZ());
+        result.mMatrices[MONO_CAMERA_VIEW_INDEX] = mat4::rotationXY(-viewRotation.x, -viewRotation.y);
+        vec4 t = result.mMatrices[MONO_CAMERA_VIEW_INDEX] * vec4(-viewPosition, 1.0f);
+        result.mMatrices[MONO_CAMERA_VIEW_INDEX].setTranslation(t.getXYZ());
 #else
-        result.mLeftEye = mat4::rotationXY(-viewRotation.x, -viewRotation.y);
-        vec4 t = result.mLeftEye * vec4(-viewPosition, 1.0f);
-        result.mLeftEye.setTranslation(t.getXYZ());
-        result.mRightEye = result.mLeftEye;
+        result.mMatrices[LEFT_EYE_VIEW_INDEX] = mat4::rotationXY(-viewRotation.x, -viewRotation.y);
+        vec4 t = result.mMatrices[LEFT_EYE_VIEW_INDEX] * vec4(-viewPosition, 1.0f);
+        result.mMatrices[LEFT_EYE_VIEW_INDEX].setTranslation(t.getXYZ());
+        result.mMatrices[RIGHT_EYE_VIEW_INDEX] = result.mMatrices[LEFT_EYE_VIEW_INDEX];
 #endif // QUEST_VR
         return result;
     }
@@ -414,12 +414,12 @@ public:
     {
         CameraMatrix result;
 #if !defined(QUEST_VR)
-        result.mCamera = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
-        result.mCamera.setTranslation(viewPosition);
+        result.mMatrices[MONO_CAMERA_VIEW_INDEX] = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
+        result.mMatrices[MONO_CAMERA_VIEW_INDEX].setTranslation(viewPosition);
 #else
-        result.mLeftEye = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
-        result.mLeftEye.setTranslation(viewPosition);
-        result.mRightEye = result.mLeftEye;
+        result.mMatrices[LEFT_EYE_VIEW_INDEX] = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
+        result.mMatrices[LEFT_EYE_VIEW_INDEX].setTranslation(viewPosition);
+        result.mMatrices[RIGHT_EYE_VIEW_INDEX] = result.mMatrices[LEFT_EYE_VIEW_INDEX];
 #endif // QUEST_VR
 
         return result;
@@ -575,18 +575,18 @@ CameraMatrix DynamicCamera::getViewMatrix() const
     mat4         r = mat4::rotationXY(-viewRotation.x, -viewRotation.y);
 
 #if !defined(QUEST_VR)
-    result.mCamera = r;
+    result.mMatrices[MONO_CAMERA_VIEW_INDEX] = r;
     vec4 t = r * vec4(-viewPosition, 1.0f);
-    result.mCamera.setTranslation(t.getXYZ());
+    result.mMatrices[MONO_CAMERA_VIEW_INDEX].setTranslation(t.getXYZ());
 #else
-    GetOpenXRViewMatrix(LEFT_EYE_VIEW, &result.mLeftEye);
-    GetOpenXRViewMatrix(RIGHT_EYE_VIEW, &result.mRightEye);
-    result.mLeftEye = result.mLeftEye * r;
-    result.mRightEye = result.mRightEye * r;
-    vec4 tLeft = result.mLeftEye * vec4(-viewPosition, 1.0f);
-    vec4 tRight = result.mRightEye * vec4(-viewPosition, 1.0f);
-    result.mLeftEye.setTranslation(tLeft.getXYZ());
-    result.mRightEye.setTranslation(tRight.getXYZ());
+    GetOpenXRViewMatrix(LEFT_EYE_VIEW_INDEX, &result.mMatrices[LEFT_EYE_VIEW_INDEX]);
+    GetOpenXRViewMatrix(RIGHT_EYE_VIEW_INDEX, &result.mMatrices[RIGHT_EYE_VIEW_INDEX]);
+    result.mMatrices[LEFT_EYE_VIEW_INDEX] = result.mMatrices[LEFT_EYE_VIEW_INDEX] * r;
+    result.mMatrices[RIGHT_EYE_VIEW_INDEX] = result.mMatrices[RIGHT_EYE_VIEW_INDEX] * r;
+    vec4 tLeft = result.mMatrices[LEFT_EYE_VIEW_INDEX] * vec4(-viewPosition, 1.0f);
+    vec4 tRight = result.mMatrices[RIGHT_EYE_VIEW_INDEX] * vec4(-viewPosition, 1.0f);
+    result.mMatrices[LEFT_EYE_VIEW_INDEX].setTranslation(tLeft.getXYZ());
+    result.mMatrices[RIGHT_EYE_VIEW_INDEX].setTranslation(tRight.getXYZ());
 #endif // QUEST_VR
 
     return result;
@@ -597,15 +597,15 @@ CameraMatrix DynamicCamera::getInverseViewMatrix() const
     CameraMatrix result;
 
 #if !defined(QUEST_VR)
-    result.mCamera = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
-    result.mCamera.setTranslation(viewPosition);
+    result.mMatrices[MONO_CAMERA_VIEW_INDEX] = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
+    result.mMatrices[MONO_CAMERA_VIEW_INDEX].setTranslation(viewPosition);
 #else
-    GetOpenXRViewMatrix(LEFT_EYE_VIEW, &result.mLeftEye);
-    GetOpenXRViewMatrix(RIGHT_EYE_VIEW, &result.mRightEye);
+    GetOpenXRViewMatrix(LEFT_EYE_VIEW_INDEX, &result.mMatrices[LEFT_EYE_VIEW_INDEX]);
+    GetOpenXRViewMatrix(RIGHT_EYE_VIEW_INDEX, &result.mMatrices[RIGHT_EYE_VIEW_INDEX]);
     mat4 m = transpose(mat4::rotationXY(-viewRotation.x, -viewRotation.y));
     m.setTranslation(viewPosition);
-    result.mLeftEye = result.mLeftEye * m;
-    result.mRightEye = result.mRightEye * m;
+    result.mMatrices[LEFT_EYE_VIEW_INDEX] = result.mMatrices[LEFT_EYE_VIEW_INDEX] * m;
+    result.mMatrices[RIGHT_EYE_VIEW_INDEX] = result.mMatrices[RIGHT_EYE_VIEW_INDEX] * m;
 #endif // QUEST_VR
 
     return result;

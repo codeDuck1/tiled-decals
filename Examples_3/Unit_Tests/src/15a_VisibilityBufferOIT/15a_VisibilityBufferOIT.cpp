@@ -4421,7 +4421,8 @@ public:
         // Cache eye position in object space for cluster culling on the CPU
         currentFrame->gEyeObjectSpace[VIEW_SHADOW] = (inverse(lightView * lightModel) * vec4(0, 0, 0, 1)).getXYZ();
         currentFrame->gEyeObjectSpace[VIEW_CAMERA] =
-            (inverse(cameraView.mCamera * cameraModel) * vec4(0, 0, 0, 1)).getXYZ(); // vec4(0,0,0,1) is the camera position in eye space
+            (inverse(cameraView.mMatrices[MONO_CAMERA_VIEW_INDEX] * cameraModel) * vec4(0, 0, 0, 1))
+                .getXYZ(); // vec4(0,0,0,1) is the camera position in eye space
         /************************************************************************/
         // Shading data
         /************************************************************************/
@@ -4432,8 +4433,10 @@ public:
         /************************************************************************/
         cameraView = camMatSetTranslation(&cameraView, vec3(0));
         currentFrame->gUniformDataSky.mCamPos = pCamera->getViewPosition();
-        currentFrame->gUniformDataSky.mProjectView = cameraProj.mCamera * cameraView.mCamera;
-        currentFrame->gUniformDataSkyTri.mInverseViewProjection = inverse(cameraProj.mCamera * cameraView.mCamera);
+        currentFrame->gUniformDataSky.mProjectView =
+            cameraProj.mMatrices[MONO_CAMERA_VIEW_INDEX] * cameraView.mMatrices[MONO_CAMERA_VIEW_INDEX];
+        currentFrame->gUniformDataSkyTri.mInverseViewProjection =
+            inverse(cameraProj.mMatrices[MONO_CAMERA_VIEW_INDEX] * cameraView.mMatrices[MONO_CAMERA_VIEW_INDEX]);
         /************************************************************************/
         // Tonemap
         /************************************************************************/

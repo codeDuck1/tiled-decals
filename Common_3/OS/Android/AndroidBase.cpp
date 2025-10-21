@@ -170,6 +170,7 @@ extern "C"
     extern void QueryOpenXRRefreshRates(float* outSupportedRefreshRates, uint32_t* outRefreshRatesCount, uint32_t* currentRefreshRateIndex);
     extern bool RequestOpenXRRefreshRate(float refreshRate);
     extern bool PollOpenXREvent(bool* exitRequired);
+    extern void BeginOpenXRFrame();
     extern void ExitOpenXRLoader();
 }
 
@@ -870,6 +871,13 @@ int AndroidMain(void* param, IApp* app)
             pApp->mSettings.mQuit = true;
             continue;
         }
+
+#ifdef QUEST_VR
+        if (xrSessionStarted)
+        {
+            BeginOpenXRFrame();
+        }
+#endif
 
         // UPDATE BASE INTERFACES
         updateBaseSubsystems(android_app, deltaTime, baseSubsystemAppDrawn);

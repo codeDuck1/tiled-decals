@@ -1007,7 +1007,7 @@ public:
         const float  nearPlane = 0.1f;
         const float  farPlane = 1000.0f;
         CameraMatrix projMat = camMatPerspectiveReverseZ(horizontalFov, aspectInverse, nearPlane, farPlane);
-        gUniformData.mProjectView = camMatMul(&projMat, &viewMat).mCamera;
+        gUniformData.mProjectView = camMatMul(&projMat, &viewMat).mMatrices[MONO_CAMERA_VIEW_INDEX];
 
         // point light parameters
         gUniformData.mLightPosition = vec3(0, 0, 0);
@@ -1036,7 +1036,7 @@ public:
         }
 
         viewMat = camMatSetTranslation(&viewMat, vec3(0));
-        gUniformData.mSkyProjectView = camMatMul(&projMat, &viewMat).mCamera;
+        gUniformData.mSkyProjectView = camMatMul(&projMat, &viewMat).mMatrices[MONO_CAMERA_VIEW_INDEX];
     }
 
     void Draw()

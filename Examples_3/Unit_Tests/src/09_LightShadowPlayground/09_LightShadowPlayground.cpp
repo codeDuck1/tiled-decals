@@ -2319,7 +2319,7 @@ public:
         vec2 vertices[numVertices];
         vertices[0] = vec2(projectedFrustumPos.x, projectedFrustumPos.y);
 
-        mat4 projMat = PRIMARY_CAMERA_MAT(projection.mProjMat);
+        mat4 projMat = projection.mProjMat.mMatrices[MONO_CAMERA_VIEW_INDEX];
 
         float hz = Project(vec3(0, 0, frustumZMaxOverride), 1.f, projMat).z;
 
@@ -2330,7 +2330,7 @@ public:
             vec3(-1.0f, +1.0f, hz),
         };
 
-        mat4 tm = viewProj * PRIMARY_CAMERA_MAT(projection.mInvViewProjMat);
+        mat4 tm = viewProj * projection.mInvViewProjMat.mMatrices[MONO_CAMERA_VIEW_INDEX];
         for (uint32_t i = 1; i < numVertices; ++i)
         {
             vec3 indxProjectedFrustumPos = Project(frustumCorners[i - 1], 1.f, tm);
@@ -3001,7 +3001,7 @@ public:
         for (int32_t i = 0; i < MESH_COUNT; ++i)
         {
             gMeshASMProjectionInfoUniformData[0][gFrameIndex].mWorldViewProjMat =
-                PRIMARY_CAMERA_MAT(renderProjectionData.mViewProjMat) * gMeshInfoData[i].mWorldMat;
+                renderProjectionData.mViewProjMat.mMatrices[MONO_CAMERA_VIEW_INDEX] * gMeshInfoData[i].mWorldMat;
             gMeshASMProjectionInfoUniformData[0][gFrameIndex].mViewID = VIEW_SHADOW + tileIndex;
         }
 
@@ -3362,7 +3362,7 @@ public:
         lightCamera->moveTo(vec3(0.f));
         lightCamera->lookAt(-m_lightDir);
 
-        m_lightRotMat = PRIMARY_CAMERA_MAT(lightCamera->getViewMatrix());
+        m_lightRotMat = lightCamera->getViewMatrix().mMatrices[MONO_CAMERA_VIEW_INDEX];
         m_invLightRotMat = inverse(m_lightRotMat);
 
         static uint32_t s_IDGen = 1;
@@ -3834,7 +3834,7 @@ private:
             m_indexViewMat = renderProjection.mViewMat;
 
             static const mat4 screenToTexCoordMatrix = mat4::translation(vec3(0.5f, 0.5f, 0.f)) * mat4::scale(vec3(0.5f, -0.5f, 1.f));
-            m_indexTexMat = screenToTexCoordMatrix * PRIMARY_CAMERA_MAT(renderProjection.mViewProjMat);
+            m_indexTexMat = screenToTexCoordMatrix * renderProjection.mViewProjMat.mMatrices[MONO_CAMERA_VIEW_INDEX];
         }
     }
     void FillIndirectionTextureData(bool processLayers)
@@ -6205,14 +6205,8 @@ public:
         DispatchParams dispatchList[8] = {};
         int            dispatchCount = 0;
 
-        vec3 lightDir = normalize(-gCameraUniformData.mLight.mLightDir.getXYZ());
-        mat4 viewProject = PRIMARY_CAMERA_MAT(gCameraUniformData.mViewProject);
-#if defined(QUEST_VR)
-        if (viewIndex == RIGHT_EYE_VIEW_INDEX)
-        {
-            viewProject = gCameraUniformData.mViewProject.mRightEye;
-        }
-#endif
+        vec3      lightDir = normalize(-gCameraUniformData.mLight.mLightDir.getXYZ());
+        mat4      viewProject = gCameraUniformData.mViewProject.mMatrices[viewIndex];
         vec4      lightProjection = viewProject * vec4(lightDir, 0.0f);
         const int waveSize = 64;
 
@@ -6691,7 +6685,7 @@ public:
         prerenderIndirectionRenderData.m_pGraphicsPipeline = pPipelineASMFillIndirection;
 
         ASMProjectionData mainViewProjection;
-        mainViewProjection.mViewMat = PRIMARY_CAMERA_MAT(gCameraUniformData.mView);
+        mainViewProjection.mViewMat = gCameraUniformData.mView.mMatrices[MONO_CAMERA_VIEW_INDEX];
         mainViewProjection.mProjMat = gCameraUniformData.mProject;
         mainViewProjection.mInvViewMat = inverse(mainViewProjection.mViewMat);
         mainViewProjection.mInvProjMat = camMatInverse(&mainViewProjection.mProjMat);
@@ -6707,7 +6701,7 @@ public:
             for (size_t i = 0; i < size; i++)
             {
                 gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW + i] =
-                    (PRIMARY_CAMERA_MAT(renderBatchProjection[i]->mInvViewProjMat) * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
+                    (renderBatchProjection[i]->mInvViewProjMat.mMatrices[MONO_CAMERA_VIEW_INDEX] * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
                 gVBConstants[gFrameIndex].transform[VIEW_SHADOW + i].mvp =
                     camMatMulMat4(&renderBatchProjection[i]->mViewProjMat, &gMeshInfoData[0].mWorldMat);
@@ -6718,7 +6712,7 @@ public:
                 gVBConstants[gFrameIndex].numViewports = (uint32_t)size + 1;
 #ifdef QUEST_VR
                 gVBConstants[gFrameIndex].cullingMVP[VIEW_SHADOW + i] =
-                    PRIMARY_CAMERA_MAT(gVBConstants[gFrameIndex].transform[VIEW_SHADOW + i].mvp);
+                    gVBConstants[gFrameIndex].transform[VIEW_SHADOW + i].mvp.mMatrices[MONO_CAMERA_VIEW_INDEX];
 #endif
             }
             tf_free(renderBatchProjection);
@@ -6728,7 +6722,7 @@ public:
     void drawASM(Cmd* cmd)
     {
         ASMProjectionData mainViewProjection;
-        mainViewProjection.mViewMat = PRIMARY_CAMERA_MAT(gCameraUniformData.mView);
+        mainViewProjection.mViewMat = gCameraUniformData.mView.mMatrices[MONO_CAMERA_VIEW_INDEX];
         mainViewProjection.mProjMat = gCameraUniformData.mProject;
         mainViewProjection.mInvViewMat = inverse(mainViewProjection.mViewMat);
         mainViewProjection.mInvProjMat = camMatInverse(&mainViewProjection.mProjMat);
@@ -6792,8 +6786,8 @@ public:
 
         gCameraUniformData.mTwoOverRes = { 2.0f / float(width), 2.0f / float(height) };
 
-        float depthMul = PRIMARY_CAMERA_MAT(projMat)[2][2];
-        float depthAdd = PRIMARY_CAMERA_MAT(projMat)[3][2];
+        float depthMul = projMat.mMatrices[MONO_CAMERA_VIEW_INDEX][2][2];
+        float depthAdd = projMat.mMatrices[MONO_CAMERA_VIEW_INDEX][3][2];
 
         if (depthAdd == 0.f)
         {
@@ -6801,7 +6795,7 @@ public:
             depthAdd = 0.00000001f;
         }
 
-        if (PRIMARY_CAMERA_MAT(projMat)[3][3] < 1.0f)
+        if (projMat.mMatrices[MONO_CAMERA_VIEW_INDEX][3][3] < 1.0f)
         {
             float subtractValue = depthMul / depthAdd;
             subtractValue -= 0.00000001f;
@@ -6812,10 +6806,10 @@ public:
         /************************************************************************/
         // Skybox
         /************************************************************************/
-        PRIMARY_CAMERA_MAT(viewMat).setTranslation(vec3(0));
-#ifdef QUEST_VR
-        viewMat.mRightEye.setTranslation(vec3(0));
-#endif
+        for (uint32_t viewIndex = 0; viewIndex < VR_MULTIVIEW_COUNT; ++viewIndex)
+        {
+            viewMat.mMatrices[viewIndex].setTranslation(vec3(0));
+        }
         CameraMatrix viewProj = camMatMul(&projMat, &viewMat);
         gCameraUniformData.mInverseSkyViewProject = camMatInverse(&viewProj);
 
@@ -6868,7 +6862,7 @@ public:
 
         // only for view camera, for shadow it depends on the alggorithm being used
         gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_CAMERA] =
-            (PRIMARY_CAMERA_MAT(gCameraUniformData.mInvView) * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
+            (gCameraUniformData.mInvView.mMatrices[MONO_CAMERA_VIEW_INDEX] * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
         gVBConstants[gFrameIndex].transform[VIEW_CAMERA].mvp = camMatMulMat4(&gCameraUniformData.mViewProject, &gMeshInfoData[0].mWorldMat);
         gVBConstants[gFrameIndex].cullingViewports[VIEW_CAMERA].windowSize = { (float)gSceneRes.mWidth, (float)gSceneRes.mHeight };
@@ -6876,7 +6870,7 @@ public:
 #ifdef QUEST_VR
         mat4 superFrustumView;
         mat4 superFrustumProject;
-        camMatSuperFrustumReverseZ(&gCameraUniformData.mView, nearValue, farValue, &superFrustumView, &superFrustumProject);
+        camMatSuperFrustum(&gCameraUniformData.mView, nearValue, farValue, &superFrustumView, &superFrustumProject, false);
         gVBConstants[gFrameIndex].cullingMVP[VIEW_CAMERA] = (superFrustumProject * superFrustumView) * gMeshInfoData[0].mWorldMat;
 #endif
         gVBConstants[gFrameIndex].numViewports = 2;
@@ -6926,12 +6920,14 @@ public:
             gPerFrameData[gFrameIndex].gEyeObjectSpace[VIEW_SHADOW] =
                 (inverse(gCameraUniformData.mLight.mLightViewProj) * vec4(0.f, 0.f, 0.f, 1.f)).getXYZ();
 
-            PRIMARY_CAMERA_MAT(gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp) =
-                gCameraUniformData.mLight.mLightViewProj * gMeshInfoData[0].mWorldMat;
+            for (uint32_t viewIndex = 0; viewIndex < VR_MULTIVIEW_COUNT; ++viewIndex)
+            {
+                gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp.mMatrices[viewIndex] =
+                    gCameraUniformData.mLight.mLightViewProj * gMeshInfoData[0].mWorldMat;
+            }
 #ifdef QUEST_VR
-            gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp.mRightEye =
-                PRIMARY_CAMERA_MAT(gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp);
-            gVBConstants[gFrameIndex].cullingMVP[VIEW_SHADOW] = PRIMARY_CAMERA_MAT(gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp);
+            gVBConstants[gFrameIndex].cullingMVP[VIEW_SHADOW] =
+                gVBConstants[gFrameIndex].transform[VIEW_SHADOW].mvp.mMatrices[MONO_CAMERA_VIEW_INDEX];
 #endif
             gVBConstants[gFrameIndex].cullingViewports[VIEW_SHADOW].sampleCount = 1;
 
