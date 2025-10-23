@@ -228,11 +228,17 @@ bool LuaManagerImpl::SetUpdatableScript(const char* scriptFile, const char* upda
     RegisterLuaManagerForLuaState(m_UpdatableScriptLuaState);
     RegisterFunctionsForState(m_UpdatableScriptLuaState);
 
-    bassigncstr(&m_UpdateFunctionName, updateFunctionName);
-    ASSERT(!bownsdata(&m_UpdateFunctionName));
+    if ((void*)m_UpdateFunctionName.data != (void*)updateFunctionName)
+    {
+        bassigncstr(&m_UpdateFunctionName, updateFunctionName);
+        ASSERT(!bownsdata(&m_UpdateFunctionName));
+    }
 
-    bassigncstr(&m_UpdatableScriptExitName, exitFunctionName);
-    ASSERT(!bownsdata(&m_UpdatableScriptExitName));
+    if ((void*)m_UpdatableScriptExitName.data != (void*)exitFunctionName)
+    {
+        bassigncstr(&m_UpdatableScriptExitName, exitFunctionName);
+        ASSERT(!bownsdata(&m_UpdatableScriptExitName));
+    }
 
     m_UpdatableScriptFile = scriptFile;
 

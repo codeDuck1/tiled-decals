@@ -338,9 +338,9 @@ void exitStreamingInterface()
     for (uint32_t i = 0; i < gStreamer->mZonesCount; i++)
     {
         StreamingZone* currZone = gStreamer->pZones + i;
-        if (gStreamer->pTextureReferenceCount[currZone->colorTexID] > 0)
+        if (currZone->colorTexID != TEX_IDX_INVALID)
         {
-            if (currZone->colorTexID != TEX_IDX_INVALID)
+            if (gStreamer->pTextureReferenceCount[currZone->colorTexID] > 0)
             {
                 if (gStreamer->ppAllTextures[currZone->colorTexID])
                 {
@@ -349,9 +349,9 @@ void exitStreamingInterface()
                 }
             }
         }
-        if (gStreamer->pTextureReferenceCount[currZone->normTexID] > 0)
+        if (currZone->normTexID != TEX_IDX_INVALID)
         {
-            if (currZone->normTexID != TEX_IDX_INVALID)
+            if (gStreamer->pTextureReferenceCount[currZone->normTexID] > 0)
             {
                 if (gStreamer->ppAllTextures[currZone->normTexID])
                 {
@@ -360,9 +360,9 @@ void exitStreamingInterface()
                 }
             }
         }
-        if (gStreamer->pTextureReferenceCount[currZone->specTexID] > 0)
+        if (currZone->specTexID != TEX_IDX_INVALID)
         {
-            if (currZone->specTexID != TEX_IDX_INVALID)
+            if (gStreamer->pTextureReferenceCount[currZone->specTexID] > 0)
             {
                 if (gStreamer->ppAllTextures[currZone->specTexID])
                 {
