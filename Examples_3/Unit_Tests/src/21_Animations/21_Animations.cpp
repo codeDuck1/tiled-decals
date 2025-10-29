@@ -2676,7 +2676,7 @@ public:
                 gThreadData[taskCount].mDeltaTime = deltaTime;
                 gThreadData[taskCount].mNumberSystems = remainder;
 
-                threadSystemAddTask(gThreadSystem, AnimatedObjectThreadedUpdate, &gThreadData[taskCount]);
+                threadSystemAddTasks(gThreadSystem, AnimatedObjectThreadedUpdate, 1, 0, &gThreadData[taskCount]);
             }
         }
         else
@@ -2845,7 +2845,7 @@ public:
                 gThreadSkeletonData[taskCount].mNumberRigs = remainder;
                 gThreadSkeletonData[taskCount].mOffset = taskCount * gGrainSize;
 
-                threadSystemAddTask(gThreadSystem, SkeletonBatchUniformsThreaded, &gThreadSkeletonData[taskCount]);
+                threadSystemAddTasks(gThreadSystem, SkeletonBatchUniformsThreaded, 1, 0, &gThreadSkeletonData[taskCount]);
             }
 
             // Ensure all jobs are finished before proceeding

@@ -103,10 +103,13 @@ extern "C"
     };
 
     bool threadSystemInit(ThreadSystem* out, const struct ThreadSystemInitDesc* desc);
+
     void threadSystemExit(ThreadSystem* ts, const struct ThreadSystemExitDesc* desc);
 
+    // Calls to this function must be externally synchronized
     void threadSystemAddTasks(ThreadSystem ts, TaskFunc func, uint64_t count, uint64_t userSize, void* userArray);
 
+    // Calls to this function must be externally synchronized
 #define threadSystemAddTaskGroup(ts, func, count, userArray) threadSystemAddTasks(ts, func, count, sizeof *userArray, userArray)
 
     // returns result of expression "task is executed"
@@ -116,13 +119,11 @@ extern "C"
     // returns result of expression "no tasks scheduled and no tasks executed"
     bool threadSystemWaitIdleTimeout(ThreadSystem ts, uint32_t msTimeout);
 
+    void threadSystemWaitIdle(ThreadSystem ts);
+
     void threadSystemGetInfo(ThreadSystem ts, struct ThreadSystemInfo* outInfo);
 
-    static inline void threadSystemAddTask(ThreadSystem ts, TaskFunc func, void* user) { threadSystemAddTasks(ts, func, 1, 0, user); }
-
     static inline bool threadSystemIsIdle(ThreadSystem ts) { return threadSystemWaitIdleTimeout(ts, 0); }
-
-    static inline void threadSystemWaitIdle(ThreadSystem ts) { threadSystemWaitIdleTimeout(ts, UINT32_MAX); }
 
 #ifdef __cplusplus
 }
@@ -149,7 +150,7 @@ public:
 
     void exit(const struct ThreadSystemExitDesc* desc) { threadSystemExit(&threadSystem, desc); }
 
-    void addTask(TaskFunc func, void* data) const { threadSystemAddTask(threadSystem, func, data); }
+    void addTask(TaskFunc func, void* data) const { threadSystemAddTasks(threadSystem, func, 1, 0, data); }
 
     template<typename T>
     void addTasks(TaskFunc func, uint64_t count, T* dataArray) const

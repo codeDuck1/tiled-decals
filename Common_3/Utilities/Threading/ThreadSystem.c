@@ -32,8 +32,7 @@
 
 #include "Atomics.h"
 
-#define MAX_BUFFERED_TASKS                  1024
-#define THREAD_SYSTEM_WAIT_IDLE_SPIN_CYCLES 1000
+#define MAX_BUFFERED_TASKS 1024
 
 struct ThreadSystemTask
 {
@@ -49,10 +48,13 @@ struct ThreadSystemData
     ThreadHandle* pThreads;
 
     ThreadSemaphore mTasksSemaphore;
-    ThreadSemaphore mIdleSemaphore;
+
     tfrg_atomic32_t mActivatedThreadCount;
     tfrg_atomic32_t mThreadReferenceCount;
-    tfrg_atomic32_t mPendingTaskCount;
+
+    uint32_t          mWaitingTaskCount;
+    Mutex             mWaitingTaskCountMutex;
+    ConditionVariable mWaitIdleConditionVariable;
 
     bool mStopAbandon; // stop even if tasks are scheduled
     bool mStop;
@@ -68,7 +70,8 @@ static void threadSystemCleanup(struct ThreadSystemData* t)
     ASSERT(tfrg_atomic32_load_relaxed(&t->mThreadReferenceCount) == 0);
 
     exitThreadSemaphore(&t->mTasksSemaphore);
-    exitThreadSemaphore(&t->mIdleSemaphore);
+    exitMutex(&t->mWaitingTaskCountMutex);
+    exitConditionVariable(&t->mWaitIdleConditionVariable);
     exitThreadSemaphore(&t->mFreeTaskMemorySemaphore);
 
     tf_free(t);
@@ -86,7 +89,7 @@ static inline void releaseThreadSystemHandle(struct ThreadSystemData* t)
 static struct ThreadSystemTask getTask(struct ThreadSystemData* t, uint64_t tid)
 {
     struct ThreadSystemTask task = { 0 };
-    (void)tid;
+    UNREF_PARAM(tid);
 
     waitThreadSemaphore(&t->mTasksSemaphore, 1);
 
@@ -98,6 +101,24 @@ static struct ThreadSystemTask getTask(struct ThreadSystemData* t, uint64_t tid)
     signalThreadSemaphore(&t->mFreeTaskMemorySemaphore, 1);
 
     return task;
+}
+
+static void incrementWaitingTaskCount(struct ThreadSystemData* t, uint32_t amount)
+{
+    acquireMutex(&t->mWaitingTaskCountMutex);
+    t->mWaitingTaskCount += amount;
+    releaseMutex(&t->mWaitingTaskCountMutex);
+}
+
+static void decrementWaitingTaskCount(struct ThreadSystemData* t)
+{
+    acquireMutex(&t->mWaitingTaskCountMutex);
+    const bool wake = --t->mWaitingTaskCount == 0;
+    releaseMutex(&t->mWaitingTaskCountMutex);
+    if (wake)
+    {
+        wakeAllConditionVariable(&t->mWaitIdleConditionVariable);
+    }
 }
 
 static void taskThreadFunc(void* threadUserData)
@@ -118,10 +139,7 @@ static void taskThreadFunc(void* threadUserData)
         if (task.func)
         {
             task.func(task.user, tid);
-
-            int32_t last = tfrg_atomic32_add_relaxed(&t->mPendingTaskCount, -1);
-            if (last == 1)
-                signalThreadSemaphore(&t->mIdleSemaphore, 1);
+            decrementWaitingTaskCount(t);
         }
 
         task = getTask(t, tid);
@@ -159,7 +177,9 @@ bool threadSystemInit(ThreadSystem* out, const struct ThreadSystemInitDesc* desc
 
     if (!initThreadSemaphore(&t->mTasksSemaphore, 0, UINT32_MAX))
         success = false;
-    if (!initThreadSemaphore(&t->mIdleSemaphore, 0, 1))
+    if (!initMutex(&t->mWaitingTaskCountMutex))
+        success = false;
+    if (!initConditionVariable(&t->mWaitIdleConditionVariable))
         success = false;
     if (!initThreadSemaphore(&t->mFreeTaskMemorySemaphore, MAX_BUFFERED_TASKS, UINT32_MAX))
         success = false;
@@ -261,7 +281,6 @@ void threadSystemAddTasks(ThreadSystem thandle, TaskFunc func, uint64_t count, u
     {
         uint64_t thisCount = remaining_count > MAX_BUFFERED_TASKS ? MAX_BUFFERED_TASKS : remaining_count;
         waitThreadSemaphore(&t->mFreeTaskMemorySemaphore, (uint32_t)thisCount);
-
         for (uint64_t i = 0; i < thisCount; i += 1)
         {
             struct ThreadSystemTask* task = &t->mTaskRing[t->mTaskRingAllocateIndex];
@@ -271,7 +290,7 @@ void threadSystemAddTasks(ThreadSystem thandle, TaskFunc func, uint64_t count, u
             task->user = users ? ((uint8_t*)users + userIndex * userSize) : NULL;
             userIndex += 1;
         }
-        tfrg_atomic32_add_relaxed(&t->mPendingTaskCount, (uint32_t)thisCount);
+        incrementWaitingTaskCount(t, (uint32_t)thisCount);
         signalThreadSemaphore(&t->mTasksSemaphore, (uint32_t)thisCount);
         remaining_count -= MAX_BUFFERED_TASKS;
     }
@@ -289,10 +308,7 @@ bool threadSystemAssist(ThreadSystem thandle)
     if (task.func)
     {
         task.func(task.user, UINT64_MAX);
-
-        tfrg_atomic32_add_relaxed(&t->mPendingTaskCount, -1);
-        if (tfrg_atomic32_load_relaxed(&t->mPendingTaskCount) == 0)
-            signalThreadSemaphore(&t->mIdleSemaphore, 1);
+        decrementWaitingTaskCount(t);
     }
     return task.func;
 }
@@ -303,35 +319,44 @@ bool threadSystemWaitIdleTimeout(ThreadSystem thandle, uint32_t msTimeout)
     if (!t)
         return true;
 
-    int64_t startTime = getUSec(false) / 1000;
-
-    uint32_t spinCounter = 0;
-    while (spinCounter++ < THREAD_SYSTEM_WAIT_IDLE_SPIN_CYCLES)
+    const int64_t startTime = getUSec(false) / 1000;
+    acquireMutex(&t->mWaitingTaskCountMutex);
+    for (;;)
     {
-        if (getUSec(false) / 1000 - startTime >= msTimeout)
-            return false;
-
-        if (tfrg_atomic32_load_relaxed(&t->mPendingTaskCount) == 0)
+        if (t->mWaitingTaskCount == 0)
+        {
+            releaseMutex(&t->mWaitingTaskCountMutex);
             return true;
+        }
+        const int64_t elapsed = getUSec(false) / 1000 - startTime;
+        const int64_t remaining = msTimeout - elapsed;
+        if (remaining <= 0)
+        {
+            // we check the timing manually even though waitConditionVariable
+            // has a timeout just in case of spurious wakeups
+            releaseMutex(&t->mWaitingTaskCountMutex);
+            return false;
+        }
+        waitConditionVariable(&t->mWaitIdleConditionVariable, &t->mWaitingTaskCountMutex, (uint32_t)remaining);
     }
+}
 
-    while (tfrg_atomic32_load_relaxed(&t->mPendingTaskCount) != 0)
+void threadSystemWaitIdle(ThreadSystem thandle)
+{
+    struct ThreadSystemData* t = thandle;
+    if (!t)
+        return;
+
+    acquireMutex(&t->mWaitingTaskCountMutex);
+    for (;;)
     {
-        int64_t elapsed = getUSec(false) / 1000 - startTime;
-
-        if (elapsed >= msTimeout)
-            return false;
-
-        int64_t remaining = msTimeout - elapsed;
-
-        if (!waitThreadSemaphoreTimeout(&t->mIdleSemaphore, 1, (uint32_t)remaining))
-            return false;
-
-        // If we received a signal but pendingTasks_Atomic isn’t 0,
-        // it might have been a stale signal. The loop will recheck.
+        if (t->mWaitingTaskCount == 0)
+        {
+            releaseMutex(&t->mWaitingTaskCountMutex);
+            return;
+        }
+        waitConditionVariable(&t->mWaitIdleConditionVariable, &t->mWaitingTaskCountMutex, TIMEOUT_INFINITE);
     }
-
-    return true;
 }
 
 void threadSystemGetInfo(ThreadSystem thandle, struct ThreadSystemInfo* outInfo)
