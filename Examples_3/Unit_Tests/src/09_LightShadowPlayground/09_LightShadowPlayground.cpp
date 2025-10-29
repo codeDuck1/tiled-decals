@@ -5262,7 +5262,7 @@ public:
         miplessClampToBorderNearSamplerDesc.mMipLodBias = 0.f;
         addSampler(pRenderer, &miplessClampToBorderNearSamplerDesc, &pSamplerMiplessClampToBorderNear);
 
-        threadSystemAddTask(gThreadSystem, LoadSkybox, NULL);
+        threadSystemAddTasks(gThreadSystem, LoadSkybox, 1, 0, NULL);
 
         {
             TextureDesc texDesc = {};

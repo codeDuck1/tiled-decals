@@ -123,7 +123,9 @@ extern "C"
     FORGE_API bool initConditionVariable(ConditionVariable* cv);
     FORGE_API void exitConditionVariable(ConditionVariable* cv);
 
+    // might spuriously wake up
     FORGE_API void waitConditionVariable(ConditionVariable* cv, Mutex* pMutex, uint32_t msTimeout);
+
     FORGE_API void wakeOneConditionVariable(ConditionVariable* cv);
     FORGE_API void wakeAllConditionVariable(ConditionVariable* cv);
 

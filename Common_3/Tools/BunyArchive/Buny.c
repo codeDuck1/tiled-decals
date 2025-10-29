@@ -1398,7 +1398,7 @@ static void fileAssemblyReadTask(void* data, uint64_t thid)
 
             tfrg_atomic32_store_relaxed(&block->compressStatusId_Atomic32, BLOCK_TASK_STATUS_RUNNING);
 
-            threadSystemAddTask(tsm->threadSystem, fileAssemblyCompressTask, block);
+            threadSystemAddTasks(tsm->threadSystem, fileAssemblyCompressTask, 1, 0, block);
         }
 
         if (done)
@@ -1538,7 +1538,7 @@ static void bunyArLibCreateTaskManager(struct ThreadsSharedMemory* tsm, const st
 
                 tfrg_atomic32_store_relaxed(&file->readStatusId_Atomic32, BLOCK_TASK_STATUS_RUNNING);
 
-                threadSystemAddTask(tsm->threadSystem, fileAssemblyReadTask, file);
+                threadSystemAddTasks(tsm->threadSystem, fileAssemblyReadTask, 1, 0, file);
 
                 somethingHappened = true;
             }
