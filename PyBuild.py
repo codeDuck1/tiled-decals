@@ -1381,6 +1381,7 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 		return (-1, False, False)
 
 	error = False
+	warning = False
 	errLeak = False
 	numUnsupported = 0
 	numFailed = 0
@@ -1426,7 +1427,9 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 				with open(statusFile) as sFile:
 					bsStatus = sFile.read().lower()
 					print("Browserstack test execution status: ", bsStatus)
-					if "false" in bsStatus:
+					if "warning" in bsStatus:
+						warning = True
+					elif "error" in bsStatus:
 						testFailed = True
 						numFailed += 1
 		
@@ -1453,7 +1456,7 @@ def TestIOSBrowserstack(bStackIosPythonFile, basePath, binBuildPath, projName, c
 
 	print('**********************************************')
 	print()
-	return ((-1 if error else 0), errLeak, numUnsupported, numFailed)
+	return (RET_CODE_CRITICAL_ERROR if error else (RET_CODE_WARNING if warning else RET_CODE_NORMAL), errLeak, numUnsupported, numFailed)
 
 def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId, benchmarkFrames, sanitizer_pass):
 	errorOccured = False
@@ -1577,7 +1580,8 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 
 			if browserstackTesting:
 				retCode, leaksDetected, numUnsupported, numFailed = TestIOSBrowserstack(bStackIosPythonPath, currDir, rootPath, filename, config, memleakFile, logFile, phoneListFile, iosArgs)
-				if retCode == 0:
+				
+				if retCode != RET_CODE_CRITICAL_ERROR:
 					if leaksDetected:
 						errorOccured = True
 					if numUnsupported:
@@ -1585,7 +1589,9 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 					if numFailed:
 						errorOccured = True
 
-				if retCode != RET_CODE_NORMAL:
+				if retCode == RET_CODE_WARNING:
+					shouldWarn = True
+				elif retCode == RET_CODE_CRITICAL_ERROR:
 					errorOccured = True
 
 			else:
@@ -1790,7 +1796,7 @@ def TestXcodeProjects(iosTesting, macOSTesting, browserstackTesting, iosDeviceId
 			failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason': reason, 'time':lastSuccess['time']})
 			errorOccured = leaksDetected or logCheckPassed == False
 
-		if retCode != RET_CODE_NORMAL:
+		if retCode != RET_CODE_NORMAL and not browserstackTesting:
 			errorOccured = True
 
 		#set working dir to initial
@@ -3657,7 +3663,7 @@ class AndroidTester:
 			utPath = utPath[1:]
 
 			fslAnalysisTestingPassed = TestFSLAnalysis(basePath, self.UNIT_TEST_NAME, "Release", "android")
-			return (0 if fslAnalysisTestingPassed else -1, False, 0, 0, 0 if fslAnalysisTestingPassed else 1)
+			return (0 if fslAnalysisTestingPassed else RET_CODE_WARNING, False, 0, 0, 0 if fslAnalysisTestingPassed else 1)
 		
 		bstackYaml, phoneCount = MakeBrowserStackYaml("android", "apk", self.UNIT_TEST_NAME, phoneListFile)
 
@@ -3685,9 +3691,10 @@ class AndroidTester:
 		if retVal[0] == -1:
 			# Browserstack failed to run across the board, no need to try screenshot testing
 			print("BrowserStack failed to run!")
-			return (-1, False, False)
+			return (RET_CODE_CRITICAL_ERROR, False, False)
 
 		error = False
+		warning = False
 		errLeak = False
 		numCrashed = 0
 		numUnsupported = 0
@@ -3730,7 +3737,9 @@ class AndroidTester:
 					with open(statusFile) as sFile:
 						bsStatus = sFile.read().lower()
 						print("Browserstack test execution status: ", bsStatus)
-						if "false" in bsStatus:
+						if "warning" in bsStatus:
+							warning = True
+						elif "error" in bsStatus:
 							testFailed = True
 							numFailed += 1
 
@@ -3797,7 +3806,7 @@ class AndroidTester:
 
 		print('**********************************************')
 		print()
-		return ((-1 if error else 0), errLeak, numUnsupported, numCrashed, numFailed)
+		return (RET_CODE_CRITICAL_ERROR if error else (RET_CODE_WARNING if warning else RET_CODE_NORMAL), errLeak, numUnsupported, numCrashed, numFailed)
 
 def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 	errorOccured = False
@@ -3871,7 +3880,7 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 			try:
 				retCode, leaksDetected, numUnsupported, numCrashed, numFailed = AndroidTester(filenameNoExt).RunBrowserStackTest(bStackAndroidPythonPath, phoneListFile, testArgs)
 
-				if retCode == 0:
+				if retCode != RET_CODE_CRITICAL_ERROR:
 					if leaksDetected:
 						errorOccured = True
 					if numUnsupported:
@@ -3881,12 +3890,15 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 					if numFailed:
 						errorOccured = True
 
-				if retCode != RET_CODE_NORMAL:
+				if retCode == RET_CODE_WARNING:
+					shouldWarn = True
+				elif retCode == RET_CODE_CRITICAL_ERROR:
 					errorOccured = True
 
 			except Exception as e:
 				print(f'Exception thrown during Browserstack Android testing of {filenameNoExt}')
 				print(e)
+				errorOccured = True
 		else:
 			startTime = time.time()
 			try:
@@ -3974,9 +3986,9 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 				benchmarkData = RecordBenchmarkFilePath("Android", appName, "./files")
 				print(benchmarkData)
 
-		if retCode != 0:
-			print("Error while running " + filenameNoExt)
-			errorOccured = True
+			if retCode != 0:
+				print("Error while running " + filenameNoExt)
+				errorOccured = True
 
 		print()
 		print('==============================================')

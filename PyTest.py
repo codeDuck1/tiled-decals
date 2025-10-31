@@ -66,7 +66,7 @@ from typing import List, Tuple, Optional, Union, Callable
 from os import PathLike
 from subprocess import Popen, CompletedProcess
 from xml.etree import ElementTree
-from PyBuild import TestScreenshots
+from PyBuild import TestScreenshots, RET_CODE_SCREENSHOT_TEST_FAILED
 
 # NOTE: Globals go here and are SNAKE_CASE
 CWD = os.getcwd()
@@ -1208,7 +1208,8 @@ class TestReloadServer(TestExample):
                 resPath = utPath.resolve() if self.platform != Platform.IOS else utPath.resolve() / 'Documents'
                 if self.platform == Platform.Android:
                     resPath = utPath.resolve() / 'files'
-                assert TestScreenshots(os.getcwd(), str(resPath), config, self.platform.device_name()), "Screen shots test failed"
+                if not TestScreenshots(os.getcwd(), str(resPath), config, self.platform.device_name()):
+                    sys.exit(RET_CODE_SCREENSHOT_TEST_FAILED)
 
 
 class PC(Device):
