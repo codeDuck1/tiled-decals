@@ -70,6 +70,7 @@
 #include "../../../../Common_3/Utilities/Math/ShaderUtilities.h"
 #include "Shaders/FSL/ShaderDefs.h.fsl"
 #include "Shaders/FSL/VolumetricHelper.h.fsl"
+#include "Shaders/FSL/VolumetricSampling.h.fsl"
 #include "./Shaders/FSL/Volumetric.srt.h"
 #include "./Shaders/FSL/Global.srt.h"
 #include "./Shaders/FSL/LightClusters.srt.h"
@@ -217,12 +218,27 @@ float  gWindDirectionInterpolator = gWindDirectionTimeToChange;
 /******************************************************/
 // Volumetric Fog
 /******************************************************/
-bool           gEnableVolumetricFog = false;
+bool           gEnableVolumetricFog = true;
 const uint32_t gVolumetricCompShaderCount = 4;
 uint32_t       gTemporalIndex = 0;
 float          gHaltonSequence[TEMPORAL_HISTORY_COUNT];
+float          gHaltonOffset = -1.8f;
+float          gPrevHaltonOffset = NAN;
 mat4           gPrevMVPMat;
 mat4           gPrevView;
+
+VolumetricMaterial makeVolumetricMaterial(float4 scattering, float extinction, float density, float noiseScale, float noiseStrength,
+                                          float phase)
+{
+    VolumetricMaterial result;
+    result.scattering = scattering;
+    result.extinction = extinction;
+    result.density = density;
+    result.noiseScale = noiseScale;
+    result.noiseStrength = noiseStrength;
+    result.phase = phase;
+    return result;
+}
 
 enum class FogQualityPreset
 {
@@ -231,14 +247,18 @@ enum class FogQualityPreset
 };
 FogQualityPreset gFogQualityPreset = FogQualityPreset::Medium;
 
+const char* gVolumetricFogSamplingStr[3] = { "None", "Bicubic", "Trilinear" };
+
 DescriptorSet* pDescriptorSetVolumetricResources = NULL;
-Shader*        pShaderGatherMaterial = NULL;
-Shader*        pShaderComputeLitMaterial = NULL;
-Shader*        pShaderScreenSpaceScatter = NULL;
+Shader*        pShaderOptionalGather = NULL;
+Shader*        pShaderEvaluateFroxelsNoLights = NULL;
+Shader*        pShaderEvaluateFroxelsLightsOn = NULL;
+Shader*        pShaderRayMarchFroxels = NULL;
 Shader*        pShaderGenerateNoise = NULL;
-Pipeline*      pPipelineGatherMaterial = NULL;
-Pipeline*      pPipelineComputeLitMaterial = NULL;
-Pipeline*      pPipelineScreenSpaceScatter = NULL;
+Pipeline*      pPipelineSeparateGatherMaterial = NULL;
+Pipeline*      pPipelineEvaluateFroxelsNoLights = NULL;
+Pipeline*      pPipelineEvaluateFroxelsLightsOn = NULL;
+Pipeline*      pPipelineRayMarchFroxels = NULL;
 Pipeline*      pPipelineGenerateNoise = NULL;
 
 Buffer*  pVolumetricConstantBuffers[gDataBufferCount] = { NULL };
@@ -248,26 +268,34 @@ Texture* pVolumetricScreenSpaceScatterTexture;
 Texture* pVolumetricNoiseTexture;
 Texture* pVolumetricHistoryAndShadowTexture;
 
-float              gHeightFogHeight = 7.82f;
-VolumetricMaterial gHeightFogMaterial = VolumetricMaterial{ float4(0.12f, 0.14f, 0.18f, 1.0f), 0.2f, 0.15f, 18.1f, 0.8f };
+float              gHeightFogHeight = 18.82f;
+VolumetricMaterial gHeightFogMaterial = makeVolumetricMaterial(float4(0.12f, 0.14f, 0.18f, 1.0f), 0.35f, 0.14f, 18.1f, 0.8f, 1.0f);
 
-float              gLowLyingHeight = 3.2f;
+float              gLowLyingHeight = 3.45f;
 float              gLowLyingHeightFallOff = 1.0f;
 float              gLowLyingGradientStart = 1.9f;
 float              gLowLyingGradientLength = 0.75f;
 float              gLowLyingGradientStrength = 2.4f;
-VolumetricMaterial gLowLyingFogMaterial = VolumetricMaterial{ float4(0.13f, 0.19f, 0.22f, 1.0f), 0.2f, 0.25f, 15.0f, 0.2f };
+VolumetricMaterial gLowLyingFogMaterial = makeVolumetricMaterial(float4(0.15f, 0.159f, 0.169f, 1.0f), 0.35f, 0.25f, 15.0f, 0.2f, 1.0f);
 
 float gNoiseOffset = 0.0f;
 float gNoiseSpeed = 0.05f;
 float gNoiseSeed = 37.73f;
 float gNoiseStrength = 1.64f;
-bool  gUseTileableNoise = true;
-float gVolumetricDitherStrength = 1.0f;
+float gAmbientStrength = 0.03f;
+float gVolumetricGiStrength = 1.0f;
+float gVolumetricDitherStrength = 0.1f;
+float gVolumetricDitherDistance = 7.0f;
 bool  gComputeNoiseTexture = true;
 bool  gSeparateGatherMaterialPass = false;
 bool  gUseTemporalFiltering = true;
 bool  gUseHistoryCount = true;
+bool  gUseLighting = true;
+bool  gSampleLightCluster = false;
+bool  gSampleGI = true;
+bool  gUseWorldSpaceDither = false;
+bool  gUseTileableNoise = true;
+uint  gVolumetricFilteringMode = VOLUMETRIC_FILTERING_NONE;
 
 float gPreviousNoiseSeed = gNoiseSeed;
 float gPreviousNoiseStrength = gNoiseStrength;
@@ -514,12 +542,33 @@ PerFrameData gPerFrame[gDataBufferCount] = {};
 /************************************************************************/
 // Camera walking
 /************************************************************************/
-static float gCameraWalkingTime = 0.0f;
-float3*      gCameraPathData;
 uint         gCameraPoints;
 float        gTotalElpasedTime;
-bool         gCameraWalking = false;
-float        gCameraWalkingSpeed = 2.0;
+static float gCameraWalkingTime = 0.0f;
+float3*      gCameraPathData;
+
+#define MARKER_STR_LENGTH 256
+struct ExportedAnimationMarker
+{
+    uint frameIndex = 0;
+    char markerName[MARKER_STR_LENGTH + 1] = {};
+};
+
+const char*             gCameraScriptStr[4] = { "first.txt", "second.txt", "third.txt", "fourth.txt" };
+uint                    gSelectedCameraScript = 0;
+bool                    gRunExportedAnimation = false;
+bool                    gPreviousRunExportedAnimation = false;
+uint32_t                gExportedFrameCount;
+float                   gExportedFrameDuration;
+float                   gExportedAnimationDuration;
+uint32_t                gExportedMarkerCount;
+uint32_t                gCurrentMarkerIndex = 0;
+ExportedAnimationMarker gExportedMarkers[32];
+float3*                 gExportedCameraPositions;
+float3*                 gExportedCameraRotationsXYZ;
+
+bool  gCameraWalking = false;
+float gCameraWalkingSpeed = 2.0;
 
 bool gRayTracingSupported = false;
 bool gDrawVB = true;
@@ -704,6 +753,96 @@ float3 gGizmoBound, gGizmoBoundSpawn, gGizmoBoundVisibility;
 uint8_t gGizmoSerializedBuffer[GIZMO_SERIALIZED_BUFFER_SIZE];
 #endif
 
+bool loadCameraAnimation(const char* pFileName, uint32_t& outNumCameraPoints, float3** pOutCameraPoints, float3** pEulerXYZRotation,
+                         uint32_t& outNumMarkers, ExportedAnimationMarker* pAnimationMarkers)
+{
+    FileStream fh = {};
+    if (!fsOpenStreamFromPath(RD_OTHER_FILES, pFileName, FM_READ, &fh))
+    {
+        LOGF(LogLevel::eERROR, "Failed to open the camera path file. Function %s failed with error: %s", FS_ERR_CTX.func,
+             getFSErrCodeString(FS_ERR_CTX.code));
+        return false;
+    }
+
+    // Read whole file..
+    ssize_t fhSize = fsGetStreamFileSize(&fh);
+    char*   pBuffer = (char*)tf_malloc(sizeof(char) * fhSize);
+    fsReadFromStream(&fh, pBuffer, sizeof(char) * fhSize);
+    fsCloseStream(&fh);
+
+    char  currentLineStr[MARKER_STR_LENGTH] = {};
+    char* fileCursor = pBuffer;
+    char* fileEnd = pBuffer + fhSize;
+
+    // first line contains the number of keyframes
+    if (bufferedGetLine(currentLineStr, &fileCursor, fileEnd))
+    {
+        outNumCameraPoints = atoi(currentLineStr);
+    }
+    else
+    {
+        LOGF(eERROR, "Failed to parse camerPos.txt.");
+        return false;
+    }
+
+    uint32_t     currentMarkerIndex = 0;
+    const char*  markerPrefix = "marker: ";
+    const size_t markerOffset = strlen(markerPrefix);
+    float3*      pCameraPoints = (float3*)tf_malloc(sizeof(float3) * outNumCameraPoints);
+    float3*      pCameraRot = (float3*)tf_malloc(sizeof(float3) * outNumCameraPoints);
+    uint         attribIndex = 0;
+    float3       currentVector;
+    uint         frameIndex = 0;
+
+    while (bufferedGetLine(currentLineStr, &fileCursor, fileEnd))
+    {
+        char* lineCursor = currentLineStr;
+
+        // parse attributes
+        if (!(strncmp(currentLineStr, markerPrefix, markerOffset) == 0))
+        {
+            for (uint32_t j = 0; j < 3; ++j)
+            {
+                if (lineCursor)
+                {
+                    currentVector[j] = (float)strtof(lineCursor, &lineCursor);
+                    lineCursor += strspn(lineCursor, ", ");
+                }
+            }
+            // Parse camera position
+            if (attribIndex % 2 == 0)
+            {
+                pCameraPoints[frameIndex] = currentVector;
+                attribIndex++;
+            }
+            // Parse camera rotation
+            else
+            {
+                quat   rotationXYZ = euluerRadToQuat(currentVector);
+                vec3   defaultViewDir = float3(0.0f, 0.0f, -1.0f);
+                float3 lookAt = quatRotateVector(rotationXYZ, defaultViewDir);
+                pCameraRot[frameIndex] = lookAt;
+                frameIndex++;
+                attribIndex = 0;
+            }
+        }
+        // Parse marker line
+        else
+        {
+            pAnimationMarkers[currentMarkerIndex].frameIndex = frameIndex;
+            strncpy(pAnimationMarkers[currentMarkerIndex].markerName, currentLineStr + markerOffset, MARKER_STR_LENGTH - markerOffset);
+            pAnimationMarkers[currentMarkerIndex].markerName[MARKER_STR_LENGTH] = '\0';
+            currentMarkerIndex++;
+        }
+    }
+
+    tf_free(pBuffer);
+    *pOutCameraPoints = pCameraPoints;
+    *pEulerXYZRotation = pCameraRot;
+    outNumMarkers = currentMarkerIndex;
+    return true;
+}
+
 /************************************************************************/
 // Gradient
 /************************************************************************/
@@ -769,7 +908,9 @@ public:
     {
         // Camera Walking
         loadCameraPath("cameraPath.txt", gCameraPoints, &gCameraPathData);
+
         gCameraPoints = (uint)29084 / 2;
+        gExportedFrameDuration = 0.08f;
         gTotalElpasedTime = (float)gCameraPoints * 0.00833f;
 
         /************************************************************************/
@@ -1367,8 +1508,9 @@ public:
         gPixelPuzzle.initialize(gGraphicsProfileToken, gDataBufferCount, true);
         gPixelPuzzle.Init(pRenderer);
 #else
-        vec3                   startPosition(8.765f, 4.544f, 12.593f);
-        vec3                   startLookAt = vec3(0.0f, 4.0f, 1.0f);
+        vec3 startPosition(8.765f, 4.544f, 12.593f);
+        vec3 startLookAt = vec3(0.0f, 4.0f, 1.0f);
+
         CameraMotionParameters camParams;
         camParams.acceleration = 100;
         camParams.braking = 800;
@@ -1706,6 +1848,8 @@ public:
         exitCamera(pCamera);
 
         tf_free(gCameraPathData);
+        tf_free(gExportedCameraPositions);
+        tf_free(gExportedCameraRotationsXYZ);
 
         removeTriangleFilteringBuffers();
 #if defined(ENABLE_RTGI)
@@ -1876,6 +2020,11 @@ public:
             luaVarDesc.pLabel = "Cinematic Camera walking";
             luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
             luaVarDesc.pBool = &gCameraWalking;
+            luaRegisterWidgetVariable(&luaVarDesc);
+
+            luaVarDesc.pLabel = "Run Exported Animation";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pBool = &gRunExportedAnimation;
             luaRegisterWidgetVariable(&luaVarDesc);
 
             luaVarDesc.pLabel = "Cinematic Camera walking: Speed";
@@ -2224,8 +2373,13 @@ public:
                 uiLayoutAutoRows(2);
                 uiLabel("Day cycle speed", ALIGN_LEFT);
                 uiSliderFloat(&gDayNightCycleSpeed, 0.0f, 1.0f, 0.01f);
+
+                uiLabel("Exported Camera Script:", ALIGN_LEFT);
+                gSelectedCameraScript =
+                    UI_WIDGET_GET_SELECTED(uiDropdown(gCameraScriptStr, TF_ARRAY_COUNT(gCameraScriptStr), gSelectedCameraScript));
                 uiLayoutAutoRows(1);
                 uiCheckbox("Cinematic Camera walking", &gCameraWalking);
+                uiCheckbox("Run exported animation", &gRunExportedAnimation);
                 uiLayoutAutoRows(2);
                 uiLabel("Cinematic Camera walking: Speed", ALIGN_LEFT);
                 uiSliderFloat(&gCameraWalkingSpeed, 0.0f, 20.0f, 0.01f);
@@ -2233,35 +2387,57 @@ public:
                 uiCollapsingHeaderEnd();
             }
 
-            uiCheckbox("Enable Volumetric Fog", &gEnableVolumetricFog);
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Volumetric fog", true)))
             {
                 uiLayoutAutoRows(1);
+                uiCheckbox("Enable Volumetric Fog", &gEnableVolumetricFog);
                 uiCheckbox("Separate Material Pass", &gSeparateGatherMaterialPass);
                 uiCheckbox("Temporal filtering", &gUseTemporalFiltering);
                 uiCheckbox("Use history count", &gUseHistoryCount);
 
                 uiLayoutAutoRows(2);
+
+                if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Lighting", true)))
+                {
+                    uiCheckbox("Turn Lighting", &gUseLighting);
+                    uiCheckbox("Sample Light Cluster", &gSampleLightCluster);
+                    uiCheckbox("Sample GI", &gSampleGI);
+                    uiLabel("GI Strength", ALIGN_LEFT);
+                    uiSliderFloat(&gVolumetricGiStrength, 0.0f, 10.0f, 0.01f);
+                    uiLabel("Ambient Strength", ALIGN_LEFT);
+                    uiSliderFloat(&gAmbientStrength, 0.0f, 1.0f, 0.01f);
+                    uiLabel("Light Leaking Offset", ALIGN_LEFT);
+                    uiSliderFloat(&gHaltonOffset, -3.0f, 3.0f, 0.01f);
+                    uiCollapsingHeaderEnd();
+                }
+
                 if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Noise generation", true)))
                 {
                     uiCheckbox("Use tileable noise", &gUseTileableNoise);
+                    uiCheckbox("World Space Dither", &gUseWorldSpaceDither);
+                    uiLabel("Sampling Mode", ALIGN_LEFT);
+                    gVolumetricFilteringMode = UI_WIDGET_GET_SELECTED(
+                        uiDropdown(gVolumetricFogSamplingStr, TF_ARRAY_COUNT(gVolumetricFogSamplingStr), gVolumetricFilteringMode));
                     uiLabel("Noise Seed", ALIGN_LEFT);
                     uiSliderFloat(&gNoiseSeed, 0.0f, 100.0f, 0.01f);
                     uiLabel("Noise Strength", ALIGN_LEFT);
                     uiSliderFloat(&gNoiseStrength, 0.0f, 10.0f, 0.01f);
                     uiLabel("Noise offset", ALIGN_LEFT);
-                    uiSliderFloat(&gNoiseOffset, 0.0f, 20.0f, 0.01f);
+                    uiSliderFloat(&gNoiseOffset, 0.0f, 1000.0f, 0.01f);
                     uiLabel("Noise speed", ALIGN_LEFT);
                     uiSliderFloat(&gNoiseSpeed, 0.0f, 1.0f, 0.001f);
                     uiLabel("Dither strength", ALIGN_LEFT);
-                    uiSliderFloat(&gVolumetricDitherStrength, 0.0f, 20.0f, 0.01f);
+                    uiSliderFloat(&gVolumetricDitherStrength, 0.0f, 5.0f, 0.001f);
+                    uiLabel("Dither distance", ALIGN_LEFT);
+                    uiSliderFloat(&gVolumetricDitherDistance, 0.0f, 40.0f, 0.1f);
+
                     uiCollapsingHeaderEnd();
                 }
 
                 if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("HeightFog fog", true)))
                 {
                     uiLabel("Height fog height", ALIGN_LEFT);
-                    uiSliderFloat(&gHeightFogHeight, -10.0f, 10.0f, 0.01f);
+                    uiSliderFloat(&gHeightFogHeight, -10.0f, 30.0f, 0.01f);
 
                     uiLabel("Height fog color", ALIGN_LEFT);
                     uiSliderFloat3(&gHeightFogMaterial.scattering.getXYZ(), float3(0.0f, 0.0f, 0.0f), float3(1.0f, 1.0f, 1.0f),
@@ -2278,6 +2454,11 @@ public:
 
                     uiLabel("Height fog noise strength", ALIGN_LEFT);
                     uiSliderFloat(&gHeightFogMaterial.noiseStrength, 0.0f, 3.0f, 0.01f);
+
+                    // unused
+                    // uiLabel("Height Fog Phase", ALIGN_LEFT);
+                    // uiSliderFloat(&gHeightFogMaterial.phase, 0.0f, 1.0f, 0.01f);
+
                     uiCollapsingHeaderEnd();
                 }
 
@@ -2304,6 +2485,10 @@ public:
 
                     uiLabel("Low lying noise strength", ALIGN_LEFT);
                     uiSliderFloat(&gLowLyingFogMaterial.noiseStrength, 0.0f, 1.0f, 0.01f);
+
+                    // unused
+                    // uiLabel("Low lying Phase", ALIGN_LEFT);
+                    // uiSliderFloat(&gLowLyingFogMaterial.phase, 0.0f, 1.0f, 0.01f);
 
                     uiLabel("Low lying gradient start", ALIGN_LEFT);
                     uiSliderFloat(&gLowLyingGradientStart, -10.0f, 10.0f, 0.01f);
@@ -2670,6 +2855,70 @@ public:
             float3 newLookat =
                 (lerp((gCameraPathData[2 * currentCameraFrame + 1]), (gCameraPathData[2 * (currentCameraFrame + 1) + 1]), remind));
             pCamera->lookAt((newLookat)*SCENE_SCALE);
+        }
+
+        // Blender animation
+        if (gRunExportedAnimation != gPreviousRunExportedAnimation)
+        {
+            gCameraWalkingTime = 0;
+            gCurrentMarkerIndex = 0;
+            gPreviousRunExportedAnimation = gRunExportedAnimation;
+            if (gRunExportedAnimation == true)
+            {
+                gShowUI = false;
+                tf_free(gExportedCameraPositions);
+                tf_free(gExportedCameraRotationsXYZ);
+                loadCameraAnimation(gCameraScriptStr[gSelectedCameraScript], gExportedFrameCount, &gExportedCameraPositions,
+                                    &gExportedCameraRotationsXYZ, gExportedMarkerCount, (ExportedAnimationMarker*)&gExportedMarkers);
+                gExportedAnimationDuration = (float)gExportedFrameCount * gExportedFrameDuration;
+            }
+        }
+
+        if (gRunExportedAnimation)
+        {
+            if (gExportedAnimationDuration - (gExportedFrameDuration * gCameraWalkingSpeed) <= gCameraWalkingTime)
+            {
+                gSelectedCameraScript = (gSelectedCameraScript + 1) % TF_ARRAY_COUNT(gCameraScriptStr);
+                gCameraWalkingTime = 0.0f;
+                gCurrentMarkerIndex = 0;
+                tf_free(gExportedCameraPositions);
+                tf_free(gExportedCameraRotationsXYZ);
+                loadCameraAnimation(gCameraScriptStr[gSelectedCameraScript], gExportedFrameCount, &gExportedCameraPositions,
+                                    &gExportedCameraRotationsXYZ, gExportedMarkerCount, (ExportedAnimationMarker*)&gExportedMarkers);
+                gExportedAnimationDuration = (float)gExportedFrameCount * gExportedFrameDuration;
+            }
+
+            gCameraWalkingTime += deltaTime * gCameraWalkingSpeed;
+            uint32_t currentCameraFrame = (uint32_t)(gCameraWalkingTime / gExportedFrameDuration);
+            float    remind = gCameraWalkingTime - (float)currentCameraFrame * gExportedFrameDuration;
+
+            if (gCurrentMarkerIndex < gExportedMarkerCount && gExportedMarkers[gCurrentMarkerIndex].frameIndex <= currentCameraFrame)
+            {
+                if (strcmp(gExportedMarkers[gCurrentMarkerIndex].markerName, "TimeOfDayStart") == 0)
+                {
+                    gEnableDayNightCycle = true;
+                    gDayNightCycleSpeed = 0.61f;
+                }
+                if (strcmp(gExportedMarkers[gCurrentMarkerIndex].markerName, "TimeOfDayStop") == 0)
+                {
+                    gEnableDayNightCycle = false;
+                }
+                gCurrentMarkerIndex++;
+            }
+
+#if defined(REMOTE_SERVER) && defined(ANDROID)
+            cinematicPostFx(currentCameraFrame);
+#endif
+
+            float3 newPos =
+                (lerp((gExportedCameraPositions[currentCameraFrame]), (gExportedCameraPositions[currentCameraFrame + 1]), remind));
+            // todo replace with quaternion lerp
+            float3 newLookat =
+                (lerp((gExportedCameraRotationsXYZ[currentCameraFrame]), (gExportedCameraRotationsXYZ[currentCameraFrame + 1]), remind));
+            newLookat = newPos + newLookat;
+
+            pCamera->moveTo(newPos);
+            pCamera->lookAt(newLookat);
         }
 
         updateCameraProjection();
@@ -5066,20 +5315,29 @@ public:
         currentFrame->gPerFrameUniformData.lightColor = lightColor;
         currentFrame->gPerFrameUniformData.outputMode = 0;
         currentFrame->gPerFrameUniformData.CameraPlane = { CAMERA_NEAR, CAMERA_FAR };
+        currentFrame->gPerFrameUniformData.frameIdx = uint32_t(gFrameCount);
 
         /************************************************************************/
         // Volumetric sampling data
         /************************************************************************/
         bool     volumetricFogEnabled = gEnableVolumetricFog && (gHeightFogMaterial.density > 0.0f || gLowLyingFogMaterial.density > 0.0f);
+        uint32_t froxelWidth = gFogQualityPreset == FogQualityPreset::Low ? FROXEL_WIDTH_LOW : FROXEL_WIDTH_MEDIUM;
+        uint32_t froxelHeight = gFogQualityPreset == FogQualityPreset::Low ? FROXEL_HEIGHT_LOW : FROXEL_HEIGHT_MEDIUM;
         uint32_t froxelDepth = gFogQualityPreset == FogQualityPreset::Low ? FROXEL_DEPTH_LOW : FROXEL_DEPTH_MEDIUM;
         float    firstSliceDepth = gFogQualityPreset == FogQualityPreset::Low ? FIRST_SLICE_LOW : FIRST_SLICE_MEDIUM;
         float    depthExponent = gFogQualityPreset == FogQualityPreset::Low ? DEPTH_EXPONENT_LOW : DEPTH_EXPONENT_MEDIUM;
         currentFrame->gPerFrameUniformData.enableVolumetricFog = volumetricFogEnabled;
+        currentFrame->gPerFrameUniformData.volumetricFroxelWidth = froxelWidth;
+        currentFrame->gPerFrameUniformData.volumetricFroxelHeight = froxelHeight;
         currentFrame->gPerFrameUniformData.volumetricFroxelDepth = froxelDepth;
         currentFrame->gPerFrameUniformData.volumetricFirstSliceDepth = firstSliceDepth;
         currentFrame->gPerFrameUniformData.volumetricDepthExponent = depthExponent;
         currentFrame->gPerFrameUniformData.volumetricDitherStrength = gVolumetricDitherStrength;
-        currentFrame->gPerFrameUniformData.frameIdx = uint32_t(gFrameCount);
+        currentFrame->gPerFrameUniformData.volumetricDitherDistance = gVolumetricDitherDistance;
+        currentFrame->gPerFrameUniformData.useWorldSpaceDither = gUseWorldSpaceDither ? 1 : 0;
+        currentFrame->gPerFrameUniformData.volumetricSamplingMode = gVolumetricFilteringMode;
+        currentFrame->gPerFrameUniformData.screenWidth = float(gAppResolution.x);
+        currentFrame->gPerFrameUniformData.screenHeight = float(gAppResolution.y);
 
         /*********************************************************/
         // Update particle system uniforms
@@ -7526,16 +7784,21 @@ float haltonSequence(int index, int base)
     return result;
 }
 
+void computeHaltonSequence()
+{
+    for (uint i = 0; i < TEMPORAL_HISTORY_COUNT; i++)
+    {
+        // I prefer to use negative offset to reduce fog leaking through walls
+        // reducing the strenth of the coefficient can reduce jagged edges when moving the camera
+        float haltonScale = 1.0f;
+        gHaltonSequence[i] = haltonScale * haltonSequence(i, 2) + gHaltonOffset;
+    }
+}
+
 void Particle_System::initializeVolumetric()
 {
     gFogQualityPreset = static_cast<FogQualityPreset>(gGpuSettings.mFogQuality);
-    for (uint i = 0; i < TEMPORAL_HISTORY_COUNT; i++)
-    {
-        // I prefer to be able to use negative offset to reduce fog leaking through walls
-        // I map the halton offset to [-0.5, 0.5]
-        // reducing their strenth reduce jagged edges when moving the camera
-        gHaltonSequence[i] = 0.5f * (haltonSequence(i, 2) - 0.5f);
-    }
+    gSampleGI = gFogQualityPreset == FogQualityPreset::Low ? false : true;
 }
 
 void Particle_System::addVolumetricResources()
@@ -7636,7 +7899,7 @@ void Particle_System::addVolumetricResources()
     // Noise texture, ~ 65Kb
     TextureDesc noiseTextureDesc = {};
     noiseTextureDesc.mArraySize = 1;
-    noiseTextureDesc.mFormat = TinyImageFormat_R8G8_UNORM;
+    noiseTextureDesc.mFormat = TinyImageFormat_R8_UNORM;
     noiseTextureDesc.mWidth = NOISE_TEXTURE_WIDTH;
     noiseTextureDesc.mHeight = NOISE_TEXTURE_HEIGHT;
     noiseTextureDesc.mDepth = NOISE_TEXTURE_DEPTH;
@@ -7670,14 +7933,19 @@ void Particle_System::addVolumetricShaders()
 {
     bool           lowPreset = gFogQualityPreset == FogQualityPreset::Low;
     ShaderLoadDesc shaderDesc = {};
-    shaderDesc.mComp.pFileName = lowPreset ? "volumetric_gather_low.comp" : "volumetric_gather_medium.comp";
-    addShader(pRenderer, &shaderDesc, &pShaderGatherMaterial);
+    shaderDesc.mComp.pFileName = lowPreset ? "volumetric_optional_gather_low.comp" : "volumetric_optional_gather_medium.comp";
+    addShader(pRenderer, &shaderDesc, &pShaderOptionalGather);
 
-    shaderDesc.mComp.pFileName = lowPreset ? "volumetric_compute_light_low.comp" : "volumetric_compute_light_medium.comp";
-    addShader(pRenderer, &shaderDesc, &pShaderComputeLitMaterial);
+    shaderDesc.mComp.pFileName =
+        lowPreset ? "volumetric_evaluate_froxels_low_no_lights.comp" : "volumetric_evaluate_froxels_medium_no_lights.comp";
+    addShader(pRenderer, &shaderDesc, &pShaderEvaluateFroxelsNoLights);
 
-    shaderDesc.mComp.pFileName = lowPreset ? "volumetric_screen_space_scatter_low.comp" : "volumetric_screen_space_scatter_medium.comp";
-    addShader(pRenderer, &shaderDesc, &pShaderScreenSpaceScatter);
+    shaderDesc.mComp.pFileName =
+        lowPreset ? "volumetric_evaluate_froxels_low_lights_on.comp" : "volumetric_evaluate_froxels_medium_lights_on.comp";
+    addShader(pRenderer, &shaderDesc, &pShaderEvaluateFroxelsLightsOn);
+
+    shaderDesc.mComp.pFileName = lowPreset ? "volumetric_ray_march_froxels_low.comp" : "volumetric_ray_march_froxels_medium.comp";
+    addShader(pRenderer, &shaderDesc, &pShaderRayMarchFroxels);
 
     shaderDesc.mComp.pFileName = "volumetric_generate_noise.comp";
     addShader(pRenderer, &shaderDesc, &pShaderGenerateNoise);
@@ -7692,20 +7960,25 @@ void Particle_System::addVolumetricDescriptorSet()
 void Particle_System::addVolumetricPipeline()
 {
     PipelineDesc pipelineDesc = {};
-    PIPELINE_LAYOUT_DESC(pipelineDesc, NULL, NULL, SRT_LAYOUT_DESC(VolumetricSrtData, PerBatch), NULL);
+    PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(SrtData, Persistent), SRT_LAYOUT_DESC(SrtData, PerFrame),
+                         SRT_LAYOUT_DESC(VolumetricSrtData, PerBatch), NULL);
     pipelineDesc.mType = PIPELINE_TYPE_COMPUTE;
     ComputePipelineDesc& compPipelineSettings = pipelineDesc.mComputeDesc;
-    compPipelineSettings.pShaderProgram = pShaderGatherMaterial;
-    pipelineDesc.pName = "VolumetricGather";
-    addPipeline(pRenderer, &pipelineDesc, &pPipelineGatherMaterial);
+    compPipelineSettings.pShaderProgram = pShaderOptionalGather;
+    pipelineDesc.pName = "GatherMaterial";
+    addPipeline(pRenderer, &pipelineDesc, &pPipelineSeparateGatherMaterial);
 
-    compPipelineSettings.pShaderProgram = pShaderComputeLitMaterial;
-    pipelineDesc.pName = "ComputeLitMaterial";
-    addPipeline(pRenderer, &pipelineDesc, &pPipelineComputeLitMaterial);
+    compPipelineSettings.pShaderProgram = pShaderEvaluateFroxelsNoLights;
+    pipelineDesc.pName = "EvaluateFroxelsNoLights";
+    addPipeline(pRenderer, &pipelineDesc, &pPipelineEvaluateFroxelsNoLights);
 
-    compPipelineSettings.pShaderProgram = pShaderScreenSpaceScatter;
-    pipelineDesc.pName = "ScreenSpaceScatter";
-    addPipeline(pRenderer, &pipelineDesc, &pPipelineScreenSpaceScatter);
+    compPipelineSettings.pShaderProgram = pShaderEvaluateFroxelsLightsOn;
+    pipelineDesc.pName = "EvaluateFroxelsLightsOn";
+    addPipeline(pRenderer, &pipelineDesc, &pPipelineEvaluateFroxelsLightsOn);
+
+    compPipelineSettings.pShaderProgram = pShaderRayMarchFroxels;
+    pipelineDesc.pName = "RayMarchFroxels";
+    addPipeline(pRenderer, &pipelineDesc, &pPipelineRayMarchFroxels);
 
     compPipelineSettings.pShaderProgram = pShaderGenerateNoise;
     pipelineDesc.pName = "GenerateNoise";
@@ -7751,17 +8024,19 @@ void Particle_System::prepareVolumetricDescriptorSet()
 
 void Particle_System::removeVolumetricShaders()
 {
-    removeShader(pRenderer, pShaderGatherMaterial);
-    removeShader(pRenderer, pShaderComputeLitMaterial);
-    removeShader(pRenderer, pShaderScreenSpaceScatter);
+    removeShader(pRenderer, pShaderOptionalGather);
+    removeShader(pRenderer, pShaderEvaluateFroxelsNoLights);
+    removeShader(pRenderer, pShaderEvaluateFroxelsLightsOn);
+    removeShader(pRenderer, pShaderRayMarchFroxels);
     removeShader(pRenderer, pShaderGenerateNoise);
 }
 
 void Particle_System::removeVolumetricPipeline()
 {
-    removePipeline(pRenderer, pPipelineGatherMaterial);
-    removePipeline(pRenderer, pPipelineComputeLitMaterial);
-    removePipeline(pRenderer, pPipelineScreenSpaceScatter);
+    removePipeline(pRenderer, pPipelineSeparateGatherMaterial);
+    removePipeline(pRenderer, pPipelineEvaluateFroxelsNoLights);
+    removePipeline(pRenderer, pPipelineEvaluateFroxelsLightsOn);
+    removePipeline(pRenderer, pPipelineRayMarchFroxels);
     removePipeline(pRenderer, pPipelineGenerateNoise);
 }
 
@@ -7817,10 +8092,21 @@ void Particle_System::computeVolumetricScattering(Cmd* cmd, ProfileToken token, 
     uniformData.noiseSeed = gNoiseSeed;
     uniformData.noiseStrength = gNoiseStrength;
 
+    uniformData.useLighting = gUseLighting;
+    uniformData.sampleLightCluster = gSampleLightCluster;
+    uniformData.sampleGI = gSampleGI;
+    uniformData.ambientStrength = gSampleGI ? gAmbientStrength : max(gAmbientStrength, 0.1f);
+    uniformData.giStrength = gVolumetricGiStrength;
+
     gComputeNoiseTexture |= (gPreviousNoiseSeed != gNoiseSeed) || (gPreviousUseTileableNoise != gUseTileableNoise) ||
                             (gPreviousNoiseStrength != gNoiseStrength);
 
-    // temporal filtering offsets
+    if (gPrevHaltonOffset != gHaltonOffset)
+    {
+        computeHaltonSequence();
+        gPrevHaltonOffset = gHaltonOffset;
+    }
+
     for (uint32_t i = 0; i < TEMPORAL_HISTORY_COUNT / 4; i++)
     {
         uint32_t index = i * 4;
@@ -7867,12 +8153,12 @@ void Particle_System::computeVolumetricScattering(Cmd* cmd, ProfileToken token, 
                                                  RESOURCE_STATE_UNORDERED_ACCESS };
             cmdResourceBarrier(cmd, 1, &gatherWriteBarrier, 0, NULL, 0, NULL);
 
-            uint32_t* pThreadGroupSize = pShaderGatherMaterial->mNumThreadsPerGroup;
+            uint32_t* pThreadGroupSize = pShaderOptionalGather->mNumThreadsPerGroup;
             uint32_t  dispatchX = (uint32_t)ceil((float)froxelWidth / (float)pThreadGroupSize[0]);
             uint32_t  dispatchY = (uint32_t)ceil((float)froxelHeight / (float)pThreadGroupSize[1]);
             uint32_t  dispatchZ = (uint32_t)ceil((float)froxelDepth / (float)pThreadGroupSize[2]);
 
-            cmdBindPipeline(cmd, pPipelineGatherMaterial);
+            cmdBindPipeline(cmd, pPipelineSeparateGatherMaterial);
             cmdBindDescriptorSet(cmd, descriptorOffset + 0, pDescriptorSetVolumetricResources);
             cmdDispatch(cmd, dispatchX, dispatchY, dispatchZ);
 
@@ -7883,18 +8169,21 @@ void Particle_System::computeVolumetricScattering(Cmd* cmd, ProfileToken token, 
         cmdEndGpuTimestampQuery(cmd, token);
     }
 
-    cmdBeginGpuTimestampQuery(cmd, token, "Volumetric ComputeLight");
+    cmdBeginGpuTimestampQuery(cmd, token, "Volumetric Lighting");
     {
         TextureBarrier litMaterialWriteBarrier = { pVolumetricLitMaterialTexture[texturePingPongIndex], RESOURCE_STATE_SHADER_RESOURCE,
                                                    RESOURCE_STATE_UNORDERED_ACCESS };
         cmdResourceBarrier(cmd, 0, NULL, 1, &litMaterialWriteBarrier, 0, NULL);
 
-        uint32_t* pThreadGroupSize = pShaderComputeLitMaterial->mNumThreadsPerGroup;
+        Shader*   lightingShader = gUseLighting ? pShaderEvaluateFroxelsLightsOn : pShaderEvaluateFroxelsNoLights;
+        Pipeline* ligthingPipeline = gUseLighting ? pPipelineEvaluateFroxelsLightsOn : pPipelineEvaluateFroxelsNoLights;
+
+        uint32_t* pThreadGroupSize = lightingShader->mNumThreadsPerGroup;
         uint32_t  dispatchX = (uint32_t)ceil((float)froxelWidth / (float)pThreadGroupSize[0]);
         uint32_t  dispatchY = (uint32_t)ceil((float)froxelHeight / (float)pThreadGroupSize[1]);
         uint32_t  dispatchZ = (uint32_t)ceil((float)froxelDepth / (float)pThreadGroupSize[2]);
 
-        cmdBindPipeline(cmd, pPipelineComputeLitMaterial);
+        cmdBindPipeline(cmd, ligthingPipeline);
         cmdBindDescriptorSet(cmd, descriptorOffset + 1, pDescriptorSetVolumetricResources);
         cmdDispatch(cmd, dispatchX, dispatchY, dispatchZ);
 
@@ -7904,18 +8193,18 @@ void Particle_System::computeVolumetricScattering(Cmd* cmd, ProfileToken token, 
     }
     cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
 
-    cmdBeginGpuTimestampQuery(cmd, token, "Volumetric ScreenSpace scatter");
+    cmdBeginGpuTimestampQuery(cmd, token, "Volumetric RayMarching");
     {
         TextureBarrier screenSpaceScatterWriteBarrier = { pVolumetricScreenSpaceScatterTexture, RESOURCE_STATE_SHADER_RESOURCE,
                                                           RESOURCE_STATE_UNORDERED_ACCESS };
         cmdResourceBarrier(cmd, 0, NULL, 1, &screenSpaceScatterWriteBarrier, 0, NULL);
 
-        uint32_t* pThreadGroupSize = pShaderScreenSpaceScatter->mNumThreadsPerGroup;
+        uint32_t* pThreadGroupSize = pShaderRayMarchFroxels->mNumThreadsPerGroup;
         uint32_t  dispatchX = (uint32_t)ceil((float)froxelWidth / (float)pThreadGroupSize[0]);
         uint32_t  dispatchY = (uint32_t)ceil((float)froxelHeight / (float)pThreadGroupSize[1]);
         uint32_t  dispatchZ = 1;
 
-        cmdBindPipeline(cmd, pPipelineScreenSpaceScatter);
+        cmdBindPipeline(cmd, pPipelineRayMarchFroxels);
         cmdBindDescriptorSet(cmd, descriptorOffset + 2, pDescriptorSetVolumetricResources);
         cmdDispatch(cmd, dispatchX, dispatchY, dispatchZ);
 

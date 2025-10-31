@@ -192,13 +192,23 @@ STRUCT(PerFrameConstantsData)
 	//========================================
 	DATA(uint,  useEnvDiffuse, None);
 	DATA(uint,  useEnvSpecular, None);
+	DATA(uint,  pointLightMiscDataPacked, None);
 	DATA(uint,  enableVolumetricFog, None);
+
+	DATA(uint,  volumetricFroxelWidth, None);
+	DATA(uint,  volumetricFroxelHeight, None);
 	DATA(uint,  volumetricFroxelDepth, None);
-	//========================================
 	DATA(float, volumetricFirstSliceDepth, None);
+
 	DATA(float, volumetricDepthExponent, None);
 	DATA(float, volumetricDitherStrength, None);
-	DATA(uint, pointLightMiscDataPacked, None);
+	DATA(float, volumetricDitherDistance, None);
+	DATA(uint,  useWorldSpaceDither, None);
+
+	DATA(float, screenWidth, None);
+	DATA(float, screenHeight, None);
+	DATA(uint,  volumetricSamplingMode, None);
+	DATA(uint,  paddA, None);
 };
 
 STRUCT(LightData)

@@ -89,13 +89,13 @@
     </VirtualDirectory>
     <VirtualDirectory Name="Volumetric">
       <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/Volumetric.srt.h"/>
-      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricComputeLight.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricEvaluateFroxels.comp.fsl"/>
       <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricGather.h.fsl"/>
-      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricGatherMaterial.comp.fsl"/>
       <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricGenerateNoise.comp.fsl"/>
       <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricHelper.h.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricOptionalGather.comp.fsl"/>
+      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricRayMarchFroxels.comp.fsl"/>
       <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricSampling.h.fsl"/>
-      <File Name="../../../../Common_3/Renderer/VisibilityBuffer/Shaders/FSL/VolumetricScreenSpaceScatter.comp.fsl"/>
     </VirtualDirectory>
   </VirtualDirectory>
   <Dependencies Name="Release">

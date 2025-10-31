@@ -26,6 +26,8 @@
 #define volumetric_srt_h
 
 BEGIN_SRT(VolumetricSrtData)
+#include "PersistentSet.h"
+#include "PerFrameSet.h"
     BEGIN_SRT_SET(PerBatch)
         DECL_CBUFFER(PerBatch, CBUFFER(VolumetricConstantData), gVolumetricConstant)
         DECL_RWBUFFER(PerBatch, RWBuffer(VolumetricMaterialPacked), gGatherMaterialBuffer)

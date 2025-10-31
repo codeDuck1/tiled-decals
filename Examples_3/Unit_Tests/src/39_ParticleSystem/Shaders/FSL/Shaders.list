@@ -396,34 +396,46 @@
 
 #endif
 
-#comp volumetric_compute_light_low.comp
+#comp volumetric_evaluate_froxels_low_no_lights.comp
 #define VOLUMETRIC_LOW_PRESET
-#include "VolumetricComputeLight.comp.fsl"
+#include "VolumetricEvaluateFroxels.comp.fsl"
 #end
 
-#comp volumetric_compute_light_medium.comp
-#define VOLUMETRIC_MEDIUM_PRESET
-#include "VolumetricComputeLight.comp.fsl"
-#end
-
-#comp volumetric_gather_low.comp
+#comp volumetric_evaluate_froxels_low_lights_on.comp
 #define VOLUMETRIC_LOW_PRESET
-#include "VolumetricGatherMaterial.comp.fsl"
+#define VOLUMETRIC_LIGHTING
+#include "VolumetricEvaluateFroxels.comp.fsl"
 #end
 
-#comp volumetric_gather_medium.comp
+#comp volumetric_evaluate_froxels_medium_no_lights.comp
 #define VOLUMETRIC_MEDIUM_PRESET
-#include "VolumetricGatherMaterial.comp.fsl"
+#include "VolumetricEvaluateFroxels.comp.fsl"
 #end
 
-#comp volumetric_screen_space_scatter_low.comp
+#comp volumetric_evaluate_froxels_medium_lights_on.comp
+#define VOLUMETRIC_MEDIUM_PRESET
+#define VOLUMETRIC_LIGHTING
+#include "VolumetricEvaluateFroxels.comp.fsl"
+#end
+
+#comp volumetric_optional_gather_low.comp
 #define VOLUMETRIC_LOW_PRESET
-#include "VolumetricScreenSpaceScatter.comp.fsl"
+#include "VolumetricOptionalGather.comp.fsl"
 #end
 
-#comp volumetric_screen_space_scatter_medium.comp
+#comp volumetric_optional_gather_medium.comp
 #define VOLUMETRIC_MEDIUM_PRESET
-#include "VolumetricScreenSpaceScatter.comp.fsl"
+#include "VolumetricOptionalGather.comp.fsl"
+#end
+
+#comp volumetric_ray_march_froxels_low.comp
+#define VOLUMETRIC_LOW_PRESET
+#include "VolumetricRayMarchFroxels.comp.fsl"
+#end
+
+#comp volumetric_ray_march_froxels_medium.comp
+#define VOLUMETRIC_MEDIUM_PRESET
+#include "VolumetricRayMarchFroxels.comp.fsl"
 #end
 
 #comp volumetric_generate_noise.comp
