@@ -1521,13 +1521,10 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
                 OnTextureLoadedData textureLoadedData = {};
                 textureLoadedData.pTextureDesc = &textureDesc;
                 textureLoadedData.pUserData = pTextureDesc->pUserData;
-                const TinyImageFormat fmt = (TinyImageFormat)textureDesc.mFormat;
 
-                const uint32_t sliceAlignment = util_get_texture_subresource_alignment(pRenderer, fmt);
-                const uint32_t rowAlignment = util_get_texture_row_alignment(pRenderer);
-                textureLoadedData.mSize =
-                    util_get_surface_size(fmt, textureDesc.mWidth, textureDesc.mHeight, textureDesc.mDepth, rowAlignment, sliceAlignment, 0,
-                                          textureDesc.mMipLevels, 0, textureDesc.mArraySize);
+                ResourceSizeAlign sizeAlign;
+                getTextureSizeAlign(pRenderer, &textureDesc, &sizeAlign);
+                textureLoadedData.mSize = sizeAlign.mSize;
 
                 pTextureDesc->mOnTextureLoaded(&textureLoadedData, &placement);
 
@@ -3852,9 +3849,10 @@ void heapAllocatorAlloc(HeapAllocator* allocator, uint64_t size, HeapChunk* pOut
         if (block->mSize >= size + padding)
         {
             uint64_t allocatedOffset = alignedOffset;
+            uint64_t nextOffset = ((allocatedOffset + size) + (alignement - 1)) & ~(alignement - 1);
 
             // Update free list
-            if (block->mSize == size + padding)
+            if (nextOffset >= block->mOffset + block->mSize)
             {
                 // Remove block completely
                 memmove(&allocator->pFreeChunks[i], &allocator->pFreeChunks[i + 1],
@@ -3864,8 +3862,9 @@ void heapAllocatorAlloc(HeapAllocator* allocator, uint64_t size, HeapChunk* pOut
             else
             {
                 // Shrink block
-                block->mOffset = alignedOffset + size;
-                block->mSize -= (size + padding);
+                uint64_t previousOffset = block->mOffset;
+                block->mOffset = nextOffset;
+                block->mSize -= block->mOffset - previousOffset;
             }
             pOut->mOffset = allocatedOffset;
             pOut->mSize = size;

@@ -42,9 +42,9 @@ typedef struct StreamingZone
 
 typedef struct RemovalRequest
 {
-    uint32_t  delay;
-    TextureID texID;
-    Texture*  pTexture;
+    uint32_t  mDelay = 0;
+    TextureID mTexID = TEX_IDX_INVALID;
+    SyncToken mToken = 0;
 } RemovalRequest;
 
 typedef struct LoadRequest
@@ -551,12 +551,42 @@ int lowestPixelCoverageIndex(const StreamingUpdateDesc* pStreamingLocation)
             uint32_t currCoverage = pStreamingLocation->pPixelCoverageData[i];
             if (pixelCoverage > currCoverage || (pixelCoverage == currCoverage && currZone->mLastLoaded < lastLoaded))
             {
-                pixelCoverage = currCoverage;
-                lowestPixelCoverageIndex = i;
-                lastLoaded = currZone->mLastLoaded;
+                // Make sure material is not pinned
+                bool isPinned = false;
+                for (uint32_t j = 0; j < pStreamingLocation->mPinnedMaterialsCount; j++)
+                {
+                    uint32_t pinnedMaterialID = pStreamingLocation->pPinnedMaterialIDs[j];
+                    if (pinnedMaterialID == i)
+                    {
+                        isPinned = true;
+                        break;
+                    }
+                }
+
+                if (!isPinned)
+                {
+                    pixelCoverage = currCoverage;
+                    lowestPixelCoverageIndex = i;
+                    lastLoaded = currZone->mLastLoaded;
+                }
             }
         }
     }
+
+    // Pinned materials unloaded last
+    if (lowestPixelCoverageIndex == -1)
+    {
+        for (uint32_t i = 0; i < pStreamingLocation->mPinnedMaterialsCount; i++)
+        {
+            uint32_t pinnedMaterialID = pStreamingLocation->pPinnedMaterialIDs[i];
+            if (gStreamer->pTexLoadedForMesh[pinnedMaterialID])
+            {
+                lowestPixelCoverageIndex = pinnedMaterialID;
+                break;
+            }
+        }
+    }
+
     return lowestPixelCoverageIndex;
 }
 
@@ -596,9 +626,22 @@ uint8_t loadTextureWithID(TextureID* pLoadTexID, TextureLoadDesc* pLoadDesc, Syn
         addResource(pLoadDesc, pOutToken);
         loaded = 1;
     }
+    else
+    {
+        // If this texture is still being loaded reuse the token
+        for (uint32_t j = 0; j < arrlenu(gStreamer->pLoadRequestQueue); j++)
+        {
+            if (gStreamer->pLoadRequestQueue[j].texID == *pLoadTexID)
+            {
+                *pOutToken = gStreamer->pLoadRequestQueue[j].loadToken;
+                break;
+            }
+        }
+    }
 
     // Increase the reference count for this texture
     gStreamer->pTextureReferenceCount[*pLoadTexID]++;
+
     return loaded;
 }
 
@@ -617,38 +660,35 @@ void requestStreamLoad(uint32_t closestBoxIndex)
     for (uint32_t i = 0; i < arrlenu(gStreamer->pRemovalQueue); i++)
     {
         RemovalRequest* pRequest = gStreamer->pRemovalQueue + i;
-        if (pRequest->texID == requestedZone->colorTexID)
+        if (pRequest->mTexID == requestedZone->colorTexID)
         {
-            ASSERT(pRequest->pTexture);
-            gStreamer->ppAllTextures[requestedZone->colorTexID] = pRequest->pTexture;
-            arrdelswap(gStreamer->pRemovalQueue, i);
-            i -= 1;
             haveTextures = true;
             numLoaded++;
-            LoadRequest loadRequest = { requestedZone->colorTexID, loadTexID, 0 };
+            LoadRequest loadRequest = { requestedZone->colorTexID, loadTexID, pRequest->mToken };
             arrput(gStreamer->pLoadRequestQueue, loadRequest);
-        }
-        else if (pRequest->texID == requestedZone->normTexID)
-        {
-            ASSERT(pRequest->pTexture);
-            gStreamer->ppAllTextures[requestedZone->normTexID] = pRequest->pTexture;
+            gStreamer->pTextureReferenceCount[requestedZone->colorTexID]++;
             arrdelswap(gStreamer->pRemovalQueue, i);
             i -= 1;
+        }
+        else if (pRequest->mTexID == requestedZone->normTexID)
+        {
             haveNorms = true;
             numLoaded++;
-            LoadRequest loadRequest = { requestedZone->normTexID, loadTexID + 1, 0 };
+            LoadRequest loadRequest = { requestedZone->normTexID, loadTexID + 1, pRequest->mToken };
             arrput(gStreamer->pLoadRequestQueue, loadRequest);
-        }
-        else if (pRequest->texID == requestedZone->specTexID)
-        {
-            ASSERT(pRequest->pTexture);
-            gStreamer->ppAllTextures[requestedZone->specTexID] = pRequest->pTexture;
+            gStreamer->pTextureReferenceCount[requestedZone->normTexID]++;
             arrdelswap(gStreamer->pRemovalQueue, i);
             i -= 1;
+        }
+        else if (pRequest->mTexID == requestedZone->specTexID)
+        {
             haveSpecs = true;
             numLoaded++;
-            LoadRequest loadRequest = { requestedZone->specTexID, loadTexID + 2, 0 };
+            LoadRequest loadRequest = { requestedZone->specTexID, loadTexID + 2, pRequest->mToken };
             arrput(gStreamer->pLoadRequestQueue, loadRequest);
+            gStreamer->pTextureReferenceCount[requestedZone->specTexID]++;
+            arrdelswap(gStreamer->pRemovalQueue, i);
+            i -= 1;
         }
     }
 
@@ -684,36 +724,57 @@ void requestStreamLoad(uint32_t closestBoxIndex)
     releaseMutex(&gStreamer->mMutex);
 }
 
-uint8_t unloadTextureWithID(TextureID unloadTexID, uint32_t orderedIndex, Texture* pTexture)
+uint8_t unloadTextureWithID(TextureID unloadTexID, uint32_t orderedIndex)
 {
     uint8_t unloaded = 0;
 
-    if (pTexture == gStreamer->pDefaultTexture)
+    if (unloadTexID == TEX_IDX_INVALID)
     {
-        // Attempting to unload default texture. Skip this.
-        return 0;
+        // Attempting to unload invalid texture. Skip this.
+        return unloaded;
     }
 
-    if (gStreamer->pTextureReferenceCount[unloadTexID] > 1)
-    {
-        // Decrease the reference count for this texture
-        gStreamer->pTextureReferenceCount[unloadTexID]--;
-    }
-    else if (gStreamer->pTextureReferenceCount[unloadTexID] == 1)
+    ASSERT(gStreamer->pTextureReferenceCount[unloadTexID] > 0);
+
+    // Decrease the reference count for this texture
+    gStreamer->pTextureReferenceCount[unloadTexID]--;
+
+    if (gStreamer->pTextureReferenceCount[unloadTexID] == 0)
     {
         // If this texture only has one reference remaining we can remove it
         RemovalRequest request;
-        request.delay = gStreamer->mRemovalDelay;
-        request.pTexture = pTexture;
-        request.texID = unloadTexID;
+        request.mDelay = gStreamer->mRemovalDelay;
+        request.mTexID = unloadTexID;
+
+        // Check for unhandled load requests
+        for (uint32_t i = 0; i < arrlenu(gStreamer->pLoadRequestQueue); i++)
+        {
+            if (gStreamer->pLoadRequestQueue[i].texID == unloadTexID)
+            {
+                request.mToken = gStreamer->pLoadRequestQueue[i].loadToken;
+                arrdelswap(gStreamer->pLoadRequestQueue, i);
+                i--;
+            }
+        }
+
         arrput(gStreamer->pRemovalQueue, request);
         unloaded = 1;
-        gStreamer->pTextureReferenceCount[unloadTexID]--;
-
-        gStreamer->ppAllTextures[unloadTexID] = gStreamer->pDefaultTexture;
-        LoadRequest loadRequest = { unloadTexID, orderedIndex, 0 };
-        arrput(gStreamer->pLoadRequestQueue, loadRequest);
     }
+    else
+    {
+        // Check for unhandled load requests
+        for (uint32_t i = 0; i < arrlenu(gStreamer->pLoadRequestQueue); i++)
+        {
+            if (gStreamer->pLoadRequestQueue[i].orderedIndex == orderedIndex)
+            {
+                arrdelswap(gStreamer->pLoadRequestQueue, i);
+                i--;
+            }
+        }
+    }
+
+    LoadRequest loadRequest = { TEX_IDX_INVALID, orderedIndex, 0 };
+    arrput(gStreamer->pLoadRequestQueue, loadRequest);
 
     return unloaded;
 }
@@ -726,15 +787,22 @@ void requestStreamUnload(int furthestBoxIndex)
     uint8_t        unloadedCount = 0;
     gStreamer->pTexLoadedForMesh[furthestBoxIndex] = false;
 
-    Texture* pRemoveTexture = gStreamer->ppAllTextures[requestedZone->colorTexID];
-    unloadedCount += unloadTextureWithID(requestedZone->colorTexID, unloadID, pRemoveTexture);
+    if (requestedZone->colorTexID != TEX_IDX_INVALID)
+    {
+        unloadedCount += unloadTextureWithID(requestedZone->colorTexID, unloadID);
+    }
 
-    pRemoveTexture = gStreamer->ppAllTextures[requestedZone->normTexID];
-    unloadedCount += unloadTextureWithID(requestedZone->normTexID, unloadID + 1, pRemoveTexture);
+    if (requestedZone->normTexID != TEX_IDX_INVALID)
+    {
+        unloadedCount += unloadTextureWithID(requestedZone->normTexID, unloadID + 1);
+    }
 
-    pRemoveTexture = gStreamer->ppAllTextures[requestedZone->specTexID];
-    unloadedCount += unloadTextureWithID(requestedZone->specTexID, unloadID + 2, pRemoveTexture);
+    if (requestedZone->specTexID != TEX_IDX_INVALID)
+    {
+        unloadedCount += unloadTextureWithID(requestedZone->specTexID, unloadID + 2);
+    }
 
+    ASSERT(gStreamer->mLiveCount >= unloadedCount);
     gStreamer->mLiveCount -= unloadedCount;
 
     requestedZone->mLastLoaded = gStreamer->mUpdateCount;
@@ -747,15 +815,24 @@ void processRemovals()
     for (uint32_t i = 0; i < arrlenu(gStreamer->pRemovalQueue); i++)
     {
         RemovalRequest* pRequest = gStreamer->pRemovalQueue + i;
-        pRequest->delay--;
-        if (pRequest->delay == 0)
+        pRequest->mDelay--;
+        if (pRequest->mDelay == 0)
         {
-            // If this texture only has one reference remaining we can remove it
-            removeResource(pRequest->pTexture);
-            heapAllocatorFree(gStreamer->pTexturesHeapAllocator, gStreamer->pAllocations[pRequest->texID].mOffset,
-                              gStreamer->pAllocations[pRequest->texID].mSize);
-            arrdelswap(gStreamer->pRemovalQueue, i);
-            i -= 1;
+            // Check for unhandled load request
+            bool loaded = pRequest->mToken == 0 || isTokenCompleted(&pRequest->mToken);
+
+            if (loaded)
+            {
+                removeResource(gStreamer->ppAllTextures[pRequest->mTexID]);
+                heapAllocatorFree(gStreamer->pTexturesHeapAllocator, gStreamer->pAllocations[pRequest->mTexID].mOffset,
+                                  gStreamer->pAllocations[pRequest->mTexID].mSize);
+                arrdelswap(gStreamer->pRemovalQueue, i);
+                i -= 1;
+            }
+            else
+            {
+                pRequest->mDelay++;
+            }
         }
     }
     releaseMutex(&gStreamer->mMutex);
@@ -771,8 +848,14 @@ bool updateOrderedTextureList()
 
         if (pLoadReq->loadToken == 0 || isTokenCompleted(&pLoadReq->loadToken))
         {
-            if (gStreamer->ppAllTextures[pLoadReq->texID])
+            if (pLoadReq->texID == TEX_IDX_INVALID)
             {
+                updatedTextureList = true;
+                gStreamer->ppOrderedTextures[pLoadReq->orderedIndex] = gStreamer->pDefaultTexture;
+            }
+            else
+            {
+                ASSERT(gStreamer->ppAllTextures[pLoadReq->texID]);
                 updatedTextureList = true;
                 gStreamer->ppOrderedTextures[pLoadReq->orderedIndex] = gStreamer->ppAllTextures[pLoadReq->texID];
             }

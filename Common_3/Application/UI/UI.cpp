@@ -247,6 +247,13 @@ enum UIPerDrawSetIndex
     DRAW_TEXTURE_SET_INDEX = MAX_UI_FONTS + 1
 };
 
+typedef struct WindowSelectionBindings
+{
+    InputEnum open;
+    InputEnum previous;
+    InputEnum next;
+} WindowSelectionBindings;
+
 enum UIPopupEditorType
 {
     UI_POPOP_EDITOR_NONE = 0,
@@ -297,6 +304,23 @@ typedef struct UserInterface
     UIBlackboard mBlackboard;
     nk_flags     mCommonWindowFlags;
     bool         mFitCurrentWindowHeight;
+
+    int mLastMouseX = 0;
+    int mLastMouseY = 0;
+
+    UIWindowDesc mGamepadWindowSelectionDesc;
+    bool         mGamepadActive = false;
+    int          mGamepadIndex = 0;
+    bool         mGamepadWasUp = false;
+    bool         mGamepadWasDown = false;
+    bool         mGamepadPopupCapturing = false;
+    uint32_t     mGamepadSelectedIndex = 0;
+    uint32_t     mGamepadPopupIndex = 0;
+    uint32_t     mGamepadWidgetCount = 0;
+    int          mGamepadHorizontal = 0;
+    float        mGamepadHorizontalHoldTime = 0.0f;
+
+    float mGamepadRepeatDelay = 0.3f;
 
     RenderTarget* pDrawCacheRt;
     Shader*       pDrawCacheShader;
@@ -420,6 +444,13 @@ typedef struct UserInterface
         InputEnum down;
         InputEnum up;
     } mInputScrollBindings;
+    WindowSelectionBindings mWindowSelectionBindings;
+
+    // Gamepad Window Selection
+    int        mWindowSelectionNextIndex = 0;
+    nk_window* mWindowSelectionSelected = NULL;
+    bool       mWindowSelectionOpenWasDown = false;
+    bool       mWindowSelectionNavigationWasDown = false;
 
 #ifdef ENABLE_FORGE_VR_UI
     struct
@@ -507,7 +538,7 @@ static struct nk_rect getNextWidgetBounds();
 #endif
 
 static void fillDefaultInputKeyMap(InputEnum* keyMap, InputEnum* buttonMap, InputEnum* mouseX, InputEnum* mouseY, InputEnum* scrollDown,
-                                   InputEnum* scrollUp);
+                                   InputEnum* scrollUp, WindowSelectionBindings* windowSelection);
 
 /****************************************************************************/
 // MARK: - Text Widget Public Functions
@@ -516,6 +547,85 @@ void uiText(const bstring* text, UIAlignmentText alignment)
 {
     nk_text(getContext(), bdata(text), blength(text), alignmentConvertToNk(alignment));
     //..
+}
+
+int AddGamepadWidget(float offsetX = 0.0f, float offsetY = 0.0f)
+{
+    int result = 0;
+    if (pUserInterface->mGamepadActive && getContext()->current == getContext()->end)
+    {
+        if (getContext()->end->popup.active && getContext()->end->popup.win && !(getContext()->end->popup.win->flags & NK_WINDOW_HIDDEN))
+        {
+            if (pUserInterface->mGamepadWidgetCount == 0)
+            {
+                if (getContext()->end->popup.type == NK_PANEL_COMBO)
+                {
+                    pUserInterface->mGamepadPopupCapturing = true;
+                    float itemHeight = 25 + getContext()->style.window.spacing.y;
+                    nk_input_motion(
+                        getContext(), (int)(getContext()->end->popup.win->bounds.x + 10 + offsetX),
+                        (int)(getContext()->end->popup.win->bounds.y + itemHeight * pUserInterface->mGamepadPopupIndex + 10 + offsetY));
+                }
+            }
+        }
+        else if (pUserInterface->mGamepadWidgetCount == pUserInterface->mGamepadSelectedIndex)
+        {
+            pUserInterface->mGamepadPopupCapturing = false;
+            pUserInterface->mGamepadPopupIndex = 0;
+
+            struct nk_rect bounds;
+            nk_layout_peek(&bounds, getContext());
+            if (isnan(bounds.x))
+            {
+                bounds.x = getContext()->end->bounds.x + getContext()->end->layout->border + getContext()->style.window.padding.x;
+            }
+            if (isnan(bounds.w))
+            {
+                bounds.w = getContext()->end->bounds.w - 2 * (getContext()->end->layout->border + getContext()->style.window.padding.x);
+            }
+            if (bounds.h == 0.0f)
+            {
+                bounds.h = getContext()->end->layout->row.min_height;
+            }
+
+            int posX = (int)(bounds.x + bounds.w / 2 + offsetX);
+            int posY = (int)(bounds.y + bounds.h / 2 + offsetY);
+
+            struct nk_rect contentRegion = nk_window_get_content_region(getContext());
+            if (bounds.y < contentRegion.y || bounds.y + bounds.h > contentRegion.y + contentRegion.h)
+            {
+                nk_input_key(getContext(), bounds.y < contentRegion.y ? NK_KEY_SCROLL_UP : NK_KEY_SCROLL_DOWN, true);
+            }
+
+            nk_input_motion(getContext(), posX, posY);
+
+            result = pUserInterface->mGamepadHorizontal > 0.0f ? 1 : (pUserInterface->mGamepadHorizontal < 0.0f ? -1 : 0);
+            pUserInterface->mGamepadHorizontal = 0;
+
+            // Draw selection box
+            uint32_t scrollX = 0, scrollY = 0;
+            nk_window_get_scroll(getContext(), &scrollX, &scrollY);
+            const float    visThickness = 3.0;
+            struct nk_rect visBounds = { bounds.x - contentRegion.x + scrollX, bounds.y - contentRegion.y + scrollY, bounds.w, bounds.h };
+            float4         visColor = float4(0.22f, 0.22f, 0.22f, 1.00f);
+            uiLine(float2(visBounds.x, visBounds.y), float2(visBounds.x + visBounds.w, visBounds.y), visThickness, visColor);
+            uiLine(float2(visBounds.x + visBounds.w, visBounds.y), float2(visBounds.x + visBounds.w, visBounds.y + visBounds.h),
+                   visThickness, visColor);
+            uiLine(float2(visBounds.x + visBounds.w, visBounds.y + visBounds.h), float2(visBounds.x, visBounds.y + visBounds.h),
+                   visThickness, visColor);
+            uiLine(float2(visBounds.x, visBounds.y + visBounds.h), float2(visBounds.x, visBounds.y), visThickness, visColor);
+
+            // Dot at simulated mouse position
+            if (offsetX != 0 || offsetY != 0)
+            {
+                float dotSize = 10.0f;
+                uiLine(float2(posX - contentRegion.x + scrollX - dotSize / 2, posY - contentRegion.y + scrollY),
+                       float2(posX - contentRegion.x + scrollX + dotSize / 2, posY - contentRegion.y + scrollY), dotSize, visColor);
+            }
+        }
+        pUserInterface->mGamepadWidgetCount++;
+    }
+    return result;
 }
 
 /****************************************************************************/
@@ -527,6 +637,7 @@ static UIWidgetInteraction collapsingHeaderBeginImp(const char* label, bool init
     UIWidgetInteraction result;
     UIBlackboard*       bb = &pUserInterface->mBlackboard;
     saveLastWidgetOffset();
+    AddGamepadWidget();
     result.type = WIDGET_INTERACTION_VISIBLE;
     if (expanded == NULL)
     {
@@ -548,6 +659,9 @@ static UIWidgetInteraction collapsingHeaderSelectedBeginImp(const char* label, b
     UIWidgetInteraction result;
     UIBlackboard*       bb = &pUserInterface->mBlackboard;
     saveLastWidgetOffset();
+    struct nk_rect bounds;
+    nk_layout_peek(&bounds, getContext());
+    AddGamepadWidget(-bounds.w / 2 + 5);
     result.type = WIDGET_INTERACTION_VISIBLE;
 
 #ifndef NK_INCLUDE_STANDARD_BOOL
@@ -602,6 +716,7 @@ UIWidgetInteraction uiSelectableLabelBegin(const char* label, bool* selected)
 {
     UIWidgetInteraction result;
     saveLastWidgetOffset();
+    AddGamepadWidget();
     result.type = WIDGET_INTERACTION_CHANGED;
 #ifndef NK_INCLUDE_STANDARD_BOOL
     nk_bool internalActive = (nk_bool)*selected;
@@ -758,6 +873,7 @@ UIWidgetInteraction uiButton(const char* label)
 {
     UIWidgetInteraction result;
     saveLastWidgetOffset();
+    AddGamepadWidget();
     result.type = WIDGET_INTERACTION_PRESSED;
     result.pressed = nk_button_label(getContext(), label);
     result.id = getWidgetId(updateLastWidget(label, WIDGET_TYPE_BUTTON));
@@ -769,6 +885,7 @@ UIWidgetInteraction uiSliderCursorFloat(float* val, float min, float max, float 
     UIWidgetInteraction result;
     struct nk_context*  ctx = getContext();
     saveLastWidgetOffset();
+    AddGamepadWidget();
     result.type = WIDGET_INTERACTION_CHANGED;
     float prevVal = *val;
 
@@ -800,6 +917,7 @@ UIWidgetInteraction uiButtonImage(const char* label, const Texture* handle, uint
 {
     UIWidgetInteraction result;
     saveLastWidgetOffset();
+    AddGamepadWidget();
     struct nk_image tex = nk_image_ptr((void*)handle);
     tex.w = (nk_short)size.x;
     tex.h = (nk_short)size.y;
@@ -817,6 +935,7 @@ UIWidgetInteraction uiButtonSymbol(UISymbolType type)
 {
     UIWidgetInteraction result;
     saveLastWidgetOffset();
+    AddGamepadWidget();
     result.type = WIDGET_INTERACTION_PRESSED;
     result.pressed = nk_button_symbol(getContext(), (nk_symbol_type)type);
     result.id = getWidgetId(updateLastWidget("buttonsymbol", WIDGET_TYPE_BUTTON));
@@ -833,6 +952,7 @@ UIWidgetInteraction uiSliderFloat(float* val, float min, float max, float step)
 
     struct nk_rect bounds = {};
     bounds = nk_widget_bounds(ctx);
+    *val = clampf(*val + step * AddGamepadWidget(), min, max);
     nk_property_float(ctx, "#", min, val, max, step, step);
 
     result.changed = fabsf(prevVal - *val) > UI_FLOAT_EPSILON;
@@ -849,6 +969,9 @@ UIWidgetInteraction uiSliderFloat2(float2* val, float2 min, float2 max, float2 s
     float2 prevVal = *val;
     for (int i = 0; i < 2; i++)
     {
+        struct nk_rect bounds = {};
+        bounds = nk_widget_bounds(ctx);
+        (*val)[i] = clampf((*val)[i] + step[i] * AddGamepadWidget(), min[i], max[i]);
         nk_property_float(ctx, "#", min[i], &(*val)[i], max[i], step[i], step[i]);
     }
     result.changed = f2MaxElem(f2FabsfPerElem(f2Sub(prevVal, *val))) > UI_FLOAT_EPSILON;
@@ -866,6 +989,9 @@ UIWidgetInteraction uiSliderFloat3(float3* val, float3 min, float3 max, float3 s
     float3 prevVal = *val;
     for (int i = 0; i < 3; i++)
     {
+        struct nk_rect bounds = {};
+        bounds = nk_widget_bounds(ctx);
+        (*val)[i] = clampf((*val)[i] + step[i] * AddGamepadWidget(), min[i], max[i]);
         nk_property_float(ctx, "#", min[i], &(*val)[i], max[i], step[i], step[i]);
     }
     result.changed = f3MaxElem(f3FabsfPerElem(f3Sub(prevVal, *val))) > UI_FLOAT_EPSILON;
@@ -882,6 +1008,9 @@ UIWidgetInteraction uiSliderFloat4(float4* val, float4 min, float4 max, float4 s
     float4 prevVal = *val;
     for (int i = 0; i < 4; i++)
     {
+        struct nk_rect bounds = {};
+        bounds = nk_widget_bounds(ctx);
+        (*val)[i] = clampf((*val)[i] + step[i] * AddGamepadWidget(), min[i], max[i]);
         nk_property_float(ctx, "#", min[i], &(*val)[i], max[i], step[i], step[i]);
     }
     result.changed = f4MaxElem(f4FabsfPerElem(f4Sub(prevVal, *val))) > UI_FLOAT_EPSILON;
@@ -896,6 +1025,7 @@ UIWidgetInteraction uiPropertyInt(int32_t* val, int32_t min, int32_t max, int32_
     saveLastWidgetOffset();
     result.type = WIDGET_INTERACTION_CHANGED;
     int32_t prevVal = *val;
+    *val = (int)clampi((*(int*)val) + step * AddGamepadWidget(), min, max);
     nk_property_int(ctx, "#", min, val, max, step, 0.0f);
 
     result.changed = (prevVal - *val) != 0;
@@ -910,6 +1040,7 @@ UIWidgetInteraction uiSliderInt(int32_t* val, int32_t min, int32_t max, int32_t 
     saveLastWidgetOffset();
     result.type = WIDGET_INTERACTION_CHANGED;
     int32_t prevVal = *val;
+    *val = (int)clampi((*(int*)val) + step * AddGamepadWidget(), min, max);
     nk_slider_int(ctx, min, val, max, step);
     result.changed = prevVal != *val;
     result.id = getWidgetId(updateLastWidget("slideri", WIDGET_TYPE_SLIDER_INT));
@@ -923,6 +1054,7 @@ UIWidgetInteraction uiSliderUint(uint32_t* val, uint32_t min, uint32_t max, uint
     saveLastWidgetOffset();
     result.type = WIDGET_INTERACTION_CHANGED;
     uint32_t prevVal = *val;
+    *val = (uint32_t)clampi((*(int*)val) + (int)step * AddGamepadWidget(), min, max);
     nk_slider_int(ctx, min, (int*)val, max, step);
     result.changed = prevVal != *val;
     result.id = getWidgetId(updateLastWidget("sliderui", WIDGET_TYPE_SLIDER_UINT));
@@ -933,6 +1065,7 @@ UIWidgetInteraction uiRadioButton(const char* label, bool* active)
 {
     UIWidgetInteraction result;
     saveLastWidgetOffset();
+    AddGamepadWidget();
     result.type = WIDGET_INTERACTION_CHANGED;
 #ifndef NK_INCLUDE_STANDARD_BOOL
     // have to convert the bool to a larger Nuklear type (NK_BOOL) to avoid memory corruption
@@ -958,6 +1091,7 @@ FORGE_API UIWidgetInteraction uiCheckboxImage(const Texture* handle, uint2 size,
 
     UIWidgetInteraction result;
     saveLastWidgetOffset();
+    AddGamepadWidget();
     result.type = WIDGET_INTERACTION_CHANGED;
 #ifndef NK_INCLUDE_STANDARD_BOOL
     nk_bool internalActive = (nk_bool)*active;
@@ -974,6 +1108,7 @@ UIWidgetInteraction uiCheckbox(const char* label, bool* active)
 {
     UIWidgetInteraction result;
     saveLastWidgetOffset();
+    AddGamepadWidget();
     result.type = WIDGET_INTERACTION_CHANGED;
 #ifndef NK_INCLUDE_STANDARD_BOOL
     // have to convert the bool to a larger Nuklear type (NK_BOOL) to avoid memory corruption
@@ -991,6 +1126,7 @@ UIWidgetInteraction uiDropdown(const char* const* items, int count, int selected
 {
     UIWidgetInteraction result;
     saveLastWidgetOffset();
+    AddGamepadWidget();
     result.type = WIDGET_INTERACTION_SELECTED;
     // TODO: determine how to define sizes of similar widgets
     struct nk_vec2 size = { 300, 300 };
@@ -4070,6 +4206,7 @@ UIWidgetInteraction uiTab(const char* title, uint32_t labelWidth, int32_t* pSele
     struct nk_rect bounds = nk_layout_space_bounds(getContext());
     nk_layout_row_push(ctx, (float)labelWidth + bounds.h);
 
+    AddGamepadWidget();
     bool wasDeleted = false;
     bool isSelected = pUserInterface->mCurrentTabIdx == *pSelectedTab;
 #ifndef NK_INCLUDE_STANDARD_BOOL
@@ -4817,7 +4954,7 @@ FORGE_API void initUserInterface(UserInterfaceDesc* pDesc)
 
     fillDefaultInputKeyMap(pUserInterface->mInputKeyMap, pUserInterface->mInputButtonMap, &pUserInterface->mInputCursorBindings.x,
                            &pUserInterface->mInputCursorBindings.y, &pUserInterface->mInputScrollBindings.down,
-                           &pUserInterface->mInputScrollBindings.up);
+                           &pUserInterface->mInputScrollBindings.up, &pUserInterface->mWindowSelectionBindings);
 
     setDefaultStyle();
 
@@ -5340,6 +5477,7 @@ FORGE_API void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
         addRenderTarget(pUserInterface->pRenderer, &rtDesc, &pUserInterface->pDrawCacheRt);
 
         pUserInterface->mDrawCacheRtState = RESOURCE_STATE_RENDER_TARGET;
+        pUserInterface->mForceUpdate = true;
     }
 
     if (pDesc->mLoadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
@@ -5898,6 +6036,9 @@ FORGE_API void cmdDrawUserInterface(Cmd* pCmd, RenderTarget* pRt, ProfileToken p
     // draws the updated/cached UI texture to the original swapchain and clears Nuklear context
     uiPostDraw(pCmd, profileToken, pRt);
 
+    pUserInterface->mGamepadSelectedIndex = max(0, min(pUserInterface->mGamepadSelectedIndex, pUserInterface->mGamepadWidgetCount - 1));
+    pUserInterface->mGamepadWidgetCount = 0;
+
     pUserInterface->frameIdx = (pUserInterface->frameIdx + 1) % pUserInterface->mFrameCount;
 
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
@@ -6003,6 +6144,9 @@ bool platformInitUserInterface()
     pUserInterface->mContextMenuGradientItems[1].mItemData.pOnSelect = addGradientKey;
     pUserInterface->mContextMenuGradientItems[1].mItemData.pOnSelectUserData = &pUserInterface->mContextMenuDeleteGradientData;
 
+
+    pUserInterface->mGamepadWindowSelectionDesc.pWindowTitle = "Windows";
+    pUserInterface->mGamepadWindowSelectionDesc.mFlags = UI_WINDOW_NO_SCROLLBAR;
 #endif
 
     return true;
@@ -6052,11 +6196,17 @@ void platformUpdateUserInterface(float deltaTime)
         mouseY = (int)pUserInterface->mVRLayer.mCursorLocation.y;
     }
 #endif
-    nk_input_motion(getContext(), mouseX, mouseY);
+    if (mouseX != pUserInterface->mLastMouseX || mouseY != pUserInterface->mLastMouseY)
+    {
+        nk_input_motion(getContext(), mouseX, mouseY);
+        pUserInterface->mGamepadActive = false;
+        pUserInterface->mLastMouseX = mouseX;
+        pUserInterface->mLastMouseY = mouseY;
+    }
 
     for (uint32_t i = NK_BUTTON_LEFT; i < NK_BUTTON_MAX; i++)
     {
-        nk_input_button(getContext(), (enum nk_buttons)i, mouseX, mouseY,
+        nk_input_button(getContext(), (enum nk_buttons)i, (int)getContext()->input.mouse.pos.x, (int)getContext()->input.mouse.pos.y,
                         (nk_bool)(inputGetValue(0, pUserInterface->mInputButtonMap[i]) >= 1.0f));
     }
 
@@ -6074,9 +6224,171 @@ void platformUpdateUserInterface(float deltaTime)
         }
     }
 
+    // Gamepad
+    uiUpdateWindowVisibilityByTitle(pUserInterface->mGamepadWindowSelectionDesc.pWindowTitle, false);
+    for (int i = 0; i < (int)MAX_GAMEPADS; i++)
+    {
+        bool windowSelectionDown = inputGetValue(i, pUserInterface->mWindowSelectionBindings.open) >= 1.0f;
+        if (i == pUserInterface->mGamepadIndex || windowSelectionDown)
+        {
+            pUserInterface->mGamepadIndex = i;
+            uiUpdateWindowVisibilityByTitle(pUserInterface->mGamepadWindowSelectionDesc.pWindowTitle, windowSelectionDown);
+
+            if (windowSelectionDown)
+            {
+                bool up = inputGetValue(i, pUserInterface->mWindowSelectionBindings.previous) >= 1.0f ||
+                          inputGetValue(i, pUserInterface->mInputKeyMap[NK_KEY_UP]) > 0.0f;
+                bool down = inputGetValue(i, pUserInterface->mWindowSelectionBindings.next) >= 1.0f ||
+                            inputGetValue(i, pUserInterface->mInputKeyMap[NK_KEY_DOWN]) > 0.0f;
+
+                if (!pUserInterface->mWindowSelectionNavigationWasDown)
+                {
+                    pUserInterface->mWindowSelectionNextIndex += (up ? -1 : 0) + (down ? 1 : 0);
+                    if (pUserInterface->mWindowSelectionNextIndex < 0)
+                    {
+                        pUserInterface->mWindowSelectionNextIndex += getContext()->count - 1;
+                    }
+                }
+
+                nk_window_set_focus(getContext(), pUserInterface->mGamepadWindowSelectionDesc.pWindowTitle);
+                pUserInterface->mWindowSelectionNavigationWasDown = up || down;
+                pUserInterface->mWindowSelectionOpenWasDown = true;
+            }
+            else
+            {
+                pUserInterface->mWindowSelectionNavigationWasDown = false;
+                if (pUserInterface->mWindowSelectionOpenWasDown)
+                {
+                    // Apply window selection
+                    if (pUserInterface->mWindowSelectionSelected)
+                    {
+                        pUserInterface->mWindowSelectionSelected->flags &= ~(nk_flags)NK_WINDOW_MINIMIZED;
+                        nk_input_motion(getContext(), -1000, -1000);
+                        nk_window_set_focus(getContext(), pUserInterface->mWindowSelectionSelected->name_string);
+
+                        pUserInterface->mWindowSelectionNextIndex = 0;
+                        pUserInterface->mWindowSelectionSelected = NULL;
+
+                        pUserInterface->mGamepadActive = true;
+                        pUserInterface->mGamepadSelectedIndex = 0;
+                        pUserInterface->mGamepadPopupIndex = 0;
+                    }
+                }
+                pUserInterface->mWindowSelectionOpenWasDown = false;
+
+                // Widget navigation
+                bool upPressed = inputGetValue(i, pUserInterface->mInputKeyMap[NK_KEY_UP]) > 0.0f;
+                if (!pUserInterface->mGamepadWasUp && upPressed)
+                {
+                    pUserInterface->mGamepadActive = true;
+                    pUserInterface->mGamepadWasUp = true;
+                    if (!pUserInterface->mGamepadPopupCapturing)
+                    {
+                        pUserInterface->mGamepadSelectedIndex = max(0, pUserInterface->mGamepadSelectedIndex - 1);
+                    }
+                    else
+                    {
+                        pUserInterface->mGamepadPopupIndex = max(0, pUserInterface->mGamepadPopupIndex - 1);
+                    }
+                }
+                else if (!upPressed)
+                {
+                    pUserInterface->mGamepadWasUp = false;
+                }
+                bool downPressed = inputGetValue(i, pUserInterface->mInputKeyMap[NK_KEY_DOWN]) > 0.0f;
+                if (!pUserInterface->mGamepadWasDown && downPressed)
+                {
+                    pUserInterface->mGamepadActive = true;
+                    pUserInterface->mGamepadWasDown = true;
+                    if (!pUserInterface->mGamepadPopupCapturing)
+                    {
+                        pUserInterface->mGamepadSelectedIndex++;
+                    }
+                    else
+                    {
+                        pUserInterface->mGamepadPopupIndex++;
+                    }
+                }
+                else if (!downPressed)
+                {
+                    pUserInterface->mGamepadWasDown = false;
+                }
+
+                // Left/right
+                pUserInterface->mGamepadHorizontal += (int)inputGetValue(i, pUserInterface->mInputKeyMap[NK_KEY_RIGHT]);
+                pUserInterface->mGamepadHorizontal -= (int)inputGetValue(i, pUserInterface->mInputKeyMap[NK_KEY_LEFT]);
+                if (pUserInterface->mGamepadHorizontal)
+                {
+                    pUserInterface->mGamepadHorizontalHoldTime += deltaTime;
+                }
+                else
+                {
+                    pUserInterface->mGamepadHorizontalHoldTime = 0.0f;
+                }
+
+                if (pUserInterface->mGamepadHorizontalHoldTime != deltaTime &&
+                    pUserInterface->mGamepadHorizontalHoldTime < pUserInterface->mGamepadRepeatDelay)
+                {
+                    pUserInterface->mGamepadHorizontal = 0;
+                }
+            }
+
+            break;
+        }
+    }
+
     nk_input_end(getContext());
 
     updateMessageBoxWindow();
+
+    // Gamepad window selection UI
+    pUserInterface->mGamepadWindowSelectionDesc.mStartSize = vec2(600.0f, 500.0f);
+    pUserInterface->mGamepadWindowSelectionDesc.mStartPos =
+        vec2(pUserInterface->mWidth / 2 - pUserInterface->mGamepadWindowSelectionDesc.mStartSize.y / 2,
+             pUserInterface->mHeight / 2 - pUserInterface->mGamepadWindowSelectionDesc.mStartSize.y / 2);
+    if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&pUserInterface->mGamepadWindowSelectionDesc)))
+    {
+        uiLayoutAutoRows(1);
+        int windowIndex = 0;
+
+        nk_window* win = getContext()->end;
+        while (win && (win != getContext()->begin) && win->prev)
+        {
+            win = win->prev;
+
+            if (!(win->flags & NK_WINDOW_HIDDEN) && strcmp(pUserInterface->mGamepadWindowSelectionDesc.pWindowTitle, win->name_string) != 0)
+            {
+                struct nk_rect bounds;
+                nk_layout_peek(&bounds, getContext());
+
+                uiLabel(win->name_string, ALIGN_CENTER);
+
+                if (windowIndex == pUserInterface->mWindowSelectionNextIndex % ((int)getContext()->count - 1))
+                {
+                    // Selection indicator
+                    uint32_t scrollX = 0, scrollY = 0;
+                    nk_window_get_scroll(getContext(), &scrollX, &scrollY);
+                    struct nk_rect contentRegion = nk_window_get_content_region(getContext());
+                    float          padding = getContext()->style.window.padding.x;
+                    struct nk_rect visBounds = { bounds.x - contentRegion.x + scrollX + padding, bounds.y - contentRegion.y + scrollY,
+                                                 bounds.w - 2 * padding, bounds.h };
+                    const float    visThickness = 3.0;
+                    float4         visColor = float4(0.22f, 0.22f, 0.22f, 1.00f);
+                    uiLine(float2(visBounds.x, visBounds.y), float2(visBounds.x + visBounds.w, visBounds.y), visThickness, visColor);
+                    uiLine(float2(visBounds.x + visBounds.w, visBounds.y), float2(visBounds.x + visBounds.w, visBounds.y + visBounds.h),
+                           visThickness, visColor);
+                    uiLine(float2(visBounds.x + visBounds.w, visBounds.y + visBounds.h), float2(visBounds.x, visBounds.y + visBounds.h),
+                           visThickness, visColor);
+                    uiLine(float2(visBounds.x, visBounds.y + visBounds.h), float2(visBounds.x, visBounds.y), visThickness, visColor);
+
+                    pUserInterface->mWindowSelectionSelected = win;
+                    pUserInterface->mWindowSelectionNextIndex = windowIndex;
+                }
+                windowIndex++;
+            }
+        }
+    }
+    uiEndWidgetWindow();
 #else
     (void)deltaTime;
 #endif
@@ -6339,6 +6651,9 @@ static void setDefaultStyle()
     currStyle->combo.border = 1;
     currStyle->combo.rounding = 0;
 
+    currStyle->property.hover = nk_style_item{ NK_STYLE_ITEM_COLOR, { active } };
+    currStyle->combo.hover = nk_style_item{ NK_STYLE_ITEM_COLOR, { active } };
+
     // Other styling
     // Disable arrow and replace with our own
     currStyle->combo.sym_active = NK_SYMBOL_NONE;
@@ -6450,7 +6765,7 @@ static void setPanelLayout(UILayoutPanel* panel, nk_panel_type panelType, nk_fla
 }
 #endif
 static void fillDefaultInputKeyMap(InputEnum* keyMap, InputEnum* buttonMap, InputEnum* mouseX, InputEnum* mouseY, InputEnum* scrollDown,
-                                   InputEnum* scrollUp)
+                                   InputEnum* scrollUp, WindowSelectionBindings* windowSelection)
 {
     // Keyboard + Mouse
     inputAddCustomBindings(R"(
@@ -6500,7 +6815,7 @@ uiCursorY; analog; MOUSE_Y; 1.0f)");
 
     // Gamepad
     inputAddCustomBindings(R"(
-uiKeyEnter; button; GPAD_A; pressed
+uiButtonLeft; button; GPAD_A; pressed
 uiKeyBackspace; button; GPAD_B; pressed
 uiKeyUp; button; GPAD_UP; pressed
 uiKeyDown; button; GPAD_DOWN; pressed
@@ -6508,12 +6823,18 @@ uiKeyLeft; button; GPAD_LEFT; pressed
 uiKeyRight; button; GPAD_RIGHT; pressed)"
                            /* scrollbar shortcuts*/
                            R"(
-uiKeyScrollDown; button; GPAD_DOWN; pressed; cond; GPAD_X; pressed
-uiKeyScrollUp; button; GPAD_UP; pressed; cond; GPAD_X; pressed)"
+uiKeyScrollDown; button; GPAD_DOWN; pressed; cond; GPAD_Y; pressed
+uiKeyScrollUp; button; GPAD_UP; pressed; cond; GPAD_Y; pressed)"
                            /* cursor bindings */
                            R"(
 uiCursorX; analog; GPAD_LX; 1.0f
-uiCursorY; analog; GPAD_LY; 1.0f)");
+uiCursorY; analog; GPAD_LY; 1.0f)"
+                           /* window selection */
+                           R"(
+uiWindowSelection; button; GPAD_X; pressed
+uiWindowSelectionPrev; button; GPAD_L1; pressed
+uiWindowSelectionNext; button; GPAD_R1; pressed
+)");
 
     // VR
     /*
@@ -6567,6 +6888,11 @@ uiKeyLeft; button; )")
     /* scroll */
     *scrollDown = inputGetCustomBindingEnum("uiKeyScrollDown");
     *scrollUp = inputGetCustomBindingEnum("uiKeyScrollUp");
+
+    /* window selection */
+    windowSelection->open = inputGetCustomBindingEnum("uiWindowSelection");
+    windowSelection->previous = inputGetCustomBindingEnum("uiWindowSelectionPrev");
+    windowSelection->next = inputGetCustomBindingEnum("uiWindowSelectionNext");
 }
 
 static inline UIWidgetType getReflectedWidgetType(TypeInfoStructMember* pMember)

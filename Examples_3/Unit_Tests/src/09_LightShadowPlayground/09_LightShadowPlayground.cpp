@@ -4844,6 +4844,8 @@ public:
         {
             removeResource(pTextureSDFVolumeAtlas);
             pTextureSDFVolumeAtlas = NULL;
+
+            pSDFVolumeTextureAtlas->mNextNodeIndex = 0;
         }
     }
 
@@ -7128,13 +7130,13 @@ public:
                                                    RESOURCE_STATE_UNORDERED_ACCESS } };
                 cmdResourceBarrier(cmd, 0, NULL, 1, uavBarriers, 0, NULL);
 
+                BufferUpdateDesc sdfMeshConstantsUniformCbv = { pBufferMeshSDFConstants[gFrameIndex] };
+                beginUpdateResource(&sdfMeshConstantsUniformCbv);
+                memcpy(sdfMeshConstantsUniformCbv.pMappedData, &gMeshSDFConstants, sizeof(gMeshSDFConstants));
+                endUpdateResource(&sdfMeshConstantsUniformCbv);
+
                 if (volumeTextureNode)
                 {
-                    BufferUpdateDesc sdfMeshConstantsUniformCbv = { pBufferMeshSDFConstants[gFrameIndex] };
-                    beginUpdateResource(&sdfMeshConstantsUniformCbv);
-                    memcpy(sdfMeshConstantsUniformCbv.pMappedData, &gMeshSDFConstants, sizeof(gMeshSDFConstants));
-                    endUpdateResource(&sdfMeshConstantsUniformCbv);
-
                     drawSDFVolumeTextureAtlas(cmd, volumeTextureNode);
                     UpdateMeshSDFConstants();
 

@@ -2395,13 +2395,13 @@ public:
                 uiCheckbox("Temporal filtering", &gUseTemporalFiltering);
                 uiCheckbox("Use history count", &gUseHistoryCount);
 
-                uiLayoutAutoRows(2);
-
                 if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Lighting", true)))
                 {
+                    uiLayoutAutoRows(1);
                     uiCheckbox("Turn Lighting", &gUseLighting);
                     uiCheckbox("Sample Light Cluster", &gSampleLightCluster);
                     uiCheckbox("Sample GI", &gSampleGI);
+                    uiLayoutAutoRows(2);
                     uiLabel("GI Strength", ALIGN_LEFT);
                     uiSliderFloat(&gVolumetricGiStrength, 0.0f, 10.0f, 0.01f);
                     uiLabel("Ambient Strength", ALIGN_LEFT);
@@ -2413,6 +2413,7 @@ public:
 
                 if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Noise generation", true)))
                 {
+                    uiLayoutAutoRows(2);
                     uiCheckbox("Use tileable noise", &gUseTileableNoise);
                     uiCheckbox("World Space Dither", &gUseWorldSpaceDither);
                     uiLabel("Sampling Mode", ALIGN_LEFT);
@@ -2436,13 +2437,16 @@ public:
 
                 if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("HeightFog fog", true)))
                 {
+                    uiLayoutAutoRows(2);
                     uiLabel("Height fog height", ALIGN_LEFT);
                     uiSliderFloat(&gHeightFogHeight, -10.0f, 30.0f, 0.01f);
 
+                    uiLayoutAutoRows(4);
                     uiLabel("Height fog color", ALIGN_LEFT);
                     uiSliderFloat3(&gHeightFogMaterial.scattering.getXYZ(), float3(0.0f, 0.0f, 0.0f), float3(1.0f, 1.0f, 1.0f),
                                    float3(0.01f, 0.01f, 0.01f));
 
+                    uiLayoutAutoRows(2);
                     uiLabel("Height fog extinction", ALIGN_LEFT);
                     uiSliderFloat(&gHeightFogMaterial.extinction, 0.0f, 1.0f, 0.01f);
 
@@ -2464,16 +2468,19 @@ public:
 
                 if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Lowlying Fog", true)))
                 {
+                    uiLayoutAutoRows(2);
                     uiLabel("Low lying fog height", ALIGN_LEFT);
                     uiSliderFloat(&gLowLyingHeight, -10.0f, 10.0f, 0.01f);
 
                     uiLabel("Low lying fallOff", ALIGN_LEFT);
                     uiSliderFloat(&gLowLyingHeightFallOff, 0.0f, 1.0f, 0.01f);
 
+                    uiLayoutAutoRows(4);
                     uiLabel("Low lying fog color", ALIGN_LEFT);
                     uiSliderFloat3(&gLowLyingFogMaterial.scattering.getXYZ(), float3(0.0f, 0.0f, 0.0f), float3(1.0f, 1.0f, 1.0f),
                                    float3(0.01f, 0.01f, 0.01f));
 
+                    uiLayoutAutoRows(2);
                     uiLabel("Low lying extinction", ALIGN_LEFT);
                     uiSliderFloat(&gLowLyingFogMaterial.extinction, 0.0f, 1.0f, 0.01f);
 
