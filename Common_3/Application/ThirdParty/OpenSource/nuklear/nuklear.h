@@ -1514,7 +1514,8 @@ enum nk_panel_flags {
     NK_WINDOW_SCROLL_AUTO_HIDE  = NK_FLAG(7),
     NK_WINDOW_BACKGROUND        = NK_FLAG(8),
     NK_WINDOW_SCALE_LEFT        = NK_FLAG(9),
-    NK_WINDOW_NO_INPUT          = NK_FLAG(10)
+    NK_WINDOW_NO_INPUT          = NK_FLAG(10),
+    NK_WINDOW_NO_PADDING        = NK_FLAG(31)
 };
 
 /**
@@ -4689,6 +4690,8 @@ enum nk_command_type {
 struct nk_command {
     enum nk_command_type type;
     nk_size next;
+    nk_bool overrideAntiAliasing;
+    nk_anti_aliasing overridedAntiAliasing;
 #ifdef NK_INCLUDE_COMMAND_USERDATA
     nk_handle userdata;
 #endif
@@ -4857,6 +4860,8 @@ struct nk_command_buffer {
     int use_clipping;
     nk_handle userdata;
     nk_size begin, end, last;
+    nk_bool overrideAntiAliasing;
+    nk_anti_aliasing overridedAntiAliasing;
 };
 
 /** shape outlines */
@@ -5720,6 +5725,8 @@ struct nk_panel {
     enum nk_panel_type type;
     nk_flags flags;
     struct nk_rect bounds;
+    struct nk_vec2 moveDelta;
+    bool isMoving;
     nk_uint *offset_x;
     nk_uint *offset_y;
     float at_x, at_y, max_x;
@@ -6264,6 +6271,7 @@ NK_LIB void* nk_buffer_realloc(struct nk_buffer *b, nk_size capacity, nk_size *s
 NK_LIB void nk_command_buffer_init(struct nk_command_buffer *cb, struct nk_buffer *b, enum nk_command_clipping clip);
 NK_LIB void nk_command_buffer_reset(struct nk_command_buffer *b);
 NK_LIB void* nk_command_buffer_push(struct nk_command_buffer* b, enum nk_command_type t, nk_size size);
+NK_LIB void nk_override_anti_aliasing(struct nk_command_buffer* b, nk_bool use, nk_anti_aliasing mode);
 NK_LIB void nk_draw_symbol(struct nk_command_buffer *out, enum nk_symbol_type type, struct nk_rect content, struct nk_color background, struct nk_color foreground, float border_width, const struct nk_user_font *font);
 
 /* buffering */
@@ -9285,6 +9293,8 @@ nk_command_buffer_init(struct nk_command_buffer *cb,
     cb->begin = b->allocated;
     cb->end = b->allocated;
     cb->last = b->allocated;
+    cb->overrideAntiAliasing = false;
+    cb->overridedAntiAliasing = NK_ANTI_ALIASING_OFF;
 }
 NK_LIB void
 nk_command_buffer_reset(struct nk_command_buffer *b)
@@ -9323,14 +9333,23 @@ nk_command_buffer_push(struct nk_command_buffer* b,
 #ifdef NK_ZERO_COMMAND_MEMORY
     NK_MEMSET(cmd, 0, size + alignment);
 #endif
-
     cmd->type = t;
     cmd->next = b->base->allocated + alignment;
+    cmd->overrideAntiAliasing = b->overrideAntiAliasing;
+    if(cmd->overrideAntiAliasing)
+    {
+        cmd->overridedAntiAliasing = b->overridedAntiAliasing;
+    }
 #ifdef NK_INCLUDE_COMMAND_USERDATA
     cmd->userdata = b->userdata;
 #endif
     b->end = cmd->next;
     return cmd;
+}
+NK_LIB void nk_override_anti_aliasing(struct nk_command_buffer* b, nk_bool use, nk_anti_aliasing mode)
+{
+    b->overrideAntiAliasing = use;
+    b->overridedAntiAliasing = mode;
 }
 NK_API void
 nk_push_scissor(struct nk_command_buffer *b, struct nk_rect r)
@@ -11021,11 +11040,29 @@ nk_convert(struct nk_context *ctx, struct nk_buffer *cmds,
 
     nk_draw_list_setup(&ctx->draw_list, config, cmds, vertices, elements,
         config->line_AA, config->shape_AA);
+
+    nk_anti_aliasing defLineAA = config->line_AA;
+    nk_anti_aliasing defShape_AA = config->shape_AA;
     nk_foreach(cmd, ctx)
     {
 #ifdef NK_INCLUDE_COMMAND_USERDATA
         ctx->draw_list.userdata = cmd->userdata;
 #endif
+        if(cmd->overrideAntiAliasing)
+        {
+            ctx->draw_list.line_AA = cmd->overridedAntiAliasing;
+            ctx->draw_list.shape_AA = cmd->overridedAntiAliasing;
+            ctx->draw_list.config.line_AA = cmd->overridedAntiAliasing;
+            ctx->draw_list.config.shape_AA = cmd->overridedAntiAliasing;
+        }
+        else
+        {
+            ctx->draw_list.line_AA = defLineAA;
+            ctx->draw_list.shape_AA = defShape_AA;
+            ctx->draw_list.config.line_AA = defLineAA;
+            ctx->draw_list.config.shape_AA = defShape_AA;
+        }
+
         switch (cmd->type) {
         case NK_COMMAND_NOP: break;
         case NK_COMMAND_SCISSOR: {
@@ -20056,6 +20093,13 @@ nk_panel_get_border_color(const struct nk_style *style, enum nk_panel_type type)
     case NK_PANEL_MENU: return style->window.menu_border_color;
     case NK_PANEL_TOOLTIP: return style->window.menu_border_color;}
 }
+NK_LIB float
+nk_panel_get_header_height(const struct nk_style *style)
+{
+    const struct nk_user_font *font;
+    font = style->font;
+    return font->height + 2.0f * style->window.header.padding.y + 2.0f * style->window.header.label_padding.y;
+}
 NK_LIB nk_bool
 nk_panel_is_sub(enum nk_panel_type type)
 {
@@ -20101,7 +20145,12 @@ nk_panel_begin(struct nk_context *ctx, const char *title, enum nk_panel_type pan
 #endif
     /* pull style configuration into local stack */
     scrollbar_size = style->window.scrollbar_size;
-    panel_padding = nk_panel_get_padding(style, panel_type);
+
+    panel_padding = nk_vec2(0, 0);
+    if (!(win->flags & NK_WINDOW_NO_PADDING))
+    {
+        panel_padding = nk_panel_get_padding(style, panel_type);
+    }
 
     /* window movement */
     if ((win->flags & NK_WINDOW_MOVABLE) && !(win->flags & NK_WINDOW_ROM)) {
@@ -20115,8 +20164,7 @@ nk_panel_begin(struct nk_context *ctx, const char *title, enum nk_panel_type pan
         header.y = win->bounds.y;
         header.w = win->bounds.w;
         if (nk_panel_has_header(win->flags, title)) {
-            header.h = font->height + 2.0f * style->window.header.padding.y;
-            header.h += 2.0f * style->window.header.label_padding.y;
+            header.h = nk_panel_get_header_height(style);
         } else header.h = panel_padding.y;
 
         /* window movement by dragging */
@@ -20130,6 +20178,8 @@ nk_panel_begin(struct nk_context *ctx, const char *title, enum nk_panel_type pan
             in->mouse.buttons[NK_BUTTON_LEFT].clicked_pos.x += in->mouse.delta.x;
             in->mouse.buttons[NK_BUTTON_LEFT].clicked_pos.y += in->mouse.delta.y;
             ctx->style.cursor_active = ctx->style.cursors[NK_CURSOR_MOVE];
+            layout->moveDelta = nk_vec2(in->mouse.delta.x, in->mouse.delta.y);
+            layout->isMoving = true;
         }
     }
 
@@ -20305,6 +20355,21 @@ nk_panel_begin(struct nk_context *ctx, const char *title, enum nk_panel_type pan
     nk_push_scissor(out, clip);
     layout->clip = clip;}
     return !(layout->flags & NK_WINDOW_HIDDEN) && !(layout->flags & NK_WINDOW_MINIMIZED);
+}
+NK_LIB struct nk_rect nk_calculate_panel_bound(struct nk_context *ctx)
+{
+    struct nk_window *window = ctx->current;
+    struct nk_panel *layout = window->layout;
+    const struct nk_style *style = &ctx->style;
+
+    const float padding_y = (layout->flags & NK_WINDOW_MINIMIZED)
+        ? (style->window.border + window->bounds.y + layout->header_height)
+        : ((layout->flags & NK_WINDOW_DYNAMIC)
+            ? (layout->bounds.y + layout->bounds.h + layout->footer_height)
+            : (window->bounds.y + window->bounds.h));
+    struct nk_rect b = window->bounds;
+    b.h = padding_y - window->bounds.y;
+    return b;
 }
 NK_LIB void
 nk_panel_end(struct nk_context *ctx)
@@ -22217,8 +22282,13 @@ nk_panel_layout(const struct nk_context *ctx, struct nk_window *win,
     layout->at_y += layout->row.height;
     layout->row.columns = cols;
     if (height == 0.0f)
+    {
         layout->row.height = NK_MAX(height, layout->row.min_height) + item_spacing.y;
-    else layout->row.height = height + item_spacing.y;
+    }
+    else 
+    {
+        layout->row.height = height + item_spacing.y;
+    }
 
     layout->row.item_offset = 0;
     if (layout->flags & NK_WINDOW_DYNAMIC) {

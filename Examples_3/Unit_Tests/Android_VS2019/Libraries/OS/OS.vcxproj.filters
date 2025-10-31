@@ -82,6 +82,9 @@
     <Filter Include="Utilities\MemoryTracking">
       <UniqueIdentifier>{61ff35a8-cfdb-4ffc-9251-d612024d26b1}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Utilities\NodeGraph">
+      <UniqueIdentifier>{c101995c-5da6-478f-9663-56d364de1785}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Utilities\ThirdParty\OpenSource\bstrlib">
       <UniqueIdentifier>{587fb5c8-2a1e-4014-97a7-fdf9948787f8}</UniqueIdentifier>
     </Filter>
@@ -378,6 +381,9 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\MemoryTracking\MemoryTracking.c">
       <Filter>Utilities\MemoryTracking</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\NodeGraph\NodeGraph.c">
+      <Filter>Utilities\NodeGraph</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\bstrlib\bstrlib.c">
       <Filter>Utilities\ThirdParty\OpenSource\bstrlib</Filter>
     </ClCompile>
@@ -547,6 +553,9 @@
       <Filter>Utilities\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IMemory.h">
+      <Filter>Utilities\Interfaces</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\INodeGraph.h">
       <Filter>Utilities\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IThread.h">

@@ -40,7 +40,7 @@
 #include "../../Utilities/ThirdParty/OpenSource/bstrlib/bstrlib.h"
 
 #include "../../Utilities/Interfaces/IMath.h"
-
+#include "../../Utilities/Interfaces/INodeGraph.h"
 #include "../../Utilities/Reflection/Serialization.h"
 
 typedef struct Renderer       Renderer;
@@ -56,6 +56,7 @@ typedef struct Texture        Texture;
 #define MAX_TITLE_STR_LENGTH              128
 #define COMPACT_UI_LABEL_WIDTH_PERCENTAGE 40
 #define COMPACT_UI_SLIDER_CURSOR_SIZE     5.0f
+#define DEFAULT_ROW_HEIGHT                25.0f
 /****************************************************************************/
 // MARK: - Forge UI Widget API
 /****************************************************************************/
@@ -211,11 +212,31 @@ typedef struct UIWidgetInteraction
 
 typedef void (*UICallback)(void* pUserData);
 
+typedef enum UIContextMenuItemType
+{
+    UI_CONTEXT_MENU_ITEM = 0,
+    UI_CONTEXT_MENU_TAB = 1,
+} UIContextMenuItemType;
+
 typedef struct UIContextMenuItem
 {
-    const char* name;
-    UICallback  pOnSelect;
-    void*       pOnSelectUserData;
+    const char*           pName;
+    UIContextMenuItemType mType;
+    union
+    {
+        struct
+        {
+            UICallback pOnSelect;
+            void*      pOnSelectUserData;
+        } mItemData;
+
+        struct
+        {
+            uint32_t           mMemberCount;
+            UIContextMenuItem* pMembers;
+        } mTabData;
+    };
+
 } UIContextMenuItem;
 
 typedef struct UIGradientColor
@@ -229,6 +250,63 @@ typedef struct UIGradientColor
     float     mEndKeyValue;
     bool      mFixedEndings;
 } UIGradientColor;
+
+typedef enum UIMessageBoxButton:
+    uint32_t
+{
+    UI_MESSAGE_BOX_BUTTON_OK = 1,
+    UI_MESSAGE_BOX_BUTTON_YES = 2,
+    UI_MESSAGE_BOX_BUTTON_NO = 4,
+    UI_MESSAGE_BOX_BUTTON_CLOSE = 8,
+
+    UI_MESSAGE_BOX_BUTTON_OK_IDX = 0,
+    UI_MESSAGE_BOX_BUTTON_YES_IDX = 1,
+    UI_MESSAGE_BOX_BUTTON_NO_IDX = 2,
+    UI_MESSAGE_BOX_BUTTON_CLOSE_IDX = 3,
+
+    UI_MESSAGE_BOX_BUTTON_COUNT = 4
+} UIMessageBoxButton;
+
+typedef void (*MessageBoxCallback)(void* pUserData);
+
+typedef struct UIMessageBoxInfo
+{
+    MessageBoxCallback mCallbacks[UI_MESSAGE_BOX_BUTTON_COUNT];
+    void*              pUserDatas[UI_MESSAGE_BOX_BUTTON_COUNT];
+
+    const char* pTitle;
+    const char* pText;
+    uint32_t    mFlags;
+} UIMessageBoxInfo;
+
+typedef struct UINodeGraphEditor UINodeGraphEditor;
+
+typedef struct NodeDataUI
+{
+    float  mInputPortsNameOffset[NODE_GRAPH_PORT_MAX];
+    float2 mSize;
+    float  mInputPortStep;
+    float  mOutputPortStep;
+    float  mPortHeight;
+} NodeDataUI;
+
+typedef UIWidgetInteraction (*UIDrawCustomNodeCallback)(NGNode* pNode, NodeDataUI uiData);
+
+typedef struct UINodeCustomWidgets
+{
+    float                    mInputPortOffset;
+    float                    mHeightOffset;
+    float2                   mRectSize;
+    UIDrawCustomNodeCallback pDrawCustomNode;
+    bool                     mStartBeforeInputPortName;
+} UINodeCustomWidgets;
+
+typedef enum UINodeDescFlags
+{
+    UI_NODE_DESC_FLAG_NONE = 0,
+    UI_NODE_DESC_FLAG_NO_REMOVABLE = 1,
+    UI_NODE_DESC_FLAG_HIDDEN_CONTEXT_ITEM = 2,
+} UINodeDescFlags;
 
 /// Macros for more concise definition of UI code with result type checking.
 /// "interaction" should be the full call to one of the widget functions that return UIWidgetInteraction.
@@ -317,10 +395,23 @@ FORGE_API UIWidgetInteraction uiLine(vec2 p0, vec2 p1, float thickness, float4 r
 FORGE_API UIWidgetInteraction uiCurve(vec2 p0, vec2 ctrl0, vec2 ctrl1, vec2 p1, float thickness, float4 rgbaColor);
 FORGE_API void                uiSpacer(uint32_t widgetCount = 1);
 FORGE_API bool                uiIsOpenContextMenu();
-FORGE_API bool                uiAddContextMenu(UIContextMenuItem* pItems, uint32_t countItems, float2 size);
+FORGE_API bool                uiAddContextMenu(UIContextMenuItem* pItems, uint32_t countItems, float2 size, bool useScrollbar);
 FORGE_API bool                uiRemoveContextMenu();
 FORGE_API void                uiUpdateContextMenu();
+FORGE_API void                uiMessageBox(const UIMessageBoxInfo* pInfo);
 FORGE_API void                uiWinSpacer(uint32_t widgetCount = 1);
+
+/****************************************************************************/
+// MARK: - Node Graph Editor
+/****************************************************************************/
+
+FORGE_API UINodeGraphEditor*  uiAddNodeGraphEditor(NodeGraphContext* pNodeGraphCtx);
+FORGE_API UIWidgetInteraction uiNodeGraphEditor(UINodeGraphEditor* pEditor);
+FORGE_API void                uiDrawEmptyNodeGraphEditor();
+FORGE_API void                uiSetPortTypeColor(UINodeGraphEditor* pEditor, float3 color, int32_t portType);
+FORGE_API void                uiSetDrawCustomNode(UINodeGraphEditor* pEditor, const UINodeCustomWidgets* pDrawCustomNode, int32_t nodeType);
+FORGE_API void                uiSetNodeDescFlag(UINodeGraphEditor* pEditor, int32_t nodeType, UINodeDescFlags flag, bool enable);
+FORGE_API void                uiRemoveNodeGraphEditor(UINodeGraphEditor* pEditor);
 
 typedef enum UIChartType
 {
@@ -439,6 +530,10 @@ FORGE_API void                uiEndTabBar();
 FORGE_API UIWindowHandle uiFindWindowByTitle(const char* title);
 FORGE_API UIWindowHandle uiGetCurrentWindow();
 
+// Widget disabe
+FORGE_API void uiBeginWidgetDisable();
+FORGE_API void uiEndWidgetDisable();
+
 // queries for last window widget in the stack
 // maybe we can get away with using uiIsWidget### functions for windows, although both Imgui and Nuklear differentiate between them
 // FORGE_API bool uiIsWindowHidden();
@@ -512,10 +607,12 @@ FORGE_API void uiLayoutSpaceEnd();
 
 // Less flexible version than uiLayoutSpace, but is more concise. Allows to specify widget widths within a row.
 // Supports auto repeat.
-FORGE_API void uiLayoutRow(UILayoutFormat format, float rowHeight, int widgetCount, const float* widgetWidths);
-FORGE_API void uiLayoutRowBegin(UILayoutFormat format, float rowHeight, int widgetCount);
-FORGE_API void uiLayoutRowPush(float ratioOrWidth);
-FORGE_API void uiLayoutRowEnd();
+FORGE_API void  uiLayoutRow(UILayoutFormat format, float rowHeight, int widgetCount, const float* widgetWidths);
+FORGE_API void  uiLayoutRowBegin(UILayoutFormat format, float rowHeight, int widgetCount);
+FORGE_API void  uiLayoutRowPush(float ratioOrWidth);
+FORGE_API void  uiLayoutRowEnd();
+FORGE_API float uiGetDefaultHeightPadding();
+FORGE_API float uiGetDefaultRowPadding();
 
 // Automatically layouts a provided number of widgets within a row. Supports auto repeat.
 FORGE_API void uiLayoutAutoRows(int colsPerRow);

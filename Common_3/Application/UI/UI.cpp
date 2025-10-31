@@ -256,6 +256,7 @@ enum UIPopupEditorType
 
 typedef struct UIContextMenu
 {
+    uint32_t*          pTabStack;
     float2             mPosition;
     float2             mSize;
     float2             mRealSize;
@@ -263,6 +264,7 @@ typedef struct UIContextMenu
     uint32_t           mCountItems;
     bool               mCreated;
     bool               mOpenedContextMenu;
+    bool               mUseScrollbar;
 } UIContextMenu;
 
 typedef struct UserInterface
@@ -360,6 +362,18 @@ typedef struct UserInterface
     uint64_t          mCurrEditorButtonID = 0;
     uint64_t          mCurrentlyOpenEditorButton = (uint64_t)-1;
     UIPopupEditorType mCurrentlyOpenEditorType = UI_POPOP_EDITOR_NONE;
+
+    UIMessageBoxInfo mMessageBoxInfo = {};
+    struct UIMessageBoxData
+    {
+        float       mButtonWidth[UI_MESSAGE_BOX_BUTTON_COUNT];
+        char const* pButtonName[UI_MESSAGE_BOX_BUTTON_COUNT];
+        bool        mButtonUsed[UI_MESSAGE_BOX_BUTTON_COUNT];
+        float2      mSize;
+        float       mDistBetweenButtons;
+        float       totalWidth = 0.0f;
+        bool        mMessageBoxOpened = false;
+    } mUIMessageBoxData;
 
     UIContextMenuItem mContextMenuGradientItems[2]; // delet key, add key
 
@@ -1634,14 +1648,14 @@ static bool gradientPickerImp(UIGradientColor* gradientData, nk_color_format for
             pUserInterface->mContextMenuDeleteGradientData.mRemoveKey = input.hoverKey;
 
             uiRemoveContextMenu();
-            uiAddContextMenu(pUserInterface->mContextMenuGradientItems, 1, f2Make(80, 30));
+            uiAddContextMenu(pUserInterface->mContextMenuGradientItems, 1, f2Make(80, 30), false);
         }
         else if (input.isHoverGradient)
         {
             pUserInterface->mContextMenuDeleteGradientData.mAddKeyCoord = input.mousePosGradientValue;
 
             uiRemoveContextMenu();
-            uiAddContextMenu(pUserInterface->mContextMenuGradientItems + 1, 1, f2Make(80, 30));
+            uiAddContextMenu(pUserInterface->mContextMenuGradientItems + 1, 1, f2Make(80, 30), false);
         }
     }
     pUserInterface->mContextMenuDeleteGradientData.mGradientData = *gradientData;
@@ -1952,7 +1966,7 @@ void uiSpacer(uint32_t widgetCount)
 
 bool uiIsOpenContextMenu() { return pUserInterface->mContextMenu.mOpenedContextMenu; }
 
-bool uiAddContextMenu(UIContextMenuItem* pItems, uint32_t countItems, float2 size)
+bool uiAddContextMenu(UIContextMenuItem* pItems, uint32_t countItems, float2 size, bool useScrollbar)
 {
     if (pUserInterface->mContextMenu.mOpenedContextMenu || pUserInterface->mContextMenu.mCreated)
     {
@@ -1966,6 +1980,7 @@ bool uiAddContextMenu(UIContextMenuItem* pItems, uint32_t countItems, float2 siz
     pUserInterface->mContextMenu.mPosition = f2Make(0, 0);
     pUserInterface->mContextMenu.mSize = size;
     pUserInterface->mContextMenu.mRealSize = f2Make(0, 0);
+    pUserInterface->mContextMenu.mUseScrollbar = useScrollbar;
 
     return true;
 }
@@ -1988,6 +2003,12 @@ static void uiOpenContextMenu()
     // disable input for other windows
     pUserInterface->mCommonWindowFlags = NK_WINDOW_NOT_INTERACTIVE;
     pUserInterface->mContextMenu.mOpenedContextMenu = true;
+
+    // clear stack
+    while (arrlen(pUserInterface->mContextMenu.pTabStack))
+    {
+        arrpop(pUserInterface->mContextMenu.pTabStack);
+    }
 }
 
 static void uiCloseContextMenu()
@@ -2034,30 +2055,155 @@ void uiUpdateContextMenu()
             float2 updatedPos = f2Make(position.x - maxf(position.x + realSize.x - pUserInterface->mWidth, 0),
                                        position.y - maxf(position.y + realSize.y - pUserInterface->mHeight, 0));
 
-            if (nk_popup_begin(getContext(), NK_POPUP_DYNAMIC, "", UI_WINDOW_NO_SCROLLBAR,
+            if (nk_popup_begin(getContext(), NK_POPUP_DYNAMIC, "", pUserInterface->mContextMenu.mUseScrollbar ? 0 : UI_WINDOW_NO_SCROLLBAR,
                                nk_rect(updatedPos.x, updatedPos.y, size.x, size.y)))
             {
-                uiLayoutAutoRows(1);
-                for (uint32_t i = 0; i < pUserInterface->mContextMenu.mCountItems; i++)
+                uint32_t           itemsCount = pUserInterface->mContextMenu.mCountItems;
+                UIContextMenuItem* pItems = pUserInterface->mContextMenu.pItems;
+                for (uint32_t i = 0; i < arrlen(pUserInterface->mContextMenu.pTabStack); i++)
                 {
-                    UIContextMenuItem item = pUserInterface->mContextMenu.pItems[i];
-                    if (nk_combo_item_label(getContext(), item.name, NK_TEXT_ALIGN_LEFT))
+                    uint32_t nextTab = pUserInterface->mContextMenu.pTabStack[i];
+                    itemsCount = pItems[nextTab].mTabData.mMemberCount;
+                    pItems = pItems[nextTab].mTabData.pMembers;
+                }
+
+                uiLayoutAutoRows(1);
+                for (uint32_t i = 0; i < itemsCount; i++)
+                {
+                    UIContextMenuItem item = pItems[i];
+
+                    if (item.mType == UI_CONTEXT_MENU_TAB && nk_combo_item_label(getContext(), item.pName, NK_TEXT_ALIGN_CENTERED))
                     {
-                        uiCloseContextMenu();
-                        if (item.pOnSelect != NULL)
+                        arrpush(pUserInterface->mContextMenu.pTabStack, i);
+                    }
+                    else if (item.mType == UI_CONTEXT_MENU_ITEM && nk_combo_item_label(getContext(), item.pName, NK_TEXT_ALIGN_LEFT))
+                    {
+                        if (item.mItemData.pOnSelect != NULL)
                         {
-                            item.pOnSelect(item.pOnSelectUserData);
+                            item.mItemData.pOnSelect(item.mItemData.pOnSelectUserData);
                         }
+                        uiCloseContextMenu();
                     }
                 }
-                float4 bounds = uiLayoutSpaceBounds();
-                pUserInterface->mContextMenu.mRealSize = f2Make(bounds.z, bounds.w * pUserInterface->mContextMenu.mCountItems);
+                struct nk_rect bound = nk_calculate_panel_bound(getContext());
+                pUserInterface->mContextMenu.mRealSize = f2Make(bound.w, bound.h);
                 nk_popup_end(getContext());
             }
             else
             {
                 uiCloseContextMenu();
             }
+        }
+        nk_end(getContext());
+    }
+}
+
+void uiMessageBox(const UIMessageBoxInfo* pInfo)
+{
+    if (pUserInterface->mUIMessageBoxData.mMessageBoxOpened == false)
+    {
+        pUserInterface->mMessageBoxInfo = *pInfo;
+        pUserInterface->mUIMessageBoxData.mMessageBoxOpened = true;
+        pUserInterface->mUIMessageBoxData.mSize = f2Make(250, 120);
+        pUserInterface->mUIMessageBoxData.mDistBetweenButtons = 10.0f;
+        pUserInterface->mUIMessageBoxData.pButtonName[0] = "Ok";
+        pUserInterface->mUIMessageBoxData.pButtonName[1] = "Yes";
+        pUserInterface->mUIMessageBoxData.pButtonName[2] = "No";
+        pUserInterface->mUIMessageBoxData.pButtonName[3] = "Close";
+
+        for (uint32_t i = 0; i < UI_MESSAGE_BOX_BUTTON_COUNT; i++)
+        {
+            pUserInterface->mUIMessageBoxData.mButtonUsed[i] = false;
+            pUserInterface->mUIMessageBoxData.mButtonWidth[i] = 0;
+        }
+
+        struct nk_context*         ctx = getContext();
+        const struct nk_user_font* font = ctx->style.font;
+        const float                distBetweenButtons = 10;
+        const float                minButtonWidth = 70;
+
+        uint32_t buttonCount = 0;
+        float    totalButtonWidth = 0;
+        for (uint32_t i = 0; i < sizeof(uint32_t) * 8; i++)
+        {
+            if ((1 << i) & pUserInterface->mMessageBoxInfo.mFlags)
+            {
+                const char* pName = pUserInterface->mUIMessageBoxData.pButtonName[i];
+                float       width = font->width(font->userdata, font->height, pName, nk_strlen(pName));
+                width += (ctx->style.button.padding.x + ctx->style.button.rounding + ctx->style.button.border) * 2;
+                width = maxf(width, minButtonWidth);
+
+                buttonCount++;
+                totalButtonWidth += width;
+                pUserInterface->mUIMessageBoxData.mButtonUsed[i] = true;
+                pUserInterface->mUIMessageBoxData.mButtonWidth[i] = width;
+            }
+        }
+        totalButtonWidth += (buttonCount - 1) * distBetweenButtons;
+        pUserInterface->mUIMessageBoxData.totalWidth = totalButtonWidth;
+    }
+}
+
+static void closeMessageBoxWindow()
+{
+    pUserInterface->mUIMessageBoxData.mMessageBoxOpened = false;
+    pUserInterface->mCommonWindowFlags = 0;
+}
+
+static void updateMessageBoxWindow()
+{
+    if (pUserInterface->mUIMessageBoxData.mMessageBoxOpened)
+    {
+        float2                     size = pUserInterface->mUIMessageBoxData.mSize;
+        struct nk_context*         ctx = getContext();
+        const struct nk_user_font* font = ctx->style.font;
+        if (nk_begin(ctx, pUserInterface->mMessageBoxInfo.pTitle,
+                     nk_rect((pUserInterface->mWidth - size.x) / 2, (pUserInterface->mHeight - size.y) / 2, size.x, size.y),
+                     UI_WINDOW_NO_SCROLLBAR | UI_WINDOW_BORDER | UI_WINDOW_MOVABLE | UI_WINDOW_TITLE))
+        {
+            pUserInterface->mCommonWindowFlags = UI_WINDOW_BACKGROUND | UI_WINDOW_NO_INPUT;
+
+            struct nk_panel* layout = ctx->current->layout;
+            const float      distBetweenButtons = pUserInterface->mUIMessageBoxData.mDistBetweenButtons;
+            const float      buttonHeight = font->height + 15;
+            const float contentHeight = layout->bounds.h - buttonHeight - 2 * (ctx->style.window.padding.y + ctx->style.window.spacing.y);
+
+            nk_layout_space_begin(ctx, NK_STATIC, contentHeight, 1);
+            nk_layout_space_push(ctx, nk_rect(0, 0, layout->bounds.w, contentHeight));
+            if (nk_group_begin(ctx, "", NK_WINDOW_NOT_INTERACTIVE | NK_WINDOW_NO_SCROLLBAR))
+            {
+                uiLayoutAutoTextRows(1);
+                nk_text_wrap_colored(ctx, pUserInterface->mMessageBoxInfo.pText, nk_strlen(pUserInterface->mMessageBoxInfo.pText),
+                                     nk_white);
+                nk_group_end(ctx);
+            }
+            nk_layout_space_end(ctx);
+
+            nk_layout_space_begin(ctx, NK_STATIC, 0, UI_MESSAGE_BOX_BUTTON_COUNT);
+            float offset = 0;
+            float startX = (layout->bounds.w - pUserInterface->mUIMessageBoxData.totalWidth) / 2;
+            for (uint32_t i = 0; i < UI_MESSAGE_BOX_BUTTON_COUNT; i++)
+            {
+                if (pUserInterface->mUIMessageBoxData.mButtonUsed[i])
+                {
+                    const char* pName = pUserInterface->mUIMessageBoxData.pButtonName[i];
+                    float       width = pUserInterface->mUIMessageBoxData.mButtonWidth[i];
+
+                    nk_layout_space_push(ctx, nk_rect(startX + offset, 0, width, buttonHeight));
+                    offset += distBetweenButtons + width;
+
+                    if (nk_button_label(ctx, pName))
+                    {
+                        if (pUserInterface->mMessageBoxInfo.mCallbacks[i])
+                        {
+                            pUserInterface->mMessageBoxInfo.mCallbacks[i](pUserInterface->mMessageBoxInfo.pUserDatas[i]);
+                        }
+
+                        closeMessageBoxWindow();
+                    }
+                }
+            }
+            nk_layout_space_end(ctx);
         }
         nk_end(getContext());
     }
@@ -2136,6 +2282,1386 @@ UIWidgetInteraction uiCurve(vec2 p0, vec2 ctrl0, vec2 ctrl1, vec2 p1, float thic
 
     result.id = getWidgetId(updateLastWidget("curve", WIDGET_TYPE_CURVE));
     return result;
+}
+
+/****************************************************************************/
+// MARK: - Node Graph Editor
+/****************************************************************************/
+
+typedef struct UINodeDescData
+{
+    UINodeCustomWidgets mCustomWdigets;
+    NodeDataUI          mCustomDataUI;
+    const char*         pName;
+    float2              mStartCustomData;
+    float2              mSize;
+    float2              mInputPortStart;
+    float2              mOutputPortStart;
+    float               mInputPortStep;
+    float               mOutputPortStep;
+    UINodeDescFlags     mFlags;
+} UINodeDescData;
+
+typedef struct UINodeDescDataT
+{
+    int32_t        key;
+    UINodeDescData value;
+} UINodeDescDataT;
+
+typedef struct UIPortTypeDataT
+{
+    int32_t  key;
+    nk_color value;
+} UIPortTypeDataT;
+
+typedef enum UINodeGraphAction
+{
+    UI_NODE_GRAPH_ACTION_NONE,
+    UI_NODE_GRAPH_ACTION_MOVE_VIEW,
+    UI_NODE_GRAPH_ACTION_MOVE_NODE,
+    UI_NODE_GRAPH_ACTION_CREATING_CONNECTION,
+} UINodeGraphAction;
+
+typedef enum UINodeGraphInteract
+{
+    UI_NODE_GRAPH_INTERACT_NONE,
+    UI_NODE_GRAPH_INTERACT_VIEW,
+    UI_NODE_GRAPH_INTERACT_NODE,
+    UI_NODE_GRAPH_INTERACT_CONNECTION,
+    UI_NODE_GRAPH_INTERACT_PORT,
+} UINodeGraphInteract;
+
+typedef struct UINodeGraphActionData
+{
+    UINodeGraphAction mType;
+
+    union
+    {
+        // move view doesn't have data
+
+        struct
+        {
+            NGNode* pNode;
+        } mMoveNode;
+
+        struct
+        {
+            NGNode*  pNode;
+            uint32_t mPortIdx;
+            bool     mIsInputPort;
+        } mCreatingConnection;
+    };
+} UINodeGraphActionData;
+
+typedef struct UINodeGraphInteractData
+{
+    UINodeGraphInteract mType;
+
+    union
+    {
+        struct
+        {
+            float mMousePos[2];
+        } mView;
+
+        struct
+        {
+            NGNode* pNode;
+        } mNode;
+
+        struct
+        {
+            NGNode*  pNode;
+            uint32_t mPortIdx;
+            bool     mIsInputPort;
+        } mPort;
+
+        struct
+        {
+            NGNode*  pNode;
+            uint32_t mConnectionIdx;
+        } mConnection;
+    };
+} UINodeGraphInteractData;
+
+typedef struct UINodeGraphStyle
+{
+    float mBorderOffset;
+    float mHeightPadding;
+    float mPortSize;
+    float mActivePortSize;
+    float mPortTextPadding;
+    float mPortSpace;
+    float mSpaceBetweenPorts;
+    float mConnectionOffset;
+    float mHoveredConnectionFactor;
+} UINodeGraphStyle;
+
+typedef struct UINodeGraphEditor
+{
+    NodeGraphContext*       pNodeGraphCtx;
+    UINodeDescDataT*        pHmNodeDescData;
+    UIPortTypeDataT*        pHmTypeColor;
+    UINodeGraphInteractData mHoveredData;
+    UINodeGraphInteractData mSelectedData;
+    UINodeGraphActionData   mActionData;
+    UINodeGraphStyle        mStyle;
+    float2                  mViewPosition;
+    bool                    mWasChanged;
+
+    typedef struct NodeContextMenuData
+    {
+        UINodeGraphEditor* pEditor;
+        NGNode*            pNode;
+    } NodeContextMenuData;
+
+    struct
+    {
+        UINodeGraphEditor::NodeContextMenuData mUserData;
+        UIContextMenuItem                      mItem;
+    } mNodeContextMenu;
+
+    typedef struct ConnectionContextMenuData
+    {
+        UINodeGraphEditor* pEditor;
+        NGNode*            pNode;
+        uint32_t           mConnectionIdx;
+    } ConnectionContextMenuData;
+
+    struct
+    {
+        UINodeGraphEditor::ConnectionContextMenuData mUserData;
+        UIContextMenuItem                            mItem;
+    } mConnectionContextMenu;
+
+    typedef struct ViewContextMenuData
+    {
+        UINodeGraphEditor* pEditor;
+        uint32_t           mNodeType;
+    } ViewContextMenuData;
+
+    struct
+    {
+        float mLocalMousePos[2];
+
+        UINodeGraphEditor::ViewContextMenuData** ppUsersDataArray;
+        char**                                   ppTabNameArray;
+
+        // array of items
+        UIContextMenuItem* pItemArray;
+    } mViewContextMenu;
+} UINodeGraphEditor;
+
+/****************************************************************************/
+// MARK: - Node Graph Editor Utility Functions
+/****************************************************************************/
+
+static void addBasicNodeDescUI(UINodeGraphEditor* pEditor, float2 size, UIDrawCustomNodeCallback callback, NodeGraphBasicNode type)
+{
+    if (ngGetNodeDescByType(ngGetNodeGraphDesc(pEditor->pNodeGraphCtx), type))
+    {
+        UINodeCustomWidgets float4Node{};
+        float4Node.mRectSize = size;
+        float4Node.pDrawCustomNode = callback;
+        uiSetDrawCustomNode(pEditor, &float4Node, type);
+    }
+}
+
+static UINodeDescData* calculateNodeDescData(UINodeGraphEditor* pEditor, const NGNodeDesc* pDesc,
+                                             const UINodeCustomWidgets* pDrawCustomNode)
+{
+    struct nk_context*         ctx = getContext();
+    struct nk_style*           style = &ctx->style;
+    const struct nk_user_font* font = ctx->style.font;
+
+    const float fontHeight = font->height;
+    const float portSize = maxf(pEditor->mStyle.mPortSize, fontHeight);
+    const float portSpace = pEditor->mStyle.mPortSpace;
+
+    // calculate name pointer
+    const char* nodeTitle = pDesc->mName;
+    {
+        uint32_t titleLength = (uint32_t)strlen(pDesc->mName);
+        for (uint32_t i = 0; i < titleLength; i++)
+        {
+            if (pDesc->mName[i] == '/' && i < titleLength - 1)
+            {
+                nodeTitle = pDesc->mName + i + 1;
+            }
+        }
+    }
+
+    // calculate width of node
+    float titleNameWidth = font->width(font->userdata, fontHeight, nodeTitle, (int32_t)strlen(nodeTitle));
+    titleNameWidth += (style->window.header.padding.x + style->window.header.label_padding.x) * 2.f;
+
+    float maxInputPortNamefloat = 0;
+    float inputNameWidths[NODE_GRAPH_NAME_MAX_SIZE] = {};
+
+    for (uint32_t i = 0; i < pDesc->mInputPortCount; i++)
+    {
+        const char* text = pDesc->pInputPortDesc[i].mName;
+        float       width = font->width(font->userdata, fontHeight, text, (int32_t)strlen(text));
+        inputNameWidths[i] = width;
+        maxInputPortNamefloat = maxf(maxInputPortNamefloat, width);
+    }
+
+    float maxOutputPortNamefloat = 0;
+    for (uint32_t i = 0; i < pDesc->mOutputPortCount; i++)
+    {
+        const char* text = pDesc->pOutputPortDesc[i].mName;
+        float       width = font->width(font->userdata, fontHeight, text, (int32_t)strlen(text));
+        maxOutputPortNamefloat = maxf(maxOutputPortNamefloat, width);
+    }
+
+    float width = maxInputPortNamefloat + maxOutputPortNamefloat;
+    float inputPortWidth =
+        (pDesc->mInputPortCount != 0 ? pEditor->mStyle.mPortSize + pEditor->mStyle.mBorderOffset + pEditor->mStyle.mPortTextPadding : 0);
+    width += inputPortWidth;
+    inputPortWidth += maxInputPortNamefloat;
+    width +=
+        (pDesc->mOutputPortCount != 0 ? pEditor->mStyle.mPortSize + pEditor->mStyle.mBorderOffset + pEditor->mStyle.mPortTextPadding : 0);
+
+    if (pDesc->mInputPortCount != 0 && pDesc->mOutputPortCount != 0)
+    {
+        width += pEditor->mStyle.mSpaceBetweenPorts;
+    }
+    else
+    {
+        width += pEditor->mStyle.mBorderOffset;
+    }
+
+    // calculate height of node
+    float height = maxu(pDesc->mInputPortCount, pDesc->mOutputPortCount) * portSpace;
+    float titleOffset = pEditor->mStyle.mHeightPadding + pEditor->mStyle.mBorderOffset;
+    height += titleOffset; // title
+
+    if (pDrawCustomNode)
+    {
+        height += pDrawCustomNode->mInputPortOffset;
+        float additionalWidth = pDrawCustomNode->mRectSize.x + pEditor->mStyle.mSpaceBetweenPorts;
+        width += pDrawCustomNode->mStartBeforeInputPortName ? additionalWidth - maxInputPortNamefloat : additionalWidth;
+        height = fmaxf(height - titleOffset, pDrawCustomNode->mRectSize.y + pDrawCustomNode->mHeightOffset) + titleOffset;
+    }
+
+    width = maxf(width, titleNameWidth);
+
+    UINodeDescData data{};
+    // copy previos data
+    ptrdiff_t      idx = hmgeti(pEditor->pHmNodeDescData, pDesc->mType);
+    {
+        data = pEditor->pHmNodeDescData[idx].value;
+    }
+
+    data.mSize = float2(width, height);
+    data.mInputPortStart = float2(pEditor->mStyle.mBorderOffset, titleOffset);
+    data.mInputPortStep = portSpace;
+    data.mOutputPortStart = float2(width - pEditor->mStyle.mBorderOffset - pEditor->mStyle.mPortSize, titleOffset);
+    data.mOutputPortStep = portSpace;
+    data.pName = nodeTitle;
+    if (pDrawCustomNode)
+    {
+        data.mInputPortStart.y += pDrawCustomNode->mInputPortOffset;
+
+        if (pDrawCustomNode->mStartBeforeInputPortName)
+        {
+            data.mStartCustomData =
+                f2Make((pDesc->mInputPortCount != 0 ? pEditor->mStyle.mPortSize + pEditor->mStyle.mPortTextPadding : 0) +
+                           pEditor->mStyle.mBorderOffset,
+                       pDrawCustomNode->mHeightOffset);
+        }
+        else
+        {
+            data.mStartCustomData = float2(pDesc->mInputPortCount != 0 ? (inputPortWidth + pEditor->mStyle.mSpaceBetweenPorts) : 0,
+                                           pDrawCustomNode->mHeightOffset);
+        }
+
+        data.mCustomWdigets = *pDrawCustomNode;
+        data.mCustomDataUI.mSize = data.mCustomWdigets.mRectSize;
+        data.mCustomDataUI.mPortHeight = portSize;
+        data.mCustomDataUI.mInputPortStep = portSpace;
+        data.mCustomDataUI.mOutputPortStep = portSpace;
+
+        for (uint32_t i = 0; i < pDesc->mInputPortCount; i++)
+        {
+            data.mCustomDataUI.mInputPortsNameOffset[i] = inputNameWidths[i];
+        }
+    }
+
+    hmput(pEditor->pHmNodeDescData, pDesc->mType, data);
+    idx = hmgeti(pEditor->pHmNodeDescData, pDesc->mType);
+
+    ASSERT(idx != -1);
+    return &pEditor->pHmNodeDescData[idx].value;
+}
+
+static UINodeDescData* getNodeDescData(UINodeGraphEditor* pEditor, NGNode* pNode)
+{
+    NGNodeDesc* pDesc = pNode->pDesc;
+    ptrdiff_t   idx = hmgeti(pEditor->pHmNodeDescData, pDesc->mType);
+
+    if (idx == -1)
+    {
+        return calculateNodeDescData(pEditor, pDesc, NULL);
+    }
+    else
+    {
+        return &pEditor->pHmNodeDescData[idx].value;
+    }
+}
+
+static UINodeDescData* getNodeDescByType(UINodeGraphEditor* pEditor, int32_t nodeType)
+{
+    ptrdiff_t idx = hmgeti(pEditor->pHmNodeDescData, nodeType);
+
+    if (idx == -1)
+    {
+        return calculateNodeDescData(pEditor, ngGetNodeDescByType(ngGetNodeGraphDesc(pEditor->pNodeGraphCtx), nodeType), NULL);
+    }
+    else
+    {
+        return &pEditor->pHmNodeDescData[idx].value;
+    }
+}
+
+static UIContextMenuItem* tryFindOrAddNewTab(UINodeGraphEditor* pEditor, UIContextMenuItem** ppItems, const char* pName, uint32_t nameLen)
+{
+    uint32_t len = (uint32_t)arrlen(*ppItems);
+    for (uint32_t i = 0; i < len; i++)
+    {
+        const char* pCheckName = (*ppItems)[i].pName;
+        if (memcmp(pCheckName, pName, sizeof(char) * nameLen) == 0)
+        {
+            return (*ppItems) + i;
+        }
+    }
+
+    char* pNewName = (char*)tf_calloc(nameLen + 1, sizeof(char));
+    memcpy(pNewName, pName, nameLen);
+    pNewName[nameLen] = '\0';
+
+    UIContextMenuItem newTab{};
+    newTab.mType = UI_CONTEXT_MENU_TAB;
+    newTab.pName = pNewName;
+
+    arrpush(pEditor->mViewContextMenu.ppTabNameArray, pNewName);
+    arrpush((*ppItems), newTab);
+    return &(*ppItems)[len]; // uses previos len
+}
+
+static UIContextMenuItem* addNodeTypeCreation(UINodeGraphEditor* pEditor, UIContextMenuItem* pItems, UICallback callback, const char* pName,
+                                              int32_t type)
+{
+    int32_t firstSlash = -1;
+
+    uint32_t len = (uint32_t)strlen(pName);
+    for (uint32_t i = 0; i < len; i++)
+
+    {
+        if (pName[i] == '/')
+        {
+            firstSlash = i;
+            break;
+        }
+    }
+
+    if (firstSlash != -1)
+    {
+        // add new tab
+        UIContextMenuItem* tab = tryFindOrAddNewTab(pEditor, &pItems, pName, firstSlash);
+        tab->mTabData.pMembers = addNodeTypeCreation(pEditor, tab->mTabData.pMembers, callback, pName + firstSlash + 1, type);
+        tab->mTabData.mMemberCount = (uint32_t)arrlen(tab->mTabData.pMembers);
+    }
+    else
+    {
+        UINodeGraphEditor::ViewContextMenuData* pUserData =
+            (UINodeGraphEditor::ViewContextMenuData*)tf_calloc(1, sizeof(UINodeGraphEditor::ViewContextMenuData));
+        pUserData->pEditor = pEditor;
+        pUserData->mNodeType = type;
+        arrpush(pEditor->mViewContextMenu.ppUsersDataArray, pUserData);
+
+        UIContextMenuItem item{};
+        item.pName = pName;
+        item.mType = UI_CONTEXT_MENU_ITEM;
+        item.mItemData.pOnSelect = callback;
+        item.mItemData.pOnSelectUserData = pUserData;
+        arrpush(pItems, item);
+    }
+
+    return pItems;
+}
+
+static void freeTabsOfCreationContextMenu(UIContextMenuItem* pItems)
+{
+    for (uint32_t i = 0; i < (uint32_t)arrlen(pItems); i++)
+    {
+        if (pItems[i].mType == UI_CONTEXT_MENU_TAB)
+        {
+            freeTabsOfCreationContextMenu(pItems[i].mTabData.pMembers);
+        }
+    }
+
+    arrfree(pItems);
+}
+
+static void freeCreationContextMenu(UINodeGraphEditor* pEditor)
+{
+    freeTabsOfCreationContextMenu(pEditor->mViewContextMenu.pItemArray);
+    pEditor->mViewContextMenu.pItemArray = NULL;
+
+    for (uint32_t i = 0; i < (uint32_t)arrlen(pEditor->mViewContextMenu.ppTabNameArray); i++)
+    {
+        tf_free(pEditor->mViewContextMenu.ppTabNameArray[i]);
+    }
+    arrfree(pEditor->mViewContextMenu.ppTabNameArray);
+    pEditor->mViewContextMenu.ppTabNameArray = NULL;
+}
+
+static void addNodeToNodeGraph(void* pUserData);
+
+static void generateCreationContextMenu(UINodeGraphEditor* pEditor)
+{
+    freeCreationContextMenu(pEditor);
+
+    NodeGraphDesc* pNodeGraphDesc = ngGetNodeGraphDesc(pEditor->pNodeGraphCtx);
+    for (uint32_t i = 0; i < ngGetNodeDescCount(pNodeGraphDesc); i++)
+    {
+        const NGNodeDesc* desc = ngGetNodeDesc(pNodeGraphDesc, i);
+        UINodeDescData*   pData = getNodeDescByType(pEditor, desc->mType);
+        if (pData->mFlags & UI_NODE_DESC_FLAG_HIDDEN_CONTEXT_ITEM)
+        {
+            continue;
+        }
+
+        pEditor->mViewContextMenu.pItemArray =
+            addNodeTypeCreation(pEditor, pEditor->mViewContextMenu.pItemArray, addNodeToNodeGraph, desc->mName, desc->mType);
+    }
+}
+
+static struct nk_vec2 getPortGlobalPos(UINodeGraphEditor* pEditor, NGNode* pNode, uint32_t portIdx, bool isInput)
+{
+    struct nk_context* ctx = getContext();
+
+    const UINodeDescData* pNodeSizeData = getNodeDescData(pEditor, pNode);
+    NGUserData*           pData = (NGUserData*)pNode->pUserData;
+    struct nk_vec2        start = nk_vec2(pData->mPosition[0] + pEditor->mViewPosition.x, pData->mPosition[1] + pEditor->mViewPosition.y);
+    start = nk_layout_space_to_screen(ctx, start);
+
+    if (isInput)
+    {
+        start = nk_vec2(start.x + pNodeSizeData->mInputPortStart.x,
+                        start.y + pNodeSizeData->mInputPortStart.y + pNodeSizeData->mInputPortStep * portIdx);
+        start.x += pEditor->mStyle.mPortSize / 2.0f;
+    }
+    else
+    {
+        start = nk_vec2(start.x + pNodeSizeData->mOutputPortStart.x,
+                        start.y + pNodeSizeData->mOutputPortStart.y + pNodeSizeData->mOutputPortStep * portIdx);
+        start.x += pEditor->mStyle.mPortSize / 2.0f;
+    }
+
+    start.y += ctx->style.font->height / 2.0f;
+    return start;
+}
+
+static float getDistToLine(struct nk_vec2 start, struct nk_vec2 end, struct nk_vec2 point)
+{
+    float2 lineSub = f2Sub(f2Make(end.x, end.y), f2Make(start.x, start.y));
+    float  lineLength = f2Length(lineSub);
+    float2 startToPointSub = f2Sub(f2Make(point.x, point.y), f2Make(start.x, start.y));
+    float  projLine = f2Dot(lineSub, startToPointSub) / lineLength; // length of startToPointSub * angle between vectors
+    float  t = projLine / lineLength;
+    float2 projectedPoint;
+    if (t < 0)
+    {
+        projectedPoint = f2Make(start.x, start.y);
+    }
+    else if (t > 1)
+    {
+        projectedPoint = f2Make(end.x, end.y);
+    }
+    else
+    {
+        projectedPoint = f2Add(f2MulScalar(lineSub, t), f2Make(start.x, start.y));
+    }
+
+    float len = f2Length(f2Sub(projectedPoint, f2Make(point.x, point.y)));
+    return len;
+}
+
+static nk_color getPortTypeColor(UINodeGraphEditor* pEditor, int32_t type)
+{
+    ptrdiff_t i = hmgeti(pEditor->pHmTypeColor, type);
+    if (i == -1)
+    {
+        return nk_white;
+    }
+    else
+    {
+        return pEditor->pHmTypeColor[i].value;
+    }
+}
+
+/****************************************************************************/
+// MARK: - Node Graph Editor Behavior Functions
+/****************************************************************************/
+
+static bool mouseIsInNodeGraphEditor(UINodeGraphEditor* pEditor) { return pEditor->mHoveredData.mType != UI_NODE_GRAPH_INTERACT_NONE; }
+
+static bool checkIsPossibleToMakeConnection(UINodeGraphEditor* pEditor)
+{
+    if (pEditor->mActionData.mType != UI_NODE_GRAPH_ACTION_CREATING_CONNECTION)
+    {
+        return false;
+    }
+
+    if (pEditor->mHoveredData.mType != UI_NODE_GRAPH_INTERACT_PORT)
+    {
+        return false;
+    }
+
+    if (pEditor->mHoveredData.mPort.pNode == pEditor->mActionData.mCreatingConnection.pNode)
+    {
+        return false;
+    }
+
+    if (pEditor->mHoveredData.mPort.mIsInputPort == pEditor->mActionData.mCreatingConnection.mIsInputPort)
+    {
+        return false;
+    }
+
+    return true;
+}
+
+static bool addNodeContextMenu(UINodeGraphEditor* pEditor, NGNode* pNode)
+{
+    UINodeDescData* pData = getNodeDescData(pEditor, pNode);
+    if ((pData->mFlags & UI_NODE_DESC_FLAG_NO_REMOVABLE) != 0)
+    {
+        return false;
+    }
+
+    pEditor->mNodeContextMenu.mUserData.pNode = pNode;
+    return uiAddContextMenu(&pEditor->mNodeContextMenu.mItem, 1, f2Make(100, 30), false);
+}
+
+static bool addConnectionContextMenu(UINodeGraphEditor* pEditor, NGNode* pNode, uint32_t connectionIdx)
+{
+    pEditor->mNodeContextMenu.mUserData.pNode = pNode;
+    pEditor->mConnectionContextMenu.mUserData.pNode = pNode;
+    pEditor->mConnectionContextMenu.mUserData.mConnectionIdx = connectionIdx;
+
+    return uiAddContextMenu(&pEditor->mConnectionContextMenu.mItem, 1, f2Make(100, 30), false);
+}
+
+static bool addViewContextMenu(UINodeGraphEditor* pEditor, float2 mousePos)
+{
+    // for (uint32_t i = 0; i < ; i++)
+    {
+    }
+
+    bool res = uiAddContextMenu(pEditor->mViewContextMenu.pItemArray, (uint32_t)arrlen(pEditor->mViewContextMenu.pItemArray),
+                                f2Make(150, 200), true);
+    if (res)
+    {
+        pEditor->mViewContextMenu.mLocalMousePos[0] = mousePos.x;
+        pEditor->mViewContextMenu.mLocalMousePos[1] = mousePos.y;
+    }
+    return res;
+}
+
+static void resetNodeGraphState(UINodeGraphEditor* pEditor, bool resetSelected)
+{
+    if (resetSelected)
+    {
+        pEditor->mSelectedData = {};
+    }
+    pEditor->mHoveredData = {};
+    pEditor->mActionData = {};
+}
+
+static UIWidgetInteraction updateNodeGraphActions(UINodeGraphEditor* pEditor)
+{
+    UIWidgetInteraction interaction{};
+    interaction.type = WIDGET_INTERACTION_CHANGED;
+
+    struct nk_context*     ctx = getContext();
+    const struct nk_input* in = &ctx->input;
+
+    bool mouseLeftReleased = nk_input_is_mouse_released(in, NK_BUTTON_LEFT);
+
+    if (pEditor->mActionData.mType == UI_NODE_GRAPH_ACTION_MOVE_VIEW && mouseLeftReleased)
+    {
+        pEditor->mActionData.mType = UI_NODE_GRAPH_ACTION_NONE;
+    }
+    else if (pEditor->mActionData.mType == UI_NODE_GRAPH_ACTION_MOVE_NODE && mouseLeftReleased)
+    {
+        pEditor->mActionData.mType = UI_NODE_GRAPH_ACTION_NONE;
+    }
+    else if (pEditor->mActionData.mType == UI_NODE_GRAPH_ACTION_CREATING_CONNECTION && mouseLeftReleased)
+    {
+        if (checkIsPossibleToMakeConnection(pEditor))
+        {
+            if (pEditor->mHoveredData.mPort.mIsInputPort)
+            {
+                NGNode*  pOutputNode = pEditor->mActionData.mCreatingConnection.pNode;
+                uint32_t outputPortIdx = pEditor->mActionData.mCreatingConnection.mPortIdx;
+                NGNode*  pInputNode = pEditor->mHoveredData.mPort.pNode;
+                uint32_t inputPortIdx = pEditor->mHoveredData.mPort.mPortIdx;
+                ngAddConnection(pEditor->pNodeGraphCtx, pOutputNode, outputPortIdx, pInputNode, inputPortIdx, true);
+            }
+            else
+            {
+                NGNode*  pInputNode = pEditor->mActionData.mCreatingConnection.pNode;
+                uint32_t inputPortIdx = pEditor->mActionData.mCreatingConnection.mPortIdx;
+                NGNode*  pOutputNode = pEditor->mHoveredData.mPort.pNode;
+                uint32_t outputPortIdx = pEditor->mHoveredData.mPort.mPortIdx;
+                ngAddConnection(pEditor->pNodeGraphCtx, pOutputNode, outputPortIdx, pInputNode, inputPortIdx, true);
+            }
+
+            interaction.changed = true;
+        }
+
+        pEditor->mActionData.mType = UI_NODE_GRAPH_ACTION_NONE;
+    }
+    pEditor->mHoveredData.mType = UI_NODE_GRAPH_INTERACT_NONE;
+
+    return interaction;
+}
+
+static bool updateNodeGraphHovered(UINodeGraphEditor* pEditor, UINodeGraphInteractData newHoveredData)
+{
+    pEditor->mHoveredData = newHoveredData;
+    if (newHoveredData.mType == UI_NODE_GRAPH_INTERACT_NODE)
+    {
+        uiRemoveContextMenu();
+        addNodeContextMenu(pEditor, newHoveredData.mNode.pNode);
+    }
+    else if (newHoveredData.mType == UI_NODE_GRAPH_INTERACT_CONNECTION)
+    {
+        uiRemoveContextMenu();
+        addConnectionContextMenu(pEditor, newHoveredData.mConnection.pNode, newHoveredData.mConnection.mConnectionIdx);
+    }
+    else if (newHoveredData.mType == UI_NODE_GRAPH_INTERACT_VIEW)
+    {
+        uiRemoveContextMenu();
+        addViewContextMenu(pEditor, f2Make(newHoveredData.mView.mMousePos[0], newHoveredData.mView.mMousePos[1]));
+    }
+
+    return true;
+}
+
+static bool isPossibleToStartAction(UINodeGraphEditor* pEditor, UINodeGraphActionData newActionData)
+{
+    if (pEditor->mActionData.mType == UI_NODE_GRAPH_ACTION_NONE)
+    {
+        if (newActionData.mType == UI_NODE_GRAPH_ACTION_MOVE_VIEW && pEditor->mHoveredData.mType == UI_NODE_GRAPH_INTERACT_VIEW)
+        {
+            return true;
+        }
+        else if (newActionData.mType == UI_NODE_GRAPH_ACTION_MOVE_NODE && pEditor->mHoveredData.mType == UI_NODE_GRAPH_INTERACT_NODE)
+        {
+            return true;
+        }
+        else if (newActionData.mType == UI_NODE_GRAPH_ACTION_CREATING_CONNECTION &&
+                 pEditor->mHoveredData.mType == UI_NODE_GRAPH_INTERACT_PORT)
+        {
+            return true;
+        }
+    }
+    else if (memcmp(&pEditor->mActionData, &newActionData, sizeof(UINodeGraphActionData)) == 0)
+    {
+        return true;
+    }
+    return false;
+}
+
+static bool tryUpdateNodeGraphAction(UINodeGraphEditor* pEditor, UINodeGraphActionData newActionData)
+{
+    if (isPossibleToStartAction(pEditor, newActionData))
+    {
+        pEditor->mActionData = newActionData;
+        return true;
+    }
+    return false;
+}
+
+static void selectNode(UINodeGraphEditor* pEditor, NGNode* pNode)
+{
+    if (pEditor->mSelectedData.mType != UI_NODE_GRAPH_INTERACT_NODE || pEditor->mSelectedData.mNode.pNode != pNode)
+    {
+        pEditor->mSelectedData.mType = UI_NODE_GRAPH_INTERACT_NODE;
+        pEditor->mSelectedData.mNode.pNode = pNode;
+
+        // selected node was changed, we need to reset main states in window
+        struct nk_window* win = getContext()->current;
+        memset(&win->property, 0, sizeof(struct nk_property_state));
+        memset(&win->edit, 0, sizeof(struct nk_edit_state));
+    }
+}
+
+static void updateNodeGraphActionPost(UINodeGraphEditor* pEditor)
+{
+    struct nk_context*     ctx = getContext();
+    const struct nk_input* in = &ctx->input;
+
+    bool mouseLeftPressed = nk_input_is_mouse_pressed(in, NK_BUTTON_LEFT);
+
+    if (pEditor->mActionData.mType == UI_NODE_GRAPH_ACTION_NONE && mouseLeftPressed)
+    {
+        if (pEditor->mHoveredData.mType == UI_NODE_GRAPH_INTERACT_PORT)
+        {
+            selectNode(pEditor, pEditor->mHoveredData.mPort.pNode);
+        }
+        else if (pEditor->mHoveredData.mType == UI_NODE_GRAPH_INTERACT_NODE)
+        {
+            selectNode(pEditor, pEditor->mHoveredData.mNode.pNode);
+        }
+    }
+    else if (pEditor->mActionData.mType == UI_NODE_GRAPH_ACTION_MOVE_NODE)
+    {
+        selectNode(pEditor, pEditor->mActionData.mMoveNode.pNode);
+    }
+    else if (pEditor->mActionData.mType == UI_NODE_GRAPH_ACTION_MOVE_VIEW)
+    {
+        pEditor->mSelectedData = {};
+    }
+
+    if (pEditor->mHoveredData.mType == UI_NODE_GRAPH_INTERACT_NONE)
+    {
+        pEditor->mActionData = {};
+    }
+}
+
+static void removeNodeFromNodeGraph(void* pUserData)
+{
+    UINodeGraphEditor::NodeContextMenuData* pData = (UINodeGraphEditor::NodeContextMenuData*)(pUserData);
+    resetNodeGraphState(pData->pEditor, true);
+    ngRemoveNode(pData->pEditor->pNodeGraphCtx, pData->pNode);
+
+    pData->pEditor->mWasChanged = true;
+}
+
+static void removeConnectionFromNodeGraph(void* pUserData)
+{
+    UINodeGraphEditor::ConnectionContextMenuData* pData = (UINodeGraphEditor::ConnectionContextMenuData*)(pUserData);
+    resetNodeGraphState(pData->pEditor, true);
+    ngRemoveConnection(pData->pEditor->pNodeGraphCtx, pData->pNode, pData->mConnectionIdx);
+
+    pData->pEditor->mWasChanged = true;
+}
+
+static void addNodeToNodeGraph(void* pUserData)
+{
+    UINodeGraphEditor::ViewContextMenuData data = *(UINodeGraphEditor::ViewContextMenuData*)pUserData;
+
+    resetNodeGraphState(data.pEditor, true);
+    NGNode*     pNode = ngAddNode(data.pEditor->pNodeGraphCtx, data.mNodeType);
+    NGUserData* pData = (NGUserData*)pNode->pUserData;
+    pData->mPosition[0] = data.pEditor->mViewContextMenu.mLocalMousePos[0];
+    pData->mPosition[1] = data.pEditor->mViewContextMenu.mLocalMousePos[1];
+
+    data.pEditor->mWasChanged = true;
+}
+
+/****************************************************************************/
+// MARK: - Node Graph Editor Main Do Functions
+/****************************************************************************/
+
+static void drawConnection(UINodeGraphEditor* pEditor, struct nk_vec2 start, struct nk_vec2 end, nk_color color, bool hovered)
+{
+    struct nk_context* ctx = getContext();
+    nk_command_buffer* canvas = nk_window_get_canvas(ctx);
+
+    nk_color col = hovered ? nk_rgb_factor(color, pEditor->mStyle.mHoveredConnectionFactor) : color;
+
+    float offset = pEditor->mStyle.mConnectionOffset;
+    float activePortSize = pEditor->mStyle.mActivePortSize;
+    nk_stroke_line(canvas, start.x, start.y, start.x - offset, start.y, activePortSize / 2, col);
+    nk_stroke_line(canvas, end.x, end.y, end.x + offset, end.y, activePortSize / 2, col);
+    nk_stroke_line(canvas, start.x - offset, start.y, end.x + offset, end.y, activePortSize / 2, col);
+}
+
+static UIWidgetInteraction doBasicConstNode(NGNode* pNode, NodeDataUI uiData)
+{
+    UIWidgetInteraction interaction{};
+    interaction.type = WIDGET_INTERACTION_CHANGED;
+
+    NodeGraphBasicNode nodeType = (NodeGraphBasicNode)pNode->mType;
+    NGUserData128*     pUserData = (NGUserData128*)pNode->pUserData;
+
+    int32_t dimOfVector = ngGetVectorDimOfNodeType((NodeGraphBasicNode)nodeType);
+
+    float2 size = uiData.mSize;
+    size.x -= 10.f;
+    size.y -= 10.f;
+
+    if (nodeType == NODE_GRAPH_TOGGLE)
+    {
+        uiLayoutRowBegin(LAYOUT_STATIC, size.y, 1);
+        uiLayoutRowPush(size.x);
+        bool enabled = pUserData->mSubData[0] != 0 ? true : false;
+        interaction.changed |= UI_WIDGET_IS_CHANGED(uiCheckbox("", &enabled));
+        pUserData->mSubData[0] = enabled ? ~0 : 0;
+        uiLayoutRowEnd();
+    }
+    else if (nodeType >= NODE_GRAPH_FLOAT && nodeType <= NODE_GRAPH_FLOAT_4)
+    {
+        uiLayoutRowBegin(LAYOUT_STATIC, size.y / dimOfVector, 1);
+        for (int32_t i = 0; i < dimOfVector; i++)
+        {
+            uiLayoutRowPush(size.x);
+            // FLT_MIN and FLT_MAX doesn't work properly with nuklear
+            interaction.changed |= UI_WIDGET_IS_CHANGED(uiSliderFloat(((float*)pUserData->mSubData) + i, -1000000, 1000000, 0.1f));
+        }
+        uiLayoutRowEnd();
+    }
+    else if (nodeType >= NODE_GRAPH_INT && nodeType <= NODE_GRAPH_INT_4)
+    {
+        uiLayoutRowBegin(LAYOUT_STATIC, size.y / dimOfVector, 1);
+
+        for (int32_t i = 0; i < dimOfVector; i++)
+        {
+            uiLayoutRowPush(size.x);
+            interaction.changed |= UI_WIDGET_IS_CHANGED(uiPropertyInt(((int32_t*)pUserData->mSubData) + i, INT32_MIN, INT32_MAX, 1));
+        }
+        uiLayoutRowEnd();
+    }
+
+    return interaction;
+}
+
+static void doPort(UINodeGraphEditor* pEditor, struct nk_input* in, const UINodeDescData* pNodeSizeData, NGNode* pNode,
+                   struct nk_vec2 globalOrg, uint32_t portIdx, bool isInput)
+{
+    struct nk_context*  ctx = getContext();
+    nk_command_buffer*  canvas = nk_window_get_canvas(ctx);
+    const nk_user_font* font = ctx->style.font;
+
+    float portSize = pEditor->mStyle.mPortSize;
+    float activePortSize = pEditor->mStyle.mActivePortSize;
+    float textPadding = pEditor->mStyle.mPortTextPadding;
+    float textBoundHeiht = maxf(font->height, portSize);
+
+    const char* name = isInput ? pNode->pDesc->pInputPortDesc[portIdx].mName : pNode->pDesc->pOutputPortDesc[portIdx].mName;
+    uint32_t    len = nk_strlen(name);
+    float       textWidth = font->width(font->userdata, font->height, name, len);
+
+    struct nk_text text;
+    text.background = ctx->style.window.background;
+    text.padding = nk_vec2(0, 0);
+    text.text = ctx->style.text.color;
+
+    struct nk_rect textBound;
+    struct nk_rect portBound;
+    struct nk_rect activePortBound;
+
+    textBound.w = textWidth;
+    textBound.h = textBoundHeiht;
+    activePortBound.w = activePortSize;
+    activePortBound.h = activePortSize;
+    portBound.w = portSize;
+    portBound.h = portSize;
+
+    bool isActive = false;
+
+    if (isInput)
+    {
+        textBound.x = globalOrg.x + pNodeSizeData->mInputPortStart.x + portSize + textPadding;
+        textBound.y = globalOrg.y + pNodeSizeData->mInputPortStart.y + portIdx * pNodeSizeData->mInputPortStep;
+
+        portBound.x = globalOrg.x + pNodeSizeData->mInputPortStart.x;
+        portBound.y = textBound.y + (font->height - portSize) / 2.0f;
+
+        activePortBound.x = portBound.x + (portSize - activePortSize) / 2.0f;
+        activePortBound.y = portBound.y + (portSize - activePortSize) / 2.0f;
+
+        if (pNode->pInputConnections[portIdx].pOutputNode != NULL)
+        {
+            isActive = true;
+        }
+    }
+    else
+    {
+        textBound.x = globalOrg.x + pNodeSizeData->mOutputPortStart.x - textPadding - textWidth;
+        textBound.y = globalOrg.y + pNodeSizeData->mOutputPortStart.y + portIdx * pNodeSizeData->mOutputPortStep;
+
+        portBound.x = globalOrg.x + pNodeSizeData->mOutputPortStart.x;
+        portBound.y = textBound.y + (font->height - portSize) / 2;
+
+        activePortBound.x = portBound.x + (portSize - activePortSize) / 2.0f;
+        activePortBound.y = portBound.y + (portSize - activePortSize) / 2.0f;
+
+        if (pNode->pOutputConnectionCounts[portIdx] != 0)
+        {
+            isActive = true;
+        }
+    }
+
+    bool isHover = false;
+
+    UINodeGraphActionData portAction{};
+    portAction.mType = UI_NODE_GRAPH_ACTION_CREATING_CONNECTION;
+    portAction.mCreatingConnection.pNode = pNode;
+    portAction.mCreatingConnection.mPortIdx = portIdx;
+    portAction.mCreatingConnection.mIsInputPort = isInput;
+
+    if (mouseIsInNodeGraphEditor(pEditor))
+    {
+        if (nk_input_is_mouse_hovering_rect(in, portBound))
+        {
+            isHover = true;
+            UINodeGraphInteractData hovered{};
+            hovered.mType = UI_NODE_GRAPH_INTERACT_PORT;
+            hovered.mPort.pNode = pNode;
+            hovered.mPort.mPortIdx = portIdx;
+            hovered.mPort.mIsInputPort = isInput;
+
+            updateNodeGraphHovered(pEditor, hovered);
+            if (nk_input_is_mouse_pressed(in, NK_BUTTON_LEFT))
+            {
+                tryUpdateNodeGraphAction(pEditor, portAction);
+            }
+        }
+    }
+
+    if (memcmp(&pEditor->mActionData, &portAction, sizeof(UINodeGraphActionData)) == 0)
+    {
+        isActive = true;
+    }
+
+    nk_color portColor = isInput ? getPortTypeColor(pEditor, pNode->pInputPorts[portIdx].mType)
+                                 : getPortTypeColor(pEditor, pNode->pOutputPorts[portIdx].mType);
+
+    nk_widget_text(canvas, textBound, name, nk_strlen(name), &text, NK_TEXT_LEFT, font);
+    nk_stroke_circle(canvas, portBound, 1, portColor);
+    if (isActive)
+    {
+        nk_fill_circle(canvas, activePortBound, portColor);
+    }
+    else if (isHover)
+    {
+        nk_fill_circle(canvas, activePortBound, nk_rgb_factor(portColor, pEditor->mStyle.mHoveredConnectionFactor));
+    }
+}
+
+static void doConnection(UINodeGraphEditor* pEditor, struct nk_input* in, NGNode* pNode, uint32_t connectionIdx)
+{
+    struct nk_context* ctx = getContext();
+    struct nk_window*  win = ctx->current;
+    in = win->widgets_disabled ? NULL : in;
+
+    struct nk_vec2 start = getPortGlobalPos(pEditor, pNode, connectionIdx, true);
+    struct nk_vec2 end = getPortGlobalPos(pEditor, pNode->pInputConnections[connectionIdx].pOutputNode,
+                                          pNode->pInputConnections[connectionIdx].mOutputPortIdx, false);
+
+    bool hovered = false;
+
+    float offset = pEditor->mStyle.mConnectionOffset;
+    if (nk_input_is_mouse_hovering_rect(
+            in, nk_rect(minf(start.x, end.x), minf(start.y, end.y), fabsf(start.x - end.x) + offset, fabsf(start.y - end.y) + offset)))
+    {
+        struct nk_vec2 mousePos = in->mouse.pos;
+
+        const float minHoverDist = pEditor->mStyle.mActivePortSize;
+        float       minDis = FLT_MAX;
+        if (start.x >= mousePos.x && mousePos.x >= start.x - pEditor->mStyle.mConnectionOffset)
+        {
+            minDis = minf(minDis, fabsf(start.y - mousePos.y));
+        }
+
+        if (end.x <= mousePos.x && mousePos.x <= end.x + pEditor->mStyle.mConnectionOffset)
+        {
+            minDis = minf(minDis, fabsf(end.y - mousePos.y));
+        }
+
+        minDis = minf(minDis, getDistToLine(nk_vec2(start.x - offset, start.y), nk_vec2(end.x + offset, end.y), mousePos));
+
+        if (minDis <= minHoverDist)
+        {
+            hovered = true;
+        }
+    }
+
+    if (hovered)
+    {
+        UINodeGraphInteractData hoveredData{};
+        hoveredData.mType = UI_NODE_GRAPH_INTERACT_CONNECTION;
+        hoveredData.mConnection.pNode = pNode;
+        hoveredData.mConnection.mConnectionIdx = connectionIdx;
+        updateNodeGraphHovered(pEditor, hoveredData);
+    }
+
+    nk_color portColor = getPortTypeColor(pEditor, pNode->pInputPorts[connectionIdx].mType);
+
+    drawConnection(pEditor, start, end, portColor, hovered);
+}
+
+static UIWidgetInteraction doNode(UINodeGraphEditor* pEditor, struct nk_input* in, NGNode* pNode)
+{
+    UIWidgetInteraction interaction{};
+    interaction.type = WIDGET_INTERACTION_CHANGED;
+
+    struct nk_context* ctx = getContext();
+    nk_command_buffer* canvas = nk_window_get_canvas(ctx);
+    struct nk_window*  win = ctx->current;
+    in = win->widgets_disabled ? NULL : in;
+
+    struct nk_text text;
+    text.background = ctx->style.window.background;
+    text.padding = nk_vec2(0, 0);
+    text.text = ctx->style.text.color;
+
+    const UINodeDescData* pNodeSizeData = getNodeDescData(pEditor, pNode);
+    NGUserData*           pData = (NGUserData*)pNode->pUserData;
+    struct nk_rect        bound = nk_rect(pData->mPosition[0] + pEditor->mViewPosition.x, pData->mPosition[1] + pEditor->mViewPosition.y,
+                                   pNodeSizeData->mSize.x, pNodeSizeData->mSize.y);
+    struct nk_vec2        globalOrg = nk_layout_space_to_screen(ctx, nk_vec2(bound.x, bound.y));
+
+    bool useMoving = false;
+    if (mouseIsInNodeGraphEditor(pEditor))
+    {
+        if (nk_input_is_mouse_hovering_rect(in, nk_rect(globalOrg.x, globalOrg.y, bound.w, bound.h)))
+        {
+            UINodeGraphInteractData hovered{};
+            hovered.mType = UI_NODE_GRAPH_INTERACT_NODE;
+            hovered.mNode.pNode = pNode;
+            UINodeGraphActionData action{};
+            action.mType = UI_NODE_GRAPH_ACTION_MOVE_NODE;
+            action.mMoveNode.pNode = pNode;
+            updateNodeGraphHovered(pEditor, hovered);
+            if (isPossibleToStartAction(pEditor, action))
+            {
+                useMoving = true;
+            }
+        }
+        else if (pEditor->mActionData.mType == UI_NODE_GRAPH_ACTION_MOVE_NODE || pEditor->mActionData.mMoveNode.pNode == pNode)
+        {
+            useMoving = true;
+        }
+    }
+
+    bool selected = pEditor->mSelectedData.mType == UI_NODE_GRAPH_INTERACT_NODE && pEditor->mSelectedData.mNode.pNode == pNode;
+
+    if (selected)
+    {
+        nk_style_push_color(ctx, &ctx->style.window.group_border_color, nk_white);
+    }
+
+    nk_layout_space_push(ctx, nk_rect(bound.x, bound.y, bound.w, bound.h));
+    if (nk_group_begin(ctx, pNodeSizeData->pName,
+                       (useMoving ? NK_WINDOW_MOVABLE : 0) | (selected ? 0 : NK_WINDOW_NOT_INTERACTIVE) | NK_WINDOW_NO_SCROLLBAR |
+                           NK_WINDOW_BORDER | NK_WINDOW_TITLE | NK_WINDOW_NO_PADDING))
+    {
+        struct nk_panel* panel = nk_window_get_panel(ctx);
+
+        // update node position after move
+        if (panel->isMoving)
+        {
+            UINodeGraphActionData action{};
+            action.mType = UI_NODE_GRAPH_ACTION_MOVE_NODE;
+            action.mMoveNode.pNode = pNode;
+            if (tryUpdateNodeGraphAction(pEditor, action))
+            {
+                pData->mPosition[0] += panel->moveDelta.x;
+                pData->mPosition[1] += panel->moveDelta.y;
+                globalOrg = nk_vec2(globalOrg.x + panel->moveDelta.x, globalOrg.y + panel->moveDelta.y);
+            }
+        }
+
+        if (pNodeSizeData->mCustomWdigets.pDrawCustomNode != NULL)
+        {
+            nk_layout_space_begin(ctx, NK_STATIC, 0, 1);
+            nk_layout_space_push(ctx, nk_rect(pNodeSizeData->mStartCustomData.x, pNodeSizeData->mStartCustomData.y,
+                                              pNodeSizeData->mCustomWdigets.mRectSize.x, pNodeSizeData->mCustomWdigets.mRectSize.y));
+            if (nk_group_begin(ctx, "", (selected ? 0 : NK_WINDOW_NOT_INTERACTIVE) | NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_NO_PADDING))
+            {
+                interaction = pNodeSizeData->mCustomWdigets.pDrawCustomNode(pNode, pNodeSizeData->mCustomDataUI);
+                nk_group_end(ctx);
+            }
+            nk_layout_space_end(ctx);
+        }
+
+        nk_override_anti_aliasing(canvas, true, NK_ANTI_ALIASING_ON);
+        for (uint32_t i = 0; i < pNode->mInputPortCount; i++)
+        {
+            doPort(pEditor, in, pNodeSizeData, pNode, globalOrg, i, true);
+        }
+
+        for (uint32_t i = 0; i < pNode->mOutputPortCount; i++)
+        {
+            doPort(pEditor, in, pNodeSizeData, pNode, globalOrg, i, false);
+        }
+        nk_override_anti_aliasing(canvas, false, NK_ANTI_ALIASING_ON);
+
+        nk_group_end(ctx);
+    }
+    if (selected)
+    {
+        nk_style_pop_color(ctx);
+    }
+
+    return interaction;
+}
+
+UINodeGraphEditor* uiAddNodeGraphEditor(NodeGraphContext* pNodeGraphCtx)
+{
+    UINodeGraphEditor* pEditor = (UINodeGraphEditor*)tf_calloc(1, sizeof(UINodeGraphEditor));
+    *pEditor = {};
+
+    pEditor->pNodeGraphCtx = pNodeGraphCtx;
+
+    pEditor->mNodeContextMenu.mUserData.pEditor = pEditor;
+    pEditor->mConnectionContextMenu.mUserData.pEditor = pEditor;
+
+    pEditor->mNodeContextMenu.mItem.pName = "Remove node";
+    pEditor->mNodeContextMenu.mItem.mType = UI_CONTEXT_MENU_ITEM;
+    pEditor->mNodeContextMenu.mItem.mItemData.pOnSelect = removeNodeFromNodeGraph;
+    pEditor->mNodeContextMenu.mItem.mItemData.pOnSelectUserData = &pEditor->mNodeContextMenu.mUserData;
+
+    pEditor->mConnectionContextMenu.mItem.pName = "Remove connection";
+    pEditor->mConnectionContextMenu.mItem.mType = UI_CONTEXT_MENU_ITEM;
+    pEditor->mConnectionContextMenu.mItem.mItemData.pOnSelect = removeConnectionFromNodeGraph;
+    pEditor->mConnectionContextMenu.mItem.mItemData.pOnSelectUserData = &pEditor->mConnectionContextMenu.mUserData;
+
+    // set style for editor
+
+    float windowSpacing = uiGetDefaultRowPadding();
+
+    pEditor->mStyle.mPortSize = 10;
+    pEditor->mStyle.mPortSpace = DEFAULT_ROW_HEIGHT + windowSpacing;
+    pEditor->mStyle.mBorderOffset = (pEditor->mStyle.mPortSpace - pEditor->mStyle.mPortSize) / 2.0f - windowSpacing;
+    pEditor->mStyle.mHeightPadding = nk_panel_get_header_height(&getContext()->style);
+    pEditor->mStyle.mActivePortSize = pEditor->mStyle.mPortSize - 6;
+    pEditor->mStyle.mPortTextPadding = 10;
+    pEditor->mStyle.mSpaceBetweenPorts = 5;
+    pEditor->mStyle.mConnectionOffset = 30;
+    pEditor->mStyle.mHoveredConnectionFactor = 0.5f;
+
+    // set custom UI for basic nodes
+
+    addBasicNodeDescUI(pEditor, f2Make(25, 25), &doBasicConstNode, NODE_GRAPH_TOGGLE);
+    addBasicNodeDescUI(pEditor, f2Make(100, 25), &doBasicConstNode, NODE_GRAPH_FLOAT);
+    addBasicNodeDescUI(pEditor, f2Make(100, 50), &doBasicConstNode, NODE_GRAPH_FLOAT_2);
+    addBasicNodeDescUI(pEditor, f2Make(100, 75), &doBasicConstNode, NODE_GRAPH_FLOAT_3);
+    addBasicNodeDescUI(pEditor, f2Make(100, 100), &doBasicConstNode, NODE_GRAPH_FLOAT_4);
+    addBasicNodeDescUI(pEditor, f2Make(100, 25), &doBasicConstNode, NODE_GRAPH_INT);
+    addBasicNodeDescUI(pEditor, f2Make(100, 50), &doBasicConstNode, NODE_GRAPH_INT_2);
+    addBasicNodeDescUI(pEditor, f2Make(100, 75), &doBasicConstNode, NODE_GRAPH_INT_3);
+    addBasicNodeDescUI(pEditor, f2Make(100, 100), &doBasicConstNode, NODE_GRAPH_INT_4);
+
+    // set colors
+    uiSetPortTypeColor(pEditor, f3Make(0.5f, 1.f, 1.f), NODE_GRAPH_TYPE_BOOL);
+    uiSetPortTypeColor(pEditor, f3Make(1.f, 0.65f, 0.f), NODE_GRAPH_TYPE_VECTOR);
+
+    generateCreationContextMenu(pEditor);
+
+    return pEditor;
+}
+
+void uiRemoveNodeGraphEditor(UINodeGraphEditor* pEditor)
+{
+    freeCreationContextMenu(pEditor);
+
+    for (uint32_t i = 0; i < (uint32_t)arrlen(pEditor->mViewContextMenu.ppUsersDataArray); i++)
+    {
+        tf_free(pEditor->mViewContextMenu.ppUsersDataArray[i]);
+    }
+    arrfree(pEditor->mViewContextMenu.ppUsersDataArray);
+
+    hmfree(pEditor->pHmNodeDescData);
+    hmfree(pEditor->pHmTypeColor);
+
+    tf_free(pEditor);
+}
+
+UIWidgetInteraction uiNodeGraphEditor(UINodeGraphEditor* pEditor)
+{
+    struct nk_context* ctx = getContext();
+    struct nk_window*  win = ctx->current;
+    struct nk_panel*   layout = win->layout;
+    struct nk_input*   in = (layout->flags & NK_WINDOW_ROM || layout->flags & NK_WINDOW_NO_INPUT) ? NULL : &ctx->input;
+
+    /* allocate complete window space */
+    nk_command_buffer* canvas = nk_window_get_canvas(ctx);
+    struct nk_rect     total_space = nk_window_get_content_region(ctx);
+    uint32_t           nodesCount = ngGetNodeCount(pEditor->pNodeGraphCtx);
+    nk_layout_space_begin(ctx, NK_STATIC, total_space.h, nodesCount);
+
+    UIWidgetInteraction interaction{};
+    interaction = updateNodeGraphActions(pEditor);
+    interaction.changed |= pEditor->mWasChanged;
+    pEditor->mWasChanged = false;
+
+    struct nk_rect contentBound = nk_layout_space_bounds(ctx);
+    bool           hovered = nk_input_is_mouse_hovering_rect(in, contentBound);
+    if (hovered)
+    {
+        UINodeGraphInteractData interact{};
+        interact.mType = UI_NODE_GRAPH_INTERACT_VIEW;
+
+        interact.mView.mMousePos[0] = in->mouse.pos.x - (contentBound.x + pEditor->mViewPosition.x);
+        interact.mView.mMousePos[1] = in->mouse.pos.y - (contentBound.y + pEditor->mViewPosition.y);
+        updateNodeGraphHovered(pEditor, interact);
+    }
+    else
+    {
+        resetNodeGraphState(pEditor, false);
+    }
+
+    // draw grid
+    {
+        struct nk_rect        size = nk_layout_space_bounds(ctx);
+        const float           grid_size = 32.0f;
+        const struct nk_color grid_color = ctx->style.window.border_color;
+        for (float x = (float)fmod(pEditor->mViewPosition.x, grid_size); x < size.w; x += grid_size)
+        {
+            nk_stroke_line(canvas, x + size.x, size.y, x + size.x, size.y + size.h, 1.0f, grid_color);
+        }
+        for (float y = (float)fmod(pEditor->mViewPosition.y, grid_size); y < size.h; y += grid_size)
+        {
+            nk_stroke_line(canvas, size.x, y + size.y, size.x + size.w, y + size.y, 1.0f, grid_color);
+        }
+    }
+
+    nk_override_anti_aliasing(canvas, true, NK_ANTI_ALIASING_ON);
+    for (uint32_t i = 0; i < nodesCount; i++)
+    {
+        NGNode* pNode = ngGetNode(pEditor->pNodeGraphCtx, i);
+        for (uint32_t i2 = 0; i2 < pNode->mInputPortCount; i2++)
+        {
+            NGConnection connection = pNode->pInputConnections[i2];
+            if (connection.pOutputNode != NULL)
+            {
+                doConnection(pEditor, in, pNode, i2);
+            }
+        }
+    }
+    nk_override_anti_aliasing(canvas, false, NK_ANTI_ALIASING_ON);
+
+    if (pEditor->mActionData.mType == UI_NODE_GRAPH_ACTION_CREATING_CONNECTION)
+    {
+        UINodeGraphActionData action = pEditor->mActionData;
+        struct nk_vec2        start = getPortGlobalPos(pEditor, action.mCreatingConnection.pNode, action.mCreatingConnection.mPortIdx,
+                                                action.mCreatingConnection.mIsInputPort);
+        struct nk_vec2        end = in->mouse.pos;
+
+        uint32_t        portIdx = action.mCreatingConnection.mPortIdx;
+        bool            isInput = action.mCreatingConnection.mIsInputPort;
+        int32_t         type = isInput ? action.mCreatingConnection.pNode->pInputPorts[portIdx].mType
+                                       : action.mCreatingConnection.pNode->pOutputPorts[portIdx].mType;
+        struct nk_color color = getPortTypeColor(pEditor, type);
+        if (isInput)
+        {
+            drawConnection(pEditor, start, end, color, true);
+        }
+        else
+        {
+            drawConnection(pEditor, end, start, color, true);
+        }
+    }
+
+    NGNode* pSelectedNode = NULL;
+    if (pEditor->mSelectedData.mType == UI_NODE_GRAPH_INTERACT_NODE)
+    {
+        pSelectedNode = pEditor->mSelectedData.mNode.pNode;
+    }
+
+    uint32_t selectedNodeIdx = (uint32_t)-1;
+    for (uint32_t i = 0; i < nodesCount; i++)
+    {
+        NGNode* pNode = ngGetNode(pEditor->pNodeGraphCtx, i);
+        if (pSelectedNode != pNode)
+        {
+            interaction.changed |= UI_WIDGET_IS_CHANGED(doNode(pEditor, in, pNode));
+            interaction.id = i;
+        }
+        else
+        {
+            selectedNodeIdx = i;
+        }
+    }
+
+    // put selected node forward
+    if (pSelectedNode)
+    {
+        interaction.changed |= UI_WIDGET_IS_CHANGED(doNode(pEditor, in, pSelectedNode));
+        interaction.id = selectedNodeIdx;
+    }
+
+    // scrolling
+    if (hovered)
+    {
+        UINodeGraphActionData action{};
+        action.mType = UI_NODE_GRAPH_ACTION_MOVE_VIEW;
+
+        if (nk_input_is_mouse_pressed(in, NK_BUTTON_LEFT))
+        {
+            tryUpdateNodeGraphAction(pEditor, action);
+        }
+
+        if (pEditor->mActionData.mType == UI_NODE_GRAPH_ACTION_MOVE_VIEW)
+        {
+            pEditor->mViewPosition.x += in->mouse.delta.x;
+            pEditor->mViewPosition.y += in->mouse.delta.y;
+        }
+    }
+
+    updateNodeGraphActionPost(pEditor);
+    nk_layout_space_end(ctx);
+
+    return interaction;
+}
+
+void uiDrawEmptyNodeGraphEditor()
+{
+    struct nk_context* ctx = getContext();
+    nk_command_buffer* canvas = nk_window_get_canvas(ctx);
+    {
+        struct nk_rect        total_space = nk_window_get_content_region(ctx);
+        const float           grid_size = 32.0f;
+        const struct nk_color grid_color = ctx->style.window.border_color;
+        for (float x = grid_size; x < total_space.w; x += grid_size)
+        {
+            nk_stroke_line(canvas, x + total_space.x, total_space.y, x + total_space.x, total_space.y + total_space.h, 1.0f, grid_color);
+        }
+        for (float y = grid_size; y < total_space.h; y += grid_size)
+        {
+            nk_stroke_line(canvas, total_space.x, y + total_space.y, total_space.x + total_space.w, y + total_space.y, 1.0f, grid_color);
+        }
+    }
+}
+
+void uiSetPortTypeColor(UINodeGraphEditor* pEditor, float3 color, int32_t portType)
+{
+    hmput(pEditor->pHmTypeColor, portType, nk_rgba_f(color.x, color.y, color.z, 1.0f));
+}
+
+void uiSetDrawCustomNode(UINodeGraphEditor* pEditor, const UINodeCustomWidgets* pDrawCustomNode, int32_t nodeType)
+{
+    const NGNodeDesc* pDesc = ngGetNodeDescByType(ngGetNodeGraphDesc(pEditor->pNodeGraphCtx), nodeType);
+    calculateNodeDescData(pEditor, pDesc, pDrawCustomNode);
+}
+
+void uiSetNodeDescFlag(UINodeGraphEditor* pEditor, int32_t nodeType, UINodeDescFlags flag, bool enable)
+{
+    UINodeDescData* pData = getNodeDescByType(pEditor, nodeType);
+    ASSERT(pData);
+
+    if (enable)
+    {
+        pData->mFlags = (UINodeDescFlags)(pData->mFlags | flag);
+    }
+    else
+    {
+        pData->mFlags = (UINodeDescFlags)(pData->mFlags & ~flag);
+    }
+
+    // update creation context menu
+    if ((flag & UI_NODE_DESC_FLAG_HIDDEN_CONTEXT_ITEM) != 0)
+    {
+        generateCreationContextMenu(pEditor);
+    }
 }
 
 /****************************************************************************/
@@ -2586,6 +4112,10 @@ UIWindowHandle uiFindWindowByTitle(const char* title)
 
 UIWindowHandle uiGetCurrentWindow() { return getContext()->current; }
 
+void uiBeginWidgetDisable() { nk_widget_disable_begin(getContext()); }
+
+void uiEndWidgetDisable() { nk_widget_disable_end(getContext()); }
+
 vec2 uiGetWindowSize()
 {
     const struct nk_window* wnd = (const struct nk_window*)uiGetCurrentWindow();
@@ -2852,9 +4382,13 @@ void uiLayoutRowPush(float ratioOrWidth) { nk_layout_row_push(getContext(), rati
 
 void uiLayoutRowEnd() { nk_layout_row_end(getContext()); }
 
-void uiLayoutAutoRows(int colsPerRow) { uiLayoutDynamicRows(0, colsPerRow); }
+float uiGetDefaultHeightPadding() { return DEFAULT_ROW_HEIGHT; }
 
-void uiLayoutAutoTextRows(int colsPerRow) { uiLayoutDynamicTextRows(0, colsPerRow); }
+float uiGetDefaultRowPadding() { return getContext()->style.window.spacing.y; }
+
+void uiLayoutAutoRows(int colsPerRow) { uiLayoutDynamicRows(DEFAULT_ROW_HEIGHT, colsPerRow); }
+
+void uiLayoutAutoTextRows(int colsPerRow) { uiLayoutDynamicTextRows(DEFAULT_ROW_HEIGHT, colsPerRow); }
 
 void uiLayoutDynamicRows(float rowHeight, int colsPerRow) { nk_layout_row_dynamic(getContext(), rowHeight, colsPerRow); }
 
@@ -3223,8 +4757,8 @@ FORGE_API void initUserInterface(UserInterfaceDesc* pDesc)
     };
 
     // setup Nuklear's convert config for converting draw commands to vertex output
-    pUserInterface->mConvertCfg.shape_AA = NK_ANTI_ALIASING_OFF; // NK_ANTI_ALIASING_ON;
-    pUserInterface->mConvertCfg.line_AA = NK_ANTI_ALIASING_OFF;  // NK_ANTI_ALIASING_ON;
+    pUserInterface->mConvertCfg.shape_AA = NK_ANTI_ALIASING_OFF;
+    pUserInterface->mConvertCfg.line_AA = NK_ANTI_ALIASING_OFF;
     pUserInterface->mConvertCfg.vertex_layout = vertex_layout;
     pUserInterface->mConvertCfg.vertex_size = sizeof(UIVertex);
     pUserInterface->mConvertCfg.vertex_alignment = NK_ALIGNOF(UIVertex);
@@ -3287,6 +4821,8 @@ FORGE_API void initUserInterface(UserInterfaceDesc* pDesc)
 
     setDefaultStyle();
 
+    pUserInterface->mContextMenu.pTabStack = NULL;
+
     pUserInterface->mInitialized = true;
 #else
     (void)pDesc;
@@ -3295,6 +4831,7 @@ FORGE_API void initUserInterface(UserInterfaceDesc* pDesc)
 
 FORGE_API void exitUserInterface()
 {
+    arrfree(pUserInterface->mContextMenu.pTabStack);
     arrfree(pUserInterface->pWindowsToHide);
     arrfree(pUserInterface->pCachedFonts);
     hmfree(pUserInterface->pWidgetMap);
@@ -3937,6 +5474,11 @@ FORGE_API void unloadUserInterface(uint32_t unloadType)
     pUserInterface->mFontAtlasSize = int2(0);
     pUserInterface->mFontAtlasUpdated = false;
 
+    uiCloseContextMenu();
+    uiRemoveContextMenu();
+
+    memset(&pUserInterface->mMessageBoxInfo, 0, sizeof(pUserInterface->mMessageBoxInfo));
+
     if (unloadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
     {
         for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
@@ -4451,8 +5993,16 @@ bool platformInitUserInterface()
 
     pUserInterface = pAppUI;
 
-    pUserInterface->mContextMenuGradientItems[0] = { "Remove key", &removeGradientKey, &pUserInterface->mContextMenuDeleteGradientData };
-    pUserInterface->mContextMenuGradientItems[1] = { "Add key", &addGradientKey, &pUserInterface->mContextMenuDeleteGradientData };
+    pUserInterface->mContextMenuGradientItems[0].pName = "Remove key";
+    pUserInterface->mContextMenuGradientItems[0].mType = UI_CONTEXT_MENU_ITEM;
+    pUserInterface->mContextMenuGradientItems[0].mItemData.pOnSelect = removeGradientKey;
+    pUserInterface->mContextMenuGradientItems[0].mItemData.pOnSelectUserData = &pUserInterface->mContextMenuDeleteGradientData;
+
+    pUserInterface->mContextMenuGradientItems[1].pName = "Add key";
+    pUserInterface->mContextMenuGradientItems[1].mType = UI_CONTEXT_MENU_ITEM;
+    pUserInterface->mContextMenuGradientItems[1].mItemData.pOnSelect = addGradientKey;
+    pUserInterface->mContextMenuGradientItems[1].mItemData.pOnSelectUserData = &pUserInterface->mContextMenuDeleteGradientData;
+
 #endif
 
     return true;
@@ -4525,6 +6075,8 @@ void platformUpdateUserInterface(float deltaTime)
     }
 
     nk_input_end(getContext());
+
+    updateMessageBoxWindow();
 #else
     (void)deltaTime;
 #endif
@@ -5027,11 +6579,25 @@ static inline UIWidgetType getReflectedWidgetType(TypeInfoStructMember* pMember)
         }
         else if (strcmp(pMember->pType->pName, "float3") == 0)
         {
-            return WIDGET_TYPE_SLIDER_FLOAT3;
+            if (pMember->mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
+            {
+                return WIDGET_TYPE_COLOR3_BUTTON;
+            }
+            else
+            {
+                return WIDGET_TYPE_SLIDER_FLOAT3;
+            }
         }
         else if (strcmp(pMember->pType->pName, "float4") == 0)
         {
-            return WIDGET_TYPE_SLIDER_FLOAT4;
+            if (pMember->mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
+            {
+                return WIDGET_TYPE_COLOR_BUTTON;
+            }
+            else
+            {
+                return WIDGET_TYPE_SLIDER_FLOAT4;
+            }
         }
         else if (strcmp(pMember->pType->pName, "GradientType") == 0)
         {
@@ -5044,7 +6610,14 @@ static inline UIWidgetType getReflectedWidgetType(TypeInfoStructMember* pMember)
     }
     else if (pMember->pType->mKind == TYPE_INFO_TAG_INT)
     {
-        return WIDGET_TYPE_SLIDER_INT;
+        if (pMember->mIsBool)
+        {
+            return WIDGET_TYPE_CHECKBOX;
+        }
+        else
+        {
+            return WIDGET_TYPE_SLIDER_INT;
+        }
     }
     else if (pMember->pType->mKind == TYPE_INFO_TAG_FLOAT)
     {
