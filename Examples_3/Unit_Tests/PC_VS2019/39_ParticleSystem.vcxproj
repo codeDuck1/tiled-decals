@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -81,13 +81,13 @@
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferPassAlpha.vert.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShade.frag.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShade.vert.fsl" />
-    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricComputeLight.comp.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricEvaluateFroxels.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricGather.h.fsl" />
-    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricGatherMaterial.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricGenerateNoise.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricHelper.h.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricOptionalGather.comp.fsl" />
+    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricRayMarchFroxels.comp.fsl" />
     <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricSampling.h.fsl" />
-    <FSLShader Include="..\src\39_ParticleSystem\Shaders\FSL\VolumetricScreenSpaceScatter.comp.fsl" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\src\39_ParticleSystem\39_ParticleSystem.cpp" />
@@ -188,6 +188,11 @@
         xcopy /Y /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
         xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
 		xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.fallback.buny" "$(OutDir)"
+        xcopy /Y /S /D "$(SolutionDir)..\src\39_ParticleSystem\CameraPath\CameraFountain.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(SolutionDir)..\src\39_ParticleSystem\CameraPath\first.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(SolutionDir)..\src\39_ParticleSystem\CameraPath\second.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(SolutionDir)..\src\39_ParticleSystem\CameraPath\third.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(SolutionDir)..\src\39_ParticleSystem\CameraPath\fourth.txt" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <FSLShader>
@@ -239,6 +244,11 @@
         xcopy /Y /D "$(TheForgeArtDir)cameraPath.txt" "$(OutDir)"
         xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.buny" "$(OutDir)"
 		xcopy /Y /S /D "$(TheForgeArtDir)Packages\dds\SanMiguelPak.fallback.buny" "$(OutDir)"
+        xcopy /Y /S /D "$(SolutionDir)..\src\39_ParticleSystem\CameraPath\CameraFountain.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(SolutionDir)..\src\39_ParticleSystem\CameraPath\first.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(SolutionDir)..\src\39_ParticleSystem\CameraPath\second.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(SolutionDir)..\src\39_ParticleSystem\CameraPath\third.txt" "$(OutDir)"
+        xcopy /Y /S /D "$(SolutionDir)..\src\39_ParticleSystem\CameraPath\fourth.txt" "$(OutDir)"
       </Command>
     </PostBuildEvent>
     <FSLShader>

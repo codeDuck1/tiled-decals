@@ -25,6 +25,115 @@
 #ifndef volumetric_sampling_h
 #define volumetric_sampling_h
 
+#define VOLUMETRIC_FILTERING_NONE 0
+#define VOLUMETRIC_FILTERING_BICUBIC 1
+#define VOLUMETRIC_FILTERING_TRILINEAR 2
+
+#ifdef FSL_SHADER_LIB
+
+float4 trilinearSampling(float3 uv)
+{
+    float3 texelSize = float3(1.0f, 1.0f, 1.0f) / float3(gPerFrameConstants.volumetricFroxelWidth, gPerFrameConstants.volumetricFroxelHeight, gPerFrameConstants.volumetricFroxelDepth);
+    float4 scatterAndTransmittance = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, uv + float3(-1.4, -1.4, -1.4) * texelSize, 0);
+    scatterAndTransmittance += SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, uv + float3(-1.4,  1.4, -1.4) * texelSize, 0);
+    scatterAndTransmittance += SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, uv + float3( 1.4,  1.4, -1.4) * texelSize, 0);
+    scatterAndTransmittance += SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, uv + float3( 1.4, -1.4, -1.4) * texelSize, 0);
+ 
+    scatterAndTransmittance += SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, uv + float3(-1.4, -1.4,  1.4) * texelSize, 0);
+    scatterAndTransmittance += SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, uv + float3(-1.4,  1.4,  1.4) * texelSize, 0);
+    scatterAndTransmittance += SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, uv + float3( 1.4,  1.4,  1.4) * texelSize, 0);
+    scatterAndTransmittance += SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, uv + float3( 1.4, -1.4,  1.4) * texelSize, 0);
+ 
+    // center texel
+    scatterAndTransmittance += 4.0f * SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, uv, 0);
+ 
+    scatterAndTransmittance /= 12.0f;
+    return scatterAndTransmittance;
+}
+
+// Use B-spline filtering coefficient to smooth the fog value based on local derivatives
+// Offset the uv coordinate to reduce 64 lookups in 8 linear taps
+// https://developer.nvidia.com/gpugems/gpugems2/part-iii-high-quality-rendering/chapter-20-fast-third
+// https://vec3.ca/bicubic-filtering-in-fewer-taps/ (more detailed)
+// https://www.paulinternet.nl/?page=bicubic (more detailed)
+float4 bicubicSampling(float3 uv)
+{
+    float3 texelSize = float3(1.0f, 1.0f, 1.0f) / float3(gPerFrameConstants.volumetricFroxelWidth, gPerFrameConstants.volumetricFroxelHeight, gPerFrameConstants.volumetricFroxelDepth);
+    float3 texCoord = uv * float3(gPerFrameConstants.volumetricFroxelWidth, gPerFrameConstants.volumetricFroxelHeight, gPerFrameConstants.volumetricFroxelDepth);
+    float3 texIndex = floor(texCoord);
+ 
+    float3 f = texCoord - texIndex;
+    float4x4 M = make_f4x4_row_elems(
+        -1.0f,  3.0f, -3.0f,  1.0f,
+         3.0f, -6.0f,  3.0f,  0.0f,
+        -3.0f,  0.0f,  3.0f,  0.0f,
+         1.0f,  4.0f,  1.0f,  0.0f
+    );
+    M /= 6.0f;
+ 
+    float4 wx = mul(float4(f.x*f.x*f.x, f.x*f.x, f.x, 1), M);
+    float4 wy = mul(float4(f.y*f.y*f.y, f.y*f.y, f.y, 1), M);
+    float4 wz = mul(float4(f.z*f.z*f.z, f.z*f.z, f.z, 1), M);
+    float3 w0 = float3(wx.x, wy.x, wz.x);
+    float3 w1 = float3(wx.y, wy.y, wz.y);
+ 
+    float3 g0 = w0 + w1;
+ 
+    // ghost of tsushima's optimization
+    // 2 divisions can be removed via approximations
+    // https://www.desmos.com/calculator/udlencsh7k?lang=fr
+    //  float3 w2 = float3(wx.z, wy.z, wz.z);
+    //  float3 w3 = float3(wx.w, wy.w, wz.w);
+    //  float3 h0 = w1 / g0 - 1;
+    //  float3 h1 = w3 / g1 + 1;
+    //  float3 g1 = w2 + w3;
+    float3 h0 = -0.2f - f * (0.24f * f - 0.44f);
+    float3 h1 = 1.0f + f * 0.24f * f + 0.04f;
+ 
+    float3 coord000 = texIndex + h0;
+    float3 coord100 = texIndex + float3(h1.x, h0.y, h0.z);
+    float3 coord010 = texIndex + float3(h0.x, h1.y, h0.z);
+    float3 coord110 = texIndex + float3(h1.x, h1.y, h0.z);
+ 
+    float3 coord001 = texIndex + float3(h0.x, h0.y, h1.z);
+    float3 coord101 = texIndex + float3(h1.x, h0.y, h1.z);
+    float3 coord011 = texIndex + float3(h0.x, h1.y, h1.z);
+    float3 coord111 = texIndex + h1;
+ 
+    coord000 = (coord000) * texelSize;
+    coord100 = (coord100) * texelSize;
+    coord010 = (coord010) * texelSize;
+    coord110 = (coord110) * texelSize;
+ 
+    coord001 = (coord001) * texelSize;
+    coord101 = (coord101) * texelSize;
+    coord011 = (coord011) * texelSize;
+    coord111 = (coord111) * texelSize;
+ 
+    // volumeSampler linear sampler
+    float4 tex000 = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, coord000, 0);
+    float4 tex100 = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, coord100, 0);
+    float4 tex010 = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, coord010, 0);
+    float4 tex110 = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, coord110, 0);
+ 
+    float4 tex001 = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, coord001, 0);
+    float4 tex101 = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, coord101, 0);
+    float4 tex011 = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, coord011, 0);
+    float4 tex111 = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, coord111, 0);
+ 
+    // lerp can be used instead of multiplication because g0 = 1 - g1
+    // similar to lerp(tex000, tex001, g1.z);
+    tex000 = lerp(tex001, tex000, g0.z);
+    tex100 = lerp(tex101, tex100, g0.z);
+    tex010 = lerp(tex011, tex010, g0.z);
+    tex110 = lerp(tex111, tex110, g0.z);
+ 
+    tex000 = lerp(tex010, tex000, g0.y);
+    tex100 = lerp(tex110, tex100, g0.y);
+ 
+    return lerp(tex100, tex000, g0.x);
+}
+
 float getDepthLinear(float depth) { return (CAMERA_NEAR * CAMERA_FAR) / (CAMERA_NEAR + depth * (CAMERA_FAR - CAMERA_NEAR)); }
 
 float getZSliceFromDepth(float WSdepth, float firstSliceDepth, float depthExponent)
@@ -43,5 +152,66 @@ float3 convertWorldSpaceToFroxelSpace(float3 worldPos, float4x4 mvp, float froxe
     froxelCoord.z = ZSlice / float(froxelDepth);
     return froxelCoord;
 }
+
+float hash13(float3 p3)
+{
+    float cmStep = 0.01;
+    p3 = round(p3 / cmStep);
+    p3 = frac(p3 * .1031);
+    p3 += dot(p3, p3.zyx + 31.32);
+    return frac((p3.x + p3.y) * p3.z);
+}
+
+float hash12(float2 p)
+{
+    float2 p2 = round(p * float2(gPerFrameConstants.screenWidth, gPerFrameConstants.screenHeight));
+    float3 p3  = frac(p2.xyx * 0.1032);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return frac((p3.x + p3.y) * p3.z);
+}
+
+float4 volumetricSampleScatteringAndTransmittance(float3 worldSpace, float2 screenPosition)
+{
+    float3 froxelSpace = convertWorldSpaceToFroxelSpace(worldSpace, gPerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat,
+																		gPerFrameConstants.volumetricFroxelDepth, gPerFrameConstants.volumetricFirstSliceDepth,
+																		gPerFrameConstants.volumetricDepthExponent);
+	froxelSpace = saturate(froxelSpace);
+
+    float4 scatterAndTransmittance;
+    if(gPerFrameConstants.volumetricSamplingMode == VOLUMETRIC_FILTERING_NONE)
+    {
+        scatterAndTransmittance = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, froxelSpace, 0);
+    }
+    else if(gPerFrameConstants.volumetricSamplingMode == VOLUMETRIC_FILTERING_BICUBIC)
+    {
+        scatterAndTransmittance = bicubicSampling(froxelSpace);
+    }
+    else
+    {
+        scatterAndTransmittance = trilinearSampling(froxelSpace);
+    }
+
+	float distanceToPoint = length(worldSpace - gPerFrameConstants.camPos.xyz);
+
+	if(distanceToPoint < gPerFrameConstants.volumetricDitherDistance)
+	{
+		float ditherValue = 1.0;
+		if(gPerFrameConstants.useWorldSpaceDither == 1)
+		{
+			ditherValue = hash13(worldSpace) - 0.5f;
+		}
+		else
+		{
+			ditherValue = hash12(screenPosition * float2(0.5f, -0.5f) + 0.5f) - 0.5f;
+		}
+
+		float smoothFactor = 1.0f - smoothstep(gPerFrameConstants.volumetricDitherDistance - 0.5f, gPerFrameConstants.volumetricDitherDistance, distanceToPoint);
+		scatterAndTransmittance.xyz += scatterAndTransmittance.xyz * smoothFactor * ditherValue * gPerFrameConstants.volumetricDitherStrength;
+	}
+
+	return scatterAndTransmittance;
+}
+
+#endif /* FSL_SHADER_LIB */
 
 #endif /* volumetric_sampling_h */

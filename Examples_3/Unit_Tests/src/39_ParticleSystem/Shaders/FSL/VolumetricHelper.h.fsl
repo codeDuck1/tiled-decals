@@ -78,6 +78,11 @@ STRUCT(VolumetricMaterial)
     float density;
     float noiseScale;
     float noiseStrength;
+
+    float phase;
+    float paddA;
+    float paddB;
+    float paddC;
 };
 
 STRUCT(VolumetricConstantData)
@@ -114,7 +119,12 @@ STRUCT(VolumetricConstantData)
     DATA(uint,  tileableNoise, None);
     DATA(float, noiseSeed, None);
     DATA(float, noiseStrength, None);
-    DATA(uint,  paddA, None);
+    DATA(uint,  useLighting, None);
+
+    DATA(uint,  sampleGI, None);
+    DATA(uint,  sampleLightCluster, None);
+    DATA(float, ambientStrength, None);
+    DATA(float, giStrength, None);
 };
 
 STRUCT(VolumetricMaterialPacked)
@@ -127,13 +137,15 @@ STRUCT(VolumetricMaterialPacked)
 
     DATA(uint, packedData1, None);  // ----- packedData1
                                     // scattering.z, 16bits
-                                    // extinction, 16bits
+                                    // extinction, 8bits
+                                    // phase, 8bits
 };
 
 struct VolumetricMaterialUnpacked
 {
     float3 scattering;
     float  extinction;
+    float  phase;
 };
 
 // we want the depth slice to increase by a fix ratio at each step and to reach VOLUMETRIC_RANGE after FROXEL_DEPTH slices
@@ -161,18 +173,25 @@ print(r_solution)
 VolumetricMaterialPacked packVolumetricMaterial(VolumetricMaterialUnpacked material)
 {
     VolumetricMaterialPacked result;
+    uint extinctionPacked = uint(material.extinction * 255.0f + 0.5f);
+    uint phasePacked      = uint(material.phase * 255.0f + 0.5f);
     result.packedData0 = ((f32tof16(material.scattering.x) & 0xFFFF) << 16) | (f32tof16(material.scattering.y) & 0xFFFF);
-    result.packedData1 = ((f32tof16(material.scattering.z) & 0xFFFF) << 16) | (f32tof16(material.extinction) & 0xFFFF);
+    result.packedData1 = ((f32tof16(material.scattering.z) & 0xFFFF) << 16) | ((extinctionPacked & 0xFF) << 8) | (phasePacked & 0xFF);
     return result;
 }
 
 VolumetricMaterialUnpacked unpackVolumetricMaterial(VolumetricMaterialPacked packedMaterial)
 {
     VolumetricMaterialUnpacked result;
+
+    uint extinctionPacked = (packedMaterial.packedData1 >> 8) & 0xFF;
+    uint phasePacked      = packedMaterial.packedData1 & 0xFF;
+
+    result.extinction   = extinctionPacked / 255.0f;
+    result.phase        = phasePacked / 255.0f;
     result.scattering.x = f16tof32((packedMaterial.packedData0 >> 16) & 0xFFFF);
     result.scattering.y = f16tof32(packedMaterial.packedData0 & 0xFFFF);
     result.scattering.z = f16tof32((packedMaterial.packedData1 >> 16) & 0xFFFF);
-    result.extinction   = f16tof32(packedMaterial.packedData1 & 0xFFFF);
     return result;
 }
 
@@ -238,6 +257,7 @@ float3 convertWorldSpaceToFroxelSpace(float3 worldPos, float4x4 mvp)
     // the origin of the froxels is at the top left corner
     froxelCoord.y = 1.0f - froxelCoord.y;
     // getDepthLinear(0) -> FAR, getDepthLinear(1) -> NEAR
+    // ndc.z is inside the [0, 1] range
     float ZSlice = getZSliceFromDepth(getDepthLinear(ndc.z));
     froxelCoord.z = ZSlice / float(FROXEL_DEPTH);
     return froxelCoord;

@@ -785,12 +785,8 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	// Volumetric fog
 	if(gPerFrameConstants.enableVolumetricFog == 1)
 	{
-		float3 froxelSpace = convertWorldSpaceToFroxelSpace(wsPosition, gPerFrameVBConstants.transform[VIEW_CAMERA].mvp.mat,
-																		gPerFrameConstants.volumetricFroxelDepth, gPerFrameConstants.volumetricFirstSliceDepth,
-																		gPerFrameConstants.volumetricDepthExponent);
-		froxelSpace = saturate(froxelSpace);
-		float4 scatterAndTransmittance = SampleLvlTex3D(gVolumetricFogTexture, gSamplerBilinearClamp, froxelSpace, 0);
-		shadedColor = shadedColor * scatterAndTransmittance.a + scatterAndTransmittance.xyz;
+		float4 scatteringAndTransmittance = volumetricSampleScatteringAndTransmittance(wsPosition, In.screenPos);
+		shadedColor = shadedColor * scatteringAndTransmittance.a + scatteringAndTransmittance.xyz;
 	}
 
 	// disabling emissives until remote editor controls are added

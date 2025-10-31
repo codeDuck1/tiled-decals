@@ -82,13 +82,13 @@
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShade.frag.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShade.vert.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VisibilityBufferShadeClearTexture.comp.fsl" />
-    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VolumetricComputeLight.comp.fsl" />
+    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VolumetricEvaluateFroxels.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VolumetricGather.h.fsl" />
-    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VolumetricGatherMaterial.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VolumetricGenerateNoise.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VolumetricHelper.h.fsl" />
+    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VolumetricOptionalGather.comp.fsl" />
+    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VolumetricRayMarchFroxels.comp.fsl" />
     <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VolumetricSampling.h.fsl" />
-    <FSLShader Include="..\..\src\39_ParticleSystem\Shaders\FSL\VolumetricScreenSpaceScatter.comp.fsl" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\src\39_ParticleSystem\Shaders\FSL\LightClusters.srt.h" />
@@ -187,6 +187,12 @@
         xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
         xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
         xcopy $(SolutionDir)..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\CameraPath\first.txt" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\CameraPath\second.txt" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\CameraPath\third.txt" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\CameraPath\fourth.txt" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+
         xcopy $(TheForgeArtDir)Packages\ktx\SanMiguelPak.buny  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\ /s /y /d
 		xcopy $(TheForgeArtDir)Packages\ktx\SanMiguelPak.fallback.buny  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\ /s /y /d
       </Command>
@@ -253,6 +259,12 @@
         xcopy /Y /S /D "$(TheForgeRoot)Common_3\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
         xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\Scripts\*.lua" "$(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\Scripts\"
         xcopy $(SolutionDir)..\src\$(ProjectName)\GPUCfg\*.*  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\CameraPath\first.txt" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\CameraPath\second.txt" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\CameraPath\third.txt" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+        xcopy /Y /S /D "$(SolutionDir)..\src\$(ProjectName)\CameraPath\fourth.txt" $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\GPUCfg\ /s /y /d
+        
         xcopy $(TheForgeArtDir)Packages\ktx\SanMiguelPak.buny  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\ /s /y /d      
         xcopy $(TheForgeArtDir)Packages\ktx\SanMiguelPak.fallback.buny  $(SolutionDir)$(Platform)\$(Configuration)\$(ProjectName)\$(PlatformTarget)\assets\ /s /y /d      
 

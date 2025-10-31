@@ -27,6 +27,7 @@
 #define FSL_SHADER_LIB
 
 #include "ShaderDefs.h.fsl"
+#include "VisibilityBufferResources.h.fsl"
 #include "VolumetricHelper.h.fsl"
 #include "Volumetric.srt.h"
 

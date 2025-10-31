@@ -1,0 +1,297 @@
+/*
+ * Copyright (c) 2017-2025 The Forge Interactive Inc.
+ * 
+ * This file is part of The-Forge
+ * (see https://github.com/ConfettiFX/The-Forge).
+ * 
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ * 
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ * 
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+*/
+
+// #include "ClusterLights.srt.h"
+
+#define FSL_SHADER_LIB
+
+#include "ShaderDefs.h.fsl"
+#include "VisibilityBufferResources.h.fsl"
+#include "VolumetricHelper.h.fsl"
+#include "VolumetricGather.h.fsl"
+#include "Volumetric.srt.h"
+
+#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleShared.h.fsl"
+#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticleSets.h.fsl"
+#include "../../../../../../Common_3/Renderer/ParticleSystem/Shaders/ParticlePacking.h.fsl"
+#include "IESLights.h.fsl"
+
+#ifdef VOLUMETRIC_LIGHTING
+float calcESMShadowFactorCubeArray(float3 dirNorm, float distance, float distanceScreen, TexCubeArray(float) pShadowMap, uint index, SamplerState sh, float pEsmControl)
+{
+	float shadowFactor = 0.0;
+
+	// 3x3 Gaussian kernel
+	const float GaussianKernel[3][3] =
+	{
+		{ 1.0, 2.0, 1.0 },
+		{ 2.0, 4.0, 2.0 },
+		{ 1.0, 2.0, 1.0 }
+	};
+
+	float offset = (1.0 - distance) / 500.0f;
+	float3 right = normalize(cross(dirNorm, float3(0.0f, -1.0f, 0.0f))) * offset;
+	float3 up = normalize(cross(dirNorm, right)) * offset;
+
+	float avgShadowDepthSample = 0.0;
+
+	// TODO only do one tap
+
+	// 9-tap Gaussian filtering produces softer appearance than averaging
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm - right - up, index).r) * GaussianKernel[0][0];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm - right     , index).r) * GaussianKernel[0][1];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm - right + up, index).r) * GaussianKernel[0][2];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm         - up, index).r) * GaussianKernel[1][0];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm             , index).r) * GaussianKernel[1][1];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm         + up, index).r) * GaussianKernel[1][2];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm + right - up, index).r) * GaussianKernel[2][0];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm + right     , index).r) * GaussianKernel[2][1];
+	avgShadowDepthSample += (1.0 - SampleLvlTexCubeArray(pShadowMap, sh, dirNorm + right + up, index).r) * GaussianKernel[2][2];
+	// Divide by the sum of Gaussian kernel weights (16.0)
+	avgShadowDepthSample /= 16.0;
+
+	shadowFactor = saturate(exp(-pEsmControl * distanceScreen) * exp(pEsmControl * avgShadowDepthSample));
+
+	return shadowFactor;
+}
+
+float3 sampleLightCluster(float3 worldSpace, float2 screenSpaceNormalized)
+{
+	float3 scatter = float3(0.0f, 0.0f, 0.0f);
+	uint2 clusterCoords = uint2(floor(screenSpaceNormalized * float2(LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT, LIGHT_CLUSTER_HEIGHT * HORIZONTAL_SUBCLUSTER_COUNT)));
+	uint numLightsInCluster = gLightClustersCount[clusterCoords.x + clusterCoords.y * LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT];
+	uint numPointLights = UnpackNumPointLights(gPerFrameConstants.pointLightMiscDataPacked);
+
+	for (uint j = 0; j < numLightsInCluster; ++j)
+	{
+		uint lightId = gLightClusters[(clusterCoords.x + clusterCoords.y * LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT) * MAX_LIGHTS_PER_CLUSTER + j];
+		
+		float3 pointLightPos;
+		float4 lightRot = float4(0, 0, 0, 1);
+		float  lightRadius = 1.0f;
+		float  intensityScale = 2.0f;
+		bool   castShadows;
+		float3 lightColor;
+		uint   iesProfile = LIGHT_PROFILE_POINT;
+		bool   useIESIntensity = false;
+		float2 params;
+		if (lightId < numPointLights)
+		{
+			uint numPointLightShadows = UnpackNumPointLightShadows(gPerFrameConstants.pointLightMiscDataPacked);
+
+			LightData lightData = gPointLightBuffer[lightId];
+			pointLightPos = lightData.position;
+			float2 timeFromSwitch = abs(lightData.activePeriod - gParticleConstantBuffer.TimeOfDay);
+			float timeFromSwitchFactor = clamp(0.0f, 1.0f, min(timeFromSwitch.x, timeFromSwitch.y) / lightData.transitionTime);
+			lightRadius = lightData.transitionTime > 0.0f ? lerp(0, lightData.radius, timeFromSwitchFactor) : lightData.radius;
+			intensityScale = lightData.intensity;
+			lightRot = lightData.rotation;
+			lightColor = lightData.color;
+			iesProfile = lightData.iesProfile;
+			useIESIntensity = lightData.useIESIntensity != 0;
+			castShadows = lightId < numPointLightShadows;
+			params = lightData.params;
+		}
+		else
+		{
+			uint particleLightId = lightId - numPointLights;
+
+			uint Bitfield = gBitfieldBuffer[particleLightId];
+			uint setIndex = UnpackParticleSetIndex(Bitfield);
+			ParticleData particle;
+			GetParticleData(particle, gParticlesDataBuffer, particleLightId);
+			float modulationFactor = UnpackFadeValue(gParticleSetsBuffer[setIndex].GradientIdxAndFade, UnpackParticleAgeOverMaxAge(particle)) * 
+				UnpackLightModulationFactor(gParticleSetsBuffer[setIndex].LightPulseAndOffset, gParticleConstantBuffer.Time, lightId);
+			
+			castShadows = (Bitfield & PARTICLE_BITFIELD_LIGHTING_MODE_LIGHTNSHADOW) > 0;
+			pointLightPos = UnpackParticlePosition(float3(0,0,0), particle);
+			lightRadius = UnpackLightRadius(gParticleSetsBuffer[setIndex].WindInfluenceLightRadius) * modulationFactor;
+			lightColor = UnpackParticleColor(particle.AnimationTimeAndColor);
+		}
+		
+		float3 shadowPointLightPos = pointLightPos;
+		pointLightPos = GetIESLightPos(iesProfile, pointLightPos, worldSpace, lightRot, params);
+
+		float3 fragToLight = worldSpace - pointLightPos;
+		float lightDistance = length(fragToLight);
+
+		int iesLod = GetIESLod(iesProfile, gPerFrameConstants.camPos.xyz, worldSpace);
+		float lightMaxIntensity = GetIESMaxIntensity(iesProfile, useIESIntensity, intensityScale);
+		float lightIntensity = GetIESIntensity(iesProfile, -fragToLight, lightRot, iesLod, params, lightMaxIntensity);
+
+		// Don't apply if world distance between light and fragment is more than the area of influence of the light
+		if (lightDistance > lightRadius)
+			continue;
+
+		// point light shadows
+		float pointShadow = 1.0f;
+		if (castShadows)
+		{
+			float distScreen = (lightDistance + 0.01) / (CAMERA_FAR - 0.01);
+			float distRadius = lightDistance / lightRadius;
+			float esmControl = 1000 * (1.0 / pow(1.0 + distRadius * distRadius, 8));
+			pointShadow = calcESMShadowFactorCubeArray(normalize(worldSpace - shadowPointLightPos), distRadius, distScreen, gDepthCube, lightId, gTextureSampler, esmControl);
+		}
+
+		// reuse fragToLight?
+		float3 toLight = pointLightPos - worldSpace;
+		// Calculate attenuation
+		float dist = length(toLight) / lightRadius;
+		float attenuation = lightIntensity / pow(1.0 + dist * dist, 8);
+
+		// Todo phase
+		scatter += lightColor.xyz * attenuation * pointShadow;
+	}
+
+	return scatter;
+}
+
+
+#if defined(ENABLE_RTGI)
+#include "RTGI/GIHelper.h.fsl"
+
+float3 readSHAmbient(int3 coord, const int cascade)
+{
+    if (cascade >= CASCADE_COUNT)
+    {
+        return f3(0.f);
+    }
+ 
+    uint cascadeIdx = cascade;
+    float3 L0;
+    BeginNonUniformResourceIndex(cascadeIdx, CASCADE_COUNT);
+        L0 = unpackL0(LoadTex3D(gProbeVolumesL0Read[cascadeIdx], NO_SAMPLER, coord, 0));
+    EndNonUniformResourceIndex();
+ 
+    return L0 / PI;
+}
+
+float3 GIVolumeRadianceLookup(float3 worldPos)
+{
+    float3 sampleCoord;
+    int4    coordCascade = getGIVolumeCoord(worldPos, true, sampleCoord);
+    return readSHAmbient(coordCascade.xyz, coordCascade.w);
+}
+#endif
+
+float3 computeLighting(float3 worldSpace, float2 screenSpace)
+{
+	// Calculate Shadow Factor
+	float3 result = gPerFrameConstants.lightColor.rgb * gPerFrameConstants.lightColor.a;
+	float4 posLS = mul(gPerFrameVBConstants.transform[VIEW_SHADOW].mvp.mat, float4(worldSpace, 1.0f));
+	float shadowFactor = gPerFrameConstants.lightDir.y <= 0 ? calcESMShadowFactor(posLS, gShadowMap, gBilinearClampSampler, gPerFrameConstants.esmControl) : 0.0;
+	result *= shadowFactor;
+	// TODO henveygreestein
+	float phase = 0.1;
+
+	// Find the light cluster for the current pixel
+	if(gVolumetricConstant.sampleLightCluster == 1)
+	{
+		uint2 clusterCoords = uint2(floor(screenSpace * float2(LIGHT_CLUSTER_WIDTH * VERTICAL_SUBCLUSTER_COUNT, LIGHT_CLUSTER_HEIGHT * HORIZONTAL_SUBCLUSTER_COUNT)));
+		result += sampleLightCluster(worldSpace, screenSpace);
+	}
+
+	// Add indirectLighting
+#if defined(ENABLE_RTGI)
+	if(gVolumetricConstant.sampleGI == 1)
+	{
+		result += GIVolumeRadianceLookup(worldSpace) * gVolumetricConstant.giStrength;
+	}
+#endif
+
+	return result;
+}
+#endif
+
+ROOT_SIGNATURE(ComputeRootSignature)
+NUM_THREADS(VOLUMETRIC_THREAD_X, VOLUMETRIC_THREAD_Y, VOLUMETRIC_THREAD_Z)
+void CS_MAIN( SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId )
+{
+	INIT_MAIN;
+	uint3 clusterPos = uint3(threadInGroupId.x + groupId.x * VOLUMETRIC_THREAD_X, 
+							threadInGroupId.y + groupId.y * VOLUMETRIC_THREAD_Y,
+							threadInGroupId.z + groupId.z * VOLUMETRIC_THREAD_Z);
+	uint clusterIndex = clusterPos.z * FROXEL_HEIGHT * FROXEL_WIDTH + clusterPos.y * FROXEL_WIDTH + clusterPos.x;
+
+	// remove leftover threadId
+	if(clusterPos.x >= FROXEL_WIDTH || clusterPos.y >= FROXEL_HEIGHT || clusterPos.z >= FROXEL_DEPTH)
+	{
+		RETURN();
+	}
+
+	// care the jitterz is stronger at the edge of the screen due to non euclidian distance
+	float jitterZ = (gVolumetricConstant.useTemporalFiltering == 1) ? gVolumetricConstant.haltonSequence[gVolumetricConstant.temporalIndex / 4][gVolumetricConstant.temporalIndex % 4] : 0.0f;
+	float4 viewSpace = convertFroxelCoordinateToViewSpace(clusterPos, jitterZ, gVolumetricConstant.fovScaleX, gVolumetricConstant.fovScaleY);
+	float4 worldSpace = convertViewSpaceToWorldSpace(viewSpace, gVolumetricConstant.invView);
+
+	VolumetricMaterialUnpacked gatheredMaterial;
+	if(gVolumetricConstant.useSeparateGather == 1)
+	{
+		VolumetricMaterialPacked packedMaterial = gGatherMaterialBuffer[clusterIndex];
+		gatheredMaterial = unpackVolumetricMaterial(packedMaterial);
+	}
+	else
+	{
+		gatheredMaterial = gatherMaterial(worldSpace.xyz);
+	}
+
+	// Add complex lighting
+	float2 screenSpace = (float2(clusterPos.x, clusterPos.y) + 0.5f) / float2(FROXEL_WIDTH, FROXEL_HEIGHT);
+	float4 scatteringAndExtinction = float4(gatheredMaterial.scattering.x, gatheredMaterial.scattering.y, gatheredMaterial.scattering.z, gatheredMaterial.extinction);
+#ifdef VOLUMETRIC_LIGHTING
+	scatteringAndExtinction.xyz *= (gVolumetricConstant.ambientStrength + computeLighting(worldSpace.xyz, screenSpace));
+#endif
+
+	if(gVolumetricConstant.useTemporalFiltering == 1)
+	{
+		// could save some ALU reusing worldSpace here
+		float4 prevViewSpace = convertFroxelCoordinateToViewSpace(clusterPos, 0.0f, gVolumetricConstant.fovScaleX, gVolumetricConstant.fovScaleY);
+		float4 prevWorldSpace = convertViewSpaceToWorldSpace(prevViewSpace, gVolumetricConstant.invView);
+		float3 prevFroxelSpace = convertWorldSpaceToFroxelSpace(prevWorldSpace.xyz, gVolumetricConstant.prevMVP);
+		if(AllGreaterThan(prevFroxelSpace, 0.0f) && AllLessThan(prevFroxelSpace, 1.0f))
+		{
+			float4 prevScatterAndExtinction = SampleLvlTex3D(gPreviousLitTexture, gSamplerBilinearClamp, prevFroxelSpace, 0);
+
+			uint historyCount = 0;
+			if(gVolumetricConstant.useHistoryCount == 1)
+			{
+				uint3 historyCoord = convertFroxelSpaceToFroxelCoord(prevFroxelSpace);
+				uint historyPacked = LoadRWTex3D(gHistoryAndShadowTexture, historyCoord).x;
+				historyCount = unpackHistoryAndShadow(historyPacked);
+				historyCount++;
+				scatteringAndExtinction = lerp(prevScatterAndExtinction, scatteringAndExtinction, 1.0f / (historyCount));
+				historyCount = packHistoryAndShadow(historyCount);
+				Write3D(gHistoryAndShadowTexture, clusterPos, historyCount);
+			}
+			else
+			{
+				scatteringAndExtinction = lerp(scatteringAndExtinction, prevScatterAndExtinction, 0.95f);
+			}
+		}
+	}
+
+	Write3D(gLitMaterialTexture, clusterPos, scatteringAndExtinction);
+
+	RETURN();
+}

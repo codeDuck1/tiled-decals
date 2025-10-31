@@ -24,6 +24,7 @@
 #define FSL_SHADER_LIB
 
 #include "ShaderDefs.h.fsl"
+#include "VisibilityBufferResources.h.fsl"
 #include "VolumetricHelper.h.fsl"
 #include "Volumetric.srt.h"
 
@@ -210,9 +211,11 @@ void CS_MAIN( SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId
         worley = worleyFbm(uv, freq*2.);
     }
 
-    float perlin = lerp(1.0f, perlinfbm(float3(uv.x, uv.y, 0.0f), 4.0f, 8), 0.5f);
-    float perlinWorley = remap(perlin, 0.0f, 1.0f, worley, 1.0f); // perlin-worley
-    Write3D(gPrecomputeNoiseTexture, coords, float2(worley, perlinWorley));
+    // Could use perlin worley instead
+    // float perlin = lerp(1.0f, perlinfbm(float3(uv.x, uv.y, 0.0f), 4.0f, 8), 0.5f);
+    // float perlinWorley = remap(perlin, 0.0f, 1.0f, worley, 1.0f); // perlin-worley
+    // Write3D(gPrecomputeNoiseTexture, coords, float2(worley, perlinWorley));
+    Write3D(gPrecomputeNoiseTexture, coords, worley);
 
     RETURN();
 }
