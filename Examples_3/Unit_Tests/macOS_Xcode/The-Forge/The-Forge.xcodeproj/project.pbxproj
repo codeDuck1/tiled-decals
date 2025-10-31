@@ -98,6 +98,9 @@
 		641F52992AE6796E005B8EC1 /* ParticleSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 641F524E2AE66819005B8EC1 /* ParticleSystem.cpp */; };
 		645A51062CD2AA4000129D7D /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 645A51042CD2AA4000129D7D /* Screenshot.cpp */; };
 		645A51072CD2AA4000129D7D /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 645A51042CD2AA4000129D7D /* Screenshot.cpp */; };
+		647740B92EABA1FD008D3470 /* INodeGraph.h in Headers */ = {isa = PBXBuildFile; fileRef = 647740B82EABA1FD008D3470 /* INodeGraph.h */; };
+		647740BB2EABA225008D3470 /* NodeGraph.c in Sources */ = {isa = PBXBuildFile; fileRef = 647740BA2EABA225008D3470 /* NodeGraph.c */; };
+		647740BC2EABA225008D3470 /* NodeGraph.c in Sources */ = {isa = PBXBuildFile; fileRef = 647740BA2EABA225008D3470 /* NodeGraph.c */; };
 		64A4D6112C98D87E00B6B629 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64A4D6102C98D87E00B6B629 /* UIKit.framework */; };
 		64A4D6122C98D89E00B6B629 /* MetalPerformanceShaders.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C172FBF21414BE60074EE71 /* MetalPerformanceShaders.framework */; };
 		64A4D6132C98D8A200B6B629 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C172F21214145440074EE71 /* MetalKit.framework */; };
@@ -385,6 +388,8 @@
 		641F52EB2AE68DB6005B8EC1 /* particle_simulate.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = particle_simulate.comp.fsl; path = ../../../Renderer/ParticleSystem/Shaders/particle_simulate.comp.fsl; sourceTree = "<group>"; };
 		645A51002CD2AA4000129D7D /* Copy.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = Copy.comp.fsl; sourceTree = "<group>"; };
 		645A51042CD2AA4000129D7D /* Screenshot.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = Screenshot.cpp; sourceTree = "<group>"; };
+		647740B82EABA1FD008D3470 /* INodeGraph.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = INodeGraph.h; path = ../../Utilities/Interfaces/INodeGraph.h; sourceTree = "<group>"; };
+		647740BA2EABA225008D3470 /* NodeGraph.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = NodeGraph.c; path = ../../Utilities/NodeGraph/NodeGraph.c; sourceTree = "<group>"; };
 		64A4D6102C98D87E00B6B629 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/iOSSupport/System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		64FDBF7E2E3BE13F002AA8EE /* Camera.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp.preprocessed; fileEncoding = 4; path = Camera.cpp; sourceTree = "<group>"; };
 		64FDBF812E3BE16A002AA8EE /* ICamera.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ICamera.h; sourceTree = "<group>"; };
@@ -721,6 +726,15 @@
 			);
 			name = Screenshot;
 			path = ../Application/Screenshot;
+			sourceTree = "<group>";
+		};
+		64773EB52EABA135008D3470 /* NodeGraph */ = {
+			isa = PBXGroup;
+			children = (
+				647740BA2EABA225008D3470 /* NodeGraph.c */,
+				647740B82EABA1FD008D3470 /* INodeGraph.h */,
+			);
+			path = NodeGraph;
 			sourceTree = "<group>";
 		};
 		64FDBFA12E412E55002AA8EE /* Reflection */ = {
@@ -1134,6 +1148,7 @@
 		EA463CDC1EF81FC5005AC8C7 /* OS */ = {
 			isa = PBXGroup;
 			children = (
+				64773EB52EABA135008D3470 /* NodeGraph */,
 				64FDBFA12E412E55002AA8EE /* Reflection */,
 				645A51052CD2AA4000129D7D /* Screenshot */,
 				B234981F2693B6FE00504010 /* UI */,
@@ -1254,6 +1269,7 @@
 				B23498372693B74100504010 /* LuaManagerCommon.h in Headers */,
 				B23498382693B74100504010 /* LunaV.hpp in Headers */,
 				2683448829783D5E00F4F318 /* fse.h in Headers */,
+				647740B92EABA1FD008D3470 /* INodeGraph.h in Headers */,
 				55E0CF0727FEF32500A60EF1 /* BStringHashMap.h in Headers */,
 				AD3A13CE2E01A030001C12F3 /* Nuklear.srt.h in Headers */,
 				AD3A13CD2E01A030001C12F3 /* VRMarker.srt.h in Headers */,
@@ -1510,6 +1526,7 @@
 				654D97BD21E92F9300113964 /* SkeletonBatcher.cpp in Sources */,
 				5C6B574D2C039103003F8514 /* DarwinInput.mm in Sources */,
 				64FDBF802E3BE13F002AA8EE /* Camera.cpp in Sources */,
+				647740BC2EABA225008D3470 /* NodeGraph.c in Sources */,
 				B23498642693B7EC00504010 /* FontSystem.cpp in Sources */,
 				B23498C32693B83600504010 /* llex.c in Sources */,
 				B23498A92693B83600504010 /* lgc.c in Sources */,
@@ -1583,6 +1600,7 @@
 				7F6E01072A94031000981E7B /* Animation.cpp in Sources */,
 				B23498A42693B83600504010 /* lfunc.c in Sources */,
 				B2B33A7A297D649F00A5D377 /* FileSystem.c in Sources */,
+				647740BB2EABA225008D3470 /* NodeGraph.c in Sources */,
 				B23498AC2693B83600504010 /* ltable.c in Sources */,
 				654D979921E922F400113964 /* ClipController.cpp in Sources */,
 				B234988A2693B83600504010 /* loslib.c in Sources */,

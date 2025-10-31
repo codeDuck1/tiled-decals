@@ -384,6 +384,7 @@ struct bstring;
 #define arrins      stbds_arrins
 #define arrinsn     stbds_arrinsn
 #define arrdel      stbds_arrdel
+#define arrdelback  stbds_arrdelback
 #define arrdeln     stbds_arrdeln
 #define arrdelswap  stbds_arrdelswap
 #define arrcap      stbds_arrcap
@@ -617,7 +618,8 @@ void stbds_same_type(const T*, const T*) {}
 #define stbds_arrfirst(a)						(*(a))
 #define stbds_arrend(a)							((a) + stbds_arrlenu(a))
 #define stbds_arrbegin(a)						((a))
-#define stbds_arrdel(a,i)						stbds_arrdeln(a,i,1)
+#define stbds_arrdel(a, i)                      stbds_arrdeln(a, i, 1)
+#define stbds_arrdelback(a)                     (stbds_header(a)->length--)
 #define stbds_arrdeln(a,i,n)					(memmove(&(a)[i], &(a)[(i)+(n)], sizeof *(a) * (stbds_header(a)->length-(n)-(i))), stbds_header(a)->length -= (n))
 #define stbds_arrdelswap(a,i)					((a)[i] = stbds_arrlast(a), stbds_header(a)->length -= 1)
 #define stbds_arrinsn(a,i,n)					(stbds_arraddn((a),(n)), memmove(&(a)[(i)+(n)], &(a)[i], sizeof *(a) * (stbds_header(a)->length-(n)-(i))))

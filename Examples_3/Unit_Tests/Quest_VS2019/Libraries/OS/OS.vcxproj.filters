@@ -22,6 +22,9 @@
     <Filter Include="Utilities\Math">
       <UniqueIdentifier>{0f1b198f-b5a3-47fa-b8d0-b65a3b6b8605}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Utilities\NodeGraph">
+      <UniqueIdentifier>{4663cc15-8798-4885-ab43-231741bda910}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Utilities\ThirdParty\OpenSource\lz4">
       <UniqueIdentifier>{00c95b0c-55c7-4166-81e1-72440d62ebc4}</UniqueIdentifier>
     </Filter>
@@ -206,6 +209,9 @@
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Math\StbDs.c">
       <Filter>Utilities\Math</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\NodeGraph\NodeGraph.c">
+      <Filter>Utilities\NodeGraph</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\lz4\lz4.c">
       <Filter>Utilities\ThirdParty\OpenSource\lz4</Filter>
@@ -466,6 +472,9 @@
       <Filter>Resources\AnimationSystem\Animation\Shaders\FSL</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\IMath.h">
+      <Filter>Utilities\Interfaces</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Interfaces\INodeGraph.h">
       <Filter>Utilities\Interfaces</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ISPCRuntime.h">
