@@ -278,9 +278,9 @@ uint32_t gPreSkinnedVertexStartOffset = 0;
 static float gCameraWalkingTime = 0.0f;
 float3*      gCameraPathData;
 
-uint     gCameraPoints;
-float    gTotalElpasedTime;
-uint32_t gTransparentMaterialID;
+uint      gCameraPoints;
+float     gTotalElpasedTime;
+uint32_t* gTransparentMaterialIDs = NULL;
 /************************************************************************/
 // GUI CONTROLS
 /************************************************************************/
@@ -1529,7 +1529,7 @@ public:
             if (materialFlags & MATERIAL_FLAG_TRANSPARENT)
             {
                 geomSet = GEOMSET_ALPHA_BLEND;
-                gTransparentMaterialID = meshIndex;
+                arrpush(gTransparentMaterialIDs, meshIndex);
             }
 
             visibilityBufferFilteredIndexCount[geomSet] += (pSanMiguelGeometry->pDrawArgs + meshIndex)->mIndexCount * gWorldSectorsCount;
@@ -1765,6 +1765,7 @@ public:
         gClip.Exit();
         gRig.Exit();
 
+        arrfree(gTransparentMaterialIDs);
 #ifdef ENABLE_STREAMING
 
         exitStreamingInterface();
@@ -2088,7 +2089,8 @@ public:
         streamingUpdate.mCameraPosition = camInSector;
         streamingUpdate.mMaxLiveMaterials = gAppSettings.mLiveTexturesMaxCount;
         streamingUpdate.mMode = (gAppSettings.mUsePixelCoverage) ? StreamingPixelCoverage : StreamingBoundingBoxes;
-        streamingUpdate.mPinnedMaterialsCount = 0;
+        streamingUpdate.mPinnedMaterialsCount = (uint32_t)arrlenu(gTransparentMaterialIDs);
+        streamingUpdate.pPinnedMaterialIDs = gTransparentMaterialIDs;
         uint32_t frameIdx = 1 - (gFrameCount % gDataBufferCount);
 
         if (gPixelCoverageBuffers[frameIdx]->pCpuMappedAddress)

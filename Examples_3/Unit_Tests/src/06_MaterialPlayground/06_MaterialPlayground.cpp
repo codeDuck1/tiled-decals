@@ -1113,14 +1113,14 @@ public:
             gGuiWindowMainDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
             gGuiWindowMaterialDesc = {};
-            gGuiWindowMaterialDesc.mStartPos = vec2((float)mSettings.mWidth - 300.0f, 20.0f);
+            gGuiWindowMaterialDesc.mStartPos = vec2((float)mSettings.mWidth - 500.0f, 150.0f);
             gGuiWindowMaterialDesc.mStartSize = vec2(450, 600);
             gGuiWindowMaterialDesc.pWindowTitle = "Material Properties";
             gGuiWindowMaterialDesc.mFlags =
                 UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
             gGuiWindowHairSimDesc = {};
-            gGuiWindowHairSimDesc.mStartPos = vec2((float)mSettings.mWidth - 300.0f, 200.0f);
+            gGuiWindowHairSimDesc.mStartPos = vec2((float)mSettings.mWidth - 1000.0f, 150.0f);
             gGuiWindowHairSimDesc.mStartSize = vec2(450, 600);
             gGuiWindowHairSimDesc.pWindowTitle = "Hair simulation";
             gGuiWindowHairSimDesc.mFlags =
@@ -4515,6 +4515,7 @@ void GuiController::UpdateDynamicUI()
             uiLabel("Diffuse Reflection Model", ALIGN_LEFT);
             int itemCount = sizeof(gDiffuseReflectionNames) / sizeof(gDiffuseReflectionNames[0]);
             gDiffuseReflectionModel = UI_WIDGET_GET_SELECTED(uiDropdown(gDiffuseReflectionNames, itemCount, gDiffuseReflectionModel));
+            gMaterialLightingModelMap[MATERIAL_WOOD] = (EDiffuseReflectionModels)gDiffuseReflectionModel;
         }
         uiLabel("Render Mode", ALIGN_LEFT);
         int itemCount = sizeof(gRenderModeNames) / sizeof(gRenderModeNames[0]);

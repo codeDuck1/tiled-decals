@@ -3338,7 +3338,9 @@ void UpdateUI()
         uiLabel("Reflection Type", ALIGN_LEFT);
         gReflectionType = UI_WIDGET_GET_SELECTED(uiDropdown(enumReflectionTypeNames, enumReflectionTypeNamesCount, gReflectionType));
 
+        uiLayoutAutoRows(1);
         uiCheckbox("Override roughness metallic", &gOverrideRoughnessMetallic);
+        uiLayoutAutoRows(2);
         uiLabel("Override roughness", ALIGN_LEFT);
         uiSliderFloat(&gUniformDataExtenedCamera.mOverrideRoughness, 0.0f, 1.0f, 0.01f);
         uiLabel("Override metallic", ALIGN_LEFT);
@@ -3348,7 +3350,7 @@ void UpdateUI()
         uiCheckbox("Use Env map", &gUseEnvMap);
         uiLayoutAutoRows(2);
         uiLabel("Env color", ALIGN_LEFT);
-        uiColor3Picker(&gUniformDataExtenedCamera.mEnvColor);
+        uiColor3Button(&gUniformDataExtenedCamera.mEnvColor);
 
         if (gReflectionType == PP_REFLECTION)
         {
@@ -3377,7 +3379,7 @@ void UpdateUI()
             {
                 uiLayoutAutoRows(1);
                 uiCheckbox("Use Singlepass Downsampler", &gUseSPD);
-                uiCheckbox("Use Singlepass Downsampler", &gSSSR_SkipDenoiser);
+                uiCheckbox("Skip Denoiser", &gSSSR_SkipDenoiser);
 
                 uiLayoutAutoRows(2);
                 uiLabel("Max Traversal Iterations", ALIGN_LEFT);
@@ -3398,26 +3400,31 @@ void UpdateUI()
                 uiCheckbox("Enable Variance Guided Tracing", &gSSSR_TemporalVarianceEnabled);
 
                 bool is1Sample = gSSSR_SamplesPerQuad == 1;
-                uiRadioButton("1 Sample Per Quad", &is1Sample);
-                bool is2Sample = gSSSR_SamplesPerQuad == 2;
-                uiRadioButton("2 Sample Per Quad", &is2Sample);
-                bool is4Sample = gSSSR_SamplesPerQuad == 4;
-                uiRadioButton("4 Sample Per Quad", &is4Sample);
-                if (is1Sample)
+                if (UI_WIDGET_IS_CHANGED(uiRadioButton("1 Sample Per Quad", &is1Sample)))
+                {
                     gSSSR_SamplesPerQuad = 1;
-                else if (is2Sample)
+                }
+                bool is2Sample = gSSSR_SamplesPerQuad == 2;
+                if (UI_WIDGET_IS_CHANGED(uiRadioButton("2 Sample Per Quad", &is2Sample)))
+                {
                     gSSSR_SamplesPerQuad = 2;
-                else if (is4Sample)
+                }
+                bool is4Sample = gSSSR_SamplesPerQuad == 4;
+                if (UI_WIDGET_IS_CHANGED(uiRadioButton("4 Sample Per Quad", &is4Sample)))
+                {
                     gSSSR_SamplesPerQuad = 4;
+                }
 
                 bool is1EAWPass = gSSSR_EAWPassCount == 1;
-                uiRadioButton("1 EAW Pass", &is1EAWPass);
-                bool is3EAWPass = gSSSR_EAWPassCount == 3;
-                uiRadioButton("3 EAW Pass", &is3EAWPass);
-                if (is1EAWPass)
+                if (UI_WIDGET_IS_CHANGED(uiRadioButton("1 EAW Pass", &is1EAWPass)))
+                {
                     gSSSR_EAWPassCount = 1;
-                else if (is3EAWPass)
+                }
+                bool is3EAWPass = gSSSR_EAWPassCount == 3;
+                if (UI_WIDGET_IS_CHANGED(uiRadioButton("3 EAW Pass", &is3EAWPass)))
+                {
                     gSSSR_EAWPassCount = 3;
+                }
             }
             else
             {
