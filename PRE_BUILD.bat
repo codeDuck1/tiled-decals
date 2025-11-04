@@ -49,6 +49,8 @@ set Art_Source_Path="./Art_Source_3"
 
 if exist "%Art_Source_Path%" (
 	echo Syncing art source
+	set GIT_TRACE=2
+	set GIT_CURL_VERBOSE=3
 	git submodule update --init --recursive --remote "Art_Source_3"
 	cd Art_Source_3
 	cd AssetPipeline

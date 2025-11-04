@@ -6144,7 +6144,6 @@ bool platformInitUserInterface()
     pUserInterface->mContextMenuGradientItems[1].mItemData.pOnSelect = addGradientKey;
     pUserInterface->mContextMenuGradientItems[1].mItemData.pOnSelectUserData = &pUserInterface->mContextMenuDeleteGradientData;
 
-
     pUserInterface->mGamepadWindowSelectionDesc.pWindowTitle = "Windows";
     pUserInterface->mGamepadWindowSelectionDesc.mFlags = UI_WINDOW_NO_SCROLLBAR;
 #endif
