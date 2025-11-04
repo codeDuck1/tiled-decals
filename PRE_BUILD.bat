@@ -54,7 +54,8 @@ if exist "%Art_Source_Path%" (
 	git submodule update --init --recursive --remote "Art_Source_3"
 	cd Art_Source_3
 	cd AssetPipeline
-	if defined SCE_ORBIS_SDK_DIR if defined SCE_PROSPERO_SDK_DIR if defined GXDKLATEST (
+	if defined SCE_ORBIS_SDK_DIR if defined SCE_PROSPERO_SDK_DIR if defined GXDKLATEST set DO_ALL=1
+	if defined DO_ALL (
 		call asset_pipeline_all.bat
 	) else (
 		call asset_pipeline.bat	
