@@ -68,7 +68,7 @@ set -e  # optional: stop on error
 
 echo "Syncing Art_Source"
 
-git submodule update --init --recursive --remote "Art_Source_3"
+GIT_TRACE=2 GIT_CURL_VERBOSE=3 git submodule update --init --recursive --remote "Art_Source_3"
 
 cd Art_Source_3 || { echo "Art_Source_3 not found, and you should have been given access to it."; exit 1; }
 
