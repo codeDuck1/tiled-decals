@@ -337,10 +337,10 @@ typedef struct AppSettings
     DisplayColorRange  mDisplayColorRange = ColorRange_RGB;
     DisplaySignalRange mDisplaySignalRange = Display_SIGNAL_RANGE_FULL;
 
-    SampleCount mMsaaLevel = SAMPLE_COUNT_2;
-    SampleCount mMaxMsaaLevel = SAMPLE_COUNT_4;
-    uint32_t    mMsaaIndex = (uint32_t)log2((uint32_t)mMsaaLevel);
-    uint32_t    mMsaaIndexRequested = mMsaaIndex;
+    SampleCount mMSAALevel = SAMPLE_COUNT_2;
+    SampleCount mMaxMSAALevel = SAMPLE_COUNT_4;
+    uint32_t    mMSAAIndex = (uint32_t)log2((uint32_t)mMSAALevel);
+    uint32_t    mMSAAIndexRequested = mMSAAIndex;
 
     // Camera Walking
     bool  cameraWalking = false;
@@ -1034,7 +1034,7 @@ static void requestReloadRT(void* pUserData)
 void MSAARequestReloadOnChanged(void* pUserData)
 {
     if (gAppSettings.mEnableVRS)
-        gAppSettings.mMsaaIndexRequested = 2;
+        gAppSettings.mMSAAIndexRequested = 2;
     else
     {
         requestReloadRT(pUserData);
@@ -1043,9 +1043,9 @@ void MSAARequestReloadOnChanged(void* pUserData)
 
 void VRSRequestReloadOnChanged(void* pUserData)
 {
-    if (pRenderer->pGpu->mSoftwareVRSSupported && gAppSettings.mMaxMsaaLevel >= SAMPLE_COUNT_4)
+    if (pRenderer->pGpu->mSoftwareVRSSupported && gAppSettings.mMaxMSAALevel >= SAMPLE_COUNT_4)
     {
-        gAppSettings.mMsaaIndexRequested = gAppSettings.mEnableVRS ? 2 : 0;
+        gAppSettings.mMSAAIndexRequested = gAppSettings.mEnableVRS ? 2 : 0;
         requestReloadRT(pUserData);
     }
     else
@@ -1095,18 +1095,18 @@ public:
         // turn off by default depending on gpu config rules
         gAppSettings.mEnableVRS &= pRenderer->pGpu->mSoftwareVRSSupported && (gGpuSettings.mMaxMSAALevel >= SAMPLE_COUNT_4);
         gAppSettings.mEnableGodray &= !gGpuSettings.mDisableGodRays;
-        gAppSettings.mMaxMsaaLevel = (SampleCount)gGpuSettings.mMaxMSAALevel;
+        gAppSettings.mMaxMSAALevel = (SampleCount)gGpuSettings.mMaxMSAALevel;
         if (gAppSettings.mEnableVRS)
         {
-            gAppSettings.mMsaaLevel = SAMPLE_COUNT_4;
+            gAppSettings.mMSAALevel = SAMPLE_COUNT_4;
         }
         else
         {
-            gAppSettings.mMsaaLevel =
-                (SampleCount)clamp(gGpuSettings.mMSAASampleCount, (uint32_t)SAMPLE_COUNT_1, (uint32_t)gAppSettings.mMaxMsaaLevel);
+            gAppSettings.mMSAALevel =
+                (SampleCount)clamp(gGpuSettings.mMSAASampleCount, (uint32_t)SAMPLE_COUNT_1, (uint32_t)gAppSettings.mMaxMSAALevel);
         }
-        gAppSettings.mMsaaIndex = (uint32_t)log2((uint32_t)gAppSettings.mMsaaLevel);
-        gAppSettings.mMsaaIndexRequested = gAppSettings.mMsaaIndex;
+        gAppSettings.mMSAAIndex = (uint32_t)log2((uint32_t)gAppSettings.mMSAALevel);
+        gAppSettings.mMSAAIndexRequested = gAppSettings.mMSAAIndex;
 #if defined(ENABLE_WORKGRAPH)
         gAppSettings.mGpuPipelineWorkgraph &= pRenderer->pGpu->mWorkgraphSupported;
 #endif
@@ -1857,18 +1857,18 @@ public:
 
         if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
         {
-            if (gAppSettings.mMsaaIndex != gAppSettings.mMsaaIndexRequested)
+            if (gAppSettings.mMSAAIndex != gAppSettings.mMSAAIndexRequested)
             {
-                gAppSettings.mMsaaIndex = gAppSettings.mMsaaIndexRequested;
-                gAppSettings.mMsaaLevel = (SampleCount)(1 << gAppSettings.mMsaaIndex);
-                while (gAppSettings.mMsaaIndex > 0)
+                gAppSettings.mMSAAIndex = gAppSettings.mMSAAIndexRequested;
+                gAppSettings.mMSAALevel = (SampleCount)(1 << gAppSettings.mMSAAIndex);
+                while (gAppSettings.mMSAAIndex > 0)
                 {
-                    bool isValidLevel = (pRenderer->pGpu->mFrameBufferSamplesCount & gAppSettings.mMsaaLevel) != 0;
-                    isValidLevel &= gAppSettings.mMsaaLevel <= gAppSettings.mMaxMsaaLevel;
+                    bool isValidLevel = (pRenderer->pGpu->mFrameBufferSamplesCount & gAppSettings.mMSAALevel) != 0;
+                    isValidLevel &= gAppSettings.mMSAALevel <= gAppSettings.mMaxMSAALevel;
                     if (!isValidLevel)
                     {
-                        gAppSettings.mMsaaIndex--;
-                        gAppSettings.mMsaaLevel = (SampleCount)(gAppSettings.mMsaaLevel / 2);
+                        gAppSettings.mMSAAIndex--;
+                        gAppSettings.mMSAALevel = (SampleCount)(gAppSettings.mMSAALevel / 2);
                     }
                     else
                     {
@@ -2450,7 +2450,7 @@ public:
             }
 
             // Transition swapchain buffer to be used as a render target
-            uint32_t            rtBarriersCount = gAppSettings.mMsaaLevel > 1 ? 3 : 2;
+            uint32_t            rtBarriersCount = gAppSettings.mMSAALevel > 1 ? 3 : 2;
             RenderTargetBarrier rtBarriers[] = {
                 { pScreenRenderTarget, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_RENDER_TARGET },
                 //{ pDepthBuffer, RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_WRITE },
@@ -2481,7 +2481,7 @@ public:
 
             drawScene(graphicsCmd, frameIdx);
 
-            if (gAppSettings.mMsaaLevel > 1)
+            if (gAppSettings.mMSAALevel > 1)
             {
                 if (gAppSettings.mEnableVRS)
                 {
@@ -2517,7 +2517,7 @@ public:
                 }
             }
 
-            if (gAppSettings.mDrawDebugTargets && !gAppSettings.mEnableVRS && gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+            if (gAppSettings.mDrawDebugTargets && !gAppSettings.mEnableVRS && gAppSettings.mMSAALevel > SAMPLE_COUNT_1)
             {
                 if (gAppSettings.mEnableGodray)
                 {
@@ -2543,13 +2543,14 @@ public:
                                               RESOURCE_STATE_UNORDERED_ACCESS };
             }
 
-            rtBarriers[0] = { pDepthBuffer,
-                              gAppSettings.mEnableVRS && gAppSettings.mEnableGodray ? RESOURCE_STATE_DEPTH_READ
-                                                                                    : RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
-                              RESOURCE_STATE_DEPTH_WRITE };
-            bool didReadDepthBuffer = gAppSettings.mEnableGodray || (!gAppSettings.mEnableVRS && gAppSettings.mMsaaLevel > SAMPLE_COUNT_1);
-
-            cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL, didReadDepthBuffer ? 1 : 0, rtBarriers);
+            const bool          isProgMSAAEnabled = gAppSettings.mMSAALevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS;
+            const ResourceState lastDepthBufferResourceState =
+                gAppSettings.mEnableVRS && (gAppSettings.mEnableGodray || !isProgMSAAEnabled) ? RESOURCE_STATE_DEPTH_READ
+                : gAppSettings.mEnableGodray || isProgMSAAEnabled                             ? RESOURCE_STATE_PIXEL_SHADER_RESOURCE
+                                                                                              : RESOURCE_STATE_DEPTH_WRITE;
+            rtBarriers[0] = { pDepthBuffer, lastDepthBufferResourceState, RESOURCE_STATE_DEPTH_WRITE };
+            cmdResourceBarrier(graphicsCmd, barrierCount, barriers2, 0, NULL,
+                               lastDepthBufferResourceState != RESOURCE_STATE_DEPTH_WRITE ? 1 : 0, rtBarriers);
 
             // Get the current render target for this frame
             acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &presentIndex);
@@ -3029,7 +3030,7 @@ public:
         depthRT.mFormat = TinyImageFormat_D32_SFLOAT_S8_UINT;
         depthRT.mStartState = RESOURCE_STATE_DEPTH_WRITE;
         depthRT.mHeight = height / gDivider;
-        depthRT.mSampleCount = gAppSettings.mMsaaLevel;
+        depthRT.mSampleCount = gAppSettings.mMSAALevel;
         depthRT.mSampleQuality = 0;
         depthRT.mWidth = width / gDivider;
         depthRT.pName = "Depth Buffer RT";
@@ -3053,7 +3054,7 @@ public:
         vbRTDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
         vbRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         vbRTDesc.mHeight = height / gDivider;
-        vbRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
+        vbRTDesc.mSampleCount = gAppSettings.mMSAALevel;
         vbRTDesc.mSampleQuality = 0;
         vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
         vbRTDesc.mWidth = width / gDivider;
@@ -3126,7 +3127,7 @@ public:
         msaaRTDesc.mFormat = pSwapChain->mFormat;
         msaaRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         msaaRTDesc.mHeight = height / gDivider;
-        msaaRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
+        msaaRTDesc.mSampleCount = gAppSettings.mMSAALevel;
         msaaRTDesc.mSampleQuality = 0;
         msaaRTDesc.mWidth = width / gDivider;
         msaaRTDesc.pName = "MSAA RT";
@@ -3223,7 +3224,7 @@ public:
         GRRTDesc.pName = "GodRay RT - MSAA";
         GRRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         GRRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-        GRRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
+        GRRTDesc.mSampleCount = gAppSettings.mMSAALevel;
         addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetGodRayMS);
 
         GRRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
@@ -3258,7 +3259,7 @@ public:
         msaaStencilRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         msaaStencilRT.mHeight = height;
         msaaStencilRT.mWidth = width;
-        msaaStencilRT.mSampleCount = gAppSettings.mMsaaLevel;
+        msaaStencilRT.mSampleCount = gAppSettings.mMSAALevel;
         msaaStencilRT.mSampleQuality = 0;
         msaaStencilRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
         msaaStencilRT.pName = "Stencil Buffer MSAA";
@@ -3625,7 +3626,7 @@ public:
         computePipelineSettings.pShaderProgram = pShaderClearBuffers;
         addPipeline(pRenderer, &pipelineDesc, &pPipelineClearBuffers);
 
-        computePipelineSettings.pShaderProgram = pShaderPixelCoverage[gAppSettings.mMsaaIndex];
+        computePipelineSettings.pShaderProgram = pShaderPixelCoverage[gAppSettings.mMSAAIndex];
         addPipeline(pRenderer, &pipelineDesc, &pPipelinePixelCoverage);
 
         // God Ray Blur Pass
@@ -3695,7 +3696,7 @@ public:
         resolvePipelineSettings.mSampleCount = SAMPLE_COUNT_1;
         resolvePipelineSettings.mSampleQuality = 0;
         resolvePipelineSettings.pRasterizerState = &rasterizerStateCullNoneDesc;
-        resolvePipelineSettings.pShaderProgram = pShaderResolve[gAppSettings.mMsaaIndex];
+        resolvePipelineSettings.pShaderProgram = pShaderResolve[gAppSettings.mMSAAIndex];
         pipelineDesc.pName = "MSAA Resolve - Final";
         addPipeline(pRenderer, &pipelineDesc, &pPipelineResolve);
 
@@ -3735,7 +3736,7 @@ public:
         shadowPipelineSettings.mSampleCount = pRenderTargetShadow->mSampleCount;
         shadowPipelineSettings.mSampleQuality = pRenderTargetShadow->mSampleQuality;
         shadowPipelineSettings.pRasterizerState =
-            gAppSettings.mMsaaLevel > 1 ? &rasterizerStateCullNoneMsDesc : &rasterizerStateCullNoneDesc;
+            gAppSettings.mMSAALevel > 1 ? &rasterizerStateCullNoneMsDesc : &rasterizerStateCullNoneDesc;
         shadowPipelineSettings.pShaderProgram = pShaderShadowPass[GEOMSET_OPAQUE];
         shadowPipelineSettings.pVertexLayout = NULL;
         addPipeline(pRenderer, &pipelineDesc, &pPipelineShadowPass[GEOMSET_OPAQUE]);
@@ -3767,7 +3768,7 @@ public:
             vbPassPipelineSettings.mRenderTargetCount = (i == GEOMSET_ALPHA_BLEND) ? 0 : 1;
             vbPassPipelineSettings.mDepthStencilFormat = (i == GEOMSET_ALPHA_BLEND) ? pDepthBufferOIT->mFormat : pDepthBuffer->mFormat;
             vbPassPipelineSettings.mUseCustomSampleLocations = (i != GEOMSET_ALPHA_BLEND) && gAppSettings.mEnableVRS;
-            vbPassPipelineSettings.pRasterizerState = (i == GEOMSET_ALPHA_BLEND) || (gAppSettings.mMsaaLevel == 1)
+            vbPassPipelineSettings.pRasterizerState = (i == GEOMSET_ALPHA_BLEND) || (gAppSettings.mMSAALevel == 1)
                                                           ? &rasterizerStateCullNoneDesc
                                                           : &rasterizerStateCullNoneMsDesc;
             vbPassPipelineSettings.pShaderProgram = pShaderVisibilityBufferPass[i];
@@ -3803,7 +3804,7 @@ public:
         vbShadePipelineSettings.mRenderTargetCount = 1;
         vbShadePipelineSettings.pDepthState = &depthStateDisableDesc;
         vbShadePipelineSettings.pRasterizerState =
-            gAppSettings.mMsaaLevel > 1 ? &rasterizerStateCullFrontMsDesc : &rasterizerStateCullFrontDesc;
+            gAppSettings.mMSAALevel > 1 ? &rasterizerStateCullFrontMsDesc : &rasterizerStateCullFrontDesc;
 
         // Can't re-use VRS stencil because it has different settings on Metal
         DepthStateDesc depthStateOnlyReadStencilProgMSAADesc = {};
@@ -3821,10 +3822,10 @@ public:
 
         for (uint32_t i = 0; i < 2; ++i)
         {
-            uint32_t shaderIndex = (gAppSettings.mMsaaIndex * 2 + i) + (2 * (MSAA_LEVELS_COUNT + 1) * gAppSettings.mEnableGodray);
+            uint32_t shaderIndex = (gAppSettings.mMSAAIndex * 2 + i) + (2 * (MSAA_LEVELS_COUNT + 1) * gAppSettings.mEnableGodray);
             vbShadePipelineSettings.pShaderProgram = pShaderVisibilityBufferShade[shaderIndex];
-            vbShadePipelineSettings.mSampleCount = gAppSettings.mMsaaLevel;
-            if (gAppSettings.mMsaaLevel > 1)
+            vbShadePipelineSettings.mSampleCount = gAppSettings.mMSAALevel;
+            if (gAppSettings.mMSAALevel > 1)
             {
                 vbShadePipelineSettings.pColorFormats = &pRenderTargetMSAA->mFormat;
                 vbShadePipelineSettings.mSampleQuality = pRenderTargetMSAA->mSampleQuality;
@@ -3857,10 +3858,10 @@ public:
             {
                 vbShadePipelineSettings.mDepthStencilFormat = pDepthBuffer->mFormat;
                 vbShadePipelineSettings.pDepthState = &depthStateOnlyStencilDesc;
-                shaderIndex = (gAppSettings.mMsaaIndex + 1) * 2 + i + (2 * (MSAA_LEVELS_COUNT + 1) * gAppSettings.mEnableGodray);
+                shaderIndex = (gAppSettings.mMSAAIndex + 1) * 2 + i + (2 * (MSAA_LEVELS_COUNT + 1) * gAppSettings.mEnableGodray);
                 vbShadePipelineSettings.pShaderProgram = pShaderVisibilityBufferShade[shaderIndex];
             }
-            else if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+            else if (gAppSettings.mMSAALevel > SAMPLE_COUNT_1)
             {
                 vbShadePipelineSettings.mDepthStencilFormat = pRenderTargetMSAAEdges->mFormat;
                 vbShadePipelineSettings.pDepthState = &depthStateOnlyReadStencilProgMSAADesc;
@@ -3870,7 +3871,7 @@ public:
             pipelineDesc.mExtensionCount = 0;
         }
 
-        if (gAppSettings.mMsaaLevel > 1)
+        if (gAppSettings.mMSAALevel > 1)
         {
             vbShadePipelineSettings.pColorFormats = &pRenderTargetMSAA->mFormat;
             vbShadePipelineSettings.mSampleQuality = pRenderTargetMSAA->mSampleQuality;
@@ -3891,10 +3892,10 @@ public:
         pipelineSettingsGodRay.pRasterizerState = &rasterizerStateCullNoneDesc;
         pipelineSettingsGodRay.mRenderTargetCount = 1;
         pipelineSettingsGodRay.pColorFormats = &pRenderTargetGodRay[0]->mFormat;
-        bool isProgMSAAEnabled = gAppSettings.mMsaaLevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS;
-        pipelineSettingsGodRay.mSampleCount = isProgMSAAEnabled ? gAppSettings.mMsaaLevel : SAMPLE_COUNT_1;
+        bool isProgMSAAEnabled = gAppSettings.mMSAALevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS;
+        pipelineSettingsGodRay.mSampleCount = isProgMSAAEnabled ? gAppSettings.mMSAALevel : SAMPLE_COUNT_1;
         pipelineSettingsGodRay.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
-        pipelineSettingsGodRay.pShaderProgram = pGodRayPass[gAppSettings.mMsaaIndex + gAppSettings.mEnableVRS];
+        pipelineSettingsGodRay.pShaderProgram = pGodRayPass[gAppSettings.mMSAAIndex + gAppSettings.mEnableVRS];
         pipelineSettingsGodRay.pDepthState = isProgMSAAEnabled ? &depthStateOnlyReadStencilProgMSAADesc : &depthStateDisableDesc;
         pipelineSettingsGodRay.mDepthStencilFormat =
             isProgMSAAEnabled ? pRenderTargetMSAAEdgesDownscaled->mFormat : TinyImageFormat_UNDEFINED;
@@ -3987,7 +3988,7 @@ public:
 
         // Setup MSAA edge detect pipeline
         /************************************************************************/
-        if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+        if (gAppSettings.mMSAALevel > SAMPLE_COUNT_1)
         {
             DepthStateDesc depthStateOnlyWriteStencilDesc = {};
             depthStateOnlyWriteStencilDesc.mStencilWriteMask = 0xFF;
@@ -4011,15 +4012,15 @@ public:
             msaaEdgesPipeline.mRenderTargetCount = 0;
             msaaEdgesPipeline.pDepthState = &depthStateOnlyWriteStencilDesc;
             msaaEdgesPipeline.mDepthStencilFormat = pRenderTargetMSAAEdges->mFormat;
-            msaaEdgesPipeline.mSampleCount = gAppSettings.mMsaaLevel;
+            msaaEdgesPipeline.mSampleCount = gAppSettings.mMSAALevel;
             msaaEdgesPipeline.mSampleQuality = 0;
             msaaEdgesPipeline.pRasterizerState = &rasterizerStateCullNoneMsDesc;
-            msaaEdgesPipeline.pShaderProgram = pShaderDrawMSAAEdges[gAppSettings.mMsaaIndex - 1];
+            msaaEdgesPipeline.pShaderProgram = pShaderDrawMSAAEdges[gAppSettings.mMSAAIndex - 1];
             pipelineDesc.pName = "Render Stencil MSAA edges";
             addPipeline(pRenderer, &pipelineDesc, &pPipelineDrawMSAAEdges);
 
             // Downscale pipeline
-            msaaEdgesPipeline.pShaderProgram = pShaderDownscaleMSAAEdges[gAppSettings.mMsaaIndex - 1];
+            msaaEdgesPipeline.pShaderProgram = pShaderDownscaleMSAAEdges[gAppSettings.mMSAAIndex - 1];
             pipelineDesc.pName = "Downscale Stencil MSAA edges";
             addPipeline(pRenderer, &pipelineDesc, &pPipelineDownscaleMSAAEdges);
 
@@ -4040,7 +4041,7 @@ public:
             msaaDebugViewPipeline.mSampleCount = SAMPLE_COUNT_1;
             msaaDebugViewPipeline.mSampleQuality = 0;
             msaaDebugViewPipeline.pRasterizerState = &rasterizerStateCullNoneDesc;
-            msaaDebugViewPipeline.pShaderProgram = pShaderDebugMSAA[gAppSettings.mMsaaIndex - 1];
+            msaaDebugViewPipeline.pShaderProgram = pShaderDebugMSAA[gAppSettings.mMSAAIndex - 1];
             pipelineDesc.pName = "Render MSAA Debug Shader";
             addPipeline(pRenderer, &pipelineDesc, &pPipelineDebugMSAA);
         }
@@ -4090,7 +4091,7 @@ public:
             pWorkgraphGpuPipeline = {};
         }
 #endif
-        if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1)
+        if (gAppSettings.mMSAALevel > SAMPLE_COUNT_1)
         {
             removePipeline(pRenderer, pPipelineDebugMSAA);
             removePipeline(pRenderer, pPipelineDownscaleMSAAEdges);
@@ -4438,7 +4439,7 @@ public:
         currentFrame->gPerFrameUniformData.cullingViewports[VIEW_SHADOW].sampleCount = 1;
         currentFrame->gPerFrameUniformData.cullingViewports[VIEW_SHADOW].windowSize = { (float)gShadowMapSize, (float)gShadowMapSize };
 
-        currentFrame->gPerFrameUniformData.cullingViewports[VIEW_CAMERA].sampleCount = gAppSettings.mMsaaLevel;
+        currentFrame->gPerFrameUniformData.cullingViewports[VIEW_CAMERA].sampleCount = gAppSettings.mMSAALevel;
         currentFrame->gPerFrameUniformData.cullingViewports[VIEW_CAMERA].windowSize = { (float)width, (float)height };
 
         // Cache eye position in object space for cluster culling on the CPU
@@ -4551,14 +4552,14 @@ public:
 
             {
                 static const char* msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
-                uint32_t           msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMsaaLevel) >> 1);
+                uint32_t           msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMSAALevel) >> 1);
                 uiLayoutAutoRows(2);
                 uiLabel("MSAA", ALIGN_LEFT);
                 uint32_t numSamples =
-                    UI_WIDGET_GET_SELECTED(uiDropdown(msaaSampleNames, msaaOptionsCount, gAppSettings.mMsaaIndexRequested));
-                if (numSamples != gAppSettings.mMsaaIndexRequested)
+                    UI_WIDGET_GET_SELECTED(uiDropdown(msaaSampleNames, msaaOptionsCount, gAppSettings.mMSAAIndexRequested));
+                if (numSamples != gAppSettings.mMSAAIndexRequested)
                 {
-                    gAppSettings.mMsaaIndexRequested = numSamples;
+                    gAppSettings.mMSAAIndexRequested = numSamples;
                     MSAARequestReloadOnChanged(NULL);
                 }
             }
@@ -4764,7 +4765,7 @@ public:
                 }
 
                 // Prog MSAA debug textures
-                if (gAppSettings.mMsaaLevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS)
+                if (gAppSettings.mMSAALevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS)
                 {
                     if (gAppSettings.mEnableGodray)
                     {
@@ -4819,7 +4820,7 @@ public:
         luaVarDesc.pUint = &gCurrentScriptIndex;
         luaRegisterWidgetVariable(&luaVarDesc);
         luaVarDesc.pLabel = "MSAA";
-        luaVarDesc.pUint = &gAppSettings.mMsaaIndexRequested;
+        luaVarDesc.pUint = &gAppSettings.mMSAAIndexRequested;
         luaRegisterWidgetVariable(&luaVarDesc);
         if (pRenderer->pGpu->mHDRSupported)
         {
@@ -5094,8 +5095,8 @@ public:
     // doesn't set any vertex/index buffer because the triangle positions are calculated internally using vertex_id.
     void drawVisibilityBufferShade(Cmd* cmd)
     {
-        bool          isProgMSAAEnabled = gAppSettings.mMsaaLevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS;
-        RenderTarget* pDestinationRenderTarget = gAppSettings.mMsaaLevel > 1 ? pRenderTargetMSAA : pScreenRenderTarget;
+        bool          isProgMSAAEnabled = gAppSettings.mMSAALevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS;
+        RenderTarget* pDestinationRenderTarget = gAppSettings.mMSAALevel > 1 ? pRenderTargetMSAA : pScreenRenderTarget;
 
         if (isProgMSAAEnabled)
         {
@@ -5106,12 +5107,22 @@ public:
             cmdResourceBarrier(cmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(barriers), barriers);
         }
 
-        if (gAppSettings.mEnableGodray && gAppSettings.mEnableVRS)
+        if (gAppSettings.mEnableVRS)
         {
-            RenderTargetBarrier barriers[] = {
-                { pDepthBuffer, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_READ },
-            };
-            cmdResourceBarrier(cmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(barriers), barriers);
+            if (gAppSettings.mEnableGodray)
+            {
+                RenderTargetBarrier barriers[] = {
+                    { pDepthBuffer, RESOURCE_STATE_PIXEL_SHADER_RESOURCE, RESOURCE_STATE_DEPTH_READ },
+                };
+                cmdResourceBarrier(cmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(barriers), barriers);
+            }
+            else if (!isProgMSAAEnabled)
+            {
+                RenderTargetBarrier barriers[] = {
+                    { pDepthBuffer, RESOURCE_STATE_DEPTH_WRITE, RESOURCE_STATE_DEPTH_READ },
+                };
+                cmdResourceBarrier(cmd, 0, NULL, 0, NULL, TF_ARRAY_COUNT(barriers), barriers);
+            }
         }
 
         // Set load actions to clear the screen to black
@@ -5235,9 +5246,9 @@ public:
         };
         cmdResourceBarrier(cmd, 0, NULL, 0, NULL, 3, barriers);
 
-        const bool isRunningProgMsaa = gAppSettings.mMsaaLevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS;
+        const bool isRunningProgMSAA = gAppSettings.mMSAALevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS;
 
-        if (isRunningProgMsaa)
+        if (isRunningProgMSAA)
         {
             drawMSAAEdgesStencil(cmd);
         }
@@ -5246,12 +5257,12 @@ public:
         // Accumulate in shade pass...
         if (gAppSettings.mEnableGodray)
         {
-            if (isRunningProgMsaa)
+            if (isRunningProgMSAA)
             {
                 downscaleMSAAEdgesStencil(cmd);
             }
             drawGodray(cmd);
-            if (isRunningProgMsaa)
+            if (isRunningProgMSAA)
             {
                 cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "MSAA Resolve GodRay Pass");
                 resolveMSAA(cmd, frameIdx, gResolveGodRayPassIndex, pRenderTargetGodRayMS, pRenderTargetGodRay[0]);
@@ -5276,9 +5287,9 @@ public:
 
     void drawGodray(Cmd* cmd)
     {
-        bool          isProgMsaa = gAppSettings.mMsaaLevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS;
+        bool          isProgMSAA = gAppSettings.mMSAALevel > SAMPLE_COUNT_1 && !gAppSettings.mEnableVRS;
         RenderTarget* pGodRayActiveRenderTarget = pRenderTargetGodRay[0];
-        if (isProgMsaa)
+        if (isProgMSAA)
         {
             pGodRayActiveRenderTarget = pRenderTargetGodRayMS;
             RenderTargetBarrier barrier[] = {
@@ -5302,7 +5313,7 @@ public:
         BindRenderTargetsDesc bindRenderTargets = {};
         bindRenderTargets.mRenderTargetCount = 1;
         bindRenderTargets.mRenderTargets[0] = { pGodRayActiveRenderTarget, LOAD_ACTION_CLEAR };
-        if (isProgMsaa)
+        if (isProgMSAA)
         {
             bindRenderTargets.mDepthStencil = { pRenderTargetMSAAEdgesDownscaled, LOAD_ACTION_DONTCARE, LOAD_ACTION_LOAD,
                                                 STORE_ACTION_DONTCARE, STORE_ACTION_NONE };
