@@ -3006,6 +3006,7 @@ public:
         shadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
         shadowRTDesc.mSampleQuality = 0;
         shadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        shadowRTDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         shadowRTDesc.mHeight = gShadowMapSize;
         shadowRTDesc.pName = "Shadow Map RT";
         addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadow);
@@ -3057,6 +3058,10 @@ public:
         vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
         vbRTDesc.mWidth = width / gDivider;
         vbRTDesc.pName = "VB RT";
+        if (vbRTDesc.mSampleCount == SAMPLE_COUNT_1)
+        {
+            vbRTDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
+        }
         addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
         ESRAM_CURRENT_OFFSET(pRenderer, vbOffsetESRAM);
         ESRAM_END_ALLOC(pRenderer);
@@ -3077,6 +3082,7 @@ public:
         oitDepthRT.mSampleQuality = 0;
         oitDepthRT.mFlags = TEXTURE_CREATION_FLAG_NONE;
         oitDepthRT.mFlags |= TEXTURE_CREATION_FLAG_ESRAM;
+        oitDepthRT.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         oitDepthRT.mWidth = width;
         oitDepthRT.pName = "Depth Buffer OIT RT";
         addRenderTarget(pRenderer, &oitDepthRT, &pDepthBufferOIT);
@@ -3099,6 +3105,10 @@ public:
         postProcRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
         postProcRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
         postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        if (postProcRTDesc.mSampleCount == SAMPLE_COUNT_1)
+        {
+            postProcRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
+        }
         postProcRTDesc.pName = "pIntermediateRenderTarget";
         addRenderTarget(pRenderer, &postProcRTDesc, &pIntermediateRenderTarget);
         ESRAM_CURRENT_OFFSET(pRenderer, intermediateOffsetESRAM);
@@ -3121,12 +3131,17 @@ public:
         msaaRTDesc.mWidth = width / gDivider;
         msaaRTDesc.pName = "MSAA RT";
         msaaRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        if (msaaRTDesc.mSampleCount == SAMPLE_COUNT_1)
+        {
+            msaaRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
+        }
         addRenderTarget(pRenderer, &msaaRTDesc, &pRenderTargetMSAA);
         ESRAM_CURRENT_OFFSET(pRenderer, msaaOffsetESRAM);
         ESRAM_END_ALLOC(pRenderer);
 
         // Debug MSAA Render Target. It will only be used if drawing debug targets is enabled.
         msaaRTDesc.mSampleCount = SAMPLE_COUNT_1;
+        msaaRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         msaaRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         msaaRTDesc.mFormat = gDebugRTFormat;
         msaaRTDesc.pName = "MSAA Debug RT";
@@ -3169,6 +3184,7 @@ public:
         resolveVRSRTDesc.mFormat = TinyImageFormat_B10G11R11_UFLOAT;
         resolveVRSRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         resolveVRSRTDesc.mSampleQuality = 0;
+        resolveVRSRTDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         resolveVRSRTDesc.pName = "VRS Resolve RT A";
         addRenderTarget(pRenderer, &resolveVRSRTDesc, &pResolveVRSRenderTarget[0]);
         resolveVRSRTDesc.pName = "VRS Resolve RT B";
@@ -3194,6 +3210,10 @@ public:
         GRRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
         GRRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
         GRRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
+        if (GRRTDesc.mSampleCount == SAMPLE_COUNT_1)
+        {
+            GRRTDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
+        }
         GRRTDesc.pName = "GodRay RT A";
         addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetGodRay[0]);
         GRRTDesc.pName = "GodRay RT B";
@@ -3208,6 +3228,7 @@ public:
 
         GRRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         GRRTDesc.mSampleCount = SAMPLE_COUNT_1;
+        GRRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         GRRTDesc.mFormat = gDebugRTFormat;
         GRRTDesc.pName = "GodRay RT - Debug MSAA View";
         addRenderTarget(pRenderer, &GRRTDesc, &pRenderTargetDebugGodRayMSAA);

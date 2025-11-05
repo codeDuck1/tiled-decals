@@ -4251,6 +4251,7 @@ public:
         shadowPassRenderTargetDesc.mSampleQuality = 0;
         shadowPassRenderTargetDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
         shadowPassRenderTargetDesc.mFlags |= TEXTURE_CREATION_FLAG_ESRAM;
+        shadowPassRenderTargetDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         shadowPassRenderTargetDesc.pName = "Shadow Map Render Target";
         addRenderTarget(pRenderer, &shadowPassRenderTargetDesc, &pRenderTargetShadowMap);
 
@@ -4273,6 +4274,7 @@ public:
         hairShadowRenderTargetDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         hairShadowRenderTargetDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
         hairShadowRenderTargetDesc.mFlags |= TEXTURE_CREATION_FLAG_ESRAM;
+        hairShadowRenderTargetDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         hairShadowRenderTargetDesc.pName = "Hair shadow RT";
         for (uint hairType = 0; hairType < HAIR_TYPE_COUNT; ++hairType)
         {
@@ -4372,6 +4374,7 @@ public:
         fillColorsRenderTargetDesc.mSampleQuality = 0;
         fillColorsRenderTargetDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         fillColorsRenderTargetDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        fillColorsRenderTargetDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         fillColorsRenderTargetDesc.pName = "Fill colors RT";
         addRenderTarget(pRenderer, &fillColorsRenderTargetDesc, &pRenderTargetFillColors);
 
@@ -4392,6 +4395,7 @@ public:
         depthPeelingRenderTargetDesc.mSampleQuality = 0;
         depthPeelingRenderTargetDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         depthPeelingRenderTargetDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        depthPeelingRenderTargetDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         depthPeelingRenderTargetDesc.pName = "Depth peeling RT";
         addRenderTarget(pRenderer, &depthPeelingRenderTargetDesc, &pRenderTargetDepthPeeling);
     }

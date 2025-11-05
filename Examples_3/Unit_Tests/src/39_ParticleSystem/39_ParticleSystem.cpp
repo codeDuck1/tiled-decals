@@ -1455,6 +1455,7 @@ public:
         faceDesc.mHeight = ENV_CUBE_FACE_SIZE;
         faceDesc.mFormat = TinyImageFormat_R8G8B8A8_UNORM;
         faceDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        faceDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         faceDesc.pName = "EnvColorCubemap";
         faceDesc.mSampleCount = SAMPLE_COUNT_1;
         faceDesc.mSampleQuality = 0;
@@ -1470,6 +1471,7 @@ public:
         faceDesc.mHeight = ENV_CUBE_FACE_SIZE;
         faceDesc.mFormat = TinyImageFormat_R8G8_UNORM;
         faceDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        faceDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         faceDesc.pName = "EnvNormalCubemap";
         faceDesc.mSampleCount = SAMPLE_COUNT_1;
         faceDesc.mSampleQuality = 0;
@@ -1485,6 +1487,7 @@ public:
         faceDesc.mHeight = ENV_CUBE_FACE_SIZE;
         faceDesc.mFormat = TinyImageFormat_D16_UNORM;
         faceDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        faceDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         faceDesc.pName = "EnvDepthCubemap";
         faceDesc.mSampleCount = SAMPLE_COUNT_1;
         faceDesc.mSampleQuality = 0;
@@ -4060,6 +4063,7 @@ public:
         postProcRTDesc.mSampleCount = SAMPLE_COUNT_1;
         postProcRTDesc.mSampleQuality = 0;
         postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
+        postProcRTDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         postProcRTDesc.pName = "Intermediate target";
         addRenderTarget(pRenderer, &postProcRTDesc, &pScreenRenderTarget);
 
@@ -4087,6 +4091,7 @@ public:
         shadowRTDesc.mHeight = SHADOWMAP_SIZE;
         shadowRTDesc.pName = "Shadow Map RT";
         shadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        shadowRTDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadow);
 
         ESRAM_CURRENT_OFFSET(pRenderer, shadowOffsetESRAM);
@@ -4101,6 +4106,7 @@ public:
         shadowRTDesc.mStartState = RESOURCE_STATE_SHADER_RESOURCE;
         shadowRTDesc.pName = "Top Down Rain Map";
         shadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_NONE;
+        shadowRTDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         addRenderTarget(pRenderer, &shadowRTDesc, &pTopDownDepth);
 
         ESRAM_CURRENT_OFFSET(pRenderer, topDownESRam);
@@ -4125,6 +4131,7 @@ public:
         vbRTDesc.mSampleQuality = 0;
         vbRTDesc.mWidth = width;
         vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        vbRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         vbRTDesc.pName = "VB RT";
         addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
 
@@ -4148,6 +4155,7 @@ public:
         faceDesc.mHeight = CUBE_SHADOWS_FACE_SIZE;
         faceDesc.mFormat = TinyImageFormat_D16_UNORM;
         faceDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        faceDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         faceDesc.pName = "DepthCubemap";
         faceDesc.mSampleCount = SAMPLE_COUNT_1;
         faceDesc.mSampleQuality = 0;
@@ -4174,6 +4182,7 @@ public:
         downsampledDesc.mSampleCount = SAMPLE_COUNT_1;
         downsampledDesc.mSampleQuality = 0;
         downsampledDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
+        downsampledDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         downsampledDesc.pName = "DownsampledDepth";
         addRenderTarget(pRenderer, &downsampledDesc, &pRenderTargetDownsampleDepth);
 
@@ -4200,6 +4209,7 @@ public:
         gradientsDesc.mSampleCount = SAMPLE_COUNT_1;
         gradientsDesc.mSampleQuality = 0;
         gradientsDesc.mFlags = TEXTURE_CREATION_FLAG_OWN_MEMORY_BIT;
+        gradientsDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         addRenderTarget(pRenderer, &gradientsDesc, &pGradientsRT);
     }
 

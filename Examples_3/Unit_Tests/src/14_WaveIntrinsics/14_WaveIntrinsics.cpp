@@ -785,6 +785,7 @@ public:
         rtDesc.mSampleQuality = 0;
         rtDesc.mWidth = mSettings.mWidth;
         rtDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        rtDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         addRenderTarget(pRenderer, &rtDesc, &pRenderTargetIntermediate);
 
         ESRAM_END_ALLOC(pRenderer);
