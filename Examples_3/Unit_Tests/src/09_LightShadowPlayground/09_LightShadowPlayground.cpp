@@ -7483,6 +7483,7 @@ public:
         MSMRTDesc.mSampleCount = SAMPLE_COUNT_1;
         MSMRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
         MSMRTDesc.mSampleQuality = 0;
+        MSMRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         MSMRTDesc.pName = "MSM RT 0";
         addRenderTarget(pRenderer, &MSMRTDesc, &pRenderTargetMSM[0]);
         MSMRTDesc.pName = "MSM RT 1";
@@ -7504,6 +7505,7 @@ public:
         VSMRTDesc.mSampleCount = SAMPLE_COUNT_1;
         VSMRTDesc.mDescriptors = DESCRIPTOR_TYPE_RW_TEXTURE | DESCRIPTOR_TYPE_TEXTURE;
         VSMRTDesc.mSampleQuality = 0;
+        VSMRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         VSMRTDesc.pName = "VSM RT 0";
         addRenderTarget(pRenderer, &VSMRTDesc, &pRenderTargetVSM[0]);
         VSMRTDesc.pName = "VSM RT 1";
@@ -7607,8 +7609,10 @@ public:
         dummyRT.mHeight = 2;
         dummyRT.mSampleCount = SAMPLE_COUNT_1;
         dummyRT.mSampleQuality = 0;
+        dummyRT.mFlags = TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         dummyRT.pName = "Dummy RT";
         addRenderTarget(pRenderer, &dummyRT, &pDummyRenderTarget);
+        dummyRT.mFlags = TEXTURE_CREATION_FLAG_NONE;
         dummyRT.mDepth = 2;
         addRenderTarget(pRenderer, &dummyRT, &pDummyRenderTarget3D);
 
@@ -7632,6 +7636,10 @@ public:
         depthRT.pName = "Depth RT";
         depthRT.mFlags = (gAppSettings.mMsaaLevel > SAMPLE_COUNT_2 ? TEXTURE_CREATION_FLAG_NONE : TEXTURE_CREATION_FLAG_ESRAM) |
                          TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        if (depthRT.mSampleCount == SAMPLE_COUNT_1)
+        {
+            depthRT.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
+        }
         addRenderTarget(pRenderer, &depthRT, &pRenderTargetDepth);
 
         ESRAM_CURRENT_OFFSET(pRenderer, depthOffsetESRAM);
@@ -7655,6 +7663,10 @@ public:
         postProcRTDesc.pName = "pIntermediateRenderTarget";
         postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
         postProcRTDesc.mFlags |= TEXTURE_CREATION_FLAG_ESRAM;
+        if (postProcRTDesc.mSampleCount == SAMPLE_COUNT_1)
+        {
+            postProcRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
+        }
         addRenderTarget(pRenderer, &postProcRTDesc, &pRenderTargetIntermediate);
 
         ESRAM_CURRENT_OFFSET(pRenderer, intermediateOffsetESRAM);
@@ -7688,6 +7700,7 @@ public:
         shadowRTDesc.mSampleQuality = 0;
         shadowRTDesc.pName = "Shadow Map RT";
         shadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        shadowRTDesc.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadowMap);
 
         ESRAM_CURRENT_OFFSET(pRenderer, shadowMapOffsetESRAM);
@@ -7760,6 +7773,7 @@ public:
         ASMDepthPassRT.mWidth = ASM_WORK_BUFFER_DEPTH_PASS_WIDTH;
         ASMDepthPassRT.mHeight = ASM_WORK_BUFFER_DEPTH_PASS_HEIGHT;
         ASMDepthPassRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        ASMDepthPassRT.mFlags = TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         ASMDepthPassRT.pName = "ASM Depth Pass RT";
         addRenderTarget(pRenderer, &ASMDepthPassRT, &pRenderTargetASMDepthPass);
         /*************************************************************************/
@@ -7779,6 +7793,7 @@ public:
         ASMColorPassRT.mWidth = ASM_WORK_BUFFER_COLOR_PASS_WIDTH;
         ASMColorPassRT.mHeight = ASM_WORK_BUFFER_COLOR_PASS_HEIGHT;
         ASMColorPassRT.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+        ASMColorPassRT.mFlags = TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         ASMColorPassRT.pName = "ASM Depth Pass RT";
         addRenderTarget(pRenderer, &ASMColorPassRT, &pRenderTargetASMColorPass);
 
@@ -7795,6 +7810,7 @@ public:
         depthAtlasRTDesc.mHeight = gs_ASMDepthAtlasTextureHeight;
         depthAtlasRTDesc.mSampleCount = SAMPLE_COUNT_1;
         depthAtlasRTDesc.mSampleQuality = 0;
+        depthAtlasRTDesc.mFlags = TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         depthAtlasRTDesc.pName = "ASM Depth Atlas RT";
         depthAtlasRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         addRenderTarget(pRenderer, &depthAtlasRTDesc, &pRenderTargetASMDepthAtlas);
@@ -7811,6 +7827,7 @@ public:
         DEMAtlasRTDesc.mHeight = gs_ASMDEMAtlasTextureHeight;
         DEMAtlasRTDesc.mSampleCount = SAMPLE_COUNT_1;
         DEMAtlasRTDesc.mSampleQuality = 0;
+        DEMAtlasRTDesc.mFlags = TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         DEMAtlasRTDesc.pName = "ASM DEM Atlas RT";
         DEMAtlasRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         addRenderTarget(pRenderer, &DEMAtlasRTDesc, &pRenderTargetASMDEMAtlas);
@@ -7831,6 +7848,7 @@ public:
         indirectionRTDesc.mSampleQuality = 0;
         indirectionRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         indirectionRTDesc.mMipLevels = 1;
+        indirectionRTDesc.mFlags = TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         indirectionRTDesc.pName = "ASM Indirection RT";
 
         for (int32_t i = 0; i <= gs_ASMMaxRefinement; ++i)
@@ -7853,6 +7871,7 @@ public:
         lodClampRTDesc.mSampleCount = SAMPLE_COUNT_1;
         lodClampRTDesc.mSampleQuality = 0;
         lodClampRTDesc.mMipLevels = 1;
+        lodClampRTDesc.mFlags = TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         lodClampRTDesc.pName = "ASM Lod Clamp RT";
         lodClampRTDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
         addRenderTarget(pRenderer, &lodClampRTDesc, &pRenderTargetASMLodClamp);
@@ -7877,6 +7896,7 @@ public:
         sdfMeshVisualizationRTDesc.mSampleQuality = 0;
         sdfMeshVisualizationRTDesc.pName = "SDF Mesh Visualization RT";
         sdfMeshVisualizationRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        sdfMeshVisualizationRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         addRenderTarget(pRenderer, &sdfMeshVisualizationRTDesc, &pRenderTargetSDFMeshVisualization);
 
         TextureDesc sdfMeshShadowRTDesc = {};
@@ -7918,6 +7938,7 @@ public:
         upSampleSDFShadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
         upSampleSDFShadowRTDesc.mSampleQuality = 0;
         upSampleSDFShadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        upSampleSDFShadowRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         upSampleSDFShadowRTDesc.pName = "Upsample SDF Mesh Shadow";
         addRenderTarget(pRenderer, &upSampleSDFShadowRTDesc, &pRenderTargetUpSampleSDFShadow);
 
@@ -7936,6 +7957,10 @@ public:
         vbRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
         vbRTDesc.mSampleQuality = 0;
         vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        if (vbRTDesc.mSampleCount == SAMPLE_COUNT_1)
+        {
+            vbRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
+        }
         vbRTDesc.pName = "VB RT";
         addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
         /************************************************************************/

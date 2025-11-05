@@ -2102,6 +2102,7 @@ public:
         shadowRTDesc.mSampleCount = SAMPLE_COUNT_1;
         shadowRTDesc.mSampleQuality = 0;
         // shadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM;
+        shadowRTDesc.mFlags = TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         shadowRTDesc.mHeight = gShadowMapSize;
         shadowRTDesc.pName = "Shadow Map RT";
         addRenderTarget(pRenderer, &shadowRTDesc, &pRenderTargetShadow);
@@ -2120,6 +2121,7 @@ public:
         vbRTDesc.mSampleCount = gAppSettings.mMsaaLevel;
         vbRTDesc.mSampleQuality = 0;
         vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW | foveationFlags;
+        vbRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC;
         vbRTDesc.mWidth = width;
         vbRTDesc.pName = "VB RT";
         addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
@@ -2143,6 +2145,7 @@ public:
         msaaRTDesc.mWidth = width;
         msaaRTDesc.pName = "MSAA RT";
         msaaRTDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW | foveationFlags;
+        msaaRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC;
         // Disabling compression data will avoid decompression phase before resolve pass.
         // However, the shading pass will require more memory bandwidth.
         // We measured with and without compression and without compression is faster in our case.
@@ -2153,6 +2156,7 @@ public:
 
         // Debug MSAA Render Target. It will only be used if drawing debug targets is enabled.
         msaaRTDesc.mSampleCount = SAMPLE_COUNT_1;
+        msaaRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         msaaRTDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
         msaaRTDesc.mFormat = gDebugRTFormat;
         msaaRTDesc.pName = "MSAA Debug RT";
@@ -2174,6 +2178,7 @@ public:
         postProcRTDesc.mSampleCount = pSwapChain->ppRenderTargets[0]->mSampleCount;
         postProcRTDesc.mSampleQuality = pSwapChain->ppRenderTargets[0]->mSampleQuality;
         postProcRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW | foveationFlags;
+        postProcRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC;
         postProcRTDesc.pName = "pIntermediateRenderTarget";
         addRenderTarget(pRenderer, &postProcRTDesc, &pIntermediateRenderTarget);
 

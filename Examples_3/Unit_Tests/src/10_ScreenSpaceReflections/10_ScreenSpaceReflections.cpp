@@ -3049,6 +3049,7 @@ public:
         vbRTDesc.mSampleCount = SAMPLE_COUNT_1;
         vbRTDesc.mSampleQuality = 0;
         vbRTDesc.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        vbRTDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         vbRTDesc.pName = "VB RT";
         addRenderTarget(pRenderer, &vbRTDesc, &pRenderTargetVBPass);
 
@@ -3069,6 +3070,7 @@ public:
         sceneRT.mSampleCount = SAMPLE_COUNT_1;
         sceneRT.mSampleQuality = 0;
         sceneRT.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        sceneRT.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         sceneRT.pName = "Scene Buffer";
 
         addRenderTarget(pRenderer, &sceneRT, &pSceneBuffer);
@@ -3090,6 +3092,7 @@ public:
         desc.mSampleCount = SAMPLE_COUNT_1;
         desc.mSampleQuality = 0;
         desc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        desc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         desc.pName = "Normal Roughness Buffer";
 
         for (uint8_t i = 0; i < gDataBufferCount; ++i)
@@ -3117,6 +3120,7 @@ public:
         RT.mSampleCount = SAMPLE_COUNT_1;
         RT.mSampleQuality = 0;
         RT.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        RT.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         RT.pName = "Reflection Buffer";
 
         addRenderTarget(pRenderer, &RT, &pReflectionBuffer);
@@ -3139,6 +3143,7 @@ public:
         depthRT.mSampleQuality = 0;
         depthRT.mWidth = gSceneRes.mWidth;
         depthRT.mFlags = TEXTURE_CREATION_FLAG_ESRAM | TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        depthRT.mFlags |= TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
         depthRT.pName = "Depth Buffer";
         addRenderTarget(pRenderer, &depthRT, &pDepthBuffer);
 
@@ -3226,6 +3231,7 @@ public:
         intersectResultsDesc.pName = "pSSSR_TemporalResults";
         intersectResultsDesc.mClearValue = { { 0.0f, 0.0f, 0.0f, 0.0f } };
         intersectResultsDesc.mFlags = TEXTURE_CREATION_FLAG_VR_MULTIVIEW;
+        intersectResultsDesc.mFlags |= TEXTURE_CREATION_FLAG_DCC | TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY;
 
         for (uint8_t i = 0; i < gDataBufferCount; ++i)
         {

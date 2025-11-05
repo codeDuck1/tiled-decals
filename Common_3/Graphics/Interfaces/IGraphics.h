@@ -624,8 +624,11 @@ typedef enum TextureCreationFlags
 #endif
     TEXTURE_CREATION_FLAG_SAMPLE_LOCATIONS_COMPATIBLE = 0x20000,
     /// Force Array instead of automatically determining dimension based on ArraySize
-    TEXTURE_CREATION_FLAG_FORCE_ARRAY = 0x40000
-
+    TEXTURE_CREATION_FLAG_FORCE_ARRAY = 0x40000,
+    /// Enable Delta Color Compression for render targets (Xbox One X, Series S|X)
+    TEXTURE_CREATION_FLAG_DCC = 0x80000,
+    /// Limit compression of resource so that it can be sampled without full decompression (Xbox One X, Series S|X)
+    TEXTURE_CREATION_FLAG_TEXTURE_COMPATABILITY = 0x100000
 } TextureCreationFlags;
 MAKE_ENUM_FLAG(uint32_t, TextureCreationFlags)
 
