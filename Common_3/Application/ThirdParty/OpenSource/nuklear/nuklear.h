@@ -22284,8 +22284,8 @@ nk_panel_layout(const struct nk_context *ctx, struct nk_window *win,
     if (height == 0.0f)
     {
         layout->row.height = NK_MAX(height, layout->row.min_height) + item_spacing.y;
-    }
-    else 
+    } 
+    else if(height != -1)
     {
         layout->row.height = height + item_spacing.y;
     }

@@ -26,6 +26,8 @@
 #define I_NODE_GRAPH_H
 
 #include "../../Application/Config.h"
+#include "../Reflection/DataTypeReflection.h"
+#include "../Reflection/Serialization.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -68,8 +70,9 @@ extern "C"
 
     struct NGPortDesc
     {
-        char    mName[NODE_GRAPH_PORT_NAME_MAX_SIZE];
+        char    mName[NODE_GRAPH_NAME_MAX_SIZE];
         int32_t mType;
+        int32_t mReflectedMemeberIdx;
     };
 
     struct NGNodeDesc
@@ -83,6 +86,8 @@ extern "C"
         NGPortDesc*          pInputPortDesc;
         NGPortDesc*          pOutputPortDesc;
         uint32_t             mNodeUserDataSize;
+        TypeInfoStruct*      pReflectedUserDataInfo;
+        uint32_t             mReflectedUserDataOffset;
         NGAddNodeCallback    pAddNodeCallback;
         NGRemoveNodeCallback pRemoveNodeCallback;
     };
@@ -125,6 +130,14 @@ extern "C"
         NODE_GRAPH_DIV,
         NODE_GRAPH_SPLIT,
         NODE_GRAPH_MAKE_VECTOR,
+        NODE_GRAPH_DOT,
+        NODE_GRAPH_CROSS,
+        NODE_GRAPH_NORMALIZE,
+        NODE_GRAPH_CLAMP,
+        NODE_GRAPH_SATURATE,
+        NODE_GRAPH_MIN,
+        NODE_GRAPH_MAX,
+        NODE_GRAPH_ABS,
         NODE_GRAPH_BASIC_NODE_COUNT,
     } NodeGraphBasicNode;
 
@@ -143,7 +156,17 @@ extern "C"
     typedef struct NGUserData128
     {
         NGUserData mData;
-        uint32_t   mSubData[4];
+        union
+        {
+            uint32_t mSubData[4];
+            struct
+            {
+                int32_t mX;
+                int32_t mY;
+                int32_t mZ;
+                int32_t mW;
+            };
+        };
     } NGUserData128;
 
 #define NODE_GRAPH_MAX_GRADIENT_KEYFRAME_COUNT 16
@@ -195,6 +218,8 @@ extern "C"
 
     NGNode* ngAddNode(NodeGraphContext* pCtx, int32_t type);
 
+    NGNode* ngAddNodeByTypeName(NodeGraphContext* pCtx, const char* pName);
+
     void ngRemoveNode(NodeGraphContext* pCtx, NGNode* pNode);
 
     bool ngAddConnection(NodeGraphContext* pCtx, NGNode* pNodeOutput, uint32_t outputPortIdx, NGNode* pNodeInput, uint32_t inputPortIdx,
@@ -228,6 +253,12 @@ extern "C"
 
     void ngAssembleNodeGraph(NodeGraphAssembler* pAssembler, NodeGraphContext* pCtx, NGNode* pOutputNode, uint32_t outputSize,
                              uint8_t* pOutputData);
+
+    // reflection
+
+    void ngSerializeNodeGraph(NodeGraphContext* pCtx, Serializer* pSerializer, const char* pNameOfGraph);
+
+    void ngDeserializeNodeGraph(NodeGraphContext* pCtx, DeserializeResult* pDeserializeResult, const char* pNameOfGraph);
 
 #define BEGIN_REGISTER_NODE_GRAPH_DESC()                    \
     {                                                       \
@@ -264,24 +295,47 @@ extern "C"
 
 #define SET_ADD_NODE_CALLBACK_NODE_DESC(FUNCTION)    defNodeDesc.pAddNodeCallback = FUNCTION;
 #define SET_REMOVE_NODE_CALLBACK_NODE_DESC(FUNCTION) defNodeDesc.pRemoveNodeCallback = FUNCTION;
+#define SET_REFLECTED_USER_STRUCT_INFO(USER_DATA_INFO, USER_DATA_INFO_OFFSET) \
+    defNodeDesc.pReflectedUserDataInfo = USER_DATA_INFO;                      \
+    defNodeDesc.mReflectedUserDataOffset = USER_DATA_INFO_OFFSET;
 
-#define ADD_INPUT_PORT_TO_NODE_DESC(NAME, TYPE)                           \
-    {                                                                     \
-        ASSERT(strlen(NAME) < NODE_GRAPH_PORT_NAME_MAX_SIZE);             \
-        ASSERT(defNodeDesc.mInputPortCount < NODE_GRAPH_PORT_MAX);        \
-        defInputPorts[defNodeDesc.mInputPortCount].mType = (int32_t)TYPE; \
-        strcpy(defInputPorts[defNodeDesc.mInputPortCount].mName, NAME);   \
-        defNodeDesc.mInputPortCount++;                                    \
+#define ADD_INPUT_PORT_TO_NODE_DESC(NAME, TYPE)                               \
+    {                                                                         \
+        ASSERT(strlen(NAME) < NODE_GRAPH_NAME_MAX_SIZE);                      \
+        ASSERT(defNodeDesc.mInputPortCount < NODE_GRAPH_PORT_MAX);            \
+        defInputPorts[defNodeDesc.mInputPortCount].mType = (int32_t)TYPE;     \
+        defInputPorts[defNodeDesc.mInputPortCount].mReflectedMemeberIdx = -1; \
+        strcpy(defInputPorts[defNodeDesc.mInputPortCount].mName, NAME);       \
+        defNodeDesc.mInputPortCount++;                                        \
     }
 
-#define ADD_OUTPUT_PORT_TO_NODE_DESC(NAME, TYPE)                            \
-    {                                                                       \
-        ASSERT(strlen(NAME) < NODE_GRAPH_PORT_NAME_MAX_SIZE);               \
-        ASSERT(defNodeDesc.mOutputPortCount < NODE_GRAPH_PORT_MAX);         \
-        defOutputPorts[defNodeDesc.mOutputPortCount].mType = (int32_t)TYPE; \
-        strcpy(defOutputPorts[defNodeDesc.mOutputPortCount].mName, NAME);   \
-        defNodeDesc.mOutputPortCount++;                                     \
+#define ADD_OUTPUT_PORT_TO_NODE_DESC(NAME, TYPE)                                \
+    {                                                                           \
+        ASSERT(strlen(NAME) < NODE_GRAPH_NAME_MAX_SIZE);                        \
+        ASSERT(defNodeDesc.mOutputPortCount < NODE_GRAPH_PORT_MAX);             \
+        defOutputPorts[defNodeDesc.mOutputPortCount].mType = (int32_t)TYPE;     \
+        defOutputPorts[defNodeDesc.mOutputPortCount].mReflectedMemeberIdx = -1; \
+        strcpy(defOutputPorts[defNodeDesc.mOutputPortCount].mName, NAME);       \
+        defNodeDesc.mOutputPortCount++;                                         \
     }
+
+#define ADD_INPUT_PORT_REFLECTED_MEMBER_TO_NODE_DESC_NAME(NAME)                            \
+    {                                                                                      \
+        for (uint32_t it = 0; it < defNodeDesc.pReflectedUserDataInfo->mMemberCount; it++) \
+        {                                                                                  \
+            if (strcmp(NAME, defNodeDesc.pReflectedUserDataInfo->pMembers[it].pName) == 0) \
+            {                                                                              \
+                ASSERT(defNodeDesc.mInputPortCount < NODE_GRAPH_PORT_MAX);                 \
+                defInputPorts[defNodeDesc.mInputPortCount].mType = -1;                     \
+                defInputPorts[defNodeDesc.mInputPortCount].mReflectedMemeberIdx = it;      \
+                strcpy(defInputPorts[defNodeDesc.mInputPortCount].mName, "");              \
+                defNodeDesc.mInputPortCount++;                                             \
+                break;                                                                     \
+            }                                                                              \
+        }                                                                                  \
+    }
+
+#define ADD_INPUT_PORT_REFLECTED_MEMBER_TO_NODE_DESC(MEMBER) ADD_INPUT_PORT_REFLECTED_MEMBER_TO_NODE_DESC_NAME(#MEMBER)
 
 #define END_REGISTER_NODE_GRAPH_NODE_TO_DESC(DESC) \
     ngAddNodeDesc(DESC, &defNodeDesc);             \

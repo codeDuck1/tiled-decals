@@ -239,6 +239,18 @@ typedef struct UIContextMenuItem
 
 } UIContextMenuItem;
 
+#ifndef MAX_GRADIENT_KEYFRAME_COUNT
+#define MAX_GRADIENT_KEYFRAME_COUNT 16
+#endif
+
+typedef struct GradientType
+{
+    float4   mKeyColors[MAX_GRADIENT_KEYFRAME_COUNT];
+    float    mKeyValues[MAX_GRADIENT_KEYFRAME_COUNT];
+    uint32_t mAllocatedKeyCount;
+    int32_t  mSelectedKeyIdx;
+} GradientType;
+
 typedef struct UIGradientColor
 {
     float4*   pKeyColors;
@@ -294,11 +306,8 @@ typedef UIWidgetInteraction (*UIDrawCustomNodeCallback)(NGNode* pNode, NodeDataU
 
 typedef struct UINodeCustomWidgets
 {
-    float                    mInputPortOffset;
-    float                    mHeightOffset;
     float2                   mRectSize;
     UIDrawCustomNodeCallback pDrawCustomNode;
-    bool                     mStartBeforeInputPortName;
 } UINodeCustomWidgets;
 
 typedef enum UINodeDescFlags
@@ -306,6 +315,10 @@ typedef enum UINodeDescFlags
     UI_NODE_DESC_FLAG_NONE = 0,
     UI_NODE_DESC_FLAG_NO_REMOVABLE = 1,
     UI_NODE_DESC_FLAG_HIDDEN_CONTEXT_ITEM = 2,
+
+    // only when custom ui is used for node
+    UI_NODE_DESC_FLAG_DRAW_PORT_REFLECTED = 4,
+    UI_NODE_DESC_FLAG_DRAW_OTHER_REFLECTION = 8,
 } UINodeDescFlags;
 
 /// Macros for more concise definition of UI code with result type checking.
@@ -611,7 +624,7 @@ FORGE_API void  uiLayoutRow(UILayoutFormat format, float rowHeight, int widgetCo
 FORGE_API void  uiLayoutRowBegin(UILayoutFormat format, float rowHeight, int widgetCount);
 FORGE_API void  uiLayoutRowPush(float ratioOrWidth);
 FORGE_API void  uiLayoutRowEnd();
-FORGE_API float uiGetDefaultHeightPadding();
+FORGE_API float uiGetDefaultRowHeight();
 FORGE_API float uiGetDefaultRowPadding();
 
 // Automatically layouts a provided number of widgets within a row. Supports auto repeat.
@@ -762,5 +775,13 @@ FORGE_API ReflectedWidgetData uiAddReflectedWidgetData(TypeInfoStruct* typeInfo,
 FORGE_API void                uiRemoveReflectedWidgetData(ReflectedWidgetData* data);
 
 FORGE_API WidgetData* uiFindReflectedWidgetDataByOffset(ReflectedWidgetData* data, size_t offset);
+
+void uiUpdateBasicWidget(WidgetData* pWidgetData, void* structData, bool* isWidgetChanged, bool* isWidgetHovered);
+
+// ppForbiddenAttributes - last data must be NULL
+void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* structType, void* structData,
+                              const char** ppForbiddenAttributes);
+
+float uiCalculateHeightReflectedWidgets(uint32_t widgetCount);
 
 #endif // IUI_H
