@@ -111,6 +111,10 @@ enum
 #define ENABLE_RAYTRACING
 #endif
 
+#if defined(D3D12_COOP_VECTORS_AVAILABLE)
+#define ENABLE_COOP_VECTORS
+#endif
+
 #if defined(D3D12_WORKGRAPH_AVAILABLE)
 #define ENABLE_WORKGRAPH
 #endif

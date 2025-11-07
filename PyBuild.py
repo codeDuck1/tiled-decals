@@ -118,7 +118,7 @@ config_file_args = [
 ]
 
 def GetUTNameFromPath(utPath):
-	pathSplit = re.findall(r"[0-9]{2}[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer2|Visibility_Buffer|Aura|Ephemeris|RTGI", utPath)
+	pathSplit = re.findall(r"[0-9]{2}[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer2|Visibility_Buffer|Aura|Ephemeris|RTGI|NRC", utPath)
 	if(len(pathSplit) > 0):
 		return pathSplit[0]
 	else:
@@ -1129,6 +1129,8 @@ def selectActiveGpuConfig(forgeDir, projRootFolder, projectName, runIndex):
 		filename = "/../Custom-Middleware/Examples_3/Aura/src/GPUCfg/activeTestingGpu.cfg"
 	elif "RTGI" in projRootFolder:
 		filename = "/../Custom-Middleware/Examples_3/RTGI/src/GPUCfg/activeTestingGpu.cfg"
+	elif "NRC" in projRootFolder:
+		filename = "/../Custom-Middleware/Examples_3/NRC/src/GPUCfg/activeTestingGpu.cfg"
 	else:
 		filename = "/Examples_3/"+projRootFolder+"/src/GPUCfg/activeTestingGpu.cfg"
 
@@ -2441,6 +2443,131 @@ def PrintAndCheckWindowsLog(exeFilePath) -> int:
 		return RET_CODE_WARNING  
 
 	return RET_CODE_NORMAL
+
+def TestNRCProjects(useActiveGpuConfig, benchmarkFrames):
+	returnCode: int = RET_CODE_NORMAL
+	allScreenshotTestingPassed: bool = True
+	allLogsPresent: bool = True
+
+	projects = GetFilesPathByExtension("../Custom-Middleware/Examples_3/NRC/","exe", False);
+
+	fileList = []
+
+	projConfig = "Release" if not arguments.rundebug else "Debug"
+	for proj in projects:
+		#we don't want to build Xbox one solutions when building PC
+		#we don't want to run ImageConvertTools when building PC
+		#we don't want to run AssetPipelineCmd when building PC
+		if "PC_VS2019" in proj and projConfig in proj and not "ImageConvertTools" in proj and not "AssetPipelineCmd" in proj:
+			fileList.append(proj)
+
+	for proj in fileList:
+		filename = proj.split(os.sep)[-1]
+		if not ShouldRunStep(filename[:-4]):
+			continue
+
+		basePath = os.getcwd()
+
+		#get current path for sln file
+		#strip the . from ./ in the path (excluding ../ for Custom-Middleware projects)
+		#replace / by the os separator in case we need // or \\
+		
+		rootPath = os.getcwd() + os.sep + (proj.removeprefix("./") if proj.startswith("./") else proj)
+		rootPath = rootPath.replace("/",os.sep)
+		#need to get root folder of path by stripping the filename from path
+		rootPath = rootPath.split(os.sep)[0:-1]
+		rootPath = os.sep.join(rootPath)
+
+		#save root directory where python is executed from
+		currDir = os.getcwd()
+		#change working directory to sln file
+		os.chdir(rootPath)
+
+		origFilename = filename
+
+		# Run under WinDbgX
+		winDbgInitScript = os.path.join(currDir, "Jenkins\\windbg_init_script.txt")
+		command = ["WinDbgX", "-logo", f'{filename}.WinDbgX.log', "-v", "-c", f'$<{winDbgInitScript}']
+		command.append(filename)
+
+		isBuny: bool = "buny" in proj
+
+		#run with benchmarking mode if specified
+		if isBuny:
+			command.append("benchmark")
+		elif benchmarkFrames > 0:
+			command.append("-b")
+			command.append(str(benchmarkFrames))
+
+		if "Dx12" in proj:
+			filename = "Dx12_" + filename
+
+		parentFolder = proj.split(os.sep)[1]
+
+		# get the memory leak file path
+		memleakFile = GetMemLeakFile(origFilename)
+		# delete the memory leak file before execute the app
+		if os.path.exists(memleakFile):
+			os.remove(memleakFile)
+		
+		if useActiveGpuConfig == True and "hlslparser" not in proj:
+			currentGpuRun = 0
+			resultGpu = selectActiveGpuConfig(currDir, parentFolder,origFilename,currentGpuRun)
+			while resultGpu['running'] == True:
+				ExecuteTest(command, filename, False, resultGpu['lineMatch'])
+				#rename log file to have gpu info in name
+				returnCode = PrintAndCheckWindowsLog(origFilename)
+				if returnCode == RET_CODE_CRITICAL_ERROR:
+					break
+
+				currentGpuRun += 1
+				AppendToLogFilename(origFilename.split(".")[0] + ".log", resultGpu['lineMatch'].split(";")[3])
+				resultGpu = selectActiveGpuConfig(currDir, parentFolder,origFilename,currentGpuRun)
+		else:
+			ExecuteTest(command, filename,False)
+			returnCode = PrintAndCheckWindowsLog(origFilename)
+
+		originalReturnCode = returnCode
+
+		# Check for memory leaks
+		if returnCode != RET_CODE_CRITICAL_ERROR and FindMemoryLeaks(memleakFile):
+			returnCode = RET_CODE_CRITICAL_ERROR
+
+		#strip ./ from path (excluding ../ for Custom-Middleware projects)
+		utPath = os.path.dirname(proj)
+		utPath = utPath.removeprefix('./') if utPath.startswith("./") else utPath
+		utPath = utPath.replace("/", os.sep)
+
+		config = "Release" if "Release" in proj else "Debug"
+
+		startAdditionalTests = returnCode != RET_CODE_CRITICAL_ERROR
+		
+		# Test screenshots
+		if startAdditionalTests and not TestScreenshots(basePath, utPath, config, "windows", True, "ReloadShader"):
+			returnCode = RET_CODE_SCREENSHOT_TEST_FAILED
+
+		# Test FSL analysis
+		if startAdditionalTests and not TestFSLAnalysis(basePath, utPath, config, "windows"):
+			returnCode = RET_CODE_SCREENSHOT_TEST_FAILED
+
+		if returnCode != RET_CODE_NORMAL:
+			reason: str = "Unknown error"
+			if returnCode == RET_CODE_WARNING:
+				reason = "warning"
+			elif returnCode == RET_CODE_CRITICAL_ERROR:
+				reason = "error"
+
+			if originalReturnCode == RET_CODE_NORMAL:
+				lastSuccess = successfulTests.pop()
+				failedTests.append({'name':lastSuccess['name'], 'gpu':lastSuccess['gpu'], 'reason':reason, 'time':lastSuccess['time']})
+
+		if returnCode != RET_CODE_CRITICAL_ERROR and benchmarkFrames > 0:
+			benchmarkData = RecordBenchmarkFilePath("Windows", origFilename.split(".")[0], ".")
+			print(benchmarkData)
+
+		os.chdir(currDir)
+
+	return returnCode
 
 def TestWindowsProjects(useActiveGpuConfig, benchmarkFrames):
 	returnCode: int = RET_CODE_NORMAL
@@ -4251,10 +4378,6 @@ def FilterSolutionProjects(UT_solution):
 	with open(UT_solution[:-4] + "_Sanitizer_Pass.sln", "w") as f:
 		f.write("".join(out_lines))
 
-
-
-
-
 def RemoveSanitizerSolution(arguments):
 	if not ShouldRunStep("RemoveSanitizersFromSolution"):
 		return
@@ -4269,6 +4392,104 @@ def RemoveSanitizerSolution(arguments):
 	for sln in solutions:
 		if "Sanitizer_Pass" in sln:
 			os.remove(sln)
+
+def EnablePreviewAgilitySDKVersion(propsFile):
+    with open(propsFile, 'r', encoding='utf-8') as f:
+        content = f.read()
+    newContent = content.replace('<D3D12AgilitySdkVersion>715</D3D12AgilitySdkVersion>', '<D3D12AgilitySdkVersion>717</D3D12AgilitySdkVersion>')
+    if newContent != content:
+        with open(propsFile, 'w', encoding='utf-8') as f:
+            f.write(newContent)
+
+def BuildNRCProjects(args):
+	errorOccured = False
+	msBuildPath = FindMSBuild17()
+	if msBuildPath == "":
+		print("Could not find MSBuild 17, Is Visual Studio 17 installed ?")
+		sys.exit(-1)
+
+	pcConfigurations = ["Debug", "Release"]
+	pcPlatform = "x64"
+
+	if args.skipdebugbuild:
+		pcConfigurations.remove("Debug")
+
+	if args.skipreleasebuild:
+		pcConfigurations.remove("Release")
+
+	projects = GetFilesPathByExtension("../Custom-Middleware/Examples_3/NRC/","sln", False)
+
+	fileList = []
+	msbuildVerbosity = "/verbosity:minimal"
+	msbuildVerbosityClp = "/clp:ErrorsOnly;WarningsOnly;Summary"
+
+	if args.printbuildoutput:
+		msbuildVerbosity = "/verbosity:normal"
+		msbuildVerbosityClp = "/clp:Summary;PerformanceSummary"
+	
+	filter_pattern = "^NRC"
+	proj_filters = re.compile(filter_pattern)
+
+	for proj in projects:
+		match = proj_filters.search(proj)
+		if match:
+			continue
+
+		fileList.append(proj)
+
+	EnablePreviewAgilitySDKVersion("Examples_3/Build_Props/VS/TF_shared.props")
+
+	for proj in fileList:
+		#get current path for sln file
+		#strip the . from ./ in the path
+		#replace / by the os separator in case we need // or \\
+		rootPath = Path(os.getcwd()) / Path(proj)
+		rootPath = str(rootPath.resolve())
+		rootPath = rootPath.replace("/",os.sep)
+		#need to get root folder of path by stripping the filename from path
+		rootPath = rootPath.split(os.sep)[0:-1]
+		rootPath = os.sep.join(rootPath)
+
+		#save root directory where python is executed from
+		currDir = os.getcwd()
+		#change working directory to sln file
+		os.chdir(rootPath)
+
+		configurations = pcConfigurations
+
+		#strip extension
+		filename = proj.split(os.sep)[-1]
+
+		currPlatform = pcPlatform
+
+		#for conf in configurations:
+		retCode = 0
+		if ".sln" in filename:
+			for conf in configurations:
+				command = [msBuildPath ,filename,"/p:Configuration="+conf,"/p:Platform=" + currPlatform,"/m","/p:BuildInParallel=true","/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:Build", "/m:1"]
+
+				if ShouldRunStep(f'{filename}|{currPlatform}|{conf}'):
+					retCode = ExecuteBuild(command, filename,conf, currPlatform)
+		else:
+			target = "Build"
+			if arguments.skipdebugbuild:
+				target = "BuildRelease"
+			elif arguments.skipreleasebuild:
+				target = "BuildDebug"
+			
+			command = [msBuildPath ,filename,"/p:Platform=" + currPlatform,"/m", "/nr:false",msbuildVerbosityClp,msbuildVerbosity,"/t:" + target, "/m:1"]
+
+			if ShouldRunStep(f'{filename}|{currPlatform}'):
+				retCode = ExecuteBuild(command, filename,"All Configurations", currPlatform)
+
+		if not args.printsteps and retCode != 0:
+			errorOccured = True
+
+		os.chdir(currDir)
+
+	if errorOccured == True:
+		return -1
+	return 0
 
 def BuildWindowsProjects(args):
 	sanitizer_pass = args.switchNX and args.ubsan and not args.assetpipeline
@@ -4334,6 +4555,7 @@ def BuildWindowsProjects(args):
 		if args.skipaura:
 			filter_pattern += "|Aura"
 
+		filter_pattern += "|NRC"
 		proj_filters = re.compile(filter_pattern)
 
 		for proj in projects:
@@ -5002,6 +5224,7 @@ def MainLogic():
 	parser.add_argument('--bstriggertype', type=str, default="Local", help=f'Specify the Browserstack Trigger Type. Supported Types: {supported_bs_trigger_types}')
 	parser.add_argument('--rundebug', action="store_true", default=False, help='Flag to run the Debug build instead of the default Release')
 	parser.add_argument('--fslanalysisonly', action="store_true", default=False, help='Limit testing to the minimum to obtain FSL Analysis results')
+	parser.add_argument('--nrc', action="store_true", help='NRC build and test')
 
 	AddConfigFileArgs(parser)
 
@@ -5144,6 +5367,9 @@ def MainLogic():
 			elif arguments.quest == True:
 				platformName = "Quest"
 				returnCode = TestAndroidProjects(arguments.benchmark, True)
+			elif arguments.nrc == True:
+				platformName = "NRC"
+				returnCode = TestNRCProjects(arguments.benchmark, True)
 			else:
 				platformName = "Windows"
 				assetPipelineReturnCode = TestAssetPipeline()
@@ -5182,6 +5408,8 @@ def MainLogic():
 				returnCode = BuildOrbisProjects(arguments.skipdebugbuild, arguments.skipreleasebuild, arguments.printbuildoutput, arguments.ubsan, arguments.asan)
 			elif arguments.prospero:
 				returnCode = BuildProsperoProjects(arguments.skipdebugbuild, arguments.skipreleasebuild, arguments.printbuildoutput, arguments.ubsan, arguments.asan)
+			elif arguments.nrc:
+				returnCode = BuildNRCProjects(arguments)
 			else:
 				returnCode = BuildWindowsProjects(arguments)
 		elif systemOS.lower() == "linux" or systemOS.lower() == "linux2":

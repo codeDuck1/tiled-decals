@@ -258,6 +258,7 @@ const GPUProperty availableGpuProperties[] = {
     GPU_CONFIG_PROPERTY("raypipelinesupported", mRayPipelineSupported),
     GPU_CONFIG_PROPERTY("softwarevrssupported", mSoftwareVRSSupported),
     GPU_CONFIG_PROPERTY("tessellationsupported", mTessellationSupported),
+    GPU_CONFIG_PROPERTY("coopvectorssupported", mCoopVectorsSupported),
     GPU_CONFIG_PROPERTY("timestampqueries", mTimestampQueries),
     GPU_CONFIG_PROPERTY("uniformbufferalignment", mUniformBufferAlignment),
     GPU_CONFIG_PROPERTY("uploadbuffertexturealignment", mUploadBufferTextureAlignment),
@@ -320,6 +321,7 @@ void setDefaultGPUProperties(GpuDesc* pGpuDesc)
     pGpuDesc->mPrimitiveIdSupported = 1;
     pGpuDesc->mPrimitiveIdPsSupported = 0;
     pGpuDesc->m64BitAtomicsSupported = 0;
+    pGpuDesc->mCoopVectorsSupported = 0;
 #if defined(DIRECT3D12)
 #if defined(XBOX)
     pGpuDesc->mFeatureLevel = D3D_FEATURE_LEVEL_9_1; // minimum possible

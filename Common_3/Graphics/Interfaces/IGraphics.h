@@ -2401,6 +2401,7 @@ typedef enum ShaderTarget
     SHADER_TARGET_6_2,
     SHADER_TARGET_6_3, // required for Raytracing
     SHADER_TARGET_6_4, // required for VRS
+    SHADER_TARGET_6_9,
 } ShaderTarget;
 
 typedef enum GpuMode
@@ -2589,6 +2590,7 @@ typedef struct GpuDesc
     uint32_t mPrimitiveIdSupported : 1;
     uint32_t mPrimitiveIdPsSupported : 1;
     uint32_t m64BitAtomicsSupported : 1;
+    uint32_t mCoopVectorsSupported : 1;
 #if defined(DIRECT3D12)
     D3D_FEATURE_LEVEL mFeatureLevel;
     uint32_t          mSuppressInvalidSubresourceStateAfterExit : 1;
@@ -2893,6 +2895,24 @@ typedef struct BindRenderTargetsDesc
     uint32_t             mExtent[2];
 } BindRenderTargetsDesc;
 
+#if defined(ENABLE_COOP_VECTORS)
+typedef struct CoopMatrixDesc
+{
+    Buffer*  mMatrixBuffer;
+    uint64_t mOffset;
+    uint32_t mLayout;
+    uint32_t mDataType;
+    uint32_t mElemSize;
+} CoopMatrixDesc;
+
+typedef struct MatrixConvertionDesc
+{
+    CoopMatrixDesc mInputMatrixDesc;
+    CoopMatrixDesc mOutputMatrixDesc;
+    uint32_t       mWidth;
+    uint32_t       mHeight;
+} MatrixConvertionDesc;
+#endif
 // clang-format off
 
 // API functions
@@ -3040,6 +3060,11 @@ void setTextureName(Renderer* pRenderer, Texture* pTexture, const char* pName);
 void setRenderTargetName(Renderer* pRenderer, RenderTarget* pRenderTarget, const char* pName);
 void setPipelineName(Renderer* pRenderer, Pipeline* pPipeline, const char* pName);
 /************************************************************************/
+// Cooperative Matrix Interface
+/************************************************************************/
+#if defined(ENABLE_COOP_VECTORS)
+void cmdConvertCoopMat(Renderer* pRenderer, Cmd * pCmd, MatrixConvertionDesc* pDesc, const uint32_t descCount);
+#endif
 /************************************************************************/
 // clang-format on
 #ifdef __cplusplus

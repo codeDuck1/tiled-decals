@@ -119,6 +119,7 @@ class Features(Enum):
     ATOMICS_64 = 9,
     DYNAMIC_RESOURCES = 10,
     ANALYZE = 11,
+    COOP_VECTORS = 12,
 
 feature_mask = { f: [] for f in Features }
 feature_mask[Features.MULTIVIEW] = [Platforms.QUEST]

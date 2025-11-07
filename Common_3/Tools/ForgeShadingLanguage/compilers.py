@@ -99,6 +99,7 @@ def util_shadertarget_dx(stage, features):
         Features.DYNAMIC_RESOURCES: '_6_6',
         Features.RAYTRACING: '_6_5',
         Features.VRS: '_6_4',
+        Features.COOP_VECTORS: '_6_9',
     }
     if features is not None:
         level_dx = '_5_1' # xbox/dx12 default
@@ -200,7 +201,8 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             params += ['/T', util_shadertarget_dx(binary.stage, binary.features)]
             params += ['/I', fsl_basepath, '/Fo', compiled_filepath, src]
             params += ['-flegacy-macro-expansion']
-            
+            if Features.COOP_VECTORS in binary.features:
+                params += ['-enable-16bit-types']
             if binary.stage is Stages.ROOTSIG:
                 if 'compute.rootsig' in compiled_filepath:
                     params += ['/E', 'ComputeRootSignature']

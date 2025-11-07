@@ -41,8 +41,13 @@
 
 #if !defined(XBOX) || !defined(__cplusplus)
 
+// Adjust the D3D12_AGILITY_SDK_VERSION in TF_Shared.props to the current preview one to test preview features (the current preview SDK 717)
 // Similar to `d3d12.h`, `dxgiX_X.h` also have mismatching `__declspec(dllimport)` between PC/Xbox
+#if !defined(USE_PREVIEW_AGILITY)
 #include "../../../Common_3/Graphics/ThirdParty/OpenSource/Direct3d12Agility/include/dxgi1_6.h"
+#else
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/Direct3d12AgilityPreview/include/dxgi1_6.h"
+#endif
 
 #include <dxgidebug.h>
 
@@ -51,7 +56,20 @@
 #define FORGE_WIN32_DEFINED
 #undef _WIN32
 #endif
+
+#if !defined(_WIN32)
+#define D3D12_GET_DESC(Resource, OutDescPtr) \
+    COM_CALL(GetDesc, Resource, OutDescPtr) //(*(OutDescPtr) = (Resource)->lpVtbl->GetDesc(Resource))
+#else
+#define D3D12_GET_DESC(Resource, OutDescPtr) COM_CALL(GetDesc, Resource, OutDescPtr)
+#endif
+
+#if !defined(USE_PREVIEW_AGILITY)
 #include "../../../Common_3/Graphics/ThirdParty/OpenSource/Direct3d12Agility/include/d3d12.h"
+#else
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/Direct3d12AgilityPreview/include/d3d12.h"
+#endif
+
 // Restore _WIN32 definition
 #if defined(XBOX) && defined(FORGE_WIN32_DEFINED)
 #define _WIN32 1
@@ -71,6 +89,10 @@
 
 #if defined(D3D12_RAYTRACING_AABB_BYTE_ALIGNMENT) && (defined(SCARLETT) || !defined(XBOX))
 #define D3D12_RAYTRACING_AVAILABLE
+#endif
+
+#if (D3D12_PREVIEW_SDK_VERSION == 717) && !defined(XBOX)
+#define D3D12_COOP_VECTORS_AVAILABLE
 #endif
 
 #if defined(D3D12_WORK_GRAPHS_BACKING_MEMORY_ALIGNMENT_IN_BYTES) && !defined(XBOX)
