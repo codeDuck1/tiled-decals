@@ -386,7 +386,8 @@ typedef enum ReflectionMemberFlags {
 	REFLECT_MEMBER_FLAG_HEX = 1 << 3,
 
     REFLECT_MEMBER_FLAG_HIDDEN = 1 << 4, // Don't create corresponding UI element
-    REFLECT_MEMBER_FLAG_DISPLAY_NAME_LITERAL = 1 << 5 // Don't beautify member name when no displayname is set
+    REFLECT_MEMBER_FLAG_HIDDEN_NAME = 1 << 5, // Don't create label name
+    REFLECT_MEMBER_FLAG_DISPLAY_NAME_LITERAL = 1 << 6 // Don't beautify member name when no displayname is set
 } ReflectionMemberFlags;
 
 #define FORWARD_DECL_REFLECT_STRUCT(Type) extern TypeInfoStruct Type##_TypeInfo
@@ -508,7 +509,6 @@ extern uint32_t            gTypeReflectionInitFunctionsCount;
         typeInfo->mMemberCount = 0;                                                                                                    \
         uint8_t       hintMinMem[32] = { 0 };                                                                                          \
         uint8_t       hintMaxMem[32] = { 0 };                                                                                          \
-        uint32_t      hintCurrByteSize = 0;                                                                                            \
         bool          hintMinMaxSet = false;                                                                                           \
         float         hintStepRate = 0.01f;                                                                                            \
         const char*   hintDescription = NULL;                                                                                          \
@@ -521,7 +521,6 @@ extern uint32_t            gTypeReflectionInitFunctionsCount;
     {                                            \
         Type _min = min;                         \
         Type _max = max;                         \
-        hintCurrByteSize = sizeof(Type);         \
         memcpy(hintMinMem, &_min, sizeof(Type)); \
         memcpy(hintMaxMem, &_max, sizeof(Type)); \
         hintMinMaxSet = true;                    \
@@ -538,17 +537,16 @@ extern uint32_t            gTypeReflectionInitFunctionsCount;
         ReflectionTypeResolver res = TypeResolver;                                                                                           \
         TypeInfoStructMember   m = __R_CONSTR(TypeInfoStructMember, #Member, offsetof(StructType, Member), NULL, res, false, { 0 }, { 0 },   \
                                             hintMinMaxSet, hintStepRate, hintDescription, hintTag, hintDispName, hintFlags, hintEnumType); \
-        if (hintCurrByteSize > 0)                                                                                                            \
+        if (hintMinMaxSet)                                                                                                                   \
         {                                                                                                                                    \
-            memcpy(&m.pMinMem, hintMinMem, hintCurrByteSize);                                                                                \
-            memcpy(&m.pMaxMem, hintMaxMem, hintCurrByteSize);                                                                                \
+            memcpy(m.pMinMem, hintMinMem, sizeof(m.pMinMem));                                                                                \
+            memcpy(m.pMaxMem, hintMaxMem, sizeof(m.pMaxMem));                                                                                \
         }                                                                                                                                    \
         RegisterDataTypeReflectionStructMember(typeInfo, m);                                                                                 \
         ASSERTMSG(res.mSize == sizeof(((StructType*)0))->Member,                                                                             \
                   "Type argument in REFLECT_STRUCT_MEMBER ('%s') of size %zu, does not match member size %i", res.pIdentifier, res.mSize,    \
                   sizeof(((StructType*)0))->Member);                                                                                         \
     }                                                                                                                                        \
-    hintCurrByteSize = 0;                                                                                                                    \
     hintMinMaxSet = false;                                                                                                                   \
     hintStepRate = 0.01f;                                                                                                                    \
     hintDescription = NULL;                                                                                                                  \

@@ -136,6 +136,7 @@ bool serializerBeginFile(Serializer* s, ResourceDirectory dir, const char* path)
 
     return ok;
 }
+
 void serializerBeginMemory(Serializer* s)
 {
     *s = (Serializer){ 0 };
@@ -1004,7 +1005,7 @@ double serializeFloat(TypeInfoBase* floatType, void* src)
 
     return fltVal;
 }
-void serializeStruct(Serializer* s, TypeInfoStruct* structType, void* structData);
+
 void serializeArrayValue(Serializer* s, TypeInfoArray* arrayType, void* src)
 {
     TypeInfoBase* elemType = arrayType->pElementType;
@@ -1170,7 +1171,6 @@ void deserializeString(const DeserializeValue* value, TypeInfoArray* arrayType, 
     memcpy(dst, value->mStrRef.pStart, len);
     dst[len] = 0;
 }
-void deserializeStruct(DeserializeCompositeValue* scope, TypeInfoStruct* structType, void* structData);
 void deserializeArray(DeserializeCompositeValue* comp, TypeInfoArray* arrayType, void* dst)
 {
     TypeInfoBase* elemType = arrayType->pElementType;

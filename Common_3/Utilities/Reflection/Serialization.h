@@ -244,6 +244,8 @@ extern "C"
     void serializerBeginMemory(Serializer* s);
     void serializerEnd(Serializer* s);
 
+    void serializeStruct(Serializer* s, TypeInfoStruct* structType, void* structData);
+    void serializeArrayValue(Serializer* s, TypeInfoArray* arrayType, void* src);
     void serializerWriteInt(Serializer* s, const char* k, int64_t v);
     void serializerWriteIntHex(Serializer* s, const char* k, int64_t v);
     void serializerWriteFloat(Serializer* s, const char* k, double v);
@@ -298,6 +300,9 @@ extern "C"
 
         bool mSuccess;
     } DeserializeResult;
+
+    void deserializeStruct(DeserializeCompositeValue* scope, TypeInfoStruct* structType, void* structData);
+    void deserializeArray(DeserializeCompositeValue* comp, TypeInfoArray* arrayType, void* dst);
 
     DeserializeResult deserializeFile(ResourceDirectory dir, const char* path);
     DeserializeResult deserializeMemory(const char* data);

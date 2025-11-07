@@ -2430,12 +2430,26 @@ typedef struct UINodeDescData
     NodeDataUI          mCustomDataUI;
     const char*         pName;
     float2              mStartCustomData;
+    float2              mStartDrawReflectionWidgets;
     float2              mSize;
+    float2              mSizeCustomData;
+    float2              mSizeReflectionWidgets;
     float2              mInputPortStart;
     float2              mOutputPortStart;
     float               mInputPortStep;
     float               mOutputPortStep;
     UINodeDescFlags     mFlags;
+
+    struct PortWidget
+    {
+        WidgetData* pWidget;
+        float4      rect;
+    };
+
+    PortWidget          mInputPortWidgets[NODE_GRAPH_PORT_MAX];
+    ReflectedWidgetData mReflectedWidgetData;
+    TypeInfoStruct*     pReflectedUserDataInfo;
+    uint32_t            mReflectedUserDataOffset;
 } UINodeDescData;
 
 typedef struct UINodeDescDataT
@@ -2606,6 +2620,14 @@ static void addBasicNodeDescUI(UINodeGraphEditor* pEditor, float2 size, UIDrawCu
 static UINodeDescData* calculateNodeDescData(UINodeGraphEditor* pEditor, const NGNodeDesc* pDesc,
                                              const UINodeCustomWidgets* pDrawCustomNode)
 {
+    UINodeDescData data{};
+    // copy previos data
+    ptrdiff_t      idx = hmgeti(pEditor->pHmNodeDescData, pDesc->mType);
+    if (idx != -1)
+    {
+        data = pEditor->pHmNodeDescData[idx].value;
+    }
+
     struct nk_context*         ctx = getContext();
     struct nk_style*           style = &ctx->style;
     const struct nk_user_font* font = ctx->style.font;
@@ -2613,6 +2635,9 @@ static UINodeDescData* calculateNodeDescData(UINodeGraphEditor* pEditor, const N
     const float fontHeight = font->height;
     const float portSize = maxf(pEditor->mStyle.mPortSize, fontHeight);
     const float portSpace = pEditor->mStyle.mPortSpace;
+
+    data.mInputPortStep = portSpace;
+    data.mOutputPortStep = portSpace;
 
     // calculate name pointer
     const char* nodeTitle = pDesc->mName;
@@ -2625,6 +2650,95 @@ static UINodeDescData* calculateNodeDescData(UINodeGraphEditor* pEditor, const N
                 nodeTitle = pDesc->mName + i + 1;
             }
         }
+    }
+    data.pName = nodeTitle;
+
+    bool drawPortReflected = pDrawCustomNode && data.mFlags & UI_NODE_DESC_FLAG_DRAW_PORT_REFLECTED;
+    bool drawOtherReflection = pDrawCustomNode && data.mFlags & UI_NODE_DESC_FLAG_DRAW_OTHER_REFLECTION;
+    bool drawAnyReflection = drawPortReflected | drawOtherReflection;
+
+    // calculate reflection fields
+    uint32_t reflectionWidgetCount = 0;
+    if (drawAnyReflection)
+    {
+        data.pReflectedUserDataInfo = pDesc->pReflectedUserDataInfo;
+        data.mReflectedUserDataOffset = pDesc->mReflectedUserDataOffset;
+
+        ASSERT(data.pReflectedUserDataInfo);
+
+        // could be copied from previos calculations
+        if (data.mReflectedWidgetData.pWidgets)
+        {
+            uiRemoveReflectedWidgetData(&data.mReflectedWidgetData);
+            data.mReflectedWidgetData = {};
+        }
+
+        data.mReflectedWidgetData = uiAddReflectedWidgetData(data.pReflectedUserDataInfo, NULL);
+        reflectionWidgetCount = data.mReflectedWidgetData.mWidgetCount;
+
+        for (uint32_t i = 0; i < NODE_GRAPH_PORT_MAX; i++)
+        {
+            data.mInputPortWidgets[i].pWidget = NULL;
+        }
+
+        for (uint32_t i = 0; i < data.mReflectedWidgetData.mWidgetCount; i++)
+        {
+            WidgetData* pWidget = data.mReflectedWidgetData.pWidgets + i;
+            int32_t     memberIdx = -1;
+            for (int32_t i2 = 0; i2 < (int32_t)data.pReflectedUserDataInfo->mMemberCount; i2++)
+            {
+                if (pWidget->pMember == data.pReflectedUserDataInfo->pMembers + i2)
+                {
+                    memberIdx = i2;
+                    break;
+                }
+            }
+
+            if (memberIdx == -1)
+            {
+                continue;
+            }
+
+            if (pWidget->mActive != false)
+            {
+                for (uint32_t i2 = 0; i2 < pDesc->mInputPortCount; i2++)
+                {
+                    if (pDesc->pInputPortDesc[i2].mReflectedMemeberIdx == memberIdx)
+                    {
+                        data.mInputPortWidgets[i2].pWidget = pWidget;
+                        pWidget->mActive = false;
+                        reflectionWidgetCount--;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (!drawOtherReflection)
+        {
+            reflectionWidgetCount = 0;
+        }
+    }
+
+    // calculate additional size of node
+    float additionalContentWidth = 0;
+    float additionalContentHeight = 0;
+    float reflectionFieldsHeight = 0;
+    bool  skipInputPortName = false;
+    if (pDrawCustomNode)
+    {
+        if (drawAnyReflection)
+        {
+            reflectionFieldsHeight = uiCalculateHeightReflectedWidgets(reflectionWidgetCount);
+            additionalContentHeight += reflectionFieldsHeight;
+            skipInputPortName = true;
+        }
+        if (pDrawCustomNode->pDrawCustomNode)
+        {
+            additionalContentHeight += pDrawCustomNode->mRectSize.y + uiGetDefaultRowPadding();
+        }
+
+        additionalContentWidth = pDrawCustomNode->mRectSize.x;
     }
 
     // calculate width of node
@@ -2668,55 +2782,70 @@ static UINodeDescData* calculateNodeDescData(UINodeGraphEditor* pEditor, const N
     }
 
     // calculate height of node
-    float height = maxu(pDesc->mInputPortCount, pDesc->mOutputPortCount) * portSpace;
+    float height = maxf(pDesc->mInputPortCount * portSpace + additionalContentHeight, pDesc->mOutputPortCount * portSpace);
     float titleOffset = pEditor->mStyle.mHeightPadding + pEditor->mStyle.mBorderOffset;
     height += titleOffset; // title
 
     if (pDrawCustomNode)
     {
-        height += pDrawCustomNode->mInputPortOffset;
-        float additionalWidth = pDrawCustomNode->mRectSize.x + pEditor->mStyle.mSpaceBetweenPorts;
-        width += pDrawCustomNode->mStartBeforeInputPortName ? additionalWidth - maxInputPortNamefloat : additionalWidth;
-        height = fmaxf(height - titleOffset, pDrawCustomNode->mRectSize.y + pDrawCustomNode->mHeightOffset) + titleOffset;
+        float additionalWidth = additionalContentWidth + pEditor->mStyle.mSpaceBetweenPorts;
+        width += skipInputPortName ? additionalWidth - maxInputPortNamefloat : additionalWidth;
     }
 
     width = maxf(width, titleNameWidth);
-
-    UINodeDescData data{};
-    // copy previos data
-    ptrdiff_t      idx = hmgeti(pEditor->pHmNodeDescData, pDesc->mType);
-    {
-        data = pEditor->pHmNodeDescData[idx].value;
-    }
 
     data.mSize = float2(width, height);
     data.mInputPortStart = float2(pEditor->mStyle.mBorderOffset, titleOffset);
     data.mInputPortStep = portSpace;
     data.mOutputPortStart = float2(width - pEditor->mStyle.mBorderOffset - pEditor->mStyle.mPortSize, titleOffset);
     data.mOutputPortStep = portSpace;
-    data.pName = nodeTitle;
+
     if (pDrawCustomNode)
     {
-        data.mInputPortStart.y += pDrawCustomNode->mInputPortOffset;
-
-        if (pDrawCustomNode->mStartBeforeInputPortName)
-        {
-            data.mStartCustomData =
-                f2Make((pDesc->mInputPortCount != 0 ? pEditor->mStyle.mPortSize + pEditor->mStyle.mPortTextPadding : 0) +
-                           pEditor->mStyle.mBorderOffset,
-                       pDrawCustomNode->mHeightOffset);
-        }
-        else
-        {
-            data.mStartCustomData = float2(pDesc->mInputPortCount != 0 ? (inputPortWidth + pEditor->mStyle.mSpaceBetweenPorts) : 0,
-                                           pDrawCustomNode->mHeightOffset);
-        }
-
         data.mCustomWdigets = *pDrawCustomNode;
         data.mCustomDataUI.mSize = data.mCustomWdigets.mRectSize;
+        data.mInputPortStart.y += additionalContentHeight;
         data.mCustomDataUI.mPortHeight = portSize;
         data.mCustomDataUI.mInputPortStep = portSpace;
         data.mCustomDataUI.mOutputPortStep = portSpace;
+
+        float widthStart;
+        if (skipInputPortName)
+        {
+            widthStart = (pDesc->mInputPortCount != 0 ? pEditor->mStyle.mPortSize + pEditor->mStyle.mBorderOffset : 0) +
+                         pEditor->mStyle.mBorderOffset;
+        }
+        else
+        {
+            widthStart = pDesc->mInputPortCount != 0 ? (inputPortWidth + pEditor->mStyle.mSpaceBetweenPorts) : 0;
+        }
+
+        float customDataOffset = 0;
+        if (pDrawCustomNode->pDrawCustomNode)
+        {
+            data.mSizeCustomData = data.mCustomWdigets.mRectSize;
+            data.mStartCustomData = f2Make(widthStart, uiGetDefaultRowPadding());
+            customDataOffset += data.mCustomWdigets.mRectSize.y + uiGetDefaultRowPadding();
+        }
+
+        if (drawAnyReflection)
+        {
+            data.mSizeReflectionWidgets.x = data.mCustomWdigets.mRectSize.x;
+            data.mSizeReflectionWidgets.y = reflectionFieldsHeight;
+
+            data.mStartDrawReflectionWidgets.x = widthStart;
+            data.mStartDrawReflectionWidgets.y = customDataOffset;
+
+            for (uint32_t i = 0; i < NODE_GRAPH_PORT_MAX; i++)
+            {
+                if (data.mInputPortWidgets[i].pWidget)
+                {
+                    data.mInputPortWidgets[i].rect =
+                        f4Make(data.mStartDrawReflectionWidgets.x, data.mInputPortStart.y - titleOffset + i * data.mInputPortStep,
+                               data.mSizeReflectionWidgets.x, uiGetDefaultRowHeight());
+                }
+            }
+        }
 
         for (uint32_t i = 0; i < pDesc->mInputPortCount; i++)
         {
@@ -3229,12 +3358,9 @@ static UIWidgetInteraction doBasicConstNode(NGNode* pNode, NodeDataUI uiData)
     int32_t dimOfVector = ngGetVectorDimOfNodeType((NodeGraphBasicNode)nodeType);
 
     float2 size = uiData.mSize;
-    size.x -= 10.f;
-    size.y -= 10.f;
-
     if (nodeType == NODE_GRAPH_TOGGLE)
     {
-        uiLayoutRowBegin(LAYOUT_STATIC, size.y, 1);
+        uiLayoutRowBegin(LAYOUT_STATIC, uiGetDefaultRowHeight(), 1);
         uiLayoutRowPush(size.x);
         bool enabled = pUserData->mSubData[0] != 0 ? true : false;
         interaction.changed |= UI_WIDGET_IS_CHANGED(uiCheckbox("", &enabled));
@@ -3243,18 +3369,17 @@ static UIWidgetInteraction doBasicConstNode(NGNode* pNode, NodeDataUI uiData)
     }
     else if (nodeType >= NODE_GRAPH_FLOAT && nodeType <= NODE_GRAPH_FLOAT_4)
     {
-        uiLayoutRowBegin(LAYOUT_STATIC, size.y / dimOfVector, 1);
+        uiLayoutRowBegin(LAYOUT_STATIC, uiGetDefaultRowHeight(), 1);
         for (int32_t i = 0; i < dimOfVector; i++)
         {
             uiLayoutRowPush(size.x);
-            // FLT_MIN and FLT_MAX doesn't work properly with nuklear
-            interaction.changed |= UI_WIDGET_IS_CHANGED(uiSliderFloat(((float*)pUserData->mSubData) + i, -1000000, 1000000, 0.1f));
+            interaction.changed |= UI_WIDGET_IS_CHANGED(uiSliderFloat(((float*)pUserData->mSubData) + i, -100000, 100000, 0.1f));
         }
         uiLayoutRowEnd();
     }
     else if (nodeType >= NODE_GRAPH_INT && nodeType <= NODE_GRAPH_INT_4)
     {
-        uiLayoutRowBegin(LAYOUT_STATIC, size.y / dimOfVector, 1);
+        uiLayoutRowBegin(LAYOUT_STATIC, uiGetDefaultRowHeight(), 1);
 
         for (int32_t i = 0; i < dimOfVector; i++)
         {
@@ -3267,9 +3392,12 @@ static UIWidgetInteraction doBasicConstNode(NGNode* pNode, NodeDataUI uiData)
     return interaction;
 }
 
-static void doPort(UINodeGraphEditor* pEditor, struct nk_input* in, const UINodeDescData* pNodeSizeData, NGNode* pNode,
-                   struct nk_vec2 globalOrg, uint32_t portIdx, bool isInput)
+static UIWidgetInteraction doPort(UINodeGraphEditor* pEditor, struct nk_input* in, const UINodeDescData* pNodeSizeData, NGNode* pNode,
+                                  bool nodeSelected, struct nk_vec2 globalOrg, uint32_t portIdx, bool isInput)
 {
+    UIWidgetInteraction interaction{};
+    interaction.type = WIDGET_INTERACTION_CHANGED;
+
     struct nk_context*  ctx = getContext();
     nk_command_buffer*  canvas = nk_window_get_canvas(ctx);
     const nk_user_font* font = ctx->style.font;
@@ -3369,7 +3497,7 @@ static void doPort(UINodeGraphEditor* pEditor, struct nk_input* in, const UINode
     nk_color portColor = isInput ? getPortTypeColor(pEditor, pNode->pInputPorts[portIdx].mType)
                                  : getPortTypeColor(pEditor, pNode->pOutputPorts[portIdx].mType);
 
-    nk_widget_text(canvas, textBound, name, nk_strlen(name), &text, NK_TEXT_LEFT, font);
+    nk_override_anti_aliasing(canvas, true, NK_ANTI_ALIASING_ON);
     nk_stroke_circle(canvas, portBound, 1, portColor);
     if (isActive)
     {
@@ -3379,6 +3507,42 @@ static void doPort(UINodeGraphEditor* pEditor, struct nk_input* in, const UINode
     {
         nk_fill_circle(canvas, activePortBound, nk_rgb_factor(portColor, pEditor->mStyle.mHoveredConnectionFactor));
     }
+    nk_override_anti_aliasing(canvas, false, NK_ANTI_ALIASING_OFF);
+
+    if (isInput && pNodeSizeData->mInputPortWidgets[portIdx].pWidget)
+    {
+        float4 rect = pNodeSizeData->mInputPortWidgets[portIdx].rect;
+        nk_layout_space_begin(ctx, NK_STATIC, -1, 1);
+        nk_layout_space_push(ctx, nk_rect(rect.x, rect.y, rect.z, rect.w));
+        if (nk_group_begin(ctx, "", (nodeSelected ? 0 : NK_WINDOW_NOT_INTERACTIVE) | NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_NO_PADDING))
+        {
+            if (pNode->pInputConnections[portIdx].pOutputNode != NULL)
+                uiBeginWidgetDisable();
+
+            WidgetData* widget = pNodeSizeData->mInputPortWidgets[portIdx].pWidget;
+            uint8_t*    pData = (uint8_t*)pNode->pUserData + pNode->pDesc->mReflectedUserDataOffset;
+            bool        isHovered = false;
+
+            widget->mChanged = false;
+            uiUpdateBasicWidget(widget, pData + widget->pMember->mOffsetInStruct, &widget->mChanged, &isHovered);
+
+            if (widget->mChanged)
+            {
+                interaction.changed = true;
+            }
+
+            if (pNode->pInputConnections[portIdx].pOutputNode != NULL)
+                uiEndWidgetDisable();
+            nk_group_end(ctx);
+        }
+        nk_layout_space_end(ctx);
+    }
+    else
+    {
+        nk_widget_text(canvas, textBound, name, nk_strlen(name), &text, NK_TEXT_LEFT, font);
+    }
+
+    return interaction;
 }
 
 static void doConnection(UINodeGraphEditor* pEditor, struct nk_input* in, NGNode* pNode, uint32_t connectionIdx)
@@ -3433,13 +3597,34 @@ static void doConnection(UINodeGraphEditor* pEditor, struct nk_input* in, NGNode
     drawConnection(pEditor, start, end, portColor, hovered);
 }
 
+UIWidgetInteraction doNodeReflectionWidgets(UINodeGraphEditor* pEditor, NGNode* pNode)
+{
+    UINodeDescData* uiDescData = getNodeDescData(pEditor, pNode);
+
+    UIWidgetInteraction interaction{};
+    interaction.type = WIDGET_INTERACTION_CHANGED;
+
+    uint8_t* pData = (uint8_t*)pNode->pUserData + pNode->pDesc->mReflectedUserDataOffset;
+    uiUpdateReflectedWidgets(&uiDescData->mReflectedWidgetData, uiDescData->pReflectedUserDataInfo, pData, NULL);
+
+    for (uint32_t i = 0; i < uiDescData->mReflectedWidgetData.mWidgetCount; i++)
+    {
+        if (uiDescData->mReflectedWidgetData.pWidgets[i].mChanged)
+        {
+            interaction.changed = true;
+            break;
+        }
+    }
+
+    return interaction;
+}
+
 static UIWidgetInteraction doNode(UINodeGraphEditor* pEditor, struct nk_input* in, NGNode* pNode)
 {
     UIWidgetInteraction interaction{};
     interaction.type = WIDGET_INTERACTION_CHANGED;
 
     struct nk_context* ctx = getContext();
-    nk_command_buffer* canvas = nk_window_get_canvas(ctx);
     struct nk_window*  win = ctx->current;
     in = win->widgets_disabled ? NULL : in;
 
@@ -3507,28 +3692,55 @@ static UIWidgetInteraction doNode(UINodeGraphEditor* pEditor, struct nk_input* i
 
         if (pNodeSizeData->mCustomWdigets.pDrawCustomNode != NULL)
         {
-            nk_layout_space_begin(ctx, NK_STATIC, 0, 1);
+            nk_layout_space_begin(ctx, NK_STATIC, -1, 1);
             nk_layout_space_push(ctx, nk_rect(pNodeSizeData->mStartCustomData.x, pNodeSizeData->mStartCustomData.y,
-                                              pNodeSizeData->mCustomWdigets.mRectSize.x, pNodeSizeData->mCustomWdigets.mRectSize.y));
+                                              pNodeSizeData->mSizeCustomData.x, pNodeSizeData->mSizeCustomData.y));
             if (nk_group_begin(ctx, "", (selected ? 0 : NK_WINDOW_NOT_INTERACTIVE) | NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_NO_PADDING))
             {
-                interaction = pNodeSizeData->mCustomWdigets.pDrawCustomNode(pNode, pNodeSizeData->mCustomDataUI);
+                UIWidgetInteraction result = pNodeSizeData->mCustomWdigets.pDrawCustomNode(pNode, pNodeSizeData->mCustomDataUI);
+                if (result.changed)
+                {
+                    interaction = result;
+                }
                 nk_group_end(ctx);
             }
             nk_layout_space_end(ctx);
         }
 
-        nk_override_anti_aliasing(canvas, true, NK_ANTI_ALIASING_ON);
+        if (pNodeSizeData->mFlags & UI_NODE_DESC_FLAG_DRAW_OTHER_REFLECTION)
+        {
+            nk_layout_space_begin(ctx, NK_STATIC, -1, 1);
+            nk_layout_space_push(ctx, nk_rect(pNodeSizeData->mStartDrawReflectionWidgets.x, pNodeSizeData->mStartDrawReflectionWidgets.y,
+                                              pNodeSizeData->mSizeReflectionWidgets.x, pNodeSizeData->mSizeReflectionWidgets.y));
+            if (nk_group_begin(ctx, "", (selected ? 0 : NK_WINDOW_NOT_INTERACTIVE) | NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_NO_PADDING))
+            {
+                UIWidgetInteraction result = doNodeReflectionWidgets(pEditor, pNode);
+                if (result.changed)
+                {
+                    interaction = result;
+                }
+                nk_group_end(ctx);
+            }
+            nk_layout_space_end(ctx);
+        }
+
         for (uint32_t i = 0; i < pNode->mInputPortCount; i++)
         {
-            doPort(pEditor, in, pNodeSizeData, pNode, globalOrg, i, true);
+            UIWidgetInteraction result = doPort(pEditor, in, pNodeSizeData, pNode, selected, globalOrg, i, true);
+            if (result.changed)
+            {
+                interaction = result;
+            }
         }
 
         for (uint32_t i = 0; i < pNode->mOutputPortCount; i++)
         {
-            doPort(pEditor, in, pNodeSizeData, pNode, globalOrg, i, false);
+            UIWidgetInteraction result = doPort(pEditor, in, pNodeSizeData, pNode, selected, globalOrg, i, false);
+            if (result.changed)
+            {
+                interaction = result;
+            }
         }
-        nk_override_anti_aliasing(canvas, false, NK_ANTI_ALIASING_ON);
 
         nk_group_end(ctx);
     }
@@ -3576,15 +3788,23 @@ UINodeGraphEditor* uiAddNodeGraphEditor(NodeGraphContext* pNodeGraphCtx)
 
     // set custom UI for basic nodes
 
-    addBasicNodeDescUI(pEditor, f2Make(25, 25), &doBasicConstNode, NODE_GRAPH_TOGGLE);
-    addBasicNodeDescUI(pEditor, f2Make(100, 25), &doBasicConstNode, NODE_GRAPH_FLOAT);
-    addBasicNodeDescUI(pEditor, f2Make(100, 50), &doBasicConstNode, NODE_GRAPH_FLOAT_2);
-    addBasicNodeDescUI(pEditor, f2Make(100, 75), &doBasicConstNode, NODE_GRAPH_FLOAT_3);
-    addBasicNodeDescUI(pEditor, f2Make(100, 100), &doBasicConstNode, NODE_GRAPH_FLOAT_4);
-    addBasicNodeDescUI(pEditor, f2Make(100, 25), &doBasicConstNode, NODE_GRAPH_INT);
-    addBasicNodeDescUI(pEditor, f2Make(100, 50), &doBasicConstNode, NODE_GRAPH_INT_2);
-    addBasicNodeDescUI(pEditor, f2Make(100, 75), &doBasicConstNode, NODE_GRAPH_INT_3);
-    addBasicNodeDescUI(pEditor, f2Make(100, 100), &doBasicConstNode, NODE_GRAPH_INT_4);
+    addBasicNodeDescUI(pEditor, f2Make(25, uiCalculateHeightReflectedWidgets(1)), &doBasicConstNode, NODE_GRAPH_TOGGLE);
+    addBasicNodeDescUI(pEditor, f2Make(100, uiCalculateHeightReflectedWidgets(1)), &doBasicConstNode, NODE_GRAPH_FLOAT);
+    addBasicNodeDescUI(pEditor, f2Make(100, uiCalculateHeightReflectedWidgets(2)), &doBasicConstNode, NODE_GRAPH_FLOAT_2);
+    addBasicNodeDescUI(pEditor, f2Make(100, uiCalculateHeightReflectedWidgets(3)), &doBasicConstNode, NODE_GRAPH_FLOAT_3);
+    addBasicNodeDescUI(pEditor, f2Make(100, uiCalculateHeightReflectedWidgets(4)), &doBasicConstNode, NODE_GRAPH_FLOAT_4);
+    addBasicNodeDescUI(pEditor, f2Make(100, uiCalculateHeightReflectedWidgets(1)), &doBasicConstNode, NODE_GRAPH_INT);
+    addBasicNodeDescUI(pEditor, f2Make(100, uiCalculateHeightReflectedWidgets(2)), &doBasicConstNode, NODE_GRAPH_INT_2);
+    addBasicNodeDescUI(pEditor, f2Make(100, uiCalculateHeightReflectedWidgets(3)), &doBasicConstNode, NODE_GRAPH_INT_3);
+    addBasicNodeDescUI(pEditor, f2Make(100, uiCalculateHeightReflectedWidgets(4)), &doBasicConstNode, NODE_GRAPH_INT_4);
+
+    addBasicNodeDescUI(pEditor, f2Make(200, 0), NULL, NODE_GRAPH_CLAMP);
+    addBasicNodeDescUI(pEditor, f2Make(200, 0), NULL, NODE_GRAPH_MIN);
+    addBasicNodeDescUI(pEditor, f2Make(200, 0), NULL, NODE_GRAPH_MAX);
+
+    uiSetNodeDescFlag(pEditor, NODE_GRAPH_CLAMP, UI_NODE_DESC_FLAG_DRAW_PORT_REFLECTED, true);
+    uiSetNodeDescFlag(pEditor, NODE_GRAPH_MIN, UI_NODE_DESC_FLAG_DRAW_PORT_REFLECTED, true);
+    uiSetNodeDescFlag(pEditor, NODE_GRAPH_MAX, UI_NODE_DESC_FLAG_DRAW_PORT_REFLECTED, true);
 
     // set colors
     uiSetPortTypeColor(pEditor, f3Make(0.5f, 1.f, 1.f), NODE_GRAPH_TYPE_BOOL);
@@ -3605,7 +3825,15 @@ void uiRemoveNodeGraphEditor(UINodeGraphEditor* pEditor)
     }
     arrfree(pEditor->mViewContextMenu.ppUsersDataArray);
 
+    for (uint32_t i = 0; i < hmlen(pEditor->pHmNodeDescData); i++)
+    {
+        if (pEditor->pHmNodeDescData[i].value.pReflectedUserDataInfo)
+        {
+            uiRemoveReflectedWidgetData(&pEditor->pHmNodeDescData[i].value.mReflectedWidgetData);
+        }
+    }
     hmfree(pEditor->pHmNodeDescData);
+
     hmfree(pEditor->pHmTypeColor);
 
     tf_free(pEditor);
@@ -3797,6 +4025,13 @@ void uiSetNodeDescFlag(UINodeGraphEditor* pEditor, int32_t nodeType, UINodeDescF
     if ((flag & UI_NODE_DESC_FLAG_HIDDEN_CONTEXT_ITEM) != 0)
     {
         generateCreationContextMenu(pEditor);
+    }
+
+    if ((flag & (UI_NODE_DESC_FLAG_DRAW_PORT_REFLECTED | UI_NODE_DESC_FLAG_DRAW_OTHER_REFLECTION)) != 0)
+    {
+        const NGNodeDesc*   pDesc = ngGetNodeDescByType(ngGetNodeGraphDesc(pEditor->pNodeGraphCtx), nodeType);
+        UINodeCustomWidgets customWidgets = pData->mCustomWdigets;
+        calculateNodeDescData(pEditor, pDesc, &customWidgets);
     }
 }
 
@@ -4519,7 +4754,7 @@ void uiLayoutRowPush(float ratioOrWidth) { nk_layout_row_push(getContext(), rati
 
 void uiLayoutRowEnd() { nk_layout_row_end(getContext()); }
 
-float uiGetDefaultHeightPadding() { return DEFAULT_ROW_HEIGHT; }
+float uiGetDefaultRowHeight() { return DEFAULT_ROW_HEIGHT; }
 
 float uiGetDefaultRowPadding() { return getContext()->style.window.spacing.y; }
 
@@ -6915,7 +7150,7 @@ static inline UIWidgetType getReflectedWidgetType(TypeInfoStructMember* pMember)
         }
         else if (strcmp(pMember->pType->pName, "float4") == 0)
         {
-            if (pMember->mFlags & REFLECT_MEMBER_FLAG_COLOR_RGB)
+            if (pMember->mFlags & REFLECT_MEMBER_FLAG_COLOR_RGBA)
             {
                 return WIDGET_TYPE_COLOR_BUTTON;
             }
@@ -7072,6 +7307,340 @@ WidgetData* uiFindReflectedWidgetDataByOffset(ReflectedWidgetData* data, size_t 
     else
     {
         return NULL;
+    }
+}
+
+static bool IsAttributeAllowed(const char* pAttributeName, const char** ppForbiddenAttributes)
+{
+    uint32_t i = 0;
+    while (ppForbiddenAttributes[i] != NULL)
+    {
+        if (!strcmp(pAttributeName, ppForbiddenAttributes[i]))
+            return false;
+        i++;
+    }
+    return true;
+}
+
+#define MAKE_TEXT_WIDGET(Literal, Name)                                \
+    {                                                                  \
+        static bstring  text = {};                                     \
+        static bstring* pText = NULL;                                  \
+        static float4   color = { 1.0f, 1.0f, 1.0f, 1.0f };            \
+        if (!pText)                                                    \
+        {                                                              \
+            text = bconstfromcstr(Literal);                            \
+            pText = &text;                                             \
+        }                                                              \
+        uiDynamicText(pText, color, TEXT_MODE_WRAPPED, ALIGN_WRAPPED); \
+        *isWidgetChanged = false;                                      \
+    }
+
+void uiUpdateBasicWidget(WidgetData* pWidgetData, void* structData, bool* isWidgetChanged, bool* isWidgetHovered)
+{
+    TypeInfoStructMember* pMember = pWidgetData->pMember;
+    static char           labelBuf[256] = {};
+
+    if (pMember->mFlags & REFLECT_MEMBER_FLAG_HIDDEN_NAME)
+    {
+        labelBuf[0] = '\0';
+    }
+    else if (pMember->pDisplayName || pMember->mFlags & REFLECT_MEMBER_FLAG_DISPLAY_NAME_LITERAL)
+    {
+        strcpy(labelBuf, pMember->pDisplayName ? pMember->pDisplayName : pMember->pName);
+    }
+    else
+    {
+        // Create display name from member name
+        uint32_t nameLen = (uint32_t)strlen(pMember->pName);
+        bool     hasPrefix = nameLen >= 2 && (pMember->pName[0] >= 'a' && pMember->pName[1] <= 'Z');
+        uint32_t outIndex = 0;
+        bool     wasUppercase = false, wasNumeric = false;
+        for (uint32_t j = hasPrefix ? 1 : 0; j < nameLen; j++)
+        {
+            char inChar = pMember->pName[j];
+
+            bool uppercase = inChar <= 'Z' && inChar >= 'A';
+            bool numeric = inChar <= '9' && inChar >= '0';
+
+            if (outIndex > 0 && ((!wasUppercase && uppercase) || (!wasNumeric && numeric)))
+            {
+                labelBuf[outIndex++] = ' ';
+            }
+            labelBuf[outIndex++] = inChar;
+
+            wasUppercase = uppercase;
+            wasNumeric = numeric;
+        }
+        labelBuf[outIndex] = 0;
+    }
+
+    bool useLabel = strlen(labelBuf) > 0;
+
+    if (pWidgetData->mType == WIDGET_TYPE_SLIDER_FLOAT)
+    {
+        float min, max;
+        getMemberMinMax(*pMember, &min, &max);
+
+        if (useLabel)
+        {
+            uiLayoutAutoRows(2);
+            if (uiIsNextWidgetHovered())
+                *isWidgetHovered = true;
+            uiLabel(labelBuf, ALIGN_LEFT);
+        }
+        else
+        {
+            uiLayoutAutoRows(1);
+        }
+        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat((float*)structData, min, max, pMember->mStepRate));
+    }
+    else if (pWidgetData->mType == WIDGET_TYPE_DROPDOWN || (pWidgetData->mType == WIDGET_TYPE_SLIDER_INT && pMember->pEnumType != NULL))
+    {
+        TypeInfoEnum* enumType = pWidgetData->mType == WIDGET_TYPE_DROPDOWN ? (TypeInfoEnum*)pMember->pType : pMember->pEnumType;
+
+        if (useLabel)
+        {
+            uiLayoutAutoRows(2);
+            if (uiIsNextWidgetHovered())
+                *isWidgetHovered = true;
+            uiLabel(labelBuf, ALIGN_LEFT);
+        }
+        else
+        {
+            uiLayoutAutoRows(1);
+        }
+        int* v = (int*)structData;
+        int  selected = *v;
+        selected = UI_WIDGET_GET_SELECTED(uiDropdown(enumType->pDisplayNames, (int)enumType->mMemberCount, selected));
+        *isWidgetChanged = selected != *v;
+        *v = selected;
+    }
+    else if (pWidgetData->mType == WIDGET_TYPE_SLIDER_INT)
+    {
+        if (pMember->pType->mSize != 4)
+        {
+            MAKE_TEXT_WIDGET("<Integer bit width was not 32, not supported>", pMember->pType->pName);
+        }
+        else
+        {
+            int32_t min, max;
+            getMemberMinMax(*pMember, &min, &max);
+
+            if (useLabel)
+            {
+                uiLayoutAutoRows(2);
+                if (uiIsNextWidgetHovered())
+                    *isWidgetHovered = true;
+                uiLabel(labelBuf, ALIGN_LEFT);
+            }
+            else
+            {
+                uiLayoutAutoRows(1);
+            }
+            *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderInt((int32_t*)structData, min, max, 1));
+        }
+    }
+    else if (pWidgetData->mType == WIDGET_TYPE_CHECKBOX)
+    {
+        uiLayoutAutoRows(1);
+        if (uiIsNextWidgetHovered())
+            *isWidgetHovered = true;
+        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiCheckbox(labelBuf, (bool*)structData));
+    }
+    else if (pWidgetData->mType == WIDGET_TYPE_SLIDER_FLOAT2)
+    {
+        float2 min, max;
+        getMemberMinMax(*pMember, &min, &max);
+
+        if (useLabel)
+        {
+            uiLayoutAutoRows(5);
+            if (uiIsNextWidgetHovered())
+                *isWidgetHovered = true;
+            uiLabel(labelBuf, ALIGN_LEFT);
+        }
+        else
+        {
+            uiLayoutAutoRows(4);
+        }
+        float2* pMemberFloat2 = (float2*)structData;
+        bool    changed = false;
+
+        changed = UI_WIDGET_IS_CHANGED(uiSliderCursorFloat(&pMemberFloat2->x, min.x, max.x, pMember->mStepRate));
+        changed |= UI_WIDGET_IS_CHANGED(uiSliderFloat(&pMemberFloat2->x, min.x, max.x, pMember->mStepRate));
+        changed |= UI_WIDGET_IS_CHANGED(uiSliderCursorFloat(&pMemberFloat2->y, min.y, max.y, pMember->mStepRate));
+        changed |= UI_WIDGET_IS_CHANGED(uiSliderFloat(&pMemberFloat2->y, min.y, max.y, pMember->mStepRate));
+        *isWidgetChanged = changed;
+    }
+    else if (pWidgetData->mType == WIDGET_TYPE_SLIDER_FLOAT3)
+    {
+        float3 min, max;
+        getMemberMinMax(*pMember, &min, &max);
+
+        uiLayoutAutoRows(4);
+        if (uiIsNextWidgetHovered())
+            *isWidgetHovered = true;
+        uiLabel(labelBuf, ALIGN_LEFT);
+        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat3((float3*)structData, min, max, float3(pMember->mStepRate)));
+    }
+    else if (pWidgetData->mType == WIDGET_TYPE_COLOR3_BUTTON)
+    {
+        if (useLabel)
+        {
+            uiLayoutAutoRows(2);
+            if (uiIsNextWidgetHovered())
+                *isWidgetHovered = true;
+            uiLabel(labelBuf, ALIGN_LEFT);
+        }
+        else
+        {
+            uiLayoutAutoRows(1);
+        }
+        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColor3Button((float3*)structData));
+    }
+    else if (pWidgetData->mType == WIDGET_TYPE_SLIDER_FLOAT4)
+    {
+        float4 min, max;
+        getMemberMinMax(*pMember, &min, &max);
+
+        if (useLabel)
+        {
+            uiLayoutAutoRows(5);
+            uiLabel(labelBuf, ALIGN_LEFT);
+            if (uiIsNextWidgetHovered())
+                *isWidgetHovered = true;
+        }
+        else
+        {
+            uiLayoutAutoRows(4);
+        }
+        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat4((float4*)structData, min, max, float4(pMember->mStepRate)));
+    }
+    else if (pWidgetData->mType == WIDGET_TYPE_COLOR_BUTTON)
+    {
+        if (useLabel)
+        {
+            uiLayoutAutoRows(2);
+            if (uiIsNextWidgetHovered())
+                *isWidgetHovered = true;
+            uiLabel(labelBuf, ALIGN_LEFT);
+        }
+        else
+        {
+            uiLayoutAutoRows(1);
+        }
+        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColorButton((float4*)structData));
+    }
+    else if (pWidgetData->mType == WIDGET_TYPE_GRADIENT_RGBA32)
+    {
+        GradientType* gradientReflection = (GradientType*)structData;
+
+        UIGradientColor uiGradient{};
+        uiGradient.mStartKeyValue = 0.0f;
+        uiGradient.mEndKeyValue = 1.0f;
+        uiGradient.mFixedEndings = true;
+        uiGradient.mMaxKeyCount = MAX_GRADIENT_KEYFRAME_COUNT;
+        uiGradient.pAllocatedKeyCount = &gradientReflection->mAllocatedKeyCount;
+        uiGradient.pSelectedKeyIdx = &gradientReflection->mSelectedKeyIdx;
+        uiGradient.pKeyColors = gradientReflection->mKeyColors;
+        uiGradient.pKeyValues = gradientReflection->mKeyValues;
+
+        if (useLabel)
+        {
+            uiLayoutAutoRows(2);
+            if (uiIsNextWidgetHovered())
+                *isWidgetHovered = true;
+            uiLabel(labelBuf, ALIGN_LEFT);
+        }
+        else
+        {
+            uiLayoutAutoRows(1);
+        }
+        *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiGradientColor4Button(&uiGradient));
+    }
+}
+
+static void updateReflectedWidgetsImpl(WidgetData* widgetDatas, uint32_t startIdx, uint32_t endIdx, void* structData,
+                                       const char** ppForbiddenAttributes)
+{
+    for (uint32_t i = startIdx; i < endIdx; i++)
+    {
+        WidgetData*           pData = widgetDatas + i;
+        TypeInfoStructMember* pMember = pData->pMember;
+        bool                  allowed = ppForbiddenAttributes == NULL || IsAttributeAllowed(pMember->pName, ppForbiddenAttributes);
+
+        if ((!allowed && strcmp(pMember->pType->pName, "float2") != 0 && strcmp(pMember->pType->pName, "float3") &&
+             strcmp(pMember->pType->pName, "float4")) ||
+            !pData->mActive)
+        {
+            if (pData->mType == WIDGET_TYPE_COLLAPSING_HEADER)
+            {
+                i += pData->internalWidgetsCount;
+            }
+            continue;
+        }
+
+        bool* isWidgetChanged = &pData->mChanged;
+        bool  isWidgetHovered = false;
+
+        if (!pMember->pType)
+        {
+            uiLayoutAutoRows(1);
+            MAKE_TEXT_WIDGET("<Unreflected member type>", member.pName);
+        }
+        else
+        {
+            void* pStructData = ((uint8_t*)structData + pMember->mOffsetInStruct);
+            if (pData->mType == WIDGET_TYPE_COLLAPSING_HEADER)
+            {
+                if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBeginWithState(pMember->pName, &pData->mIsCollapsed)))
+                {
+                    updateReflectedWidgetsImpl(widgetDatas, i + 1, i + pData->internalWidgetsCount + 1, pStructData, ppForbiddenAttributes);
+                    uiCollapsingHeaderEnd();
+                }
+                i += pData->internalWidgetsCount;
+            }
+            else
+            {
+                uiUpdateBasicWidget(pData, pStructData, isWidgetChanged, &isWidgetHovered);
+            }
+        }
+
+        if (pMember->pDescription != NULL)
+        {
+            if (isWidgetHovered)
+            {
+                uiTooltipText((const char*)pMember->pDescription);
+            }
+        }
+
+#undef MAKE_TEXT_WIDGET
+    }
+}
+
+// ppForbiddenAttributes - last data must be NULL
+void uiUpdateReflectedWidgets(ReflectedWidgetData* result, TypeInfoStruct* structType, void* structData, const char** ppForbiddenAttributes)
+{
+    UNREF_PARAM(structType);
+
+    for (uint32_t i = 0; i < result->mWidgetCount; i++)
+    {
+        result->pWidgets[i].mChanged = false;
+    }
+    result->mInternalCurrWidgetIndex = 0;
+    updateReflectedWidgetsImpl(result->pWidgets, 0, result->mWidgetCount, structData, ppForbiddenAttributes);
+}
+
+float uiCalculateHeightReflectedWidgets(uint32_t widgetCount)
+{
+    if (widgetCount == 0)
+    {
+        return 0.0f;
+    }
+    else
+    {
+        return uiGetDefaultRowPadding() * (widgetCount - 1) + uiGetDefaultRowHeight() * widgetCount;
     }
 }
 
