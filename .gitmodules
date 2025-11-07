@@ -2,6 +2,7 @@
 	path = Art_Source_3
 	url = ../../Public/Art_Source_3
 	branch = master
+
 [submodule "Documents"]
 	path = Documents
 	url = ../../Private/Documents.git

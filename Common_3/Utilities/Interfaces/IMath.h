@@ -2281,3 +2281,31 @@ static inline void camMatExtractFrustumClipPlanes(const CameraMatrix* vp, Vector
     f4x4ExtractFrustumClipPlanes(vp->mMatrices[MONO_CAMERA_VIEW_INDEX], rcp, lcp, tcp, bcp, fcp, ncp, normalizePlanes);
 #endif // QUEST_VR
 }
+
+//----------------------------------------------------------------------------
+// Cooperative Matrix Helpers
+//----------------------------------------------------------------------------
+
+typedef enum MatrixLayout
+{
+    ROW_MAJOR = 0,
+    COLUMN_MAJOR = 1,
+    MUL_OPTIMAL = 2,
+    OUTER_PRODUCT_OPTIMAL = 3
+} MatrixLayout;
+
+typedef enum MatrixDataType
+{
+    COOP_MAT_SINT16 = 2,
+    COOP_MAT_UINT16 = 3,
+    COOP_MAT_SINT32 = 4,
+    COOP_MAT_UINT32 = 5,
+    COOP_MAT_FLOAT16 = 7,
+    COOP_MAT_FLOAT32 = 8,
+    COOP_MAT_SINT8_T4_PACKED = 16,
+    COOP_MAT_UINT8_T4_PACKED = 17,
+    COOP_MAT_UINT8 = 18,
+    COOP_MAT_SINT8 = 19,
+    COOP_MAT_FLOAT_E4M3 = 20,
+    COOP_MAT_FLOAT_E5M2 = 21
+} MatrixDataType;

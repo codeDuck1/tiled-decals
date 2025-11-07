@@ -258,6 +258,8 @@ DO_DEFINE_GUID(IID_IDXGIAdapter4_Copy, 0x3c8d99d1, 0x4fbf, 0x4181, 0xa8, 0x2c, 0
 DO_DEFINE_GUID(IID_IDXGIFactory6_Copy, 0xc1b6694f, 0xff09, 0x44a9, 0xb0, 0x3c, 0x77, 0x90, 0x0a, 0x0a, 0x1d, 0x17);
 DO_DEFINE_GUID(IID_ID3D12InfoQueue1_Copy, 0x2852dd88, 0xb484, 0x4c0c, 0xb6, 0xb1, 0x67, 0x16, 0x85, 0x00, 0xe6, 0x00);
 DO_DEFINE_GUID(IID_IDXGIOutput6_Copy, 0x068346e8, 0xaaec, 0x4b84, 0xad, 0xd7, 0x13, 0x7f, 0x51, 0x3f, 0x77, 0xa1);
+DO_DEFINE_GUID(IID_ID3D12DevicePreview_Copy, 0x55ea41d3, 0x6bf5, 0x4332, 0xbb, 0xf9, 0x90, 0x5e, 0x6b, 0x4e, 0x29, 0x30);
+DO_DEFINE_GUID(IID_ID3D12GraphicsCommandListPreview_Copy, 0x536d9bb6, 0x9eee, 0x4c75, 0x86, 0xe8, 0xe2, 0x9e, 0x29, 0xe0, 0x8e, 0xd3);
 #undef DO_DEFINE_GUID
 
 //-V:SAFE_FREE:779
@@ -838,7 +840,7 @@ static void AddRtv(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Res
     }
     D3D12_RENDER_TARGET_VIEW_DESC rtvDesc = { 0 };
     D3D12_RESOURCE_DESC           desc;
-    COM_CALL(GetDesc, pResource, &desc);
+    D3D12_GET_DESC(pResource, &desc);
     D3D12_RESOURCE_DIMENSION type = desc.Dimension;
 
     rtvDesc.Format = format;
@@ -943,7 +945,7 @@ static void AddDsv(Renderer* pRenderer, DescriptorHeap* pOptionalHeap, ID3D12Res
 
     D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = { 0 };
     D3D12_RESOURCE_DESC           desc;
-    COM_CALL(GetDesc, pResource, &desc);
+    D3D12_GET_DESC(pResource, &desc);
     D3D12_RESOURCE_DIMENSION type = desc.Dimension;
 
     dsvDesc.Format = format;
@@ -1919,6 +1921,25 @@ static void QueryRaytracingSupport(ID3D12Device* pDevice, GpuDesc* pGpuDesc)
 #endif
 }
 
+static void QueryCooperativeVectorSupport(ID3D12Device* pDevice, GpuDesc* pGpuDesc)
+{
+    UNREF_PARAM(pDevice);
+    UNREF_PARAM(pGpuDesc);
+#if defined(D3D12_COOP_VECTORS_AVAILABLE)
+    ASSERT(pDevice);
+    D3D12_FEATURE_DATA_D3D12_OPTIONS_EXPERIMENTAL optsExp = { 0 };
+    HRESULT hresVectors = COM_CALL(CheckFeatureSupport, pDevice, D3D12_FEATURE_D3D12_OPTIONS_EXPERIMENTAL, &optsExp, sizeof(optsExp));
+    D3D12_FEATURE_DATA_SHADER_MODEL shadModel = { D3D_SHADER_MODEL_6_9 };
+    HRESULT hresShaders = COM_CALL(CheckFeatureSupport, pDevice, (D3D12_FEATURE)D3D12_FEATURE_SHADER_MODEL, &shadModel, sizeof(shadModel));
+    // Currently the cooperative vectors feature requires both the experimental options and a shader model 6.9
+    if (SUCCEEDED(hresVectors) && SUCCEEDED(hresShaders))
+    {
+        pGpuDesc->mCoopVectorsSupported = (optsExp.CooperativeVectorTier != D3D12_COOPERATIVE_VECTOR_TIER_NOT_SUPPORTED &&
+                                           shadModel.HighestShaderModel >= D3D_SHADER_MODEL_6_9);
+    }
+#endif
+}
+
 static void QueryWorkGraphSupport(ID3D12Device* pDevice, GpuDesc* pGpuDesc)
 {
     UNREF_PARAM(pDevice);
@@ -2051,6 +2072,7 @@ void QueryGpuDesc(ID3D12Device* pDevice, const DXGPUInfo* pDXGPUInfo, GpuDesc* p
     QueryRaytracingSupport(pDevice, pGpuDesc);
     QueryWorkGraphSupport(pDevice, pGpuDesc);
     Query64BitAtomicsSupport(pDevice, pGpuDesc);
+    QueryCooperativeVectorSupport(pDevice, pGpuDesc);
 }
 
 static void InitializeBufferDesc(Renderer* pRenderer, const BufferDesc* pDesc, D3D12_RESOURCE_DESC* desc)
@@ -2270,6 +2292,16 @@ static HRESULT EnableExperimentalShaderModels()
 
     return d3d12dll_EnableExperimentalFeatures(1, &D3D12ExperimentalShaderModelsID, NULL, NULL);
 }
+
+#if defined(D3D12_COOP_VECTORS_AVAILABLE)
+static HRESULT EnableExperimentalCooperativeVectors()
+{
+    // Enables both the reqired shader model and the cooperative vectors feature
+    const GUID features[2] = { D3D12ExperimentalShaderModels, D3D12CooperativeVectorExperiment };
+    return d3d12dll_EnableExperimentalFeatures(2, &features[0], NULL, NULL);
+}
+#endif
+
 #endif
 
 #if defined(XBOX)
@@ -2611,8 +2643,13 @@ void initRendererContext(const char* appName, const RendererContextDesc* pDesc, 
         ASSERT(false);
         return;
     }
-
     ASSERT(pContext->mGpuCount);
+
+#if defined(D3D12_COOP_VECTORS_AVAILABLE)
+    // Enable experimental features before the device creation, these need to be changed based on the SDK version
+    EnableExperimentalCooperativeVectors();
+#endif
+
     DXGPUInfo gpuDesc[MAX_MULTIPLE_GPUS] = { 0 };
 
     util_enumerate_gpus(pContext->mDx.pDXGIFactory, &pContext->mGpuCount, gpuDesc, NULL);
@@ -2735,8 +2772,8 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
                 return;
             }
 
-            // If the device doesn't support SM6 or Wave Intrinsics, try enabling the experimental feature for Shader Model 6 and creating
-            // the device again.
+            // If the device doesn't support SM6 or Wave Intrinsics, try enabling the experimental feature for Shader Model 6 and
+            // creating the device again.
             if (shaderModelSupport.HighestShaderModel != D3D_SHADER_MODEL_6_0 || waveIntrinsicsSupport.WaveOps == FALSE)
             {
                 RENDERDOC_API_1_1_2* rdoc_api = NULL;
@@ -2751,8 +2788,8 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
                 // If RenderDoc is connected shader model 6 is not detected but it still works
                 if (!rdoc_api || !rdoc_api->IsTargetControlConnected())
                 {
-                    // If the device still doesn't support SM6 or Wave Intrinsics after enabling the experimental feature, you could set up
-                    // your application to use the highest supported shader model. For simplicity we just exit the application here.
+                    // If the device still doesn't support SM6 or Wave Intrinsics after enabling the experimental feature, you could set
+                    // up your application to use the highest supported shader model. For simplicity we just exit the application here.
                     if (shaderModelSupport.HighestShaderModel < D3D_SHADER_MODEL_6_0 ||
                         (waveIntrinsicsSupport.WaveOps == FALSE && !SUCCEEDED(EnableExperimentalShaderModels())))
                     {
@@ -2763,9 +2800,9 @@ void initRenderer(const char* appName, const RendererDesc* pDesc, Renderer** ppR
                 }
                 else
                 {
-                    LOGF(eWARNING,
-                         "\nRenderDoc does not support SM 6.0 or higher. Application might work but you won't be able to debug the SM 6.0+ "
-                         "shaders or view their bytecode.");
+                    LOGF(eWARNING, "\nRenderDoc does not support SM 6.0 or higher. Application might work but you won't be able to "
+                                   "debug the SM 6.0+ "
+                                   "shaders or view their bytecode.");
                 }
             }
         }
@@ -3761,7 +3798,7 @@ void addTexture(Renderer* pRenderer, const TextureDesc* pDesc, Texture** ppTextu
     }
     else
     {
-        COM_CALL(GetDesc, pTexture->mDx.pResource, &desc);
+        D3D12_GET_DESC(pTexture->mDx.pResource, &desc);
         if (pDesc->mFormat == TinyImageFormat_UNDEFINED)
         {
             LOGF(eWARNING, "Unsupported format is passed in. If requested,  views will be created in backing resource's format.");
@@ -4046,7 +4083,7 @@ void addRenderTarget(Renderer* pRenderer, const RenderTargetDesc* pDesc, RenderT
     addTexture(pRenderer, &textureDesc, &pRenderTarget->pTexture);
 
     D3D12_RESOURCE_DESC desc = { 0 };
-    COM_CALL(GetDesc, pRenderTarget->pTexture->mDx.pResource, &desc);
+    D3D12_GET_DESC(pRenderTarget->pTexture->mDx.pResource, &desc);
 
     uint32_t handleCount = desc.MipLevels;
     if ((pDesc->mDescriptors & DESCRIPTOR_TYPE_RENDER_TARGET_ARRAY_SLICES) ||
@@ -5884,7 +5921,7 @@ void cmdUpdateSubresource(Cmd* pCmd, Texture* pTexture, Buffer* pSrcBuffer, cons
     uint32_t subresource =
         CALC_SUBRESOURCE_INDEX(pDesc->mMipLevel, pDesc->mArrayLayer, 0, pTexture->mMipLevels, pTexture->mArraySizeMinusOne + 1);
     D3D12_RESOURCE_DESC resourceDesc;
-    COM_CALL(GetDesc, pTexture->mDx.pResource, &resourceDesc);
+    D3D12_GET_DESC(pTexture->mDx.pResource, &resourceDesc);
 
     D3D12_TEXTURE_COPY_LOCATION src = {
         .Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
@@ -5908,7 +5945,7 @@ void cmdCopySubresource(Cmd* pCmd, Buffer* pDstBuffer, Texture* pTexture, const 
     uint32_t subresource =
         CALC_SUBRESOURCE_INDEX(pDesc->mMipLevel, pDesc->mArrayLayer, 0, pTexture->mMipLevels, pTexture->mArraySizeMinusOne + 1);
     D3D12_RESOURCE_DESC resourceDesc;
-    COM_CALL(GetDesc, pTexture->mDx.pResource, &resourceDesc);
+    D3D12_GET_DESC(pTexture->mDx.pResource, &resourceDesc);
 
     D3D12_TEXTURE_COPY_LOCATION src = {
         .Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
@@ -6384,6 +6421,60 @@ void cmdDispatchWorkgraph(Cmd* pCmd, const DispatchGraphDesc* pDesc)
     COM_CALL(DispatchGraph, cmd, &dispatchDesc);
 
     SAFE_RELEASE(cmd);
+}
+#endif
+#if defined(D3D12_COOP_VECTORS_AVAILABLE)
+void cmdConvertCoopMat(Renderer* pRenderer, Cmd* pCmd, MatrixConvertionDesc* pDesc, const uint32_t descCount)
+{
+    D3D12_LINEAR_ALGEBRA_MATRIX_CONVERSION_INFO* allConvDesc =
+        (D3D12_LINEAR_ALGEBRA_MATRIX_CONVERSION_INFO*)tf_calloc(descCount, sizeof(D3D12_LINEAR_ALGEBRA_MATRIX_CONVERSION_INFO));
+    ID3D12DevicePreview* device = NULL;
+    HRESULT              hres = E_FAIL;
+
+    for (uint32_t i = 0; i < descCount; i++)
+    {
+        bool inputLayoutOptimal =
+            (pDesc[i].mInputMatrixDesc.mLayout == MUL_OPTIMAL || pDesc[i].mInputMatrixDesc.mLayout == OUTER_PRODUCT_OPTIMAL);
+        bool outputLayoutOptimal =
+            (pDesc[i].mOutputMatrixDesc.mLayout == MUL_OPTIMAL || pDesc[i].mOutputMatrixDesc.mLayout == OUTER_PRODUCT_OPTIMAL);
+        D3D12_LINEAR_ALGEBRA_MATRIX_CONVERSION_INFO convDesc = {
+            // DestInfo
+            { outputLayoutOptimal ? 0 : pDesc[i].mWidth * pDesc[i].mHeight * pDesc[i].mOutputMatrixDesc.mElemSize,
+              (D3D12_LINEAR_ALGEBRA_MATRIX_LAYOUT)pDesc[i].mOutputMatrixDesc.mLayout,
+              outputLayoutOptimal ? 0 : pDesc[i].mWidth * pDesc[i].mOutputMatrixDesc.mElemSize, pDesc[i].mWidth, pDesc[i].mHeight,
+              (D3D12_LINEAR_ALGEBRA_DATATYPE)pDesc[i].mOutputMatrixDesc.mDataType },
+
+            // SrcInfo
+            { inputLayoutOptimal ? 0 : pDesc[i].mWidth * pDesc[i].mHeight * pDesc[i].mInputMatrixDesc.mElemSize,
+              (D3D12_LINEAR_ALGEBRA_DATATYPE)pDesc[i].mInputMatrixDesc.mDataType,
+              (D3D12_LINEAR_ALGEBRA_MATRIX_LAYOUT)pDesc[i].mInputMatrixDesc.mLayout,
+              inputLayoutOptimal ? 0 : pDesc[i].mWidth * pDesc[i].mInputMatrixDesc.mElemSize },
+
+            // DataDesc
+            { pDesc[i].mOutputMatrixDesc.mMatrixBuffer->mDx.mGpuAddress + pDesc[i].mOutputMatrixDesc.mOffset,
+              pDesc[i].mInputMatrixDesc.mMatrixBuffer->mDx.mGpuAddress + pDesc[i].mInputMatrixDesc.mOffset }
+        };
+        allConvDesc[i] = convDesc;
+        hres = COM_CALL(QueryInterface, pRenderer->mDx.pDevice, IID_REF(ID3D12DevicePreview_Copy), &device);
+        if (!SUCCEEDED(hres))
+        {
+            ASSERTFAIL("ID3D12DevicePreview query failed");
+            return;
+        }
+        COM_CALL(GetLinearAlgebraMatrixConversionDestinationInfo, device, &allConvDesc[i].DestInfo);
+    }
+    ID3D12GraphicsCommandListPreview* cmd = NULL;
+    hres = COM_CALL(QueryInterface, pCmd->mDx.pCmdList, IID_REF(ID3D12GraphicsCommandListPreview_Copy), &cmd);
+    if (!SUCCEEDED(hres))
+    {
+        ASSERTFAIL("ID3D12GraphicsCommandListPreview query failed");
+        return;
+    }
+    COM_CALL(ConvertLinearAlgebraMatrix, cmd, allConvDesc, descCount);
+
+    SAFE_RELEASE(device);
+    SAFE_RELEASE(cmd);
+    tf_free(allConvDesc);
 }
 #endif
 /************************************************************************/

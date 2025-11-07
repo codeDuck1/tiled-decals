@@ -263,3 +263,6 @@ Examples_3/Unit_Tests/src/41_CPUCompute/compare_images_handrolled.h
 **/clang-tools/out-files.txt
 Common_3/Utilities/Math/MathLibrary.h
 Art/*
+
+#Preview SDK
+!Common_3/Graphics/ThirdParty/OpenSource/Direct3d12AgilityPreview/*

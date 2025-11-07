@@ -83,13 +83,21 @@ if exist "$(IntDir)ISPC\*.o" (
 	  <AdditionalDependencies>$(IntDir)ISPC/objlist.a;%(AdditionalDependencies)</AdditionalDependencies>
 	</Link>
   </ItemDefinitionGroup>
+  <PropertyGroup Condition="'$(Platform)' == 'x64'">
+    <!-- Update to change the SDK version -->
+    <D3D12AgilitySdkVersion>715</D3D12AgilitySdkVersion>
+    <UsePreviewAgility>false</UsePreviewAgility>
+    <!-- Update if the newer preview SDK version is required -->
+    <UsePreviewAgility Condition="'$(D3D12AgilitySdkVersion)'=='717'">true</UsePreviewAgility>
+  </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Platform)' == 'x64'">
     <ClCompile>
       <!-- When updating the sdk, you should only need to change the values in this file, and to copy the DLLs in the game/pc/D3D12 directory -->
       <!-- General -->
       <PreprocessorDefinitions>
         D3D12_AGILITY_SDK=1;
-        D3D12_AGILITY_SDK_VERSION=715;
+        D3D12_AGILITY_SDK_VERSION=$(D3D12AgilitySdkVersion);
+        USE_PREVIEW_AGILITY=$(UsePreviewAgility);
         %(PreprocessorDefinitions)
       </PreprocessorDefinitions>
     </ClCompile>

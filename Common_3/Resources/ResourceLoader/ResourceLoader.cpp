@@ -1149,6 +1149,12 @@ static UploadFunctionResult loadBuffer(Renderer* pRenderer, CopyEngine* pCopyEng
 
 static UploadFunctionResult updateTexture(Renderer* pRenderer, CopyEngine* pCopyEngine, const TextureUpdateDescInternal& texUpdateDesc)
 {
+    ResourceState copyDestState = (pCopyEngine->pQueue->mType == QUEUE_TYPE_TRANSFER) ? RESOURCE_STATE_COMMON : RESOURCE_STATE_COPY_DEST;
+#ifdef VULKAN
+    // Vulkan requires copy dest
+    copyDestState = RESOURCE_STATE_COPY_DEST;
+#endif
+
     // When this call comes from updateResource, staging buffer data is already filled
     // All that is left to do is record and execute the Copy commands
     bool                  dataAlreadyFilled = texUpdateDesc.mRange.pBuffer ? true : false;
@@ -1169,9 +1175,9 @@ static UploadFunctionResult updateTexture(Renderer* pRenderer, CopyEngine* pCopy
     uint64_t offset = 0;
 
     Cmd* cmd = texUpdateDesc.pCmd ? texUpdateDesc.pCmd : acquireCmd(pCopyEngine);
-    if (IssueTextureCopyBarriers() && texUpdateDesc.mCurrentState != RESOURCE_STATE_COPY_DEST)
+    if (IssueTextureCopyBarriers() && texUpdateDesc.mCurrentState != copyDestState)
     {
-        TextureBarrier barrier = { texture, texUpdateDesc.mCurrentState, RESOURCE_STATE_COPY_DEST };
+        TextureBarrier barrier = { texture, texUpdateDesc.mCurrentState, copyDestState };
         cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
     }
 
@@ -1198,6 +1204,10 @@ static UploadFunctionResult updateTexture(Renderer* pRenderer, CopyEngine* pCopy
 
     if (!upload.pData)
     {
+        if (stream.pIO)
+        {
+            fsCloseStream(&stream);
+        }
         return UPLOAD_FUNCTION_RESULT_STAGING_BUFFER_FULL;
     }
 
@@ -1250,6 +1260,10 @@ static UploadFunctionResult updateTexture(Renderer* pRenderer, CopyEngine* pCopy
                 bool ret = util_get_surface_info(w, h, fmt, &dstNumBytes, &dstRowBytes, &dstNumRows);
                 if (!ret)
                 {
+                    if (stream.pIO)
+                    {
+                        fsCloseStream(&stream);
+                    }
                     return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
                 }
 
@@ -1282,6 +1296,10 @@ static UploadFunctionResult updateTexture(Renderer* pRenderer, CopyEngine* pCopy
                             ssize_t bytesRead = fsReadFromStream(&stream, dstData + r * dstSubRowPitch, srcRowBytes);
                             if (bytesRead != srcRowBytes)
                             {
+                                if (stream.pIO)
+                                {
+                                    fsCloseStream(&stream);
+                                }
                                 return UPLOAD_FUNCTION_RESULT_INVALID_REQUEST;
                             }
                         }
@@ -1319,9 +1337,9 @@ static UploadFunctionResult updateTexture(Renderer* pRenderer, CopyEngine* pCopy
         }
     }
 
-    if (IssueTextureCopyBarriers() && texUpdateDesc.mCurrentState != RESOURCE_STATE_COPY_DEST)
+    if (IssueTextureCopyBarriers() && texUpdateDesc.mCurrentState != copyDestState)
     {
-        TextureBarrier barrier = { texture, RESOURCE_STATE_COPY_DEST, texUpdateDesc.mCurrentState };
+        TextureBarrier barrier = { texture, copyDestState, texUpdateDesc.mCurrentState };
         cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
     }
 
@@ -1336,6 +1354,11 @@ static UploadFunctionResult updateTexture(Renderer* pRenderer, CopyEngine* pCopy
 static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEngine, const UpdateRequest& pTextureUpdate)
 {
     const TextureLoadDescInternal* pTextureDesc = &pTextureUpdate.texLoadDesc;
+    ResourceState copyDestState = (pCopyEngine->pQueue->mType == QUEUE_TYPE_TRANSFER) ? RESOURCE_STATE_COMMON : RESOURCE_STATE_COPY_DEST;
+#ifdef VULKAN
+    // Vulkan requires copy dest
+    copyDestState = RESOURCE_STATE_COPY_DEST;
+#endif
 
     if (pTextureDesc->mForceReset)
     {
@@ -1344,7 +1367,7 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
         if (IssueExplicitInitialStateBarrier())
         {
             Cmd*           cmd = acquireCmd(pCopyEngine);
-            TextureBarrier barrier = { texture, RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_COPY_DEST };
+            TextureBarrier barrier = { texture, RESOURCE_STATE_UNDEFINED, copyDestState };
             cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
         }
 
@@ -1362,12 +1385,12 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
         updateDesc.mMipLevels = texture->mMipLevels;
         updateDesc.pTexture = texture;
         updateDesc.mRange = range;
-        updateDesc.mCurrentState = RESOURCE_STATE_COPY_DEST;
+        updateDesc.mCurrentState = copyDestState;
         updateTexture(pRenderer, pCopyEngine, updateDesc);
 
-        if (IssueTextureCopyBarriers() && pTextureDesc->mStartState != RESOURCE_STATE_COPY_DEST)
+        if (IssueTextureCopyBarriers() && pTextureDesc->mStartState != copyDestState)
         {
-            TextureBarrier barrier = { texture, RESOURCE_STATE_COPY_DEST, pTextureDesc->mStartState };
+            TextureBarrier barrier = { texture, copyDestState, pTextureDesc->mStartState };
             Cmd*           cmd = acquirePostCopyBarrierCmd(pCopyEngine);
             cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
         }
@@ -1512,7 +1535,7 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
         ResourcePlacement placement = {};
         if (success)
         {
-            textureDesc.mStartState = RESOURCE_STATE_COPY_DEST;
+            textureDesc.mStartState = copyDestState;
             textureDesc.mNodeIndex = pTextureDesc->mNodeIndex;
             textureDesc.pPlacement = pTextureDesc->pPlacement;
 
@@ -1563,11 +1586,11 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 
             updateDesc.mStream = stream;
             updateDesc.mBaseMipLevel = 0;
-            updateDesc.mCurrentState = RESOURCE_STATE_COPY_DEST;
+            updateDesc.mCurrentState = copyDestState;
 
             if (IssueExplicitInitialStateBarrier())
             {
-                TextureBarrier barrier = { updateDesc.pTexture, RESOURCE_STATE_UNDEFINED, RESOURCE_STATE_COPY_DEST };
+                TextureBarrier barrier = { updateDesc.pTexture, RESOURCE_STATE_UNDEFINED, copyDestState };
                 Cmd*           cmd = acquireCmd(pCopyEngine);
                 cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
             }
@@ -1576,7 +1599,7 @@ static UploadFunctionResult loadTexture(Renderer* pRenderer, CopyEngine* pCopyEn
 
             if (IssueTextureCopyBarriers() && UPLOAD_FUNCTION_RESULT_COMPLETED == res && postBarrierToShaderResource)
             {
-                TextureBarrier barrier = { updateDesc.pTexture, RESOURCE_STATE_COPY_DEST, RESOURCE_STATE_SHADER_RESOURCE };
+                TextureBarrier barrier = { updateDesc.pTexture, copyDestState, RESOURCE_STATE_SHADER_RESOURCE };
                 Cmd*           cmd = acquirePostCopyBarrierCmd(pCopyEngine);
                 cmdResourceBarrier(cmd, 0, NULL, 1, &barrier, 0, NULL);
             }

@@ -75,3 +75,81 @@ bool hit##HasHitCandidates = hit.Proceed();
 #define RayQueryCandidateGeometryIndex(hit) (hit.CandidateGeometryIndex())
 
 #endif
+#if FT_COOP_VECTORS && !defined(TARGET_SCARLETT) && !defined(TARGET_XBOX)
+#include "../../../Graphics/ThirdParty/OpenSource/DirectXShaderCompiler/inc/hlsl/dx/linalg.h"
+// Data Types
+#define COOP_DT_SINT16           dx::linalg::DATA_TYPE_SINT16
+#define COOP_DT_UINT16           dx::linalg::DATA_TYPE_UINT16
+#define COOP_DT_SINT32           dx::linalg::DATA_TYPE_SINT32
+#define COOP_DT_UINT32           dx::linalg::DATA_TYPE_UINT32
+#define COOP_DT_FLOAT16          dx::linalg::DATA_TYPE_FLOAT16
+#define COOP_DT_FLOAT32          dx::linalg::DATA_TYPE_FLOAT32
+#define COOP_DT_SINT8_T4_PACKED  dx::linalg::DATA_TYPE_SINT8_T4_PACKED
+#define COOP_DT_UINT8_T4_PACKED  dx::linalg::DATA_TYPE_UINT8_T4_PACKED
+#define COOP_DT_UINT8            dx::linalg::DATA_TYPE_UINT8
+#define COOP_DT_SINT8            dx::linalg::DATA_TYPE_SINT8
+#define COOP_DT_FLOAT8_E4M3      dx::linalg::DATA_TYPE_FLOAT8_E4M3
+#define COOP_DT_FLOAT8_E5M2      dx::linalg::DATA_TYPE_FLOAT8_E5M2
+
+// Matrix Layouts
+#define COOP_LAYOUT_ROW_MAJOR             dx::linalg::MATRIX_LAYOUT_ROW_MAJOR
+#define COOP_LAYOUT_COLUMN_MAJOR          dx::linalg::MATRIX_LAYOUT_COLUMN_MAJOR
+#define COOP_LAYOUT_MUL_OPTIMAL           dx::linalg::MATRIX_LAYOUT_MUL_OPTIMAL
+#define COOP_LAYOUT_OUTER_PRODUCT_OPTIMAL dx::linalg::MATRIX_LAYOUT_OUTER_PRODUCT_OPTIMAL
+
+// Types
+#define MatrixRef(coopDT, dimM, dimK, layout) \
+    dx::linalg::MatrixRef<coopDT, dimM, dimK, layout>
+
+#define RWMatrixRef(coopDT, dimM, dimK, layout) \
+    dx::linalg::RWMatrixRef<coopDT, dimM, dimK, layout>
+
+#define MatrixRefTranspose(coopDT, dimM, dimK, layout) \
+    dx::linalg::MatrixRef<coopDT, dimM, dimK, layout, true>
+
+#define RWMatrixRefTranspose(coopDT, dimM, dimK, layout) \
+    dx::linalg::RWMatrixRef<coopDT, dimM, dimK, layout, true>
+
+#define VectorRef(coopDT) \
+    dx::linalg::VectorRef<coopDT>
+
+#define RWVectorRef(coopDT) \
+    dx::linalg::RWVectorRef<coopDT>
+
+#define CoopInterpretedVector(elemType, count, coopDT) \
+    dx::linalg::InterpretedVector<elemType, count, coopDT>
+
+
+// Construct interpreted vector
+#define CoopVecMake(vec, elemType, count, coopDT) \
+    dx::linalg::MakeInterpretedVector<coopDT, elemType, count>(vec)
+
+// Matrix * Vector multiply
+#define CoopVecMul(outType, inType, inCount, matBufType, coopDT, matDT, dimM, dimK, layout, transpose, matrix, vector) \
+    dx::linalg::Mul<outType, inType, inCount, matBufType, coopDT, matDT, dimM, dimK, layout, transpose>(matrix, vector)
+
+#define CoopVecMulSimple(outType, matrixRef, interpVec) \
+    dx::linalg::Mul< \
+        outType \
+    >(matrixRef, interpVec)
+
+// Matrix * Vector + Bias
+#define CoopVecMulAdd(outType, inType, inCount, matBufType, coopDT, matDT, dimM, dimK, layout, transpose, biasBufType, biasDT, matrix, vector, bias) \
+    dx::linalg::MulAdd<outType, inType, inCount, matBufType, coopDT, matDT, dimM, dimK, layout, transpose, biasBufType, biasDT>(matrix, vector, bias)
+
+#define CoopVecMulAddSimple(outType, matrixRef, interpVec, biasRef) \
+    dx::linalg::MulAdd< \
+        outType \
+    >(matrixRef, interpVec, biasRef)
+
+// Outer product accumulate
+#define CoopVecOuterProductAccumulate(elemType, dimM, dimN, coopDT, layout, vec1, vec2, matrixRef) \
+    dx::linalg::OuterProductAccumulate<elemType, dimM, dimN, coopDT, layout>(vec1, vec2, matrixRef)
+
+#define CoopVecOuterProductAccumulateSimple(vec1, vec2, matrixRef) \
+    dx::linalg::OuterProductAccumulate(vec1, vec2, matrixRef)
+
+// Vector accumulate
+#define CoopVecAccumulate(vec, buffer, offset) \
+    dx::linalg::VectorAccumulate(vec, buffer, offset)
+#endif

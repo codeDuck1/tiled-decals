@@ -41,12 +41,6 @@ typedef struct GeoMetadataBlob
     char*  pGeoNames;
 } GeoMetadataBlob;
 
-#define MAX_TEXTURE_BUNDLES          0xFFFF
-#define GET_COLOR_TEXID(bundleID)    (TextureID)(bundleID & 0xFFFF)
-#define GET_SPEC_TEXID(bundleID)     (TextureID)((bundleID >> 16) & 0xFFFF)
-#define GET_NORMAL_TEXID(bundleID)   (TextureID)((bundleID >> 32) & 0xFFFF)
-#define GET_MATERIAL_FLAGS(bundleID) (TextureID)((bundleID >> 48) & 0xFFFF)
-
 typedef uint16_t MaterialFlags;
 enum MaterialFlagBits
 {
