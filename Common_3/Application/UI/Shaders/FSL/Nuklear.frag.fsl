@@ -36,12 +36,16 @@ float4 PS_MAIN( PS_INPUT In )
 {
 	INIT_MAIN;
 	float4 Out = f4(0);
+
+	// we convert from sRGB to linear after vertex stage, to make color more contrast for UI. (It's usual for editors)
+	float gammaCoef = gUniformBlock.GammaCoef;
+	float4 inputColor = float4(pow(In.col.r, gammaCoef), pow(In.col.g, gammaCoef), pow(In.col.b, gammaCoef), In.col.a);
 #ifdef DRAW_FONT
 	float4 s = float4(1.0f, 1.0f, 1.0f, SampleTex2D(gTexture, gSamplerBilinearClamp, In.uv).r);
-	Out = In.col * s;
+	Out = inputColor * s;
 #else
 	#if SAMPLE_COUNT == 1
-		Out = In.col;
+		Out = inputColor;
 		Out *= SampleTex2D(gTexture, gSamplerBilinearClamp, In.uv);
 	#else
 		GetDimensionsMS(gTexture, texSize);
@@ -50,8 +54,9 @@ float4 PS_MAIN( PS_INPUT In )
 		{
 			Out += LoadTex2DMS(gTexture, gSamplerBilinearClamp, coord, s);
 		}
-		Out = In.col * (Out / SAMPLE_COUNT);
+		Out = inputColor * (Out / SAMPLE_COUNT);
 	#endif
 #endif
+
 	RETURN(Out);
 }
