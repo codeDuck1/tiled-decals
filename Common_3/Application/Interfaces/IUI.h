@@ -390,8 +390,6 @@ FORGE_API UIWidgetInteraction uiColorSliderRGBA8(uint32_t* color);
 FORGE_API UIWidgetInteraction uiColorSliderRGBA32(float4* color);
 FORGE_API UIWidgetInteraction uiHistogram(float start, float end, float binInterval, const float* values, size_t count);
 FORGE_API UIWidgetInteraction uiPlotLines(const float* values, size_t count, float minValue, float maxValue, bool showPoints);
-FORGE_API UIWidgetInteraction uiColorPicker(float4* color);
-FORGE_API UIWidgetInteraction uiColor3Picker(float3* color);
 FORGE_API UIWidgetInteraction uiColorButton(float4* color);
 FORGE_API UIWidgetInteraction uiColor3Button(float3* color);
 FORGE_API UIWidgetInteraction uiGradientColor3Button(UIGradientColor* gradientData);

@@ -98,6 +98,7 @@
 #define MAX_WIDGET_GROUP_INDEX_STACK_SIZE 32
 
 #define UI_FLOAT_EPSILON                  1e-7f
+#define UI_COLOR_GAMMA_CORRECTION         2.2f
 
 static const uint32_t MAX_FRAMES = 3;
 static const uint32_t MAX_UI_FONTS = 10u;
@@ -386,6 +387,13 @@ typedef struct UserInterface
     uint64_t          mCurrEditorButtonID = 0;
     uint64_t          mCurrentlyOpenEditorButton = (uint64_t)-1;
     UIPopupEditorType mCurrentlyOpenEditorType = UI_POPOP_EDITOR_NONE;
+
+    struct ColorPickerEditorData
+    {
+        int32_t mType;
+    };
+
+    ColorPickerEditorData mColorPickerEditorData;
 
     UIMessageBoxInfo mMessageBoxInfo = {};
     struct UIMessageBoxData
@@ -1511,10 +1519,325 @@ UIWidgetInteraction uiPlotLines(const float* values, size_t count, float minValu
     return result;
 }
 
-static UIWidgetInteraction colorPickerImpl(const char* label, UIWidgetType type, float* r, float* g, float* b, float* a,
-                                           nk_color_format format)
+static bool doRGBColorPicker(struct nk_colorf* pColor, bool drawCircle)
 {
-    UIWidgetInteraction result;
+    bool wasChanged = false;
+
+    struct nk_context*        ctx = getContext();
+    struct nk_panel*          layout = ctx->current->layout;
+    struct nk_command_buffer* o = &ctx->current->buffer;
+    struct nk_rect            content;
+
+    enum nk_widget_layout_states state = nk_widget(&content, ctx);
+    if (!state)
+        return false;
+    const struct nk_input* in = (state == NK_WIDGET_ROM || state == NK_WIDGET_DISABLED || layout->flags & NK_WINDOW_ROM) ? 0 : &ctx->input;
+
+    const float    border = ctx->style.gradient.border;
+    const nk_color borderColor = ctx->style.gradient.border_color;
+    const float    colorFactorBackground = ctx->style.gradient.color_factor_background;
+
+    float barSize = ctx->style.font->height * 2;
+
+    struct nk_rect mainMatrix = nk_rect(content.x, content.y, content.h, content.h);
+    struct nk_rect bar = nk_rect(mainMatrix.x + mainMatrix.w + uiGetDefaultRowPadding(), content.y, barSize, mainMatrix.h);
+
+    float hsva[4];
+    nk_colorf_hsva_f(&hsva[0], &hsva[1], &hsva[2], &hsva[3], *pColor);
+
+    const struct nk_color black_trans = { 0, 0, 0, 0 };
+
+    // main matrix
+    {
+        nk_override_anti_aliasing(o, true, NK_ANTI_ALIASING_ON);
+
+        struct nk_rect borderBound = mainMatrix;
+
+        float  radius = mainMatrix.w / 2;
+        float2 center = f2Make(mainMatrix.x + radius + 0.5f, mainMatrix.y + radius + 0.5f);
+
+        if (drawCircle)
+        {
+            if (nk_button_behavior(&ctx->last_widget_state, mainMatrix, in, NK_BUTTON_REPEATER))
+            {
+                float2 dir = f2Make(in->mouse.pos.x - center.x, in->mouse.pos.y - center.y);
+                float2 nDir = f2Normalize(dir);
+                hsva[0] = atan2f(nDir.y, nDir.x) / (2 * PI);
+                if (hsva[0] < 0)
+                    hsva[0] += 1.0f;
+                hsva[1] = NK_SATURATE(f2Length(dir) / radius);
+                wasChanged = true;
+            }
+
+            for (uint32_t i = 0; i < 64; i++)
+            {
+                float  currCoef = (float)i / 64;
+                float  nextCoef = (float)(i + 1) / 64;
+                float2 currPos = f2Make(center.x + radius * cosf(currCoef * 2 * PI), center.y + radius * sinf(currCoef * 2 * PI));
+                float2 nextPos = f2Make(center.x + radius * cosf(nextCoef * 2 * PI), center.y + radius * sinf(nextCoef * 2 * PI));
+
+                nk_color centerColor = nk_hsva_f(0, 0, hsva[2], 1.0f);
+                nk_color currentColor = nk_hsva_f(currCoef, 1, hsva[2], 1.0f);
+                nk_color nextColor = nk_hsva_f(nextCoef, 1, hsva[2], 1.0f);
+
+                nk_fill_triangle_multi_color(o, center.x, center.y, currPos.x, currPos.y, nextPos.x, nextPos.y, centerColor, currentColor,
+                                             nextColor);
+            }
+
+            nk_stroke_circle(o, borderBound, border, nk_rgb_factor(borderColor, colorFactorBackground));
+        }
+        else
+        {
+            if (nk_button_behavior(&ctx->last_widget_state, mainMatrix, in, NK_BUTTON_REPEATER))
+            {
+                hsva[1] = NK_SATURATE((in->mouse.pos.x - mainMatrix.x) / (mainMatrix.w - 1));
+                hsva[2] = 1.0f - NK_SATURATE((in->mouse.pos.y - mainMatrix.y) / (mainMatrix.h - 1));
+                wasChanged = true;
+            }
+
+            struct nk_color temp = nk_hsv_f(hsva[0], 1.0f, 1.0f);
+            nk_fill_rect_multi_color(o, mainMatrix, nk_white, temp, temp, nk_white);
+            nk_fill_rect_multi_color(o, mainMatrix, black_trans, black_trans, nk_black, nk_black);
+            nk_stroke_rect(o, borderBound, 0, border, nk_rgb_factor(borderColor, colorFactorBackground));
+        }
+
+        nk_override_anti_aliasing(o, false, NK_ANTI_ALIASING_ON);
+
+        {
+            const float    crosshair_size = 7.0f;
+            struct nk_vec2 p;
+            float          S = hsva[1];
+            float          V = hsva[2];
+            if (drawCircle)
+            {
+                p.x = center.x + hsva[1] * radius * cosf(hsva[0] * 2 * PI);
+                p.y = center.y + hsva[1] * radius * sinf(hsva[0] * 2 * PI);
+            }
+            else
+            {
+                p.x = (float)(int)(mainMatrix.x + S * mainMatrix.w);
+                p.y = (float)(int)(mainMatrix.y + (1.0f - V) * mainMatrix.h);
+            }
+            nk_fill_rect(o, nk_rect(p.x - crosshair_size - 2, p.y - 2, crosshair_size, 3), 0, nk_black);
+            nk_stroke_line(o, p.x - crosshair_size, p.y, p.x - 2, p.y, 1.0f, nk_white);
+            nk_fill_rect(o, nk_rect(p.x + 1, p.y - 2, crosshair_size, 3), 0, nk_black);
+            nk_stroke_line(o, p.x + crosshair_size + 1, p.y, p.x + 3, p.y, 1.0f, nk_white);
+            nk_fill_rect(o, nk_rect(p.x - 2, p.y + 1, 3, crosshair_size), 0, nk_black);
+            nk_stroke_line(o, p.x, p.y + crosshair_size + 1, p.x, p.y + 3, 1.0f, nk_white);
+            nk_fill_rect(o, nk_rect(p.x - 2, p.y - crosshair_size - 2, 3, crosshair_size), 0, nk_black);
+            nk_stroke_line(o, p.x, p.y - crosshair_size, p.x, p.y - 2, 1.0f, nk_white);
+        }
+    }
+
+    nk_stroke_rect(o, bar, 0, border, nk_rgb_factor(borderColor, colorFactorBackground));
+
+    float lineWidth = bar.w;
+    float lineStart = bar.x;
+
+    bar.x += border;
+    bar.y += border;
+    bar.w -= border * 2;
+    bar.h -= border * 2;
+    float value;
+
+    if (drawCircle)
+    {
+        // value bar
+        value = 1.0f - hsva[2];
+        if (nk_button_behavior(&ctx->last_widget_state, bar, in, NK_BUTTON_REPEATER))
+        {
+            hsva[2] = 1.0f - NK_SATURATE((in->mouse.pos.y - bar.y) / (bar.h - 1));
+            wasChanged = true;
+        }
+
+        nk_color startColor = nk_hsva_f(hsva[0], 1, 1, 1);
+        nk_color endColor = nk_hsva_f(hsva[0], 1, 0, 1);
+
+        nk_fill_rect_multi_color(o, bar, startColor, startColor, endColor, endColor);
+    }
+    else
+    {
+        // hue bar
+        if (nk_button_behavior(&ctx->last_widget_state, bar, in, NK_BUTTON_REPEATER))
+        {
+            hsva[0] = NK_SATURATE((in->mouse.pos.y - bar.y) / (bar.h - 1));
+            wasChanged = true;
+        }
+
+        value = hsva[0];
+
+        for (uint32_t i = 0; i < 6; ++i)
+        {
+            NK_GLOBAL const struct nk_color hue_colors[] = { { 255, 0, 0, 255 },   { 255, 255, 0, 255 }, { 0, 255, 0, 255 },
+                                                             { 0, 255, 255, 255 }, { 0, 0, 255, 255 },   { 255, 0, 255, 255 },
+                                                             { 255, 0, 0, 255 } };
+            nk_fill_rect_multi_color(o, nk_rect(bar.x, bar.y + ((float)i * (bar.h / 6.0f)), bar.w, (float)nk_iceilf((bar.h / 6.0f))),
+                                     hue_colors[i], hue_colors[i], hue_colors[i + 1], hue_colors[i + 1]);
+        }
+    }
+
+    float line_y = (float)(int)(bar.y + value * mainMatrix.h + 0.5f);
+    nk_fill_rect(o, nk_rect(lineStart - 1, line_y - 2, lineWidth + 1, 3), 0, nk_black);
+    nk_stroke_line(o, lineStart + 1, line_y, lineStart + lineWidth, line_y, 1, nk_rgb(255, 255, 255));
+
+    if (wasChanged)
+    {
+        *pColor = nk_hsva_colorfv(hsva);
+    }
+    return wasChanged;
+}
+
+static bool doParameterColorSlider(const struct nk_input* in, struct nk_rect content, nk_colorf startColor, nk_colorf endColor,
+                                   int32_t* pValue, int32_t max)
+{
+    bool result = false;
+
+    struct nk_context*        ctx = getContext();
+    struct nk_command_buffer* o = &ctx->current->buffer;
+
+    const float    border = ctx->style.gradient.border;
+    const nk_color borderColor = ctx->style.gradient.border_color;
+    const float    colorFactorBackground = ctx->style.gradient.color_factor_background;
+
+    nk_stroke_rect(o, content, 0, border, nk_rgb_factor(borderColor, colorFactorBackground));
+
+    float lineHeight = content.h;
+    float lineStart = content.y;
+
+    content.x += border;
+    content.y += border;
+    content.w -= border * 2;
+    content.h -= border * 2;
+
+    if (nk_button_behavior(&ctx->last_widget_state, content, in, NK_BUTTON_REPEATER))
+    {
+        *pValue = (int32_t)(NK_SATURATE((in->mouse.pos.x - content.x) / (content.w - 1)) * max);
+        result = true;
+    }
+
+    nk_color nkStartColor = nk_rgba_fv(&startColor.r);
+    nk_color nkEndColor = nk_rgba_fv(&endColor.r);
+    nk_fill_rect_multi_color(o, content, nkStartColor, nkEndColor, nkEndColor, nkStartColor);
+
+    float line_x = (float)(int)(content.x + (float)(*pValue) / max * content.w + 0.5f);
+    nk_fill_rect(o, nk_rect(line_x - 2, lineStart - 1, 3, lineHeight + 1), 0, nk_black);
+    nk_stroke_line(o, line_x, lineStart + 1, line_x, lineStart + lineHeight, 1, nk_rgb(255, 255, 255));
+
+    return result;
+}
+
+static bool doParameterHueSlider(const struct nk_input* in, struct nk_rect content, float saturation, float value, int32_t* pValue,
+                                 int32_t max)
+{
+    bool result = false;
+
+    struct nk_context*        ctx = getContext();
+    struct nk_command_buffer* o = &ctx->current->buffer;
+
+    const float    border = ctx->style.gradient.border;
+    const nk_color borderColor = ctx->style.gradient.border_color;
+    const float    colorFactorBackground = ctx->style.gradient.color_factor_background;
+
+    nk_stroke_rect(o, content, 0, border, nk_rgb_factor(borderColor, colorFactorBackground));
+
+    float lineHeight = content.h;
+    float lineStart = content.y;
+
+    content.x += border;
+    content.y += border;
+    content.w -= border * 2;
+    content.h -= border * 2;
+
+    if (nk_button_behavior(&ctx->last_widget_state, content, in, NK_BUTTON_REPEATER))
+    {
+        *pValue = (int32_t)(NK_SATURATE((in->mouse.pos.x - content.x) / (content.w - 1)) * max);
+        result = true;
+    }
+
+    for (uint32_t i = 0; i < 6; ++i)
+    {
+        nk_color currColor = nk_hsva_f((float)i / 6.0f, saturation, value, 1);
+        nk_color nextColor = nk_hsva_f((float)(i + 1) / 6.0f, saturation, value, 1);
+
+        nk_fill_rect_multi_color(
+            o, nk_rect(content.x + ((float)i * (content.w / 6.0f)), content.y, (float)nk_iceilf((content.w / 6.0f)), content.h), currColor,
+            nextColor, nextColor, currColor);
+    }
+
+    float line_x = (float)(int)(content.x + (float)(*pValue) / max * content.w + 0.5f);
+    nk_fill_rect(o, nk_rect(line_x - 2, lineStart - 1, 3, lineHeight + 1), 0, nk_black);
+    nk_stroke_line(o, line_x, lineStart + 1, line_x, lineStart + lineHeight, 1, nk_rgb(255, 255, 255));
+
+    return result;
+}
+
+typedef struct ParameterColorSliderDesc
+{
+    bool      mDrawHue;
+    float     mSaturation;
+    float     mValue;
+    nk_colorf mStartColor;
+    nk_colorf mEndColor;
+} ParameterColorSliderDesc;
+
+static bool doParameterColorSlider(const char* label, struct nk_rect bound, ParameterColorSliderDesc desc, int32_t* pValue, int32_t max)
+{
+    bool result = false;
+
+    struct nk_context* ctx = getContext();
+    struct nk_panel*   layout = ctx->current->layout;
+
+    struct nk_text text;
+    text.background = ctx->style.window.background;
+    text.padding = nk_vec2(0, 0);
+    text.text = ctx->style.text.color;
+
+    if (nk_group_begin(ctx, "", (nk_flags)(NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_NO_PADDING)))
+    {
+        nk_layout_row_begin(ctx, NK_STATIC, uiGetDefaultRowHeight(), 3);
+
+        float labelWidth = ctx->style.font->width(ctx->style.font->userdata, ctx->style.font->height, "W", 1);
+        nk_layout_row_push(ctx, labelWidth);
+        nk_label(ctx, label, NK_TEXT_LEFT);
+
+        bound.w -= labelWidth + ctx->style.window.spacing.x;
+        {
+            float colorWidth = (bound.w) * 0.7f;
+            bound.w -= colorWidth + ctx->style.window.spacing.x;
+
+            nk_layout_row_push(ctx, colorWidth);
+
+            struct nk_rect               content;
+            enum nk_widget_layout_states state = nk_widget(&content, ctx);
+            if (state)
+            {
+                const struct nk_input* in =
+                    (state == NK_WIDGET_ROM || state == NK_WIDGET_DISABLED || layout->flags & NK_WINDOW_ROM) ? 0 : &ctx->input;
+
+                if (desc.mDrawHue)
+                {
+                    result |= doParameterHueSlider(in, content, desc.mSaturation, desc.mValue, pValue, max);
+                }
+                else
+                {
+                    result |= doParameterColorSlider(in, content, desc.mStartColor, desc.mEndColor, pValue, max);
+                }
+            }
+        }
+
+        float propertyWidth = bound.w;
+        nk_layout_row_push(ctx, propertyWidth);
+        result |= UI_WIDGET_IS_CHANGED(uiPropertyInt(pValue, 0, max, 1));
+        nk_layout_row_end(ctx);
+        nk_group_end(ctx);
+    }
+    return result;
+}
+
+static UIWidgetInteraction uiColorPicker(const char* label, UIWidgetType type, float* r, float* g, float* b, float* a,
+                                         nk_color_format format)
+{
+    UIWidgetInteraction result{};
     saveLastWidgetOffset();
     result.type = WIDGET_INTERACTION_CHANGED;
 
@@ -1523,7 +1846,138 @@ static UIWidgetInteraction colorPickerImpl(const char* label, UIWidgetType type,
     newColor.g = *g;
     newColor.b = *b;
     newColor.a = *a;
-    result.changed = nk_color_pick(getContext(), &newColor, format);
+
+    struct nk_context* ctx = getContext();
+    struct nk_rect     space = ctx->current->layout->bounds;
+
+    struct nk_rect selectorTypeBound = nk_rect(0, 0, 140, uiGetDefaultRowHeight());
+    float          offset = selectorTypeBound.h + uiGetDefaultRowPadding();
+
+    struct nk_rect pickerBound = nk_rect(0, offset, space.w, uiCalculateHeightReflectedWidgets(7));
+
+    const float    paramsPadding = ctx->style.window.padding.x * 3;
+    float          paramsStartX = pickerBound.x + pickerBound.h + paramsPadding + ctx->style.font->height * 2;
+    struct nk_rect parametersBound =
+        nk_rect(paramsStartX, pickerBound.y, space.w - paramsStartX - ctx->style.window.padding.x - ctx->style.window.spacing.x,
+                uiGetDefaultRowHeight());
+
+    nk_layout_space_begin(ctx, NK_STATIC, -1, 9);
+    nk_layout_space_push(ctx, selectorTypeBound);
+    bool active = pUserInterface->mColorPickerEditorData.mType ? true : false;
+    active = nk_check_label(ctx, "HSV", active);
+    pUserInterface->mColorPickerEditorData.mType = active ? 1 : 0;
+    nk_layout_space_push(ctx, pickerBound);
+    result.changed = doRGBColorPicker(&newColor, pUserInterface->mColorPickerEditorData.mType);
+
+    int colorValues[4];
+
+    colorValues[0] = (int32_t)(newColor.r * 255.0f);
+    colorValues[1] = (int32_t)(newColor.g * 255.0f);
+    colorValues[2] = (int32_t)(newColor.b * 255.0f);
+    colorValues[3] = (int32_t)(newColor.a * 255.0f);
+
+    ParameterColorSliderDesc desc{};
+    bool                     rgbChanged = false;
+    {
+        desc.mStartColor = { 0, newColor.g, newColor.b, 1 };
+        desc.mEndColor = { 1, newColor.g, newColor.b, 1 };
+        nk_layout_space_push(ctx, parametersBound);
+        rgbChanged |= doParameterColorSlider("R", parametersBound, desc, colorValues + 0, 255);
+        parametersBound.y += uiGetDefaultRowPadding() + parametersBound.h;
+    }
+
+    {
+        desc.mStartColor = { newColor.r, 0, newColor.b, 1 };
+        desc.mEndColor = { newColor.r, 1, newColor.b, 1 };
+        nk_layout_space_push(ctx, parametersBound);
+        rgbChanged |= doParameterColorSlider("G", parametersBound, desc, colorValues + 1, 255);
+        parametersBound.y += uiGetDefaultRowPadding() + parametersBound.h;
+    }
+
+    {
+        desc.mStartColor = { newColor.r, newColor.g, 0, 1 };
+        desc.mEndColor = { newColor.r, newColor.g, 1, 1 };
+        nk_layout_space_push(ctx, parametersBound);
+        rgbChanged |= doParameterColorSlider("B", parametersBound, desc, colorValues + 2, 255);
+        parametersBound.y += uiGetDefaultRowPadding() + parametersBound.h;
+    }
+
+    result.changed |= rgbChanged;
+    if (rgbChanged)
+    {
+        newColor.r = colorValues[0] / 255.0f;
+        newColor.g = colorValues[1] / 255.0f;
+        newColor.b = colorValues[2] / 255.0f;
+    }
+
+    bool  HSVchanged = false;
+    float hue, saturation, value, alpha;
+    nk_colorf_hsva_f(&hue, &saturation, &value, &alpha, newColor);
+
+    colorValues[0] = (int32_t)(hue * 360.0f);
+    colorValues[1] = (int32_t)(saturation * 255.0f);
+    colorValues[2] = (int32_t)(value * 255.0f);
+
+    {
+        desc.mDrawHue = true;
+        desc.mSaturation = saturation;
+        desc.mValue = value;
+        nk_layout_space_push(ctx, parametersBound);
+        HSVchanged = doParameterColorSlider("H", parametersBound, desc, colorValues + 0, 360);
+        result.changed |= HSVchanged;
+        parametersBound.y += uiGetDefaultRowPadding() + parametersBound.h;
+        desc.mDrawHue = false;
+        if (HSVchanged)
+        {
+            hue = colorValues[0] / 360.0f + FLT_EPSILON;
+            newColor = nk_hsva_colorf(hue, saturation, value, newColor.a);
+        }
+    }
+
+    {
+        desc.mStartColor = nk_hsva_colorf(hue, 0, 1, 1);
+        desc.mEndColor = nk_hsva_colorf(hue, 1, 1, 1);
+        nk_layout_space_push(ctx, parametersBound);
+        HSVchanged = doParameterColorSlider("S", parametersBound, desc, colorValues + 1, 255);
+        result.changed |= HSVchanged;
+        parametersBound.y += uiGetDefaultRowPadding() + parametersBound.h;
+        if (HSVchanged)
+        {
+            saturation = colorValues[1] / 255.0f + FLT_EPSILON;
+            newColor = nk_hsva_colorf(hue, saturation, value, newColor.a);
+        }
+    }
+
+    {
+        desc.mStartColor = nk_hsva_colorf(hue, saturation, 0, 1);
+        desc.mEndColor = nk_hsva_colorf(hue, saturation, 1, 1);
+        nk_layout_space_push(ctx, parametersBound);
+        HSVchanged = doParameterColorSlider("V", parametersBound, desc, colorValues + 2, 255);
+        result.changed |= HSVchanged;
+        parametersBound.y += uiGetDefaultRowPadding() + parametersBound.h;
+        if (HSVchanged)
+        {
+            value = colorValues[2] / 255.0f + FLT_EPSILON;
+            newColor = nk_hsva_colorf(hue, saturation, value, newColor.a);
+        }
+    }
+
+    if (format == NK_RGBA)
+    {
+        desc.mStartColor = { 0, 0, 0, 1 };
+        desc.mEndColor = { 1, 1, 1, 1 };
+        nk_layout_space_push(ctx, parametersBound);
+        bool alphaChanged = doParameterColorSlider("A", parametersBound, desc, colorValues + 3, 255);
+        result.changed |= alphaChanged;
+        if (alphaChanged)
+        {
+            newColor.a = colorValues[3] / 255.0f;
+        }
+        parametersBound.y += uiGetDefaultRowPadding() + parametersBound.h;
+    }
+
+    nk_layout_space_end(ctx);
+
     if (result.changed)
     {
         *r = newColor.r;
@@ -1532,33 +1986,6 @@ static UIWidgetInteraction colorPickerImpl(const char* label, UIWidgetType type,
         *a = newColor.a;
     }
     result.id = getWidgetId(updateLastWidget(label, type));
-    return result;
-}
-
-UIWidgetInteraction uiColorPicker(float4* color)
-{
-    float               r = color->x;
-    float               g = color->y;
-    float               b = color->z;
-    float               a = color->w;
-    UIWidgetInteraction result = colorPickerImpl("color_picker", WIDGET_TYPE_COLOR_PICKER, &r, &g, &b, &a, NK_RGBA);
-    color->x = r;
-    color->y = g;
-    color->z = b;
-    color->w = a;
-    return result;
-}
-
-UIWidgetInteraction uiColor3Picker(float3* color)
-{
-    float               r = color->x;
-    float               g = color->y;
-    float               b = color->z;
-    float               alpha = 1;
-    UIWidgetInteraction result = colorPickerImpl("color3_picker", WIDGET_TYPE_COLOR3_PICKER, &r, &g, &b, &alpha, NK_RGB);
-    color->x = r;
-    color->y = g;
-    color->z = b;
     return result;
 }
 
@@ -1595,15 +2022,14 @@ static UIWidgetInteraction colorButtonImpl(const char* label, UIWidgetType type,
         pUserInterface->mCurrentlyOpenEditorButton = pUserInterface->mCurrEditorButtonID;
         pUserInterface->mCurrentlyOpenEditorType = UI_POPOP_EDITOR_COLOR_PICKER;
 
-        const float    widthPopup = 320;
-        const float    heightPopup = 300;
+        const float    widthPopup = 500;
+        const float    heightPopup = 260;
         struct nk_vec2 pickerPos = calculateAlignmentPopup(widthPopup, heightPopup, nk_widget_position(getContext()));
         struct nk_rect pickerRect = calculateLocalRectPopup(widthPopup, heightPopup, pickerPos);
 
-        if (nk_popup_begin(getContext(), NK_POPUP_DYNAMIC, "Color picker", NK_WINDOW_CLOSABLE | NK_WINDOW_NO_SCROLLBAR, pickerRect))
+        if (nk_popup_begin(getContext(), NK_POPUP_STATIC, "Color picker", NK_WINDOW_CLOSABLE | NK_WINDOW_NO_SCROLLBAR, pickerRect))
         {
-            nk_layout_row_dynamic(getContext(), widthPopup, 1);
-            result = colorPickerImpl(label, type, r, g, b, a, format);
+            result = uiColorPicker(label, type, r, g, b, a, format);
             nk_popup_end(getContext());
         }
         else
@@ -1836,26 +2262,19 @@ static bool gradientPickerImp(UIGradientColor* gradientData, nk_color_format for
     nk_text(getContext(), floatStr, len, NK_TEXT_ALIGN_RIGHT);
     nk_layout_space_end(getContext());
 
-    const float pickerHeight = 208;
-    nk_win_spacer(getContext());
-    nk_layout_row_dynamic(getContext(), pickerHeight, 1);
-    changed |= nk_color_pick(getContext(), &gradient.keyColors[gradient.selectedKeyIdx], format);
-
-    // fields
+    // coord
     {
-        const float coordFiledPosY = -pickerHeight;
         const float coordFieldWidth = 120;
         const float offsetFromPicker = gradientBounds.w;
         const float labelPadding = 10;
         const float fieldheight = 25;
         const float labelOffsetY = (fieldheight - getContext()->style.font->height) / 2.0f;
 
-        // coord
         nk_layout_space_begin(getContext(), NK_STATIC, 0, 2);
-        nk_layout_space_push(getContext(), nk_rect(offsetFromPicker - coordFieldWidth * 2.0f, coordFiledPosY + labelOffsetY,
-                                                   coordFieldWidth - labelPadding, fieldheight));
+        nk_layout_space_push(getContext(),
+                             nk_rect(offsetFromPicker - coordFieldWidth * 2.0f, labelOffsetY, coordFieldWidth - labelPadding, fieldheight));
         nk_label(getContext(), "Coord", NK_TEXT_ALIGN_RIGHT);
-        nk_layout_space_push(getContext(), nk_rect(offsetFromPicker - coordFieldWidth, coordFiledPosY, coordFieldWidth, fieldheight));
+        nk_layout_space_push(getContext(), nk_rect(offsetFromPicker - coordFieldWidth, 0, coordFieldWidth, fieldheight));
         nk_bool coordWasChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat(&gradientData->pKeyValues[*gradientData->pSelectedKeyIdx],
                                                                      gradientData->mStartKeyValue, gradientData->mEndKeyValue, 0.01f));
         if (coordWasChanged)
@@ -1865,45 +2284,22 @@ static bool gradientPickerImp(UIGradientColor* gradientData, nk_color_format for
         }
 
         changed |= coordWasChanged;
-
-        const float colorFiledPosY = coordFiledPosY + 5;
-        const float colorLabelWidth = 10;
-        const float colorFieldWidth = 60;
-        const float distBetweenFields = 15;
-
-        // color
-        nk_layout_space_begin(getContext(), NK_STATIC, 0, 6);
-
-        const char* label[4] = { "B", "G", "R", "A" };
-        int         colorValues[4];
-        float*      colorData = &gradientData->pKeyColors[*gradientData->pSelectedKeyIdx].x;
-
-        colorValues[0] = (int32_t)(colorData[2] * 255.0f);
-        colorValues[1] = (int32_t)(colorData[1] * 255.0f);
-        colorValues[2] = (int32_t)(colorData[0] * 255.0f);
-        colorValues[3] = (int32_t)(colorData[3] * 255.0f);
-
-        for (int i = 0; i < 4; i++)
-        {
-            float totalOffset = (colorFieldWidth + colorLabelWidth + labelPadding + distBetweenFields) * (i % 3);
-            float offsetLabel = colorLabelWidth + colorFieldWidth + labelPadding + totalOffset;
-            float offsetField = colorFieldWidth + totalOffset;
-
-            nk_layout_space_push(getContext(),
-                                 nk_rect(offsetFromPicker - offsetLabel, colorFiledPosY + labelOffsetY, colorLabelWidth, fieldheight));
-            nk_label(getContext(), label[i], NK_TEXT_ALIGN_RIGHT);
-
-            nk_layout_space_push(getContext(), nk_rect(offsetFromPicker - offsetField, colorFiledPosY, colorFieldWidth, fieldheight));
-            changed |= UI_WIDGET_IS_CHANGED(uiPropertyInt(&colorValues[i], 0, 255, 1));
-        }
-
-        colorData[2] = (float)colorValues[0] / 255.0f;
-        colorData[1] = (float)colorValues[1] / 255.0f;
-        colorData[0] = (float)colorValues[2] / 255.0f;
-        colorData[3] = (float)colorValues[3] / 255.0f;
-
-        nk_layout_space_end(getContext());
     }
+
+    struct nk_rect space = getContext()->current->layout->bounds;
+    nk_layout_space_begin(getContext(), NK_STATIC, 0, 1);
+    nk_layout_space_push(getContext(), nk_rect(0, 0, space.w, space.h));
+    if (nk_group_begin(getContext(), "", (nk_flags)(NK_WINDOW_NO_SCROLLBAR | NK_WINDOW_NO_PADDING)))
+    {
+        nk_colorf keyColor = gradient.keyColors[gradient.selectedKeyIdx];
+        changed |=
+            UI_WIDGET_IS_CHANGED(uiColorPicker("colorpicker", format == NK_RGBA ? WIDGET_TYPE_COLOR_BUTTON : WIDGET_TYPE_COLOR3_BUTTON,
+                                               &keyColor.r, &keyColor.g, &keyColor.b, &keyColor.a, format));
+        gradient.keyColors[gradient.selectedKeyIdx] = keyColor;
+
+        nk_group_end(getContext());
+    }
+    nk_layout_space_begin(getContext(), NK_STATIC, 0, 1);
 
     *gradientData->pSelectedKeyIdx = gradient.selectedKeyIdx;
 
@@ -1936,7 +2332,7 @@ static UIWidgetInteraction gradientButtonImp(UIGradientColor* gradientData, nk_c
         pUserInterface->mCurrentlyOpenEditorType = UI_POPOP_EDITOR_GRADIENT_PICKER;
 
         const float    widthPopup = 500;
-        const float    heightPopup = 300;
+        const float    heightPopup = 370;
         struct nk_vec2 pickerPos = calculateAlignmentPopup(widthPopup, heightPopup, nk_widget_position(getContext()));
         struct nk_rect pickerRect = calculateLocalRectPopup(widthPopup, heightPopup, pickerPos);
 
@@ -5057,7 +5453,7 @@ FORGE_API void initUserInterface(UserInterfaceDesc* pDesc)
     ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
     ubDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
-    ubDesc.mDesc.mSize = sizeof(mat4);
+    ubDesc.mDesc.mSize = sizeof(UniformBlock);
     ubDesc.mDesc.pName = "UI Uniform Buffer";
     for (uint32_t i = 0; i < pDesc->mFrameCount; ++i)
     {
@@ -5135,7 +5531,7 @@ FORGE_API void initUserInterface(UserInterfaceDesc* pDesc)
     pUserInterface->mConvertCfg.vertex_size = sizeof(UIVertex);
     pUserInterface->mConvertCfg.vertex_alignment = NK_ALIGNOF(UIVertex);
     // TODO: parameterize these
-    pUserInterface->mConvertCfg.circle_segment_count = 22;
+    pUserInterface->mConvertCfg.circle_segment_count = 64;
     pUserInterface->mConvertCfg.curve_segment_count = 22;
     pUserInterface->mConvertCfg.arc_segment_count = 22;
     pUserInterface->mConvertCfg.global_alpha = 1.0f;
@@ -6082,18 +6478,18 @@ static void cmdPrepareRenderingForUI(Cmd* pCmd, ProfileToken profileToken, const
     desc.mRenderTargets[0].mClearValue = pUserInterface->pDrawCacheRt->mClearValue;
     cmdBindRenderTargets(pCmd, &desc);
 
-    alignas(alignof(mat4)) float mvp[4][4] = {
-        { 2.0f, 0.0f, 0.0f, 0.0f },
-        { 0.0f, -2.0f, 0.0f, 0.0f },
-        { 0.0f, 0.0f, -1.0f, 0.0f },
-        { -1.0f, 1.0f, 0.0f, 1.0f },
-    };
-    mvp[0][0] /= (*displaySize)[0];
-    mvp[1][1] /= (*displaySize)[1];
+    UniformBlock block{};
+    block.ProjectionMatrix.v[0] = f4Make(2.0f, 0.0f, 0.0f, 0.0f);
+    block.ProjectionMatrix.v[1] = f4Make(0.0f, -2.0f, 0.0f, 0.0f);
+    block.ProjectionMatrix.v[2] = f4Make(0.0f, 0.0f, -1.0f, 0.0f);
+    block.ProjectionMatrix.v[3] = f4Make(-1.0f, 1.0f, 0.0f, 1.0f);
+    block.ProjectionMatrix.v[0].x /= (*displaySize)[0];
+    block.ProjectionMatrix.v[1].y /= (*displaySize)[1];
+    block.GammaCoef = UI_COLOR_GAMMA_CORRECTION;
 
     BufferUpdateDesc update = { pUserInterface->pUniformBuffer[pUserInterface->frameIdx] };
     beginUpdateResource(&update);
-    memcpy(update.pMappedData, &mvp, sizeof(mvp));
+    memcpy(update.pMappedData, &block, sizeof(block));
     endUpdateResource(&update);
 
     const uint32_t vertexStride = sizeof(UIVertex);
@@ -6814,35 +7210,35 @@ static UIWidget* getCachedWidget(UIWindowCacheEntry* cache, UIWidgetId id, UIWid
 static void setDefaultStyle()
 {
     struct nk_color table[NK_COLOR_COUNT];
-    struct nk_color active = nk_rgba_f(0.22f, 0.22f, 0.22f, 1.00f);
+    struct nk_color active = nk_rgba_f(0.48f, 0.48f, 0.48f, 1.00f);
     table[NK_COLOR_TEXT] = nk_rgba_f(1.00f, 1.00f, 1.00f, 1.00f);
-    table[NK_COLOR_WINDOW] = nk_rgba_f(0.06f, 0.06f, 0.06f, 1.0f);
-    table[NK_COLOR_HEADER] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
-    table[NK_COLOR_BORDER] = nk_rgba_f(0.23f, 0.23f, 0.23f, 1.00f);
-    table[NK_COLOR_BUTTON] = nk_rgba_f(0.06f, 0.06f, 0.06f, 1.0f);
+    table[NK_COLOR_WINDOW] = nk_rgba_f(0.33f, 0.33f, 0.33f, 1.00f);
+    table[NK_COLOR_HEADER] = nk_rgba_f(0.27f, 0.27f, 0.27f, 1.00f);
+    table[NK_COLOR_BORDER] = nk_rgba_f(0.50f, 0.50f, 0.50f, 1.00f);
+    table[NK_COLOR_BUTTON] = nk_rgba_f(0.33f, 0.33f, 0.33f, 1.00f);
     table[NK_COLOR_BUTTON_HOVER] = active;
     table[NK_COLOR_BUTTON_ACTIVE] = active;
-    table[NK_COLOR_TOGGLE] = nk_rgba_f(0.44f, 0.44f, 0.44f, 0.40f);
-    table[NK_COLOR_TOGGLE_HOVER] = nk_rgba_f(0.46f, 0.47f, 0.48f, 1.00f);
-    table[NK_COLOR_TOGGLE_CURSOR] = nk_rgba_f(0.94f, 0.94f, 0.94f, 1.00f);
-    table[NK_COLOR_SELECT] = nk_rgba_f(0.06f, 0.06f, 0.06f, 1.0f);
+    table[NK_COLOR_TOGGLE] = nk_rgba_f(0.71f, 0.71f, 0.71f, 0.40f);
+    table[NK_COLOR_TOGGLE_HOVER] = nk_rgba_f(0.73f, 0.74f, 0.75f, 1.00f);
+    table[NK_COLOR_TOGGLE_CURSOR] = nk_rgba_f(0.97f, 0.97f, 0.97f, 1.00f);
+    table[NK_COLOR_SELECT] = nk_rgba_f(0.33f, 0.33f, 0.33f, 1.00f);
     table[NK_COLOR_SELECT_ACTIVE] = active;
-    table[NK_COLOR_SLIDER] = nk_rgba_f(0.02f, 0.02f, 0.02f, 0.53f);
-    table[NK_COLOR_SLIDER_CURSOR] = nk_rgba_f(0.51f, 0.51f, 0.51f, 1.00f);
-    table[NK_COLOR_SLIDER_CURSOR_HOVER] = nk_rgba_f(0.45f, 0.45f, 0.45f, 1.00f);
-    table[NK_COLOR_SLIDER_CURSOR_ACTIVE] = nk_rgba_f(0.86f, 0.86f, 0.86f, 1.00f);
-    table[NK_COLOR_PROPERTY] = nk_rgba_f(0.04f, 0.04f, 0.04f, 0.40f);
-    table[NK_COLOR_EDIT] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
+    table[NK_COLOR_SLIDER] = nk_rgba_f(0.15f, 0.15f, 0.15f, 0.53f);
+    table[NK_COLOR_SLIDER_CURSOR] = nk_rgba_f(0.73f, 0.73f, 0.73f, 1.00f);
+    table[NK_COLOR_SLIDER_CURSOR_HOVER] = nk_rgba_f(0.68f, 0.68f, 0.68f, 1.00f);
+    table[NK_COLOR_SLIDER_CURSOR_ACTIVE] = nk_rgba_f(0.94f, 0.94f, 0.94f, 1.00f);
+    table[NK_COLOR_PROPERTY] = nk_rgba_f(0.27f, 0.27f, 0.27f, 0.40f);
+    table[NK_COLOR_EDIT] = nk_rgba_f(0.27f, 0.27f, 0.27f, 1.00f);
     table[NK_COLOR_EDIT_CURSOR] = active;
-    table[NK_COLOR_COMBO] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
-    table[NK_COLOR_CHART] = nk_rgba_f(0.04f, 0.04f, 0.04f, 1.00f);
-    table[NK_COLOR_CHART_COLOR] = nk_rgba_f(0.61f, 0.61f, 0.61f, 1.00f);
-    table[NK_COLOR_CHART_COLOR_HIGHLIGHT] = nk_rgba_f(1.00f, 0.43f, 0.35f, 1.00f);
-    table[NK_COLOR_SCROLLBAR] = nk_rgba_f(0.02f, 0.02f, 0.02f, 0.53f);
-    table[NK_COLOR_SCROLLBAR_CURSOR] = nk_rgba_f(0.31f, 0.31f, 0.31f, 1.00f);
-    table[NK_COLOR_SCROLLBAR_CURSOR_HOVER] = nk_rgba_f(0.41f, 0.41f, 0.41f, 1.00f);
-    table[NK_COLOR_SCROLLBAR_CURSOR_ACTIVE] = nk_rgba_f(0.51f, 0.51f, 0.51f, 1.00f);
-    table[NK_COLOR_TAB_HEADER] = nk_rgba_f(0.70f, 0.70f, 0.70f, 0.31f);
+    table[NK_COLOR_COMBO] = nk_rgba_f(0.27f, 0.27f, 0.27f, 1.00f);
+    table[NK_COLOR_CHART] = nk_rgba_f(0.27f, 0.27f, 0.27f, 1.00f);
+    table[NK_COLOR_CHART_COLOR] = nk_rgba_f(0.85f, 0.85f, 0.85f, 1.00f);
+    table[NK_COLOR_CHART_COLOR_HIGHLIGHT] = nk_rgba_f(1.00f, 0.73f, 0.70f, 1.00f);
+    table[NK_COLOR_SCROLLBAR] = nk_rgba_f(0.15f, 0.15f, 0.15f, 0.53f);
+    table[NK_COLOR_SCROLLBAR_CURSOR] = nk_rgba_f(0.55f, 0.55f, 0.55f, 1.00f);
+    table[NK_COLOR_SCROLLBAR_CURSOR_HOVER] = nk_rgba_f(0.65f, 0.65f, 0.65f, 1.00f);
+    table[NK_COLOR_SCROLLBAR_CURSOR_ACTIVE] = nk_rgba_f(0.73f, 0.73f, 0.73f, 1.00f);
+    table[NK_COLOR_TAB_HEADER] = nk_rgba_f(0.88f, 0.88f, 0.88f, 0.31f);
     table[NK_COLOR_KNOB] = table[NK_COLOR_SLIDER];
     table[NK_COLOR_KNOB_CURSOR] = table[NK_COLOR_SLIDER_CURSOR];
     table[NK_COLOR_KNOB_CURSOR_HOVER] = table[NK_COLOR_SLIDER_CURSOR_HOVER];

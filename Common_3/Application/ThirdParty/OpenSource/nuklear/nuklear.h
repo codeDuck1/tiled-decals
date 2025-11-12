@@ -482,6 +482,7 @@ struct nk_style_window;
 enum {nk_false, nk_true};
 struct nk_color {nk_byte r,g,b,a;};
 struct nk_colorf {float r,g,b,a;};
+struct nk_hsvf {float h,s,v,a;};
 struct nk_vec2 {float x,y;};
 struct nk_vec2i {short x, y;};
 struct nk_rect {float x,y,w,h;};
@@ -4678,6 +4679,7 @@ enum nk_command_type {
     NK_COMMAND_ARC_FILLED,
     NK_COMMAND_TRIANGLE,
     NK_COMMAND_TRIANGLE_FILLED,
+    NK_COMMAND_TRIANGLE_MULTI_COLOR,
     NK_COMMAND_POLYGON,
     NK_COMMAND_POLYGON_FILLED,
     NK_COMMAND_POLYLINE,
@@ -4754,6 +4756,16 @@ struct nk_command_triangle {
     struct nk_vec2i b;
     struct nk_vec2i c;
     struct nk_color color;
+};
+
+struct nk_command_triangle_multi_color {
+    struct nk_command header;
+    struct nk_vec2i a;
+    struct nk_vec2i b;
+    struct nk_vec2i c;
+    struct nk_color colorA;
+    struct nk_color colorB;
+    struct nk_color colorC;
 };
 
 struct nk_command_triangle_filled {
@@ -8316,7 +8328,6 @@ nk_colorf_hsva_f(float *out_h, float *out_s,
     *out_s = chroma / (in.r + 1e-20f);
     *out_v = in.r;
     *out_a = in.a;
-
 }
 NK_API void
 nk_colorf_hsva_fv(float *hsva, struct nk_colorf in)
@@ -9615,6 +9626,34 @@ nk_fill_triangle(struct nk_command_buffer *b, float x0, float y0, float x1,
     cmd->color = c;
 }
 NK_API void
+nk_fill_triangle_multi_color(struct nk_command_buffer *b, float x0, float y0, float x1,
+    float y1, float x2, float y2, struct nk_color cA, struct nk_color cB, struct nk_color cC)
+{
+    struct nk_command_triangle_multi_color *cmd;
+    NK_ASSERT(b);
+    if (!b) return;
+    if (b->use_clipping) {
+        const struct nk_rect *clip = &b->clip;
+        if (!NK_INBOX(x0, y0, clip->x, clip->y, clip->w, clip->h) &&
+            !NK_INBOX(x1, y1, clip->x, clip->y, clip->w, clip->h) &&
+            !NK_INBOX(x2, y2, clip->x, clip->y, clip->w, clip->h))
+            return;
+    }
+
+    cmd = (struct nk_command_triangle_multi_color*)
+        nk_command_buffer_push(b, NK_COMMAND_TRIANGLE_MULTI_COLOR, sizeof(*cmd));
+    if (!cmd) return;
+    cmd->a.x = (short)x0;
+    cmd->a.y = (short)y0;
+    cmd->b.x = (short)x1;
+    cmd->b.y = (short)y1;
+    cmd->c.x = (short)x2;
+    cmd->c.y = (short)y2;
+    cmd->colorA = cA;
+    cmd->colorB = cB;
+    cmd->colorC = cC;
+}
+NK_API void
 nk_stroke_polygon(struct nk_command_buffer *b, const float *points, int point_count,
     float line_thickness, struct nk_color col)
 {
@@ -10881,6 +10920,37 @@ nk_draw_list_stroke_triangle(struct nk_draw_list *list, struct nk_vec2 a,
     nk_draw_list_path_stroke(list, col, NK_STROKE_CLOSED, thickness);
 }
 NK_API void
+nk_draw_list_triangle_multi_color(struct nk_draw_list *list, 
+    struct nk_vec2 a, struct nk_vec2 b, struct nk_vec2 c,
+    struct nk_color cA, struct nk_color cB, struct nk_color cC)
+{
+    void *vtx;
+    struct nk_colorf col_A, col_B, col_C;
+    nk_draw_index *idx;
+    nk_draw_index index;
+
+    nk_color_fv(&col_A.r, cA);
+    nk_color_fv(&col_B.r, cB);
+    nk_color_fv(&col_C.r, cC);
+
+    NK_ASSERT(list);
+    if (!list) return;
+
+    nk_draw_list_push_image(list, list->config.tex_null.texture);
+    index = (nk_draw_index)list->vertex_count;
+    vtx = nk_draw_list_alloc_vertices(list, 3);
+    idx = nk_draw_list_alloc_elements(list, 3);
+    if (!vtx || !idx) return;
+
+    idx[0] = (nk_draw_index)(index+0);
+    idx[1] = (nk_draw_index)(index+1);
+    idx[2] = (nk_draw_index)(index+2);
+
+    vtx = nk_draw_vertex(vtx, &list->config, a, list->config.tex_null.uv, col_A);
+    vtx = nk_draw_vertex(vtx, &list->config, b, list->config.tex_null.uv, col_B);
+    vtx = nk_draw_vertex(vtx, &list->config, c, list->config.tex_null.uv, col_C);
+}
+NK_API void
 nk_draw_list_fill_circle(struct nk_draw_list *list, struct nk_vec2 center,
     float radius, struct nk_color col, unsigned int segs)
 {
@@ -11132,6 +11202,11 @@ nk_convert(struct nk_context *ctx, struct nk_buffer *cmds,
             const struct nk_command_triangle_filled *t = (const struct nk_command_triangle_filled*)cmd;
             nk_draw_list_fill_triangle(&ctx->draw_list, nk_vec2(t->a.x, t->a.y),
                 nk_vec2(t->b.x, t->b.y), nk_vec2(t->c.x, t->c.y), t->color);
+        } break;
+        case NK_COMMAND_TRIANGLE_MULTI_COLOR: {
+            const struct nk_command_triangle_multi_color *t = (const struct nk_command_triangle_multi_color*)cmd;
+            nk_draw_list_triangle_multi_color(&ctx->draw_list, nk_vec2(t->a.x, t->a.y),
+                nk_vec2(t->b.x, t->b.y), nk_vec2(t->c.x, t->c.y), t->colorA, t->colorB, t->colorC);
         } break;
         case NK_COMMAND_POLYGON: {
             int i;

@@ -32,6 +32,7 @@
 STRUCT(UniformBlock)
 {
 	DATA(float4x4, ProjectionMatrix, None);
+    DATA(float, GammaCoef, None);
 };
 
 #include "Nuklear.srt.h"

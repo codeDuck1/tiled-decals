@@ -4487,7 +4487,7 @@ void GuiController::UpdateDynamicUI()
             uiLabel("Light Direction", ALIGN_LEFT);
             uiSliderFloat3(&gDirectionalLightDirection, float3(-PI), float3(PI), float3(0.1f));
             uiLabel("Light Color", ALIGN_LEFT);
-            uiColorPicker(&gDirectionalLightColor);
+            uiColorButton(&gDirectionalLightColor);
 
             uiCollapsingHeaderEnd();
         }
