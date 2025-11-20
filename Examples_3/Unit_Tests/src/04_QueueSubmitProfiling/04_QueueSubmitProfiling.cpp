@@ -86,7 +86,7 @@ GpuCmdRing gGraphicsCmdRing = {};
 
 SwapChain*    pSwapChain = NULL;
 RenderTarget* pDepthBuffer = NULL;
-Semaphore*    pImageAcquiredSemaphore = NULL;
+Semaphore*    pImageAcquiredSemaphore[gDataBufferCount] = { NULL };
 
 Shader*      pSphereShader = NULL;
 Buffer*      pSphereVertexBuffer = NULL;
@@ -142,7 +142,7 @@ const int MAX_SUBMITS = MAX_GPU_CMDS_PER_POOL;
 
 uint32_t gTotalSubmits = 2;
 
-Semaphore* pWaitForPreviousCommandSemaphore[MAX_SUBMITS] = { nullptr };
+Semaphore* pWaitForPreviousCommandSemaphore[gDataBufferCount][MAX_SUBMITS] = { { nullptr } };
 
 // Divide commands into queues. if we have 500 commands, total submits count is 3, dividers are [150, 300, 500], then we'll submit (0 - 149)
 // in queue 0, (150 - 299) in queue 1, (300 - 499) in queue 2
@@ -489,10 +489,15 @@ public:
         cmdRingDesc.mAddSyncPrimitives = true;
         initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            initSemaphore(pRenderer, &pImageAcquiredSemaphore[i]);
 
-        for (uint32_t i = 0; i < TF_ARRAY_COUNT(pWaitForPreviousCommandSemaphore); i++)
-            initSemaphore(pRenderer, &pWaitForPreviousCommandSemaphore[i]);
+            for (uint32_t j = 0; j < TF_ARRAY_COUNT(pWaitForPreviousCommandSemaphore[i]); j++)
+            {
+                initSemaphore(pRenderer, &pWaitForPreviousCommandSemaphore[i][j]);
+            }
+        }
 
         initResourceLoaderInterface(pRenderer);
 
@@ -737,9 +742,14 @@ public:
         removeSampler(pRenderer, pSkyBoxSampler);
 
         exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
-        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
-        for (uint32_t i = 0; i < TF_ARRAY_COUNT(pWaitForPreviousCommandSemaphore); i++)
-            exitSemaphore(pRenderer, pWaitForPreviousCommandSemaphore[i]);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            exitSemaphore(pRenderer, pImageAcquiredSemaphore[i]);
+            for (uint32_t j = 0; j < TF_ARRAY_COUNT(pWaitForPreviousCommandSemaphore[i]); j++)
+            {
+                exitSemaphore(pRenderer, pWaitForPreviousCommandSemaphore[i][j]);
+            }
+        }
 
         exitRootSignature(pRenderer);
         exitResourceLoaderInterface(pRenderer);
@@ -1021,6 +1031,8 @@ public:
 
     void Draw()
     {
+        uint64_t tick = cpuProfileEnter(gRecordingCpuToken);
+
         if ((bool)pSwapChain->mEnableVsync != mSettings.mVSyncEnabled)
         {
             waitQueueIdle(pGraphicsQueue);
@@ -1028,12 +1040,20 @@ public:
         }
 
         uint32_t swapchainImageIndex;
-        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
+        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore[gFrameIndex], NULL, &swapchainImageIndex);
 
         RenderTarget*     pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
         GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, MAX_SUBMITS);
 
-        uint64_t         tick = cpuProfileEnter(gRecordingCpuToken);
+        // Stall if CPU is running "gDataBufferCount" frames ahead of GPU
+        FenceStatus fenceStatus;
+        getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
+
+        if (fenceStatus == FENCE_STATUS_INCOMPLETE)
+        {
+            waitForFences(pRenderer, 1, &elem.pFence);
+        }
+
         // Update uniform buffers
         BufferUpdateDesc viewProjCbv = { pUniformBuffer[gFrameIndex] };
         beginUpdateResource(&viewProjCbv);
@@ -1150,8 +1170,8 @@ public:
                 params[0].mIndex = SRT_RES_IDX(SrtData, PerDraw, gPlanetGroupData);
                 params[0].ppBuffers = &uniformBlock.pBuffer;
                 params[0].pRanges = &range;
-                updateDescriptorSet(pRenderer, j, pDescriptorSetPlanetGroupData, 1, params);
-                cmdBindDescriptorSet(cmd, j, pDescriptorSetPlanetGroupData);
+                updateDescriptorSet(pRenderer, (gFrameIndex * MAX_COMMANDS) + j, pDescriptorSetPlanetGroupData, 1, params);
+                cmdBindDescriptorSet(cmd, (gFrameIndex * MAX_COMMANDS) + j, pDescriptorSetPlanetGroupData);
 
                 cmdDrawIndexedInstanced(cmd, gSphereIndexCount, 0, gNumPlanets, 0, 0);
             }
@@ -1202,43 +1222,41 @@ public:
                 flushUpdateDesc.mNodeIndex = 0;
                 flushResourceUpdates(&flushUpdateDesc);
                 waitSemaphores[0] = flushUpdateDesc.pOutSubmittedSemaphore;
-                waitSemaphores[1] = pImageAcquiredSemaphore;
+                waitSemaphores[1] = pImageAcquiredSemaphore[gFrameIndex];
             }
             else
-                waitSemaphores[0] = pWaitForPreviousCommandSemaphore[i];
+            {
+                waitSemaphores[0] = pWaitForPreviousCommandSemaphore[gFrameIndex][i];
+            }
 
             QueueSubmitDesc submitDesc = {};
             submitDesc.mCmdCount = 1;
-            submitDesc.mSignalSemaphoreCount = 1;
-            submitDesc.mWaitSemaphoreCount = i == 0 ? TF_ARRAY_COUNT(waitSemaphores) : 1;
             submitDesc.ppCmds = &cmd;
-            submitDesc.ppSignalSemaphores = i == gTotalSubmits - 1 ? &elem.pSemaphore : &pWaitForPreviousCommandSemaphore[i + 1];
+            submitDesc.mWaitSemaphoreCount = i == 0 ? TF_ARRAY_COUNT(waitSemaphores) : 1;
             submitDesc.ppWaitSemaphores = waitSemaphores;
+            submitDesc.mSignalSemaphoreCount = 1;
             if (i == gTotalSubmits - 1)
+            {
+                submitDesc.ppSignalSemaphores = &elem.pSemaphore;
                 submitDesc.pSignalFence = elem.pFence;
+            }
+            else
+            {
+                submitDesc.ppSignalSemaphores = &pWaitForPreviousCommandSemaphore[gFrameIndex][i + 1];
+            }
             queueSubmit(pGraphicsQueue, &submitDesc);
         }
 
         QueuePresentDesc presentDesc = {};
         presentDesc.mIndex = (uint8_t)swapchainImageIndex;
-        presentDesc.mWaitSemaphoreCount = 1;
         presentDesc.pSwapChain = pSwapChain;
+        presentDesc.mWaitSemaphoreCount = 1;
         presentDesc.ppWaitSemaphores = &elem.pSemaphore;
         presentDesc.mSubmitDone = true;
 
         queuePresent(pGraphicsQueue, &presentDesc);
         cpuProfileLeave(gRecordingCpuToken, tick);
 
-        // Stall if CPU is running "gDataBufferCount" frames ahead of GPU
-        FenceStatus fenceStatus;
-        getFenceStatus(pRenderer, elem.pFence, &fenceStatus);
-
-        if (fenceStatus == FENCE_STATUS_INCOMPLETE)
-        {
-            uint64_t tick1 = cpuProfileEnter(gWaitForFenceCpuToken);
-            waitForFences(pRenderer, 1, &elem.pFence);
-            cpuProfileLeave(gWaitForFenceCpuToken, tick1);
-        }
         flipProfiler();
 
         gFrameIndex = (gFrameIndex + 1) % gDataBufferCount;
@@ -1297,7 +1315,7 @@ public:
         addDescriptorSet(pRenderer, &desc, &pDescriptorSetTexture);
         const DescriptorSetDesc uniformDesc = SRT_SET_DESC(SrtData, PerBatch, gDataBufferCount, 0);
         addDescriptorSet(pRenderer, &uniformDesc, &pDescriptorSetUniforms);
-        const DescriptorSetDesc planetGroupDataDesc = SRT_SET_DESC(SrtData, PerDraw, MAX_COMMANDS, 0);
+        const DescriptorSetDesc planetGroupDataDesc = SRT_SET_DESC(SrtData, PerDraw, gDataBufferCount * MAX_COMMANDS, 0);
         addDescriptorSet(pRenderer, &planetGroupDataDesc, &pDescriptorSetPlanetGroupData);
     }
 

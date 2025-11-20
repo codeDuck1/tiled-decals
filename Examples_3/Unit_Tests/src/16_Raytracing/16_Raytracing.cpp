@@ -197,7 +197,10 @@ public:
         cmdRingDesc.mAddSyncPrimitives = true;
         initGpuCmdRing(pRenderer, &cmdRingDesc, &mCmdRing);
 
-        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            initSemaphore(pRenderer, &pImageAcquiredSemaphore[i]);
+        }
 
         // Load fonts
         FontDesc font = {};
@@ -519,7 +522,10 @@ public:
             removeAccelerationStructure(pRaytracing, pSanMiguelBottomAS);
         }
 
-        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            exitSemaphore(pRenderer, pImageAcquiredSemaphore[i]);
+        }
         exitGpuCmdRing(pRenderer, &mCmdRing);
         exitQueue(pRenderer, pQueue);
         exitRootSignature(pRenderer);
@@ -783,7 +789,7 @@ public:
         PROFILER_SET_CPU_SCOPE("Cpu Profile", "draw", 0xffffff);
 
         uint32_t swapchainImageIndex;
-        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
+        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore[mFrameIdx], NULL, &swapchainImageIndex);
 
         GpuCmdRingElement elem = getNextGpuCmdRingElement(&mCmdRing, true, 1);
         FenceStatus       fenceStatus = {};
@@ -1016,7 +1022,7 @@ public:
         FlushResourceUpdateDesc flushUpdateDesc = {};
         flushUpdateDesc.mNodeIndex = 0;
         flushResourceUpdates(&flushUpdateDesc);
-        Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+        Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore[mFrameIdx] };
 
         QueueSubmitDesc submitDesc = {};
         submitDesc.mCmdCount = 1;
@@ -1406,7 +1412,7 @@ private:
     Pipeline*              pDisplayTexturePipeline = NULL;
     SwapChain*             pSwapChain = NULL;
     Texture*               pComputeOutput = NULL;
-    Semaphore*             pImageAcquiredSemaphore = NULL;
+    Semaphore*             pImageAcquiredSemaphore[gDataBufferCount] = { NULL };
     uint32_t               mFrameIdx = 0;
     PathTracingData        mPathTracingData = {};
     UIWindowDesc           gGuiWindowDesc = {};

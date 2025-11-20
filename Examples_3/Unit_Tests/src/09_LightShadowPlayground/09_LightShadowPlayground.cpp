@@ -1102,7 +1102,7 @@ Queue*     pGraphicsQueue = NULL;
 GpuCmdRing gGraphicsCmdRing = {};
 
 SwapChain* pSwapChain = NULL;
-Semaphore* pImageAcquiredSemaphore = NULL;
+Semaphore* pImageAcquiredSemaphore[gDataBufferCount] = { NULL };
 
 uint32_t gCurrentShadowType = SHADOW_TYPE_ASM;
 
@@ -4912,7 +4912,10 @@ public:
         cmdRingDesc.mAddSyncPrimitives = true;
         initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            initSemaphore(pRenderer, &pImageAcquiredSemaphore[i]);
+        }
 
         initResourceLoaderInterface(pRenderer);
 
@@ -5656,7 +5659,10 @@ public:
 
         removeResource(pTextureSkybox);
 
-        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            exitSemaphore(pRenderer, pImageAcquiredSemaphore[i]);
+        }
         exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
         exitVisibilityBuffer(pVisibilityBuffer);
@@ -6887,7 +6893,7 @@ public:
         }
 
         uint32_t swapchainImageIndex;
-        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
+        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore[gFrameIndex], NULL, &swapchainImageIndex);
 
         RenderTarget*     pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
         GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
@@ -7301,7 +7307,7 @@ public:
             FlushResourceUpdateDesc flushUpdateDesc = {};
             flushUpdateDesc.mNodeIndex = 0;
             flushResourceUpdates(&flushUpdateDesc);
-            Semaphore* waitSemaphores[] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+            Semaphore* waitSemaphores[] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore[gFrameIndex] };
 
             // Submit all the work to the GPU and present
             QueueSubmitDesc submitDesc = {};
