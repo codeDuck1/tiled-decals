@@ -133,7 +133,7 @@ GpuCmdRing gGraphicsCmdRing = {};
 static FORGE_CONSTEXPR const uint32_t gMaxThreadCount = MAX_GPU_CMD_POOLS_PER_RING / gDataBufferCount;
 GpuCmdRing                            gThreadCmdRing = {};
 
-Semaphore* pImageAcquiredSemaphore = NULL;
+Semaphore* pImageAcquiredSemaphore[gDataBufferCount] = { NULL };
 SwapChain* pSwapChain = NULL;
 
 Shader*        pShader = NULL;
@@ -316,7 +316,10 @@ public:
         threadCmdRingDesc.mAddSyncPrimitives = false;
         initGpuCmdRing(pRenderer, &threadCmdRingDesc, &gThreadCmdRing);
 
-        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            initSemaphore(pRenderer, &pImageAcquiredSemaphore[i]);
+        }
 
         HiresTimer timer;
         initHiresTimer(&timer);
@@ -566,7 +569,10 @@ public:
         exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
         exitGpuCmdRing(pRenderer, &gThreadCmdRing);
 
-        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            exitSemaphore(pRenderer, pImageAcquiredSemaphore[i]);
+        }
         exitQueue(pRenderer, pGraphicsQueue);
         exitRootSignature(pRenderer);
         exitResourceLoaderInterface(pRenderer);
@@ -798,7 +804,7 @@ public:
         }
 
         uint32_t swapchainImageIndex;
-        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
+        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore[gFrameIndex], NULL, &swapchainImageIndex);
 
         RenderTarget*     pRenderTarget = pSwapChain->ppRenderTargets[swapchainImageIndex];
         GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 2);
@@ -964,7 +970,7 @@ public:
         FlushResourceUpdateDesc flushUpdateDesc = {};
         flushUpdateDesc.mNodeIndex = 0;
         flushResourceUpdates(&flushUpdateDesc);
-        Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+        Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore[gFrameIndex] };
 
         // wait all particle threads done
         threadSystemWaitIdle(gThreadSystem);

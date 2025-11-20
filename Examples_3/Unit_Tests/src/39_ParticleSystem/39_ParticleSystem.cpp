@@ -376,7 +376,7 @@ GpuCmdRing        gComputeCmdRing = {};
 // Swapchain
 /************************************************************************/
 SwapChain*        pSwapChain = NULL;
-Semaphore*        pImageAcquiredSemaphore = NULL;
+Semaphore*        pImageAcquiredSemaphore[gDataBufferCount] = { NULL };
 Semaphore*        pPresentSemaphore = NULL;
 Semaphore*        gPrevGraphicsSemaphore = NULL;
 Semaphore*        gComputeSemaphores[gDataBufferCount] = {};
@@ -986,7 +986,10 @@ public:
         cmdRingDesc.mAddSyncPrimitives = true;
         initGpuCmdRing(pRenderer, &cmdRingDesc, &gComputeCmdRing);
 
-        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            initSemaphore(pRenderer, &pImageAcquiredSemaphore[i]);
+        }
         initSemaphore(pRenderer, &pPresentSemaphore);
 
 #if defined(ENABLE_RTGI)
@@ -1938,7 +1941,10 @@ public:
 
         /************************************************************************/
         /************************************************************************/
-        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            exitSemaphore(pRenderer, pImageAcquiredSemaphore[i]);
+        }
         exitSemaphore(pRenderer, pPresentSemaphore);
 
         exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
@@ -3334,7 +3340,7 @@ public:
                 /***********************************/
                 // Resolve transparency
                 /***********************************/
-                acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &presentIndex);
+                acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore[frameIdx], NULL, &presentIndex);
                 uint32_t rtBarrierIdx = 0;
                 rtBarriers[rtBarrierIdx++] = { pScreenRenderTarget, RESOURCE_STATE_RENDER_TARGET, RESOURCE_STATE_PIXEL_SHADER_RESOURCE };
 #if defined(REMOTE_SERVER)
@@ -3467,7 +3473,7 @@ public:
                 FlushResourceUpdateDesc flushUpdateDesc = {};
                 flushResourceUpdates(&flushUpdateDesc);
 
-                Semaphore* waitSemaphores[] = { pImageAcquiredSemaphore, flushUpdateDesc.pOutSubmittedSemaphore,
+                Semaphore* waitSemaphores[] = { pImageAcquiredSemaphore[frameIdx], flushUpdateDesc.pOutSubmittedSemaphore,
                                                 gComputeSemaphores[frameIdx] };
                 Semaphore* signalSemaphores[] = { graphicsElem.pSemaphore, pPresentSemaphore };
 

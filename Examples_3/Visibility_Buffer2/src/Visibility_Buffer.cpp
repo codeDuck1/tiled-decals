@@ -325,8 +325,7 @@ DescriptorSet* pDescriptorSetClusterLights = NULL;
 // Swapchain
 /************************************************************************/
 SwapChain*     pSwapChain = NULL;
-Semaphore*     pImageAcquiredSemaphore = NULL;
-Semaphore*     pPresentSemaphore = NULL;
+Semaphore*     pImageAcquiredSemaphore[gDataBufferCount] = { NULL };
 /************************************************************************/
 // Clear buffers pipeline
 /************************************************************************/
@@ -584,8 +583,10 @@ public:
         computeQueueDesc.mFlag = QUEUE_FLAG_INIT_MICROPROFILE;
         initQueue(pRenderer, &computeQueueDesc, &pComputeQueue);
 
-        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
-        initSemaphore(pRenderer, &pPresentSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            initSemaphore(pRenderer, &pImageAcquiredSemaphore[i]);
+        }
 
         GpuCmdRingDesc cmdRingDesc = {};
         cmdRingDesc.pQueue = pGraphicsQueue;
@@ -980,8 +981,10 @@ public:
 #endif
         /************************************************************************/
         /************************************************************************/
-        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
-        exitSemaphore(pRenderer, pPresentSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            exitSemaphore(pRenderer, pImageAcquiredSemaphore[i]);
+        }
 
         exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
         exitGpuCmdRing(pRenderer, &gComputeCmdRing);
@@ -1735,7 +1738,7 @@ public:
             }
 
             // Get the current render target for this frame
-            acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &presentIndex);
+            acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore[frameIdx], NULL, &presentIndex);
             presentImage(graphicsCmd, pScreenRenderTarget, pSwapChain->ppRenderTargets[presentIndex]);
 
             cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "UI Pass");
@@ -1753,14 +1756,14 @@ public:
             FlushResourceUpdateDesc flushUpdateDesc = {};
             flushUpdateDesc.mNodeIndex = 0;
             flushResourceUpdates(&flushUpdateDesc);
-            Semaphore* waitSemaphores[] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore, computeSemaphores[frameIdx] };
-            Semaphore* signalSemaphores[] = { graphicsElem.pSemaphore, pPresentSemaphore };
+            Semaphore* waitSemaphores[] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore[frameIdx],
+                                            computeSemaphores[frameIdx] };
 
             QueueSubmitDesc submitDesc = {};
             submitDesc.mCmdCount = 1;
-            submitDesc.mSignalSemaphoreCount = TF_ARRAY_COUNT(signalSemaphores);
             submitDesc.ppCmds = &graphicsCmd;
-            submitDesc.ppSignalSemaphores = signalSemaphores;
+            submitDesc.mSignalSemaphoreCount = 1;
+            submitDesc.ppSignalSemaphores = &graphicsElem.pSemaphore;
             submitDesc.pSignalFence = graphicsElem.pFence;
             submitDesc.ppWaitSemaphores = waitSemaphores;
             submitDesc.mWaitSemaphoreCount = (useDedicatedComputeQueue && computeSemaphores[frameIdx]) ? TF_ARRAY_COUNT(waitSemaphores) : 2;
@@ -1771,7 +1774,7 @@ public:
             QueuePresentDesc presentDesc = {};
             presentDesc.mIndex = (uint8_t)presentIndex;
             presentDesc.mWaitSemaphoreCount = 1;
-            presentDesc.ppWaitSemaphores = &pPresentSemaphore;
+            presentDesc.ppWaitSemaphores = &graphicsElem.pSemaphore;
             presentDesc.pSwapChain = pSwapChain;
             presentDesc.mSubmitDone = true;
             queuePresent(pGraphicsQueue, &presentDesc);

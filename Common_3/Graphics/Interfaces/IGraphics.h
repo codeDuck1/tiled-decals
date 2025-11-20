@@ -1671,9 +1671,10 @@ typedef struct Semaphore
 #if defined(VULKAN)
     struct
     {
-        VkSemaphore pSemaphore;
-        uint32_t    mCurrentNodeIndex : 5;
-        uint32_t    mSignaled : 1;
+        VkSemaphore       pSemaphore;
+        struct Semaphore* pSwapchainSemaphore;
+        uint32_t          mCurrentNodeIndex : 5;
+        uint32_t          mSignaled : 1;
     } mVk;
 #endif
 #if defined(METAL)
@@ -2350,6 +2351,7 @@ typedef struct SwapChain
         VkSwapchainKHR pSwapChain;
         VkSurfaceKHR   pSurface;
         SwapChainDesc* pDesc;
+        Semaphore**    ppSubmitPresentSemaphores;
         uint32_t       mPresentQueueFamilyIndex : 5;
     } mVk;
 #endif

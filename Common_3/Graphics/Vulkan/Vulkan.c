@@ -4788,6 +4788,9 @@ void initSemaphore(Renderer* pRenderer, Semaphore** ppSemaphore)
     VkSemaphoreCreateInfo add_info = { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
     CHECK_VKRESULT(vkCreateSemaphore(pRenderer->mVk.pDevice, &add_info, GetAllocationCallbacks(VK_OBJECT_TYPE_SEMAPHORE),
                                      &(pSemaphore->mVk.pSemaphore)));
+
+    pSemaphore->mVk.pSwapchainSemaphore = NULL;
+
     // Set signal initial state.
     pSemaphore->mVk.mSignaled = false;
 
@@ -5382,9 +5385,11 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
 
     CHECK_VKRESULT(vkGetSwapchainImagesKHR(pRenderer->mVk.pDevice, vkSwapchain, &imageCount, images));
 
-    SwapChain* pSwapChain = (SwapChain*)tf_calloc(1, sizeof(SwapChain) + imageCount * sizeof(RenderTarget*) + sizeof(SwapChainDesc));
+    SwapChain* pSwapChain = (SwapChain*)tf_calloc(1, sizeof(SwapChain) + imageCount * sizeof(RenderTarget*) +
+                                                         imageCount * sizeof(Semaphore*) + sizeof(SwapChainDesc));
     pSwapChain->ppRenderTargets = (RenderTarget**)(pSwapChain + 1);
-    pSwapChain->mVk.pDesc = (SwapChainDesc*)(pSwapChain->ppRenderTargets + imageCount);
+    pSwapChain->mVk.ppSubmitPresentSemaphores = (Semaphore**)(pSwapChain->ppRenderTargets + imageCount);
+    pSwapChain->mVk.pDesc = (SwapChainDesc*)(pSwapChain->mVk.ppSubmitPresentSemaphores + imageCount);
     ASSERT(pSwapChain);
 
     RenderTargetDesc descColor = { 0 };
@@ -5407,6 +5412,14 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
         descColor.pName = buffer;
         descColor.pNativeHandle = (void*)images[i];
         addRenderTarget(pRenderer, &descColor, &pSwapChain->ppRenderTargets[i]);
+
+        pSwapChain->mVk.ppSubmitPresentSemaphores[i] = (Semaphore*)tf_calloc(imageCount, sizeof(Semaphore));
+        ASSERT(pSwapChain->mVk.ppSubmitPresentSemaphores[i]);
+        VkSemaphoreCreateInfo createInfo = { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
+        CHECK_VKRESULT(vkCreateSemaphore(pRenderer->mVk.pDevice, &createInfo, GetAllocationCallbacks(VK_OBJECT_TYPE_SEMAPHORE),
+                                         &pSwapChain->mVk.ppSubmitPresentSemaphores[i]->mVk.pSemaphore));
+        pSwapChain->mVk.ppSubmitPresentSemaphores[i]->mVk.pSwapchainSemaphore = NULL;
+        pSwapChain->mVk.ppSubmitPresentSemaphores[i]->mVk.mSignaled = false;
     }
     /************************************************************************/
     /************************************************************************/
@@ -5447,6 +5460,9 @@ void removeSwapChain(Renderer* pRenderer, SwapChain* pSwapChain)
     for (uint32_t i = 0; i < pSwapChain->mImageCount; ++i)
     {
         removeRenderTarget(pRenderer, pSwapChain->ppRenderTargets[i]);
+        vkDestroySemaphore(pRenderer->mVk.pDevice, pSwapChain->mVk.ppSubmitPresentSemaphores[i]->mVk.pSemaphore,
+                           GetAllocationCallbacks(VK_OBJECT_TYPE_SEMAPHORE));
+        tf_free(pSwapChain->mVk.ppSubmitPresentSemaphores[i]);
     }
 
     vkDestroySwapchainKHR(pRenderer->mVk.pDevice, pSwapChain->mVk.pSwapChain, GetAllocationCallbacks(VK_OBJECT_TYPE_SWAPCHAIN_KHR));
@@ -9166,6 +9182,19 @@ void acquireNextImage(Renderer* pRenderer, SwapChain* pSwapChain, Semaphore* pSi
             return;
         }
 
+        // VULKAN SWAPCHAIN SUBMIT/PRESENT SYNCHRONIZATION
+        // (See corresponding comments in queuSubmit and queuePresent)
+        //
+        // In Vulkan we need to have a semaphore per swapchain image to handle synchronization around presentation.
+        // Other APIs Present interface do not require this so we emulate that for Vulkan,
+        // and track the present semaphore in the "frame in-flight" image acquire semaphore.
+        // When the image acquired semaphore is used in submit() it will be checked for the submit/present semaphore and add it as a signal
+        // semepahore. Then Present() will wait on swapchain SubmitPresentSemaphore for the image index being presented.
+        ASSERT(NULL == pSignalSemaphore->mVk.pSwapchainSemaphore);
+        pSignalSemaphore->mVk.pSwapchainSemaphore = pSwapChain->mVk.ppSubmitPresentSemaphores[*pImageIndex];
+        ASSERT(pSignalSemaphore->mVk.pSwapchainSemaphore);
+        ASSERT(pSignalSemaphore->mVk.pSwapchainSemaphore->mVk.mSignaled == false);
+
         // Commonly returned immediately following swapchain resize.
         // Vulkan spec states that this return value constitutes a successful call to vkAcquireNextImageKHR
         // https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/vkAcquireNextImageKHR.html
@@ -9216,6 +9245,7 @@ void queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
     VkSemaphore*          wait_semaphores = waitSemaphoreCount ? (VkSemaphore*)alloca(waitSemaphoreCount * sizeof(VkSemaphore)) : NULL;
     VkPipelineStageFlags* wait_masks = (VkPipelineStageFlags*)alloca(waitSemaphoreCount * sizeof(VkPipelineStageFlags));
     uint32_t              waitCount = 0;
+    uint32_t              swapchainSemaphoreCount = 0;
     for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
     {
         if (ppWaitSemaphores[i]->mVk.mSignaled)
@@ -9224,12 +9254,21 @@ void queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
             wait_masks[waitCount] = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
             ++waitCount;
 
-            ppWaitSemaphores[i]->mVk.mSignaled = false;
+            // mSignaled will be set to false when handling the additions of the swapchain signal semaphore.
+            if (ppWaitSemaphores[i]->mVk.pSwapchainSemaphore != NULL)
+            {
+                ++swapchainSemaphoreCount;
+            }
+            else
+            {
+                ppWaitSemaphores[i]->mVk.mSignaled = false;
+            }
         }
     }
 
-    VkSemaphore* signal_semaphores = signalSemaphoreCount ? (VkSemaphore*)alloca(signalSemaphoreCount * sizeof(VkSemaphore)) : NULL;
-    uint32_t     signalCount = 0;
+    VkSemaphore* signal_semaphores =
+        signalSemaphoreCount ? (VkSemaphore*)alloca((signalSemaphoreCount + swapchainSemaphoreCount) * sizeof(VkSemaphore)) : NULL;
+    uint32_t signalCount = 0;
     for (uint32_t i = 0; i < signalSemaphoreCount; ++i)
     {
         if (!ppSignalSemaphores[i]->mVk.mSignaled)
@@ -9238,6 +9277,29 @@ void queueSubmit(Queue* pQueue, const QueueSubmitDesc* pDesc)
             ppSignalSemaphores[i]->mVk.mCurrentNodeIndex = pQueue->mNodeIndex;
             ppSignalSemaphores[i]->mVk.mSignaled = true;
             ++signalCount;
+        }
+    }
+
+    // Handling of the swapchain signal semaphore.
+    for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
+    {
+        if (ppWaitSemaphores[i]->mVk.mSignaled)
+        {
+            // VULKAN SWAPCHAIN SUBMIT/PRESENT SYNCHRONIZATION
+            // (See corresponding comments in acquireNextImage queuePresent)
+            //
+            // Here is where the image acquired semaphore is checked for the submit/present semaphore and added to the signal semaphores.
+            Semaphore* pSwapchainSemaphore = ppWaitSemaphores[i]->mVk.pSwapchainSemaphore;
+            if (pSwapchainSemaphore != NULL && !pSwapchainSemaphore->mVk.mSignaled)
+            {
+                signal_semaphores[signalCount] = pSwapchainSemaphore->mVk.pSemaphore; //-V522
+                pSwapchainSemaphore->mVk.mCurrentNodeIndex = pQueue->mNodeIndex;
+                pSwapchainSemaphore->mVk.mSignaled = true;
+                ++signalCount;
+            }
+
+            ppWaitSemaphores[i]->mVk.mSignaled = false;
+            ppWaitSemaphores[i]->mVk.pSwapchainSemaphore = NULL;
         }
     }
 
@@ -9357,7 +9419,9 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
 
         ASSERT(VK_NULL_HANDLE != pQueue->mVk.pQueue);
 
-        VkSemaphore* wait_semaphores = waitSemaphoreCount ? (VkSemaphore*)alloca(waitSemaphoreCount * sizeof(VkSemaphore)) : NULL;
+        uint32_t presentIndex = pDesc->mIndex;
+
+        VkSemaphore* wait_semaphores = waitSemaphoreCount ? (VkSemaphore*)alloca((waitSemaphoreCount + 1) * sizeof(VkSemaphore)) : NULL;
         uint32_t     waitCount = 0;
         for (uint32_t i = 0; i < waitSemaphoreCount; ++i)
         {
@@ -9369,7 +9433,16 @@ void queuePresent(Queue* pQueue, const QueuePresentDesc* pDesc)
             }
         }
 
-        uint32_t presentIndex = pDesc->mIndex;
+        // VULKAN SWAPCHAIN SUBMIT/PRESENT SYNCHRONIZATION
+        // (See corresponding comments in queueSubmit queuePresent)
+        //
+        // Here is where the swapchain image submit/present semaphore that was tracked through the image acquire semaphore is waited on.
+        if (pSwapChain->mVk.ppSubmitPresentSemaphores[presentIndex]->mVk.mSignaled)
+        {
+            wait_semaphores[waitCount] = pSwapChain->mVk.ppSubmitPresentSemaphores[presentIndex]->mVk.pSemaphore; //-V522
+            pSwapChain->mVk.ppSubmitPresentSemaphores[presentIndex]->mVk.mSignaled = false;
+            ++waitCount;
+        }
 
         VkPresentInfoKHR present_info = {
             .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
@@ -10395,9 +10468,9 @@ void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, bool 
     AddOpenXRSwapchain(pDesc->mWidth, pDesc->mHeight, multiView, vkFormat, VK_SAMPLE_COUNT_1_BIT, pDesc->mFlags, &swapchain, &imageCount);
     ASSERT(imageCount >= pDesc->mImageCount);
 
-    SwapChain* pSwapChain = (SwapChain*)tf_calloc(1, sizeof(SwapChain) + 2 * imageCount * sizeof(RenderTarget*) +
-                                                         imageCount * sizeof(XrSwapchainImageVulkanKHR) +
-                                                         imageCount * sizeof(XrSwapchainImageFoveationVulkanFB) + sizeof(SwapChainDesc));
+    SwapChain* pSwapChain = (SwapChain*)tf_calloc(
+        1, sizeof(SwapChain) + 2 * imageCount * sizeof(RenderTarget*) + imageCount * sizeof(XrSwapchainImageVulkanKHR) +
+               imageCount * sizeof(XrSwapchainImageFoveationVulkanFB) + sizeof(SwapChainDesc) + imageCount * sizeof(Semaphore*));
     ASSERT(pSwapChain);
 
     RenderTarget**                     ppRenderTargets = (RenderTarget**)(pSwapChain + 1);
@@ -10405,11 +10478,13 @@ void OpenXRAddVKSwapchain(Renderer* pRenderer, const SwapChainDesc* pDesc, bool 
     XrSwapchainImageVulkanKHR*         pSwapchainImages = (XrSwapchainImageVulkanKHR*)(ppFragmentDensityMapRTs + imageCount);
     XrSwapchainImageFoveationVulkanFB* pFoveationImages = (XrSwapchainImageFoveationVulkanFB*)(pSwapchainImages + imageCount);
     SwapChainDesc*                     pSwapchainDesc = (SwapChainDesc*)(pFoveationImages + imageCount);
+    Semaphore**                        ppSubmitSemaphroes = (Semaphore**)(pSwapchainDesc + 1);
 
     pSwapChain->ppRenderTargets = ppRenderTargets;
     pSwapChain->mVR.ppFoveationFragmentDensityMaps = ppFragmentDensityMapRTs;
     pSwapChain->mVR.pSwapchainImages = (XrSwapchainImageBaseHeader*)pSwapchainImages;
     pSwapChain->mVk.pDesc = pSwapchainDesc;
+    pSwapChain->mVk.ppSubmitPresentSemaphores = ppSubmitSemaphroes;
 
     pSwapChain->mVR.pSwapchain = swapchain;
 

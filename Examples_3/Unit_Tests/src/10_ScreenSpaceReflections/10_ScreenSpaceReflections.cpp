@@ -344,7 +344,7 @@ Renderer*  pRenderer = NULL;
 Queue*     pGraphicsQueue = NULL;
 GpuCmdRing gGraphicsCmdRing = {};
 SwapChain* pSwapChain = NULL;
-Semaphore* pImageAcquiredSemaphore = NULL;
+Semaphore* pImageAcquiredSemaphore[gDataBufferCount] = { NULL };
 
 VisibilityBuffer* pVisibilityBuffer = NULL;
 
@@ -601,7 +601,10 @@ public:
         cmdRingDesc.mAddSyncPrimitives = true;
         initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            initSemaphore(pRenderer, &pImageAcquiredSemaphore[i]);
+        }
 
         initResourceLoaderInterface(pRenderer);
 
@@ -1202,7 +1205,10 @@ public:
         exitVisibilityBuffer(pVisibilityBuffer);
 
         // Remove commands and command pool
-        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            exitSemaphore(pRenderer, pImageAcquiredSemaphore[i]);
+        }
         exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
         exitQueue(pRenderer, pGraphicsQueue);
         exitRootSignature(pRenderer);
@@ -1846,7 +1852,7 @@ public:
 
         // This will acquire the next swapchain image
         uint32_t swapchainImageIndex;
-        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
+        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore[gFrameIndex], NULL, &swapchainImageIndex);
 
         GpuCmdRingElement elem = getNextGpuCmdRingElement(&gGraphicsCmdRing, true, 1);
 
@@ -2248,7 +2254,7 @@ public:
         FlushResourceUpdateDesc flushUpdateDesc = {};
         flushUpdateDesc.mNodeIndex = 0;
         flushResourceUpdates(&flushUpdateDesc);
-        Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+        Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore[gFrameIndex] };
 
         QueueSubmitDesc submitDesc = {};
         submitDesc.mCmdCount = 1;

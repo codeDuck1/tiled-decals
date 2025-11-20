@@ -85,7 +85,7 @@ GpuCmdRing gGraphicsCmdRing = {};
 
 SwapChain*    pSwapChain = NULL;
 RenderTarget* pDepthBuffer = NULL;
-Semaphore*    pImageAcquiredSemaphore = NULL;
+Semaphore*    pImageAcquiredSemaphore[gDataBufferCount] = { NULL };
 
 Sampler* pDefaultSampler = NULL;
 
@@ -315,7 +315,10 @@ public:
         cmdRingDesc.mAddSyncPrimitives = true;
         initGpuCmdRing(pRenderer, &cmdRingDesc, &gGraphicsCmdRing);
 
-        initSemaphore(pRenderer, &pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            initSemaphore(pRenderer, &pImageAcquiredSemaphore[i]);
+        }
 
         // INITIALIZE RESOURCE/DEBUG SYSTEMS
         //
@@ -551,7 +554,10 @@ public:
 
         removeSampler(pRenderer, pDefaultSampler);
 
-        exitSemaphore(pRenderer, pImageAcquiredSemaphore);
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            exitSemaphore(pRenderer, pImageAcquiredSemaphore[i]);
+        }
         exitGpuCmdRing(pRenderer, &gGraphicsCmdRing);
 
         // Animation data
@@ -918,7 +924,7 @@ public:
         }
 
         uint32_t swapchainImageIndex;
-        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore, NULL, &swapchainImageIndex);
+        acquireNextImage(pRenderer, pSwapChain, pImageAcquiredSemaphore[gFrameIndex], NULL, &swapchainImageIndex);
 
         // FRAME SYNC & ACQUIRE SWAPCHAIN RENDER TARGET
         //
@@ -1040,7 +1046,7 @@ public:
         FlushResourceUpdateDesc flushUpdateDesc = {};
         flushUpdateDesc.mNodeIndex = 0;
         flushResourceUpdates(&flushUpdateDesc);
-        Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore };
+        Semaphore* waitSemaphores[2] = { flushUpdateDesc.pOutSubmittedSemaphore, pImageAcquiredSemaphore[gFrameIndex] };
 
         QueueSubmitDesc submitDesc = {};
         submitDesc.mCmdCount = 1;
