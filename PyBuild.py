@@ -118,7 +118,7 @@ config_file_args = [
 ]
 
 def GetUTNameFromPath(utPath):
-	pathSplit = re.findall(r"[0-9]{2}[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer2|Visibility_Buffer|Aura|Ephemeris|RTGI|NRC", utPath)
+	pathSplit = re.findall(r"[0-9]{2}[a-zA-Z]*_[a-zA-Z]+|Visibility_Buffer2|Visibility_Buffer|Aura|Ephemeris|RTGI|PixelPuzzle_2|NRC", utPath)
 	if(len(pathSplit) > 0):
 		return pathSplit[0]
 	else:
@@ -342,6 +342,7 @@ def TestScreenshots(basePath, utPath, conf, device, useIgnoreCmp = False, ignore
 			continue
 		# Copy screenshot to artifacts directory
 		outputImagePath = os.path.join(resultsUTDirectory, outputImage)
+		print("Archiving:", outputImagePath)
 		shutil.copy(outputImagePath, os.path.join(shotImagesDir, outputImage.replace(".png", resultNameSuffix + ".png")))
 		# Check if an image is not part of the reference set.
 		if outputImage not in referenceImageSet and outputImage.lower().endswith(".png"):
@@ -1129,6 +1130,8 @@ def selectActiveGpuConfig(forgeDir, projRootFolder, projectName, runIndex):
 		filename = "/../Custom-Middleware/Examples_3/Aura/src/GPUCfg/activeTestingGpu.cfg"
 	elif "RTGI" in projRootFolder:
 		filename = "/../Custom-Middleware/Examples_3/RTGI/src/GPUCfg/activeTestingGpu.cfg"
+	elif "PixelPuzzle_2" in projRootFolder:
+		filename = "/../Custom-Middleware/Examples_3/PixelPuzzle_2/src/GPUCfg/activeTestingGpu.cfg"
 	elif "NRC" in projRootFolder:
 		filename = "/../Custom-Middleware/Examples_3/NRC/src/GPUCfg/activeTestingGpu.cfg"
 	else:
@@ -3957,6 +3960,8 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 		projects += GetFilesPathByExtension(vb2_solutionPath,"apk",False)
 		rtgi_solutionPath = "../Custom-Middleware/Examples_3/RTGI/Android_VS2019"
 		projects += GetFilesPathByExtension(rtgi_solutionPath,"apk",False)
+		PixelPuzzle_2_solutionPath = "../Custom-Middleware/Examples_3/PixelPuzzle_2/Android_VS2019"
+		projects += GetFilesPathByExtension(PixelPuzzle_2_solutionPath,"apk",False)
 
 	fileList = []
 
