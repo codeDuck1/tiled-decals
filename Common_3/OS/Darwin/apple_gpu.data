@@ -1,4 +1,4 @@
-version: 0.3
+version: 0.4
 #Possible Classfications for Preset: ultra; high; medium; low; verylow; office
 #Sources:
 #https://technical.city/en/video/rating
@@ -97,6 +97,7 @@ BEGIN_GPU_LIST;
 0x8086; 0x163B; verylow; #Intel; Intel(R) HD Graphics
 0x8086; 0x163D; verylow; #Intel; Intel(R) HD Graphics
 0x8086; 0x163E; verylow; #Intel; Intel(R) HD Graphics
+0x8086; 0x166; low; #INTEL; Intel HD Graphics 4000
 0x8086; 0x1902; low; #Intel; Intel(R) HD Graphics 510
 0x8086; 0x1906; low; #Intel; Intel(R) HD Graphics 510
 0x8086; 0x190A; low; #Intel; Intel(R) HD Graphics
@@ -166,6 +167,7 @@ BEGIN_GPU_LIST;
 0x8086; 0x3EA7; medium; #Intel; Intel(R) Iris Plus Graphics
 0x8086; 0x3EA8; medium; #Intel; Intel(R) Iris Plus Graphics
 0x8086; 0x3EA9; verylow; #Intel; Intel(R) UHD Graphics
+0x8086; 0x412; low; #INTEL; Intel Iris Pro Graphics
 0x8086; 0x4626; low; #Intel; , Intel(R) Xe Graphics
 0x8086; 0x4680; medium; #Intel; Intel(R) Xe Graphics
 0x8086; 0x4682; medium; #Intel; Intel(R) Xe Graphics
@@ -277,20 +279,30 @@ BEGIN_GPU_LIST;
 0x8086; 0x9BCC; low; #Intel; Intel(R) UHD Graphics
 0x8086; 0x9BE6; verylow; #Intel; Intel(R) UHD Graphics
 0x8086; 0x9BF6; verylow; #Intel; Intel(R) UHD Graphics
+0x8086; 0xA26; verylow; #INTEL; Intel HD Graphics 5000
+0x8086; 0xA2E; verylow; #INTEL; Intel Iris Graphics
 0x8086; 0xA780; medium; #Intel; Intel(R) Xe Graphics
 0x8086; 0xA788; medium; #Intel; Intel(R) Xe Graphics
+0x8086; 0xD26; verylow; #INTEL; Intel Iris Pro Graphics
 
 #amd
 0x1002; 0x6640; verylow; #AMD; AMD Radeon R9 M380
+0x1002; 0x66A3; medium; #AMD; AMD Radeon Pro Vega II
+0x1002; 0x66AF; high; #AMD; AMD Radeon VII
 0x1002; 0x6798; verylow; #AMD; AMD Radeon HD - FirePro D700
 0x1002; 0x679E; verylow; #AMD; AMD Radeon HD - FirePro D500
 0x1002; 0x67DF; low; #AMD; AMD Radeon Pro 570
 0x1002; 0x67EF; verylow; #AMD; AMD Radeon Pro 450
+0x1002; 0x67FF; verylow; #AMD; AMD Radeon RX 550
 0x1002; 0x6810; verylow; #AMD; AMD Radeon HD - FirePro D300
+0x1002; 0x6819; verylow; #AMD; AMD Radeon R9 M290
 0x1002; 0x6821; verylow; #AMD; AMD Radeon R9 M370X
+0x1002; 0x6860; medium; #AMD; AMD Radeon Pro Vega 64
 0x1002; 0x6867; medium; #AMD; AMD Radeon Pro Vega 56
 0x1002; 0x6869; medium; #AMD; AMD Radeon Pro Vega 48
 0x1002; 0x687F; medium; #AMD; AMD Radeon RX Vega 64
+0x1002; 0x6920; low; #AMD; AMD Radeon R9 M395
+0x1002; 0x6938; low; #AMD; AMD Radeon R9 M295X
 0x1002; 0x69AF; low; #AMD; AMD Radeon Pro Vega 20
 0x1002; 0x7310; high; #AMD; AMD Radeon Pro W5700X
 0x1002; 0x7319; medium; #AMD; AMD Radeon Pro 5700 XT
@@ -298,34 +310,42 @@ BEGIN_GPU_LIST;
 0x1002; 0x7340; low; #AMD; AMD Radeon Pro 5300M
 0x1002; 0x7360; medium; #AMD; AMD Radeon Pro 5600M
 0x1002; 0x73BF; high; #AMD; AMD Radeon RX 6800 XT
+0x1002; 0x73EF; high; #AMD; AMD Radeon RX 6650 XT
 0x1002; 0x73FF; medium; #AMD; AMD Radeon RX 6600
 
 #nvidia
 0x10DE; 0x1180; low; #NVIDIA; NVIDIA GeForce GTX 680
 0x10DE; 0x1184; low; #NVIDIA; NVIDIA GeForce GTX 770
 0x10DE; 0x119D; verylow; #NVIDIA; NVIDIA GeForce GTX 775M
+0x10DE; 0x119E; verylow; #NVIDIA; NVIDIA GeForce GTX 780M
 0x10DE; 0x11A3; low; #NVIDIA; NVIDIA GeForce GTX 680MX
 0x10DE; 0x11B4; low; #NVIDIA; NVIDIA Quadro K4200
+0x10DE; 0x11B7; verylow; #NVIDIA; NVIDIA Quadro K4100M
 0x10DE; 0xFC6; verylow; #NVIDIA; NVIDIA GeForce GTX 650
 0x10DE; 0xFD5; verylow; #NVIDIA; NVIDIA GeForce GT 650M
 0x10DE; 0xFD8; verylow; #NVIDIA; NVIDIA GeForce GT 640M
 0x10DE; 0xFE9; verylow; #NVIDIA; NVIDIA GeForce GT 750M
+0x10DE; 0xFEA; verylow; #NVIDIA; NVIDIA GeForce GT 755M
 
 #apple
 0x106B; 0x0001; low; Apple; Apple M1
-0x106B; 0x0002; low; Apple; Apple M1 Pro
-0x106B; 0x0003; low; Apple; Apple M1 Max
-0x106B; 0x0004; medium; Apple; Apple M1 Ultra
-0x106B; 0x0005; medium; Apple; Apple M2
-0x106B; 0x0006; medium; Apple; Apple M2 Pro
-0x106B; 0x0007; medium; Apple; Apple M2 Max
-0x106B; 0x0008; high; Apple; Apple M2 Ultra
-0x106B; 0x0009; high; Apple; Apple M3
-0x106B; 0x000A; ultra; Apple; Apple M3 Pro
-0x106B; 0x000B; ultra; Apple; Apple M3 Max
-0x106B; 0x1011; low; Apple; Apple M1 GPU
-0x106B; 0x1012; medium; Apple; Apple M2 GPU
-0x106B; 0x1013; high; Apple; Apple M4 GPU
+0x106B; 0x0002; low; Apple; Apple M1 GPU
+0x106B; 0x0003; low; Apple; Apple M1 Pro
+0x106B; 0x0004; low; Apple; Apple M1 Max
+0x106B; 0x0005; medium; Apple; Apple M1 Ultra
+0x106B; 0x0006; medium; Apple; Apple M2
+0x106B; 0x0007; medium; Apple; Apple M2 GPU
+0x106B; 0x0008; medium; Apple; Apple M2 Pro
+0x106B; 0x0009; medium; Apple; Apple M2 Max
+0x106B; 0x000A; high; Apple; Apple M2 Ultra
+0x106B; 0x000B; high; Apple; Apple M3
+0x106B; 0x000C; high; Apple; Apple M3 GPU
+0x106B; 0x000D; ultra; Apple; Apple M3 Pro
+0x106B; 0x000E; ultra; Apple; Apple M3 Max
+0x106B; 0x000F; high; Apple; Apple M4
+0x106B; 0x0010; high; Apple; Apple M4 GPU
+0x106B; 0x0011; ultra; Apple; Apple M4 Pro
+0x106B; 0x0012; ultra; Apple; Apple M4 Max
 
 0x106B; 0x1001; verylow; Apple; Apple A8 GPU; ios
 0x106B; 0x1002; verylow; Apple; Apple A9 GPU; ios
@@ -341,7 +361,10 @@ BEGIN_GPU_LIST;
 0x106B; 0x100C; low; Apple; Apple A15 GPU; ios
 0x106B; 0x100D; medium; Apple; Apple A16 GPU; ios
 0x106B; 0x100E; medium; Apple; Apple A17 Pro GPU; ios
-0x106B; 0x100F; medium; Apple; Apple A18 Pro GPU; ios
+0x106B; 0x100F; medium; Apple; Apple A18 GPU; ios
+0x106B; 0x1010; medium; Apple; Apple A18 Pro GPU; ios
+0x106B; 0x1011; medium; Apple; Apple A19 GPU; ios
+0x106B; 0x1012; medium; Apple; Apple A19 Pro GPU; ios
 
 
 END_GPU_LIST;

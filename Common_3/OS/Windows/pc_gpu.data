@@ -1,4 +1,4 @@
-version: 0.3
+version: 0.4
 #Possible Classfications for Preset: ultra; high; medium; low; verylow; office
 #Sources:
 #https://technical.city/en/video/rating
@@ -14,7 +14,6 @@ BEGIN_VENDOR_LIST;
 intel; 0x8086;
 amd; 0x1002;
 nvidia; 0x10de;
-qualcomm; 0x5143;
 END_VENDOR_LIST;
 
 #VendorID ; DeviceID ; Preset ; #Device Details
@@ -184,10 +183,15 @@ BEGIN_GPU_LIST;
 0x8086; 0x4C8B; low; #Intel; Intel(R) UHD Graphics
 0x8086; 0x4C90; low; #Intel; Intel(R) UHD Graphics
 0x8086; 0x5690; medium; #Intel; Intel(R) Arc(TM) A770M Graphics
+0x8086; 0x5691; medium; #INTEL; Intel(R) Arc(TM) A730M Graphics
+0x8086; 0x5692; medium; #INTEL; Intel(R) Arc(TM) A550M Graphics
 0x8086; 0x5693; medium; #Intel; Intel(R) Arc(TM) A370M Graphics
+0x8086; 0x5697; medium; #INTEL; Intel(R) Arc(TM) A530M Graphics
 0x8086; 0x56A0; medium; #Intel; Intel(R) Arc(TM) A770 Graphics
 0x8086; 0x56A1; medium; #Intel; Intel(R) Arc(TM) A750 Graphics
+0x8086; 0x56A2; medium; #INTEL; Intel(R) Arc(TM) A580 Graphics
 0x8086; 0x56A5; medium; #Intel; Intel(R) Arc(TM) A380 Graphics
+0x8086; 0x56A6; medium; #INTEL; Intel(R) Arc(TM) A310 Graphics
 0x8086; 0x5902; verylow; #Intel; Intel(R) HD Graphics 610
 0x8086; 0x5906; verylow; #Intel; Intel(R) HD Graphics 610
 0x8086; 0x5908; verylow; #Intel; Intel(R) HD Graphics
@@ -279,20 +283,30 @@ BEGIN_GPU_LIST;
 0x8086; 0x9BF6; verylow; #Intel; Intel(R) UHD Graphics
 0x8086; 0xA780; medium; #Intel; Intel(R) Xe Graphics
 0x8086; 0xA788; medium; #Intel; Intel(R) Xe Graphics
+0x8086; 0xE20B; medium; #INTEL; Intel(R) Arc(TM) B580 Graphics
+0x8086; 0xE20C; medium; #INTEL; Intel(R) Arc(TM) B570 Graphics
+0x8086; 0xE212; medium; #INTEL; Intel(R) Arc(TM) Pro B50 Graphics
 
 #amd
+0x1002; 0x1114; verylow; #AMD; AMD Radeon (TM) 840M Graphics
 0x1002; 0x1309; verylow; #AMD; AMD Radeon(TM) R7 Graphics
 0x1002; 0x130A; verylow; #AMD; AMD Radeon(TM) R6 Graphics
 0x1002; 0x130D; verylow; #AMD; AMD Radeon(TM) R6 Graphics
 0x1002; 0x130F; verylow; #AMD; AMD Radeon(TM) R7 Graphics
 0x1002; 0x1313; verylow; #AMD; AMD Radeon(TM) R7 Graphics
+0x1002; 0x1315; verylow; #AMD; AMD Radeon(TM) R5 Graphics
+0x1002; 0x1506; verylow; #AMD; AMD Radeon(TM) 610M
+0x1002; 0x150E; verylow; #AMD; AMD Radeon(TM) 880M Graphics
+0x1002; 0x1586; medium; #AMD; AMD Radeon(TM) 8050S Graphics
 0x1002; 0x15BF; verylow; #AMD; AMD Radeon (TM) 740M Graphics
+0x1002; 0x15C8; verylow; #AMD; AMD Radeon 740M Graphics
 0x1002; 0x15D8; verylow; #AMD; AMD 15D8:C8
 0x1002; 0x15DD; verylow; #AMD; AMD Radeon(TM) RX Vega 10 Graphics
 0x1002; 0x15E7; verylow; #AMD; AMD Radeon (TM) Graphics
 0x1002; 0x163F; verylow; #AMD; AMD Custom GPU 0405
 0x1002; 0x164E; verylow; #AMD; AMD Radeon(TM) 610M
 0x1002; 0x1681; verylow; #AMD; AMD Radeon (TM) Graphics
+0x1002; 0x1900; low; #AMD; AMD Radeon 760M Graphics
 0x1002; 0x6600; verylow; #AMD; AMD Radeon (TM) R7 M370
 0x1002; 0x6601; verylow; #AMD; AMD Radeon (TM) HD 8500M/8700M
 0x1002; 0x6604; verylow; #AMD; AMD Radeon (TM) R7 M350
@@ -301,14 +315,18 @@ BEGIN_GPU_LIST;
 0x1002; 0x6608; verylow; #AMD; AMD FirePro W2100
 0x1002; 0x6610; verylow; #AMD; AMD Radeon (TM) R5 340
 0x1002; 0x6611; verylow; #AMD; AMD Radeon HD 8570
-0x1002; 0x6613; verylow; #AMD; AMD Radeon R7 240
+0x1002; 0x6613; verylow; #AMD; AMD Radeon R7 200 Series
+0x1002; 0x6617; verylow; #AMD; AMD Radeon R7 240 Series
 0x1002; 0x6640; verylow; #AMD; AMD FirePro M6100
 0x1002; 0x6646; verylow; #AMD; AMD Radeon (TM) R9 M470X
+0x1002; 0x6649; verylow; #AMD; AMD FirePro W4300
 0x1002; 0x6660; verylow; #AMD; AMD Radeon (TM) 520
 0x1002; 0x6665; verylow; #AMD; AMD Radeon (TM) R5 M320
 0x1002; 0x666F; verylow; #AMD; AMD Radeon HD 8500M
 0x1002; 0x66A1; medium; #AMD; AMD Radeon Pro VII
+0x1002; 0x66A3; medium; #AMD; AMD Radeon Pro Vega II
 0x1002; 0x66AF; high; #AMD; AMD Radeon VII
+0x1002; 0x6780; low; #AMD; AMD FirePro W9000
 0x1002; 0x67A0; verylow; #AMD; AMD FirePro S9150
 0x1002; 0x67B0; low; #AMD; AMD Radeon(TM) R9 290X
 0x1002; 0x67C4; medium; #AMD; AMD Radeon (TM) Pro WX 7100 Graphics
@@ -317,16 +335,19 @@ BEGIN_GPU_LIST;
 0x1002; 0x67E3; verylow; #AMD; Radeon (TM) Pro WX 4100
 0x1002; 0x67E8; verylow; #AMD; Radeon(TM) Pro WX 4150 Graphics
 0x1002; 0x67EF; verylow; #AMD; AMD Radeon Pro 460
+0x1002; 0x67FF; low; #AMD; Radeon RX 560 Series
 0x1002; 0x6801; verylow; #AMD; AMD Radeon(TM) HD8970M
 0x1002; 0x6808; low; #AMD; AMD FirePro W7000
 0x1002; 0x6810; verylow; #AMD; AMD FirePro D300
 0x1002; 0x6820; verylow; #AMD; AMD FirePro W5170M
 0x1002; 0x6821; verylow; #AMD; AMD FirePro M5100
+0x1002; 0x6828; verylow; #AMD; AMD FirePro W600
 0x1002; 0x682B; verylow; #AMD; AMD Radeon (TM) R9 M360
 0x1002; 0x682C; verylow; #AMD; AMD FirePro W4100
 0x1002; 0x683D; verylow; #AMD; AMD Radeon HD 7770 GHz Edition
 0x1002; 0x6861; medium; #AMD; Radeon (TM) Pro WX 9100
 0x1002; 0x6863; medium; #AMD; Radeon Vega Frontier Edition
+0x1002; 0x6867; medium; #AMD; Radeon Pro Vega 56
 0x1002; 0x6869; medium; #AMD; Radeon Pro Vega 48
 0x1002; 0x686B; medium; #AMD; Radeon Pro Vega 64X
 0x1002; 0x687F; medium; #AMD; Radeon RX Vega
@@ -336,12 +357,16 @@ BEGIN_GPU_LIST;
 0x1002; 0x6929; verylow; #AMD; AMD FirePro S7150
 0x1002; 0x692B; low; #AMD; AMD FirePro W7100
 0x1002; 0x6938; low; #AMD; AMD RADEON R9 M295X
+0x1002; 0x6939; low; #AMD; AMD Radeon (TM) R9 380 Series
 0x1002; 0x694C; low; #AMD; Radeon RX Vega M GH Graphics
 0x1002; 0x694E; verylow; #AMD; Radeon RX Vega M GL Graphics
+0x1002; 0x6985; verylow; #AMD; AMD Radeon Pro WX 3100
+0x1002; 0x6987; verylow; #AMD; AMD Radeon (TM) 630
 0x1002; 0x699F; verylow; #AMD; AMD Embedded Radeon E9175
 0x1002; 0x69AF; low; #AMD; Radeon Pro Vega 20
 0x1002; 0x6FDF; low; #AMD; AMD Radeon RX 580 2048SP
 0x1002; 0x7300; medium; #AMD; Radeon (TM) Pro Duo
+0x1002; 0x7310; high; #AMD; AMD Radeon Pro W5700X
 0x1002; 0x7312; medium; #AMD; AMD Radeon Pro W5700
 0x1002; 0x731F; medium; #AMD; AMD Radeon RX 5600 XT
 0x1002; 0x7340; low; #AMD; AMD Radeon Pro 5300
@@ -360,14 +385,20 @@ BEGIN_GPU_LIST;
 0x1002; 0x7422; medium; #AMD; AMD Radeon PRO W6400
 0x1002; 0x743F; low; #AMD; AMD Radeon RX 6400
 0x1002; 0x744C; high; #AMD; AMD Radeon RX 7900 XT
+0x1002; 0x745E; high; #AMD; AMD Radeon PRO W7800
 0x1002; 0x747E; high; #AMD; AMD Radeon RX 7700 XT
 0x1002; 0x7480; high; #AMD; AMD Radeon RX 7600
+0x1002; 0x7550; high; #AMD; AMD Radeon RX 9070
+0x1002; 0x7590; high; #AMD; AMD Radeon RX 9060 XT
+0x1002; 0x9830; verylow; #AMD; AMD Radeon HD 8400 / R3 Series
 0x1002; 0x9832; verylow; #AMD; AMD Radeon HD 8330
 0x1002; 0x9834; office; #AMD; AMD Radeon HD 8210
+0x1002; 0x9836; verylow; #AMD; AMD Radeon HD 8200 / R3 Series
+0x1002; 0x9838; verylow; #AMD; AMD Radeon HD 8200 / R3 Series
 0x1002; 0x9850; verylow; #AMD; AMD Radeon(TM) R2 Graphics
-0x1002; 0x9851; verylow; #AMD; AMD Radeon(TM) R4 Graphics
+0x1002; 0x9851; verylow; #AMD; AMD Radeon R5
 0x1002; 0x9853; verylow; #AMD; AMD Radeon(TM) R2 Graphics
-0x1002; 0x9874; verylow; #AMD; AMD Radeon R5 Graphics
+0x1002; 0x9874; verylow; #AMD; AMD Radeon (TM) R5 Graphics
 0x1002; 0x98E4; verylow; #AMD; AMD Radeon(TM) R2 Graphics
 
 #nvidia
@@ -390,8 +421,10 @@ BEGIN_GPU_LIST;
 0x10DE; 0x1198; verylow; #NVIDIA; GeForce GTX 880M
 0x10DE; 0x1199; verylow; #NVIDIA; GeForce GTX 870M
 0x10DE; 0x119A; verylow; #NVIDIA; GeForce GTX 860M
+0x10DE; 0x119D; verylow; #NVIDIA; GeForce GTX 775M
 0x10DE; 0x119E; verylow; #NVIDIA; GeForce GTX 780M
 0x10DE; 0x119F; verylow; #NVIDIA; GeForce GTX 780M
+0x10DE; 0x11A0; verylow; #NVIDIA; NVIDIA GeForce GTX 680M
 0x10DE; 0x11A1; verylow; #NVIDIA; GeForce GTX 670MX
 0x10DE; 0x11A3; low; #NVIDIA; GeForce GTX 680MX
 0x10DE; 0x11A7; verylow; #NVIDIA; GeForce GTX 675MX
@@ -400,6 +433,7 @@ BEGIN_GPU_LIST;
 0x10DE; 0x11B7; verylow; #NVIDIA; Quadro K4100M
 0x10DE; 0x11B8; verylow; #NVIDIA; Quadro K5100M
 0x10DE; 0x11BC; verylow; #NVIDIA; Quadro K5000M
+0x10DE; 0x11BD; verylow; #NVIDIA; Quadro K4000M
 0x10DE; 0x11BE; verylow; #NVIDIA; Quadro K3000M
 0x10DE; 0x11C0; low; #NVIDIA; GeForce GTX 660
 0x10DE; 0x11C2; verylow; #NVIDIA; GeForce GTX 650 Ti BOOST
@@ -435,6 +469,7 @@ BEGIN_GPU_LIST;
 0x10DE; 0x134D; verylow; #NVIDIA; GeForce 940MX
 0x10DE; 0x134E; verylow; #NVIDIA; 930MX
 0x10DE; 0x134F; verylow; #NVIDIA; 920MX
+0x10DE; 0x137A; verylow; #NVIDIA; Quadro M500M
 0x10DE; 0x137B; verylow; #NVIDIA; Quadro M520
 0x10DE; 0x1380; low; #NVIDIA; GeForce GTX 750 Ti
 0x10DE; 0x1381; verylow; #NVIDIA; GeForce GTX 750
@@ -450,10 +485,12 @@ BEGIN_GPU_LIST;
 0x10DE; 0x13B6; verylow; #NVIDIA; Quadro M1200
 0x10DE; 0x13BA; verylow; #NVIDIA; K2200
 0x10DE; 0x13BB; verylow; #NVIDIA; Quadro K620
+0x10DE; 0x13BC; verylow; #NVIDIA; Quadro K1200
 0x10DE; 0x13C0; medium; #NVIDIA; GeForce GTX 980
 0x10DE; 0x13C2; medium; #NVIDIA; GeForce GTX 970
 0x10DE; 0x13D7; low; #NVIDIA; GeForce GTX 980M
 0x10DE; 0x13D8; low; #NVIDIA; GeForce GTX 970M
+0x10DE; 0x13F0; medium; #NVIDIA; Quadro M5000
 0x10DE; 0x13F1; low; #NVIDIA; Quadro M4000
 0x10DE; 0x13F2; low; #NVIDIA; GRID M60-8Q
 0x10DE; 0x13F8; low; #NVIDIA; Quadro M5000M
@@ -461,6 +498,7 @@ BEGIN_GPU_LIST;
 0x10DE; 0x13FA; low; #NVIDIA; Quadro M3000M
 0x10DE; 0x1401; low; #NVIDIA; GeForce GTX 960
 0x10DE; 0x1402; low; #NVIDIA; GeForce GTX 950
+0x10DE; 0x1406; low; #NVIDIA; NVIDIA GeForce GTX 960
 0x10DE; 0x1407; verylow; #NVIDIA; GeForce GTX 750
 0x10DE; 0x1427; verylow; #NVIDIA; GeForce GTX 965M
 0x10DE; 0x1430; low; #NVIDIA; Quadro M2000
@@ -475,16 +513,18 @@ BEGIN_GPU_LIST;
 0x10DE; 0x17C8; medium; #NVIDIA; GeForce GTX 980 Ti
 0x10DE; 0x17F0; medium; #NVIDIA; Quadro M6000
 0x10DE; 0x17F1; medium; #NVIDIA; Quadro M6000 24GB
+0x10DE; 0x17FD; medium; #NVIDIA; Tesla M40
 0x10DE; 0x1B00; medium; #NVIDIA; NVIDIA TITAN X (Pascal)
 0x10DE; 0x1B02; high; #NVIDIA; NVIDIA TITAN Xp
 0x10DE; 0x1B06; high; #NVIDIA; GeForce GTX 1080 Ti
 0x10DE; 0x1B30; medium; #NVIDIA; Quadro P6000
-0x10DE; 0x1B38; verylow; #NVIDIA; GRID P40-4Q
+0x10DE; 0x1B38; verylow; #NVIDIA; GRID P40-2B
 0x10DE; 0x1B80; high; #NVIDIA; GeForce GTX 1080
 0x10DE; 0x1B81; medium; #NVIDIA; GeForce GTX 1070
 0x10DE; 0x1B82; medium; #NVIDIA; GeForce GTX 1070 Ti
 0x10DE; 0x1B83; medium; #NVIDIA; GeForce GTX 1060 6GB
 0x10DE; 0x1B84; medium; #NVIDIA; NVIDIA GeForce GTX 1060 3GB
+0x10DE; 0x1BA0; high; #NVIDIA; NVIDIA GeForce GTX 1080
 0x10DE; 0x1BA1; low; #NVIDIA; GeForce GTX 1070 with Max-Q Design
 0x10DE; 0x1BB0; medium; #NVIDIA; Quadro P5000
 0x10DE; 0x1BB1; medium; #NVIDIA; NVIDIA Quadro P4000
@@ -518,6 +558,7 @@ BEGIN_GPU_LIST;
 0x10DE; 0x1C92; low; #NVIDIA; GeForce GTX 1050
 0x10DE; 0x1C94; verylow; #NVIDIA; NVIDIA GeForce MX350
 0x10DE; 0x1C96; verylow; #NVIDIA; GeForce MX350
+0x10DE; 0x1CB1; low; #NVIDIA; Quadro P1000
 0x10DE; 0x1CB2; verylow; #NVIDIA; Quadro P600
 0x10DE; 0x1CB3; verylow; #NVIDIA; Quadro P400
 0x10DE; 0x1CB6; verylow; #NVIDIA; Quadro P620
@@ -531,6 +572,7 @@ BEGIN_GPU_LIST;
 0x10DE; 0x1D12; verylow; #NVIDIA; GeForce MX150
 0x10DE; 0x1D13; verylow; #NVIDIA; GeForce MX250
 0x10DE; 0x1D16; verylow; #NVIDIA; GeForce MX330
+0x10DE; 0x1D34; verylow; #NVIDIA; Quadro P520
 0x10DE; 0x1D52; verylow; #NVIDIA; GeForce MX250
 0x10DE; 0x1D81; high; #NVIDIA; NVIDIA TITAN V
 0x10DE; 0x1DBA; high; #NVIDIA; Quadro GV100
@@ -561,6 +603,7 @@ BEGIN_GPU_LIST;
 0x10DE; 0x1F07; high; #NVIDIA; GeForce RTX 2070
 0x10DE; 0x1F08; medium; #NVIDIA; GeForce RTX 2060
 0x10DE; 0x1F0A; medium; #NVIDIA; NVIDIA GeForce GTX 1650
+0x10DE; 0x1F0B; medium; #NVIDIA; NVIDIA CMP 40HX
 0x10DE; 0x1F10; high; #NVIDIA; GeForce RTX 2070
 0x10DE; 0x1F11; medium; #NVIDIA; GeForce RTX 2060
 0x10DE; 0x1F12; medium; #NVIDIA; GeForce RTX 2060 with Max-Q Design
@@ -570,6 +613,7 @@ BEGIN_GPU_LIST;
 0x10DE; 0x1F47; high; #NVIDIA; NVIDIA GeForce RTX 2060 SUPER
 0x10DE; 0x1F50; high; #NVIDIA; GeForce RTX 2070
 0x10DE; 0x1F82; medium; #NVIDIA; GeForce GTX 1650
+0x10DE; 0x1F83; low; #NVIDIA; NVIDIA GeForce GTX 1630
 0x10DE; 0x1F91; medium; #NVIDIA; GeForce GTX 1650
 0x10DE; 0x1F95; medium; #NVIDIA; GeForce GTX 1650 Ti
 0x10DE; 0x1F96; medium; #NVIDIA; GeForce GTX 1650
@@ -578,6 +622,8 @@ BEGIN_GPU_LIST;
 0x10DE; 0x1F9C; verylow; #NVIDIA; NVIDIA GeForce MX450
 0x10DE; 0x1F9D; medium; #NVIDIA; GeForce GTX 1650
 0x10DE; 0x1F9F; low; #NVIDIA; NVIDIA GeForce MX550
+0x10DE; 0x1FA0; low; #NVIDIA; NVIDIA GeForce MX550
+0x10DE; 0x1FB0; low; #NVIDIA; NVIDIA T1000
 0x10DE; 0x1FB1; low; #NVIDIA; NVIDIA T600
 0x10DE; 0x1FB2; verylow; #NVIDIA; NVIDIA T400
 0x10DE; 0x1FB6; verylow; #NVIDIA; NVIDIA T600 Laptop GPU
@@ -588,6 +634,7 @@ BEGIN_GPU_LIST;
 0x10DE; 0x1FBB; verylow; #NVIDIA; NVIDIA T500
 0x10DE; 0x1FBC; low; #NVIDIA; NVIDIA T1200 Laptop GPU
 0x10DE; 0x1FDD; medium; #NVIDIA; NVIDIA GeForce GTX 1650
+0x10DE; 0x1FF0; low; #NVIDIA; NVIDIA T1000 8GB
 0x10DE; 0x1FF2; verylow; #NVIDIA; NVIDIA T400 4GB
 0x10DE; 0x2182; medium; #NVIDIA; GeForce GTX 1660 Ti
 0x10DE; 0x2184; medium; #NVIDIA; GeForce GTX 1660
@@ -607,6 +654,7 @@ BEGIN_GPU_LIST;
 0x10DE; 0x2231; high; #NVIDIA; NVIDIA RTX A5000
 0x10DE; 0x2232; high; #NVIDIA; NVIDIA RTX A4500
 0x10DE; 0x2237; high; #NVIDIA; NVIDIA A10G
+0x10DE; 0x2414; high; #NVIDIA; NVIDIA GeForce RTX 3060 Ti
 0x10DE; 0x2420; high; #NVIDIA; NVIDIA GeForce RTX 3080 Ti Laptop GPU
 0x10DE; 0x2438; medium; #NVIDIA; NVIDIA RTX A5500 Laptop GPU
 0x10DE; 0x2460; high; #NVIDIA; NVIDIA GeForce RTX 3080 Ti Laptop GPU
@@ -621,8 +669,10 @@ BEGIN_GPU_LIST;
 0x10DE; 0x24A0; high; #NVIDIA; NVIDIA GeForce RTX 3070 Ti Laptop GPU
 0x10DE; 0x24B0; high; #NVIDIA; NVIDIA RTX A4000
 0x10DE; 0x24B6; medium; #NVIDIA; NVIDIA RTX A5000 Laptop GPU
+0x10DE; 0x24B7; medium; #NVIDIA; NVIDIA RTX A4000 Laptop GPU
 0x10DE; 0x24B8; medium; #NVIDIA; NVIDIA RTX A3000 Laptop GPU
 0x10DE; 0x24B9; medium; #NVIDIA; NVIDIA RTX A3000 12GB Laptop GPU
+0x10DE; 0x24BA; medium; #NVIDIA; NVIDIA RTX A4500 Laptop GPU
 0x10DE; 0x24C9; high; #NVIDIA; NVIDIA GeForce RTX 3060 Ti
 0x10DE; 0x24DC; high; #NVIDIA; GeForce RTX 3080 Laptop GPU
 0x10DE; 0x24DD; medium; #NVIDIA; NVIDIA GeForce RTX 3070 Laptop GPU
@@ -632,41 +682,54 @@ BEGIN_GPU_LIST;
 0x10DE; 0x2507; high; #NVIDIA; NVIDIA GeForce RTX 3050
 0x10DE; 0x2508; medium; #NVIDIA; NVIDIA GeForce RTX 3050 OEM
 0x10DE; 0x2520; medium; #NVIDIA; GeForce RTX 3060 Laptop GPU
+0x10DE; 0x2521; medium; #NVIDIA; NVIDIA GeForce RTX 3060 Laptop GPU
 0x10DE; 0x2531; medium; #NVIDIA; NVIDIA RTX A2000
 0x10DE; 0x2544; high; #NVIDIA; NVIDIA GeForce RTX 3060
 0x10DE; 0x2560; medium; #NVIDIA; NVIDIA GeForce RTX 3060 Laptop GPU
 0x10DE; 0x2563; medium; #NVIDIA; NVIDIA GeForce RTX 3050 Ti Laptop GPU
 0x10DE; 0x2571; medium; #NVIDIA; NVIDIA RTX A2000 12GB
 0x10DE; 0x2582; high; #NVIDIA; NVIDIA GeForce RTX 3050
+0x10DE; 0x2584; high; #NVIDIA; NVIDIA GeForce RTX 3050
 0x10DE; 0x25A0; medium; #NVIDIA; GeForce RTX 3050 Ti Laptop GPU
 0x10DE; 0x25A2; medium; #NVIDIA; GeForce RTX 3050 Laptop GPU
 0x10DE; 0x25A5; medium; #NVIDIA; NVIDIA GeForce RTX 3050 Laptop GPU
 0x10DE; 0x25A9; high; #NVIDIA; NVIDIA GeForce RTX 2050
 0x10DE; 0x25AA; low; #NVIDIA; NVIDIA GeForce MX570 A
+0x10DE; 0x25AB; high; #NVIDIA; NVIDIA GeForce RTX 3050 4GB Laptop GPU
 0x10DE; 0x25AC; high; #NVIDIA; NVIDIA GeForce RTX 3050 6GB Laptop GPU
 0x10DE; 0x25AD; high; #NVIDIA; NVIDIA GeForce RTX 2050
+0x10DE; 0x25B0; medium; #NVIDIA; NVIDIA RTX A1000
+0x10DE; 0x25B2; medium; #NVIDIA; NVIDIA RTX A400
 0x10DE; 0x25B8; medium; #NVIDIA; NVIDIA RTX A2000 Laptop GPU
 0x10DE; 0x25B9; medium; #NVIDIA; NVIDIA RTX A1000 Laptop GPU
 0x10DE; 0x25BA; medium; #NVIDIA; NVIDIA RTX A2000 8GB Laptop GPU
 0x10DE; 0x25BB; medium; #NVIDIA; NVIDIA RTX A500 Laptop GPU
 0x10DE; 0x25BC; medium; #NVIDIA; NVIDIA RTX A1000 6GB Laptop GPU
+0x10DE; 0x25BD; medium; #NVIDIA; NVIDIA RTX A500 Laptop GPU
 0x10DE; 0x25E0; medium; #NVIDIA; NVIDIA GeForce RTX 3050 Ti Laptop GPU
 0x10DE; 0x25E2; medium; #NVIDIA; NVIDIA GeForce RTX 3050 Laptop GPU
 0x10DE; 0x25EC; medium; #NVIDIA; NVIDIA GeForce RTX 3050 6GB Laptop GPU
 0x10DE; 0x2684; ultra; #NVIDIA; NVIDIA GeForce RTX 4090
+0x10DE; 0x2685; ultra; #NVIDIA; NVIDIA GeForce RTX 4090 D
+0x10DE; 0x2689; ultra; #NVIDIA; NVIDIA GeForce RTX 4070 Ti SUPER
+0x10DE; 0x26B1; high; #NVIDIA; NVIDIA RTX 6000 Ada Generation
 0x10DE; 0x2702; ultra; #NVIDIA; NVIDIA GeForce RTX 4080 SUPER
 0x10DE; 0x2704; ultra; #NVIDIA; NVIDIA GeForce RTX 4080
 0x10DE; 0x2705; ultra; #NVIDIA; NVIDIA GeForce RTX 4070 Ti SUPER
+0x10DE; 0x2709; high; #NVIDIA; NVIDIA GeForce RTX 4070
+0x10DE; 0x2717; high; #NVIDIA; NVIDIA GeForce RTX 4090 Laptop GPU
 0x10DE; 0x2730; high; #NVIDIA; NVIDIA RTX 5000 Ada Generation Laptop GPU
 0x10DE; 0x2757; high; #NVIDIA; NVIDIA GeForce RTX 4090 Laptop GPU
 0x10DE; 0x2782; ultra; #NVIDIA; NVIDIA GeForce RTX 4070 Ti
 0x10DE; 0x2783; ultra; #NVIDIA; NVIDIA GeForce RTX 4070 SUPER
 0x10DE; 0x2786; high; #NVIDIA; NVIDIA GeForce RTX 4070
 0x10DE; 0x27A0; high; #NVIDIA; NVIDIA GeForce RTX 4080 Laptop GPU
+0x10DE; 0x27B8; medium; #NVIDIA; NVIDIA L4
 0x10DE; 0x27BB; high; #NVIDIA; NVIDIA RTX 3500 Ada Generation Laptop GPU
 0x10DE; 0x27E0; high; #NVIDIA; NVIDIA GeForce RTX 4080 Laptop GPU
 0x10DE; 0x2803; high; #NVIDIA; NVIDIA GeForce RTX 4060 Ti
 0x10DE; 0x2805; high; #NVIDIA; NVIDIA GeForce RTX 4060 Ti
+0x10DE; 0x2808; high; #NVIDIA; NVIDIA GeForce RTX 4060
 0x10DE; 0x2820; high; #NVIDIA; NVIDIA GeForce RTX 4070 Laptop GPU
 0x10DE; 0x2860; high; #NVIDIA; NVIDIA GeForce RTX 4070 Laptop GPU
 0x10DE; 0x2882; high; #NVIDIA; NVIDIA GeForce RTX 4060
@@ -674,6 +737,23 @@ BEGIN_GPU_LIST;
 0x10DE; 0x28A1; medium; #NVIDIA; NVIDIA GeForce RTX 4050 Laptop GPU
 0x10DE; 0x28E0; high; #NVIDIA; NVIDIA GeForce RTX 4060 Laptop GPU
 0x10DE; 0x28E1; medium; #NVIDIA; NVIDIA GeForce RTX 4050 Laptop GPU
+0x10DE; 0x2B85; ultra; #NVIDIA; NVIDIA GeForce RTX 5090
+0x10DE; 0x2B87; ultra; #NVIDIA; NVIDIA GeForce RTX 5090 D
+0x10DE; 0x2C02; ultra; #NVIDIA; NVIDIA GeForce RTX 5080
+0x10DE; 0x2C05; ultra; #NVIDIA; NVIDIA GeForce RTX 5070 Ti
+0x10DE; 0x2C18; high; #NVIDIA; NVIDIA GeForce RTX 5090 Laptop GPU
+0x10DE; 0x2C19; high; #NVIDIA; NVIDIA GeForce RTX 5080 Laptop GPU
+0x10DE; 0x2C58; high; #NVIDIA; NVIDIA GeForce RTX 5090 Laptop GPU
+0x10DE; 0x2C59; high; #NVIDIA; NVIDIA GeForce RTX 5080 Laptop GPU
+0x10DE; 0x2D04; high; #NVIDIA; NVIDIA GeForce RTX 5060 Ti
+0x10DE; 0x2D05; high; #NVIDIA; NVIDIA GeForce RTX 5060
+0x10DE; 0x2D18; high; #NVIDIA; NVIDIA GeForce RTX 5070 Laptop GPU
+0x10DE; 0x2D19; high; #NVIDIA; NVIDIA GeForce RTX 5060 Laptop GPU
+0x10DE; 0x2D58; high; #NVIDIA; NVIDIA GeForce RTX 5070 Laptop GPU
+0x10DE; 0x2D59; high; #NVIDIA; NVIDIA GeForce RTX 5060 Laptop GPU
+0x10DE; 0x2DD8; medium; #NVIDIA; NVIDIA GeForce RTX 5050 Laptop GPU
+0x10DE; 0x2F04; high; #NVIDIA; NVIDIA GeForce RTX 5070
+0x10DE; 0x2F58; high; #NVIDIA; NVIDIA GeForce RTX 5070 Ti Laptop GPU
 0x10DE; 0x67DF; verylow; #NVIDIA; NVIDIA GeForce GTX 765M
 0x10DE; 0xFC0; verylow; #NVIDIA; GeForce GT 640
 0x10DE; 0xFC1; verylow; #NVIDIA; GeForce GT 640
@@ -691,19 +771,16 @@ BEGIN_GPU_LIST;
 0x10DE; 0xFE3; verylow; #NVIDIA; GeForce GT 745M
 0x10DE; 0xFE4; verylow; #NVIDIA; GeForce GT 750M
 0x10DE; 0xFE9; verylow; #NVIDIA; GeForce GT 750M
+0x10DE; 0xFEA; verylow; #NVIDIA; GeForce GT 755M
+0x10DE; 0xFEE; verylow; #NVIDIA; GeForce 810M
 0x10DE; 0xFF3; verylow; #NVIDIA; Quadro K420
 0x10DE; 0xFF6; verylow; #NVIDIA; Quadro K1100M
 0x10DE; 0xFFA; verylow; #NVIDIA; Quadro K600
 0x10DE; 0xFFB; verylow; #NVIDIA; Quadro K2000M
 0x10DE; 0xFFC; verylow; #NVIDIA; Quadro K1000M
+0x10DE; 0xFFD; verylow; #NVIDIA; NVS 510
 0x10DE; 0xFFE; verylow; #NVIDIA; K2000
 0x10DE; 0xFFF; verylow; #NVIDIA; NVIDIA Quadro 410
-
-#qualcomm
-0x5143; 0x6030500; UNDEFINED; #Qualcomm; Adreno 7c+ Gen 3
-0x5143; 0x6080001; UNDEFINED; #Qualcomm; Qualcomm(R) Adreno(TM) 640 GPU
-0x5143; 0x6090000; UNDEFINED; #Qualcomm; Adreno (TM) 690
-0x5143; 0x7030002; UNDEFINED; #Qualcomm; Turnip Adreno (TM) 725
 
 END_GPU_LIST;
 
