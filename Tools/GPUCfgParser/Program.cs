@@ -256,23 +256,27 @@ namespace GPUCfgParser
             AddDeviceEntry(gpuVendorsApple, "Apple", "Apple A18 GPU", "0x106B", "0x100F", "medium", true);
             AddDeviceEntry(gpuVendorsApple, "Apple", "Apple A18 Pro GPU", "0x106B", "0x1010", "medium", true);
             AddDeviceEntry(gpuVendorsApple, "Apple", "Apple A19 GPU", "0x106B", "0x1011", "medium", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple A18 Pro GPU", "0x106B", "0x1012", "medium", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple A19 Pro GPU", "0x106B", "0x1012", "medium", true);
 
             // Apple M
             AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M1", "0x106B", "0x0001", "low", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M1 Pro", "0x106B", "0x0002", "low", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M1 Max", "0x106B", "0x0003", "low", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M1 Ultra", "0x106B", "0x0004", "medium", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M2", "0x106B", "0x0005", "medium", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M2 Pro", "0x106B", "0x0006", "medium", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M2 Max", "0x106B", "0x0007", "medium", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M2 Ultra", "0x106B", "0x0008", "high", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M3", "0x106B", "0x0009", "high", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M3 Pro", "0x106B", "0x000A", "ultra", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M3 Max", "0x106B", "0x000B", "ultra", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M4", "0x106B", "0x000C", "high", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M4 Pro", "0x106B", "0x000D", "ultra", true);
-            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M4 Max", "0x106B", "0x000E", "ultra", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M1 GPU", "0x106B", "0x0002", "low", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M1 Pro", "0x106B", "0x0003", "low", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M1 Max", "0x106B", "0x0004", "low", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M1 Ultra", "0x106B", "0x0005", "medium", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M2", "0x106B", "0x0006", "medium", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M2 GPU", "0x106B", "0x0007", "medium", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M2 Pro", "0x106B", "0x0008", "medium", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M2 Max", "0x106B", "0x0009", "medium", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M2 Ultra", "0x106B", "0x000A", "high", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M3", "0x106B", "0x000B", "high", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M3 GPU", "0x106B", "0x000C", "high", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M3 Pro", "0x106B", "0x000D", "ultra", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M3 Max", "0x106B", "0x000E", "ultra", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M4", "0x106B", "0x000F", "high", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M4 GPU", "0x106B", "0x0010", "high", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M4 Pro", "0x106B", "0x0011", "ultra", true);
+            AddDeviceEntry(gpuVendorsApple, "Apple", "Apple M4 Max", "0x106B", "0x0012", "ultra", true);
 
             /*
              <tr data-id="2151" id="itemrow2151"><td class="rating_list_position"><a name="result2151" id="result2151"></a>475</td><td style=""><a href="https://technical.city/en/video/Radeon-HD-7790"><div class="rating_image_border" style="display: inline-block"><img src="./Graphics card ranked [2024 edition]_files/image(1)" class="item_photo" alt="AMD Radeon HD 7790" title="AMD Radeon HD 7790" style="width:38px;height:38px;object-fit: contain"></div><div class="space_between_item_image_and_title"></div>Radeon HD 7790</a></td><td><i class="icon-pc_2" title="desktop"><span>desktop</span></i>
