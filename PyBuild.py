@@ -4135,7 +4135,7 @@ def TestAndroidProjects(benchmarkFrames, quest, browserstackTesting = False):
 	else:
 		return RET_CODE_NORMAL
 
-QUEST_STATIC_IP_PORT = "192.168.0.150:5555"
+QUEST_STATIC_IP_PORT = "192.168.0.149:5555"
 QUEST_STORE_PIN = "PIN:s:1234"
 def SetupQuestForTesting():
 	print(f" -- Setup Quest for testing --")
