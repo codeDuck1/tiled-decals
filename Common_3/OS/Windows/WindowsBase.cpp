@@ -70,7 +70,7 @@ static IApp*       pApp = nullptr;
 static WindowDesc* gWindowDesc = nullptr;
 static bool        gShowPlatformUI = true;
 static ResetDesc   gResetDescriptor = { RESET_TYPE_NONE };
-static ReloadDesc  gReloadDescriptor = { RELOAD_TYPE_ALL };
+static ReloadDesc  gReloadDescriptor = { (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET) };
 /// CPU
 static CpuInfo     gCpu;
 static OSInfo      gOsInfo = {};
@@ -572,6 +572,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 
         if (!pApp->Load(&gReloadDescriptor))
             return EXIT_FAILURE;
+        gReloadDescriptor.mType = (ReloadType)0;
 
         LOGF(LogLevel::eINFO, "Application Init+Load+Reload %fms", getTimerMSec(&t, false) / 1000.0f);
     }
@@ -630,7 +631,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
                 gGpuSelection.mPreferedGpuId = gGpuSelection.pAvailableGpuIds[gGpuSelection.mSelectedGpuIndex];
             }
 
-            gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+            gReloadDescriptor.mType = (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET);
             pApp->Unload(&gReloadDescriptor);
             pApp->Exit();
 
@@ -664,6 +665,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
 
                 if (!pApp->Load(&gReloadDescriptor))
                     return EXIT_FAILURE;
+                gReloadDescriptor.mType = (ReloadType)0;
 
                 LOGF(LogLevel::eINFO, "Application Reset %fms", getTimerMSec(&t, false) / 1000.0f);
             }
@@ -672,7 +674,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
             continue;
         }
 
-        if (gReloadDescriptor.mType != RELOAD_TYPE_ALL)
+        if (gReloadDescriptor.mType)
         {
             Timer t;
             initTimer(&t);
@@ -682,7 +684,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
                 return EXIT_FAILURE;
 
             LOGF(LogLevel::eINFO, "Application Reload %fms", getTimerMSec(&t, false) / 1000.0f);
-            gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+            gReloadDescriptor.mType = (ReloadType)0;
             continue;
         }
 
@@ -706,7 +708,11 @@ int WindowsMain(int argc, char** argv, IApp* app)
 
         // UPDATE APP
         pApp->Update(deltaTime);
-        pApp->Draw();
+        // Ensure no reload types have been requested in Update() before proceeding to Draw()
+        if (!gReloadDescriptor.mType)
+        {
+            pApp->Draw();
+        }
         baseSubsystemAppDrawn = true;
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
@@ -730,7 +736,7 @@ int WindowsMain(int argc, char** argv, IApp* app)
     }
 #endif
 
-    gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+    gReloadDescriptor.mType = (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET);
     pApp->mSettings.mQuit = true;
     pApp->Unload(&gReloadDescriptor);
     pApp->Exit();

@@ -1017,188 +1017,177 @@ public:
     // loaded later by the shade step to reconstruct interpolated triangle data per pixel.
     bool Load(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         gSceneRes = getGPUCfgSceneResolution(mSettings.mWidth, mSettings.mHeight);
         gFrameCount = 0;
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            addShaders();
-            addDescriptorSets();
-        }
+        addShaders();
+        addDescriptorSets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            gGuiWindowDesc = {};
-            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
-            gGuiWindowDesc.pWindowTitle = GetName();
-            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
+        gGuiWindowDesc = {};
+        gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+        gGuiWindowDesc.pWindowTitle = GetName();
+        gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
-            LuaWidgetVariableDesc luaVarDesc = {};
+        LuaWidgetVariableDesc luaVarDesc = {};
 
-            /************************************************************************/
-            // Most important options
-            /************************************************************************/
-            luaVarDesc.pLabel = "Enable Small Scale Rasterization";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAppSettings.mSmallScaleRaster;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        /************************************************************************/
+        // Most important options
+        /************************************************************************/
+        luaVarDesc.pLabel = "Enable Small Scale Rasterization";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAppSettings.mSmallScaleRaster;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
-            luaVarDesc.pLabel = "Async Compute";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAppSettings.mAsyncCompute;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Async Compute";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAppSettings.mAsyncCompute;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
 #if defined(FORGE_DEBUG)
-            luaVarDesc.pLabel = "Visualize Geometry";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAppSettings.mVisualizeGeometry;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Visualize Geometry";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAppSettings.mVisualizeGeometry;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
-            luaVarDesc.pLabel = "Visualize Bin Triangle Count";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAppSettings.mVisualizeBinTriangleCount;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Visualize Bin Triangle Count";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAppSettings.mVisualizeBinTriangleCount;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
-            luaVarDesc.pLabel = "Visualize Bin Occupancy";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAppSettings.mVisualizeBinOccupancy;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Visualize Bin Occupancy";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAppSettings.mVisualizeBinOccupancy;
+        luaRegisterWidgetVariable(&luaVarDesc);
 #endif
 
-            luaVarDesc.pLabel = "Draw Debug Targets";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAppSettings.mDrawDebugTargets;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Draw Debug Targets";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAppSettings.mDrawDebugTargets;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
-            /************************************************************************/
-            /************************************************************************/
-            if (pRenderer->pGpu->mHDRSupported)
-            {
-                luaVarDesc.pLabel = "Output Mode";
-                luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-                luaVarDesc.pUint = (uint32_t*)&gAppSettings.mOutputMode;
-                luaRegisterWidgetVariable(&luaVarDesc);
-            }
-
-            luaVarDesc.pLabel = "Cinematic Camera walking";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAppSettings.cameraWalking;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "Cinematic Camera walking: Speed";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-            luaVarDesc.pFloat = &gAppSettings.cameraWalkingSpeed;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            /************************************************************************/
-            // Light Settings
-            /************************************************************************/
-            // offset max angle for sun control so the light won't bleed with
-            // small glancing angles, i.e., when lightDir is almost parallel to the plane
-
-            luaVarDesc.pLabel = "Sun Control";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT2;
-            luaVarDesc.pFloat2 = &gAppSettings.mSunControl;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "Light Color & Intensity";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT4;
-            luaVarDesc.pFloat4 = &gAppSettings.mLightColor;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "Enable Godray";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAppSettings.mEnableGodray;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "God Ray : Sun Size";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-            luaVarDesc.pFloat = &gAppSettings.mSunSize;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "God Ray: Scatter Factor";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-            luaVarDesc.pFloat = &gGodRayConstant.mScatterFactor;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "God Ray : Gaussian Blur Kernel Size";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
-            luaVarDesc.pUint = &gAppSettings.mFilterRadius;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "God Ray : Gaussian Blur Sigma";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-            luaVarDesc.pFloat = &gGaussianBlurSigma[0];
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "Enable Random Point Lights";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAppSettings.mRenderLocalLights;
-            luaRegisterWidgetVariable(&luaVarDesc);
-            /************************************************************************/
-            // Display Settings
-            /************************************************************************/
-            luaVarDesc.pLabel = "Display Color Range";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-            luaVarDesc.pUint = (uint32_t*)&gAppSettings.mDisplayColorRange;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "Display Signal Range";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-            luaVarDesc.pUint = (uint32_t*)&gAppSettings.mDisplaySignalRange;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "Display Color Space";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-            luaVarDesc.pUint = (uint32_t*)&gAppSettings.mCurrentSwapChainColorSpace;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            /************************************************************************/
-            // AO Settings
-            /************************************************************************/
-            luaVarDesc.pLabel = "Enable AO";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAppSettings.mEnableAO;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "Visualize AO";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAppSettings.mVisualizeAO;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "AO Intensity";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-            luaVarDesc.pFloat = &gAppSettings.mAOIntensity;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "AO Quality";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_INT;
-            luaVarDesc.pInt = &gAppSettings.mAOQuality;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "Linear Scale";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-            luaVarDesc.pFloat = &gAppSettings.LinearScale;
-            luaRegisterWidgetVariable(&luaVarDesc);
-
-            if (!addSwapChain())
-                return false;
-        }
-
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
+        /************************************************************************/
+        /************************************************************************/
+        if (pRenderer->pGpu->mHDRSupported)
         {
-            addRenderTargets();
-
-            SetupDebugTexturesWindow();
+            luaVarDesc.pLabel = "Output Mode";
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pUint = (uint32_t*)&gAppSettings.mOutputMode;
+            luaRegisterWidgetVariable(&luaVarDesc);
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        luaVarDesc.pLabel = "Cinematic Camera walking";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAppSettings.cameraWalking;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "Cinematic Camera walking: Speed";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gAppSettings.cameraWalkingSpeed;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        /************************************************************************/
+        // Light Settings
+        /************************************************************************/
+        // offset max angle for sun control so the light won't bleed with
+        // small glancing angles, i.e., when lightDir is almost parallel to the plane
+
+        luaVarDesc.pLabel = "Sun Control";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT2;
+        luaVarDesc.pFloat2 = &gAppSettings.mSunControl;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "Light Color & Intensity";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT4;
+        luaVarDesc.pFloat4 = &gAppSettings.mLightColor;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "Enable Godray";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAppSettings.mEnableGodray;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "God Ray : Sun Size";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gAppSettings.mSunSize;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "God Ray: Scatter Factor";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gGodRayConstant.mScatterFactor;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "God Ray : Gaussian Blur Kernel Size";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+        luaVarDesc.pUint = &gAppSettings.mFilterRadius;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "God Ray : Gaussian Blur Sigma";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gGaussianBlurSigma[0];
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "Enable Random Point Lights";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAppSettings.mRenderLocalLights;
+        luaRegisterWidgetVariable(&luaVarDesc);
+        /************************************************************************/
+        // Display Settings
+        /************************************************************************/
+        luaVarDesc.pLabel = "Display Color Range";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+        luaVarDesc.pUint = (uint32_t*)&gAppSettings.mDisplayColorRange;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "Display Signal Range";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+        luaVarDesc.pUint = (uint32_t*)&gAppSettings.mDisplaySignalRange;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "Display Color Space";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+        luaVarDesc.pUint = (uint32_t*)&gAppSettings.mCurrentSwapChainColorSpace;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        /************************************************************************/
+        // AO Settings
+        /************************************************************************/
+        luaVarDesc.pLabel = "Enable AO";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAppSettings.mEnableAO;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "Visualize AO";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAppSettings.mVisualizeAO;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "AO Intensity";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gAppSettings.mAOIntensity;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "AO Quality";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_INT;
+        luaVarDesc.pInt = &gAppSettings.mAOQuality;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "Linear Scale";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gAppSettings.LinearScale;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        if (!addSwapChain())
+            return false;
+
+        addRenderTargets();
+        SetupDebugTexturesWindow();
+
+        addPipelines();
 
         prepareDescriptorSets();
 
@@ -1206,14 +1195,12 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         loadUserInterface(&uiLoad);
 
         FontSystemLoadDesc fontLoad = {};
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         return true;
@@ -1221,41 +1208,28 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pGraphicsQueue);
         waitQueueIdle(pComputeQueue);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
-        {
-            removeRenderTargets();
-        }
+        removeRenderTargets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
-            bdestroy(&gOutputSupportsHDRText);
-            unloadProfilerUI();
-        }
+        removeSwapChain(pRenderer, pSwapChain);
+        bdestroy(&gOutputSupportsHDRText);
+        unloadProfilerUI();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
-        {
 #if defined(XBOX)
-            esramResetAllocations(pRenderer->mDx.pESRAMManager);
+        esramResetAllocations(pRenderer->mDx.pESRAMManager);
 #endif
-        }
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void UpdateGui()
@@ -1421,26 +1395,9 @@ public:
         if (gWasColorSpace != gAppSettings.mCurrentSwapChainColorSpace || gWasDisplayColorRange != gAppSettings.mDisplayColorRange ||
             gWasDisplaySignalRange != gAppSettings.mDisplaySignalRange)
         {
-            if (gWasColorSpace != gAppSettings.mCurrentSwapChainColorSpace && OUTPUT_MODE_SDR < gAppSettings.mOutputMode)
-            {
-                ReloadDesc reloadDescriptor;
-                reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
-                requestReload(&reloadDescriptor);
-            }
-
             gWasColorSpace = gAppSettings.mCurrentSwapChainColorSpace;
             gWasDisplayColorRange = gAppSettings.mDisplayColorRange;
             gWasDisplaySignalRange = gAppSettings.mDisplaySignalRange;
-        }
-
-        // Change format
-        if (gWasOutputMode != gAppSettings.mOutputMode)
-        {
-            ReloadDesc reloadDescriptor;
-            reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
-            requestReload(&reloadDescriptor);
-
-            gWasOutputMode = gAppSettings.mOutputMode;
         }
 
         pCamera->update(deltaTime);
@@ -2870,33 +2827,6 @@ public:
     /************************************************************************/
     void updateDynamicUIElements()
     {
-        // God Ray
-        {
-            static bool gPrevEnableGodRay = gAppSettings.mEnableGodray;
-            if (gPrevEnableGodRay != gAppSettings.mEnableGodray)
-            {
-                gPrevEnableGodRay = gAppSettings.mEnableGodray;
-                waitQueueIdle(pGraphicsQueue);
-                waitQueueIdle(pComputeQueue);
-                unloadFontSystem(RELOAD_TYPE_RENDERTARGET);
-                unloadUserInterface(RELOAD_TYPE_RENDERTARGET);
-
-                UserInterfaceLoadDesc uiLoad = {};
-                uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
-                uiLoad.mHeight = mSettings.mHeight;
-                uiLoad.mWidth = mSettings.mWidth;
-                uiLoad.mLoadType = RELOAD_TYPE_RENDERTARGET;
-                loadUserInterface(&uiLoad);
-
-                FontSystemLoadDesc fontLoad = {};
-                fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
-                fontLoad.mHeight = mSettings.mHeight;
-                fontLoad.mWidth = mSettings.mWidth;
-                fontLoad.mLoadType = RELOAD_TYPE_RENDERTARGET;
-                loadFontSystem(&fontLoad);
-            }
-        }
-
         // Async compute
         {
             static bool gPrevAsyncCompute = gAppSettings.mAsyncCompute;

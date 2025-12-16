@@ -584,51 +584,44 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc) override
     {
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            addShaders();
-            addDescriptorSets();
-        }
+        UNREF_PARAM(pReloadDesc);
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            gGraphWidth = mSettings.mWidth / 6; // 200;
-            gGraphHeight = gCoresCount ? (mSettings.mHeight - 30 - gCoresCount * 10) / gCoresCount : 0;
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+        addShaders();
+        addDescriptorSets();
 
-            gGuiWindowDesc = {};
-            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
-            gGuiWindowDesc.pWindowTitle = GetName();
-            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
-                                    UI_WINDOW_INIT_HEIGHT_FIT;
+        gGraphWidth = mSettings.mWidth / 6; // 200;
+        gGraphHeight = gCoresCount ? (mSettings.mHeight - 30 - gCoresCount * 10) / gCoresCount : 0;
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            LuaWidgetVariableDesc luaVarDesc = {};
+        gGuiWindowDesc = {};
+        gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+        gGuiWindowDesc.pWindowTitle = GetName();
+        gGuiWindowDesc.mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
+
+        LuaWidgetVariableDesc luaVarDesc = {};
 #if !defined(TARGET_IOS) && !defined(DURANGO) && !defined(ANDROID)
-            luaVarDesc.pLabel = "Show threads plot";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &bShowThreadsPlot;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Show threads plot";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &bShowThreadsPlot;
+        luaRegisterWidgetVariable(&luaVarDesc);
 #endif
-            luaVarDesc.pLabel = "Test Scripts";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-            luaVarDesc.pUint = &gCurrentScriptIndex;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Test Scripts";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+        luaVarDesc.pUint = &gCurrentScriptIndex;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
-            LuaWidgetFunctionDesc luaFuncDesc = {};
-            luaFuncDesc.pLabel = "Run";
-            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
-            luaFuncDesc.pFunc = RunScript;
-            luaRegisterWidgetFunction(&luaFuncDesc);
+        LuaWidgetFunctionDesc luaFuncDesc = {};
+        luaFuncDesc.pLabel = "Run";
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pFunc = RunScript;
+        luaRegisterWidgetFunction(&luaFuncDesc);
 
-            if (!addSwapChain())
-                return false;
-        }
+        if (!addSwapChain())
+            return false;
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        addPipelines();
 
         prepareDescriptorSets();
 
@@ -636,7 +629,6 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         uiLoad.mVR2DLayer.mPosition = float3(gVR2DLayer.m2DLayerPosition.x, gVR2DLayer.m2DLayerPosition.y, gVR2DLayer.m2DLayerPosition.z);
         uiLoad.mVR2DLayer.mScale = gVR2DLayer.m2DLayerScale;
         loadUserInterface(&uiLoad);
@@ -645,7 +637,6 @@ public:
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         return true;
@@ -653,27 +644,20 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc) override
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pGraphicsQueue);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
-            unloadProfilerUI();
-        }
+        removeSwapChain(pRenderer, pSwapChain);
+        unloadProfilerUI();
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void Update(float deltaTime) override

@@ -280,7 +280,7 @@ void handle_cmd(android_app* app, int32_t cmd)
         if (!windowReady && !pSettings->mQuit)
         {
             ReloadDesc reloadDesc;
-            reloadDesc.mType = RELOAD_TYPE_ALL;
+            reloadDesc.mType = (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET);
             pWindowAppRef->Load(&reloadDesc);
 
             isLoaded = true;

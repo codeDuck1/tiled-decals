@@ -56,7 +56,7 @@ static WindowDesc* gWindowDesc = nullptr;
 extern WindowDesc  gWindow;
 
 static ResetDesc  gResetDescriptor = { RESET_TYPE_NONE };
-static ReloadDesc gReloadDescriptor = { RELOAD_TYPE_ALL };
+static ReloadDesc gReloadDescriptor = { (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET) };
 static bool       gShutdownRequested = false;
 static bool       gShowPlatformUI = true;
 
@@ -885,7 +885,7 @@ int AndroidMain(void* param, IApp* app)
 
         if (isActive && isLoaded && gResetDescriptor.mType != RESET_TYPE_NONE)
         {
-            gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+            gReloadDescriptor.mType = (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET);
 
             pApp->Unload(&gReloadDescriptor);
             pApp->Exit();
@@ -936,6 +936,7 @@ int AndroidMain(void* param, IApp* app)
                 {
                     abort();
                 }
+                gReloadDescriptor.mType = (ReloadType)0;
 
                 LOGF(LogLevel::eINFO, "Application Reset %fms", getTimerMSec(&t, false) / 1000.0f);
             }
@@ -944,7 +945,7 @@ int AndroidMain(void* param, IApp* app)
             continue;
         }
 
-        if (isActive && isLoaded && gReloadDescriptor.mType != RELOAD_TYPE_ALL)
+        if (isActive && isLoaded && gReloadDescriptor.mType)
         {
             Timer t;
             initTimer(&t);
@@ -957,7 +958,7 @@ int AndroidMain(void* param, IApp* app)
             }
 
             LOGF(LogLevel::eINFO, "Application Reload %fms", getTimerMSec(&t, false) / 1000.0f);
-            gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+            gReloadDescriptor.mType = (ReloadType)0;
             continue;
         }
 
@@ -971,7 +972,7 @@ int AndroidMain(void* param, IApp* app)
 
             if (isLoaded && !windowReady)
             {
-                gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+                gReloadDescriptor.mType = (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET);
                 pApp->Unload(&gReloadDescriptor);
                 isLoaded = false;
             }
@@ -993,8 +994,9 @@ int AndroidMain(void* param, IApp* app)
 
             // UPDATE APP
             pApp->Update(deltaTime);
-            // Skip the frame we are changing refresh rate...
-            if (!gRefreshRateChanged)
+            // Skip the frame we are changing refresh rate
+            // Ensure no reload types have been requested in Update() before proceeding to Draw()
+            if (!gRefreshRateChanged && !gReloadDescriptor.mType)
             {
                 pApp->Draw();
                 baseSubsystemAppDrawn = true;
@@ -1037,7 +1039,7 @@ int AndroidMain(void* param, IApp* app)
     }
 #endif
 
-    gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+    gReloadDescriptor.mType = (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET);
     if (isLoaded)
         pApp->Unload(&gReloadDescriptor);
 

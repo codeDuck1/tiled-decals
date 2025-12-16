@@ -1012,48 +1012,6 @@ void SetupDebugTexturesWindow()
     gDebugTexturesWindowDesc.mFlags = gGuiWindowDesc.mFlags;
 }
 
-const char* gTestScripts[] = { "Test_MSAA.lua", "Test_VRS.lua" };
-uint32_t    gCurrentScriptIndex = 0;
-void        RunScript(void* pUserData)
-{
-    UNREF_PARAM(pUserData);
-    LuaScriptDesc runDesc = {};
-    runDesc.pScriptFileName = gTestScripts[gCurrentScriptIndex];
-    luaQueueScriptToRun(&runDesc);
-}
-
-static void requestReloadRT(void* pUserData)
-{
-    UNREF_PARAM(pUserData);
-    ReloadDesc reloadDescriptor;
-    reloadDescriptor.mType = RELOAD_TYPE_RENDERTARGET;
-    requestReload(&reloadDescriptor);
-}
-
-void MSAARequestReloadOnChanged(void* pUserData)
-{
-    if (gAppSettings.mEnableVRS)
-        gAppSettings.mMSAAIndexRequested = 2;
-    else
-    {
-        requestReloadRT(pUserData);
-    }
-}
-
-void VRSRequestReloadOnChanged(void* pUserData)
-{
-    if (pRenderer->pGpu->mSoftwareVRSSupported && gAppSettings.mMaxMSAALevel >= SAMPLE_COUNT_4)
-    {
-        gAppSettings.mMSAAIndexRequested = gAppSettings.mEnableVRS ? 2 : 0;
-        requestReloadRT(pUserData);
-    }
-    else
-    {
-        LOGF(LogLevel::eWARNING, "Programmable sample locations are not supported on this device");
-        gAppSettings.mEnableVRS = false;
-    }
-}
-
 class VisibilityBufferOIT: public IApp
 {
 public:
@@ -1623,12 +1581,6 @@ public:
 
         LOGF(LogLevel::eINFO, "Setup vb : %f ms", getHiresTimerUSec(&vbSetupTimer, true) / 1000.0f);
 
-        const uint32_t numScripts = TF_ARRAY_COUNT(gTestScripts);
-        LuaScriptDesc  scriptDescs[numScripts] = {};
-        for (uint32_t i = 0; i < numScripts; ++i)
-            scriptDescs[i].pScriptFileName = gTestScripts[i];
-        luaDefineScripts(scriptDescs, numScripts);
-
         // Default NX settings for better performance.
 #if NX64
         // Async compute is not optimal on the NX platform. Turning this off to make use of default graphics queue for triangle visibility.
@@ -1811,90 +1763,77 @@ public:
     // loaded later by the shade step to reconstruct interpolated triangle data per pixel.
     bool Load(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         gSceneRes = getGPUCfgSceneResolution(mSettings.mWidth, mSettings.mHeight);
         gFrameCount = 0;
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
+        addShaders();
+        addDescriptorSets();
+
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+        gGuiWindowDesc = {};
+        gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+        gGuiWindowDesc.pWindowTitle = GetName();
+        gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
+
+        gHistogramWindowDesc = {};
+        gHistogramWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f + 800.0f, mSettings.mHeight * 0.2f);
+        gHistogramWindowDesc.mStartSize = vec2(516.0f, 400.0f);
+        gHistogramWindowDesc.pWindowTitle = "Geometry Buffer";
+        gHistogramWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
+
         {
-            addShaders();
-            addDescriptorSets();
-        }
-
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
-
-            gGuiWindowDesc = {};
-            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
-            gGuiWindowDesc.pWindowTitle = GetName();
-            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
-
-            gHistogramWindowDesc = {};
-            gHistogramWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f + 800.0f, mSettings.mHeight * 0.2f);
-            gHistogramWindowDesc.mStartSize = vec2(516.0f, 400.0f);
-            gHistogramWindowDesc.pWindowTitle = "Geometry Buffer";
-            gHistogramWindowDesc.mFlags =
-                UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
-
+            mBufferChunkAllocatorPlots[0].pName = gGeometryBufferLoadDesc.pNameIndexBuffer;
+            uint32_t vertexBufferCount = 0;
+            for (uint32_t i = 0; i < TF_ARRAY_COUNT(pVerticesPlot); ++i)
             {
-                mBufferChunkAllocatorPlots[0].pName = gGeometryBufferLoadDesc.pNameIndexBuffer;
-                uint32_t vertexBufferCount = 0;
-                for (uint32_t i = 0; i < TF_ARRAY_COUNT(pVerticesPlot); ++i)
-                {
-                    if (gGeometryBufferLoadDesc.pNamesVertexBuffers[i] == NULL)
-                        break;
-                    vertexBufferCount++;
-                    mBufferChunkAllocatorPlots[i + 1].pName = gGeometryBufferLoadDesc.pNamesVertexBuffers[i];
-                }
-                recreateGeometryBufferPlots(vertexBufferCount);
-
-                gGeometryBufferVertexBufferCount = vertexBufferCount;
+                if (gGeometryBufferLoadDesc.pNamesVertexBuffers[i] == NULL)
+                    break;
+                vertexBufferCount++;
+                mBufferChunkAllocatorPlots[i + 1].pName = gGeometryBufferLoadDesc.pNamesVertexBuffers[i];
             }
+            recreateGeometryBufferPlots(vertexBufferCount);
 
-            luaRegisterUI();
-
-            if (!addSwapChain())
-                return false;
+            gGeometryBufferVertexBufferCount = vertexBufferCount;
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
+        luaRegisterUI();
+
+        if (!addSwapChain())
+            return false;
+
+        if (gAppSettings.mMSAAIndex != gAppSettings.mMSAAIndexRequested)
         {
-            if (gAppSettings.mMSAAIndex != gAppSettings.mMSAAIndexRequested)
+            gAppSettings.mMSAAIndex = gAppSettings.mMSAAIndexRequested;
+            gAppSettings.mMSAALevel = (SampleCount)(1 << gAppSettings.mMSAAIndex);
+            while (gAppSettings.mMSAAIndex > 0)
             {
-                gAppSettings.mMSAAIndex = gAppSettings.mMSAAIndexRequested;
-                gAppSettings.mMSAALevel = (SampleCount)(1 << gAppSettings.mMSAAIndex);
-                while (gAppSettings.mMSAAIndex > 0)
+                bool isValidLevel = (pRenderer->pGpu->mFrameBufferSamplesCount & gAppSettings.mMSAALevel) != 0;
+                isValidLevel &= gAppSettings.mMSAALevel <= gAppSettings.mMaxMSAALevel;
+                if (!isValidLevel)
                 {
-                    bool isValidLevel = (pRenderer->pGpu->mFrameBufferSamplesCount & gAppSettings.mMSAALevel) != 0;
-                    isValidLevel &= gAppSettings.mMSAALevel <= gAppSettings.mMaxMSAALevel;
-                    if (!isValidLevel)
-                    {
-                        gAppSettings.mMSAAIndex--;
-                        gAppSettings.mMSAALevel = (SampleCount)(gAppSettings.mMSAALevel / 2);
-                    }
-                    else
-                    {
-                        break;
-                    }
+                    gAppSettings.mMSAAIndex--;
+                    gAppSettings.mMSAALevel = (SampleCount)(gAppSettings.mMSAALevel / 2);
+                }
+                else
+                {
+                    break;
                 }
             }
-            gDivider = gAppSettings.mEnableVRS ? 2 : 1;
-
-            addRenderTargets();
-
-            SetupDebugTexturesWindow();
-
-            if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SCENE_RESOLUTION))
-            {
-                addOrderIndependentTransparencyResources();
-            }
         }
+        gDivider = gAppSettings.mEnableVRS ? 2 : 1;
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        addRenderTargets();
+
+        SetupDebugTexturesWindow();
+
+        addOrderIndependentTransparencyResources();
+
+        addPipelines();
+
         waitForAllResourceLoads();
         prepareDescriptorSets();
 
@@ -1902,14 +1841,12 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         loadUserInterface(&uiLoad);
 
         FontSystemLoadDesc fontLoad = {};
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         return true;
@@ -1917,41 +1854,27 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pGraphicsQueue);
         waitQueueIdle(pComputeQueue);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
+        removeRenderTargets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
-        {
-            removeRenderTargets();
+        removeOrderIndependentTransparencyResources();
 
-            if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SCENE_RESOLUTION))
-            {
-                removeOrderIndependentTransparencyResources();
+        ESRAM_RESET_ALLOCS(pRenderer);
 
-                ESRAM_RESET_ALLOCS(pRenderer);
-            }
-        }
+        removeSwapChain(pRenderer, pSwapChain);
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
+        unloadProfilerUI();
 
-            unloadProfilerUI();
-        }
-
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void Update(float deltaTime)
@@ -4531,14 +4454,6 @@ public:
 
         if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
         {
-            uiLayoutAutoRows(2);
-            uiLabel("Test Scripts", ALIGN_LEFT);
-            gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, TF_ARRAY_COUNT(gTestScripts), gCurrentScriptIndex));
-            uiLayoutAutoRows(1);
-            if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
-            {
-                RunScript(NULL);
-            }
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Transparent Alphas", true)))
             {
                 uiLayoutAutoRows(2);
@@ -4553,19 +4468,6 @@ public:
                 uiCollapsingHeaderEnd();
             }
 
-            {
-                static const char* msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
-                uint32_t           msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMSAALevel) >> 1);
-                uiLayoutAutoRows(2);
-                uiLabel("MSAA", ALIGN_LEFT);
-                uint32_t numSamples =
-                    UI_WIDGET_GET_SELECTED(uiDropdown(msaaSampleNames, msaaOptionsCount, gAppSettings.mMSAAIndexRequested));
-                if (numSamples != gAppSettings.mMSAAIndexRequested)
-                {
-                    gAppSettings.mMSAAIndexRequested = numSamples;
-                    MSAARequestReloadOnChanged(NULL);
-                }
-            }
 #ifdef ENABLE_STREAMING
             {
                 uiLayoutAutoRows(1);
@@ -4577,10 +4479,6 @@ public:
             }
 #endif
             uiLayoutAutoRows(1);
-            if (UI_WIDGET_IS_CHANGED(uiCheckbox("Enable Variable Rate Shading", &gAppSettings.mEnableVRS)))
-            {
-                VRSRequestReloadOnChanged(NULL);
-            }
             uiCheckbox("Update Simulation", &gAppSettings.mUpdateSimulation);
             uiCheckbox("Hold filtered results", &gAppSettings.mHoldFilteredResults);
             uiCheckbox("Async Compute", &gAppSettings.mAsyncCompute);
@@ -4624,11 +4522,6 @@ public:
             uiLayoutAutoRows(2);
             uiLabel("ESM Control", ALIGN_LEFT);
             uiSliderFloat(&gAppSettings.mEsmControl, 0.0f, 400.0f, 0.01f);
-            uiLayoutAutoRows(1);
-            if (UI_WIDGET_IS_CHANGED(uiCheckbox("Enable Godray", &gAppSettings.mEnableGodray)))
-            {
-                requestReloadRT(NULL);
-            }
             if (gAppSettings.mEnableGodray)
             {
                 uiLayoutAutoRows(2);
@@ -4815,22 +4708,6 @@ public:
     void luaRegisterUI()
     {
         LuaWidgetVariableDesc luaVarDesc = {};
-        LuaWidgetFunctionDesc luaFuncDesc = {};
-
-        // dropdowns
-        luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-        luaVarDesc.pLabel = "Test Scripts";
-        luaVarDesc.pUint = &gCurrentScriptIndex;
-        luaRegisterWidgetVariable(&luaVarDesc);
-        luaVarDesc.pLabel = "MSAA";
-        luaVarDesc.pUint = &gAppSettings.mMSAAIndexRequested;
-        luaRegisterWidgetVariable(&luaVarDesc);
-        if (pRenderer->pGpu->mHDRSupported)
-        {
-            luaVarDesc.pLabel = "Output Mode";
-            luaVarDesc.pUint = (uint32_t*)&gAppSettings.mOutputMode;
-            luaRegisterWidgetVariable(&luaVarDesc);
-        }
 
         // float sliders
         luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
@@ -4924,22 +4801,6 @@ public:
         luaVarDesc.pLabel = "Enable Random Point Lights";
         luaVarDesc.pBool = &gAppSettings.mRenderLocalLights;
         luaRegisterWidgetVariable(&luaVarDesc);
-
-        // functions
-        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
-        luaFuncDesc.pFuncData = NULL;
-        luaFuncDesc.pLabel = "Run";
-        luaFuncDesc.pFunc = RunScript;
-        luaRegisterWidgetFunction(&luaFuncDesc);
-        luaFuncDesc.pLabel = "MSAA";
-        luaFuncDesc.pFunc = MSAARequestReloadOnChanged;
-        luaRegisterWidgetFunction(&luaFuncDesc);
-        luaFuncDesc.pLabel = "Enable Variable Rate Shading";
-        luaFuncDesc.pFunc = VRSRequestReloadOnChanged;
-        luaRegisterWidgetFunction(&luaFuncDesc);
-        luaFuncDesc.pLabel = "Enable Godray";
-        luaFuncDesc.pFunc = requestReloadRT;
-        luaRegisterWidgetFunction(&luaFuncDesc);
     }
     /************************************************************************/
     // Rendering

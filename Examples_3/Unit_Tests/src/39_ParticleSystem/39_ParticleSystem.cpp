@@ -1988,185 +1988,177 @@ public:
     // loaded later by the shade step to reconstruct interpolated triangle data per pixel.
     bool Load(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         gAppResolution = uint2((uint32_t)(mSettings.mWidth * RESOLUTION_FACTOR), (uint32_t)(mSettings.mHeight * RESOLUTION_FACTOR));
 
         gFrameCount = 0;
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            addShaders();
-            addDescriptorSets();
-        }
+        addShaders();
+        addDescriptorSets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            // Setup the UI components
-            gWindowDesc = {};
-            gWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gWindowDesc.mStartSize = vec2(600, 600);
-            gWindowDesc.pWindowTitle = GetName();
-            gWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
+        // Setup the UI components
+        gWindowDesc = {};
+        gWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gWindowDesc.mStartSize = vec2(600, 600);
+        gWindowDesc.pWindowTitle = GetName();
+        gWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
-            LuaWidgetVariableDesc luaVarDesc = {};
+        LuaWidgetVariableDesc luaVarDesc = {};
 
-            luaVarDesc.pLabel = "Sun Controls";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT2;
-            luaVarDesc.pFloat2 = &gSunControl;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Sun Controls";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT2;
+        luaVarDesc.pFloat2 = &gSunControl;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
-            luaVarDesc.pLabel = "Enable day cycle";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gEnableDayNightCycle;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Enable day cycle";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gEnableDayNightCycle;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
-            luaVarDesc.pLabel = "Day cycle speed";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-            luaVarDesc.pFloat = &gDayNightCycleSpeed;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Day cycle speed";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gDayNightCycleSpeed;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
-            luaVarDesc.pLabel = "Cinematic Camera walking";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gCameraWalking;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Cinematic Camera walking";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gCameraWalking;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
-            luaVarDesc.pLabel = "Run Exported Animation";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gRunExportedAnimation;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Run Exported Animation";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gRunExportedAnimation;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
-            luaVarDesc.pLabel = "Cinematic Camera walking: Speed";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-            luaVarDesc.pFloat = &gCameraWalkingSpeed;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Cinematic Camera walking: Speed";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+        luaVarDesc.pFloat = &gCameraWalkingSpeed;
+        luaRegisterWidgetVariable(&luaVarDesc);
 
-            luaVarDesc.pLabel = "Enable async compute";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gAsyncComputeEnabled;
-            luaRegisterWidgetVariable(&luaVarDesc);
+        luaVarDesc.pLabel = "Enable async compute";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gAsyncComputeEnabled;
+        luaRegisterWidgetVariable(&luaVarDesc);
 #if defined(ENABLE_RTGI)
-            if (gRayTracingSupported)
+        if (gRayTracingSupported)
+        {
+            luaVarDesc.pLabel = "Draw Debug Targets";
+            luaVarDesc.pBool = &gDrawDebugTargets;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.pLabel = "Enable GI";
+            luaVarDesc.pBool = &gGIEnabled;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.pLabel = "Indirect Point Lights";
+            luaVarDesc.pBool = &gIndirectPointLights;
+            luaRegisterWidgetVariable(&luaVarDesc);
             {
-                luaVarDesc.pLabel = "Draw Debug Targets";
-                luaVarDesc.pBool = &gDrawDebugTargets;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaVarDesc.pLabel = "Enable GI";
-                luaVarDesc.pBool = &gGIEnabled;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaVarDesc.pLabel = "Indirect Point Lights";
-                luaVarDesc.pBool = &gIndirectPointLights;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                {
-                    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-                    luaVarDesc.pLabel = "Trace size";
-                    luaVarDesc.pUint = (uint32_t*)&gTraceSize;
-                    luaRegisterWidgetVariable(&luaVarDesc);
-                }
-
-                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-                luaVarDesc.pLabel = "Composite indirect only";
-                luaVarDesc.pBool = &gDebugGIComposite;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaVarDesc.pLabel = "Radiance hash";
-                luaVarDesc.pBool = &gRadianceHashEnabled;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaVarDesc.pLabel = "Second Bounce";
-                luaVarDesc.pBool = &gSecondBounceEnabled;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaVarDesc.pLabel = "Reservoir resampling";
-                luaVarDesc.pBool = &gResampleEnabled;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaVarDesc.pLabel = "Composite Specular GI";
-                luaVarDesc.pBool = &gCompositeSpecular;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaVarDesc.pLabel = "Post blur";
-                luaVarDesc.pBool = &gPostBlur;
+                luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+                luaVarDesc.pLabel = "Trace size";
+                luaVarDesc.pUint = (uint32_t*)&gTraceSize;
                 luaRegisterWidgetVariable(&luaVarDesc);
             }
-#endif
-            luaVarDesc.pLabel = "Use Environment Diffuse";
+
             luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gUseEnvironmentDiffuse;
+            luaVarDesc.pLabel = "Composite indirect only";
+            luaVarDesc.pBool = &gDebugGIComposite;
             luaRegisterWidgetVariable(&luaVarDesc);
-
-            luaVarDesc.pLabel = "Use Environment Specular";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-            luaVarDesc.pBool = &gUseEnvironmentSpecular;
+            luaVarDesc.pLabel = "Radiance hash";
+            luaVarDesc.pBool = &gRadianceHashEnabled;
             luaRegisterWidgetVariable(&luaVarDesc);
-
-            if (!addSwapChain())
-                return false;
-            addRenderTargets();
-#if defined(ENABLE_RTGI)
-            if (gRayTracingSupported)
-            {
-                addGIResourcesScreenSize();
-                setupDebugTexturesWindow();
-            }
-#endif
-            // Setup lights cluster data
-            BufferLoadDesc lightClustersCountBufferDesc = {};
-            lightClustersCountBufferDesc.mDesc.mSize =
-                gLightClusterWidth * gLightClusterHeight * HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT * sizeof(uint32_t);
-            lightClustersCountBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
-            lightClustersCountBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-            lightClustersCountBufferDesc.mDesc.mFirstElement = 0;
-            lightClustersCountBufferDesc.mDesc.mElementCount =
-                gLightClusterWidth * gLightClusterHeight * HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT;
-            lightClustersCountBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
-            lightClustersCountBufferDesc.pData = NULL;
-            lightClustersCountBufferDesc.mDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-            lightClustersCountBufferDesc.mDesc.pName = "Light Cluster Count Buffer Desc";
-            lightClustersCountBufferDesc.ppBuffer = &pLightClustersCount;
-            lightClustersCountBufferDesc.mForceReset = true;
-            addResource(&lightClustersCountBufferDesc, NULL);
-
-            BufferLoadDesc lightClustersDataBufferDesc = {};
-            lightClustersDataBufferDesc.mDesc.mElementCount =
-                MAX_LIGHTS_PER_CLUSTER * gLightClusterWidth * gLightClusterHeight * HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT;
-            lightClustersDataBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
-            lightClustersDataBufferDesc.mDesc.mSize =
-                lightClustersDataBufferDesc.mDesc.mElementCount * lightClustersDataBufferDesc.mDesc.mStructStride;
-            lightClustersDataBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
-            lightClustersDataBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-            lightClustersDataBufferDesc.mDesc.mFirstElement = 0;
-            lightClustersDataBufferDesc.mDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-            lightClustersDataBufferDesc.pData = NULL;
-            lightClustersDataBufferDesc.mDesc.pName = "Light Cluster Data Buffer Desc";
-            lightClustersDataBufferDesc.ppBuffer = &pLightClusters;
-            addResource(&lightClustersDataBufferDesc, NULL);
-
-            // Per pixel linked lists for OIT
-            BufferLoadDesc transparencyListDesc = {};
-            transparencyListDesc.mDesc.mElementCount = gAppResolution.x * gAppResolution.y * MAX_TRANSPARENCY_LAYERS;
-            transparencyListDesc.mDesc.mStructStride = sizeof(PackedParticleTransparencyNode);
-            transparencyListDesc.mDesc.mSize = transparencyListDesc.mDesc.mElementCount * transparencyListDesc.mDesc.mStructStride;
-            transparencyListDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
-            transparencyListDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-            transparencyListDesc.mDesc.mFirstElement = 0;
-            transparencyListDesc.mDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-            transparencyListDesc.pData = NULL;
-            transparencyListDesc.mDesc.pName = "Transparency Linked List";
-            transparencyListDesc.ppBuffer = &pTransparencyListBuffer;
-            addResource(&transparencyListDesc, NULL);
-
-            BufferLoadDesc transparencyListHeadDesc = transparencyListDesc;
-            transparencyListHeadDesc.mDesc.mStructStride = sizeof(uint32_t);
-            transparencyListHeadDesc.mDesc.mElementCount = gAppResolution.x * gAppResolution.y;
-            transparencyListHeadDesc.mDesc.mSize =
-                transparencyListHeadDesc.mDesc.mStructStride * transparencyListHeadDesc.mDesc.mElementCount;
-            transparencyListHeadDesc.mDesc.pName = "Transparency List Heads";
-            transparencyListHeadDesc.ppBuffer = &pTransparencyListHeadBuffer;
-            addResource(&transparencyListHeadDesc, NULL);
+            luaVarDesc.pLabel = "Second Bounce";
+            luaVarDesc.pBool = &gSecondBounceEnabled;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.pLabel = "Reservoir resampling";
+            luaVarDesc.pBool = &gResampleEnabled;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.pLabel = "Composite Specular GI";
+            luaVarDesc.pBool = &gCompositeSpecular;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.pLabel = "Post blur";
+            luaVarDesc.pBool = &gPostBlur;
+            luaRegisterWidgetVariable(&luaVarDesc);
         }
+#endif
+        luaVarDesc.pLabel = "Use Environment Diffuse";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUseEnvironmentDiffuse;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        luaVarDesc.pLabel = "Use Environment Specular";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+        luaVarDesc.pBool = &gUseEnvironmentSpecular;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        if (!addSwapChain())
+            return false;
+        addRenderTargets();
+#if defined(ENABLE_RTGI)
+        if (gRayTracingSupported)
+        {
+            addGIResourcesScreenSize();
+            setupDebugTexturesWindow();
+        }
+#endif
+        // Setup lights cluster data
+        BufferLoadDesc lightClustersCountBufferDesc = {};
+        lightClustersCountBufferDesc.mDesc.mSize =
+            gLightClusterWidth * gLightClusterHeight * HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT * sizeof(uint32_t);
+        lightClustersCountBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+        lightClustersCountBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+        lightClustersCountBufferDesc.mDesc.mFirstElement = 0;
+        lightClustersCountBufferDesc.mDesc.mElementCount =
+            gLightClusterWidth * gLightClusterHeight * HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT;
+        lightClustersCountBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
+        lightClustersCountBufferDesc.pData = NULL;
+        lightClustersCountBufferDesc.mDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        lightClustersCountBufferDesc.mDesc.pName = "Light Cluster Count Buffer Desc";
+        lightClustersCountBufferDesc.ppBuffer = &pLightClustersCount;
+        lightClustersCountBufferDesc.mForceReset = true;
+        addResource(&lightClustersCountBufferDesc, NULL);
+
+        BufferLoadDesc lightClustersDataBufferDesc = {};
+        lightClustersDataBufferDesc.mDesc.mElementCount =
+            MAX_LIGHTS_PER_CLUSTER * gLightClusterWidth * gLightClusterHeight * HORIZONTAL_SUBCLUSTER_COUNT * VERTICAL_SUBCLUSTER_COUNT;
+        lightClustersDataBufferDesc.mDesc.mStructStride = sizeof(uint32_t);
+        lightClustersDataBufferDesc.mDesc.mSize =
+            lightClustersDataBufferDesc.mDesc.mElementCount * lightClustersDataBufferDesc.mDesc.mStructStride;
+        lightClustersDataBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+        lightClustersDataBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+        lightClustersDataBufferDesc.mDesc.mFirstElement = 0;
+        lightClustersDataBufferDesc.mDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        lightClustersDataBufferDesc.pData = NULL;
+        lightClustersDataBufferDesc.mDesc.pName = "Light Cluster Data Buffer Desc";
+        lightClustersDataBufferDesc.ppBuffer = &pLightClusters;
+        addResource(&lightClustersDataBufferDesc, NULL);
+
+        // Per pixel linked lists for OIT
+        BufferLoadDesc transparencyListDesc = {};
+        transparencyListDesc.mDesc.mElementCount = gAppResolution.x * gAppResolution.y * MAX_TRANSPARENCY_LAYERS;
+        transparencyListDesc.mDesc.mStructStride = sizeof(PackedParticleTransparencyNode);
+        transparencyListDesc.mDesc.mSize = transparencyListDesc.mDesc.mElementCount * transparencyListDesc.mDesc.mStructStride;
+        transparencyListDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
+        transparencyListDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+        transparencyListDesc.mDesc.mFirstElement = 0;
+        transparencyListDesc.mDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+        transparencyListDesc.pData = NULL;
+        transparencyListDesc.mDesc.pName = "Transparency Linked List";
+        transparencyListDesc.ppBuffer = &pTransparencyListBuffer;
+        addResource(&transparencyListDesc, NULL);
+
+        BufferLoadDesc transparencyListHeadDesc = transparencyListDesc;
+        transparencyListHeadDesc.mDesc.mStructStride = sizeof(uint32_t);
+        transparencyListHeadDesc.mDesc.mElementCount = gAppResolution.x * gAppResolution.y;
+        transparencyListHeadDesc.mDesc.mSize = transparencyListHeadDesc.mDesc.mStructStride * transparencyListHeadDesc.mDesc.mElementCount;
+        transparencyListHeadDesc.mDesc.pName = "Transparency List Heads";
+        transparencyListHeadDesc.ppBuffer = &pTransparencyListHeadBuffer;
+        addResource(&transparencyListHeadDesc, NULL);
 
         prepareDescriptorSets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        addPipelines();
 
         ParticleSystemInitDesc particleDesc = {};
         particleDesc.pRenderer = pRenderer;
@@ -2224,14 +2216,12 @@ public:
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mDisplayWidth = mSettings.mWidth;
         uiLoad.mDisplayHeight = mSettings.mHeight;
-        uiLoad.mLoadType = pReloadDesc->mType;
         loadUserInterface(&uiLoad);
 
         FontSystemLoadDesc fontLoad = {};
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         // Init Stream Server
@@ -2273,7 +2263,6 @@ public:
 #if defined(REMOTE_SERVER)
         GizmoSystemLoadDesc gizmoLoad = {};
         gizmoLoad.pCache = NULL;
-        gizmoLoad.mLoadType = pReloadDesc->mType;
         gizmoLoad.mColorFormat = pResolvedOITTarget->mFormat;
         gizmoLoad.mSampleCount = pResolvedOITTarget->mSampleCount;
         gizmoLoad.mSampleQuality = pResolvedOITTarget->mSampleQuality;
@@ -2312,6 +2301,8 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pGraphicsQueue);
         waitQueueIdle(pComputeQueue);
 
@@ -2320,44 +2311,35 @@ public:
 #endif
         exitParticleSystem();
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
 #if defined(REMOTE_SERVER)
         removeGizmo(pGizmoGrid);
         removeGizmo(pGizmoBoundVisibility);
         removeGizmo(pGizmoBoundSpawn);
         removeGizmo(pGizmo);
-        unloadGizmoSystem(pReloadDesc->mType);
+        unloadGizmoSystem();
 #endif
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeRenderTargets();
+        removeRenderTargets();
 
-            removeResource(pLightClusters);
-            removeResource(pLightClustersCount);
-            removeResource(pTransparencyListBuffer);
-            removeResource(pTransparencyListHeadBuffer);
+        removeResource(pLightClusters);
+        removeResource(pLightClustersCount);
+        removeResource(pTransparencyListBuffer);
+        removeResource(pTransparencyListHeadBuffer);
 #if defined(ENABLE_RTGI)
-            if (gRayTracingSupported)
-                removeGIResourcesScreenSize();
+        if (gRayTracingSupported)
+            removeGIResourcesScreenSize();
 #endif
-            removeSwapChain(pRenderer, pSwapChain);
+        removeSwapChain(pRenderer, pSwapChain);
 
-            unloadProfilerUI();
-        }
+        unloadProfilerUI();
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void updateGUI()

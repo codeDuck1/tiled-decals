@@ -341,125 +341,109 @@ void exitFontSystem()
 void loadFontSystem(const FontSystemLoadDesc* pDesc)
 {
 #ifdef ENABLE_FORGE_FONTS
-    if (pDesc->mLoadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+    ShaderLoadDesc text2DShaderDesc = {};
+    text2DShaderDesc.mVert = { "fontstash2D.vert" };
+    text2DShaderDesc.mFrag = { "fontstash.frag" };
+    ShaderLoadDesc text3DShaderDesc = {};
+    text3DShaderDesc.mVert = { "fontstash3D.vert" };
+    text3DShaderDesc.mFrag = { "fontstash3D.frag" };
+
+    addShader(gFontstash.pRenderer, &text2DShaderDesc, &gFontstash.pShaders[0]);
+    addShader(gFontstash.pRenderer, &text3DShaderDesc, &gFontstash.pShaders[1]);
+
+    DescriptorSetDesc setDesc = SRT_SET_DESC(FontSrtData, PerDraw, gFontstash.gMaxPerDrawSets, 0);
+    addDescriptorSet(gFontstash.pRenderer, &setDesc, &gFontstash.pDescriptorSet);
+
+    DescriptorData setParams[1] = {};
+    setParams[0].mIndex = SRT_RES_IDX(FontSrtData, PerDraw, gFontAtlas);
+    setParams[0].ppTextures = &gFontstash.pAtlasTexture;
+    updateDescriptorSet(gFontstash.pRenderer, 0, gFontstash.pDescriptorSet, 1, setParams);
+
+    VertexLayout vertexLayout = {};
+    vertexLayout.mBindingCount = 1;
+    vertexLayout.mAttribCount = 2;
+    vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+    vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32_SFLOAT;
+    vertexLayout.mAttribs[0].mBinding = 0;
+    vertexLayout.mAttribs[0].mLocation = 0;
+    vertexLayout.mAttribs[0].mOffset = 0;
+
+    vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
+    vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32_SFLOAT;
+    vertexLayout.mAttribs[1].mBinding = 0;
+    vertexLayout.mAttribs[1].mLocation = 1;
+    vertexLayout.mAttribs[1].mOffset = TinyImageFormat_BitSizeOfBlock(vertexLayout.mAttribs[0].mFormat) / 8;
+
+    BlendStateDesc blendStateDesc = {};
+    blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
+    blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
+    blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
+    blendStateDesc.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
+    blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
+    blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
+    blendStateDesc.mIndependentBlend = false;
+
+    DepthStateDesc depthStateDesc[2] = {};
+    depthStateDesc[0].mDepthTest = false;
+    depthStateDesc[0].mDepthWrite = false;
+
+    depthStateDesc[1].mDepthTest = true;
+    depthStateDesc[1].mDepthWrite = true;
+    depthStateDesc[1].mDepthFunc = (CompareMode)pDesc->mDepthCompareMode;
+
+    RasterizerStateDesc rasterizerStateDesc[2] = {};
+    rasterizerStateDesc[0].mCullMode = CULL_MODE_NONE;
+    rasterizerStateDesc[0].mScissor = true;
+
+    rasterizerStateDesc[1].mCullMode = (CullMode)pDesc->mCullMode;
+    rasterizerStateDesc[1].mScissor = true;
+
+    PipelineDesc pipelineDesc = {};
+    PIPELINE_LAYOUT_DESC(pipelineDesc, NULL, NULL, NULL, SRT_LAYOUT_DESC(FontSrtData, PerDraw))
+    pipelineDesc.pCache = pDesc->pCache;
+    pipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
+    pipelineDesc.mGraphicsDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    pipelineDesc.mGraphicsDesc.mRenderTargetCount = 1;
+    pipelineDesc.mGraphicsDesc.mSampleCount = SAMPLE_COUNT_1;
+    pipelineDesc.mGraphicsDesc.pBlendState = &blendStateDesc;
+    pipelineDesc.mGraphicsDesc.pVertexLayout = &vertexLayout;
+    pipelineDesc.mGraphicsDesc.mRenderTargetCount = 1;
+    pipelineDesc.mGraphicsDesc.mSampleCount = SAMPLE_COUNT_1;
+    pipelineDesc.mGraphicsDesc.mSampleQuality = 0;
+    pipelineDesc.mGraphicsDesc.pColorFormats = (TinyImageFormat*)&pDesc->mColorFormat;
+
+    uint32_t count = pDesc->mDepthFormat == TinyImageFormat_UNDEFINED ? 1 : 2;
+    for (uint32_t i = 0; i < count; ++i)
     {
-        if (pDesc->mLoadType & RELOAD_TYPE_SHADER)
-        {
-            ShaderLoadDesc text2DShaderDesc = {};
-            text2DShaderDesc.mVert = { "fontstash2D.vert" };
-            text2DShaderDesc.mFrag = { "fontstash.frag" };
-            ShaderLoadDesc text3DShaderDesc = {};
-            text3DShaderDesc.mVert = { "fontstash3D.vert" };
-            text3DShaderDesc.mFrag = { "fontstash3D.frag" };
-
-            addShader(gFontstash.pRenderer, &text2DShaderDesc, &gFontstash.pShaders[0]);
-            addShader(gFontstash.pRenderer, &text3DShaderDesc, &gFontstash.pShaders[1]);
-
-            DescriptorSetDesc setDesc = SRT_SET_DESC(FontSrtData, PerDraw, gFontstash.gMaxPerDrawSets, 0);
-            addDescriptorSet(gFontstash.pRenderer, &setDesc, &gFontstash.pDescriptorSet);
-
-            DescriptorData setParams[1] = {};
-            setParams[0].mIndex = SRT_RES_IDX(FontSrtData, PerDraw, gFontAtlas);
-            setParams[0].ppTextures = &gFontstash.pAtlasTexture;
-            updateDescriptorSet(gFontstash.pRenderer, 0, gFontstash.pDescriptorSet, 1, setParams);
-        }
-
-        VertexLayout vertexLayout = {};
-        vertexLayout.mBindingCount = 1;
-        vertexLayout.mAttribCount = 2;
-        vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-        vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32_SFLOAT;
-        vertexLayout.mAttribs[0].mBinding = 0;
-        vertexLayout.mAttribs[0].mLocation = 0;
-        vertexLayout.mAttribs[0].mOffset = 0;
-
-        vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-        vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32_SFLOAT;
-        vertexLayout.mAttribs[1].mBinding = 0;
-        vertexLayout.mAttribs[1].mLocation = 1;
-        vertexLayout.mAttribs[1].mOffset = TinyImageFormat_BitSizeOfBlock(vertexLayout.mAttribs[0].mFormat) / 8;
-
-        BlendStateDesc blendStateDesc = {};
-        blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
-        blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-        blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
-        blendStateDesc.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-        blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
-        blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
-        blendStateDesc.mIndependentBlend = false;
-
-        DepthStateDesc depthStateDesc[2] = {};
-        depthStateDesc[0].mDepthTest = false;
-        depthStateDesc[0].mDepthWrite = false;
-
-        depthStateDesc[1].mDepthTest = true;
-        depthStateDesc[1].mDepthWrite = true;
-        depthStateDesc[1].mDepthFunc = (CompareMode)pDesc->mDepthCompareMode;
-
-        RasterizerStateDesc rasterizerStateDesc[2] = {};
-        rasterizerStateDesc[0].mCullMode = CULL_MODE_NONE;
-        rasterizerStateDesc[0].mScissor = true;
-
-        rasterizerStateDesc[1].mCullMode = (CullMode)pDesc->mCullMode;
-        rasterizerStateDesc[1].mScissor = true;
-
-        PipelineDesc pipelineDesc = {};
-        PIPELINE_LAYOUT_DESC(pipelineDesc, NULL, NULL, NULL, SRT_LAYOUT_DESC(FontSrtData, PerDraw))
-        pipelineDesc.pCache = pDesc->pCache;
-        pipelineDesc.mType = PIPELINE_TYPE_GRAPHICS;
-        pipelineDesc.mGraphicsDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        pipelineDesc.mGraphicsDesc.mRenderTargetCount = 1;
-        pipelineDesc.mGraphicsDesc.mSampleCount = SAMPLE_COUNT_1;
-        pipelineDesc.mGraphicsDesc.pBlendState = &blendStateDesc;
-        pipelineDesc.mGraphicsDesc.pVertexLayout = &vertexLayout;
-        pipelineDesc.mGraphicsDesc.mRenderTargetCount = 1;
-        pipelineDesc.mGraphicsDesc.mSampleCount = SAMPLE_COUNT_1;
-        pipelineDesc.mGraphicsDesc.mSampleQuality = 0;
-        pipelineDesc.mGraphicsDesc.pColorFormats = (TinyImageFormat*)&pDesc->mColorFormat;
-
-        uint32_t count = pDesc->mDepthFormat == TinyImageFormat_UNDEFINED ? 1 : 2;
-        for (uint32_t i = 0; i < count; ++i)
-        {
-            pipelineDesc.mGraphicsDesc.mDepthStencilFormat = (i > 0) ? (TinyImageFormat)pDesc->mDepthFormat : TinyImageFormat_UNDEFINED;
-            pipelineDesc.mGraphicsDesc.pShaderProgram = gFontstash.pShaders[i];
-            pipelineDesc.mGraphicsDesc.pDepthState = &depthStateDesc[i];
-            pipelineDesc.mGraphicsDesc.pRasterizerState = &rasterizerStateDesc[i];
-            addPipeline(gFontstash.pRenderer, &pipelineDesc, &gFontstash.pPipelines[i]);
-        }
+        pipelineDesc.mGraphicsDesc.mDepthStencilFormat = (i > 0) ? (TinyImageFormat)pDesc->mDepthFormat : TinyImageFormat_UNDEFINED;
+        pipelineDesc.mGraphicsDesc.pShaderProgram = gFontstash.pShaders[i];
+        pipelineDesc.mGraphicsDesc.pDepthState = &depthStateDesc[i];
+        pipelineDesc.mGraphicsDesc.pRasterizerState = &rasterizerStateDesc[i];
+        addPipeline(gFontstash.pRenderer, &pipelineDesc, &gFontstash.pPipelines[i]);
     }
-
-    if (pDesc->mLoadType & RELOAD_TYPE_RESIZE)
-    {
-        gFontstash.mScaleBias = { 2.0f / (float)pDesc->mWidth, -2.0f / (float)pDesc->mHeight };
-    }
+    gFontstash.mScaleBias = { 2.0f / (float)pDesc->mWidth, -2.0f / (float)pDesc->mHeight };
 
 #else
     UNREF_PARAM(pDesc);
 #endif
 }
 
-void unloadFontSystem(ReloadType unloadType)
+void unloadFontSystem()
 {
 #ifdef ENABLE_FORGE_FONTS
-    if (unloadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+    for (uint32_t i = 0; i < TF_ARRAY_COUNT(gFontstash.pPipelines); ++i)
     {
-        for (uint32_t i = 0; i < TF_ARRAY_COUNT(gFontstash.pPipelines); ++i)
+        if (gFontstash.pPipelines[i])
         {
-            if (gFontstash.pPipelines[i])
-            {
-                removePipeline(gFontstash.pRenderer, gFontstash.pPipelines[i]);
-                gFontstash.pPipelines[i] = NULL;
-            }
+            removePipeline(gFontstash.pRenderer, gFontstash.pPipelines[i]);
+            gFontstash.pPipelines[i] = NULL;
         }
+    }
 
-        if (unloadType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSet(gFontstash.pRenderer, gFontstash.pDescriptorSet);
-            for (uint32_t i = 0; i < 2; ++i)
-            {
-                removeShader(gFontstash.pRenderer, gFontstash.pShaders[i]);
-            }
-        }
+    removeDescriptorSet(gFontstash.pRenderer, gFontstash.pDescriptorSet);
+    for (uint32_t i = 0; i < 2; ++i)
+    {
+        removeShader(gFontstash.pRenderer, gFontstash.pShaders[i]);
     }
 #else
     UNREF_PARAM(unloadType);

@@ -1510,46 +1510,33 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         gSceneRes = getGPUCfgSceneResolution(mSettings.mWidth, mSettings.mHeight);
 
         gResourceSyncStartToken = getLastTokenCompleted();
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            addShaders();
-        }
+        addShaders();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            LuaRegisterUI();
+        LuaRegisterUI();
 
-            gGuiDesc = {};
-            gGuiDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiDesc.mStartSize = vec2(450, 600);
-            gGuiDesc.pWindowTitle = "Screen Space Reflections";
-            gGuiDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
-                              UI_WINDOW_INIT_HEIGHT_FIT;
+        gGuiDesc = {};
+        gGuiDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiDesc.mStartSize = vec2(450, 600);
+        gGuiDesc.pWindowTitle = "Screen Space Reflections";
+        gGuiDesc.mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
 
-            if (!addSwapChain())
-                return false;
-        }
+        if (!addSwapChain())
+            return false;
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
-        {
-            addRenderTargets();
-        }
+        addRenderTargets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
-        {
-            addDescriptorSets();
-        }
+        addDescriptorSets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        addPipelines();
 
         waitForAllResourceLoads();
         prepareDescriptorSets();
@@ -1558,14 +1545,12 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         loadUserInterface(&uiLoad);
 
         FontSystemLoadDesc fontLoad = {};
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         gFrameIndex = 0;
@@ -1576,42 +1561,28 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pGraphicsQueue);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
-        {
-            waitForToken(&gResourceSyncToken);
-            waitForAllResourceLoads();
+        waitForToken(&gResourceSyncToken);
+        waitForAllResourceLoads();
 
-            gResourceSyncToken = 0;
+        gResourceSyncToken = 0;
 
-            removeDescriptorSets();
-        }
+        removeDescriptorSets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
-        {
-            removeRenderTargets();
-        }
+        removeRenderTargets();
+        removeSwapChain(pRenderer, pSwapChain);
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
+        unloadProfilerUI();
 
-            unloadProfilerUI();
-        }
-
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeShaders();
-        }
+        removeShaders();
     }
 
     void Update(float deltaTime)

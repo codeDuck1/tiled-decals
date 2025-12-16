@@ -744,85 +744,81 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         gFrameIndex = 0;
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
+        addShaders();
+        addDescriptorSets();
+
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+        gGuiWindowDesc = {};
+        gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+        gGuiWindowDesc.pWindowTitle = GetName();
+        gGuiWindowDesc.mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
+
+        // register UI functionality for Lua
         {
-            addShaders();
-            addDescriptorSets();
-        }
+            LuaWidgetVariableDesc luaVarDesc = {};
+            LuaWidgetFunctionDesc luaFuncDesc = {};
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
-
-            gGuiWindowDesc = {};
-            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
-            gGuiWindowDesc.pWindowTitle = GetName();
-            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
-                                    UI_WINDOW_INIT_HEIGHT_FIT;
-
-            // register UI functionality for Lua
+            if (pContext)
             {
-                LuaWidgetVariableDesc luaVarDesc = {};
-                LuaWidgetFunctionDesc luaFuncDesc = {};
+                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+                luaVarDesc.pLabel = "Enable Multi Renderer";
+                luaVarDesc.pBool = &gMultiGPU;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+                luaFuncDesc.pLabel = "Enable Multi Renderer";
+                luaFuncDesc.pFuncData = NULL;
+                luaFuncDesc.pFunc = SwitchGpuMode;
+                luaRegisterWidgetFunction(&luaFuncDesc);
 
-                if (pContext)
+                const uint32_t rendererCount = gMultiGPUCurrent ? gViewCount : 1;
+                luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+                for (uint32_t i = 0; i < rendererCount; ++i)
                 {
-                    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-                    luaVarDesc.pLabel = "Enable Multi Renderer";
-                    luaVarDesc.pBool = &gMultiGPU;
+                    snprintf(gRendererLabels[i], 20, "Renderer %d", i);
+                    luaVarDesc.pLabel = gRendererLabels[i];
+                    luaVarDesc.pUint = &gSelectedGpuIndices[i];
                     luaRegisterWidgetVariable(&luaVarDesc);
                     luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
-                    luaFuncDesc.pLabel = "Enable Multi Renderer";
+                    luaFuncDesc.pLabel = gRendererLabels[i];
                     luaFuncDesc.pFuncData = NULL;
                     luaFuncDesc.pFunc = SwitchGpuMode;
                     luaRegisterWidgetFunction(&luaFuncDesc);
-
-                    const uint32_t rendererCount = gMultiGPUCurrent ? gViewCount : 1;
-                    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-                    for (uint32_t i = 0; i < rendererCount; ++i)
-                    {
-                        snprintf(gRendererLabels[i], 20, "Renderer %d", i);
-                        luaVarDesc.pLabel = gRendererLabels[i];
-                        luaVarDesc.pUint = &gSelectedGpuIndices[i];
-                        luaRegisterWidgetVariable(&luaVarDesc);
-                        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
-                        luaFuncDesc.pLabel = gRendererLabels[i];
-                        luaFuncDesc.pFuncData = NULL;
-                        luaFuncDesc.pFunc = SwitchGpuMode;
-                        luaRegisterWidgetFunction(&luaFuncDesc);
-                    }
-
-#ifdef AUTOMATED_TESTING
-                    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
-                    luaFuncDesc.pLabel = "Swap Renderers";
-                    luaFuncDesc.pFuncData = this;
-                    luaFuncDesc.pFunc = RequestResetGPUSwitch;
-                    luaRegisterWidgetFunction(&luaFuncDesc);
-#endif
                 }
 
-                luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
-                luaVarDesc.pLabel = "Frame Latency";
-                luaVarDesc.pUint = &gFrameLatency;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-                luaVarDesc.pLabel = "Camera Horizontal FoV";
-                luaVarDesc.pFloat = &gFoVH;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-                luaVarDesc.pLabel = "Test Scripts";
-                luaVarDesc.pUint = &gCurrentScriptIndex;
-                luaRegisterWidgetVariable(&luaVarDesc);
-
+#ifdef AUTOMATED_TESTING
                 luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
-                luaFuncDesc.pLabel = "Run";
-                luaFuncDesc.pFuncData = NULL;
-                luaFuncDesc.pFunc = RunScript;
+                luaFuncDesc.pLabel = "Swap Renderers";
+                luaFuncDesc.pFuncData = this;
+                luaFuncDesc.pFunc = RequestResetGPUSwitch;
                 luaRegisterWidgetFunction(&luaFuncDesc);
+#endif
             }
+
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+            luaVarDesc.pLabel = "Frame Latency";
+            luaVarDesc.pUint = &gFrameLatency;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pLabel = "Camera Horizontal FoV";
+            luaVarDesc.pFloat = &gFoVH;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pLabel = "Test Scripts";
+            luaVarDesc.pUint = &gCurrentScriptIndex;
+            luaRegisterWidgetVariable(&luaVarDesc);
+
+            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+            luaFuncDesc.pLabel = "Run";
+            luaFuncDesc.pFuncData = NULL;
+            luaFuncDesc.pFunc = RunScript;
+            luaRegisterWidgetFunction(&luaFuncDesc);
 
             if (!addSwapChain())
                 return false;
@@ -831,10 +827,7 @@ public:
                 return false;
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        addPipelines();
 
         prepareDescriptorSets();
 
@@ -842,14 +835,12 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         loadUserInterface(&uiLoad);
 
         FontSystemLoadDesc fontLoad = {};
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         memset(gReadbackSyncTokens, 0, sizeof(gReadbackSyncTokens));
@@ -860,49 +851,42 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         const uint32_t rendererCount = gMultiGPUCurrent ? gViewCount : 1;
 
         for (uint32_t i = 0; i < rendererCount; ++i)
             waitQueueIdle(pGraphicsQueue[i]);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
         // Must flush resource loader queues as well.
         waitForAllResourceLoads();
         waitCopyQueueIdle();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer[0], pSwapChain);
+        removeSwapChain(pRenderer[0], pSwapChain);
 
-            for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
-                for (uint32_t i = 0; i < gViewCount; ++i)
-                {
-                    removeRenderTarget(pRenderer[i], pRenderTargets[frameIdx][i]);
-                    if (gMultiGPUCurrent && i > 0)
-                    {
-                        removeResource(pRenderResult[frameIdx][i - 1]);
-                        removeResource(pTransferBuffer[frameIdx][i]);
-                    }
-                }
-
+        for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
             for (uint32_t i = 0; i < gViewCount; ++i)
-                removeRenderTarget(pRenderer[i], pDepthBuffers[i]);
+            {
+                removeRenderTarget(pRenderer[i], pRenderTargets[frameIdx][i]);
+                if (gMultiGPUCurrent && i > 0)
+                {
+                    removeResource(pRenderResult[frameIdx][i - 1]);
+                    removeResource(pTransferBuffer[frameIdx][i]);
+                }
+            }
 
-            unloadProfilerUI();
-        }
+        for (uint32_t i = 0; i < gViewCount; ++i)
+            removeRenderTarget(pRenderer[i], pDepthBuffers[i]);
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        unloadProfilerUI();
+
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void Update(float deltaTime)

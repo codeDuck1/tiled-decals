@@ -538,59 +538,55 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         mPathTracingData = {};
         mFrameIdx = 0;
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+        gGuiWindowDesc = {};
+        gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+        gGuiWindowDesc.pWindowTitle = GetName();
+        gGuiWindowDesc.mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
+
         {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+            LuaWidgetVariableDesc luaVarDesc = {};
 
-            gGuiWindowDesc = {};
-            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
-            gGuiWindowDesc.pWindowTitle = GetName();
-            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
-                                    UI_WINDOW_INIT_HEIGHT_FIT;
-
+            // dropdowns
+            if (RAYTRACING_TECHNIQUE_COUNT > 1)
             {
-                LuaWidgetVariableDesc luaVarDesc = {};
-
-                // dropdowns
-                if (RAYTRACING_TECHNIQUE_COUNT > 1)
-                {
-                    luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-                    luaVarDesc.pLabel = "Raytracing Technique";
-                    luaVarDesc.pUint = &gRaytracingTechnique;
-                    luaRegisterWidgetVariable(&luaVarDesc);
-                }
-
-                // float sliders
-                if (gRaytracingTechniqueSupported[RAY_QUERY])
-                {
-                    luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-                    luaVarDesc.pLabel = "Light Direction X";
-                    luaVarDesc.pFloat = &mLightDirection.x;
-                    luaRegisterWidgetVariable(&luaVarDesc);
-                    luaVarDesc.pLabel = "Light Direction Y";
-                    luaVarDesc.pFloat = &mLightDirection.y;
-                    luaRegisterWidgetVariable(&luaVarDesc);
-                    luaVarDesc.pLabel = "Light Direction Z";
-                    luaVarDesc.pFloat = &mLightDirection.z;
-                    luaRegisterWidgetVariable(&luaVarDesc);
-                }
+                luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+                luaVarDesc.pLabel = "Raytracing Technique";
+                luaVarDesc.pUint = &gRaytracingTechnique;
+                luaRegisterWidgetVariable(&luaVarDesc);
             }
 
-            if (!addSwapChain())
-                return false;
+            // float sliders
+            if (gRaytracingTechniqueSupported[RAY_QUERY])
+            {
+                luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+                luaVarDesc.pLabel = "Light Direction X";
+                luaVarDesc.pFloat = &mLightDirection.x;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaVarDesc.pLabel = "Light Direction Y";
+                luaVarDesc.pFloat = &mLightDirection.y;
+                luaRegisterWidgetVariable(&luaVarDesc);
+                luaVarDesc.pLabel = "Light Direction Z";
+                luaVarDesc.pFloat = &mLightDirection.z;
+                luaRegisterWidgetVariable(&luaVarDesc);
+            }
         }
+
+        if (!addSwapChain())
+            return false;
 
         if (gRaytracingTechniqueSupported[RAY_QUERY])
         {
-            if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-            {
-                addShaders();
-                addDescriptorSets();
-            }
+            addShaders();
+            addDescriptorSets();
 
 #if USE_DENOISER
             RenderTargetDesc rtDesc = {};
@@ -618,35 +614,28 @@ public:
             addRenderTarget(pRenderer, &rtDesc, &pDepthRenderTarget);
 #endif
 
-            if (pReloadDesc->mType & RELOAD_TYPE_RESIZE)
-            {
-                TextureDesc uavDesc = {};
-                uavDesc.mArraySize = 1;
-                uavDesc.mDepth = 1;
-                uavDesc.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
-                uavDesc.mHeight = mSettings.mHeight;
-                uavDesc.mMipLevels = 1;
-                uavDesc.mSampleCount = SAMPLE_COUNT_1;
-                uavDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
-                uavDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
-                uavDesc.mWidth = mSettings.mWidth;
-                uavDesc.pName = "gOutput";
-                TextureLoadDesc loadDesc = {};
-                loadDesc.pDesc = &uavDesc;
-                loadDesc.ppTexture = &pComputeOutput;
-                addResource(&loadDesc, NULL);
-
+            TextureDesc uavDesc = {};
+            uavDesc.mArraySize = 1;
+            uavDesc.mDepth = 1;
+            uavDesc.mFormat = TinyImageFormat_R16G16B16A16_SFLOAT;
+            uavDesc.mHeight = mSettings.mHeight;
+            uavDesc.mMipLevels = 1;
+            uavDesc.mSampleCount = SAMPLE_COUNT_1;
+            uavDesc.mStartState = RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+            uavDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE | DESCRIPTOR_TYPE_RW_TEXTURE;
+            uavDesc.mWidth = mSettings.mWidth;
+            uavDesc.pName = "gOutput";
+            TextureLoadDesc loadDesc = {};
+            loadDesc.pDesc = &uavDesc;
+            loadDesc.ppTexture = &pComputeOutput;
+            addResource(&loadDesc, NULL);
 #if USE_DENOISER
-                uavDesc.mFormat = TinyImageFormat_B10G10R10A2_UNORM;
-                loadDesc.ppTexture = &pAlbedoTexture;
-                addResource(&loadDesc, NULL);
+            uavDesc.mFormat = TinyImageFormat_B10G10R10A2_UNORM;
+            loadDesc.ppTexture = &pAlbedoTexture;
+            addResource(&loadDesc, NULL);
 #endif
-            }
 
-            if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-            {
-                addPipelines();
-            }
+            addPipelines();
 
             prepareDescriptorSets();
         }
@@ -655,14 +644,12 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         loadUserInterface(&uiLoad);
 
         FontSystemLoadDesc fontLoad = {};
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         return true;
@@ -670,48 +657,34 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pQueue);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
+        removeSwapChain(pRenderer, pSwapChain);
 
-            unloadProfilerUI();
-        }
+        unloadProfilerUI();
 
         if (gRaytracingTechniqueSupported[RAY_QUERY])
         {
-            if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-            {
-                removePipelines();
-            }
+            removePipelines();
 
-            if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-            {
 #if USE_DENOISER
-                removeRenderTarget(pRenderer, pMotionVectorRenderTarget);
-                removeRenderTarget(pRenderer, pDepthNormalRenderTarget[0]);
-                removeRenderTarget(pRenderer, pDepthNormalRenderTarget[1]);
-                removeRenderTarget(pRenderer, pDepthRenderTarget);
+            removeRenderTarget(pRenderer, pMotionVectorRenderTarget);
+            removeRenderTarget(pRenderer, pDepthNormalRenderTarget[0]);
+            removeRenderTarget(pRenderer, pDepthNormalRenderTarget[1]);
+            removeRenderTarget(pRenderer, pDepthRenderTarget);
 #endif
-            }
 
-            if (pReloadDesc->mType & RELOAD_TYPE_RESIZE)
-            {
-                removeResource(pComputeOutput);
+            removeResource(pComputeOutput);
 #if USE_DENOISER
-                removeResource(pAlbedoTexture);
+            removeResource(pAlbedoTexture);
 #endif
-            }
-
-            if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-            {
-                removeDescriptorSets();
-                removeShaders();
-            }
+            removeDescriptorSets();
+            removeShaders();
         }
     }
 

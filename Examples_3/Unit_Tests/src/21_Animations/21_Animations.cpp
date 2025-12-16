@@ -2470,44 +2470,43 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc) override
     {
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+        UNREF_PARAM(pReloadDesc);
 
-            // Add the GUI Panels/Windows
-            vec2 UIPosition = { mSettings.mWidth * 0.006f, mSettings.mHeight * 0.17f };
-            vec2 UIPanelSize = { 650, 500 };
-            gStandaloneAnimationsDesc.mStartPos = UIPosition;
-            gStandaloneAnimationsDesc.mStartSize = UIPanelSize;
-            gStandaloneAnimationsDesc.pWindowTitle = "Animations";
-            gStandaloneAnimationsDesc.mFlags =
-                UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            UIPosition = { mSettings.mWidth * 0.15f, mSettings.mHeight * 0.17f };
-            UIPanelSize = { 300, 200 };
-            gAnimationControlsDesc[0].mStartPos = UIPosition;
-            gAnimationControlsDesc[0].mStartSize = UIPanelSize;
-            gAnimationControlsDesc[0].pWindowTitle = "Stand Animation";
-            gAnimationControlsDesc[0].mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE |
-                                               UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
+        // Add the GUI Panels/Windows
+        vec2 UIPosition = { mSettings.mWidth * 0.006f, mSettings.mHeight * 0.17f };
+        vec2 UIPanelSize = { 650, 500 };
+        gStandaloneAnimationsDesc.mStartPos = UIPosition;
+        gStandaloneAnimationsDesc.mStartSize = UIPanelSize;
+        gStandaloneAnimationsDesc.pWindowTitle = "Animations";
+        gStandaloneAnimationsDesc.mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
-            gAnimationControlsDesc[1] = gAnimationControlsDesc[0];
-            gAnimationControlsDesc[1].pWindowTitle = "Blend Animation";
+        UIPosition = { mSettings.mWidth * 0.15f, mSettings.mHeight * 0.17f };
+        UIPanelSize = { 300, 200 };
+        gAnimationControlsDesc[0].mStartPos = UIPosition;
+        gAnimationControlsDesc[0].mStartSize = UIPanelSize;
+        gAnimationControlsDesc[0].pWindowTitle = "Stand Animation";
+        gAnimationControlsDesc[0].mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
 
-            gAnimationControlsDesc[2] = gAnimationControlsDesc[0];
-            gAnimationControlsDesc[2].pWindowTitle = "PartialBlending Animation";
+        gAnimationControlsDesc[1] = gAnimationControlsDesc[0];
+        gAnimationControlsDesc[1].pWindowTitle = "Blend Animation";
 
-            gAnimationControlsDesc[3] = gAnimationControlsDesc[0];
-            gAnimationControlsDesc[3].pWindowTitle = "AdditiveBlending Animation";
+        gAnimationControlsDesc[2] = gAnimationControlsDesc[0];
+        gAnimationControlsDesc[2].pWindowTitle = "PartialBlending Animation";
 
-            SetUpAnimationSpecificLua();
+        gAnimationControlsDesc[3] = gAnimationControlsDesc[0];
+        gAnimationControlsDesc[3].pWindowTitle = "AdditiveBlending Animation";
 
-            if (!addSwapChain())
-                return false;
+        SetUpAnimationSpecificLua();
 
-            if (!addDepthBuffer())
-                return false;
-        }
+        if (!addSwapChain())
+            return false;
+
+        if (!addDepthBuffer())
+            return false;
 
         SkeletonBatcherLoadDesc skeletonLoad = {};
         skeletonLoad.mLoadType = pReloadDesc->mType;
@@ -2519,16 +2518,10 @@ public:
         gSkeletonBatcher.Load(&skeletonLoad);
         gOzzLogoSkeletonBatcher.Load(&skeletonLoad);
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            addShaders();
-            addDescriptorSets();
-        }
+        addShaders();
+        addDescriptorSets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        addPipelines();
 
         prepareDescriptorSets();
 
@@ -2536,7 +2529,6 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         uiLoad.mVR2DLayer.mPosition = float3(gVR2DLayer.m2DLayerPosition.x, gVR2DLayer.m2DLayerPosition.y, gVR2DLayer.m2DLayerPosition.z);
         uiLoad.mVR2DLayer.mScale = gVR2DLayer.m2DLayerScale;
         loadUserInterface(&uiLoad);
@@ -2547,7 +2539,6 @@ public:
         fontLoad.mDepthCompareMode = CompareMode::CMP_GEQUAL;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         return true;
@@ -2555,32 +2546,25 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc) override
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pGraphicsQueue);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
-        gSkeletonBatcher.Unload(pReloadDesc->mType);
-        gOzzLogoSkeletonBatcher.Unload(pReloadDesc->mType);
+        gSkeletonBatcher.Unload();
+        gOzzLogoSkeletonBatcher.Unload();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
-            removeRenderTarget(pRenderer, pDepthBuffer);
+        removeSwapChain(pRenderer, pSwapChain);
+        removeRenderTarget(pRenderer, pDepthBuffer);
 
-            unloadProfilerUI();
-        }
+        unloadProfilerUI();
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void Update(float deltaTime) override

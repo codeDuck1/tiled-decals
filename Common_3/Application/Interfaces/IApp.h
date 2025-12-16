@@ -79,7 +79,6 @@ void drawFrame(float deltaTime);
 
 #include "../Config.h"
 
-#include "../../OS/Interfaces/IOperatingSystem.h"
 #include "../../OS/Interfaces/IInput.h"
 
 class FORGE_API IApp

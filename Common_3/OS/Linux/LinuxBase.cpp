@@ -77,7 +77,7 @@ extern uint32_t   gMonitorCount;
 
 static bool gQuit;
 
-static ReloadDesc gReloadDescriptor = { RELOAD_TYPE_ALL };
+static ReloadDesc gReloadDescriptor = { (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET) };
 static bool       gShowPlatformUI = true;
 
 /// CPU
@@ -502,6 +502,7 @@ int LinuxMain(int argc, char** argv, IApp* app)
 
     if (!pApp->Load(&gReloadDescriptor))
         return EXIT_FAILURE;
+    gReloadDescriptor.mType = (ReloadType)0;
 
 #ifdef AUTOMATED_TESTING
     if (pSettings->mBenchmarking)
@@ -538,7 +539,7 @@ int LinuxMain(int argc, char** argv, IApp* app)
         updateBaseSubsystems(deltaTime, baseSubsystemAppDrawn);
         baseSubsystemAppDrawn = false;
 
-        if (gReloadDescriptor.mType != RELOAD_TYPE_ALL)
+        if (gReloadDescriptor.mType)
         {
             Timer t;
             initTimer(&t);
@@ -549,7 +550,7 @@ int LinuxMain(int argc, char** argv, IApp* app)
                 return EXIT_FAILURE;
 
             LOGF(LogLevel::eINFO, "Application Reload %fms", getTimerMSec(&t, false) / 1000.0f);
-            gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+            gReloadDescriptor.mType = (ReloadType)0;
             continue;
         }
 
@@ -573,7 +574,11 @@ int LinuxMain(int argc, char** argv, IApp* app)
 
         // UPDATE APP
         pApp->Update(deltaTime);
-        pApp->Draw();
+        // Ensure no reload types have been requested in Update() before proceeding to Draw()
+        if (!gReloadDescriptor.mType)
+        {
+            pApp->Draw();
+        }
         baseSubsystemAppDrawn = true;
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
@@ -601,7 +606,7 @@ int LinuxMain(int argc, char** argv, IApp* app)
     pApp->mSettings.mQuit = true;
     restoreResolutions();
 
-    gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+    gReloadDescriptor.mType = (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET);
     pApp->Unload(&gReloadDescriptor);
 
     closeWindow(&gWindow);

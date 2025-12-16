@@ -578,69 +578,62 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         gFrameIndex = 0;
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
+        addShaders();
+        addDescriptorSets();
+
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+        gGuiWindowDesc = {};
+        gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+        gGuiWindowDesc.pWindowTitle = GetName();
+        gGuiWindowDesc.mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
+
+        // register UI functionality for Lua
         {
-            addShaders();
-            addDescriptorSets();
-        }
+            LuaWidgetVariableDesc luaVarDesc = {};
+            LuaWidgetFunctionDesc luaFuncDesc = {};
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
-
-            gGuiWindowDesc = {};
-            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
-            gGuiWindowDesc.pWindowTitle = GetName();
-            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
-                                    UI_WINDOW_INIT_HEIGHT_FIT;
-
-            // register UI functionality for Lua
+            if (gMultiGpuAvailable)
             {
-                LuaWidgetVariableDesc luaVarDesc = {};
-                LuaWidgetFunctionDesc luaFuncDesc = {};
-
-                if (gMultiGpuAvailable)
-                {
-                    luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-                    luaVarDesc.pLabel = "Enable Multi GPU";
-                    luaVarDesc.pBool = &gMultiGPU;
-                    luaRegisterWidgetVariable(&luaVarDesc);
-                    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
-                    luaFuncDesc.pLabel = "Enable Multi GPU";
-                    luaFuncDesc.pFuncData = NULL;
-                    luaFuncDesc.pFunc = SwitchGpuMode;
-                    luaRegisterWidgetFunction(&luaFuncDesc);
-                }
-
-                luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-                luaVarDesc.pLabel = "Camera Horizontal FoV";
-                luaVarDesc.pFloat = &gFoVH;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-                luaVarDesc.pLabel = "Test Scripts";
-                luaVarDesc.pUint = &gCurrentScriptIndex;
+                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+                luaVarDesc.pLabel = "Enable Multi GPU";
+                luaVarDesc.pBool = &gMultiGPU;
                 luaRegisterWidgetVariable(&luaVarDesc);
                 luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
-                luaFuncDesc.pLabel = "Run";
+                luaFuncDesc.pLabel = "Enable Multi GPU";
                 luaFuncDesc.pFuncData = NULL;
-                luaFuncDesc.pFunc = RunScript;
+                luaFuncDesc.pFunc = SwitchGpuMode;
                 luaRegisterWidgetFunction(&luaFuncDesc);
             }
 
-            if (!addSwapChain())
-                return false;
-
-            if (!addDepthBuffer())
-                return false;
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pLabel = "Camera Horizontal FoV";
+            luaVarDesc.pFloat = &gFoVH;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pLabel = "Test Scripts";
+            luaVarDesc.pUint = &gCurrentScriptIndex;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+            luaFuncDesc.pLabel = "Run";
+            luaFuncDesc.pFuncData = NULL;
+            luaFuncDesc.pFunc = RunScript;
+            luaRegisterWidgetFunction(&luaFuncDesc);
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        if (!addSwapChain())
+            return false;
+
+        if (!addDepthBuffer())
+            return false;
+
+        addPipelines();
 
         prepareDescriptorSets();
 
@@ -648,14 +641,12 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         loadUserInterface(&uiLoad);
 
         FontSystemLoadDesc fontLoad = {};
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         return true;
@@ -663,35 +654,28 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         for (uint32_t i = 0; i < gViewCount; ++i)
             waitQueueIdle(pGraphicsQueue[i]);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
-            for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
-                for (uint32_t i = 0; i < gViewCount; ++i)
-                    removeRenderTarget(pRenderer, pRenderTargets[frameIdx][i]);
-
+        removeSwapChain(pRenderer, pSwapChain);
+        for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
             for (uint32_t i = 0; i < gViewCount; ++i)
-                removeRenderTarget(pRenderer, pDepthBuffers[i]);
+                removeRenderTarget(pRenderer, pRenderTargets[frameIdx][i]);
 
-            unloadProfilerUI();
-        }
+        for (uint32_t i = 0; i < gViewCount; ++i)
+            removeRenderTarget(pRenderer, pDepthBuffers[i]);
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        unloadProfilerUI();
+
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void Update(float deltaTime)
