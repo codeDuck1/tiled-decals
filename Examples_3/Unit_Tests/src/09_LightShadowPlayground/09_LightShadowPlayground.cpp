@@ -4656,8 +4656,7 @@ ShadowType GuiController::currentlyShadowType;
 //////////////////////////////////////////////////////////////
 //////////////////////////////////////////////////////////////
 
-const char* gTestScripts[] = { "Test_ESM.lua", "Test_ASM.lua",    "Test_SDF.lua",    "Test_VSM.lua",
-                               "Test_MSM.lua", "Test_MSAA_0.lua", "Test_MSAA_2.lua", "Test_MSAA_4.lua" };
+const char* gTestScripts[] = { "Test_ESM.lua", "Test_ASM.lua", "Test_SDF.lua", "Test_VSM.lua", "Test_MSM.lua" };
 uint32_t    gCurrentScriptIndex = 0;
 void        RunScript(void* pUserData)
 {
@@ -5689,85 +5688,73 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc) override
     {
+        UNREF_PARAM(pReloadDesc);
+
         gSceneRes = getGPUCfgSceneResolution(mSettings.mWidth, mSettings.mHeight);
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
+        addShaders();
+        addDescriptorSets();
+
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+        calculateCurSDFMeshesProgress();
+        sSDFProgressMaxValue = LightShadowPlayground::getMaxSDFMeshesProgress();
+
+        gGuiWindowDesc = {};
+        gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+        gGuiWindowDesc.pWindowTitle = GetName();
+        gGuiWindowDesc.mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
+
+        gLoadingGuiDesc = {};
+        gLoadingGuiDesc.mStartPos = vec2(mSettings.mWidth * 0.15f, mSettings.mHeight * 0.4f);
+        gLoadingGuiDesc.mStartSize = vec2(600.0f, 550.0f);
+        gLoadingGuiDesc.pWindowTitle = "Generating SDF";
+        gLoadingGuiDesc.mFlags = gGuiWindowDesc.mFlags;
+
+        gSSSGuiDesc = {};
+        gSSSGuiDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.6f);
+        gSSSGuiDesc.mStartSize = vec2(600.0f, 550.0f);
+        gSSSGuiDesc.pWindowTitle = "Screen Space Shadows";
+        gSSSGuiDesc.mFlags = gGuiWindowDesc.mFlags;
+
+        GuiController::luaRegisterGui();
+
+        if (gAppSettings.mMsaaIndex != gAppSettings.mMsaaIndexRequested)
         {
-            addShaders();
-            addDescriptorSets();
-        }
+            gAppSettings.mMsaaIndex = gAppSettings.mMsaaIndexRequested;
+            gAppSettings.mMsaaLevel = (SampleCount)(1 << gAppSettings.mMsaaIndex);
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
-
-            calculateCurSDFMeshesProgress();
-            sSDFProgressMaxValue = LightShadowPlayground::getMaxSDFMeshesProgress();
-
-            gGuiWindowDesc = {};
-            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
-            gGuiWindowDesc.pWindowTitle = GetName();
-            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
-                                    UI_WINDOW_INIT_HEIGHT_FIT;
-
-            gLoadingGuiDesc = {};
-            gLoadingGuiDesc.mStartPos = vec2(mSettings.mWidth * 0.15f, mSettings.mHeight * 0.4f);
-            gLoadingGuiDesc.mStartSize = vec2(600.0f, 550.0f);
-            gLoadingGuiDesc.pWindowTitle = "Generating SDF";
-            gLoadingGuiDesc.mFlags = gGuiWindowDesc.mFlags;
-
-            gSSSGuiDesc = {};
-            gSSSGuiDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.6f);
-            gSSSGuiDesc.mStartSize = vec2(600.0f, 550.0f);
-            gSSSGuiDesc.pWindowTitle = "Screen Space Shadows";
-            gSSSGuiDesc.mFlags = gGuiWindowDesc.mFlags;
-
-            GuiController::luaRegisterGui();
-
-            if (pReloadDesc->mType & RELOAD_TYPE_RENDERTARGET)
+            while (gAppSettings.mMsaaIndex > 0)
             {
-                if (gAppSettings.mMsaaIndex != gAppSettings.mMsaaIndexRequested)
+                bool isValidLevel = (pRenderer->pGpu->mFrameBufferSamplesCount & gAppSettings.mMsaaLevel) != 0;
+                isValidLevel &= gAppSettings.mMsaaLevel <= gAppSettings.mMaxMsaaLevel;
+                if (!isValidLevel)
                 {
-                    gAppSettings.mMsaaIndex = gAppSettings.mMsaaIndexRequested;
-                    gAppSettings.mMsaaLevel = (SampleCount)(1 << gAppSettings.mMsaaIndex);
-
-                    while (gAppSettings.mMsaaIndex > 0)
-                    {
-                        bool isValidLevel = (pRenderer->pGpu->mFrameBufferSamplesCount & gAppSettings.mMsaaLevel) != 0;
-                        isValidLevel &= gAppSettings.mMsaaLevel <= gAppSettings.mMaxMsaaLevel;
-                        if (!isValidLevel)
-                        {
-                            gAppSettings.mMsaaIndex--;
-                            gAppSettings.mMsaaLevel = (SampleCount)(gAppSettings.mMsaaLevel / 2);
-                        }
-                        else
-                        {
-                            break;
-                        }
-                    }
+                    gAppSettings.mMsaaIndex--;
+                    gAppSettings.mMsaaLevel = (SampleCount)(gAppSettings.mMsaaLevel / 2);
+                }
+                else
+                {
+                    break;
                 }
             }
-
-            if (!addSwapChain())
-                return false;
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
-        {
-            addRenderTargets();
-            Load_ASM_RenderTargets();
+        if (!addSwapChain())
+            return false;
 
-            bool prev = gASMCpuSettings.mShowDebugTextures;
-            gASMCpuSettings.mShowDebugTextures = true;
-            SetupASMDebugTextures();
-            gASMCpuSettings.mShowDebugTextures = prev;
-        }
+        addRenderTargets();
+        Load_ASM_RenderTargets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        bool prev = gASMCpuSettings.mShowDebugTextures;
+        gASMCpuSettings.mShowDebugTextures = true;
+        SetupASMDebugTextures();
+        gASMCpuSettings.mShowDebugTextures = prev;
+
+        addPipelines();
+
         waitForAllResourceLoads();
 
         prepareDescriptorSets();
@@ -5776,7 +5763,6 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         uiLoad.mVR2DLayer.mPosition = float3(gVR2DLayer.m2DLayerPosition.x, gVR2DLayer.m2DLayerPosition.y, gVR2DLayer.m2DLayerPosition.z);
         uiLoad.mVR2DLayer.mScale = gVR2DLayer.m2DLayerScale;
         loadUserInterface(&uiLoad);
@@ -5785,7 +5771,6 @@ public:
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         return true;
@@ -5793,40 +5778,25 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc) override
     {
+        UNREF_PARAM(pReloadDesc);
         waitQueueIdle(pGraphicsQueue);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
+        removeSwapChain(pRenderer, pSwapChain);
 
-            unloadProfilerUI();
+        unloadProfilerUI();
 
-            ESRAM_RESET_ALLOCS(pRenderer);
-        }
+        ESRAM_RESET_ALLOCS(pRenderer);
+        removeRenderTargets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET | RELOAD_TYPE_SCENE_RESOLUTION))
-        {
-            removeRenderTargets();
-        }
+        removeDescriptorSets();
+        removeShaders();
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
-
-        if (pReloadDesc->mType == RELOAD_TYPE_ALL)
-        {
-            sShouldExitSDFGeneration = true;
-        }
+        sShouldExitSDFGeneration = true;
     }
 
     void UpdateQuadData() { gQuadUniformData.mModelMat = mat4::translation(vec3(-0.5, -0.5, 0.0)) * mat4::scale(vec3(0.25f)); }
@@ -9460,23 +9430,6 @@ void GuiController::updateDynamicUI()
         gCameraUniformData.mShadowType =
             UI_WIDGET_GET_SELECTED(uiDropdown(shadowTypeNames, shadowTypeCount, gCameraUniformData.mShadowType));
 
-        // MSAA Settings
-        {
-            static const char* msaaSampleNames[] = { "Off", "2 Samples", "4 Samples" };
-            uint32_t           msaaOptionsCount = 1 + (((uint32_t)gAppSettings.mMaxMsaaLevel) >> 1);
-
-            uiLabel("MSAA", ALIGN_LEFT);
-            uint32_t selectedMsaaIndex =
-                UI_WIDGET_GET_SELECTED(uiDropdown(msaaSampleNames, msaaOptionsCount, gAppSettings.mMsaaIndexRequested));
-            if (selectedMsaaIndex != gAppSettings.mMsaaIndexRequested)
-            {
-                gAppSettings.mMsaaIndexRequested = selectedMsaaIndex;
-                ReloadDesc reloadDesc;
-                reloadDesc.mType = RELOAD_TYPE_RENDERTARGET; /*TODO: new type */
-                requestReload(&reloadDesc);
-            }
-        }
-
         uiLayoutAutoRows(3);
         uiLabel("Sun Control", ALIGN_LEFT);
         bool sunControlChanged =
@@ -9752,20 +9705,7 @@ void GuiController::luaRegisterGui()
     luaVarDesc.pLabel = "Shadow Type";
     luaVarDesc.pUint = &gCameraUniformData.mShadowType;
     luaRegisterWidgetVariable(&luaVarDesc);
-    luaVarDesc.pLabel = "MSAA";
-    luaVarDesc.pUint = &gAppSettings.mMsaaIndexRequested;
-    luaRegisterWidgetVariable(&luaVarDesc);
-    luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
-    luaFuncDesc.pLabel = "MSAA";
-    luaFuncDesc.pFuncData = NULL;
-    luaFuncDesc.pFunc = [](void* pUserData)
-    {
-        UNREF_PARAM(pUserData);
-        ReloadDesc reloadDesc;
-        reloadDesc.mType = RELOAD_TYPE_RENDERTARGET;
-        requestReload(&reloadDesc);
-    };
-    luaRegisterWidgetFunction(&luaFuncDesc);
+
     luaVarDesc.pLabel = "Test Scripts";
     luaVarDesc.pUint = &gCurrentScriptIndex;
     luaRegisterWidgetVariable(&luaVarDesc);

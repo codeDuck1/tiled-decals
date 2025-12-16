@@ -5625,7 +5625,7 @@ extern void InputGetVirtualJoystickData(bool* outActive, bool* outPressed, float
                                         float2* outPos);
 const char* gVirtualJoystickTextureName = "circlepad.tex";
 
-bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat)
+bool loadVirtualJoystick(TinyImageFormat colorFormat)
 {
     bool active = false;
     InputGetVirtualJoystickData(&active, NULL, NULL, NULL, NULL, NULL);
@@ -5655,73 +5655,67 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat)
         addResource(&ubDesc, NULL);
     }
 
-    Renderer* pRenderer = pUserInterface->pRenderer;
-    if (loadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-    {
-        if (loadType & RELOAD_TYPE_SHADER)
-        {
-            /************************************************************************/
-            // Shader
-            /************************************************************************/
-            ShaderLoadDesc texturedShaderDesc = {};
-            texturedShaderDesc.mVert.pFileName = "textured_mesh.vert";
-            texturedShaderDesc.mFrag.pFileName = "textured_mesh.frag";
-            addShader(pRenderer, &texturedShaderDesc, &pUserInterface->pVJShader);
+    Renderer*      pRenderer = pUserInterface->pRenderer;
+    /************************************************************************/
+    // Shader
+    /************************************************************************/
+    ShaderLoadDesc texturedShaderDesc = {};
+    texturedShaderDesc.mVert.pFileName = "textured_mesh.vert";
+    texturedShaderDesc.mFrag.pFileName = "textured_mesh.frag";
+    addShader(pRenderer, &texturedShaderDesc, &pUserInterface->pVJShader);
 
-            DescriptorSetDesc descriptorSetDesc = SRT_SET_DESC(SrtTexturedData, PerDraw, pUserInterface->mFrameCount, 0);
-            addDescriptorSet(pRenderer, &descriptorSetDesc, &pUserInterface->pVJDescriptorSet);
-        }
+    DescriptorSetDesc descriptorSetDesc = SRT_SET_DESC(SrtTexturedData, PerDraw, pUserInterface->mFrameCount, 0);
+    addDescriptorSet(pRenderer, &descriptorSetDesc, &pUserInterface->pVJDescriptorSet);
 
-        VertexLayout vertexLayout = {};
-        vertexLayout.mBindingCount = 1;
-        vertexLayout.mAttribCount = 2;
-        vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-        vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32_SFLOAT;
-        vertexLayout.mAttribs[0].mBinding = 0;
-        vertexLayout.mAttribs[0].mLocation = 0;
-        vertexLayout.mAttribs[0].mOffset = 0;
+    VertexLayout vertexLayout = {};
+    vertexLayout.mBindingCount = 1;
+    vertexLayout.mAttribCount = 2;
+    vertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+    vertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32_SFLOAT;
+    vertexLayout.mAttribs[0].mBinding = 0;
+    vertexLayout.mAttribs[0].mLocation = 0;
+    vertexLayout.mAttribs[0].mOffset = 0;
 
-        vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
-        vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32_SFLOAT;
-        vertexLayout.mAttribs[1].mBinding = 0;
-        vertexLayout.mAttribs[1].mLocation = 1;
-        vertexLayout.mAttribs[1].mOffset = TinyImageFormat_BitSizeOfBlock(TinyImageFormat_R32G32_SFLOAT) / 8;
+    vertexLayout.mAttribs[1].mSemantic = SEMANTIC_TEXCOORD0;
+    vertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32_SFLOAT;
+    vertexLayout.mAttribs[1].mBinding = 0;
+    vertexLayout.mAttribs[1].mLocation = 1;
+    vertexLayout.mAttribs[1].mOffset = TinyImageFormat_BitSizeOfBlock(TinyImageFormat_R32G32_SFLOAT) / 8;
 
-        BlendStateDesc blendStateDesc = {};
-        blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
-        blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-        blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
-        blendStateDesc.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-        blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
-        blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
-        blendStateDesc.mIndependentBlend = false;
+    BlendStateDesc blendStateDesc = {};
+    blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
+    blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
+    blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
+    blendStateDesc.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
+    blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
+    blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
+    blendStateDesc.mIndependentBlend = false;
 
-        DepthStateDesc depthStateDesc = {};
-        depthStateDesc.mDepthTest = false;
-        depthStateDesc.mDepthWrite = false;
+    DepthStateDesc depthStateDesc = {};
+    depthStateDesc.mDepthTest = false;
+    depthStateDesc.mDepthWrite = false;
 
-        RasterizerStateDesc rasterizerStateDesc = {};
-        rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
-        rasterizerStateDesc.mScissor = true;
+    RasterizerStateDesc rasterizerStateDesc = {};
+    rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
+    rasterizerStateDesc.mScissor = true;
 
-        PipelineDesc desc = {};
-        PIPELINE_LAYOUT_DESC(desc, NULL, NULL, NULL, SRT_LAYOUT_DESC(SrtTexturedData, PerDraw));
-        desc.pCache = pUserInterface->pPipelineCache;
-        desc.mType = PIPELINE_TYPE_GRAPHICS;
-        GraphicsPipelineDesc& pipelineDesc = desc.mGraphicsDesc;
-        pipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_STRIP;
-        pipelineDesc.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
-        pipelineDesc.mRenderTargetCount = 1;
-        pipelineDesc.mSampleCount = SAMPLE_COUNT_1;
-        pipelineDesc.mSampleQuality = 0;
-        pipelineDesc.pBlendState = &blendStateDesc;
-        pipelineDesc.pColorFormats = &colorFormat;
-        pipelineDesc.pDepthState = &depthStateDesc;
-        pipelineDesc.pRasterizerState = &rasterizerStateDesc;
-        pipelineDesc.pShaderProgram = pUserInterface->pVJShader;
-        pipelineDesc.pVertexLayout = &vertexLayout;
-        addPipeline(pRenderer, &desc, &pUserInterface->pVJPipeline);
-    }
+    PipelineDesc desc = {};
+    PIPELINE_LAYOUT_DESC(desc, NULL, NULL, NULL, SRT_LAYOUT_DESC(SrtTexturedData, PerDraw));
+    desc.pCache = pUserInterface->pPipelineCache;
+    desc.mType = PIPELINE_TYPE_GRAPHICS;
+    GraphicsPipelineDesc& pipelineDesc = desc.mGraphicsDesc;
+    pipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_STRIP;
+    pipelineDesc.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
+    pipelineDesc.mRenderTargetCount = 1;
+    pipelineDesc.mSampleCount = SAMPLE_COUNT_1;
+    pipelineDesc.mSampleQuality = 0;
+    pipelineDesc.pBlendState = &blendStateDesc;
+    pipelineDesc.pColorFormats = &colorFormat;
+    pipelineDesc.pDepthState = &depthStateDesc;
+    pipelineDesc.pRasterizerState = &rasterizerStateDesc;
+    pipelineDesc.pShaderProgram = pUserInterface->pVJShader;
+    pipelineDesc.pVertexLayout = &vertexLayout;
+    addPipeline(pRenderer, &desc, &pUserInterface->pVJPipeline);
 
     DescriptorData params[2] = {};
     params[0].mIndex = SRT_RES_IDX(SrtTexturedData, PerDraw, gTexture);
@@ -5737,7 +5731,7 @@ bool loadVirtualJoystick(ReloadType loadType, TinyImageFormat colorFormat)
     return true;
 }
 
-void unloadVirtualJoystick(ReloadType unloadType)
+void unloadVirtualJoystick()
 {
     bool active = false;
     InputGetVirtualJoystickData(&active, NULL, NULL, NULL, NULL, NULL);
@@ -5747,17 +5741,12 @@ void unloadVirtualJoystick(ReloadType unloadType)
     }
 
     removeResource(pUserInterface->pVJTexture);
-    if (unloadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-    {
-        Renderer* pRenderer = pUserInterface->pRenderer;
-        removePipeline(pRenderer, pUserInterface->pVJPipeline);
 
-        if (unloadType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSet(pRenderer, pUserInterface->pVJDescriptorSet);
-            removeShader(pRenderer, pUserInterface->pVJShader);
-        }
-    }
+    Renderer* pRenderer = pUserInterface->pRenderer;
+    removePipeline(pRenderer, pUserInterface->pVJPipeline);
+
+    removeDescriptorSet(pRenderer, pUserInterface->pVJDescriptorSet);
+    removeShader(pRenderer, pUserInterface->pVJShader);
 
     for (uint32_t i = 0; i < MAX_FRAMES; ++i)
     {
@@ -5896,8 +5885,6 @@ void loadVRUserInterface(const UserInterfaceLoadDesc* pDesc)
     pUserInterface->mVRLayer.mSize = float2(layerScale, layerScale * layerRes.y / layerRes.x);
 
     // Initialize VR marker rendering resources
-    ReloadType loadType = (ReloadType)pDesc->mLoadType;
-
     BufferLoadDesc ubDesc = {};
     ubDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     ubDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
@@ -5915,58 +5902,52 @@ void loadVRUserInterface(const UserInterfaceLoadDesc* pDesc)
     memcpy(update.pMappedData, &markerConstants, sizeof(VRMarkerConstants));
     endUpdateResource(&update);
 
-    Renderer* pRenderer = pUserInterface->pRenderer;
-    if (loadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-    {
-        if (loadType & RELOAD_TYPE_SHADER)
-        {
-            /************************************************************************/
-            // Shader
-            /************************************************************************/
-            ShaderLoadDesc vrMarkerShaderDesc = {};
-            vrMarkerShaderDesc.mVert.pFileName = "vr_marker.vert";
-            vrMarkerShaderDesc.mFrag.pFileName = "vr_marker.frag";
-            addShader(pRenderer, &vrMarkerShaderDesc, &pUserInterface->mVRLayer.pVRMarkerShader);
+    Renderer*      pRenderer = pUserInterface->pRenderer;
+    /************************************************************************/
+    // Shader
+    /************************************************************************/
+    ShaderLoadDesc vrMarkerShaderDesc = {};
+    vrMarkerShaderDesc.mVert.pFileName = "vr_marker.vert";
+    vrMarkerShaderDesc.mFrag.pFileName = "vr_marker.frag";
+    addShader(pRenderer, &vrMarkerShaderDesc, &pUserInterface->mVRLayer.pVRMarkerShader);
 
-            DescriptorSetDesc descriptorSetDesc = SRT_SET_DESC(SrtVRMarker, Persistent, 1, 0);
-            addDescriptorSet(pRenderer, &descriptorSetDesc, &pUserInterface->mVRLayer.pVRMarkerDescriptorSet);
-        }
+    DescriptorSetDesc descriptorSetDesc = SRT_SET_DESC(SrtVRMarker, Persistent, 1, 0);
+    addDescriptorSet(pRenderer, &descriptorSetDesc, &pUserInterface->mVRLayer.pVRMarkerDescriptorSet);
 
-        BlendStateDesc blendStateDesc = {};
-        blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
-        blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-        blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
-        blendStateDesc.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-        blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
-        blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
-        blendStateDesc.mIndependentBlend = false;
+    BlendStateDesc blendStateDesc = {};
+    blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
+    blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
+    blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
+    blendStateDesc.mDstAlphaFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
+    blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
+    blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
+    blendStateDesc.mIndependentBlend = false;
 
-        DepthStateDesc depthStateDesc = {};
-        depthStateDesc.mDepthTest = false;
-        depthStateDesc.mDepthWrite = false;
+    DepthStateDesc depthStateDesc = {};
+    depthStateDesc.mDepthTest = false;
+    depthStateDesc.mDepthWrite = false;
 
-        RasterizerStateDesc rasterizerStateDesc = {};
-        rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
-        rasterizerStateDesc.mScissor = true;
+    RasterizerStateDesc rasterizerStateDesc = {};
+    rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
+    rasterizerStateDesc.mScissor = true;
 
-        PipelineDesc desc = {};
-        PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(SrtVRMarker, Persistent), NULL, NULL, NULL);
-        desc.pCache = pUserInterface->pPipelineCache;
-        desc.mType = PIPELINE_TYPE_GRAPHICS;
-        GraphicsPipelineDesc& pipelineDesc = desc.mGraphicsDesc;
-        pipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_STRIP;
-        pipelineDesc.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
-        pipelineDesc.mRenderTargetCount = 1;
-        pipelineDesc.mSampleCount = SAMPLE_COUNT_1;
-        pipelineDesc.mSampleQuality = 0;
-        pipelineDesc.pBlendState = &blendStateDesc;
-        TinyImageFormat colorFormat = (TinyImageFormat)pDesc->mColorFormat;
-        pipelineDesc.pColorFormats = &colorFormat;
-        pipelineDesc.pDepthState = &depthStateDesc;
-        pipelineDesc.pRasterizerState = &rasterizerStateDesc;
-        pipelineDesc.pShaderProgram = pUserInterface->mVRLayer.pVRMarkerShader;
-        addPipeline(pRenderer, &desc, &pUserInterface->mVRLayer.pVRMarkerPipeline);
-    }
+    PipelineDesc desc = {};
+    PIPELINE_LAYOUT_DESC(desc, SRT_LAYOUT_DESC(SrtVRMarker, Persistent), NULL, NULL, NULL);
+    desc.pCache = pUserInterface->pPipelineCache;
+    desc.mType = PIPELINE_TYPE_GRAPHICS;
+    GraphicsPipelineDesc& pipelineDesc = desc.mGraphicsDesc;
+    pipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_STRIP;
+    pipelineDesc.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
+    pipelineDesc.mRenderTargetCount = 1;
+    pipelineDesc.mSampleCount = SAMPLE_COUNT_1;
+    pipelineDesc.mSampleQuality = 0;
+    pipelineDesc.pBlendState = &blendStateDesc;
+    TinyImageFormat colorFormat = (TinyImageFormat)pDesc->mColorFormat;
+    pipelineDesc.pColorFormats = &colorFormat;
+    pipelineDesc.pDepthState = &depthStateDesc;
+    pipelineDesc.pRasterizerState = &rasterizerStateDesc;
+    pipelineDesc.pShaderProgram = pUserInterface->mVRLayer.pVRMarkerShader;
+    addPipeline(pRenderer, &desc, &pUserInterface->mVRLayer.pVRMarkerPipeline);
 
     DescriptorData params[1] = {};
     params[0].mIndex = SRT_RES_IDX(SrtVRMarker, Persistent, gVRMarkerConstants);
@@ -5974,19 +5955,13 @@ void loadVRUserInterface(const UserInterfaceLoadDesc* pDesc)
     updateDescriptorSet(pUserInterface->pRenderer, 0, pUserInterface->mVRLayer.pVRMarkerDescriptorSet, 1, params);
 }
 
-void unloadVRUserInterface(uint32_t unloadType)
+void unloadVRUserInterface()
 {
-    if (unloadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-    {
-        Renderer* pRenderer = pUserInterface->pRenderer;
-        removePipeline(pRenderer, pUserInterface->mVRLayer.pVRMarkerPipeline);
+    Renderer* pRenderer = pUserInterface->pRenderer;
+    removePipeline(pRenderer, pUserInterface->mVRLayer.pVRMarkerPipeline);
 
-        if (unloadType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSet(pRenderer, pUserInterface->mVRLayer.pVRMarkerDescriptorSet);
-            removeShader(pRenderer, pUserInterface->mVRLayer.pVRMarkerShader);
-        }
-    }
+    removeDescriptorSet(pRenderer, pUserInterface->mVRLayer.pVRMarkerDescriptorSet);
+    removeShader(pRenderer, pUserInterface->mVRLayer.pVRMarkerShader);
 
     removeResource(pUserInterface->mVRLayer.pVRMarkerBuffer);
 }
@@ -6086,126 +6061,117 @@ void drawVRUserMarker(Cmd* pCmd)
 FORGE_API void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 {
 #ifdef ENABLE_FORGE_UI
-    if (pDesc->mLoadType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
+    pUserInterface->mWidth = (float)pDesc->mWidth;
+    pUserInterface->mHeight = (float)pDesc->mHeight;
+    pUserInterface->mDisplayWidth = pDesc->mDisplayWidth == 0 ? pUserInterface->mWidth : (float)pDesc->mDisplayWidth;
+    pUserInterface->mDisplayHeight = pDesc->mDisplayHeight == 0 ? pUserInterface->mHeight : (float)pDesc->mDisplayHeight;
+
+    RenderTargetDesc rtDesc = {};
+    rtDesc.mWidth = pDesc->mWidth;
+    rtDesc.mHeight = pDesc->mHeight;
+    rtDesc.mFormat = (TinyImageFormat)pDesc->mColorFormat;
+    rtDesc.mArraySize = 1;
+    rtDesc.mClearValue = ClearValue{ { 0.0f, 0.0f, 0.0f, 0.0f } };
+    rtDesc.mDepth = 1;
+    rtDesc.mSampleCount = SAMPLE_COUNT_1;
+    rtDesc.mSampleQuality = 0;
+    rtDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
+    rtDesc.mFlags = TEXTURE_CREATION_FLAG_NONE;
+    rtDesc.mStartState = RESOURCE_STATE_RENDER_TARGET;
+    addRenderTarget(pUserInterface->pRenderer, &rtDesc, &pUserInterface->pDrawCacheRt);
+
+    pUserInterface->mDrawCacheRtState = RESOURCE_STATE_RENDER_TARGET;
+    pUserInterface->mForceUpdate = true;
+
+    const char* nuklearFrag[SAMPLE_COUNT_COUNT + 1] = {
+        "nuklear_DRAW_FONT.frag",      "nuklear_SAMPLE_COUNT_1.frag", "nuklear_SAMPLE_COUNT_2.frag",
+        "nuklear_SAMPLE_COUNT_4.frag", "nuklear_SAMPLE_COUNT_8.frag", "nuklear_SAMPLE_COUNT_16.frag",
+    };
+    ShaderLoadDesc texturedShaderDesc = {};
+    texturedShaderDesc.mVert = { "nuklear.vert" };
+    for (uint32_t s = 0; s < TF_ARRAY_COUNT(nuklearFrag); ++s)
     {
-        pUserInterface->mWidth = (float)pDesc->mWidth;
-        pUserInterface->mHeight = (float)pDesc->mHeight;
-        pUserInterface->mDisplayWidth = pDesc->mDisplayWidth == 0 ? pUserInterface->mWidth : (float)pDesc->mDisplayWidth;
-        pUserInterface->mDisplayHeight = pDesc->mDisplayHeight == 0 ? pUserInterface->mHeight : (float)pDesc->mDisplayHeight;
-
-        RenderTargetDesc rtDesc = {};
-        rtDesc.mWidth = pDesc->mWidth;
-        rtDesc.mHeight = pDesc->mHeight;
-        rtDesc.mFormat = (TinyImageFormat)pDesc->mColorFormat;
-        rtDesc.mArraySize = 1;
-        rtDesc.mClearValue = ClearValue{ { 0.0f, 0.0f, 0.0f, 0.0f } };
-        rtDesc.mDepth = 1;
-        rtDesc.mSampleCount = SAMPLE_COUNT_1;
-        rtDesc.mSampleQuality = 0;
-        rtDesc.mDescriptors = DESCRIPTOR_TYPE_TEXTURE;
-        rtDesc.mFlags = TEXTURE_CREATION_FLAG_NONE;
-        rtDesc.mStartState = RESOURCE_STATE_RENDER_TARGET;
-        addRenderTarget(pUserInterface->pRenderer, &rtDesc, &pUserInterface->pDrawCacheRt);
-
-        pUserInterface->mDrawCacheRtState = RESOURCE_STATE_RENDER_TARGET;
-        pUserInterface->mForceUpdate = true;
+        texturedShaderDesc.mFrag = { nuklearFrag[s] };
+        addShader(pUserInterface->pRenderer, &texturedShaderDesc, &pUserInterface->pShaderTextured[s]);
     }
 
-    if (pDesc->mLoadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+    // Texture descriptor set
     {
-        if (pDesc->mLoadType & RELOAD_TYPE_SHADER)
-        {
-            const char* nuklearFrag[SAMPLE_COUNT_COUNT + 1] = {
-                "nuklear_DRAW_FONT.frag",      "nuklear_SAMPLE_COUNT_1.frag", "nuklear_SAMPLE_COUNT_2.frag",
-                "nuklear_SAMPLE_COUNT_4.frag", "nuklear_SAMPLE_COUNT_8.frag", "nuklear_SAMPLE_COUNT_16.frag",
-            };
-            ShaderLoadDesc texturedShaderDesc = {};
-            texturedShaderDesc.mVert = { "nuklear.vert" };
-            for (uint32_t s = 0; s < TF_ARRAY_COUNT(nuklearFrag); ++s)
-            {
-                texturedShaderDesc.mFrag = { nuklearFrag[s] };
-                addShader(pUserInterface->pRenderer, &texturedShaderDesc, &pUserInterface->pShaderTextured[s]);
-            }
-
-            // Texture descriptor set
-            {
-                DescriptorSetDesc setDesc = SRT_SET_DESC(
-                    NkSrtData, PerDraw, DRAW_TEXTURE_SET_INDEX + pUserInterface->mMaxUserTextures * pUserInterface->mFrameCount, 0);
-                addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetPerDraw);
-                DescriptorData params[1] = {};
-                params[0].mIndex = SRT_RES_IDX(NkSrtData, PerDraw, gTexture);
-                params[0].ppTextures = &pUserInterface->pNullTexture;
-                updateDescriptorSet(pUserInterface->pRenderer, DRAW_UI_SET_INDEX, pUserInterface->pDescriptorSetPerDraw, 1, params);
-            }
-
-            // Uniforms descriptor set
-            {
-                DescriptorSetDesc setDesc = SRT_SET_DESC(NkSrtData, PerBatch, pUserInterface->mFrameCount, 0);
-                addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetPerBatch);
-                for (uint32_t i = 0; i < pUserInterface->mFrameCount; ++i)
-                {
-                    DescriptorData params[2] = {};
-                    params[0].mIndex = SRT_RES_IDX(NkSrtData, PerBatch, gUITexture);
-                    params[0].ppTextures = &pUserInterface->pDrawCacheRt->pTexture;
-                    params[1].mIndex = SRT_RES_IDX(NkSrtData, PerBatch, gUniformBlock);
-                    params[1].ppBuffers = &pUserInterface->pUniformBuffer[i];
-                    updateDescriptorSet(pUserInterface->pRenderer, i, pUserInterface->pDescriptorSetPerBatch, 2, params);
-                }
-            }
-
-            // Load for cache draw
-            {
-                ShaderLoadDesc swapchainDrawShaderDesc = {};
-                swapchainDrawShaderDesc.mVert = { "swapchain_draw.vert" };
-                swapchainDrawShaderDesc.mFrag = { "swapchain_draw.frag" };
-                addShader(pUserInterface->pRenderer, &swapchainDrawShaderDesc, &pUserInterface->pDrawCacheShader);
-            }
-        }
-
-        BlendStateDesc blendStateDesc = {};
-        blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
-        blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
-        blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
-        blendStateDesc.mDstAlphaFactors[0] = BC_DST_ALPHA;
-        blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
-        blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
-        blendStateDesc.mIndependentBlend = false;
-
-        DepthStateDesc depthStateDesc = {};
-        depthStateDesc.mDepthTest = false;
-        depthStateDesc.mDepthWrite = false;
-
-        RasterizerStateDesc rasterizerStateDesc = {};
-        rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
-        rasterizerStateDesc.mScissor = true;
-
-        PipelineDesc desc = {};
-        PIPELINE_LAYOUT_DESC(desc, NULL, NULL, SRT_LAYOUT_DESC(NkSrtData, PerBatch), SRT_LAYOUT_DESC(NkSrtData, PerDraw));
-        desc.pCache = pDesc->pCache ? pDesc->pCache : pUserInterface->pPipelineCache;
-        desc.mType = PIPELINE_TYPE_GRAPHICS;
-        GraphicsPipelineDesc& pipelineDesc = desc.mGraphicsDesc;
-        pipelineDesc.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
-        pipelineDesc.mRenderTargetCount = 1;
-        pipelineDesc.mSampleCount = SAMPLE_COUNT_1;
-        pipelineDesc.pBlendState = &blendStateDesc;
-        pipelineDesc.mSampleQuality = 0;
-        pipelineDesc.pColorFormats = (TinyImageFormat*)&pDesc->mColorFormat;
-        pipelineDesc.pDepthState = &depthStateDesc;
-        pipelineDesc.pRasterizerState = &rasterizerStateDesc;
-        pipelineDesc.pVertexLayout = &pUserInterface->mVertexLayoutTextured;
-        pipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        pipelineDesc.mVRFoveatedRendering = false;
-        for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
-        {
-            pipelineDesc.pShaderProgram = pUserInterface->pShaderTextured[s];
-            addPipeline(pUserInterface->pRenderer, &desc, &pUserInterface->pPipelineTextured[s]);
-        }
-
-        PIPELINE_LAYOUT_DESC(desc, NULL, NULL, SRT_LAYOUT_DESC(NkSrtData, PerBatch), NULL);
-        pipelineDesc.pVertexLayout = NULL;
-        pipelineDesc.pShaderProgram = pUserInterface->pDrawCacheShader;
-        addPipeline(pUserInterface->pRenderer, &desc, &pUserInterface->pDrawCachePipeline);
+        DescriptorSetDesc setDesc =
+            SRT_SET_DESC(NkSrtData, PerDraw, DRAW_TEXTURE_SET_INDEX + pUserInterface->mMaxUserTextures * pUserInterface->mFrameCount, 0);
+        addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetPerDraw);
+        DescriptorData params[1] = {};
+        params[0].mIndex = SRT_RES_IDX(NkSrtData, PerDraw, gTexture);
+        params[0].ppTextures = &pUserInterface->pNullTexture;
+        updateDescriptorSet(pUserInterface->pRenderer, DRAW_UI_SET_INDEX, pUserInterface->pDescriptorSetPerDraw, 1, params);
     }
+
+    // Uniforms descriptor set
+    {
+        DescriptorSetDesc setDesc = SRT_SET_DESC(NkSrtData, PerBatch, pUserInterface->mFrameCount, 0);
+        addDescriptorSet(pUserInterface->pRenderer, &setDesc, &pUserInterface->pDescriptorSetPerBatch);
+        for (uint32_t i = 0; i < pUserInterface->mFrameCount; ++i)
+        {
+            DescriptorData params[2] = {};
+            params[0].mIndex = SRT_RES_IDX(NkSrtData, PerBatch, gUITexture);
+            params[0].ppTextures = &pUserInterface->pDrawCacheRt->pTexture;
+            params[1].mIndex = SRT_RES_IDX(NkSrtData, PerBatch, gUniformBlock);
+            params[1].ppBuffers = &pUserInterface->pUniformBuffer[i];
+            updateDescriptorSet(pUserInterface->pRenderer, i, pUserInterface->pDescriptorSetPerBatch, 2, params);
+        }
+    }
+
+    // Load for cache draw
+    {
+        ShaderLoadDesc swapchainDrawShaderDesc = {};
+        swapchainDrawShaderDesc.mVert = { "swapchain_draw.vert" };
+        swapchainDrawShaderDesc.mFrag = { "swapchain_draw.frag" };
+        addShader(pUserInterface->pRenderer, &swapchainDrawShaderDesc, &pUserInterface->pDrawCacheShader);
+    }
+
+    BlendStateDesc blendStateDesc = {};
+    blendStateDesc.mSrcFactors[0] = BC_SRC_ALPHA;
+    blendStateDesc.mDstFactors[0] = BC_ONE_MINUS_SRC_ALPHA;
+    blendStateDesc.mSrcAlphaFactors[0] = BC_SRC_ALPHA;
+    blendStateDesc.mDstAlphaFactors[0] = BC_DST_ALPHA;
+    blendStateDesc.mColorWriteMasks[0] = COLOR_MASK_ALL;
+    blendStateDesc.mRenderTargetMask = BLEND_STATE_TARGET_ALL;
+    blendStateDesc.mIndependentBlend = false;
+
+    DepthStateDesc depthStateDesc = {};
+    depthStateDesc.mDepthTest = false;
+    depthStateDesc.mDepthWrite = false;
+
+    RasterizerStateDesc rasterizerStateDesc = {};
+    rasterizerStateDesc.mCullMode = CULL_MODE_NONE;
+    rasterizerStateDesc.mScissor = true;
+
+    PipelineDesc desc = {};
+    PIPELINE_LAYOUT_DESC(desc, NULL, NULL, SRT_LAYOUT_DESC(NkSrtData, PerBatch), SRT_LAYOUT_DESC(NkSrtData, PerDraw));
+    desc.pCache = pDesc->pCache ? pDesc->pCache : pUserInterface->pPipelineCache;
+    desc.mType = PIPELINE_TYPE_GRAPHICS;
+    GraphicsPipelineDesc& pipelineDesc = desc.mGraphicsDesc;
+    pipelineDesc.mDepthStencilFormat = TinyImageFormat_UNDEFINED;
+    pipelineDesc.mRenderTargetCount = 1;
+    pipelineDesc.mSampleCount = SAMPLE_COUNT_1;
+    pipelineDesc.pBlendState = &blendStateDesc;
+    pipelineDesc.mSampleQuality = 0;
+    pipelineDesc.pColorFormats = (TinyImageFormat*)&pDesc->mColorFormat;
+    pipelineDesc.pDepthState = &depthStateDesc;
+    pipelineDesc.pRasterizerState = &rasterizerStateDesc;
+    pipelineDesc.pVertexLayout = &pUserInterface->mVertexLayoutTextured;
+    pipelineDesc.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    pipelineDesc.mVRFoveatedRendering = false;
+    for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
+    {
+        pipelineDesc.pShaderProgram = pUserInterface->pShaderTextured[s];
+        addPipeline(pUserInterface->pRenderer, &desc, &pUserInterface->pPipelineTextured[s]);
+    }
+
+    PIPELINE_LAYOUT_DESC(desc, NULL, NULL, SRT_LAYOUT_DESC(NkSrtData, PerBatch), NULL);
+    pipelineDesc.pVertexLayout = NULL;
+    pipelineDesc.pShaderProgram = pUserInterface->pDrawCacheShader;
+    addPipeline(pUserInterface->pRenderer, &desc, &pUserInterface->pDrawCachePipeline);
 
     for (uint32_t i = 0; i < pUserInterface->mFrameCount; i++)
     {
@@ -6220,7 +6186,7 @@ FORGE_API void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 #endif
 
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
-    loadVirtualJoystick((ReloadType)pDesc->mLoadType, (TinyImageFormat)pDesc->mColorFormat);
+    loadVirtualJoystick((TinyImageFormat)pDesc->mColorFormat);
 #endif
 
 #else
@@ -6228,16 +6194,16 @@ FORGE_API void loadUserInterface(const UserInterfaceLoadDesc* pDesc)
 #endif
 }
 
-FORGE_API void unloadUserInterface(uint32_t unloadType)
+FORGE_API void unloadUserInterface()
 {
 #ifdef ENABLE_FORGE_UI
 
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
-    unloadVirtualJoystick((ReloadType)unloadType);
+    unloadVirtualJoystick();
 #endif
 
 #if defined(ENABLE_FORGE_VR_UI)
-    unloadVRUserInterface(unloadType);
+    unloadVRUserInterface();
 #endif
 
     pUserInterface->mFontAtlasSize = int2(0);
@@ -6248,31 +6214,22 @@ FORGE_API void unloadUserInterface(uint32_t unloadType)
 
     memset(&pUserInterface->mMessageBoxInfo, 0, sizeof(pUserInterface->mMessageBoxInfo));
 
-    if (unloadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+    for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
     {
-        for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
-        {
-            removePipeline(pUserInterface->pRenderer, pUserInterface->pPipelineTextured[s]);
-        }
-        removePipeline(pUserInterface->pRenderer, pUserInterface->pDrawCachePipeline);
+        removePipeline(pUserInterface->pRenderer, pUserInterface->pPipelineTextured[s]);
     }
+    removePipeline(pUserInterface->pRenderer, pUserInterface->pDrawCachePipeline);
 
-    if (unloadType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
+    removeRenderTarget(pUserInterface->pRenderer, pUserInterface->pDrawCacheRt);
+
+    for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
     {
-        removeRenderTarget(pUserInterface->pRenderer, pUserInterface->pDrawCacheRt);
+        removeShader(pUserInterface->pRenderer, pUserInterface->pShaderTextured[s]);
     }
+    removeDescriptorSet(pUserInterface->pRenderer, pUserInterface->pDescriptorSetPerDraw);
+    removeDescriptorSet(pUserInterface->pRenderer, pUserInterface->pDescriptorSetPerBatch);
 
-    if (unloadType & RELOAD_TYPE_SHADER)
-    {
-        for (uint32_t s = 0; s < TF_ARRAY_COUNT(pUserInterface->pShaderTextured); ++s)
-        {
-            removeShader(pUserInterface->pRenderer, pUserInterface->pShaderTextured[s]);
-        }
-        removeDescriptorSet(pUserInterface->pRenderer, pUserInterface->pDescriptorSetPerDraw);
-        removeDescriptorSet(pUserInterface->pRenderer, pUserInterface->pDescriptorSetPerBatch);
-
-        removeShader(pUserInterface->pRenderer, pUserInterface->pDrawCacheShader);
-    }
+    removeShader(pUserInterface->pRenderer, pUserInterface->pDrawCacheShader);
 #else
     (void)unloadType;
 #endif

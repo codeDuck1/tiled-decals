@@ -68,7 +68,7 @@ extern float2 gRetinaScale;
 extern int    gDeviceWidth;
 extern int    gDeviceHeight;
 
-static ReloadDesc gReloadDescriptor = { RELOAD_TYPE_ALL };
+static ReloadDesc gReloadDescriptor = { (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET) };
 static bool       gShowPlatformUI = true;
 static bool       gShutdownRequested = false;
 static bool       gIsLoaded = false;
@@ -603,7 +603,7 @@ char     benchmarkOutput[1024] = { "\0" };
 
             if (!pApp->Load(&gReloadDescriptor))
                 exit(1);
-
+            gReloadDescriptor.mType = (ReloadType)0;
             gIsLoaded = true;
         }
     }
@@ -681,12 +681,12 @@ char     benchmarkOutput[1024] = { "\0" };
         exit(0);
     }
 
-    if (gReloadDescriptor.mType != RELOAD_TYPE_ALL)
+    if (gReloadDescriptor.mType)
     {
         pApp->Unload(&gReloadDescriptor);
         pApp->Load(&gReloadDescriptor);
 
-        gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+        gReloadDescriptor.mType = (ReloadType)0;
         return;
     }
 
@@ -698,7 +698,11 @@ char     benchmarkOutput[1024] = { "\0" };
 
     // UPDATE APP
     pApp->Update(deltaTime);
-    pApp->Draw();
+    // Ensure no reload types have been requested in Update() before proceeding to Draw()
+    if (!gReloadDescriptor.mType)
+    {
+        pApp->Draw();
+    }
     gBaseSubsystemAppDrawn = true;
 
 #if defined(ENABLE_FORGE_RELOAD_SHADER)
@@ -733,7 +737,7 @@ char     benchmarkOutput[1024] = { "\0" };
     pApp->mSettings.mQuit = true;
     if (gIsLoaded)
     {
-        gReloadDescriptor.mType = RELOAD_TYPE_ALL;
+        gReloadDescriptor.mType = (ReloadType)(RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET);
         pApp->Unload(&gReloadDescriptor);
     }
     pApp->Exit();

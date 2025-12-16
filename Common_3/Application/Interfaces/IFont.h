@@ -54,7 +54,6 @@ typedef struct FontSystemDesc
 typedef struct FontSystemLoadDesc
 {
     PipelineCache* pCache;
-    ReloadType     mLoadType;
     uint32_t       mColorFormat; // enum TinyImageFormat
     uint32_t       mDepthFormat; // enum TinyImageFormat
     uint32_t       mWidth;
@@ -140,13 +139,13 @@ FORGE_API bool initFontSystem(FontSystemDesc* pDesc);
 /// To be called at application shutdown time by the App Layer
 FORGE_API void exitFontSystem();
 
-/// Loads Font Rendering resources depending on FontSystemLoadDesc::mLoadType
+/// Loads Font Rendering resources
 /// To be called at application load time by the App Layer
 FORGE_API void loadFontSystem(const FontSystemLoadDesc* pDesc);
 
-/// Unloads Font Rendering resources depending on FontSystemLoadDesc::mLoadType
+/// Unloads Font Rendering resources
 /// To be called at application unload time by the App Layer
-FORGE_API void unloadFontSystem(ReloadType unloadType);
+FORGE_API void unloadFontSystem();
 
 /// Renders UI-style text to the screen using a loaded font w/ The Forge
 /// This function will assert if Font Rendering has not been initialized

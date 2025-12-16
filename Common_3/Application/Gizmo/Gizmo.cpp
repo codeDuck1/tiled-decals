@@ -3482,28 +3482,14 @@ void exitGizmoSystem()
 
 void loadGizmoSystem(const GizmoSystemLoadDesc* pGizmoSystemLoadDesc)
 {
-    if (pGizmoSystemLoadDesc->mLoadType & (RELOAD_TYPE_SHADER))
-    {
-        addShaders();
-    }
-
-    if (pGizmoSystemLoadDesc->mLoadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-    {
-        addPipelines(pGizmoSystemLoadDesc);
-    }
+    addShaders();
+    addPipelines(pGizmoSystemLoadDesc);
 }
 
-void unloadGizmoSystem(uint32_t unloadType)
+void unloadGizmoSystem()
 {
-    if (unloadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-    {
-        removePipelines();
-    }
-
-    if (unloadType & RELOAD_TYPE_SHADER)
-    {
-        removeShaders();
-    }
+    removePipelines();
+    removeShaders();
 }
 
 void gizmoGetHandlesDefaultStyleDesc(GizmoHandlesStyleDesc* pGizmoHandlesStyleDesc)

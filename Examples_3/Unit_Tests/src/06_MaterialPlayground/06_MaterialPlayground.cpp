@@ -1102,54 +1102,42 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc) override
     {
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            addShaders();
-            addDescriptorSets();
-        }
+        UNREF_PARAM(pReloadDesc);
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+        addShaders();
+        addDescriptorSets();
 
-            gGuiWindowMainDesc = {};
-            gGuiWindowMainDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiWindowMainDesc.mStartSize = vec2(450, 600);
-            gGuiWindowMainDesc.pWindowTitle = GetName();
-            gGuiWindowMainDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            gGuiWindowMaterialDesc = {};
-            gGuiWindowMaterialDesc.mStartPos = vec2((float)mSettings.mWidth - 500.0f, 150.0f);
-            gGuiWindowMaterialDesc.mStartSize = vec2(450, 600);
-            gGuiWindowMaterialDesc.pWindowTitle = "Material Properties";
-            gGuiWindowMaterialDesc.mFlags =
-                UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
+        gGuiWindowMainDesc = {};
+        gGuiWindowMainDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiWindowMainDesc.mStartSize = vec2(450, 600);
+        gGuiWindowMainDesc.pWindowTitle = GetName();
+        gGuiWindowMainDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
-            gGuiWindowHairSimDesc = {};
-            gGuiWindowHairSimDesc.mStartPos = vec2((float)mSettings.mWidth - 1000.0f, 150.0f);
-            gGuiWindowHairSimDesc.mStartSize = vec2(450, 600);
-            gGuiWindowHairSimDesc.pWindowTitle = "Hair simulation";
-            gGuiWindowHairSimDesc.mFlags =
-                UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
+        gGuiWindowMaterialDesc = {};
+        gGuiWindowMaterialDesc.mStartPos = vec2((float)mSettings.mWidth - 500.0f, 150.0f);
+        gGuiWindowMaterialDesc.mStartSize = vec2(450, 600);
+        gGuiWindowMaterialDesc.pWindowTitle = "Material Properties";
+        gGuiWindowMaterialDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
-            GuiController::LuaRegisterGui();
+        gGuiWindowHairSimDesc = {};
+        gGuiWindowHairSimDesc.mStartPos = vec2((float)mSettings.mWidth - 1000.0f, 150.0f);
+        gGuiWindowHairSimDesc.mStartSize = vec2(450, 600);
+        gGuiWindowHairSimDesc.pWindowTitle = "Hair simulation";
+        gGuiWindowHairSimDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER;
 
-            if (!addSwapChain())
-                return false;
+        GuiController::LuaRegisterGui();
 
-            addRenderTargets();
-        }
+        if (!addSwapChain())
+            return false;
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            addSceneMaterials();
-        }
+        addRenderTargets();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            prepareSceneMaterialDescriptorSets();
-            addPipelines();
-        }
+        addSceneMaterials();
+
+        prepareSceneMaterialDescriptorSets();
+        addPipelines();
 
         waitForAllResourceLoads();
         prepareDescriptorSets();
@@ -1158,7 +1146,6 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         uiLoad.mVR2DLayer.mPosition = float3(gVR2DLayer.m2DLayerPosition.x, gVR2DLayer.m2DLayerPosition.y, gVR2DLayer.m2DLayerPosition.z);
         uiLoad.mVR2DLayer.mScale = gVR2DLayer.m2DLayerScale;
         loadUserInterface(&uiLoad);
@@ -1169,7 +1156,6 @@ public:
         fontLoad.mDepthCompareMode = CompareMode::CMP_GEQUAL;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         SkeletonBatcherLoadDesc skeletonLoad = {};
@@ -1186,35 +1172,25 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc) override
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pGraphicsQueue);
 
-        gSkeletonBatcher.Unload(pReloadDesc->mType);
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        gSkeletonBatcher.Unload();
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeSceneMaterials();
-        }
+        removeSceneMaterials();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
-            removeRenderTargets();
+        removeSwapChain(pRenderer, pSwapChain);
+        removeRenderTargets();
 
-            unloadProfilerUI();
-        }
+        unloadProfilerUI();
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void Update(float deltaTime) override

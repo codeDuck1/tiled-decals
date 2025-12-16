@@ -99,7 +99,7 @@ public:
 
     void Load(const SkeletonBatcherLoadDesc* pDesc);
 
-    void Unload(ReloadType reloadType);
+    void Unload();
 
     void PrepareDescriptorSets();
 

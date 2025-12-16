@@ -1013,44 +1013,37 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc)
     {
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
+        UNREF_PARAM(pReloadDesc);
+
+        addShaders();
+        addDescriptorSets();
+
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+        gGuiTextDataDesc = {};
+        gGuiTextDataDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiTextDataDesc.mStartSize = vec2(450, 600);
+        gGuiTextDataDesc.pWindowTitle = "Opened Document";
+        gGuiTextDataDesc.mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
+
+        if (pRenderer->pGpu->mOcclusionQueries)
         {
-            addShaders();
-            addDescriptorSets();
+            gGuiOcclusionDataDesc = {};
+            gGuiOcclusionDataDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * .3f);
+            gGuiOcclusionDataDesc.mStartSize = vec2(450, 600);
+            gGuiOcclusionDataDesc.pWindowTitle = "Occlusion Test";
+            gGuiOcclusionDataDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE |
+                                           UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+        if (!addSwapChain())
+            return false;
 
-            gGuiTextDataDesc = {};
-            gGuiTextDataDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiTextDataDesc.mStartSize = vec2(450, 600);
-            gGuiTextDataDesc.pWindowTitle = "Opened Document";
-            gGuiTextDataDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
-                                      UI_WINDOW_INIT_HEIGHT_FIT;
+        if (!addDepthBuffer())
+            return false;
 
-            if (pRenderer->pGpu->mOcclusionQueries)
-            {
-                gGuiOcclusionDataDesc = {};
-                gGuiOcclusionDataDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * .3f);
-                gGuiOcclusionDataDesc.mStartSize = vec2(450, 600);
-                gGuiOcclusionDataDesc.pWindowTitle = "Occlusion Test";
-                gGuiOcclusionDataDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE |
-                                               UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
-            }
-
-            if (!addSwapChain())
-                return false;
-
-            if (!addDepthBuffer())
-                return false;
-        }
-
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        addPipelines();
 
         prepareDescriptorSets();
 
@@ -1058,7 +1051,6 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         uiLoad.mVR2DLayer.mPosition = float3(gVR2DLayer.m2DLayerPosition.x, gVR2DLayer.m2DLayerPosition.y, gVR2DLayer.m2DLayerPosition.z);
         uiLoad.mVR2DLayer.mScale = gVR2DLayer.m2DLayerScale;
         loadUserInterface(&uiLoad);
@@ -1067,7 +1059,6 @@ public:
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         return true;
@@ -1075,28 +1066,21 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pGraphicsQueue);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
-            removeRenderTarget(pRenderer, pDepthBuffer);
-            unloadProfilerUI();
-        }
+        removeSwapChain(pRenderer, pSwapChain);
+        removeRenderTarget(pRenderer, pDepthBuffer);
+        unloadProfilerUI();
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void Update(float deltaTime)

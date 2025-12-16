@@ -572,114 +572,107 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc)
     {
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
+        UNREF_PARAM(pReloadDesc);
+
+        addShaders();
+        addDescriptorSets();
+
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+        // Add the GUI Panels/Windows
+        gStandaloneControlsDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gStandaloneControlsDesc.mStartSize = vec2(650.0f, 500.0f);
+        gStandaloneControlsDesc.pWindowTitle = "Animation";
+        gStandaloneControlsDesc.mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
+
+        // SET UP GUI BASED ON gUIData STRUCT
+        //
         {
-            addShaders();
-            addDescriptorSets();
-        }
-
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
-
-            // Add the GUI Panels/Windows
-            gStandaloneControlsDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gStandaloneControlsDesc.mStartSize = vec2(650.0f, 500.0f);
-            gStandaloneControlsDesc.pWindowTitle = "Animation";
-            gStandaloneControlsDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE |
-                                             UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
-
-            // SET UP GUI BASED ON gUIData STRUCT
-            //
+            enum
             {
-                enum
-                {
-                    CLIP_PARAM_SEPARATOR_0,
-                    CLIP_PARAM_PLAY,
-                    CLIP_PARAM_SEPARATOR_1,
-                    CLIP_PARAM_LOOP,
-                    CLIP_PARAM_SEPARATOR_2,
-                    CLIP_PARAM_ANIMATION_TIME,
-                    CLIP_PARAM_SEPARATOR_3,
-                    CLIP_PARAM_PLAYBACK_SPEED,
-                    CLIP_PARAM_SEPARATOR_4,
+                CLIP_PARAM_SEPARATOR_0,
+                CLIP_PARAM_PLAY,
+                CLIP_PARAM_SEPARATOR_1,
+                CLIP_PARAM_LOOP,
+                CLIP_PARAM_SEPARATOR_2,
+                CLIP_PARAM_ANIMATION_TIME,
+                CLIP_PARAM_SEPARATOR_3,
+                CLIP_PARAM_PLAYBACK_SPEED,
+                CLIP_PARAM_SEPARATOR_4,
 
-                    CLIP_PARAM_COUNT
-                };
+                CLIP_PARAM_COUNT
+            };
 
-                enum
-                {
-                    GENERAL_PARAM_SEPARATOR_0,
-                    GENERAL_PARAM_SHOW_BIND_POS,
-                    GENERAL_PARAM_SEPARATOR_1,
-                    GENERAL_PARAM_DRAW_BONES,
-                    GENERAL_PARAM_SEPARATOR_2,
-                    GENERAL_PARAM_DRAW_PLANE,
-                    GENERAL_PARAM_SEPARATOR_3,
-                    GENERAL_PARAM_DRAW_SHADOWS,
+            enum
+            {
+                GENERAL_PARAM_SEPARATOR_0,
+                GENERAL_PARAM_SHOW_BIND_POS,
+                GENERAL_PARAM_SEPARATOR_1,
+                GENERAL_PARAM_DRAW_BONES,
+                GENERAL_PARAM_SEPARATOR_2,
+                GENERAL_PARAM_DRAW_PLANE,
+                GENERAL_PARAM_SEPARATOR_3,
+                GENERAL_PARAM_DRAW_SHADOWS,
 
-                    GENERAL_PARAM_COUNT
-                };
+                GENERAL_PARAM_COUNT
+            };
 
-                LuaWidgetVariableDesc luaVarDesc = {};
-                LuaWidgetFunctionDesc luaFuncDesc = {};
+            LuaWidgetVariableDesc luaVarDesc = {};
+            LuaWidgetFunctionDesc luaFuncDesc = {};
 
-                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-                luaVarDesc.pLabel = "Play";
-                luaVarDesc.pBool = gUIData.mClip.mPlay;
-                luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pLabel = "Play";
+            luaVarDesc.pBool = gUIData.mClip.mPlay;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-                luaVarDesc.pLabel = "Loop";
-                luaVarDesc.pBool = gUIData.mClip.mLoop;
-                luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pLabel = "Loop";
+            luaVarDesc.pBool = gUIData.mClip.mLoop;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-                luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-                luaVarDesc.pLabel = "Animation Time";
-                luaVarDesc.pFloat = &gUIData.mClip.mAnimationTime;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_ACTIVE;
-                luaFuncDesc.pLabel = luaVarDesc.pLabel;
-                luaFuncDesc.pFunc = ClipTimeChangeCallback;
-                luaRegisterWidgetFunction(&luaFuncDesc);
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pLabel = "Animation Time";
+            luaVarDesc.pFloat = &gUIData.mClip.mAnimationTime;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_ACTIVE;
+            luaFuncDesc.pLabel = luaVarDesc.pLabel;
+            luaFuncDesc.pFunc = ClipTimeChangeCallback;
+            luaRegisterWidgetFunction(&luaFuncDesc);
 
-                luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
-                luaVarDesc.pLabel = "Playback Speed";
-                luaVarDesc.pFloat = gUIData.mClip.mPlaybackSpeed;
-                luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_FLOAT;
+            luaVarDesc.pLabel = "Playback Speed";
+            luaVarDesc.pFloat = gUIData.mClip.mPlaybackSpeed;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-                luaVarDesc.pLabel = "Show Bind Pose";
-                luaVarDesc.pBool = &gUIData.mGeneralSettings.mShowBindPose;
-                luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pLabel = "Show Bind Pose";
+            luaVarDesc.pBool = &gUIData.mGeneralSettings.mShowBindPose;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-                luaVarDesc.pLabel = "Draw Bones";
-                luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawBones;
-                luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pLabel = "Draw Bones";
+            luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawBones;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-                luaVarDesc.pLabel = "Draw Plane";
-                luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawPlane;
-                luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pLabel = "Draw Plane";
+            luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawPlane;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-                luaVarDesc.pLabel = "Draw Shadows";
-                luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawShadows;
-                luaRegisterWidgetVariable(&luaVarDesc);
-            }
-
-            if (!addSwapChain())
-                return false;
-
-            if (!addDepthBuffer())
-                return false;
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pLabel = "Draw Shadows";
+            luaVarDesc.pBool = &gUIData.mGeneralSettings.mDrawShadows;
+            luaRegisterWidgetVariable(&luaVarDesc);
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        if (!addSwapChain())
+            return false;
+
+        if (!addDepthBuffer())
+            return false;
+
+        addPipelines();
 
         prepareDescriptorSets();
 
@@ -687,7 +680,6 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         uiLoad.mVR2DLayer.mPosition = float3(gVR2DLayer.m2DLayerPosition.x, gVR2DLayer.m2DLayerPosition.y, gVR2DLayer.m2DLayerPosition.z);
         uiLoad.mVR2DLayer.mScale = gVR2DLayer.m2DLayerScale;
         loadUserInterface(&uiLoad);
@@ -696,7 +688,6 @@ public:
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         SkeletonBatcherLoadDesc skeletonLoad = {};
@@ -713,30 +704,23 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pGraphicsQueue);
 
-        gSkeletonBatcher.Unload(pReloadDesc->mType);
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        gSkeletonBatcher.Unload();
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
-            removeRenderTarget(pRenderer, pDepthBuffer);
+        removeSwapChain(pRenderer, pSwapChain);
+        removeRenderTarget(pRenderer, pDepthBuffer);
 
-            unloadProfilerUI();
-        }
+        unloadProfilerUI();
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void Update(float deltaTime)

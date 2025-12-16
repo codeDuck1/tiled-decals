@@ -765,11 +765,10 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc)
     {
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            addShaders();
-            addDescriptorSets();
-        }
+        UNREF_PARAM(pReloadDesc);
+
+        addShaders();
+        addDescriptorSets();
 
         uint32_t cmdPerSubmit = gTotalPlanetCommands / gTotalSubmits;
         for (uint32_t i = 0; i < gTotalSubmits; i++)
@@ -777,70 +776,64 @@ public:
             gCmdDividers[i] = i == gTotalSubmits - 1 ? gTotalPlanetCommands : (i + 1) * cmdPerSubmit;
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            // we only need to reload gui when the size of window changed
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+        // we only need to reload gui when the size of window changed
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
 
-            gGuiWindowDesc = {};
-            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
-            gGuiWindowDesc.pWindowTitle = GetName();
-            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
-                                    UI_WINDOW_INIT_HEIGHT_FIT;
+        gGuiWindowDesc = {};
+        gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+        gGuiWindowDesc.pWindowTitle = GetName();
+        gGuiWindowDesc.mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
 
-            LuaWidgetVariableDesc luaVarDesc = {};
-            luaVarDesc.pLabel = "Test Scripts";
-            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-            luaVarDesc.pUint = &gCurrentScriptIndex;
+        LuaWidgetVariableDesc luaVarDesc = {};
+        luaVarDesc.pLabel = "Test Scripts";
+        luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+        luaVarDesc.pUint = &gCurrentScriptIndex;
+        luaRegisterWidgetVariable(&luaVarDesc);
+
+        LuaWidgetFunctionDesc luaFuncDesc = {};
+        luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+        luaFuncDesc.pLabel = "Run";
+        luaFuncDesc.pFunc = RunScript;
+        luaRegisterWidgetFunction(&luaFuncDesc);
+
+        { // register functionality of sliders
+            luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+
+            const char* vtxLayoutLabel = "Vertex Layout";
+            luaVarDesc.pLabel = vtxLayoutLabel;
+            luaVarDesc.pUint = &gSphereLayoutType;
             luaRegisterWidgetVariable(&luaVarDesc);
-
-            LuaWidgetFunctionDesc luaFuncDesc = {};
-            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
-            luaFuncDesc.pLabel = "Run";
-            luaFuncDesc.pFunc = RunScript;
+            luaFuncDesc.pLabel = vtxLayoutLabel;
+            luaFuncDesc.pFunc = reloadRequest;
             luaRegisterWidgetFunction(&luaFuncDesc);
 
-            { // register functionality of sliders
-                luaVarDesc.mWidgetType = WIDGET_TYPE_SLIDER_UINT;
+            const char* totalSubmitsLabel = "Total Submit Count";
+            luaVarDesc.pLabel = totalSubmitsLabel;
+            luaVarDesc.pUint = &gTotalSubmits;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaFuncDesc.pLabel = totalSubmitsLabel;
+            luaFuncDesc.pFunc = reloadRequest;
+            luaRegisterWidgetFunction(&luaFuncDesc);
 
-                const char* vtxLayoutLabel = "Vertex Layout";
-                luaVarDesc.pLabel = vtxLayoutLabel;
-                luaVarDesc.pUint = &gSphereLayoutType;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaFuncDesc.pLabel = vtxLayoutLabel;
-                luaFuncDesc.pFunc = reloadRequest;
-                luaRegisterWidgetFunction(&luaFuncDesc);
-
-                const char* totalSubmitsLabel = "Total Submit Count";
-                luaVarDesc.pLabel = totalSubmitsLabel;
-                luaVarDesc.pUint = &gTotalSubmits;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaFuncDesc.pLabel = totalSubmitsLabel;
-                luaFuncDesc.pFunc = reloadRequest;
-                luaRegisterWidgetFunction(&luaFuncDesc);
-
-                const char* totalCommandsLabel = "Total Commands";
-                luaVarDesc.pLabel = totalCommandsLabel;
-                luaVarDesc.pUint = &gTotalPlanetCommands;
-                luaRegisterWidgetVariable(&luaVarDesc);
-                luaFuncDesc.pLabel = totalCommandsLabel;
-                luaFuncDesc.pFunc = reloadRequest;
-                luaRegisterWidgetFunction(&luaFuncDesc);
-            }
-
-            if (!addSwapChain())
-                return false;
-
-            if (!addDepthBuffer())
-                return false;
+            const char* totalCommandsLabel = "Total Commands";
+            luaVarDesc.pLabel = totalCommandsLabel;
+            luaVarDesc.pUint = &gTotalPlanetCommands;
+            luaRegisterWidgetVariable(&luaVarDesc);
+            luaFuncDesc.pLabel = totalCommandsLabel;
+            luaFuncDesc.pFunc = reloadRequest;
+            luaRegisterWidgetFunction(&luaFuncDesc);
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            generate_complex_mesh();
-            addPipelines();
-        }
+        if (!addSwapChain())
+            return false;
+
+        if (!addDepthBuffer())
+            return false;
+
+        generate_complex_mesh();
+        addPipelines();
 
         prepareDescriptorSets();
 
@@ -848,7 +841,6 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         uiLoad.mVR2DLayer.mPosition = float3(gVR2DLayer.m2DLayerPosition.x, gVR2DLayer.m2DLayerPosition.y, gVR2DLayer.m2DLayerPosition.z);
         uiLoad.mVR2DLayer.mScale = gVR2DLayer.m2DLayerScale;
         loadUserInterface(&uiLoad);
@@ -857,7 +849,6 @@ public:
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         return true;
@@ -865,30 +856,23 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pGraphicsQueue);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-            removeResource(pSphereVertexBuffer);
-            removeResource(pSphereIndexBuffer);
-        }
+        removePipelines();
+        removeResource(pSphereVertexBuffer);
+        removeResource(pSphereIndexBuffer);
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
-            removeRenderTarget(pRenderer, pDepthBuffer);
-            unloadProfilerUI();
-        }
+        removeSwapChain(pRenderer, pSwapChain);
+        removeRenderTarget(pRenderer, pDepthBuffer);
+        unloadProfilerUI();
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void Update(float deltaTime)

@@ -682,66 +682,59 @@ public:
 
     bool Load(ReloadDesc* pReloadDesc)
     {
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
+        UNREF_PARAM(pReloadDesc);
+
+        addShaders();
+        addDescriptorSets();
+
+        loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
+
+        gGuiWindowDesc = {};
+        gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
+        gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
+        gGuiWindowDesc.pWindowTitle = "CodeHotReload";
+        gGuiWindowDesc.mFlags =
+            UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER | UI_WINDOW_INIT_HEIGHT_FIT;
+
+        // register UI functionality for Lua
         {
-            addShaders();
-            addDescriptorSets();
-        }
-
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            loadProfilerUI(mSettings.mWidth, mSettings.mHeight);
-
-            gGuiWindowDesc = {};
-            gGuiWindowDesc.mStartPos = vec2(mSettings.mWidth * 0.01f, mSettings.mHeight * 0.2f);
-            gGuiWindowDesc.mStartSize = vec2(600.0f, 550.0f);
-            gGuiWindowDesc.pWindowTitle = "CodeHotReload";
-            gGuiWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MOVABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_BORDER |
-                                    UI_WINDOW_INIT_HEIGHT_FIT;
-
-            // register UI functionality for Lua
-            {
-                LuaWidgetVariableDesc luaVarDesc = {};
+            LuaWidgetVariableDesc luaVarDesc = {};
 #if FORGE_CODE_HOT_RELOAD
 #if !defined(__APPLE__)
-                const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-                LuaScriptDesc  scriptDescs[numScripts] = {};
-                for (uint32_t i = 0; i < numScripts; ++i)
-                    scriptDescs[i].pScriptFileName = gTestScripts[i];
-                luaDefineScripts(scriptDescs, numScripts);
+            const uint32_t numScripts = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
+            LuaScriptDesc  scriptDescs[numScripts] = {};
+            for (uint32_t i = 0; i < numScripts; ++i)
+                scriptDescs[i].pScriptFileName = gTestScripts[i];
+            luaDefineScripts(scriptDescs, numScripts);
 
-                LuaWidgetFunctionDesc luaFuncDesc = {};
+            LuaWidgetFunctionDesc luaFuncDesc = {};
 
-                luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
-                luaVarDesc.pLabel = "Test Scripts";
-                luaVarDesc.pUint = &gCurrentScriptIndex;
-                luaRegisterWidgetVariable(&luaVarDesc);
+            luaVarDesc.mWidgetType = WIDGET_TYPE_DROPDOWN;
+            luaVarDesc.pLabel = "Test Scripts";
+            luaVarDesc.pUint = &gCurrentScriptIndex;
+            luaRegisterWidgetVariable(&luaVarDesc);
 
-                luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
-                luaFuncDesc.pLabel = "Run";
-                luaFuncDesc.pFuncData = NULL;
-                luaFuncDesc.pFunc = RunScript;
-                luaRegisterWidgetFunction(&luaFuncDesc);
-                luaFuncDesc.pLabel = "Rebuild Game";
-                luaFuncDesc.pFuncData = pWindow;
-                luaFuncDesc.pFunc = RebuildGame;
-                luaRegisterWidgetFunction(&luaFuncDesc);
+            luaFuncDesc.mType = LUA_WIDGET_FUNCTION_ON_EDITED;
+            luaFuncDesc.pLabel = "Run";
+            luaFuncDesc.pFuncData = NULL;
+            luaFuncDesc.pFunc = RunScript;
+            luaRegisterWidgetFunction(&luaFuncDesc);
+            luaFuncDesc.pLabel = "Rebuild Game";
+            luaFuncDesc.pFuncData = pWindow;
+            luaFuncDesc.pFunc = RebuildGame;
+            luaRegisterWidgetFunction(&luaFuncDesc);
 #endif
 #endif
-                luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
-                luaVarDesc.pLabel = "Threading";
-                luaVarDesc.pBool = &gMultiThread;
-                luaRegisterWidgetVariable(&luaVarDesc);
-            }
-
-            if (!addSwapChain())
-                return false;
+            luaVarDesc.mWidgetType = WIDGET_TYPE_CHECKBOX;
+            luaVarDesc.pLabel = "Threading";
+            luaVarDesc.pBool = &gMultiThread;
+            luaRegisterWidgetVariable(&luaVarDesc);
         }
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            addPipelines();
-        }
+        if (!addSwapChain())
+            return false;
+
+        addPipelines();
 
         prepareDescriptorSets();
 
@@ -749,7 +742,6 @@ public:
         uiLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         uiLoad.mHeight = mSettings.mHeight;
         uiLoad.mWidth = mSettings.mWidth;
-        uiLoad.mLoadType = pReloadDesc->mType;
         uiLoad.mVR2DLayer.mPosition = float3(gVR2DLayer.m2DLayerPosition.x, gVR2DLayer.m2DLayerPosition.y, gVR2DLayer.m2DLayerPosition.z);
         uiLoad.mVR2DLayer.mScale = gVR2DLayer.m2DLayerScale;
         loadUserInterface(&uiLoad);
@@ -758,7 +750,6 @@ public:
         fontLoad.mColorFormat = pSwapChain->ppRenderTargets[0]->mFormat;
         fontLoad.mHeight = mSettings.mHeight;
         fontLoad.mWidth = mSettings.mWidth;
-        fontLoad.mLoadType = pReloadDesc->mType;
         loadFontSystem(&fontLoad);
 
         return true;
@@ -766,27 +757,20 @@ public:
 
     void Unload(ReloadDesc* pReloadDesc)
     {
+        UNREF_PARAM(pReloadDesc);
+
         waitQueueIdle(pGraphicsQueue);
 
-        unloadFontSystem(pReloadDesc->mType);
-        unloadUserInterface(pReloadDesc->mType);
+        unloadFontSystem();
+        unloadUserInterface();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-        {
-            removePipelines();
-        }
+        removePipelines();
 
-        if (pReloadDesc->mType & (RELOAD_TYPE_RESIZE | RELOAD_TYPE_RENDERTARGET))
-        {
-            removeSwapChain(pRenderer, pSwapChain);
-            unloadProfilerUI();
-        }
+        removeSwapChain(pRenderer, pSwapChain);
+        unloadProfilerUI();
 
-        if (pReloadDesc->mType & RELOAD_TYPE_SHADER)
-        {
-            removeDescriptorSets();
-            removeShaders();
-        }
+        removeDescriptorSets();
+        removeShaders();
     }
 
     void Update(float deltaTime)

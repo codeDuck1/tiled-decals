@@ -700,7 +700,6 @@ typedef struct UserInterfaceDesc
 typedef struct UserInterfaceLoadDesc
 {
     PipelineCache* pCache;
-    uint32_t       mLoadType;    // enum ReloadType
     uint32_t       mColorFormat; // enum TinyImageFormat
     uint32_t       mWidth;
     uint32_t       mHeight;
@@ -733,7 +732,7 @@ FORGE_API void loadUserInterface(const UserInterfaceLoadDesc* pDesc);
 
 /// Destroys graphics pipelines associated with the User Interface
 /// To be called at application unload time by the App Layer
-FORGE_API void unloadUserInterface(uint32_t unloadType);
+FORGE_API void unloadUserInterface();
 
 /// Binds the appropiate render target used for UI rendering. Will either pick a regular 2D render target or a compositor layer on VR
 /// platforms

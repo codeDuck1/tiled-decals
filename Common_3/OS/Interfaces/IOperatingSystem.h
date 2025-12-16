@@ -405,20 +405,23 @@ extern "C"
         ResetType mType;
     } ResetDesc;
 
+    // A function call to trigger a reset at the start of the next frame
+    // Goes through the entire Unload()->Exit()->Init()->Load() cycle
     FORGE_API void requestReset(const ResetDesc* pResetDesc);
 #endif
 
     // Reload
     typedef enum ReloadType
     {
+        // Indicate a change in size/resolution of the RT
         RELOAD_TYPE_RESIZE = 0x1,
+        // Indicates that the shaders need to be reloaded
         RELOAD_TYPE_SHADER = 0x2,
+        // Indicates a change in RT Desc like the MSAA level requiring RT reloads
         RELOAD_TYPE_RENDERTARGET = 0x4,
-        RELOAD_TYPE_SCENE_RESOLUTION = 0x8,
-        RELOAD_TYPE_ALL = UINT32_MAX,
-        RELOAD_TYPE_COUNT = 4,
+        RELOAD_TYPE_COUNT = 3,
     } ReloadType;
-    COMPILE_ASSERT(RELOAD_TYPE_COUNT == 4);
+    COMPILE_ASSERT(RELOAD_TYPE_COUNT == 3);
 
     typedef struct ReloadDesc
     {
@@ -468,6 +471,8 @@ extern "C"
     // PLATFORM LAYER
     //------------------------------------------------------------------------
 
+    // A function call to trigger a reload at the start of the next frame
+    // Only goes through the Unload()->Load() cycle
     FORGE_API void requestReload(const ReloadDesc* pReloadDesc);
 
     // API functions

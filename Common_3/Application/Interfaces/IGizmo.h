@@ -259,7 +259,7 @@ extern "C"
     FORGE_API void loadGizmoSystem(const GizmoSystemLoadDesc* pGizmoSystemLoadDesc);
 
     // Unload shaders and pipelines
-    FORGE_API void unloadGizmoSystem(uint32_t unloadType);
+    FORGE_API void unloadGizmoSystem();
 
     ///  Put default parameters for gizmo handles to GizmoHandlesStyleDesc
     FORGE_API void gizmoGetHandlesDefaultStyleDesc(GizmoHandlesStyleDesc* pGizmoHandlesStyleDesc);

@@ -632,7 +632,7 @@ void platformUpdateWindowSystemUI()
                 gSceneResolutionIndex = selectedSceneRes;
 
                 ReloadDesc reloadDesc = {};
-                reloadDesc.mType = RELOAD_TYPE_SCENE_RESOLUTION;
+                reloadDesc.mType = RELOAD_TYPE_RESIZE;
                 requestReload(&reloadDesc);
             }
 
@@ -1017,7 +1017,7 @@ static void registerLuaWidgets()
         luaSceneResFuncDesc.pFunc = [](void*)
         {
             ReloadDesc reloadDesc = {};
-            reloadDesc.mType = RELOAD_TYPE_SCENE_RESOLUTION;
+            reloadDesc.mType = RELOAD_TYPE_RESIZE;
             requestReload(&reloadDesc);
         };
         luaRegisterWidgetFunction(&luaSceneResFuncDesc);

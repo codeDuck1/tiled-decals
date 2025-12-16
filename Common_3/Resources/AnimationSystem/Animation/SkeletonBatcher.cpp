@@ -139,127 +139,114 @@ void SkeletonBatcher::Load(const SkeletonBatcherLoadDesc* pDesc)
 {
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
 
-    if (pDesc->mLoadType & RELOAD_TYPE_SHADER)
+    ShaderLoadDesc jointShader = {};
+    // if a custom shader is required for joints
+    if (mJointVertShaderName && mJointFragShaderName)
     {
-        ShaderLoadDesc jointShader = {};
-        // if a custom shader is required for joints
-        if (mJointVertShaderName && mJointFragShaderName)
-        {
-            jointShader.mVert.pFileName = mJointVertShaderName;
-            jointShader.mFrag.pFileName = mJointFragShaderName;
-        }
-        else
-        {
-            jointShader.mVert.pFileName = "joint.vert";
-            jointShader.mFrag.pFileName = "joint.frag";
-        }
-
-        ShaderLoadDesc boneShader = {};
-        boneShader.mVert.pFileName = "bone.vert";
-        boneShader.mFrag.pFileName = "bone.frag";
-
-        addShader(mRenderer, &jointShader, &mJointShader);
-        addShader(mRenderer, &boneShader, &mBoneShader);
-
-        // 2 because updates buffer twice per instanced draw call: one for joints and one for bones
-        DescriptorSetDesc setDesc = SRT_SET_DESC(SrtAnimationData, PerDraw, mMaxSkeletonBatches * 2 * mFrameCount, 0);
-        addDescriptorSet(mRenderer, &setDesc, &pDescriptorSet);
+        jointShader.mVert.pFileName = mJointVertShaderName;
+        jointShader.mFrag.pFileName = mJointFragShaderName;
     }
+    else
+    {
+        jointShader.mVert.pFileName = "joint.vert";
+        jointShader.mFrag.pFileName = "joint.frag";
+    }
+
+    ShaderLoadDesc boneShader = {};
+    boneShader.mVert.pFileName = "bone.vert";
+    boneShader.mFrag.pFileName = "bone.frag";
+
+    addShader(mRenderer, &jointShader, &mJointShader);
+    addShader(mRenderer, &boneShader, &mBoneShader);
+
+    // 2 because updates buffer twice per instanced draw call: one for joints and one for bones
+    DescriptorSetDesc setDesc = SRT_SET_DESC(SrtAnimationData, PerDraw, mMaxSkeletonBatches * 2 * mFrameCount, 0);
+    addDescriptorSet(mRenderer, &setDesc, &pDescriptorSet);
 
     PrepareDescriptorSets();
 
-    if (pDesc->mLoadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
+    VertexLayout jointLayout = {};
+    jointLayout.mBindingCount = 1;
+    jointLayout.mAttribCount = 2;
+    jointLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+    jointLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+    jointLayout.mAttribs[0].mBinding = 0;
+    jointLayout.mAttribs[0].mLocation = 0;
+    jointLayout.mAttribs[0].mOffset = 0;
+    jointLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
+    jointLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+    jointLayout.mAttribs[1].mBinding = 0;
+    jointLayout.mAttribs[1].mLocation = 1;
+    jointLayout.mAttribs[1].mOffset = 3 * sizeof(float);
+
+    VertexLayout boneVertexLayout = {};
+    boneVertexLayout.mBindingCount = 1;
+    boneVertexLayout.mAttribCount = 3;
+    boneVertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
+    boneVertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+    boneVertexLayout.mAttribs[0].mBinding = 0;
+    boneVertexLayout.mAttribs[0].mLocation = 0;
+    boneVertexLayout.mAttribs[0].mOffset = 0;
+    boneVertexLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
+    boneVertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
+    boneVertexLayout.mAttribs[1].mBinding = 0;
+    boneVertexLayout.mAttribs[1].mLocation = 1;
+    boneVertexLayout.mAttribs[1].mOffset = 3 * sizeof(float);
+    boneVertexLayout.mAttribs[2].mSemantic = SEMANTIC_JOINTS;
+    boneVertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16B16A16_UINT;
+    boneVertexLayout.mAttribs[2].mBinding = 0;
+    boneVertexLayout.mAttribs[2].mLocation = 2;
+    boneVertexLayout.mAttribs[2].mOffset = 6 * sizeof(float);
+
+    RasterizerStateDesc skeletonRasterizerStateDesc = {};
+    skeletonRasterizerStateDesc.mCullMode = CULL_MODE_FRONT;
+
+    DepthStateDesc depthStateDesc = {};
+    depthStateDesc.mDepthTest = true;
+    depthStateDesc.mDepthWrite = true;
+    depthStateDesc.mDepthFunc = CMP_GEQUAL;
+
+    PipelineDesc desc = {};
+    PIPELINE_LAYOUT_DESC(desc, NULL, NULL, NULL, SRT_LAYOUT_DESC(SrtAnimationData, PerDraw));
+    desc.mType = PIPELINE_TYPE_GRAPHICS;
+    GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
+    if (mJointMeshType == Cube)
     {
-        VertexLayout jointLayout = {};
-        jointLayout.mBindingCount = 1;
-        jointLayout.mAttribCount = 2;
-        jointLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-        jointLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-        jointLayout.mAttribs[0].mBinding = 0;
-        jointLayout.mAttribs[0].mLocation = 0;
-        jointLayout.mAttribs[0].mOffset = 0;
-        jointLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-        jointLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-        jointLayout.mAttribs[1].mBinding = 0;
-        jointLayout.mAttribs[1].mLocation = 1;
-        jointLayout.mAttribs[1].mOffset = 3 * sizeof(float);
-
-        VertexLayout boneVertexLayout = {};
-        boneVertexLayout.mBindingCount = 1;
-        boneVertexLayout.mAttribCount = 3;
-        boneVertexLayout.mAttribs[0].mSemantic = SEMANTIC_POSITION;
-        boneVertexLayout.mAttribs[0].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-        boneVertexLayout.mAttribs[0].mBinding = 0;
-        boneVertexLayout.mAttribs[0].mLocation = 0;
-        boneVertexLayout.mAttribs[0].mOffset = 0;
-        boneVertexLayout.mAttribs[1].mSemantic = SEMANTIC_NORMAL;
-        boneVertexLayout.mAttribs[1].mFormat = TinyImageFormat_R32G32B32_SFLOAT;
-        boneVertexLayout.mAttribs[1].mBinding = 0;
-        boneVertexLayout.mAttribs[1].mLocation = 1;
-        boneVertexLayout.mAttribs[1].mOffset = 3 * sizeof(float);
-        boneVertexLayout.mAttribs[2].mSemantic = SEMANTIC_JOINTS;
-        boneVertexLayout.mAttribs[2].mFormat = TinyImageFormat_R16G16B16A16_UINT;
-        boneVertexLayout.mAttribs[2].mBinding = 0;
-        boneVertexLayout.mAttribs[2].mLocation = 2;
-        boneVertexLayout.mAttribs[2].mOffset = 6 * sizeof(float);
-
-        RasterizerStateDesc skeletonRasterizerStateDesc = {};
-        skeletonRasterizerStateDesc.mCullMode = CULL_MODE_FRONT;
-
-        DepthStateDesc depthStateDesc = {};
-        depthStateDesc.mDepthTest = true;
-        depthStateDesc.mDepthWrite = true;
-        depthStateDesc.mDepthFunc = CMP_GEQUAL;
-
-        PipelineDesc desc = {};
-        PIPELINE_LAYOUT_DESC(desc, NULL, NULL, NULL, SRT_LAYOUT_DESC(SrtAnimationData, PerDraw));
-        desc.mType = PIPELINE_TYPE_GRAPHICS;
-        GraphicsPipelineDesc& pipelineSettings = desc.mGraphicsDesc;
-        if (mJointMeshType == Cube)
-        {
-            pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        }
-        else
-        {
-            pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_STRIP;
-        }
-        pipelineSettings.mRenderTargetCount = 1;
-        pipelineSettings.pDepthState = &depthStateDesc;
-        pipelineSettings.pColorFormats = (TinyImageFormat*)&pDesc->mColorFormat;
-        pipelineSettings.mSampleCount = pDesc->mSampleCount;
-        pipelineSettings.mSampleQuality = pDesc->mSampleQuality;
-        pipelineSettings.mDepthStencilFormat = (TinyImageFormat)pDesc->mDepthFormat;
-
-        pipelineSettings.pShaderProgram = mJointShader;
-        pipelineSettings.pVertexLayout = &jointLayout;
-        pipelineSettings.pRasterizerState = &skeletonRasterizerStateDesc;
-        addPipeline(mRenderer, &desc, &mJointPipeline);
-
         pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
-        pipelineSettings.pShaderProgram = mBoneShader;
-        pipelineSettings.pVertexLayout = &boneVertexLayout;
-        addPipeline(mRenderer, &desc, &mBonePipeline);
     }
+    else
+    {
+        pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_STRIP;
+    }
+    pipelineSettings.mRenderTargetCount = 1;
+    pipelineSettings.pDepthState = &depthStateDesc;
+    pipelineSettings.pColorFormats = (TinyImageFormat*)&pDesc->mColorFormat;
+    pipelineSettings.mSampleCount = pDesc->mSampleCount;
+    pipelineSettings.mSampleQuality = pDesc->mSampleQuality;
+    pipelineSettings.mDepthStencilFormat = (TinyImageFormat)pDesc->mDepthFormat;
+
+    pipelineSettings.pShaderProgram = mJointShader;
+    pipelineSettings.pVertexLayout = &jointLayout;
+    pipelineSettings.pRasterizerState = &skeletonRasterizerStateDesc;
+    addPipeline(mRenderer, &desc, &mJointPipeline);
+
+    pipelineSettings.mPrimitiveTopo = PRIMITIVE_TOPO_TRI_LIST;
+    pipelineSettings.pShaderProgram = mBoneShader;
+    pipelineSettings.pVertexLayout = &boneVertexLayout;
+    addPipeline(mRenderer, &desc, &mBonePipeline);
 #else
     (void)pDesc;
 #endif
 }
-void SkeletonBatcher::Unload(ReloadType reloadType)
+void SkeletonBatcher::Unload()
 {
 #ifdef ENABLE_FORGE_ANIMATION_DEBUG
+    removePipeline(mRenderer, mBonePipeline);
+    removePipeline(mRenderer, mJointPipeline);
 
-    if (reloadType & (RELOAD_TYPE_SHADER | RELOAD_TYPE_RENDERTARGET))
-    {
-        removePipeline(mRenderer, mBonePipeline);
-        removePipeline(mRenderer, mJointPipeline);
-    }
-
-    if (reloadType & RELOAD_TYPE_SHADER)
-    {
-        removeDescriptorSet(mRenderer, pDescriptorSet);
-        removeShader(mRenderer, mBoneShader);
-        removeShader(mRenderer, mJointShader);
-    }
+    removeDescriptorSet(mRenderer, pDescriptorSet);
+    removeShader(mRenderer, mBoneShader);
+    removeShader(mRenderer, mJointShader);
 #else
     (void)reloadType;
 #endif
