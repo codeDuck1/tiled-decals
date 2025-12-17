@@ -15,6 +15,9 @@
       location = "container:"
       name = "Examples">
       <FileRef
+         location = "group:05_CPUCompute/05_CPUCompute.xcodeproj">
+      </FileRef>
+      <FileRef
          location = "group:01_Transformations/01_Transformations.xcodeproj">
       </FileRef>
       <FileRef

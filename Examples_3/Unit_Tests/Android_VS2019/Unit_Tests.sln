@@ -150,6 +150,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "04_QueueSubmitProfiling", "
 		{3062376A-EA3D-4573-9A3F-CEFDBE63C3AA} = {3062376A-EA3D-4573-9A3F-CEFDBE63C3AA}
 	EndProjectSection
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "05_CPUCompute", "05_CPUCompute\05_CPUCompute.vcxproj", "{4BB5CD62-3847-4D4A-99E9-83B5A7D8902D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Android-arm64-v8a = Debug|Android-arm64-v8a
@@ -244,6 +246,10 @@ Global
 		{3A1E7DAB-A1F9-4E4F-BD79-464013BE213C}.Debug|Android-arm64-v8a.Build.0 = Debug|Android-arm64-v8a
 		{3A1E7DAB-A1F9-4E4F-BD79-464013BE213C}.Release|Android-arm64-v8a.ActiveCfg = Release|Android-arm64-v8a
 		{3A1E7DAB-A1F9-4E4F-BD79-464013BE213C}.Release|Android-arm64-v8a.Build.0 = Release|Android-arm64-v8a
+		{4BB5CD62-3847-4D4A-99E9-83B5A7D8902D}.Debug|Android-arm64-v8a.ActiveCfg = Debug|Android-arm64-v8a
+		{4BB5CD62-3847-4D4A-99E9-83B5A7D8902D}.Debug|Android-arm64-v8a.Build.0 = Debug|Android-arm64-v8a
+		{4BB5CD62-3847-4D4A-99E9-83B5A7D8902D}.Release|Android-arm64-v8a.ActiveCfg = Release|Android-arm64-v8a
+		{4BB5CD62-3847-4D4A-99E9-83B5A7D8902D}.Release|Android-arm64-v8a.Build.0 = Release|Android-arm64-v8a
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -270,6 +276,7 @@ Global
 		{E4E20BF1-2A51-455C-9FE9-EF63EE34C28B} = {6CF62059-3AC3-43CD-A29E-2F1E01EA4115}
 		{8ACC82DD-1721-45DC-9244-E07D9A177070} = {6CF62059-3AC3-43CD-A29E-2F1E01EA4115}
 		{3A1E7DAB-A1F9-4E4F-BD79-464013BE213C} = {6CF62059-3AC3-43CD-A29E-2F1E01EA4115}
+		{4BB5CD62-3847-4D4A-99E9-83B5A7D8902D} = {6CF62059-3AC3-43CD-A29E-2F1E01EA4115}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {948F21A0-5B36-35C9-B219-88B1DAC0D0C2}

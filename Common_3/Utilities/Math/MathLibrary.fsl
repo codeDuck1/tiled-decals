@@ -58,6 +58,10 @@ transpile double3        d3MakeScalar(double s) { return double3(s, s, s); }
 transpile double3Aligned d3AlignedMakeScalar(double s) { return double3Aligned(s, s, s); }
 transpile double4        d4MakeScalar(double s) { return double4(s, s, s, s); }
 
+transpile double2 d3GetXY(double3 v) { return double2(v.x, v.y); }
+transpile double3 d4GetXYZ(double4 v) { return double3(v.x, v.y, v.z); }
+transpile double2 d4GetXY(double4 v) { return double2(v.x, v.y); }
+
 transpile int2        i2Make(int x, int y) { return int2(x, y); }
 transpile int3        i3Make(int x, int y, int z) { return int3(x, y, z); }
 transpile int3Aligned i3AlignedMake(int x, int y, int z) { return int3Aligned(x, y, z); }
@@ -188,7 +192,7 @@ transpile float2 f2Normalize(float2 a)
     float lenSqr = f2LengthSqr(a);
     if (lenSqr > 0.0)
     {
-        float lenInv = 1.0 / sqrt(lenSqr);
+        float lenInv = 1.0 / sqrt(float(lenSqr));
         return float2(a.x * lenInv, a.y * lenInv);
     }
     return float2(0.0, 0.0);
@@ -199,7 +203,7 @@ transpile float3 f3Normalize(float3 a)
     float lenSqr = f3LengthSqr(a);
     if (lenSqr > 0.0)
     {
-        float lenInv = 1.0 / sqrt(lenSqr);
+        float lenInv = 1.0 / sqrt(float(lenSqr));
         return float3(a.x * lenInv, a.y * lenInv, a.z * lenInv);
     }
     return float3(0.0, 0.0, 0.0);
@@ -210,7 +214,7 @@ transpile float4 f4Normalize(float4 a)
     float lenSqr = f4LengthSqr(a);
     if (lenSqr > 0.0)
     {
-        float lenInv = 1.0 / sqrt(lenSqr);
+        float lenInv = 1.0 / sqrt(float(lenSqr));
         return float4(a.x * lenInv, a.y * lenInv, a.z * lenInv, a.w * lenInv);
     }
     return float4(0.0, 0.0, 0.0, 0.0);
@@ -239,9 +243,9 @@ transpile bool f3IsNormalizedEst(float3 v)
     return len >= (1 - 0.000001) && len <= (1 + 0.000001);
 }
 
-transpile float2x2 f2x2Identity()
+transpile f2x2 f2x2Identity()
 {
-    float2x2 m;
+    f2x2 m;
     m[0][0] = 1;
     m[1][1] = 1;
 
@@ -250,9 +254,9 @@ transpile float2x2 f2x2Identity()
 
     return m;
 }
-transpile float3x3 f3x3Identity()
+transpile f3x3 f3x3Identity()
 {
-    float3x3 m;
+    f3x3 m;
     m[0][0] = 1;
     m[1][1] = 1;
     m[2][2] = 1;
@@ -268,9 +272,9 @@ transpile float3x3 f3x3Identity()
 
     return m;
 }
-transpile float4x4 f4x4Identity()
+transpile f4x4 f4x4Identity()
 {
-    float4x4 m;
+    f4x4 m;
     m[0][0] = 1;
     m[1][1] = 1;
     m[2][2] = 1;
@@ -517,7 +521,7 @@ transpile float2 f2x2Mulf2(f2x2 m, float2 v)
 
     return result;
 }
-transpile f2x2   f2x2MulScalar(float2x2 m, float s) { return f2x2InitRows(m[0][0] * s, m[1][0] * s, m[0][1] * s, m[1][1] * s); }
+transpile f2x2   f2x2MulScalar(f2x2 m, float s) { return f2x2InitRows(m[0][0] * s, m[1][0] * s, m[0][1] * s, m[1][1] * s); }
 transpile float2 f2Mulf2x2(float2 v, f2x2 m)
 {
     float2 result;
@@ -544,7 +548,7 @@ transpile float3 f3Mulf3x3(float3 v, f3x3 m)
 
     return result;
 }
-transpile f3x3 f3x3MulScalar(float3x3 m, float s)
+transpile f3x3 f3x3MulScalar(f3x3 m, float s)
 {
     return f3x3InitRows(m[0][0] * s, m[1][0] * s, m[2][0] * s, m[0][1] * s, m[1][1] * s, m[2][1] * s, m[0][2] * s, m[1][2] * s,
                         m[2][2] * s);
@@ -569,13 +573,13 @@ transpile float4 f4Mulf4x4(float4 v, f4x4 m)
 
     return result;
 }
-transpile f4x4 f4x4MulScalar(float4x4 m, float s)
+transpile f4x4 f4x4MulScalar(f4x4 m, float s)
 {
     return f4x4InitRows(m[0][0] * s, m[1][0] * s, m[2][0] * s, m[3][0] * s, m[0][1] * s, m[1][1] * s, m[2][1] * s, m[3][1] * s, m[0][2] * s,
                         m[1][2] * s, m[2][2] * s, m[3][2] * s, m[0][3] * s, m[1][3] * s, m[2][3] * s, m[3][3] * s);
 }
 
-transpile float2x2 f2x2Inverse(float2x2 m)
+transpile f2x2 f2x2Inverse(f2x2 m)
 {
     float a = m[0].x;
     float b = m[0].y;
@@ -585,13 +589,13 @@ transpile float2x2 f2x2Inverse(float2x2 m)
     float det = a * d - b * c;
     float invDet = 1.0 / det;
 
-    float2x2 inv;
+    f2x2 inv;
     inv[0] = float2(d * invDet, -b * invDet);
     inv[1] = float2(-c * invDet, a * invDet);
     return inv;
 }
 
-transpile float3x3 f3x3Inverse(f3x3 m)
+transpile f3x3 f3x3Inverse(f3x3 m)
 {
     float3 tmp0 = f3Cross(m[1], m[2]);
     float3 tmp1 = f3Cross(m[2], m[0]);
@@ -606,7 +610,7 @@ transpile float3x3 f3x3Inverse(f3x3 m)
     return result;
 }
 
-transpile float4x4 f4x4Inverse(f4x4 mat)
+transpile f4x4 f4x4Inverse(f4x4 mat)
 {
     float mA = mat[0].x;
     float mB = mat[0].y;
@@ -681,15 +685,15 @@ transpile float4x4 f4x4Inverse(f4x4 mat)
     return inv;
 }
 
-transpile float3x3 f4x4GetUpperf3x3(float4x4 m4)
+transpile f3x3 f4x4GetUpperf3x3(f4x4 m4)
 {
-    float3x3 m3;
-    m3[0] = m4[0].xyz;
-    m3[1] = m4[1].xyz;
-    m3[2] = m4[2].xyz;
+    f3x3 m3;
+    m3[0] = f4GetXYZ(m4[0]);
+    m3[1] = f4GetXYZ(m4[1]);
+    m3[2] = f4GetXYZ(m4[2]);
     return m3;
 }
-transpile float4x4 f4x4SetUpperf3x3(float4x4 m4, float3x3 m3)
+transpile f4x4 f4x4SetUpperf3x3(f4x4 m4, f3x3 m3)
 {
     m4[0] = float4(m3[0].x, m3[0].y, m3[0].z, m4[0].w);
     m4[1] = float4(m3[1].x, m3[1].y, m3[1].z, m4[1].w);
@@ -965,9 +969,9 @@ transpile bool d3IsNormalizedEst(double3 v)
     return len >= (1 - 0.000001) && len <= (1 + 0.000001);
 }
 
-transpile double2x2 d2x2Identity()
+transpile d2x2 d2x2Identity()
 {
-    double2x2 m;
+    d2x2 m;
     m[0][0] = 1;
     m[1][1] = 1;
 
@@ -976,9 +980,9 @@ transpile double2x2 d2x2Identity()
 
     return m;
 }
-transpile double3x3 d3x3Identity()
+transpile d3x3 d3x3Identity()
 {
-    double3x3 m;
+    d3x3 m;
     m[0][0] = 1;
     m[1][1] = 1;
     m[2][2] = 1;
@@ -994,9 +998,9 @@ transpile double3x3 d3x3Identity()
 
     return m;
 }
-transpile double4x4 d4x4Identity()
+transpile d4x4 d4x4Identity()
 {
-    double4x4 m;
+    d4x4 m;
     m[0][0] = 1;
     m[1][1] = 1;
     m[2][2] = 1;
@@ -1243,7 +1247,7 @@ transpile double2 d2x2Muld2(d2x2 m, double2 v)
 
     return result;
 }
-transpile d2x2    d2x2MulScalar(double2x2 m, double s) { return d2x2InitRows(m[0][0] * s, m[1][0] * s, m[0][1] * s, m[1][1] * s); }
+transpile d2x2    d2x2MulScalar(d2x2 m, double s) { return d2x2InitRows(m[0][0] * s, m[1][0] * s, m[0][1] * s, m[1][1] * s); }
 transpile double2 d2Muld2x2(double2 v, d2x2 m)
 {
     double2 result;
@@ -1270,7 +1274,7 @@ transpile double3 d3Muld3x3(double3 v, d3x3 m)
 
     return result;
 }
-transpile d3x3 d3x3MulScalar(double3x3 m, double s)
+transpile d3x3 d3x3MulScalar(d3x3 m, double s)
 {
     return d3x3InitRows(m[0][0] * s, m[1][0] * s, m[2][0] * s, m[0][1] * s, m[1][1] * s, m[2][1] * s, m[0][2] * s, m[1][2] * s,
                         m[2][2] * s);
@@ -1295,13 +1299,13 @@ transpile double4 d4Muld4x4(double4 v, d4x4 m)
 
     return result;
 }
-transpile d4x4 d4x4MulScalar(double4x4 m, double s)
+transpile d4x4 d4x4MulScalar(d4x4 m, double s)
 {
     return d4x4InitRows(m[0][0] * s, m[1][0] * s, m[2][0] * s, m[3][0] * s, m[0][1] * s, m[1][1] * s, m[2][1] * s, m[3][1] * s, m[0][2] * s,
                         m[1][2] * s, m[2][2] * s, m[3][2] * s, m[0][3] * s, m[1][3] * s, m[2][3] * s, m[3][3] * s);
 }
 
-transpile double2x2 d2x2Inverse(double2x2 m)
+transpile d2x2 d2x2Inverse(d2x2 m)
 {
     double a = m[0].x;
     double b = m[0].y;
@@ -1311,13 +1315,13 @@ transpile double2x2 d2x2Inverse(double2x2 m)
     double det = a * d - b * c;
     double invDet = 1.0 / det;
 
-    double2x2 inv;
+    d2x2 inv;
     inv[0] = double2(d * invDet, -b * invDet);
     inv[1] = double2(-c * invDet, a * invDet);
     return inv;
 }
 
-transpile double3x3 d3x3Inverse(d3x3 m)
+transpile d3x3 d3x3Inverse(d3x3 m)
 {
     double3 tmp0 = d3Cross(m[1], m[2]);
     double3 tmp1 = d3Cross(m[2], m[0]);
@@ -1332,7 +1336,7 @@ transpile double3x3 d3x3Inverse(d3x3 m)
     return result;
 }
 
-transpile double4x4 d4x4Inverse(d4x4 m)
+transpile d4x4 d4x4Inverse(d4x4 m)
 {
     double tmp0 = ((m[2].z * m[0].w) - (m[0].z * m[2].w));
     double tmp1 = ((m[3].z * m[1].w) - (m[1].z * m[3].w));
@@ -1406,7 +1410,7 @@ transpile f4x4 f4x4PerspectiveLH_ReverseZ(float fovRadians, float aspectInverse,
     f4x4 p = f4x4PerspectiveLH(fovRadians, aspectInverse, zNear, zFar);
 
     p[2].z = p[2].w - p[2].z;
-    p[3].z = -p[3].z;
+    p[3].z = -(p[3].z);
 
     return p;
 }
@@ -1473,8 +1477,8 @@ transpile f4x4 f4x4OrthographicLH_ReverseZ(float left, float right, float bottom
 {
     f4x4 m = f4x4OrthographicLH(left, right, bottom, top, zNear, zFar);
 
-    m[2].z = -m[2].z;
-    m[3].z = -m[3].z * zFar / zNear;
+    m[2].z = -(m[2].z);
+    m[3].z = -(m[3].z) * zFar / zNear;
 
     return m;
 }
@@ -1496,11 +1500,11 @@ transpile f4x3 f4x3OrthoInverse(f4x3 m)
 
 transpile f4x4 f4x4OrthoInverse(f4x4 m)
 {
-    float4x3 affine;
-    affine[0] = m[0].xyz;
-    affine[1] = m[1].xyz;
-    affine[2] = m[2].xyz;
-    affine[3] = m[3].xyz;
+    f4x3 affine;
+    affine[0] = f4GetXYZ(m[0]);
+    affine[1] = f4GetXYZ(m[1]);
+    affine[2] = f4GetXYZ(m[2]);
+    affine[3] = f4GetXYZ(m[3]);
 
     f4x3 affineInv = f4x3OrthoInverse(affine);
 
@@ -1812,7 +1816,7 @@ transpile f4x4 f4x4RotationQuat(quat q)
 
 transpile f4x4 f4x4Scale(float3 scale)
 {
-    float4x4 m;
+    f4x4 m;
     m[0] = float4(scale.x, 0, 0, 0);
     m[1] = float4(0, scale.y, 0, 0);
     m[2] = float4(0, 0, scale.z, 0);
@@ -1907,7 +1911,7 @@ transpile f4x4 f4x4FrustumLH(float left, float right, float bottom, float top, f
     return m;
 }
 
-transpile float3 eulerAngles(float3x3 rotationMatrix)
+transpile float3 eulerAngles(f3x3 rotationMatrix)
 {
     float r11 = rotationMatrix[0].x;
     float r12 = rotationMatrix[0].y;
@@ -1922,7 +1926,7 @@ transpile float3 eulerAngles(float3x3 rotationMatrix)
     return float3(angleX, angleY, angleZ);
 }
 
-transpile float4 calculateFrustumPlane(float4x4 invMvp, float3 csPlaneNormal, float3 csPlaneTangent, float csPlaneDistance)
+transpile float4 calculateFrustumPlane(f4x4 invMvp, float3 csPlaneNormal, float3 csPlaneTangent, float csPlaneDistance)
 {
     float3 csPlaneBitangent = f3Normalize(f3Cross(csPlaneTangent, csPlaneNormal));
     float3 csNormalOffset = f3MulScalar(csPlaneNormal, csPlaneDistance);
@@ -1962,7 +1966,7 @@ transpile float2 frustumPlaneSizeFovY(float fovY, float aspect, float distance)
 
 transpile d4x4 d4x4PerspectiveLH(double fovRadians, double aspectInverse, double zNear, double zFar)
 {
-    double f = tan((PI / 2.0) - (0.5 * fovRadians));
+    double f = double(tan(float(((PI / 2.0) - (0.5 * fovRadians)))));
 
     double rangeInv = (1.0 / (zFar - zNear));
 
@@ -1988,7 +1992,7 @@ transpile d4x4 d4x4PerspectiveLH_ReverseZ(double fovRadians, double aspectInvers
     d4x4 p = d4x4PerspectiveLH(fovRadians, aspectInverse, zNear, zFar);
 
     p[2].z = p[2].w - p[2].z;
-    p[3].z = -p[3].z;
+    p[3].z = -(p[3].z);
 
     return p;
 }
@@ -2016,8 +2020,8 @@ transpile d4x4 d4x4OrthographicLH_ReverseZ(double left, double right, double bot
 {
     d4x4 m = d4x4OrthographicLH(left, right, bottom, top, zNear, zFar);
 
-    m[2].z = -m[2].z;
-    m[3].z = -m[3].z * zFar / zNear;
+    m[2].z = -(m[2].z);
+    m[3].z = -(m[3].z) * zFar / zNear;
 
     return m;
 }
@@ -2107,11 +2111,11 @@ transpile d4x3 d4x3OrthoInverse(d4x3 m)
 
 transpile d4x4 d4x4OrthoInverse(d4x4 m)
 {
-    double4x3 affine;
-    affine[0] = m[0].xyz;
-    affine[1] = m[1].xyz;
-    affine[2] = m[2].xyz;
-    affine[3] = m[3].xyz;
+    d4x3 affine;
+    affine[0] = d4GetXYZ(m[0]);
+    affine[1] = d4GetXYZ(m[1]);
+    affine[2] = d4GetXYZ(m[2]);
+    affine[3] = d4GetXYZ(m[3]);
 
     d4x3 affineInv = d4x3OrthoInverse(affine);
 
@@ -2154,6 +2158,20 @@ transpile d4x4 d4x4LookAtRH(double3 eyePos, double3 lookAtPos, double3 upVec)
     m4EyeFrame[2] = double4(v3Z.x, v3Z.y, v3Z.z, 0.0);
     m4EyeFrame[3] = double4(eyePos.x, eyePos.y, eyePos.z, 0.0);
     return d4x4OrthoInverse(m4EyeFrame);
+}
+
+// Calculates the inverse of a reverse z perspective projection matrix
+// This is faster than regular 4x4 matrix inversion since it can be split to two 2x2 submatrix inverses
+transpile f4x4 InverseProjectionMatrixPerspectiveReverseZ(f4x4 proj)
+{
+	f4x4 ret = proj;
+	ret[0][0] = 1.0 / proj[0][0];
+	ret[1][1] = 1.0 / proj[1][1];
+	ret[2][2] = 0.0;
+	ret[2][3] = 1.0 / proj[3][2];
+	ret[3][2] = 1.0f;
+	ret[3][3] = -(proj[3][2]) / proj[2][2];
+	return ret;
 }
 
 transpile quat quatIdentity() { return quat(0, 0, 0, 1); }
@@ -2252,14 +2270,24 @@ transpile quat quatFromVectors(float3 from, float3 to)
     }
     return f4ToQuat(f4Normalize(quatTof4(q)));
 }
-transpile quat quatFromAxisCosAngle(float3 axis, float a)
+transpile quat quatFromAxisCosAngle(float3 axis, float c)
 {
-    float  half_cos2 = (1.0 + a) * 0.5;
+    float  half_cos2 = (1.0 + c) * 0.5;
     float  half_sin2 = 1.0 - half_cos2;
     float  halfSin = sqrt(half_sin2);
     float  halfCos = sqrt(half_cos2);
     float3 vec = f3MulScalar(axis, halfSin);
     return quat(vec.x, vec.y, vec.z, halfCos);
+}
+transpile quat quatFromAxisAngle(float3 axis, float angle_radian)
+{
+    float halfAngle = 0.5f * angle_radian;
+    float sinHalf = sin(halfAngle);
+
+    float3 xyz = f3MulScalar(axis.xyz, sinHalf);
+    quat   quaternion = quat(xyz.x, xyz.y, xyz.z, cos(halfAngle));
+
+    return quaternion;
 }
 transpile quat quatFromf3x3(f3x3 m)
 {
@@ -2275,13 +2303,13 @@ transpile quat quatFromf3x3(f3x3 m)
 
     float trace = ((xx + yy) + zz);
 
-    int negTrace = (trace < 0.0);
-    int ZgtX = zz > xx;
-    int ZgtY = zz > yy;
-    int YgtX = yy > xx;
-    int largestXorY = (!ZgtX || !ZgtY) && negTrace;
-    int largestYorZ = (YgtX || ZgtX) && negTrace;
-    int largestZorX = (ZgtY || !YgtX) && negTrace;
+    bool negTrace = (trace < 0.0);
+    bool ZgtX = zz > xx;
+    bool ZgtY = zz > yy;
+    bool YgtX = yy > xx;
+    bool largestXorY = (!ZgtX || !ZgtY) && negTrace;
+    bool largestYorZ = (YgtX || ZgtX) && negTrace;
+    bool largestZorX = (ZgtY || !YgtX) && negTrace;
 
     if (largestXorY)
     {
@@ -2332,32 +2360,54 @@ transpile quat quatFromf3x3(f3x3 m)
 }
 transpile float3 quatRotateVector(quat q, float3 v)
 {
-    float tmpX = (((q.w * v.x) + (q.y * v.z)) - (q.z * v.y));
-    float tmpY = (((q.w * v.y) + (q.z * v.x)) - (q.x * v.z));
-    float tmpZ = (((q.w * v.z) + (q.x * v.y)) - (q.y * v.x));
-    float tmpW = (((q.x * v.x) + (q.y * v.y)) + (q.z * v.z));
-    return float3(((((tmpW * q.x) + (tmpX * q.w)) - (tmpY * q.z)) + (tmpZ * q.y)),
-                  ((((tmpW * q.y) + (tmpY * q.w)) - (tmpZ * q.x)) + (tmpX * q.z)),
-                  ((((tmpW * q.z) + (tmpZ * q.w)) - (tmpX * q.y)) + (tmpY * q.x)));
+    float3 qvec = float3(q.x, q.y, q.z);
+    float3 uv = f3Cross(qvec, v);
+    float3 uuv = f3Cross(qvec, uv);
+    uv = f3MulScalar(uv, 2.0 * q.w);
+    uuv = f3MulScalar(uuv, 2.0f);
+
+    return f3Add(v, f3Add(uv, uuv));
 }
 transpile quat  quatConj(quat q) { return quat(-q.x, -q.y, -q.z, q.w); }
-transpile float quatNorm(quat q) { return q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w; }
-transpile quat  quatInverse(quat q)
+transpile float quatLengthSquared(quat q) { return q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w; }
+transpile quat  quatNormalize(quat q)
+{
+    quat  qq = q;
+    float n = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+
+    if (n < 0.0000000001)
+    {
+        qq.w = 1;
+        return qq;
+    }
+
+    qq = quatMulScalar(qq, 1.0f / sqrt(n));
+    return qq;
+}
+transpile quat quatFromUnitVectors(float3 u, float3 v)
+{
+    float  r = 1.f + f3Dot(u, v);
+    float3 n;
+
+    // if u and v are parallel
+    if (r < 0.0000001)
+    {
+        r = 0.0f;
+        n = fabsf(u.x) > fabsf(u.z) ? float3(-u.y, u.x, 0.f) : float3(0.f, -u.z, u.y);
+    }
+    else
+    {
+        n = f3Cross(u, v);
+    }
+
+    quat q = quat(n.x, n.y, n.z, r);
+    return quatNormalize(q);
+}
+transpile quat quatInverse(quat q)
 {
     quat  con = quatConj(q);
     float d = 1.0 / f4Dot(quatTof4(q), quatTof4(q));
     return f4ToQuat(f4MulScalar(quatTof4(con), d));
-}
-
-transpile quat quatNormalize(quat q)
-{
-    float lenSqr = quatNorm(q);
-    if (lenSqr > 0.0)
-    {
-        float lenInv = 1.0 / sqrt(lenSqr);
-        return quat(q.x * lenInv, q.y * lenInv, q.z * lenInv, q.w * lenInv);
-    }
-    return quat(0.0, 0.0, 0.0, 0.0);
 }
 
 transpile quat euluerRadToQuat(float3 e)
@@ -2453,7 +2503,7 @@ transpile float4 makePlaneAsFloat4(float3 normal, float3 origin)
     return float4(normal.x, normal.y, normal.z, f3Dot(normal, origin));
 }
 
-transpile bool intersectionRayDistPlane(float3 origin, float3 dir, float4 plane, inout float3 p)
+transpile int intersectionRayDistPlane(float3 origin, float3 dir, float4 plane, inout float3 p)
 {
     float denom = f3Dot(plane.xyz, dir);
     if (fabsf(denom) > FLT_MIN)
@@ -2468,10 +2518,10 @@ transpile bool intersectionRayDistPlane(float3 origin, float3 dir, float4 plane,
     return 0;
 }
 
-transpile float3 projectPointOnPlane(float3 point, float4 plane)
+transpile float3 projectPointOnPlane(float3 p, float4 plane)
 {
-    float t = f3Dot(f3Sub(point, f3MulScalar(plane.xyz, plane.w)), plane.xyz);
-    return f3Sub(point, f3MulScalar(plane.xyz, t));
+    float t = f3Dot(f3Sub(p, f3MulScalar(plane.xyz, plane.w)), plane.xyz);
+    return f3Sub(p, f3MulScalar(plane.xyz, t));
 }
 
 transpile float closestPointRaySegment(float3 p, float3 d, float3 a, float3 b, inout float t, inout float s, inout float3 c1, inout float3 c2)
@@ -2503,7 +2553,7 @@ transpile float closestPointRaySegment(float3 p, float3 d, float3 a, float3 b, i
     return f3Dot(f3Sub(c1, c2), f3Sub(c1, c2));
 }
 
-transpile bool intersectionRayAABB(float3 origin, float3 direction, AABB aabb, inout float3 c)
+transpile int intersectionRayAABB(float3 origin, float3 direction, AABB aabb, inout float3 c)
 {
     float3 dirfrac;
     dirfrac.x = 1.0f / direction.x;
@@ -2532,6 +2582,37 @@ transpile bool intersectionRayAABB(float3 origin, float3 direction, AABB aabb, i
 
     c = f3Add(origin, f3MulScalar(direction, tmin));
     return 1;
+}
+
+transpile bool IsPointInTriangle(float2 p, float2 a, float2 b, float2 c, inout float2 baryCoords)
+{
+	float u = ((b.y - c.y)*(p.x - c.x) + (c.x - b.x)*(p.y - c.y)) / ((b.y - c.y)*(a.x - c.x) + (c.x - b.x)*(a.y - c.y));
+	float v = ((c.y - a.y)*(p.x - c.x) + (a.x - c.x)*(p.y - c.y)) / ((b.y - c.y)*(a.x - c.x) + (c.x - b.x)*(a.y - c.y));
+	float w = 1 - u - v;
+    
+	baryCoords.x = u;
+	baryCoords.y = v;
+
+    return (0 <= u  && u <= 1 && 0 <= v && v <= 1 && 0 <= w && w <= 1);
+}
+
+// Calculates the local (barycentric coordinates) position of a ray hitting a triangle (Muller-Trumbore algorithm)
+// Parameters: p0,p1,p2 -> World space coordinates of triangle
+// o -> Origin of ray in world space (Mainly view camera here)
+// d-> Unit vector direction of ray from origin
+float3 rayTriangleIntersection(float3 p0, float3 p1, float3 p2, float3 o, float3 d)
+{
+	float3 v0v1 = p1-p0;
+	float3 v0v2 = p2-p0;
+	float3 pvec = f3Cross(d,v0v2);
+	float det = f3Dot(v0v1,pvec);
+	float invDet = 1/det;
+	float3 tvec = o - p0;
+	float u = f3Dot(tvec,pvec) * invDet;
+	float3 qvec = f3Cross(tvec,v0v1);
+	float v = f3Dot(d,qvec) *invDet;
+	float w = 1.0f - v - u;
+	return float3(w,u,v);
 }
 
 //----------------------------------------------------------------------------
@@ -2638,7 +2719,7 @@ transpile uint packR8G8B8A8_SRGB(float4 color)
 
 transpile float3 rgbeToRGB(uint r, uint g, uint b, uint a)
 {
-    if (a)
+    if (a != 0)
     {
         return f3MulScalar(float3(r, g, b), exp(float(a - int(128 + 8))));
     }
@@ -2745,9 +2826,9 @@ transpile uint round_down(uint value, uint multiple) { return value - value % mu
 // A18
 #define F4X4_MULS_PER_TASK 200
 
-inline float4x4 f4x4TransposeWide(float4x4 m)
+inline f4x4 f4x4TransposeWide(f4x4 m)
 {
-    float4x4 t;
+    f4x4 t;
     t[0][0] = m[0][0];
     t[1][1] = m[1][1];
     t[2][2] = m[2][2];
@@ -2775,7 +2856,7 @@ inline void f4x4MulBatchSome(inout Uniform(f4x4) a[], inout Uniform(f4x4) b[], o
     Uniform(int) offset = start * F4X4_MULS_PER_TASK;
     foreach (m = offset... min(offset + F4X4_MULS_PER_TASK, totalCount), col = 0 ... 4)
     {
-        float4x4 at = f4x4TransposeWide(a[m]);
+        f4x4 at = f4x4TransposeWide(a[m]);
         result[m][col][0] = at[0].x * b[m][col].x + at[0].y * b[m][col].y + at[0].z * b[m][col].z + at[0].w * b[m][col].w;
         result[m][col][1] = at[1].x * b[m][col].x + at[1].y * b[m][col].y + at[1].z * b[m][col].z + at[1].w * b[m][col].w;
         result[m][col][2] = at[2].x * b[m][col].x + at[2].y * b[m][col].y + at[2].z * b[m][col].z + at[2].w * b[m][col].w;
@@ -2812,7 +2893,7 @@ cexport void f4x4MulBatchST(inout Uniform(f4x4) a[], inout Uniform(f4x4) b[], ou
 
     foreach (m = 0 ... count, col = 0 ... 4)
     {
-        float4x4 at = f4x4TransposeWide(a[m]);
+        f4x4 at = f4x4TransposeWide(a[m]);
         result[m][col][0] = at[0].x * b[m][col].x + at[0].y * b[m][col].y + at[0].z * b[m][col].z + at[0].w * b[m][col].w;
         result[m][col][1] = at[1].x * b[m][col].x + at[1].y * b[m][col].y + at[1].z * b[m][col].z + at[1].w * b[m][col].w;
         result[m][col][2] = at[2].x * b[m][col].x + at[2].y * b[m][col].y + at[2].z * b[m][col].z + at[2].w * b[m][col].w;

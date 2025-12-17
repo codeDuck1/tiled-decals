@@ -126,12 +126,13 @@ class OZZ_BASE_DLL OArchive {
     // We get this warning on some platforms with clang++. I may be misunderstanding the C++ shenanigans
       // going on here, but it seems like we are just passing a _Ty* to a _Ty* parameter, so the warning looks
       // like a bug?
-#if defined(__clang__) && (defined(NX64) || defined(PROSPERO) || (defined(ORBIS) && defined(AUTOMATED_TESTING)) || defined(__APPLE__))
+#if defined(__clang__)
 #pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunknown-warning-option"
 #pragma clang diagnostic ignored "-Walign-mismatch"
 #endif
     Extern<_Ty>::Save(*this, &_ty, 1);
-#if defined(__clang__) && (defined(NX64) || defined(PROSPERO) || (defined(ORBIS) && defined(AUTOMATED_TESTING)) || defined(__APPLE__))
+#if defined(__clang__)
 #pragma clang diagnostic pop
 #endif
   }
@@ -234,12 +235,13 @@ class OZZ_BASE_DLL IArchive {
 
     // Loads instance.
     uint32_t version = LoadVersion<_Ty>();
-#if defined(__clang__) && (defined(NX64) || defined(PROSPERO) || (defined(ORBIS) && defined(AUTOMATED_TESTING)) || defined(__APPLE__))
+#if defined(__clang__)
 #pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunknown-warning-option"
 #pragma clang diagnostic ignored "-Walign-mismatch"
 #endif
     Extern<_Ty>::Load(*this, &_ty, 1, version);
-#if defined(__clang__) && (defined(NX64) || defined(PROSPERO) || (defined(ORBIS) && defined(AUTOMATED_TESTING)) || defined(__APPLE__))
+#if defined(__clang__)
 #pragma clang diagnostic pop
 #endif
   }
@@ -371,12 +373,13 @@ struct Array {
       // We get this warning on some platforms with clang++. I may be misunderstanding the C++ shenanigans
       // going on here, but it seems like we are just passing a _Ty* to a _Ty* parameter, so the warning looks
       // like a bug?
-#if defined(__clang__) && (defined(NX64) || defined(PROSPERO) || (defined(ORBIS) && defined(AUTOMATED_TESTING)) || defined(__APPLE__))
+#if defined(__clang__)
 #pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunknown-warning-option"
 #pragma clang diagnostic ignored "-Walign-mismatch"
 #endif
       ozz::io::Extern<_Ty>::Load(_archive, array, count, _version);
-#if defined(__clang__) && (defined(NX64) || defined(PROSPERO) || (defined(ORBIS) && defined(AUTOMATED_TESTING)) || defined(__APPLE__))
+#if defined(__clang__)
 #pragma clang diagnostic pop
 #endif
   }

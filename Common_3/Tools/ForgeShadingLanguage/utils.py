@@ -1,8 +1,8 @@
 # Copyright (c) 2017-2025 The Forge Interactive Inc.
-# 
+#
 # This file is part of The-Forge
 # (see https://github.com/ConfettiFX/The-Forge).
-# 
+#
 # Licensed to the Apache Software Foundation (ASF) under one
 # or more contributor license agreements.  See the NOTICE file
 # distributed with this work for additional information
@@ -10,9 +10,9 @@
 # to you under the Apache License, Version 2.0 (the
 # "License"); you may not use this file except in compliance
 # with the License.  You may obtain a copy of the License at
-# 
+#
 #   http://www.apache.org/licenses/LICENSE-2.0
-# 
+#
 # Unless required by applicable law or agreed to in writing,
 # software distributed under the License is distributed on an
 # "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
@@ -23,7 +23,7 @@
 """
 """
 from enum import Enum, Flag
-import datetime, os, sys
+import datetime, os, sys, platform
 from shutil import copyfile
 import subprocess, hashlib
 from os.path import dirname, join
@@ -91,7 +91,7 @@ class ISPCX86Targets(Enum):
 class ISPCArmTargets(Enum):
     NONE = 0
     NEON = 1 # ISPC currently only outputs NEON for ARM targets
-    
+
 
 def get_target(platform: Platforms):
     if platform is Platforms.ANDROID_VULKAN:
@@ -157,7 +157,7 @@ class ShaderBinary:
         self.num_threads = (0,0,0)
         self.waveops_flags = WaveopsFlags.WAVE_OPS_NONE
         self.output_types_mask = 0
-        self.ispc_target_x86 = ISPCX86Targets.NONE 
+        self.ispc_target_x86 = ISPCX86Targets.NONE
         self.ispc_target_arm = ISPCArmTargets.NEON # Neon is the only on available at the moment so implicitly default to that
         self.ispc_os_target = OSTargets.NONE
         self.ispc_arch_target = ArchTargets.NONE
@@ -179,7 +179,7 @@ def fsl_platform_assert(platform: Platforms, condition, filepath, message ):
                 elif 'WARNING:' in message:
                     message = '{}({}): WARNING : {}\n'.format(src, line, msg)
                 break
-    
+
     if platform in [Platforms.MACOS, Platforms.IOS]:
         if "metal2.4" in message:
             print("Failed to compile a raytracing shader. Xcode version needs to be >= 13.0")
@@ -284,7 +284,7 @@ def get_entry_signature(filename, src):
                 inputs = [param.strip() for param in arguments]
             fsl_assert(ret, fi, ln, message='Could not determine entry point return type: ' + line)
             return target, ret, inputs, waveops_flags
-    
+
     fsl_assert(False, filename, message='Could not determine shader entry point')
 
 def getMacroArg(line):
@@ -343,7 +343,7 @@ def getArrayBaseName(name):
 
 def getArrayLenFlat(n):
     return n[n.find('[')+1:n.find(']')]
-    
+
 def getArrayLen(defines, n):
     arrlen = n[n.find('[')+1:n.find(']')]
     if arrlen.strip().isnumeric():
@@ -371,11 +371,11 @@ class Shader:
     def getArrayLen(self, name):
         return getArrayLen(self.defines, name)
 
-    
+
 def line_is_srt_declaration( line ):
     if 'DECLARE_SRT_RESOURCE(' in line.strip():
         return True;
-    return False;    
+    return False;
 
 def get_srt_tuple(line):
     result = tuple(getMacro(line))
@@ -387,14 +387,14 @@ def collect_resources(lines: list):
     decl = None
     parsing_srt = False
     for fi, ln, line in iter_lines(lines):
-    
+
         stripped_line = line.strip()
         line_tokens = re.findall(r'\w+', line)
 
         if line_is_srt_declaration(line):
             rs += [get_srt_tuple(line)]
             fsl_assert(');' in line, fi, ln, message='Resource declaration requires ;-termination')
-            
+
         if 'DECLARE_SRT_BEGIN' in line:
             parsing_srt = True
         if 'DECLARE_SRT_END' in line:
@@ -423,7 +423,7 @@ def collect_resources(lines: list):
         elif 'STRUCT(' in line:
             decl = getMacro(line)
             dt = StructType.STRUCT
-            fsl_assert(str == type(decl), fi, ln, f"Malformed STRUCT declaration: \"{decl}\", should be STRUCT(name)") 
+            fsl_assert(str == type(decl), fi, ln, f"Malformed STRUCT declaration: \"{decl}\", should be STRUCT(name)")
             decls[dt][decl] = []
 
     return \
@@ -432,7 +432,7 @@ def collect_resources(lines: list):
         decls[StructType.STRUCT], rs
 
 def getShader(platform: Platforms, binary: ShaderBinary, fsl: list, dst=None, line_directives=True) -> Shader:
-    
+
     # collect shader declarations
     lines = fsl
     fsl_path = binary.fsl_filepath
@@ -649,42 +649,49 @@ def collect_shader_decl(args, filepath: str, os_target: str, arch_target: str, i
             stage = Stages.GRAPH
         if line.startswith('#rootsig'):
             stage = Stages.ROOTSIG
+
+        if stage == Stages.ISPC and Platforms.ISPC not in platforms:
+            print(f'ERROR: #ispc specified in a shaders list file which was not set to language "ISPC" (it is set to {platforms})');
+            sys.exit(1)
+
         if stage is not Stages.NONE:
 
             binary = ShaderBinary()
             binary.stage = stage
             binary.fsl_filepath = filepath
-            
-            if os_target.lower() == 'windows': 
-                binary.ispc_os_target = OSTargets.WINDOWS
-            elif os_target.lower() == 'macos': 
-                binary.ispc_os_target = OSTargets.MACOS
-            elif os_target.lower() == 'linux': 
-                binary.ispc_os_target = OSTargets.LINUX
-            elif os_target.lower() == 'ios': 
-                binary.ispc_os_target = OSTargets.IOS
-            elif os_target.lower() == 'android': 
-                binary.ispc_os_target = OSTargets.ANDROID
-            elif os_target.lower() == 'xbox': 
-                binary.ispc_os_target = OSTargets.XBOX
-            elif os_target.lower() == 'ps4': 
-                binary.ispc_os_target = OSTargets.PS4
-            elif os_target.lower() == 'ps5': 
-                binary.ispc_os_target = OSTargets.PS5
-            elif os_target.lower() == 'switch': 
-                binary.ispc_os_target = OSTargets.SWITCH
-            else:
-                print(f'ERROR: invalid os_target argument passed "{os_target}"');
-                sys.exit(1)
-                
-            if arch_target.lower() == 'arm64': 
-                binary.ispc_arch_target = ArchTargets.ARM64
-            elif arch_target.lower() == 'x86_64': 
-                binary.ispc_arch_target = ArchTargets.X86_64
-            else:
-                print(f'ERROR: invalid architecture argument passed "{arch_target}"');
-                sys.exit(1)
-                
+
+            if Platforms.ISPC in platforms:
+                if os_target and os_target.lower() == 'windows':
+                    binary.ispc_os_target = OSTargets.WINDOWS
+                elif os_target and os_target.lower() == 'macos':
+                    binary.ispc_os_target = OSTargets.MACOS
+                elif os_target and os_target.lower() == 'linux':
+                    binary.ispc_os_target = OSTargets.LINUX
+                elif os_target and os_target.lower() == 'ios':
+                    binary.ispc_os_target = OSTargets.IOS
+                elif os_target and os_target.lower() == 'android':
+                    binary.ispc_os_target = OSTargets.ANDROID
+                elif os_target and os_target.lower() == 'xbox':
+                    binary.ispc_os_target = OSTargets.XBOX
+                elif os_target and os_target.lower() == 'ps4':
+                    binary.ispc_os_target = OSTargets.PS4
+                elif os_target and os_target.lower() == 'ps5':
+                    binary.ispc_os_target = OSTargets.PS5
+                elif os_target and os_target.lower() == 'switch':
+                    binary.ispc_os_target = OSTargets.SWITCH
+                else:
+                    print(f'ERROR: invalid ISPC targetOs argument (-t) passed "{os_target}, Make sure you specify -t when invoking fsl.py with ISPC."');
+                    sys.exit(1)
+
+
+                if arch_target and arch_target.lower() == 'arm64':
+                    binary.ispc_arch_target = ArchTargets.ARM64
+                elif arch_target and arch_target.lower() == 'x86_64':
+                    binary.ispc_arch_target = ArchTargets.X86_64
+                else:
+                    print(f'ERROR: invalid ISPC architecture argument (-a) passed "{arch_target}, Make sure you specify -a when invoking fsl.py with ISPC."');
+                    sys.exit(1)
+
             binary.int_dir = int_dir
 
             fsl_assert(current_stage == Stages.NONE, filepath, message=' error: missing #end for the previous stage')
@@ -706,7 +713,7 @@ def collect_shader_decl(args, filepath: str, os_target: str, arch_target: str, i
                         embed_ext = True
             if embed_ext:
                 meta_source += [ b'#include "fsl_ext.h"\n' ]
-                
+
             if stage == Stages.ISPC:
                 x86_flags = [ f.strip() for f in decl if f.startswith('x86:')]
                 if len(x86_flags) > 1:
@@ -734,7 +741,7 @@ def collect_shader_decl(args, filepath: str, os_target: str, arch_target: str, i
                     elif instr_set.lower() == "avx512spr":
                         binary.ispc_target_x86 = ISPCX86Targets.AVX512SPR
                     elif instr_set.lower() == "avx512":
-                        print('ERROR: ISPC does not support outputting general AVX512 code, but restricts us to 3 specific targets: avx512knl, avx512skx, avx512spr. See ISPC User Guide for more information: https://ispc.github.io/ispc.html\n\t', line)
+                        print('ERROR: For AVX512 you must choose on of 3 specific targets: avx512knl, avx512skx, avx512spr. See ISPC User Guide for more information: https://ispc.github.io/ispc.html\n\t', line)
                         sys.exit(1)
                     else:
                         print(f'ERROR: Invalid/Unsupported simd x86 instruction set "{instr_set}". Please use one of the following: sse2, sse4, avx, avx2, avx512knl, avx512skx, avx512spr \n\t', line)
@@ -749,7 +756,7 @@ def collect_shader_decl(args, filepath: str, os_target: str, arch_target: str, i
                     else:
                         print(f'ERROR: Invalid/Unsupported simd ARM instruction set "{instr_set}". Please use one of the following: neon \n\t', line)
                         sys.exit(1)
-                    
+
             binary_macro = abs(hash(binary))
             if binary_macro not in binary_identifiers:
                 binary_declarations += [ binary ]
@@ -767,7 +774,7 @@ def collect_shader_decl(args, filepath: str, os_target: str, arch_target: str, i
             continue
 
         meta_source += [ source[i].encode('utf-8') ]
-    
+
     source = b''.join(meta_source)
     fsl_dependencies = {}
     for binary in binary_declarations:
@@ -819,7 +826,7 @@ def collect_shader_decl(args, filepath: str, os_target: str, arch_target: str, i
                     error_message = f"{cp.stderr.decode().replace('<stdin>', filepath)}"
                 print(error_message)
                 sys.exit(cp.returncode)
-            
+
             if args.incremental:
                 fsl_assert(os.path.exists(deps_filepath), 'Deps file could not be found')
                 deps = [ l.replace('\\\n', '').strip() for l in open(deps_filepath).readlines() if l.strip() ]
@@ -845,7 +852,7 @@ def collect_shader_decl(args, filepath: str, os_target: str, arch_target: str, i
                         line = line[:-to_remove]
                     correctLines += [line]
                 shaderSource = b'\n'.join(correctLines)
-            
+
             doProcess = b'_MAIN(' in shaderSource
             if binary.stage is Stages.GRAPH:
                 doProcess = b'[Shader("node")]' in shaderSource
@@ -854,7 +861,7 @@ def collect_shader_decl(args, filepath: str, os_target: str, arch_target: str, i
                     doProcess = True
             if binary.stage is Stages.ISPC:
                 doProcess = True
-                
+
             if doProcess:
                 binary.preprocessed_srcs[platform] = shaderSource.decode().splitlines(keepends=True)
 
@@ -1026,3 +1033,28 @@ def get_fn_table(lines):
 def cleaneval(exp: str):
     exp = re.sub(r"[A-Za-z]"," ",exp)
     return eval(exp)
+
+def get_clang_format_path():
+    script_path = os.path.abspath(__file__)
+    script_dir = os.path.dirname(script_path)
+    if sys.platform.startswith('darwin'):
+        clang_format_path = script_dir+"/../../../Tools/clang-tools/Darwin/clang-format"
+    elif sys.platform.startswith('linux'):
+        if platform.machine() == 'x86_64':
+            clang_format_path = script_dir+"/../../../Tools/clang-tools/Linux/x86_64/clang-format"
+        elif platform.machine() == 'arm64' or platform.machine() == 'aarch64':
+            clang_format_path = script_dir+"/../../../Tools/clang-tools/Linux/arm64/clang-format"
+        else:
+            raise ValueError("Unsupported Linux Machine Architecture")
+    elif sys.platform.startswith('win'):
+        clang_format_path = script_dir+"/../../../Tools/clang-tools/Windows/clang-format.exe"
+    else:
+        raise ValueError("Unrecognized OS")
+    
+    
+    return clang_format_path
+    
+
+def clang_format_file(path):
+    clang_format_path = get_clang_format_path()
+    subprocess.run([clang_format_path, "-i", path], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

@@ -25,13 +25,6 @@
 #include "../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "Copy.comp.srt.h"
 
-float linearToSrgbf(float val)
-{
-	if( val < 0.0031308f )
-        return val *= 12.92f;
-    return 1.055f * pow(val,1.0f/2.4f) - 0.055f;
-}
-
 float4 linear4ToSrgb4(float4 v)
 {
 	v.x = linearToSrgbf(saturate(v.x));

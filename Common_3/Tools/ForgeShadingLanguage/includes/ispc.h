@@ -184,13 +184,25 @@ inline int3    make_int3(int s) { return make_int3(s, s, s); }
 inline int4    make_int4(int s) { return make_int4(s, s, s, s); }
 
 // These just help with code generation & syntax translation
-typedef float float1;
-typedef uint  uint1;
-typedef int   int1;
+typedef float  float1;
+typedef double double1;
+typedef uint   uint1;
+typedef int    int1;
 
-inline float1 make_float1(float1 x) { return x; }
-inline int1   make_int1(int1 x) { return x; }
-inline uint1  make_uint1(uint1 x) { return x; }
+inline float1  make_float1(float1 x) { return x; }
+inline double1 make_double1(double1 x) { return x; }
+inline int1    make_int1(int1 x) { return x; }
+inline uint1   make_uint1(uint1 x) { return x; }
+
+inline float3  getXYZ(float4 x) { return make_float3(x.x, x.y, x.z); };
+inline double3 getXYZ(double4 x) { return make_double3(x.x, x.y, x.z); };
+inline uint3   getXYZ(uint4 x) { return make_uint3(x.x, x.y, x.z); };
+inline int3    getXYZ(int4 x) { return make_int3(x.x, x.y, x.z); };
+
+inline float3  getXYZ(float3 x) { return make_float3(x.x, x.y, x.z); };
+inline double3 getXYZ(double3 x) { return make_double3(x.x, x.y, x.z); };
+inline uint3   getXYZ(uint3 x) { return make_uint3(x.x, x.y, x.z); };
+inline int3    getXYZ(int3 x) { return make_int3(x.x, x.y, x.z); };
 
 // Working around another ISPC bug which messes up code generation
 inline float get_x(float2 v) { return v.x; }
@@ -432,6 +444,275 @@ inline float asinf(float x) { return asin(x); }
 inline float acosf(float x) { return acos(x); }
 inline float atanf(float x) { return atan(x); }
 
+inline float2 floor(float2 v) { return make_float2(floor(v.x), floor(v.y)); }
+inline float3 floor(float3 v) { return make_float3(floor(v.x), floor(v.y), floor(v.z)); }
+inline float4 floor(float4 v) { return make_float4(floor(v.x), floor(v.y), floor(v.z), floor(v.w)); }
+
+inline float2 ceil(float2 v) { return make_float2(ceil(v.x), ceil(v.y)); }
+inline float3 ceil(float3 v) { return make_float3(ceil(v.x), ceil(v.y), ceil(v.z)); }
+inline float4 ceil(float4 v) { return make_float4(ceil(v.x), ceil(v.y), ceil(v.z), ceil(v.w)); }
+
+inline float2 round(float2 v) { return make_float2(round(v.x), round(v.y)); }
+inline float3 round(float3 v) { return make_float3(round(v.x), round(v.y), round(v.z)); }
+inline float4 round(float4 v) { return make_float4(round(v.x), round(v.y), round(v.z), round(v.w)); }
+
+#define inout(T)          T&
+#define out(T)            T&
+#define in(T)             T
+#define inout_array(T, X) T*
+#define out_array(T, X)   T*
+#define in_array(T, X)    T*
+#define groupshared(T)    uniform T*
+
+#define setElem(M, I, J, V)           \
+    {                                 \
+        *__subscript(&M.v[I], J) = V; \
+    }
+#define getElem(M, I, J) (*__subscript(&M.v[I], J))
+
+#define getCol(M, I)     M.v[I]
+#define getCol0(M)       getCol(M, 0)
+#define getCol1(M)       getCol(M, 1)
+#define getCol2(M)       getCol(M, 2)
+#define getCol3(M)       getCol(M, 3)
+
+inline float4 getRow(float4x4 M, uint i)
+{
+    return make_float4(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i), *__subscript(&M.v[3], i));
+}
+inline float4 getRow(float4x3 M, uint i)
+{
+    return make_float4(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i), *__subscript(&M.v[3], i));
+}
+inline float4 getRow(float4x2 M, uint i)
+{
+    return make_float4(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i), *__subscript(&M.v[3], i));
+}
+
+inline float3 getRow(float3x4 M, uint i)
+{
+    return make_float3(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i));
+}
+inline float3 getRow(float3x3 M, uint i)
+{
+    return make_float3(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i));
+}
+inline float3 getRow(float3x2 M, uint i)
+{
+    return make_float3(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i));
+}
+
+inline float2 getRow(float2x4 M, uint i) { return make_float2(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i)); }
+inline float2 getRow(float2x3 M, uint i) { return make_float2(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i)); }
+inline float2 getRow(float2x2 M, uint i) { return make_float2(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i)); }
+
+inline double4 getRow(double4x4 M, uint i)
+{
+    return make_double4(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i), *__subscript(&M.v[3], i));
+}
+inline double4 getRow(double4x3 M, uint i)
+{
+    return make_double4(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i), *__subscript(&M.v[3], i));
+}
+inline double4 getRow(double4x2 M, uint i)
+{
+    return make_double4(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i), *__subscript(&M.v[3], i));
+}
+
+inline double3 getRow(double3x4 M, uint i)
+{
+    return make_double3(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i));
+}
+inline double3 getRow(double3x3 M, uint i)
+{
+    return make_double3(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i));
+}
+inline double3 getRow(double3x2 M, uint i)
+{
+    return make_double3(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i), *__subscript(&M.v[2], i));
+}
+
+inline double2 getRow(double2x4 M, uint i) { return make_double2(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i)); }
+inline double2 getRow(double2x3 M, uint i) { return make_double2(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i)); }
+inline double2 getRow(double2x2 M, uint i) { return make_double2(*__subscript(&M.v[0], i), *__subscript(&M.v[1], i)); }
+
+#define getRow0(M) getRow(M, 0)
+#define getRow1(M) getRow(M, 1)
+#define getRow2(M) getRow(M, 2)
+#define getRow3(M) getRow(M, 3)
+
+inline f4x4 setCol(inout(f4x4) M, float4 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline f4x3 setCol(inout(f4x3) M, float3 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline f4x2 setCol(inout(f4x2) M, float2 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+
+inline f3x4 setCol(inout(f3x4) M, float4 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline f3x3 setCol(inout(f3x3) M, float3 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline f3x2 setCol(inout(f3x2) M, float2 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+
+inline f2x4 setCol(inout(f2x4) M, float4 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline f2x3 setCol(inout(f2x3) M, float3 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline f2x2 setCol(inout(f2x2) M, float2 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+
+inline d4x4 setCol(inout(d4x4) M, double4 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline d4x3 setCol(inout(d4x3) M, double3 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline d4x2 setCol(inout(d4x2) M, double2 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+
+inline d3x4 setCol(inout(d3x4) M, double4 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline d3x3 setCol(inout(d3x3) M, double3 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline d3x2 setCol(inout(d3x2) M, double2 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+
+inline d2x4 setCol(inout(d2x4) M, double4 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline d2x3 setCol(inout(d2x3) M, double3 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+inline d2x2 setCol(inout(d2x2) M, double2 col, const uint i)
+{
+    M.v[i] = col;
+    return M;
+}
+
+#define setCol0(M, C) setCol(M, C, 0)
+#define setCol1(M, C) setCol(M, C, 1)
+#define setCol2(M, C) setCol(M, C, 2)
+#define setCol3(M, C) setCol(M, C, 3)
+
+inline f4x4 setRow(inout(f4x4) M, float4 row, const uint i)
+{
+    *__subscript(&M.v[0], i) = *__subscript(&row, 0);
+    *__subscript(&M.v[1], i) = *__subscript(&row, 1);
+    *__subscript(&M.v[2], i) = *__subscript(&row, 2);
+    *__subscript(&M.v[3], i) = *__subscript(&row, 3);
+    return M;
+}
+inline f4x3 setRow(inout(f4x3) M, float4 row, const uint i)
+{
+    *__subscript(&M.v[0], i) = *__subscript(&row, 0);
+    *__subscript(&M.v[1], i) = *__subscript(&row, 1);
+    *__subscript(&M.v[2], i) = *__subscript(&row, 2);
+    *__subscript(&M.v[3], i) = *__subscript(&row, 3);
+    return M;
+}
+inline f4x2 setRow(inout(f4x2) M, float4 row, const uint i)
+{
+    *__subscript(&M.v[0], i) = *__subscript(&row, 0);
+    *__subscript(&M.v[1], i) = *__subscript(&row, 1);
+    *__subscript(&M.v[2], i) = *__subscript(&row, 2);
+    *__subscript(&M.v[3], i) = *__subscript(&row, 3);
+    return M;
+}
+
+inline f3x4 setRow(inout(f3x4) M, float3 row, const uint i)
+{
+    *__subscript(&M.v[0], i) = *__subscript(&row, 0);
+    *__subscript(&M.v[1], i) = *__subscript(&row, 1);
+    *__subscript(&M.v[2], i) = *__subscript(&row, 2);
+    return M;
+}
+inline f3x3 setRow(inout(f3x3) M, float3 row, const uint i)
+{
+    *__subscript(&M.v[0], i) = *__subscript(&row, 0);
+    *__subscript(&M.v[1], i) = *__subscript(&row, 1);
+    *__subscript(&M.v[2], i) = *__subscript(&row, 2);
+    return M;
+}
+inline f3x2 setRow(inout(f3x2) M, float3 row, const uint i)
+{
+    *__subscript(&M.v[0], i) = *__subscript(&row, 0);
+    *__subscript(&M.v[1], i) = *__subscript(&row, 1);
+    *__subscript(&M.v[2], i) = *__subscript(&row, 2);
+    return M;
+}
+
+inline f2x4 setRow(inout(f2x4) M, float2 row, const uint i)
+{
+    *__subscript(&M.v[0], i) = *__subscript(&row, 0);
+    *__subscript(&M.v[1], i) = *__subscript(&row, 1);
+    return M;
+}
+inline f2x3 setRow(inout(f2x3) M, float2 row, const uint i)
+{
+    *__subscript(&M.v[0], i) = *__subscript(&row, 0);
+    *__subscript(&M.v[1], i) = *__subscript(&row, 1);
+    return M;
+}
+inline f2x2 setRow(inout(f2x2) M, float2 row, const uint i)
+{
+    *__subscript(&M.v[0], i) = *__subscript(&row, 0);
+    *__subscript(&M.v[1], i) = *__subscript(&row, 1);
+    return M;
+}
+
+#define setRow0(M, R)     setRow(M, R, 0)
+#define setRow1(M, R)     setRow(M, R, 1)
+#define setRow2(M, R)     setRow(M, R, 2)
+#define setRow3(M, R)     setRow(M, R, 3)
+
 #define rgba8             float4
 
 // $ symbols replaced by translator
@@ -513,14 +794,6 @@ inline float atanf(float x) { return atan(x); }
     {                                                                                   \
         ORIGINAL_VALUE = atomic_compare_exchange_global(&(DEST), COMPARE_VALUE, VALUE); \
     }
-
-#define inout(T)          T*
-#define out(T)            T*
-#define in(T)             T
-#define inout_array(T, X) T*
-#define out_array(T, X)   T*
-#define in_array(T, X)    T*
-#define groupshared(T)    uniform T*
 
 #define NUM_THREADS(X, Y, Z)                                         \
     export uniform uint $PROGRAM_NAME_num_threads_x() { return X; }; \
@@ -1468,9 +1741,10 @@ inline int _calc3D(int3 xyz, int w, int h)
 
 //#define ROOT_CONSTANT(T)
 
-#define Buffer(TYPE)           TYPE*
-#define RWBuffer(TYPE)         TYPE*
-#define WBuffer(TYPE)          TYPE*
+#define Buffer(TYPE)           uniform TYPE * uniform
+#define RWBuffer(TYPE)         uniform TYPE * uniform
+#define WBuffer(TYPE)          uniform TYPE * uniform
+#define CBUFFER(TYPE)          uniform TYPE * uniform
 
 #define RWCoherentBuffer(TYPE) RWBuffer(TYPE)
 
@@ -1517,12 +1791,10 @@ _DECL_TYPES(_DECL_GetDimensions)
 
 #define FSL_CONST(TYPE, NAME)                     TYPE NAME
 #define STATIC
-#define INLINE     inline
+#define INLINE inline
 
 // TODO manually declare each inline function overload
 //#define ToFloat3x3(NAME)                          ((float3x3)NAME)
-
-#define CBUFFER(T) T*
 
 #ifdef ENABLE_WAVEOPS
 

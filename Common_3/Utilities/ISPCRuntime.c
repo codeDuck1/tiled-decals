@@ -267,10 +267,14 @@ void exitISPCRuntime(void)
         {
             threadSystemWaitIdle(gTaskContexts[i].mThreadSystem);
         }
+        threadSystemExit(&gTaskContexts[i].mThreadSystem, &gThreadSystemExitDescDefault);
+
         if (gTaskContexts[i].pAllocatedPointers)
         {
             arrfree(gTaskContexts[i].pAllocatedPointers);
             arrfree(gTaskContexts[i].pTaskArgsBuffer);
+            gTaskContexts[i].pAllocatedPointers = 0;
+            gTaskContexts[i].pTaskArgsBuffer = 0;
         }
     }
     gTaskContextCount = 0;

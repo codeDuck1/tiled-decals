@@ -26,18 +26,6 @@
 #define CANDELA_SCALE 1000.0f
 #define MAX_LOD 3
 
-float3 quatRotateVector(float4 q, float3 v)
-{
-	float tmpX = (q.w * v.x) + (q.y * v.z) - (q.z * v.y);
-	float tmpY = (q.w * v.y) + (q.z * v.x) - (q.x * v.z);
-	float tmpZ = (q.w * v.z) + (q.x * v.y) - (q.y * v.x);
-	float tmpW = (q.x * v.x) + (q.y * v.y) + (q.z * v.z);
-
-	return float3(tmpW * q.x + tmpX * q.w - tmpY * q.z + tmpZ * q.y, 
-				tmpW * q.y + tmpY * q.w - tmpZ * q.x + tmpX * q.z,
-				tmpW * q.z + tmpZ * q.w - tmpX * q.y + tmpY * q.x);
-}
-
 // Radius for culling with area lights
 float GetIESMaxRadius(uint lightProfile, float2 params, float radius)
 {

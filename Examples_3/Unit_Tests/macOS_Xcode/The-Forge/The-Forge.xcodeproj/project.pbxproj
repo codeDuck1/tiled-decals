@@ -98,6 +98,7 @@
 		641F52992AE6796E005B8EC1 /* ParticleSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 641F524E2AE66819005B8EC1 /* ParticleSystem.cpp */; };
 		645A51062CD2AA4000129D7D /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 645A51042CD2AA4000129D7D /* Screenshot.cpp */; };
 		645A51072CD2AA4000129D7D /* Screenshot.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 645A51042CD2AA4000129D7D /* Screenshot.cpp */; };
+		646A4AD62DFAE08F00D96F0B /* ISPCRuntime.c in Sources */ = {isa = PBXBuildFile; fileRef = 646A4AD52DFADFA700D96F0B /* ISPCRuntime.c */; };
 		647740B92EABA1FD008D3470 /* INodeGraph.h in Headers */ = {isa = PBXBuildFile; fileRef = 647740B82EABA1FD008D3470 /* INodeGraph.h */; };
 		647740BB2EABA225008D3470 /* NodeGraph.c in Sources */ = {isa = PBXBuildFile; fileRef = 647740BA2EABA225008D3470 /* NodeGraph.c */; };
 		647740BC2EABA225008D3470 /* NodeGraph.c in Sources */ = {isa = PBXBuildFile; fileRef = 647740BA2EABA225008D3470 /* NodeGraph.c */; };
@@ -265,6 +266,7 @@
 		DD3ABA942B69576300DA53AE /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = DD3ABA922B69576300DA53AE /* Network.c */; };
 		DD3ABA952B69576300DA53AE /* Network.c in Sources */ = {isa = PBXBuildFile; fileRef = DD3ABA922B69576300DA53AE /* Network.c */; };
 		DD3ABA962B69576300DA53AE /* Network.h in Headers */ = {isa = PBXBuildFile; fileRef = DD3ABA932B69576300DA53AE /* Network.h */; };
+		E69192BD2E0ADF04000A6BAC /* ISPCRuntime.c in Sources */ = {isa = PBXBuildFile; fileRef = 646A4AD52DFADFA700D96F0B /* ISPCRuntime.c */; };
 		E967DE3A233B0A2C0032E4BA /* DarwinThread.c in Sources */ = {isa = PBXBuildFile; fileRef = E967DE38233B0A2C0032E4BA /* DarwinThread.c */; };
 		E967DE3B233B0A2C0032E4BA /* DarwinThread.c in Sources */ = {isa = PBXBuildFile; fileRef = E967DE38233B0A2C0032E4BA /* DarwinThread.c */; };
 		E967DE3C233B0A2C0032E4BA /* DarwinLog.c in Sources */ = {isa = PBXBuildFile; fileRef = E967DE39233B0A2C0032E4BA /* DarwinLog.c */; };
@@ -388,6 +390,7 @@
 		641F52EB2AE68DB6005B8EC1 /* particle_simulate.comp.fsl */ = {isa = PBXFileReference; lastKnownFileType = text; name = particle_simulate.comp.fsl; path = ../../../Renderer/ParticleSystem/Shaders/particle_simulate.comp.fsl; sourceTree = "<group>"; };
 		645A51002CD2AA4000129D7D /* Copy.comp.fsl */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = Copy.comp.fsl; sourceTree = "<group>"; };
 		645A51042CD2AA4000129D7D /* Screenshot.cpp */ = {isa = PBXFileReference; explicitFileType = sourcecode.cpp.objcpp; fileEncoding = 4; path = Screenshot.cpp; sourceTree = "<group>"; };
+		646A4AD52DFADFA700D96F0B /* ISPCRuntime.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = ISPCRuntime.c; path = ../Utilities/ISPCRuntime.c; sourceTree = "<group>"; };
 		647740B82EABA1FD008D3470 /* INodeGraph.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = INodeGraph.h; path = ../../Utilities/Interfaces/INodeGraph.h; sourceTree = "<group>"; };
 		647740BA2EABA225008D3470 /* NodeGraph.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = NodeGraph.c; path = ../../Utilities/NodeGraph/NodeGraph.c; sourceTree = "<group>"; };
 		64A4D6102C98D87E00B6B629 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/iOSSupport/System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
@@ -1148,6 +1151,7 @@
 		EA463CDC1EF81FC5005AC8C7 /* OS */ = {
 			isa = PBXGroup;
 			children = (
+				646A4AD52DFADFA700D96F0B /* ISPCRuntime.c */,
 				64773EB52EABA135008D3470 /* NodeGraph */,
 				64FDBFA12E412E55002AA8EE /* Reflection */,
 				645A51052CD2AA4000129D7D /* Screenshot */,
@@ -1427,7 +1431,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# ==== Pre-Link: collect all .o into objlist.rsp ====\n\nINT_DIR=\"${TARGET_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nRSP_FILE=\"$ISPC_DIR/objlist.rsp\"\n\nmkdir -p \"${ISPC_DIR}\"\n\n# make sure file is empty\n: > \"$RSP_FILE\"\n\n# append to the rsp\nfor f in \"$ISPC_DIR\"/*.o; do\n  # strip INT_DIR prefix\n  rel=\"${f#$INT_DIR}\"\n  echo \"$rel\" >> \"$RSP_FILE\"\ndone\n";
+			shellScript = "\nINT_DIR=\"${CONFIGURATION_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nRSP_FILE=\"$ISPC_DIR/objlist.rsp\"\n\nlibtool -static -o ${ISPC_DIR}/ios/objlist.a ${ISPC_DIR}/ios/*.o\n";
 		};
 		64C801892DCA3AF400040743 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -1441,10 +1445,11 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
+				"${ISPC_DIR}/objlist.a",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# ==== Pre-Link: collect all .o into objlist.rsp ====\n\nINT_DIR=\"${TARGET_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nRSP_FILE=\"$ISPC_DIR/objlist.rsp\"\n\nmkdir -p \"${ISPC_DIR}\"\n\n# make sure file is empty\n: > \"$RSP_FILE\"\n\n# append to the rsp\nfor f in \"$ISPC_DIR\"/*.o; do\n  # strip INT_DIR prefix\n  rel=\"${f#$INT_DIR}\"\n  echo \"$rel\" >> \"$RSP_FILE\"\ndone\n";
+			shellScript = "\nINT_DIR=\"${CONFIGURATION_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nRSP_FILE=\"$ISPC_DIR/objlist.rsp\"\n\nfor ARCH in $ARCHS; do\n    OBJ_DIR=\"${ISPC_DIR}/mac/${ARCH}\"\n    OBJ_FILES=(\"$OBJ_DIR\"/*.o)\n\n    if [ -e \"${OBJ_FILES[0]}\" ]; then\n        libtool -static -o \"$OBJ_DIR/objlist.a\" \"${OBJ_FILES[@]}\"\n    fi\ndone\n";
 		};
 		9732805E25C1AFCF0076E8FF /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -1461,7 +1466,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nINT_DIR=\"${TARGET_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nHDR_DIR=\"$INT_DIR/Headers\"\n\n# remake\nmkdir -p \"$ISPC_DIR\"\nmkdir -p \"$HDR_DIR/C\"\nmkdir -p \"$HDR_DIR/FSL\"\n\n# create empty response file\n: > \"$ISPC_DIR/objlist.rsp\"\n\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/../Utilities/Math/\"*.list; do\n    echo ${fsl}\n    echo python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l ISPC -t ios -a arm64 --incremental -i $INT_DIR --compile\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l ISPC -t ios -a arm64 --incremental -i $INT_DIR --compile\n    \ndone\n";
+			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nINT_DIR=\"${CONFIGURATION_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nHDR_DIR=\"$INT_DIR/Headers\"\n\nif [ -d \"$HDR_DIR\" ]; then\n    rm -f -r \"$HDR_DIR\"/*\nfi\n\nmkdir -p \"$ISPC_DIR\"\nmkdir -p \"$ISPC_DIR/ios\"\nmkdir -p \"$HDR_DIR/C\"\nmkdir -p \"$HDR_DIR/FSL\"\n\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l IOS -t ios -a arm64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/../Utilities/Math/\"*.list; do\n    echo ${fsl}\n    echo python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l ISPC -t ios -a arm64 --incremental -i $INT_DIR --compile\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l ISPC -t ios -a arm64 --incremental -i $INT_DIR --compile\n    \ndone\n";
 		};
 		97C908C225BF3B47003C978D /* Run Script */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -1476,11 +1481,11 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"${TARGET_BUILD_DIR}/Headers/C/MathLibrary.h",
+				"${CONFIGURATION_BUILD_DIR}/Headers/C/MathLibrary.h",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nINT_DIR=\"${TARGET_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nHDR_DIR=\"$INT_DIR/Headers\"\n\nmkdir -p \"$ISPC_DIR\"\nmkdir -p \"$HDR_DIR/C\"\nmkdir -p \"$HDR_DIR/FSL\"\n\n# create empty response file\n: > \"$ISPC_DIR/objlist.rsp\"\n\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.list; do\n\techo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/../Utilities/Math/\"*.list; do\n    echo ${fsl}\n    echo python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l ISPC -t macos -a x86_64 --incremental -i $INT_DIR --compile\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l ISPC -t macos -a x86_64 --incremental -i $INT_DIR --compile\n    \ndone\n";
+			shellScript = "APP=\"$SRCROOT/../../../../Common_3/Application\"\nMID=\"$SRCROOT/../../../../Middleware_3\"\nINT_DIR=\"${CONFIGURATION_BUILD_DIR}\"\nISPC_DIR=\"$INT_DIR/ISPC\"\nHDR_DIR=\"$INT_DIR/Headers\"\n\nif [ -d \"$HDR_DIR\" ]; then\n    rm -f -r \"$HDR_DIR\"/*\nfi\n\nmkdir -p \"$ISPC_DIR\"\nmkdir -p \"$ISPC_DIR/mac\"\nmkdir -p \"$HDR_DIR/C\"\nmkdir -p \"$HDR_DIR/FSL\"\n\nfor ARCH in $ARCHS; do\n    mkdir -p \"$ISPC_DIR/mac/$ARCH\"\n    \n    for fsl in \"${APP}/../Utilities/Math/\"*.list; do\n        python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l ISPC -t macos -a ${ARCH} --incremental -i $INT_DIR --compile\n        \n    done\ndone\n\nfor fsl in \"${APP}/UI/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Fonts/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/Screenshot/Shaders/FSL/\"*.list; do\n\techo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\nfor fsl in \"${APP}/../Resources/AnimationSystem/Animation/Shaders/FSL/\"*.list; do\n    echo ${fsl}\n    python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py --verbose \"${fsl}\" -d \"${PROJECT_DIR}/Shaders/\" -b \"${PROJECT_DIR}/CompiledShaders\"  -l MACOS -t macos -a x86_64 --incremental -i $INT_DIR --compile\ndone\n\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -1489,6 +1494,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E69192BD2E0ADF04000A6BAC /* ISPCRuntime.c in Sources */,
 				B2FB4D6C28C273D70030DD9E /* impl_x86_macos.c in Sources */,
 				B23498BB2693B83600504010 /* lctype.c in Sources */,
 				641F52992AE6796E005B8EC1 /* ParticleSystem.cpp in Sources */,
@@ -1597,6 +1603,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				646A4AD62DFAE08F00D96F0B /* ISPCRuntime.c in Sources */,
 				7F6E01072A94031000981E7B /* Animation.cpp in Sources */,
 				B23498A42693B83600504010 /* lfunc.c in Sources */,
 				B2B33A7A297D649F00A5D377 /* FileSystem.c in Sources */,
@@ -1719,7 +1726,7 @@
 					"$(SDKROOT)/System/iOSSupport/System/Library/Frameworks",
 				);
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/Headers/C/";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/Headers/C/";
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				OTHER_LDFLAGS = (
 					"-ObjC",
@@ -1741,7 +1748,7 @@
 					"$(SDKROOT)/System/iOSSupport/System/Library/Frameworks",
 				);
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/Headers/C/";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/Headers/C/";
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				OTHER_LDFLAGS = (
 					"-ObjC",
@@ -1760,7 +1767,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				EXECUTABLE_PREFIX = lib;
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/Headers/C/";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/Headers/C/";
 				OTHER_LDFLAGS = (
 					"-lbz2",
 					"$(inherited)",
@@ -1778,7 +1785,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				EXECUTABLE_PREFIX = lib;
 				GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS = NO;
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/Headers/C/";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/Headers/C/";
 				OTHER_LDFLAGS = (
 					"-lbz2",
 					"$(inherited)",

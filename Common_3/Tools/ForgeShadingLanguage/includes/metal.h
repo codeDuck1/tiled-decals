@@ -148,7 +148,38 @@ float radians(float degrees)
 // float3x3 f3x3(float4x4 m)
 // { return float3x3(m[0].xyz, m[1].xyz, m[2].xyz); }
 
+
 #define to_f3x3(M) float3x3(M[0].xyz, M[1].xyz, M[2].xyz)
+
+#define d2x2           double2x2
+#define d2x3           double3x2
+#define d2x4           double4x2
+#define d3x2           double2x3
+#define d3x3           double3x3
+#define d3x4           double4x3
+#define d4x2           double2x4
+#define d4x3           double3x4
+#define d4x4           double4x4
+
+#define quat           float4
+#define float3Aligned  float3
+#define double3Aligned double3
+#define int3Aligned    int3
+#define uint3Aligned   uint3
+
+struct AABB
+{
+    float3 min;
+    float3 max;
+};
+
+#define fabsf abs
+#define sinf  sin
+#define cosf  cos
+#define tanf  tan
+#define asinf asin
+#define acosf acos
+#define atanf atan
 
 #define f2x2 float2x2
 #define f2x3 float2x3

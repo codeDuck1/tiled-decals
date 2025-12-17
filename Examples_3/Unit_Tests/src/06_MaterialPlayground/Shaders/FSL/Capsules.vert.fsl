@@ -25,8 +25,6 @@
 #include "Resources.h.fsl"
 #include "Capsules.srt.h"
 
-
-
 STRUCT(VSInput)
 {
 	DATA(float3, Position, POSITION);
@@ -34,59 +32,10 @@ STRUCT(VSInput)
 	DATA(uint, Uv, TEXCOORD0);
 };
 
-
-
 STRUCT(VSOutput)
 {
 	DATA(float4, Position, SV_Position);
 };
-
-float4 NormalizeQuaternion(float4 q)
-{
-	float4 qq = q;
-	float n = q.x*q.x + q.y*q.y + q.z*q.z + q.w*q.w;
-
-	if (n < 1e-10f)
-	{
-		qq.w = 1;
-		return qq;
-	}
-
-	qq *= 1.0f / sqrt(n);
-	return qq;
-}
-
-float4 QuatFromUnitVectors(float3 u, float3 v)
-{
-	float r = 1.f + dot(u, v);
-	float3 n;
-
-	// if u and v are parallel
-	if (r < 1e-7)
-	{
-		r = 0.0f;
-		n = abs(u.x) > abs(u.z) ? float3(-u.y, u.x, 0.f) : float3(0.f, -u.z, u.y);
-	}
-	else
-	{
-		n = cross(u, v);
-	}
-
-	float4 q = float4(n.x, n.y, n.z, r);
-	return NormalizeQuaternion(q);
-}
-
-float3 RotateVec(float4 q, float3 v)
-{
-	float3 uv, uuv;
-	float3 qvec = float3(q.x, q.y, q.z);
-	uv = cross(qvec, v);
-	uuv = cross(qvec, uv);
-	uv *= (2.0f * q.w);
-	uuv *= 2.0f;
-
-	return v + uv + uuv;
-}
 
 ROOT_SIGNATURE(DefaultRootSignature)
 
@@ -112,8 +61,8 @@ VSOutput VS_MAIN( VSInput In )
 	if (length(center0 - center1) > EPSILON)
 	{
 		float3 dir = normalize(center0 - center1);
-		float4 quat = QuatFromUnitVectors(float3(0.0f, 1.0f, 0.0f), dir);
-		pos = RotateVec(quat, pos);
+		float4 q = quatFromUnitVectors(float3(0.0f, 1.0f, 0.0f), dir);
+		pos = quatRotateVector(q, pos);
 	}
 
 	// Expand half spheres to match radius.

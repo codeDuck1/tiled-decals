@@ -247,7 +247,7 @@ void CopyToAnimation(SortingRotationKey* _src,
   SortingRotationKey* src = _src;
   for (size_t i = 0; i < src_count; ++i) {
     Quat src_key = identity;
-    if (quatNorm(src[i].key.value) != 0.f) {
+    if (quatLengthSquared(src[i].key.value) != 0.f) {
       src_key = normalize(src[i].key.value);
     }
 
