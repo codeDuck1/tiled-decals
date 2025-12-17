@@ -22,6 +22,7 @@
   <Project Name="34_Input" Path="34_Input/34_Input.project" Active="No"/>
   <Project Name="36_AlgorithmsAndContainers" Path="36_AlgorithmsAndContainers/36_AlgorithmsAndContainers.project" Active="No"/>
   <Project Name="39_ParticleSystem" Path="39_ParticleSystem/39_ParticleSystem.project" Active="Yes"/>
+  <Project Name="05_CPUCompute" Path="05_CPUCompute/05_CPUCompute.project" Active="No"/>
   <BuildMatrix>
     <WorkspaceConfiguration Name="Debug">
       <Environment/>
@@ -47,6 +48,7 @@
       <Project Name="ozz_animation_offline" ConfigName="Debug"/>
       <Project Name="ozz_base" ConfigName="Debug"/>
       <Project Name="Renderer" ConfigName="Debug"/>
+      <Project Name="05_CPUCompute" ConfigName="Debug"/>
     </WorkspaceConfiguration>
     <WorkspaceConfiguration Name="Release">
       <Environment/>
@@ -72,6 +74,7 @@
       <Project Name="ozz_animation_offline" ConfigName="Release"/>
       <Project Name="ozz_base" ConfigName="Release"/>
       <Project Name="Renderer" ConfigName="Release"/>
+      <Project Name="05_CPUCompute" ConfigName="Release"/>
     </WorkspaceConfiguration>
   </BuildMatrix>
 </CodeLite_Workspace>

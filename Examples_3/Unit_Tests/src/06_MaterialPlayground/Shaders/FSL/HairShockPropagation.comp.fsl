@@ -69,8 +69,8 @@ void CS_MAIN( SV_GroupIndex(uint) groupIndex, SV_GroupID(uint3) groupID )
 	float3 u = normalize(rootPosPrev[1].xyz - rootPosPrev[0].xyz);
 	float3 v = normalize(rootPos[1].xyz - rootPos[0].xyz);
 
-	float4 rotation = QuatFromUnitVectors(u, v);
-	float3 RotateVecation = rootPos[0].xyz - RotateVec(rotation, rootPosPrev[0].xyz);
+	float4 rotation = quatFromUnitVectors(u, v);
+	float3 RotateVecation = rootPos[0].xyz - quatRotateVector(rotation, rootPosPrev[0].xyz);
 
 	float vspStrength = gHairSimulation.VSPStrength;
 	float acceleration = length((rootPos[1] - 2.0f * rootPosPrev[1] + rootPosPrevPrev[1]).xyz);
@@ -85,8 +85,8 @@ void CS_MAIN( SV_GroupIndex(uint) groupIndex, SV_GroupID(uint3) groupID )
 		float4 pos = gHairVertexPositions[globalVertexIndex];
 		float4 posPrev = gHairVertexPositionsPrev[globalVertexIndex];
 
-		pos.xyz = (1.0f - vspStrength) * pos.xyz + vspStrength * (RotateVec(rotation, pos.xyz) + RotateVecation);
-		posPrev.xyz = (1.0f - vspStrength) * posPrev.xyz + vspStrength * (RotateVec(rotation, posPrev.xyz) + RotateVecation);
+		pos.xyz = (1.0f - vspStrength) * pos.xyz + vspStrength * (quatRotateVector(rotation, pos.xyz) + RotateVecation);
+		posPrev.xyz = (1.0f - vspStrength) * posPrev.xyz + vspStrength * (quatRotateVector(rotation, posPrev.xyz) + RotateVecation);
 
 		gHairVertexPositions[globalVertexIndex] = pos;
 		gHairVertexPositionsPrev[globalVertexIndex] = posPrev;

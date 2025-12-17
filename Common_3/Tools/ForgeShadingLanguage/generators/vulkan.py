@@ -274,6 +274,11 @@ def glsl(platform: Platforms, debug, binary: ShaderBinary, dst):
     header_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'includes', 'vulkan.h')
     header_lines = open(header_path).readlines()
     shader_src += header_lines + ['\n']
+    
+    # math library
+    header_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'includes', 'MathLibrary.h')
+    header_lines = open(header_path).readlines()
+    shader_src += header_lines + ['\n']
 
     out_location = 0
 

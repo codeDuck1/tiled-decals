@@ -668,7 +668,7 @@
 			baseConfigurationReference = 7F6E00882A93DA8A00981E7B /* Release_MacOS.xcconfig */;
 			buildSettings = {
 				EXECUTABLE_PREFIX = "";
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				USE_HEADERMAP = NO;
 			};
@@ -687,7 +687,7 @@
 			baseConfigurationReference = 7F6E008C2A93DA8A00981E7B /* Debug_MacOS.xcconfig */;
 			buildSettings = {
 				EXECUTABLE_PREFIX = "";
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				PRODUCT_NAME = ozz_animation;
 			};
 			name = Debug;
@@ -697,7 +697,7 @@
 			baseConfigurationReference = 7F6E008C2A93DA8A00981E7B /* Debug_MacOS.xcconfig */;
 			buildSettings = {
 				EXECUTABLE_PREFIX = "";
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Debug;
@@ -707,7 +707,7 @@
 			baseConfigurationReference = 7F6E00882A93DA8A00981E7B /* Release_MacOS.xcconfig */;
 			buildSettings = {
 				EXECUTABLE_PREFIX = "";
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
@@ -717,7 +717,7 @@
 			baseConfigurationReference = 7F6E008C2A93DA8A00981E7B /* Debug_MacOS.xcconfig */;
 			buildSettings = {
 				EXECUTABLE_PREFIX = "";
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				USE_HEADERMAP = NO;
 			};
@@ -728,7 +728,7 @@
 			baseConfigurationReference = 7F6E008D2A93DA8A00981E7B /* Debug_iOS.xcconfig */;
 			buildSettings = {
 				EXECUTABLE_PREFIX = "";
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 			};
@@ -739,7 +739,7 @@
 			baseConfigurationReference = 7F6E00892A93DA8A00981E7B /* Release_iOS.xcconfig */;
 			buildSettings = {
 				EXECUTABLE_PREFIX = "";
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 			};
@@ -750,7 +750,7 @@
 			baseConfigurationReference = 7F6E008D2A93DA8A00981E7B /* Debug_iOS.xcconfig */;
 			buildSettings = {
 				EXECUTABLE_PREFIX = "";
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 			};
@@ -761,7 +761,7 @@
 			baseConfigurationReference = 7F6E00892A93DA8A00981E7B /* Release_iOS.xcconfig */;
 			buildSettings = {
 				EXECUTABLE_PREFIX = "";
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 			};
@@ -772,7 +772,7 @@
 			baseConfigurationReference = 7F6E00882A93DA8A00981E7B /* Release_MacOS.xcconfig */;
 			buildSettings = {
 				EXECUTABLE_PREFIX = "";
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../../../../../../Examples_3/Unit_Tests/macOS_XCode/The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				PRODUCT_NAME = ozz_animation;
 			};
 			name = Release;

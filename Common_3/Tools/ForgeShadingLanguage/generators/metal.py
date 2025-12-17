@@ -72,9 +72,29 @@ def metal(platform: Platforms, debug, binary: ShaderBinary, dst):
             'using namespace metal::raytracing;\n',
             'using metal::raytracing::instance_acceleration_structure;\n',
         ]
-        
+    
+    # No doubles in metal, so just make it use floats instead for compatilibty.
+    shader_src += ["#define double float\n"]
+    shader_src += ["#define double2x2           float2x2\n"]
+    shader_src += ["#define double2x3           float3x2\n"]
+    shader_src += ["#define double2x4           float4x2\n"]
+    shader_src += ["#define double3x2           float2x3\n"]
+    shader_src += ["#define double3x3           float3x3\n"]
+    shader_src += ["#define double3x4           float4x3\n"]
+    shader_src += ["#define double4x2           float2x4\n"]
+    shader_src += ["#define double4x3           float3x4\n"]
+    shader_src += ["#define double4x4           float4x4\n"]
+    shader_src += ["#define double2           float2\n"]
+    shader_src += ["#define double3           float3\n"]
+    shader_src += ["#define double4           float4\n"]
+    
     # directly embed metal header in shader
     shader_src += ['#include "includes/metal.h"\n']
+    
+    
+    
+    # math library
+    shader_src += ['#include "includes/MathLibrary.h"\n']
 
     # since 0 and 1 are reserved for markers, 2 to 5 for argument buffers
     # other buffers begin from 6

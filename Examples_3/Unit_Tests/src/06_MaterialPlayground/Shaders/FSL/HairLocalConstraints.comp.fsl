@@ -67,10 +67,10 @@ void CS_MAIN( SV_GroupIndex(uint) groupIndex, SV_GroupID(uint3) groupID )
 		globalVertexIndex = indices.globalRootVertexIndex + localVertexIndex;
 		nextPosition = gHairVertexPositions[globalVertexIndex + 1];
 
-		worldRotation = MultQuaternionAndQuaternion(gHairSimulation.QuatRotation, globalRotation);
+		worldRotation = quatMul(gHairSimulation.QuatRotation, globalRotation);
 
 		float3 localNextPositionRest = gHairRefsInLocalFrame[globalVertexIndex + 1].xyz * gHairSimulation.Scale;
-		float3 globalNextPosition = RotateVec(worldRotation, localNextPositionRest) + position.xyz;
+		float3 globalNextPosition = quatRotateVector(worldRotation, localNextPositionRest) + position.xyz;
 
 		float3 weighted = stiffness * (globalNextPosition - nextPosition.xyz);
 
@@ -80,10 +80,10 @@ void CS_MAIN( SV_GroupIndex(uint) groupIndex, SV_GroupID(uint3) groupID )
 		if (nextPosition.w > 0.0f)
 			nextPosition.xyz += weighted;
 
-		float4 invGlobalRotation = InverseQuaternion(worldRotation);
+		float4 invGlobalRotation = quatInverse(worldRotation);
 		float3 dir = normalize(nextPosition.xyz - position.xyz);
 
-		float3 x = normalize(RotateVec(invGlobalRotation, dir));
+		float3 x = normalize(quatRotateVector(invGlobalRotation, dir));
 		float3 e = float3(1.0f, 0.0f, 0.0f);
 		float3 rotAxis = cross(e, x);
 
@@ -91,8 +91,8 @@ void CS_MAIN( SV_GroupIndex(uint) groupIndex, SV_GroupID(uint3) groupID )
 		{
 			float angle = acos(dot(e, x));
 			rotAxis = normalize(rotAxis);
-			float4 localRotation = MakeQuaternion(angle, rotAxis);
-			globalRotation = MultQuaternionAndQuaternion(globalRotation, localRotation);
+			quat localRotation = quatFromAxisAngle(rotAxis, angle);
+			globalRotation = quatMul(globalRotation, localRotation);
 		}
 
 		gHairVertexPositions[globalVertexIndex] = position;

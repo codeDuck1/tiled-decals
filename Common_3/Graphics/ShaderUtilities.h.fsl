@@ -213,38 +213,6 @@ float random(float3 seed, float3 freq)
 	return frac(sin(dt) * 2105.2354f);
 }
 
-uint packR8G8B8A8(float4 v)
-{
-    v = saturate(v) * 255.0 + 0.5;
-    return (uint(v.r) & 0xFF) |
-           ((uint(v.g) & 0xFF) << 8) |
-           ((uint(v.b) & 0xFF) << 16) |
-           ((uint(v.a) & 0xFF) << 24);
-}
-
-float4 unpackR8G8B8A8(uint p)
-{
-    float r = (p & 0xFF) / 255.0;
-    float g = ((p >> 8) & 0xFF) / 255.0;
-    float b = ((p >> 16) & 0xFF) / 255.0;
-    float a = ((p >> 24) & 0xFF) / 255.0;
-    return float4(r, g, b, a);
-}
-
-uint packR8G8(float2 v)
-{
-    v = saturate(v) * 255.0 + 0.5;
-    return (uint(v.x) & 0xFF) |
-           ((uint(v.y) & 0xFF) << 8);
-}
-
-float2 unpackR8G8(uint p)
-{
-    float r = (p & 0xFF) / 255.0;
-    float g = ((p >> 8) & 0xFF) / 255.0;
-    return float2(r, g);
-}
-
 /************************************************************************/
 // Shading / PBR functions...
 /************************************************************************/
@@ -412,37 +380,4 @@ float calcESMShadowFactor(inout(float4) posLS, Tex2D(float) pShadowMap, SamplerS
 	}
 
 	return shadowFactor;
-}
-
-// Calculates the local (barycentric coordinates) position of a ray hitting a triangle (Muller-Trumbore algorithm)
-// Parameters: p0,p1,p2 -> World space coordinates of triangle
-// o -> Origin of ray in world space (Mainly view camera here)
-// d-> Unit vector direction of ray from origin
-float3 rayTriangleIntersection(float3 p0, float3 p1, float3 p2, float3 o, float3 d)
-{
-	float3 v0v1 = p1-p0;
-	float3 v0v2 = p2-p0;
-	float3 pvec = cross(d,v0v2);
-	float det = dot(v0v1,pvec);
-	float invDet = 1/det;
-	float3 tvec = o - p0;
-	float u = dot(tvec,pvec) * invDet;
-	float3 qvec = cross(tvec,v0v1);
-	float v = dot(d,qvec) *invDet;
-	float w = 1.0f - v - u;
-	return float3(w,u,v);
-}
-
-// Calculates the inverse of a reverse z perspective projection matrix
-// This is faster than regular 4x4 matrix inversion since it can be split to two 2x2 submatrix inverses
-float4x4 InverseProjectionMatrixPerspectiveReverseZ(float4x4 proj)
-{
-	float4x4 ret = proj;
-	ret[0][0] = 1.0 / proj[0][0];
-	ret[1][1] = 1.0 / proj[1][1];
-	ret[2][2] = 0;
-	ret[2][3] = 1.0 / proj[3][2];
-	ret[3][2] = 1;
-	ret[3][3] = -proj[3][2] / proj[2][2];
-	return ret;
 }

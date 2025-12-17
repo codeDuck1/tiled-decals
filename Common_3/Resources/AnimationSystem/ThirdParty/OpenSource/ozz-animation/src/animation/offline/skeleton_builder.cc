@@ -129,7 +129,7 @@ bool SkeletonBuilder::Build(const RawSkeleton& _raw_skeleton, Skeleton* skeleton
             *lister.linear_joints[i * 4 + j].joint;
         translations[j] = Vector4(src_joint.transform.translation, 0.f);
 
-        if (quatNorm(src_joint.transform.rotation) != 0.f) {
+        if (quatLengthSquared(src_joint.transform.rotation) != 0.f) {
           rotations[j] = Vector4(normalize(src_joint.transform.rotation));
         } else {
           rotations[j] = w_axis;

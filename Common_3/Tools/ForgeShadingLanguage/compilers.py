@@ -23,7 +23,7 @@
 import shutil
 import subprocess
 import os, sys
-from utils import Platforms, OSTargets, ArchTargets, Features, Stages, ShaderBinary, fsl_assert, fsl_platform_assert, WaveopsFlags
+from utils import Platforms, OSTargets, ArchTargets, Features, Stages, ShaderBinary, fsl_assert, fsl_platform_assert, WaveopsFlags, clang_format_file
 import tempfile, struct
 import platform
 import analysis
@@ -359,8 +359,14 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             print("Preprocessing", src)
             # Preprocess result, as we can get some very confusing errors in ISPC from the macros
             subprocess.run([bin, src, "-E", "-o", f"{src}.i", target_simd] + ([target_os] if target_os else []))
+            clang_format_file(f"{src}.i")
         
-            compiled_filepath = dst + f'_{len(compiled_derivatives)}.o'
+            if binary.ispc_os_target == OSTargets.IOS:
+                compiled_filepath = dst + f'_{len(compiled_derivatives)}-ios.o'
+            elif binary.ispc_os_target == OSTargets.MACOS:
+                compiled_filepath = dst + f'_{len(compiled_derivatives)}-mac-{binary.ispc_arch_target.name}.o'
+            else:
+                compiled_filepath = dst + f'_{len(compiled_derivatives)}.o'
             
             params += [f"{src}.i"];
             params += ["-o", compiled_filepath];
@@ -368,6 +374,8 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             params += ["--wno-perf"];
             if target_os:
                 params += [target_os];
+            if binary.ispc_os_target == OSTargets.LINUX:
+                params += ["--pic"]
 
         stages = [(bin, params)] + stages
 
@@ -380,7 +388,7 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
             # error_filename should either be src or binary.filename, never binary.fsl_filepath because that's
             # just the ShaderList file and doesn't give any context to the user about what's the issue.
             error_filename = src
-
+            print("Return code:", cp.returncode)
             cp_output = cp.stdout.decode()
             if (fsl_platform_assert(platform, cp.returncode == 0, error_filename, message=cp_output)):
                 return
@@ -400,7 +408,13 @@ def compile_binary(platform: Platforms, debug: bool, binary: ShaderBinary, src, 
         if platform == Platforms.ISPC:
             if not os.path.exists(f'{binary.int_dir}/ISPC'):
                 os.makedirs(f'{binary.int_dir}/ISPC')
-            int_path_obj = f'{binary.int_dir}/ISPC/{os.path.basename(dst)}.o'
+            if binary.ispc_os_target == OSTargets.IOS:
+                int_path_obj = f'{binary.int_dir}/ISPC/ios/{os.path.basename(dst)}.o'
+            elif binary.ispc_os_target == OSTargets.MACOS:
+                int_path_obj = f'{binary.int_dir}/ISPC/mac/{binary.ispc_arch_target.name}/{os.path.basename(dst)}.o'
+            else:
+                int_path_obj = f'{binary.int_dir}/ISPC/{os.path.basename(dst)}.o'
+                
             with open(compiled_filepath, "rb") as src, open(int_path_obj, "wb") as dest:
                 dest.write(src.read())
             os.remove(compiled_filepath)

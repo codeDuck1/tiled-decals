@@ -93,6 +93,8 @@ def process_binary_declaration(job):
 
     # generate
     out_filepath = os.path.normpath(os.path.join(dst_dir, out_filename)).replace(os.sep, '/')
+    if platform == Platforms.ISPC and not out_filepath.endswith(".ispc"):
+        out_filepath += ".ispc"
 
     if args.incremental and regen is not None and out_filename not in regen:
         return 0

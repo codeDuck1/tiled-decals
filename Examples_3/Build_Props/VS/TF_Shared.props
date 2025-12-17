@@ -27,7 +27,7 @@ type NUL > "$(IntDir)ISPC\objlist.rsp"
     </PreBuildEvent>
 	  <PreLinkEvent>
       <Command>
-setlocal EnableDelayedExpansion  
+setlocal EnableDelayedExpansion
 
 :: Put all obj's in the directory in a link response file with forward slashes
 :: BEWARE: If file contains backslashes, visual studio will internally break and just print a C# exception with no clue whatsoever to what the problem is. This took me days to debug.
@@ -43,6 +43,18 @@ for %%f in ("$(IntDir)ISPC\*.o") do (
 	  <PreLinkEvent Condition="$(ProjectDir.Contains('Switch'))">
       <Command>
 :: On Switch, we need to work around a internal SDK bug by manually linking the obj's into a static library first
+
+if not exist "$(IntDir)ISPC" (
+    mkdir "$(IntDir)ISPC"
+)
+
+:: Make a dummy objlist.a in case we have nothing to link
+echo int __dummy = 0; > dummy.c
+"$(NINTENDO_SDK_ROOT)\Compilers\NintendoClang\bin\clang.exe" -c dummy.c -o dummy.o --target=aarch64-nintendo-nx-elf
+"$(NINTENDO_SDK_ROOT)\Compilers\NintendoClang\bin\llvm-ar.exe" rcs "$(IntDir)ISPC\objlist.a" dummy.o
+"$(NINTENDO_SDK_ROOT)\Compilers\NintendoClang\bin\llvm-ar.exe" d "$(IntDir)ISPC\objlist.a" dummy.o
+del dummy.c dummy.o
+
 if exist "$(IntDir)ISPC\*.o" (
     for /R "$(IntDir)ISPC" %%f in (*.o) do (
         "$(NINTENDO_SDK_ROOT)\Compilers\NintendoClang\bin\llvm-ar.exe" rc "$(IntDir)ISPC\objlist.a" "%%f"
@@ -79,7 +91,7 @@ if exist "$(IntDir)ISPC\*.o" (
 	<Link Condition="$(ProjectDir.Contains('NX'))">
 		<AdditionalDependencies>$(OSIntDir)ISPC/objlist.a;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
-	<Link Condition="$(ProjectDir.Contains('NX')) and Exists('$(IntDir)ISPC/objlist.a')">
+	<Link Condition="$(ProjectDir.Contains('NX'))">
 	  <AdditionalDependencies>$(IntDir)ISPC/objlist.a;%(AdditionalDependencies)</AdditionalDependencies>
 	</Link>
   </ItemDefinitionGroup>
@@ -137,5 +149,10 @@ if exist "$(IntDir)ISPC\*.o" (
   <PropertyGroup Condition="$(ProjectDir.Contains('XBOX_VS2019')) or $(ProjectDir.Contains('Xbox'))">
     <TargetOS>Xbox</TargetOS>
     <OSIntDir>$(TheForgeRoot)Xbox\Examples_3\Unit_Tests\XBOX_VS2019\Libraries\OSBase\$(Platform)\$(Configuration)\</OSIntDir>
+  </PropertyGroup>
+  
+  
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);MSB8018</NoWarn>
   </PropertyGroup>
 </Project>

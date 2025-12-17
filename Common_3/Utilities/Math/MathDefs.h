@@ -718,26 +718,6 @@ struct TF_MATH_ALIGNED_TYPE_PRE double4x4
     struct double4 v[4];
 } TF_MATH_ALIGNED_TYPE_POST;
 
-#define f2x2 float2x2
-#define f3x2 float3x2
-#define f4x2 float4x2
-#define f2x3 float2x3
-#define f3x3 float3x3
-#define f4x3 float4x3
-#define f2x4 float2x4
-#define f3x4 float3x4
-#define f4x4 float4x4
-
-#define d2x2 double2x2
-#define d3x2 double3x2
-#define d4x2 double4x2
-#define d2x3 double2x3
-#define d3x3 double3x3
-#define d4x3 double4x3
-#define d2x4 double2x4
-#define d3x4 double3x4
-#define d4x4 double4x4
-
 struct AABB
 {
 #ifdef __cplusplus
@@ -899,6 +879,28 @@ typedef struct AABB AABB;
 typedef struct quat quat;
 
 #endif // __STDC_VERSION__
+
+// Alias for consistency with FSL matrix notation
+
+typedef float2x2 f2x2;
+typedef float3x2 f3x2;
+typedef float4x2 f4x2;
+typedef float2x3 f2x3;
+typedef float3x3 f3x3;
+typedef float4x3 f4x3;
+typedef float2x4 f2x4;
+typedef float3x4 f3x4;
+typedef float4x4 f4x4;
+
+typedef double2x2 d2x2;
+typedef double3x2 d3x2;
+typedef double4x2 d4x2;
+typedef double2x3 d2x3;
+typedef double3x3 d3x3;
+typedef double4x3 d4x3;
+typedef double2x4 d2x4;
+typedef double3x4 d3x4;
+typedef double4x4 d4x4;
 
 // Portable initializers, mostly used for code generation, or C constructors
 

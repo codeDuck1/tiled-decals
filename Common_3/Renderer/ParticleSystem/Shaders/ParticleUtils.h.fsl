@@ -254,34 +254,6 @@ float3 ApplyCurl(float3 velocity, float3 position, float influence, float scale,
 	return velocity + curl * (influence / 10.0);
 }
 
-INLINE bool IsPointInTriangle(float2 p, float2 a, float2 b, float2 c, inout(float2) baryCoords)
-{
-	float u = ((b.y - c.y)*(p.x - c.x) + (c.x - b.x)*(p.y - c.y)) / ((b.y - c.y)*(a.x - c.x) + (c.x - b.x)*(a.y - c.y));
-	float v = ((c.y - a.y)*(p.x - c.x) + (a.x - c.x)*(p.y - c.y)) / ((b.y - c.y)*(a.x - c.x) + (c.x - b.x)*(a.y - c.y));
-	float w = 1 - u - v;
-
-	if (0 <= u  && u <= 1 && 0 <= v && v <= 1 && 0 <= w && w <= 1)
-	{
-		baryCoords.x = u;
-		baryCoords.y = v;
-		return true;
-	}
-
-    return false;
-}
-
-INLINE float3 quatRotateVector(float4 q, float3 v)
-{
-	float tmpX = (q.w * v.x) + (q.y * v.z) - (q.z * v.y);
-	float tmpY = (q.w * v.y) + (q.z * v.x) - (q.x * v.z);
-	float tmpZ = (q.w * v.z) + (q.x * v.y) - (q.y * v.x);
-	float tmpW = (q.x * v.x) + (q.y * v.y) + (q.z * v.z);
-
-	return float3(tmpW * q.x + tmpX * q.w - tmpY * q.z + tmpZ * q.y, 
-				tmpW * q.y + tmpY * q.w - tmpZ * q.x + tmpX * q.z,
-				tmpW * q.z + tmpZ * q.w - tmpX * q.y + tmpY * q.x);
-}
-
 INLINE float3 randBoxPoint(float3 extend, bool surfaceOnly, inout(uint) seed)
 {
 	if(surfaceOnly)

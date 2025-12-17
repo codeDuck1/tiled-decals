@@ -539,7 +539,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = BT67ZY58A8;
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/iOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -558,7 +558,7 @@
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = BT67ZY58A8;
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/iOS/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 14.1;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -588,7 +588,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7F6EFFE82A93D92F00981E7B /* Debug_MacOS.xcconfig */;
 			buildSettings = {
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/MacOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -603,7 +603,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7F6EFFE32A93D92F00981E7B /* Release_MacOS.xcconfig */;
 			buildSettings = {
-				HEADER_SEARCH_PATHS = "${TARGET_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
+				HEADER_SEARCH_PATHS = "${CONFIGURATION_BUILD_DIR}/../../../The-Forge/Bin/$(CONFIGURATION)/Headers/C";
 				INFOPLIST_FILE = ../../../Build_Props/XCode/MacOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

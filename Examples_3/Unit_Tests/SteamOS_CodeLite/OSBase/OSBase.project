@@ -63,6 +63,7 @@
     <File Name="../../../../Common_3/Application/Camera.cpp"/>
   </VirtualDirectory>
   <VirtualDirectory Name="Core">
+    <File Name="../../../../Common_3/Utilities/ISPCRuntime.c"/>
     <File Name="../../../../Common_3/Utilities/Threading/ThreadSystem.c"/>
     <File Name="../../../../Common_3/Utilities/Threading/Atomics.h"/>
     <File Name="../../../../Common_3/Application/Config.h"/>
@@ -288,7 +289,7 @@
       <ResourceCompiler Options=""/>
     </GlobalSettings>
     <Configuration Name="Debug" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Static Library" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-g;-O0;-Wall;-Werror;-Wno-strict-aliasing;-Wno-ignored-attributes;-Wno-array-bounds;-Wno-stringop-overflow;-mavx2;-std=gnu++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;-Wno-strict-aliasing;-Wno-ignored-attributes;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+      <Compiler Options="-g;-O0;-Wall;-Werror;-Wno-strict-aliasing;-Wno-unknown-warning-option;-Wno-ignored-attributes;-Wno-array-bounds;-Wno-stringop-overflow;-mavx2;-std=gnu++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O0;-Wall;-Werror;-mavx2;-Wno-strict-aliasing;-Wno-unknown-warning-option;-Wno-ignored-attributes;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
         <IncludePath Value="."/>
         <IncludePath Value="${ProjectPath}/${ConfigurationName}/Headers/C"/>
       </Compiler>
@@ -332,7 +333,8 @@ fsl_ispc = python3 ../../../../Common_3/Tools/ForgeShadingLanguage/fsl.py -l ISP
 shaders:
 	mkdir -p "$(DST)/Headers"
 	mkdir -p "$(DST)/Headers/C"
-	mkdir -p "$(DST)/Headers/FSL"&#xD;
+	mkdir -p "$(DST)/Headers/FSL"
+	$(foreach file, $(wildcard $(SRC_MATH)/*.list), $(fsl_ispc) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_UI)/*.fsl), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_UI)/*.list), $(fsl) $(file);)&#xD;
 	$(foreach file, $(wildcard $(SRC_TEXT)/*.fsl), $(fsl) $(file);)&#xD;
@@ -340,11 +342,9 @@ shaders:
 	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.list), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.fsl), $(fsl) $(file);)&#xD;
-	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.list), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC_MATH)/*.list), $(fsl_ispc) $(file);)&#xD;
+	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.list), $(fsl) $(file);)&#xD;
 
-AS=$(CC) -O3 -c
-</CustomPreBuild>
+AS=$(CC) -O3 -c</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>
@@ -354,7 +354,7 @@ AS=$(CC) -O3 -c
       </Completion>
     </Configuration>
     <Configuration Name="Release" CompilerType="GCC" DebuggerType="GNU gdb debugger" Type="Static Library" BuildCmpWithGlobalSettings="append" BuildLnkWithGlobalSettings="prepend" BuildResWithGlobalSettings="append">
-      <Compiler Options="-g;-O2;-Wall;-Werror;-Wno-strict-aliasing;-Wno-array-bounds;-Wno-stringop-overflow;-mavx2;-std=gnu++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O2;-Wall;-Werror;-mavx2;-Wno-strict-aliasing;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
+      <Compiler Options="-g;-O2;-Wall;-Werror;-Wno-strict-aliasing;-Wno-unknown-warning-option;-Wno-array-bounds;-Wno-stringop-overflow;-mavx2;-std=gnu++14;-fno-rtti;-fno-exceptions;" C_Options="-g;-O2;-Wall;-Werror;-mavx2;-Wno-strict-aliasing;-Wno-unknown-warning-option;" Assembler="" Required="yes" PreCompiledHeader="" PCHInCommandLine="no" PCHFlags="" PCHFlagsPolicy="0">
         <IncludePath Value="."/>
         <IncludePath Value="${ProjectPath}/${ConfigurationName}/Headers/C"/>
       </Compiler>
@@ -399,6 +399,7 @@ shaders:
 	mkdir -p "$(DST)/Headers"
 	mkdir -p "$(DST)/Headers/C"
 	mkdir -p "$(DST)/Headers/FSL"
+	$(foreach file, $(wildcard $(SRC_MATH)/*.list), $(fsl_ispc) $(file);)
 	$(foreach file, $(wildcard $(SRC_UI)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_UI)/*.list), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_TEXT)/*.fsl), $(fsl) $(file);)
@@ -407,9 +408,9 @@ shaders:
 	$(foreach file, $(wildcard $(SRC_ANIMATION)/*.list), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.fsl), $(fsl) $(file);)
 	$(foreach file, $(wildcard $(SRC_SCREENSHOT)/*.list), $(fsl) $(file);)
-	$(foreach file, $(wildcard $(SRC_MATH)/*.list), $(fsl_ispc) $(file);)
 
-AS=$(CC) -O3 -c</CustomPreBuild>
+AS=$(CC) -O3 -c
+</CustomPreBuild>
       </AdditionalRules>
       <Completion EnableCpp11="no" EnableCpp14="no">
         <ClangCmpFlagsC/>

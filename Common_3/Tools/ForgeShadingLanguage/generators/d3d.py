@@ -165,6 +165,11 @@ def hlsl(platform, debug, binary: ShaderBinary, dst):
     header_lines = open(header_path).readlines()
     shader_src += header_lines + ['\n']
     
+    # math library
+    header_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'includes', 'MathLibrary.h')
+    header_lines = open(header_path).readlines()
+    shader_src += header_lines + ['\n']
+    
     #todo : do we need this? if not remove.
     # directly embed srt header in shader
     #if not pssl:
