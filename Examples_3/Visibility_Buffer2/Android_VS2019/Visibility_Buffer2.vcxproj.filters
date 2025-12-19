@@ -90,9 +90,6 @@
     <FSLShader Include="..\src\Shaders\FSL\Skybox.vert.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>
-    <FSLShader Include="..\src\Shaders\FSL\TriangleBinning.h.fsl">
-      <Filter>FSLShaders</Filter>
-    </FSLShader>
     <FSLShader Include="..\src\Shaders\FSL\TriangleFiltering.comp.fsl">
       <Filter>FSLShaders</Filter>
     </FSLShader>

@@ -31,7 +31,8 @@
 #include "../../../Common_3/Utilities/RingBuffer.h"
 
 #define NO_FSL_DEFINITIONS
-#include "../VisibilityBuffer2/Shaders/FSL/VisibilityBufferStructs.h.fsl"
+#include "Shaders/FSL/VisibilityBufferStructs.h.fsl"
+#include "Shaders/FSL/TriangleBinning.h.fsl"
 
 #include "../../../Common_3/Utilities/Interfaces/IMemory.h"
 
@@ -630,7 +631,7 @@ bool initVisibilityBuffer(Renderer* pRenderer, const VisibilityBufferDesc* pDesc
     BufferLoadDesc filterIbDesc = {};
     filterIbDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER | DESCRIPTOR_TYPE_RW_BUFFER;
     filterIbDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
-    filterIbDesc.mDesc.mElementCount = pDesc->mIndexCount * 2;
+    filterIbDesc.mDesc.mElementCount = BinBufferViewOffset(pDesc->mNumViews * MAX_BINNING_DISPATCHES);
     filterIbDesc.mDesc.mStructStride = sizeof(uint32_t);
     filterIbDesc.mDesc.mSize = filterIbDesc.mDesc.mElementCount * filterIbDesc.mDesc.mStructStride;
     filterIbDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;

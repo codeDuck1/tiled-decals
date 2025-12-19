@@ -43,7 +43,7 @@
 
 #include "../../../Common_3/Graphics/FSL/fsl_srt.h"
 #include "Shaders/FSL/ShaderDefs.h.fsl"
-#include "Shaders/FSL/TriangleBinning.h.fsl"
+#include "../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/TriangleBinning.h.fsl"
 
 // fsl
 #include "../../../Common_3/Graphics/FSL/defaults.h"
@@ -197,8 +197,9 @@ typedef struct AppSettings
     OutputMode mOutputMode = OUTPUT_MODE_SDR;
 
     bool mSmallScaleRaster = true;
-
+    bool mSeparateAlphaTestRasterization = true;
     bool mAsyncCompute = DEFAULT_ASYNC_COMPUTE;
+
     // toggle rendering of local point lights
     bool mRenderLocalLights = false;
 
@@ -243,6 +244,9 @@ typedef struct AppSettings
     // Camera Walking
     bool  cameraWalking = false;
     float cameraWalkingSpeed = 1.0f;
+
+    const char* mCameraPresetNames[4] = { "Default", "Bin Rasterizer Alpha Testing", "Large Triangles", "Top-Down" };
+    int         mSelectedCameraPreset = 0;
 
 } AppSettings;
 
@@ -372,7 +376,9 @@ Pipeline*      pPipelineClusterLights = nullptr;
 // Small triangles
 uint32_t  gVisibilityBufferDepthRasterRootConstantIndex = 0;
 Shader*   pShaderVisibilityBufferDepthRaster = nullptr;
+Shader*   pShaderVisibilityBufferDepthRasterSeparateAlpha[2] = { nullptr };
 Pipeline* pPipelineVisibilityBufferDepthRaster = nullptr;
+Pipeline* pPipelineVisibilityBufferDepthRasterSeparateAlpha[2] = { nullptr };
 /************************************************************************/
 // VB Blit Depth
 /************************************************************************/
@@ -1267,6 +1273,7 @@ public:
         {
             uiLayoutAutoRows(1);
             uiCheckbox("Enable Small Scale Rasterization", &gAppSettings.mSmallScaleRaster);
+            uiCheckbox("Separate Alpha Testing Rasterization", &gAppSettings.mSeparateAlphaTestRasterization);
             uiCheckbox("Async Compute", &gAppSettings.mAsyncCompute);
 #if defined(FORGE_DEBUG)
             uiCheckbox("Visualize Geometry", &gAppSettings.mVisualizeGeometry);
@@ -1356,6 +1363,51 @@ public:
                 uiLayoutAutoRows(2);
                 uiLabel("Linear Scale", ALIGN_LEFT);
                 uiSliderFloat(&gAppSettings.LinearScale, 80.0f, 400.0f, 0.1f);
+            }
+
+            uiLayoutAutoRows(2);
+            uiLabel("Camera Preset", ALIGN_LEFT);
+            int previousSelected = gAppSettings.mSelectedCameraPreset;
+            gAppSettings.mSelectedCameraPreset =
+                UI_WIDGET_GET_SELECTED(uiDropdown(gAppSettings.mCameraPresetNames, sizeof(gAppSettings.mCameraPresetNames) / sizeof(char*),
+                                                  gAppSettings.mSelectedCameraPreset));
+            if (gAppSettings.mSelectedCameraPreset != previousSelected)
+            {
+                vec3 position;
+                vec2 rotation;
+
+                switch (gAppSettings.mSelectedCameraPreset)
+                {
+                case 1:
+                {
+                    position = vec3(-86.435646f, 686.432251f, 461.439667f);
+                    rotation = vec2(0.642809f, -4.070758f);
+                    break;
+                }
+                case 2:
+                {
+                    position = vec3(235.882187f, 252.093842f, -73.581871f);
+                    rotation = vec2(-0.167931f, -5.134955f);
+                    break;
+                }
+                case 3:
+                {
+                    position = vec3(37.862328f, 1179.324585f, 98.746460f);
+                    rotation = vec2(1.239569f, -6.292443f);
+                    break;
+                }
+                default:
+                {
+                    position = vec3(620.0f, 490.0f, 70.0f);
+                    vec3 lookAt = position + vec3(-1.0f - 0.0f, 0.1f, 0.0f);
+                    pCamera->moveTo(position);
+                    pCamera->lookAt(lookAt);
+                    rotation = pCamera->getRotationXY();
+                    break;
+                }
+                }
+                pCamera->moveTo(position);
+                pCamera->setViewRotationXY(rotation);
             }
         }
         uiEndWidgetWindow();
@@ -2171,6 +2223,7 @@ public:
         ShaderLoadDesc clearLights = {};
         ShaderLoadDesc clusterLights = {};
         ShaderLoadDesc vbDepthRasterize = {};
+        ShaderLoadDesc vbDepthRasterizeSeparateAlpha[2] = { {}, {} };
         ShaderLoadDesc clearRenderTarget = {};
         ShaderLoadDesc blitDepth = {};
 
@@ -2197,6 +2250,8 @@ public:
         clusterLights.mComp.pFileName = "cluster_lights.comp";
 
         vbDepthRasterize.mComp.pFileName = "bin_rasterizer.comp";
+        vbDepthRasterizeSeparateAlpha[0].mComp.pFileName = "bin_rasterizer_alpha_off.comp";
+        vbDepthRasterizeSeparateAlpha[1].mComp.pFileName = "bin_rasterizer_alpha_only.comp";
         clearRenderTarget.mComp.pFileName = "clear_render_target.comp";
 
         blitDepth.mVert.pFileName = "visibilityBuffer_shade.vert";
@@ -2227,6 +2282,8 @@ public:
         addShader(pRenderer, &clearRenderTarget, &pShaderClearRenderTarget);
         addShader(pRenderer, &triangleCulling, &pShaderTriangleFiltering);
         addShader(pRenderer, &vbDepthRasterize, &pShaderVisibilityBufferDepthRaster);
+        addShader(pRenderer, &vbDepthRasterizeSeparateAlpha[0], &pShaderVisibilityBufferDepthRasterSeparateAlpha[0]);
+        addShader(pRenderer, &vbDepthRasterizeSeparateAlpha[1], &pShaderVisibilityBufferDepthRasterSeparateAlpha[1]);
         addShader(pRenderer, &blitDepth, &pShaderBlitDepth);
 
         for (uint32_t i = 0; i < 2; ++i)
@@ -2244,6 +2301,8 @@ public:
         removeShader(pRenderer, pShaderClearRenderTarget);
         removeShader(pRenderer, pShaderTriangleFiltering);
         removeShader(pRenderer, pShaderVisibilityBufferDepthRaster);
+        removeShader(pRenderer, pShaderVisibilityBufferDepthRasterSeparateAlpha[0]);
+        removeShader(pRenderer, pShaderVisibilityBufferDepthRasterSeparateAlpha[1]);
         removeShader(pRenderer, pShaderBlitDepth);
         for (uint32_t i = 0; i < 2; ++i)
             removeShader(pRenderer, pShaderVisibilityBufferShade[i]);
@@ -2286,6 +2345,12 @@ public:
         pipelineDesc.pName = "Visibility Buffer - Fill Depth";
         compPipelineSettings.pShaderProgram = pShaderVisibilityBufferDepthRaster;
         addPipeline(pRenderer, &pipelineDesc, &pPipelineVisibilityBufferDepthRaster);
+        pipelineDesc.pName = "Visibility Buffer - Fill Depth (No alpha testing)";
+        compPipelineSettings.pShaderProgram = pShaderVisibilityBufferDepthRasterSeparateAlpha[0];
+        addPipeline(pRenderer, &pipelineDesc, &pPipelineVisibilityBufferDepthRasterSeparateAlpha[0]);
+        pipelineDesc.pName = "Visibility Buffer - Fill Depth (Only alpha testing)";
+        compPipelineSettings.pShaderProgram = pShaderVisibilityBufferDepthRasterSeparateAlpha[1];
+        addPipeline(pRenderer, &pipelineDesc, &pPipelineVisibilityBufferDepthRasterSeparateAlpha[1]);
 
         // Setup the clear big triangles buffer
         pipelineDesc.pName = "Clear Render Target";
@@ -2509,6 +2574,8 @@ public:
         removePipeline(pRenderer, pPipelineClearBuffers);
 
         removePipeline(pRenderer, pPipelineVisibilityBufferDepthRaster);
+        removePipeline(pRenderer, pPipelineVisibilityBufferDepthRasterSeparateAlpha[0]);
+        removePipeline(pRenderer, pPipelineVisibilityBufferDepthRasterSeparateAlpha[1]);
         removePipeline(pRenderer, pPipelineBlitDepth);
         removePipeline(pRenderer, pPipelineClearRenderTarget);
     }
@@ -2791,7 +2858,8 @@ public:
         currentFrame->gPerFrameUniformData.aoIntensity = gAppSettings.mAOIntensity;
         currentFrame->gPerFrameUniformData.frustumPlaneSizeNormalized = frustumPlaneSizeFovX(PI / 2.0f, (float)width / (float)height, 1.0f);
         currentFrame->gPerFrameUniformData.visualizeAo = gAppSettings.mVisualizeAO;
-        currentFrame->gPerFrameUniformData.smallScaleRaster = gAppSettings.mSmallScaleRaster;
+        currentFrame->gPerFrameUniformData.featureSelection =
+            FeatureSelection(gAppSettings.mSmallScaleRaster, gAppSettings.mSeparateAlphaTestRasterization);
         currentFrame->gPerFrameUniformData.visualizeGeometry = gAppSettings.mVisualizeGeometry;
         currentFrame->gPerFrameUniformData.visualizeBinTriangleCount = gAppSettings.mVisualizeBinTriangleCount;
         currentFrame->gPerFrameUniformData.visualizeBinOccupancy = gAppSettings.mVisualizeBinOccupancy;
@@ -2862,15 +2930,35 @@ public:
     void drawShadowMapPass(Cmd* cmd, ProfileToken pGpuProfiler, uint32_t frameIdx)
     {
         UNREF_PARAM(pGpuProfiler);
-        cmdBindPipeline(cmd, pPipelineVisibilityBufferDepthRaster);
-        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetTriangleFilteringPerDraw);
-        cmdBindDescriptorSet(cmd, frameIdx * 3, pDescriptorSetRenderTargetPerBatch);
-        const uint ts = 128;
-        cmdDispatch(cmd, (gShadowMapSize + ts - 1) / ts, (gShadowMapSize + ts - 1) / ts, 8);
+
+        if (gAppSettings.mSeparateAlphaTestRasterization)
+        {
+            cmdBindPipeline(cmd, pPipelineVisibilityBufferDepthRasterSeparateAlpha[1]);
+            cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetTriangleFilteringPerDraw);
+            cmdBindDescriptorSet(cmd, frameIdx * 3, pDescriptorSetRenderTargetPerBatch);
+            const uint ts = 128;
+            cmdDispatch(cmd, (gShadowMapSize + ts - 1) / ts, (gShadowMapSize + ts - 1) / ts, 8);
+            cmdBindPipeline(cmd, pPipelineVisibilityBufferDepthRasterSeparateAlpha[0]);
+            cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetTriangleFilteringPerDraw);
+            cmdBindDescriptorSet(cmd, frameIdx * 3, pDescriptorSetRenderTargetPerBatch);
+            cmdDispatch(cmd, (gShadowMapSize + ts - 1) / ts, (gShadowMapSize + ts - 1) / ts, 8);
 #ifdef METAL
-        // force a barrier to anchor the small triangle dispatch to the frame // TODO: check if still necessary
-        cmdResourceBarrier(cmd, 1, NULL, 0, NULL, 0, NULL);
+            // force a barrier to anchor the small triangle dispatch to the frame // TODO: check if still necessary
+            cmdResourceBarrier(cmd, 1, NULL, 0, NULL, 0, NULL);
 #endif
+        }
+        else
+        {
+            cmdBindPipeline(cmd, pPipelineVisibilityBufferDepthRaster);
+            cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetTriangleFilteringPerDraw);
+            cmdBindDescriptorSet(cmd, frameIdx * 3, pDescriptorSetRenderTargetPerBatch);
+            const uint ts = 128;
+            cmdDispatch(cmd, (gShadowMapSize + ts - 1) / ts, (gShadowMapSize + ts - 1) / ts, 8);
+#ifdef METAL
+            // force a barrier to anchor the small triangle dispatch to the frame // TODO: check if still necessary
+            cmdResourceBarrier(cmd, 1, NULL, 0, NULL, 0, NULL);
+#endif
+        }
     }
 
     // Render the scene to perform the Visibility Buffer pass. In this pass the (filtered) scene geometry is rendered
@@ -2881,11 +2969,26 @@ public:
     {
         UNREF_PARAM(pGpuProfiler);
 
-        cmdBindPipeline(cmd, pPipelineVisibilityBufferDepthRaster);
-        cmdBindDescriptorSet(cmd, frameIdx * 3 + 1, pDescriptorSetRenderTargetPerBatch);
-        const uint32_t binRasterThreadsZCount = 64;
-        cmdDispatch(cmd, (gDepthRenderTargetInfo.width + BIN_SIZE - 1) / BIN_SIZE,
-                    (gDepthRenderTargetInfo.height + BIN_SIZE - 1) / BIN_SIZE, binRasterThreadsZCount);
+        if (gAppSettings.mSeparateAlphaTestRasterization)
+        {
+            cmdBindPipeline(cmd, pPipelineVisibilityBufferDepthRasterSeparateAlpha[1]);
+            cmdBindDescriptorSet(cmd, frameIdx * 3 + 1, pDescriptorSetRenderTargetPerBatch);
+            const uint32_t binRasterThreadsZCount = 64;
+            cmdDispatch(cmd, (gDepthRenderTargetInfo.width + BIN_SIZE - 1) / BIN_SIZE,
+                        (gDepthRenderTargetInfo.height + BIN_SIZE - 1) / BIN_SIZE, binRasterThreadsZCount);
+            cmdBindPipeline(cmd, pPipelineVisibilityBufferDepthRasterSeparateAlpha[0]);
+            cmdBindDescriptorSet(cmd, frameIdx * 3 + 1, pDescriptorSetRenderTargetPerBatch);
+            cmdDispatch(cmd, (gDepthRenderTargetInfo.width + BIN_SIZE - 1) / BIN_SIZE,
+                        (gDepthRenderTargetInfo.height + BIN_SIZE - 1) / BIN_SIZE, binRasterThreadsZCount);
+        }
+        else
+        {
+            cmdBindPipeline(cmd, pPipelineVisibilityBufferDepthRaster);
+            cmdBindDescriptorSet(cmd, frameIdx * 3 + 1, pDescriptorSetRenderTargetPerBatch);
+            const uint32_t binRasterThreadsZCount = 64;
+            cmdDispatch(cmd, (gDepthRenderTargetInfo.width + BIN_SIZE - 1) / BIN_SIZE,
+                        (gDepthRenderTargetInfo.height + BIN_SIZE - 1) / BIN_SIZE, binRasterThreadsZCount);
+        }
     }
 
     void blitVisibilityBufferDepthPass(Cmd* cmd, ProfileToken pGpuProfiler, uint32_t view, uint32_t frameIdx, RenderTarget* depthTarget)
@@ -2969,11 +3072,8 @@ public:
         BufferBarrier bufferBarrier = { pVBDepthBuffer[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
         cmdResourceBarrier(cmd, 1, &bufferBarrier, 0, NULL, 0, NULL);
 
-        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "Shadow Pass");
+        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "VB Bin Rasterizer");
         drawShadowMapPass(cmd, gGraphicsProfileToken, frameIdx);
-        cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
-
-        cmdBeginGpuTimestampQuery(cmd, gGraphicsProfileToken, "VB Filling Pass");
         drawVisibilityBufferPass(cmd, gGraphicsProfileToken, frameIdx);
         cmdEndGpuTimestampQuery(cmd, gGraphicsProfileToken);
 

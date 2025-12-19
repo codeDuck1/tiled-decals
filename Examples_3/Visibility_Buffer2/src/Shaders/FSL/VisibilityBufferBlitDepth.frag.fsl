@@ -24,7 +24,7 @@
 
 #include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/VisibilityBufferShadingUtilities.h.fsl"
-#include "TriangleBinning.h.fsl"
+#include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/TriangleBinning.h.fsl"
 #include "VisibilityBufferResources.h.fsl"
 #include "TriangleFiltering.srt.h"
 
