@@ -22,6 +22,25 @@
  * under the License.
  */
 
+// add windows macro before including directx header (NTDDI_VERSION, WINVER, _WIN32_WINNT)
+#include "../../Application/Config.h"
+
+// Generate the missing IID symbols required for COM interfaces (IID_ID3D12Device, IID_ID3D12Resource, ...)
+// This is the official approach demonstrated in the DirectX Samples; previously we relied on #pragma comment(lib, "dxguid.lib").
+// Now we ensure they are aligned with the DirectX Agility SDK that we ship with our binaries.
+#if !defined(XBOX)
+
+#include <initguid.h>
+#if !defined(USE_PREVIEW_AGILITY)
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/Direct3d12Agility/include/d3d12.h"
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/Direct3d12Agility/include/dxgi1_6.h"
+#else
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/Direct3d12AgilityPreview/include/d3d12.h"
+#include "../../../Common_3/Graphics/ThirdParty/OpenSource/Direct3d12AgilityPreview/include/dxgi1_6.h"
+#endif
+
+#endif
+
 #include "../GraphicsConfig.h"
 
 #include "../../Utilities/Interfaces/IMath.h"
@@ -216,51 +235,10 @@ const D3D12_COMMAND_QUEUE_PRIORITY gDx12QueuePriorityTranslator[MAX_QUEUE_PRIORI
 
 #if defined(RENDERER_IMPLEMENTATION)
 
-#if !defined(XBOX)
-#pragma comment(lib, "dxguid.lib")
-#endif
-
 #if !defined(XBOX) && !defined(FORGE_D3D12_DYNAMIC_LOADING)
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 #endif
-
-// NOTE: dxguid.lib is missing some types, but these were added in a later Windows10SDK version.
-// Until this can be verified to be consistent across machines, we just define the missing ones manually.
-// See: https://github.com/microsoft/DirectX-Graphics-Samples/issues/622
-// The GUIDs can be located in D3D headers (d3d12.h, dxgi.h, dxgi1_2.h, etc...), and are identical on all platforms.
-// In TheForge, all headers with DirectX GUIDs can be found in this folder (search for `DEFINE_GUID(`):
-// `Common_3/Graphics/ThirdParty/OpenSource/Direct3d12Agility/include`.
-#define DO_DEFINE_GUID(name, l, w1, w2, b1, b2, b3, b4, b5, b6, b7, b8) \
-    EXTERN_C const GUID name = { l, w1, w2, { b1, b2, b3, b4, b5, b6, b7, b8 } }
-#if defined(XBOX)
-// Missing from d3d12_x.lib/d3d12_xs.lib
-DO_DEFINE_GUID(IID_ID3D12CommandSignature, 0xc36a797c, 0xec80, 0x4f0a, 0x89, 0x85, 0xa7, 0xb2, 0x47, 0x50, 0x82, 0xd1);
-DO_DEFINE_GUID(IID_ID3D12StateObject, 0x47016943, 0xfca8, 0x4594, 0x93, 0xea, 0xaf, 0x25, 0x8b, 0x55, 0x34, 0x6d);
-DO_DEFINE_GUID(IID_ID3D12GraphicsCommandList4, 0x8754318e, 0xd3a9, 0x4541, 0x98, 0xcf, 0x64, 0x5b, 0x50, 0xdc, 0x48, 0x74);
-#if !defined(SCARLETT)
-DO_DEFINE_GUID(IID_ID3D12PipelineLibrary, 0xc64226a8, 0x9201, 0x46af, 0xb4, 0xcc, 0x53, 0xfb, 0x9f, 0xf7, 0x41, 0x4f);
-#endif
-#endif
-// Missing from both dxguid.lib and d3d12_x.lib/d3d12_xs.lib
-DO_DEFINE_GUID(IID_ID3D12StateObjectProperties1, 0x460caac7, 0x1d24, 0x446a, 0xa1, 0x84, 0xca, 0x67, 0xdb, 0x49, 0x41, 0x38);
-DO_DEFINE_GUID(IID_ID3D12WorkGraphProperties, 0x065acf71, 0xf863, 0x4b89, 0x82, 0xf4, 0x02, 0xe4, 0xd5, 0x88, 0x67, 0x57);
-DO_DEFINE_GUID(IID_ID3D12GraphicsCommandList10, 0x7013c015, 0xd161, 0x4b63, 0xa0, 0x8c, 0x23, 0x85, 0x52, 0xdd, 0x8a, 0xcc);
-// On Xbox, `IID_XXX` definitions are marked as `__declspec(dllimport)`, but on PC they are just regular extern variables.
-// If you want to use PC headers (COM C-interface), but link Xbox libs, then the `IID` definitions must be marked correctly
-// in the PC headers which is done via a small tweak to the DirectX Agility SDK header. This works for the majority of types,
-// but there are a few differing types between the PC/Xbox DirectX libs that require manual workarounds.
-DO_DEFINE_GUID(IID_ID3D12Device9_Copy, 0x4c80e962, 0xf032, 0x4f60, 0xbc, 0x9e, 0xeb, 0xc2, 0xcf, 0xa1, 0xd8, 0x3c);
-DO_DEFINE_GUID(IID_ID3D12QueryHeap_Copy, 0x0d9658ae, 0xed45, 0x469e, 0xa6, 0x1d, 0x97, 0x0e, 0xc5, 0x83, 0xca, 0xb4);
-DO_DEFINE_GUID(IID_ID3D12Device1_Copy, 0x77acce80, 0x638e, 0x4e65, 0x88, 0x95, 0xc1, 0xf2, 0x33, 0x86, 0x86, 0x3e);
-DO_DEFINE_GUID(IID_ID3D12Device5_Copy, 0x8b4f173b, 0x2fea, 0x4b80, 0x8f, 0x58, 0x43, 0x07, 0x19, 0x1a, 0xb9, 0x5d);
-DO_DEFINE_GUID(IID_IDXGIAdapter4_Copy, 0x3c8d99d1, 0x4fbf, 0x4181, 0xa8, 0x2c, 0xaf, 0x66, 0xbf, 0x7b, 0xd2, 0x4e);
-DO_DEFINE_GUID(IID_IDXGIFactory6_Copy, 0xc1b6694f, 0xff09, 0x44a9, 0xb0, 0x3c, 0x77, 0x90, 0x0a, 0x0a, 0x1d, 0x17);
-DO_DEFINE_GUID(IID_ID3D12InfoQueue1_Copy, 0x2852dd88, 0xb484, 0x4c0c, 0xb6, 0xb1, 0x67, 0x16, 0x85, 0x00, 0xe6, 0x00);
-DO_DEFINE_GUID(IID_IDXGIOutput6_Copy, 0x068346e8, 0xaaec, 0x4b84, 0xad, 0xd7, 0x13, 0x7f, 0x51, 0x3f, 0x77, 0xa1);
-DO_DEFINE_GUID(IID_ID3D12DevicePreview_Copy, 0x55ea41d3, 0x6bf5, 0x4332, 0xbb, 0xf9, 0x90, 0x5e, 0x6b, 0x4e, 0x29, 0x30);
-DO_DEFINE_GUID(IID_ID3D12GraphicsCommandListPreview_Copy, 0x536d9bb6, 0x9eee, 0x4c75, 0x86, 0xe8, 0xe2, 0x9e, 0x29, 0xe0, 0x8e, 0xd3);
-#undef DO_DEFINE_GUID
 
 //-V:SAFE_FREE:779
 #define SAFE_FREE(p_var)         \
@@ -1140,24 +1118,24 @@ static void add_default_resources(Renderer* pRenderer)
 
         arg.Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW;
         desc.ByteStride = sizeof(IndirectDrawArguments);
-        CHECK_HRESULT(COM_CALL(CreateCommandSignature, pRenderer->mDx.pDevice, &desc, NULL,
-                               IID_ARGS(ID3D12CommandSignature, &pRenderer->pNullDescriptors->pDrawCommandSignature[l])));
+        CHECK_HRESULT(COM_CALL(CreateCommandSignature, pRenderer->mDx.pDevice, &desc, NULL, &IID_ID3D12CommandSignature_Copy,
+                               &pRenderer->pNullDescriptors->pDrawCommandSignature[l]));
 
         arg.Type = D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED;
         desc.ByteStride = sizeof(IndirectDrawIndexArguments);
-        CHECK_HRESULT(COM_CALL(CreateCommandSignature, pRenderer->mDx.pDevice, &desc, NULL,
-                               IID_ARGS(ID3D12CommandSignature, &pRenderer->pNullDescriptors->pDrawIndexCommandSignature[l])));
+        CHECK_HRESULT(COM_CALL(CreateCommandSignature, pRenderer->mDx.pDevice, &desc, NULL, &IID_ID3D12CommandSignature_Copy,
+                               &pRenderer->pNullDescriptors->pDrawIndexCommandSignature[l]));
 
         arg.Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH;
         desc.ByteStride = sizeof(IndirectDispatchArguments);
-        CHECK_HRESULT(COM_CALL(CreateCommandSignature, pRenderer->mDx.pDevice, &desc, NULL,
-                               IID_ARGS(ID3D12CommandSignature, &pRenderer->pNullDescriptors->pDispatchCommandSignature[l])));
+        CHECK_HRESULT(COM_CALL(CreateCommandSignature, pRenderer->mDx.pDevice, &desc, NULL, &IID_ID3D12CommandSignature_Copy,
+                               &pRenderer->pNullDescriptors->pDispatchCommandSignature[l]));
 
 #if defined(XBOX)
         hook_fill_dispatch_indirect_argument_desc(&arg, true);
         desc.ByteStride = sizeof(IndirectDispatchArguments);
-        CHECK_HRESULT(COM_CALL(CreateCommandSignature, pRenderer->mDx.pDevice, &desc, NULL,
-                               IID_ARGS(ID3D12CommandSignature, &pRenderer->pNullDescriptors->pAsyncDispatchCommandSignature[l])));
+        CHECK_HRESULT(COM_CALL(CreateCommandSignature, pRenderer->mDx.pDevice, &desc, NULL, &IID_ID3D12CommandSignature_Copy,
+                               &pRenderer->pNullDescriptors->pAsyncDispatchCommandSignature[l]));
 #endif
     }
 }
@@ -1840,7 +1818,7 @@ void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, DXGPUI
     // Find number of usable GPUs
     // Use DXGI6 interface which lets us specify gpu preference so we dont need to use NVOptimus or AMDPowerExpress exports
     for (UINT i = 0; DXGI_ERROR_NOT_FOUND != COM_CALL(EnumAdapterByGpuPreference, dxgiFactory, i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
-                                                      IID_REF(IDXGIAdapter4_Copy), &adapter);
+                                                      IID_REF(IDXGIAdapter4), &adapter);
          ++i)
     {
         if (gpuCount >= MAX_MULTIPLE_GPUS)
@@ -1861,7 +1839,7 @@ void util_enumerate_gpus(IDXGIFactory6* dxgiFactory, uint32_t* pGpuCount, DXGPUI
                 {
                     DXGPUInfo  gpuDescTmp = { 0 };
                     DXGPUInfo* pDXGPUInfo = gpuDesc ? &gpuDesc[gpuCount] : &gpuDescTmp;
-                    HRESULT    hres = COM_CALL(QueryInterface, adapter, IID_REF(IDXGIAdapter4_Copy), &pDXGPUInfo->pGpu);
+                    HRESULT    hres = COM_CALL(QueryInterface, adapter, IID_REF(IDXGIAdapter4), &pDXGPUInfo->pGpu);
                     if (SUCCEEDED(hres))
                     {
                         if (gpuDesc)
@@ -2412,7 +2390,7 @@ static bool AddDevice(const RendererDesc* pDesc, Renderer* pRenderer)
 #endif
 
 #if defined(_WINDOWS) && defined(ENABLE_GRAPHICS_VALIDATION)
-    HRESULT hr = COM_CALL(QueryInterface, pRenderer->mDx.pDevice, IID_REF(ID3D12InfoQueue1_Copy), &pRenderer->mDx.pDebugValidation);
+    HRESULT hr = COM_CALL(QueryInterface, pRenderer->mDx.pDevice, IID_REF(ID3D12InfoQueue1), &pRenderer->mDx.pDebugValidation);
     pRenderer->mDx.mUseDebugCallback = true;
     if (!SUCCEEDED(hr))
     {
@@ -2536,7 +2514,7 @@ void InitCommon(const RendererContextDesc* pDesc, RendererContext* pContext)
     flags = DXGI_CREATE_FACTORY_DEBUG;
 #endif
 
-    CHECK_HRESULT(d3d12dll_CreateDXGIFactory2(flags, IID_REF(IDXGIFactory6_Copy), &pContext->mDx.pDXGIFactory));
+    CHECK_HRESULT(d3d12dll_CreateDXGIFactory2(flags, IID_REF(IDXGIFactory6), &pContext->mDx.pDXGIFactory));
 #endif
 
 #if defined(USE_DRED)
@@ -5273,11 +5251,11 @@ void addPipelineCache(Renderer* pRenderer, const PipelineCacheDesc* pDesc, Pipel
         if (feature.SupportFlags & D3D12_SHADER_CACHE_SUPPORT_LIBRARY)
         {
             ID3D12Device1* device1 = NULL;
-            result = COM_CALL(QueryInterface, pRenderer->mDx.pDevice, IID_REF(ID3D12Device1_Copy), &device1);
+            result = COM_CALL(QueryInterface, pRenderer->mDx.pDevice, &IID_ID3D12Device1_Copy, &device1);
             if (SUCCEEDED(result))
             {
-                result = hook_CreatePipelineLibrary(device1, pPipelineCache->mDx.pData, pDesc->mSize,
-                                                    IID_ARGS(ID3D12PipelineLibrary, &pPipelineCache->mDx.pLibrary));
+                result = hook_CreatePipelineLibrary(device1, pPipelineCache->mDx.pData, pDesc->mSize, &IID_ID3D12PipelineLibrary_Copy,
+                                                    &pPipelineCache->mDx.pLibrary);
             }
             SAFE_RELEASE(device1);
         }
@@ -6290,7 +6268,7 @@ static void addWorkgraphPipeline(Renderer* pRenderer, const PipelineDesc* pMainD
     subobjects[subobjectCount++] = (D3D12_STATE_SUBOBJECT){ D3D12_STATE_SUBOBJECT_TYPE_WORK_GRAPH, &workgraphDesc };
 
     ID3D12Device9* device = NULL;
-    HRESULT        hres = COM_CALL(QueryInterface, pRenderer->mDx.pDevice, IID_REF(ID3D12Device9_Copy), &device);
+    HRESULT        hres = COM_CALL(QueryInterface, pRenderer->mDx.pDevice, IID_REF(ID3D12Device9), &device);
     if (!SUCCEEDED(hres))
     {
         ASSERTFAIL("ID3D12Device9 query failed");
@@ -6455,7 +6433,7 @@ void cmdConvertCoopMat(Renderer* pRenderer, Cmd* pCmd, MatrixConvertionDesc* pDe
               pDesc[i].mInputMatrixDesc.mMatrixBuffer->mDx.mGpuAddress + pDesc[i].mInputMatrixDesc.mOffset }
         };
         allConvDesc[i] = convDesc;
-        hres = COM_CALL(QueryInterface, pRenderer->mDx.pDevice, IID_REF(ID3D12DevicePreview_Copy), &device);
+        hres = COM_CALL(QueryInterface, pRenderer->mDx.pDevice, IID_REF(ID3D12DevicePreview), &device);
         if (!SUCCEEDED(hres))
         {
             ASSERTFAIL("ID3D12DevicePreview query failed");
@@ -6464,7 +6442,7 @@ void cmdConvertCoopMat(Renderer* pRenderer, Cmd* pCmd, MatrixConvertionDesc* pDe
         COM_CALL(GetLinearAlgebraMatrixConversionDestinationInfo, device, &allConvDesc[i].DestInfo);
     }
     ID3D12GraphicsCommandListPreview* cmd = NULL;
-    hres = COM_CALL(QueryInterface, pCmd->mDx.pCmdList, IID_REF(ID3D12GraphicsCommandListPreview_Copy), &cmd);
+    hres = COM_CALL(QueryInterface, pCmd->mDx.pCmdList, IID_REF(ID3D12GraphicsCommandListPreview), &cmd);
     if (!SUCCEEDED(hres))
     {
         ASSERTFAIL("ID3D12GraphicsCommandListPreview query failed");
@@ -6510,7 +6488,7 @@ void initQueryPool(Renderer* pRenderer, const QueryPoolDesc* pDesc, QueryPool** 
         .NodeMask = util_calculate_node_mask(pRenderer, pDesc->mNodeIndex),
         .Type = ToDX12QueryHeapType(pDesc->mType),
     };
-    COM_CALL(CreateQueryHeap, pRenderer->mDx.pDevice, &desc, IID_REF(ID3D12QueryHeap_Copy), &pQueryPool->mDx.pQueryHeap);
+    COM_CALL(CreateQueryHeap, pRenderer->mDx.pDevice, &desc, &IID_ID3D12QueryHeap_Copy, &pQueryPool->mDx.pQueryHeap);
     SetObjectName((ID3D12Object*)pQueryPool->mDx.pQueryHeap, pDesc->pName); // -V1027
 
     BufferDesc bufDesc = {

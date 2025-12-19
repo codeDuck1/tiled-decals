@@ -1030,11 +1030,14 @@ public:
         scriptDesc.pScriptFileName = "Test_Rain.lua";
         scriptDesc.pWaitCondition = &gParticlesLoaded;
         luaDefineScripts(&scriptDesc, 1);
+        luaQueueScriptToRun(&scriptDesc);
 
         scriptDesc.pScriptFileName = "Test_Fireflies.lua";
         scriptDesc.pWaitCondition = &gFirefliesLoaded;
         luaDefineScripts(&scriptDesc, 1);
+        luaQueueScriptToRun(&scriptDesc);
 #endif
+
         // Initialize micro profiler and its UI.
         ProfilerDesc profiler = {};
         profiler.pRenderer = pRenderer;
@@ -2241,17 +2244,6 @@ public:
         gParticlesLoaded = false;
 
         gCurrTime = 0.0f;
-#if !defined(REMOTE_SERVER)
-        LuaScriptDesc rainScreenDesc = {};
-        rainScreenDesc.pScriptFileName = "Test_Rain.lua";
-        rainScreenDesc.pWaitCondition = &gParticlesLoaded;
-        luaQueueScriptToRun(&rainScreenDesc);
-
-        LuaScriptDesc firefliesScreenDesc = {};
-        firefliesScreenDesc.pScriptFileName = "Test_Fireflies.lua";
-        rainScreenDesc.pWaitCondition = &gFirefliesLoaded;
-        luaQueueScriptToRun(&firefliesScreenDesc);
-#endif
 
         CameraProjectionParameters projection;
         projection.mAspectInverse = (float)gAppResolution.y / (float)gAppResolution.x;

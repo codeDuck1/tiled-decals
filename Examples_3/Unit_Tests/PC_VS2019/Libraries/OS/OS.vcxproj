@@ -95,8 +95,8 @@
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\zstd\decompress\zstd_decompress_block.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.c" />
     <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Timer.c" />
-	<ClCompile Include="..\..\..\..\..\Common_3\Utilities\Reflection\DataTypeReflection.c" />
-	<ClCompile Include="..\..\..\..\..\Common_3\Utilities\Reflection\Serialization.c" />
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Reflection\DataTypeReflection.c" />
+    <ClCompile Include="..\..\..\..\..\Common_3\Utilities\Reflection\Serialization.c" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Config.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\IApp.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Application\Interfaces\ICamera.h" />
@@ -165,8 +165,8 @@
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\ThirdParty\OpenSource\bstrlib\bstrlib.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\Atomics.h" />
     <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Threading\ThreadSystem.h" />
-	<ClInclude Include="..\..\..\..\..\Common_3\Utilities\Reflection\DataTypeReflection.h" />
-	<ClInclude Include="..\..\..\..\..\Common_3\Utilities\Reflection\Serialization.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Reflection\DataTypeReflection.h" />
+    <ClInclude Include="..\..\..\..\..\Common_3\Utilities\Reflection\Serialization.h" />
   </ItemGroup>
   <ItemGroup>
     <FSLShader Include="..\..\..\..\..\Common_3\Application\Fonts\Shaders\FSL\FontShaders.list" />
@@ -197,7 +197,7 @@
   <PropertyGroup Label="Globals">
     <ProjectGuid>{30DD3D57-0026-48C8-BFD1-6392F319E23A}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
-    <WindowsTargetPlatformVersion>10.0.17763.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
     <ProjectName>OS</ProjectName>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />

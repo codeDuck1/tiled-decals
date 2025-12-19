@@ -108,8 +108,6 @@ typedef struct AccelerationStructure
     D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE        mType;
 } AccelerationStructure;
 
-EXTERN_C const GUID IID_ID3D12Device5_Copy;
-
 bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
 {
     ASSERT(pRenderer);
@@ -124,7 +122,7 @@ bool initRaytracing(Renderer* pRenderer, Raytracing** ppRaytracing)
     ASSERT(pRaytracing);
 
     pRaytracing->pRenderer = pRenderer;
-    COM_CALL(QueryInterface, pRenderer->mDx.pDevice, IID_REF(ID3D12Device5_Copy), &pRaytracing->prDevice);
+    COM_CALL(QueryInterface, pRenderer->mDx.pDevice, &IID_ID3D12Device5_Copy, &pRaytracing->prDevice);
 
     D3D12_FEATURE_DATA_D3D12_OPTIONS5 opts5 = { 0 };
     HRESULT hres = COM_CALL(CheckFeatureSupport, pRenderer->mDx.pDevice, D3D12_FEATURE_D3D12_OPTIONS5, &opts5, sizeof(opts5));
@@ -392,7 +390,7 @@ void cmdBuildAccelerationStructure(Cmd* pCmd, Raytracing* pRaytracing, Raytracin
     ASSERT(pDesc);
 
     ID3D12GraphicsCommandList4* dxrCmd = NULL;
-    COM_CALL(QueryInterface, pCmd->mDx.pCmdList, IID_ARGS(ID3D12GraphicsCommandList4, &dxrCmd));
+    COM_CALL(QueryInterface, pCmd->mDx.pCmdList, &IID_ID3D12GraphicsCommandList4_Copy, &dxrCmd);
     ASSERT(dxrCmd);
 
     AccelerationStructure*                             as = pDesc->pAccelerationStructure;

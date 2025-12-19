@@ -31,12 +31,11 @@
 #include "../../OS/Interfaces/IOperatingSystem.h"
 #include "../../Utilities/Interfaces/ITime.h"
 
-#define MAX_WINDOW_RES_COUNT                         64
-#define MAX_WINDOW_RES_STR_LENGTH                    64
+#define MAX_WINDOW_RES_COUNT                     64
+#define MAX_WINDOW_RES_STR_LENGTH                64
 
-#define RECOMMENDED_WINDOW_SIZE_FACTOR               8
-#define RECOMMENDED_WINDOW_SIZE_MIN_DESIRED_FRACTION 0.75
-#define RECOMMENDED_WINDOW_SIZE_DISPLAY_FRACTION     0.75
+#define RECOMMENDED_WINDOW_SIZE_FACTOR           8
+#define RECOMMENDED_WINDOW_SIZE_DISPLAY_FRACTION 0.75
 
 static WindowDesc* pWindowRef = NULL;
 
@@ -78,8 +77,8 @@ static void registerLuaWidgets();
 #if !defined(TARGET_IOS) && !defined(TARGET_IOS_SIMULATOR)
 void getRecommendedResolution(RectDesc* rect)
 {
-    float          dpiScale[2];
-    const uint32_t monitorIdx = getActiveMonitorIdx();
+    float    dpiScale[2];
+    uint32_t monitorIdx = getActiveMonitorIdx();
     getMonitorDpiScale(monitorIdx, dpiScale);
 
     MonitorDesc* pMonitor = getMonitor(monitorIdx);
@@ -94,109 +93,14 @@ void getRecommendedResolution(RectDesc* rect)
         return;
     }
 
-    rect->left = 0;
-    rect->top = 0;
-
     ASSERT(pMonitor->resolutions && pMonitor->currentResolution < arrlen(pMonitor->resolutions));
 
-    const uint32_t monitorWidth = (uint32_t)pMonitor->resolutions[pMonitor->currentResolution].mWidth;
-    const uint32_t monitorHeight = (uint32_t)pMonitor->resolutions[pMonitor->currentResolution].mHeight;
+    uint32_t monitorWidth = (int32_t)pMonitor->resolutions[pMonitor->currentResolution].mWidth;
+    uint32_t monitorHeight = (int32_t)pMonitor->resolutions[pMonitor->currentResolution].mHeight;
+    int32_t  desiredWidth = (int32_t)(monitorWidth * RECOMMENDED_WINDOW_SIZE_DISPLAY_FRACTION);
+    int32_t  desiredHeight = (int32_t)(monitorHeight * RECOMMENDED_WINDOW_SIZE_DISPLAY_FRACTION);
 
-    const uint32_t desiredWidth = (uint32_t)(monitorWidth * RECOMMENDED_WINDOW_SIZE_DISPLAY_FRACTION);
-    const uint32_t desiredHeight = (uint32_t)(monitorHeight * RECOMMENDED_WINDOW_SIZE_DISPLAY_FRACTION);
-
-    const uint32_t minWidth = (uint32_t)(desiredWidth * RECOMMENDED_WINDOW_SIZE_MIN_DESIRED_FRACTION);
-    const uint32_t minHeight = (uint32_t)(desiredHeight * RECOMMENDED_WINDOW_SIZE_MIN_DESIRED_FRACTION);
-
-    uint32_t resultIndex = UINT32_MAX;
-    uint32_t resultWidth = 0;
-    uint32_t resultHeight = 0;
-
-    // The search is based on the constraints below, which are relaxed one by one
-    // until we find some valid resolution.
-    // 1. Resolution should be divisible by the factor.
-    //      Ensures that odd resolutions are not selected.
-    // 2. Resolution should be bigger than min desired
-    //      Ensures that resolution is not too far off from the desired
-    // 3. Resolution should be less or equal to desired resolution
-    //      Ensures that resolution can fit onto screen.
-    // 4. Resolution should be less than display resolution
-    //
-    // Also we always take bigger resolution of the two that satisfy the constraints
-
-    for (uint32_t factor = RECOMMENDED_WINDOW_SIZE_FACTOR; factor > 0 && resultIndex == UINT32_MAX; factor = factor >> 1)
-    {
-        for (uint32_t i = 0; i < arrlenu(pMonitor->resolutions); ++i)
-        {
-            const Resolution resolution = pMonitor->resolutions[i];
-
-            if (resolution.mWidth % factor == 0 && resolution.mHeight % factor == 0 && resolution.mWidth >= minWidth &&
-                resolution.mHeight >= minHeight && resolution.mWidth <= desiredWidth && resolution.mHeight <= desiredHeight &&
-                resolution.mWidth >= resultWidth && resolution.mHeight >= resultHeight)
-            {
-                resultIndex = i;
-                resultWidth = resolution.mWidth;
-                resultHeight = resolution.mHeight;
-            }
-        }
-    }
-
-    // If search failed - remove 2nd constraint (Resolution should be bigger than min desired)
-    for (uint32_t factor = RECOMMENDED_WINDOW_SIZE_FACTOR; factor > 0 && resultIndex == UINT32_MAX; factor = factor >> 1)
-    {
-        for (uint32_t i = 0; i < arrlenu(pMonitor->resolutions); ++i)
-        {
-            const Resolution resolution = pMonitor->resolutions[i];
-
-            if (resolution.mWidth % factor == 0 && resolution.mHeight % factor == 0 && resolution.mWidth <= desiredWidth &&
-                resolution.mHeight <= desiredHeight && resolution.mWidth >= resultWidth && resolution.mHeight >= resultHeight)
-            {
-                resultIndex = i;
-                resultWidth = resolution.mWidth;
-                resultHeight = resolution.mHeight;
-            }
-        }
-    }
-
-    // If search failed - keep only 4th constraint (Resolution should be less than display resolution)
-    if (resultIndex == UINT32_MAX)
-    {
-        for (uint32_t i = 0; i < arrlenu(pMonitor->resolutions); ++i)
-        {
-            const Resolution resolution = pMonitor->resolutions[i];
-
-            if (resolution.mWidth < monitorWidth && resolution.mHeight < monitorHeight && resolution.mWidth >= resultWidth &&
-                resolution.mHeight >= resultHeight)
-            {
-                resultIndex = i;
-                resultWidth = resolution.mWidth;
-                resultHeight = resolution.mHeight;
-            }
-        }
-    }
-
-    // If search failed again - it's better to have window size
-    // that it is same as display in width but smaller in height compared to display resolution
-    if (resultIndex == UINT32_MAX)
-    {
-        for (uint32_t i = 0; i < arrlenu(pMonitor->resolutions); ++i)
-        {
-            const Resolution resolution = pMonitor->resolutions[i];
-
-            if (resolution.mWidth <= monitorWidth && resolution.mHeight < monitorHeight && resolution.mWidth >= resultWidth &&
-                resolution.mHeight >= resultHeight)
-            {
-                resultIndex = i;
-                resultWidth = resolution.mWidth;
-                resultHeight = resolution.mHeight;
-            }
-        }
-    }
-
-    // If all searches failed - return current display resolution
-    resultIndex = resultIndex == UINT32_MAX ? pMonitor->currentResolution : resultIndex;
-
-    *rect = { 0, 0, (int)pMonitor->resolutions[resultIndex].mWidth, (int)pMonitor->resolutions[resultIndex].mHeight };
+    *rect = { 0, 0, desiredWidth, desiredHeight };
 }
 #endif
 
