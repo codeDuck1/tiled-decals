@@ -49,6 +49,34 @@
 #undef PROFILE_BUILD
 #endif
 
+#ifdef XBOX
+// IID_ID3D12CommandSignature etc... are mising from the Xbox 2023, 230300 GDK
+// The standard approach from the GDK samples is to use IID_PPV_ARGS but this macro is not supported in C
+// we forward declare the symbols in Direct3D12Config.h and define them in a cpp file
+const GUID IID_ID3D12CommandSignature_Copy = __uuidof(ID3D12CommandSignature);
+const GUID IID_ID3D12QueryHeap_Copy = __uuidof(ID3D12QueryHeap);
+#if defined(D3D12_RAYTRACING_AVAILABLE)
+const GUID IID_ID3D12Device5_Copy = __uuidof(ID3D12Device5);
+const GUID IID_ID3D12GraphicsCommandList4_Copy = __uuidof(ID3D12GraphicsCommandList4);
+#endif
+// Xbox one specific, missing in SDK
+#ifndef DISABLE_PIPELINE_LIBRARY
+const GUID IID_ID3D12PipelineLibrary_Copy = __uuidof(ID3D12PipelineLibrary);
+const GUID IID_ID3D12Device1_Copy = __uuidof(ID3D12Device1);
+#endif
+#else
+const GUID IID_ID3D12CommandSignature_Copy = IID_ID3D12CommandSignature;
+const GUID IID_ID3D12QueryHeap_Copy = IID_ID3D12QueryHeap;
+#if defined(D3D12_RAYTRACING_AVAILABLE)
+const GUID IID_ID3D12Device5_Copy = IID_ID3D12Device5;
+const GUID IID_ID3D12GraphicsCommandList4_Copy = IID_ID3D12GraphicsCommandList4;
+#endif
+#ifndef DISABLE_PIPELINE_LIBRARY
+const GUID IID_ID3D12PipelineLibrary_Copy = IID_ID3D12PipelineLibrary;
+const GUID IID_ID3D12Device1_Copy = IID_ID3D12Device1;
+#endif
+#endif
+
 extern "C" void PIX_BeginEvent(ID3D12GraphicsCommandList1* context, float r, float g, float b, const char* pName)
 {
     // note: USE_PIX isn't the ideal test because we might be doing a debug build where pix

@@ -33,6 +33,7 @@ VolumetricMaterialUnpacked gatherMaterial(float3 worldSpace)
 	VolumetricMaterialUnpacked gatherMaterial;
 	gatherMaterial.scattering = float3(0.0f, 0.0f, 0.0f);
 	gatherMaterial.extinction = 0.0f;
+	gatherMaterial.phase = 0.0f;
 
 	if(worldSpace.y < gVolumetricConstant.heightFogHeight)
 	{

@@ -138,3 +138,25 @@
     if (ptr && ptr->lpVtbl->Release(ptr) == 0) \
     ptr = NULL
 #endif
+
+// IID_ID3D12CommandSignature etc... are mising from the Xbox 2023, 230300 GDK
+// The standard approach from the GDK samples is to use IID_PPV_ARGS but this macro is not supported in C
+// we forward declare the symbols here and define them in Direct3D12_Cxx.cpp
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+    extern const GUID IID_ID3D12CommandSignature_Copy;
+    extern const GUID IID_ID3D12QueryHeap_Copy;
+#if defined(D3D12_RAYTRACING_AVAILABLE)
+    extern const GUID IID_ID3D12Device5_Copy;
+    extern const GUID IID_ID3D12GraphicsCommandList4_Copy;
+#endif
+    // Xbox one specific, missing in SDK
+#ifndef DISABLE_PIPELINE_LIBRARY
+    extern const GUID IID_ID3D12PipelineLibrary_Copy;
+    extern const GUID IID_ID3D12Device1_Copy;
+#endif
+#ifdef __cplusplus
+}
+#endif

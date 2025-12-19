@@ -190,8 +190,6 @@ static inline LONG util_compute_intersection(const RECT rect1, const RECT rect2)
     return intersection;
 }
 
-EXTERN_C const GUID IID_IDXGIOutput6_Copy;
-
 TinyImageFormat hook_get_recommended_swapchain_format(Renderer* pRenderer, const SwapChainDesc* pDesc, ColorSpace colorSpace)
 {
     if (COLOR_SPACE_SDR_LINEAR == colorSpace)
@@ -234,7 +232,7 @@ TinyImageFormat hook_get_recommended_swapchain_format(Renderer* pRenderer, const
     SAFE_RELEASE(dxgiAdapter);
 
     IDXGIOutput6* output6;
-    CHECK_HRESULT(COM_CALL(QueryInterface, bestOutput, IID_REF(IDXGIOutput6_Copy), &output6));
+    CHECK_HRESULT(COM_CALL(QueryInterface, bestOutput, IID_REF(IDXGIOutput6), &output6));
     DXGI_OUTPUT_DESC1 desc1;
     CHECK_HRESULT(COM_CALL(GetDesc1, output6, &desc1));
     SAFE_RELEASE(output6);

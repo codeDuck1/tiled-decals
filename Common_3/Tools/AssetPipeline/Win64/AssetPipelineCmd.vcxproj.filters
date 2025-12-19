@@ -2,85 +2,85 @@
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Prospero\Common_3\Tools\AssetPipeline">
-      <UniqueIdentifier>{f2a99875-14a6-4f16-8496-21048ce596c7}</UniqueIdentifier>
+      <UniqueIdentifier>{905ceaef-615a-4ecc-ab6b-5175d0a6e154}</UniqueIdentifier>
     </Filter>
     <Filter Include="Prospero\Common_3\Tools">
-      <UniqueIdentifier>{1c451841-7cf9-4e07-9a51-5b166cc9d82b}</UniqueIdentifier>
+      <UniqueIdentifier>{ae7eff8b-2e02-4713-903b-8337620a1d09}</UniqueIdentifier>
     </Filter>
     <Filter Include="Prospero\Common_3">
-      <UniqueIdentifier>{b03244ad-829c-45a1-8a89-d687634e756b}</UniqueIdentifier>
+      <UniqueIdentifier>{0b54c343-81b9-452b-afd1-4d0f8d2d0eb7}</UniqueIdentifier>
     </Filter>
     <Filter Include="Prospero">
-      <UniqueIdentifier>{6998a2f9-65cb-483e-9c77-23c9979e22b3}</UniqueIdentifier>
+      <UniqueIdentifier>{389980ca-11a0-4a4d-8d86-34d4190e91d5}</UniqueIdentifier>
     </Filter>
     <Filter Include="Xbox\Common_3\Tools\AssetPipeline">
-      <UniqueIdentifier>{26cd9de8-88ee-4711-9429-04de8c303111}</UniqueIdentifier>
+      <UniqueIdentifier>{3d28e6bb-a9b5-45b8-8bbf-f91131937ed3}</UniqueIdentifier>
     </Filter>
     <Filter Include="Xbox\Common_3\Tools">
-      <UniqueIdentifier>{ea788382-cc26-428d-aee0-e11555ce1bd3}</UniqueIdentifier>
+      <UniqueIdentifier>{94c95aba-3c64-455e-9a3e-b83a8f970f78}</UniqueIdentifier>
     </Filter>
     <Filter Include="Xbox\Common_3">
-      <UniqueIdentifier>{3d71793f-0573-42a5-9603-bab9fffb2a36}</UniqueIdentifier>
+      <UniqueIdentifier>{1a7550d9-2075-452a-a352-b5bb38c20ba6}</UniqueIdentifier>
     </Filter>
     <Filter Include="Xbox">
-      <UniqueIdentifier>{d78589df-2bc0-4752-b4a4-085f3b287381}</UniqueIdentifier>
+      <UniqueIdentifier>{00b3f713-d60e-4719-b955-44a52bcfeb11}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\OS\Windows">
-      <UniqueIdentifier>{627bc903-f70c-48dc-a324-e0fcad26132b}</UniqueIdentifier>
+      <UniqueIdentifier>{75d1c0c6-a199-4477-ab8d-40ebd400e560}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\OS">
-      <UniqueIdentifier>{1c902e93-d3b9-42e3-9e83-6a906b86ce66}</UniqueIdentifier>
+      <UniqueIdentifier>{7faf6d94-1e54-4a46-ab0e-060b41ec1735}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3">
-      <UniqueIdentifier>{3fe51fbf-a366-46a5-8d88-409a67511011}</UniqueIdentifier>
+      <UniqueIdentifier>{d2dd8989-27a7-4e6d-8c49-b731a186c735}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Resources\AnimationSystem\ThirdParty\OpenSource\TressFX">
-      <UniqueIdentifier>{3287df1e-70d3-42cd-9d6a-b639df499cc9}</UniqueIdentifier>
+      <UniqueIdentifier>{35aecb13-04a7-4faf-9428-f71e775b8d37}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Resources\AnimationSystem\ThirdParty\OpenSource">
-      <UniqueIdentifier>{97b368e0-06f5-4db1-bbc2-cf300a41d560}</UniqueIdentifier>
+      <UniqueIdentifier>{a5fb922c-391b-4940-9846-f0ae1d652c22}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Resources\AnimationSystem\ThirdParty">
-      <UniqueIdentifier>{f22057eb-c31c-431e-b2df-075fbb7a99da}</UniqueIdentifier>
+      <UniqueIdentifier>{4ca4cc96-fb66-4384-952f-1c8c823ecb00}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Resources\AnimationSystem">
-      <UniqueIdentifier>{67004045-45a5-4e83-acbf-b185e91574f8}</UniqueIdentifier>
+      <UniqueIdentifier>{7cda39a8-5a08-425c-977d-d26aba4545e8}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Resources">
-      <UniqueIdentifier>{cb75e4ef-3f66-4b94-834b-312203e6fc58}</UniqueIdentifier>
+      <UniqueIdentifier>{5b3beb66-5a8b-4636-bad6-d17241875342}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Tools\ThirdParty\OpenSource\meshoptimizer\src">
-      <UniqueIdentifier>{a993df4d-fa26-4227-906a-a1c090e1d3de}</UniqueIdentifier>
+      <UniqueIdentifier>{3392f8d3-238b-4558-9f98-b3a60332de79}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Tools\ThirdParty\OpenSource\meshoptimizer">
-      <UniqueIdentifier>{5153ca17-caa0-4603-b10e-ca67990ea001}</UniqueIdentifier>
+      <UniqueIdentifier>{76103da7-19c1-4eac-8dcf-4531538790c7}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Tools\ThirdParty\OpenSource">
-      <UniqueIdentifier>{a8bf30cb-984c-4cac-afb9-99257f399224}</UniqueIdentifier>
+      <UniqueIdentifier>{d71b46fd-eac4-48a6-a8c5-ad3351be4c80}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Tools\ThirdParty">
-      <UniqueIdentifier>{19af5832-c047-4da1-93f3-43d32076f035}</UniqueIdentifier>
+      <UniqueIdentifier>{d6c80845-5962-4f8b-853d-99b725b8d544}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Tools">
-      <UniqueIdentifier>{3e6164b7-49ac-4359-baa6-b9d1a48b639a}</UniqueIdentifier>
+      <UniqueIdentifier>{88afac0d-bfe2-4532-b412-f478c0b20cb9}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Utilities\FileSystem">
-      <UniqueIdentifier>{44caaa45-a787-4827-89e0-61a442290fd9}</UniqueIdentifier>
+      <UniqueIdentifier>{7f663d7b-811f-4d3d-872c-934c345e1dad}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Utilities">
-      <UniqueIdentifier>{7709fdde-6c4c-4afe-98b7-a6818bbe17ab}</UniqueIdentifier>
+      <UniqueIdentifier>{9257f553-2079-4c40-b27f-630b70a680f3}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Tools\ThirdParty\OpenSource\TinyTIFF\src">
-      <UniqueIdentifier>{4ab11f2e-38d6-454d-ac22-0abd877a6dd9}</UniqueIdentifier>
+      <UniqueIdentifier>{6834a08b-639f-4932-9cd2-fdf01ab4bd88}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Tools\ThirdParty\OpenSource\TinyTIFF">
-      <UniqueIdentifier>{98f3c2d2-53fb-4399-9396-3d113eb85c8d}</UniqueIdentifier>
+      <UniqueIdentifier>{790c64a0-b404-4a74-80c6-40315d2ba3d4}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Tools\AssetPipeline\src">
-      <UniqueIdentifier>{5851f320-7d17-47eb-8163-222cf7d5c6fe}</UniqueIdentifier>
+      <UniqueIdentifier>{e6d9dbde-f825-4ca3-b494-78bba2b68930}</UniqueIdentifier>
     </Filter>
     <Filter Include="Common_3\Tools\AssetPipeline">
-      <UniqueIdentifier>{ef608911-4940-4489-923f-c3fe8b59b970}</UniqueIdentifier>
+      <UniqueIdentifier>{4503d4c8-c9bc-4969-a403-49e61b1c96e9}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
