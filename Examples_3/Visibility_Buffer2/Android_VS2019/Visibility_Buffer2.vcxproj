@@ -49,7 +49,6 @@
     <FSLShader Include="..\src\Shaders\FSL\shading.h.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Skybox.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Skybox.vert.fsl" />
-    <FSLShader Include="..\src\Shaders\FSL\TriangleBinning.h.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\TriangleFiltering.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferBlitDepth.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\VisibilityBufferResources.h.fsl" />

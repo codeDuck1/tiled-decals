@@ -48,6 +48,11 @@ STRUCT(MeshConstants)
 	DATA(uint, flags, None);
 };
 
+#define FeatureSelection(smallScaleRaster, separateBinDispatches) \
+													   ((!!(smallScaleRaster)) | (!!(separateBinDispatches) << 1))
+#define FeatureSmallScaleRaster(featureSelection)	   ((featureSelection) & 0x1)
+#define FeatureSeparateBinDispatches(featureSelection) (((featureSelection) >> 1) & 0x1)
+
 STRUCT(PerFrameConstantsData)
 {
 	DATA(float4, camPos, None);
@@ -75,7 +80,7 @@ STRUCT(PerFrameConstantsData)
 	//========================================
 	DATA(float, aoIntensity, None);
 	DATA(uint, visualizeAo, None);
-	DATA(uint, smallScaleRaster, None);
+	DATA(uint, featureSelection, None);
 	DATA(uint, visualizeBinOccupancy, None);
 
 	DATA(uint, visualizeGeometry, None);

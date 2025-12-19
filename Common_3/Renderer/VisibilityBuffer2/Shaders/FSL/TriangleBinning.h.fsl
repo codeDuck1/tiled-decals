@@ -30,17 +30,18 @@
 
 #define BIN_SIZE      128u
 #define BIN_SIZE_LOG2 7u
-#define SUB_BIN_SIZE (BIN_SIZE >> 1u)
+#define SUB_BIN_SIZE_X (BIN_SIZE >> 1u)
+#define SUB_BIN_SIZE_Y (BIN_SIZE >> 1u)
+#define SUB_BINS_X (BIN_SIZE / SUB_BIN_SIZE_X)
+#define SUB_BINS_Y (BIN_SIZE / SUB_BIN_SIZE_Y)
+#define SUB_BINS (SUB_BINS_X * SUB_BINS_Y)
 #define TILE_COUNTX (1 + (RASTER_MAX_WIDTH >> BIN_SIZE_LOG2))
 #define TILE_COUNTY (1 + (RASTER_MAX_HEIGHT >> BIN_SIZE_LOG2))
-
 
 // offset at which the tile data starts
 #define TILE_OFFSET (TILE_COUNTX * TILE_COUNTY)
 
 // max triangles per tile
-//#define TILE_CAPACITY (1 << 14) // 16384
-//#define TILE_CAPACITY 256
 #define TILE_CAPACITY 4096u
 
 #define TIDX(X, Y) ((X) + (Y) * TILE_COUNTX)
@@ -59,20 +60,11 @@
 #endif
 #define BIN_RASTER_GROUP_SIZE (BIN_RASTER_THREADS_X * BIN_RASTER_THREADS_Y * BIN_RASTER_THREADS_Z)
 
-//uint TileOffsetUint(uint x, uint y) 
-//{
-//    return TILE_OFFSET + TILE_CAPACITY * TIDX(x, y);
-//}
-
-/*
-| | | // tile triangle counters
-| | |
-tile00 / tile01 / etc...
-*/
-
 #define INVALID_TRIANGLE_DATA (~0u)
 
-#define BinBufferViewOffset(VIEW) (VIEW << 24)
+#define BinBufferViewOffset(VIEW) ((VIEW) << 22)
+
+#define MAX_BINNING_DISPATCHES 2
 
 // fetch a triangle for a given tile x/y and offset
 #define GetTriangleDataAt(view, bin_buffer, bin_x, bin_y, offset) \
@@ -81,33 +73,21 @@ tile00 / tile01 / etc...
         INVALID_TRIANGLE_DATA )
 
 
+//#define SMALL_TRIANGLE_THRESHOLD 0
 //#define SMALL_TRIANGLE_THRESHOLD (8*8)     // 11.8ms
 //#define SMALL_TRIANGLE_THRESHOLD (16*16)  // 7.6ms
 #define SMALL_TRIANGLE_THRESHOLD (32*32) // 6.8ms
 //#define SMALL_TRIANGLE_THRESHOLD (64*64)
 
-
 // features
 #define SMALL_SCALE_FILTER_RASTER
-#if defined(METAL)
-// disable all shared logic for metal
-// due to lack of atomic64 LDS operations
-#elif defined(PROSPERO)
-//#define SHARED_SUB_BIN_RASTER
-#else
-//#define SHARED_SUB_BIN_RASTER
-//#define SHARED_FILTERING
-#endif
-
 
 #define VisibilityBufferOffset(VIEW, WIDTH, X, Y) ((1 << 20)*uint(VIEW) + uint(WIDTH)*uint(Y) + uint(X))
 
 #define GetTriIndexFromTriData(triangleData) ( triangleData >> 10 )
 #define GetGeomSetFromTriData(triangleData) ( (triangleData >> 9) & 1 )
 #define GetBatchIdFromTriData(triangleData) ( (triangleData) & 0xFF )
-uint packTriangleData(uint triangleIndex, uint geomSet, uint batchMeshIndex)
-{
-    return (triangleIndex << 10) | (geomSet << 9) | ((batchMeshIndex) & 0xFF);
-}
+
+#define PackTriangleData(triangleIndex, geomSet, batchMeshIndex) (((triangleIndex) << 10) | ((geomSet) << 9) | ((batchMeshIndex) & 0xFF))
 
 #endif

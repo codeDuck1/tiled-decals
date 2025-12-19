@@ -78,6 +78,17 @@
 #include "BinRasterizer.comp.fsl"
 #end
 
+#comp FT_METAL_NO_FAST_MATH bin_rasterizer_alpha_off.comp
+#define SEPARATE_ALPHA_TEST
+#include "BinRasterizer.comp.fsl"
+#end
+
+#comp FT_METAL_NO_FAST_MATH bin_rasterizer_alpha_only.comp
+#define SEPARATE_ALPHA_TEST
+#define ALPHA_TESTING
+#include "BinRasterizer.comp.fsl"
+#end
+
 #frag visibilityBuffer_blitDepth.frag
 #include "VisibilityBufferBlitDepth.frag.fsl"
 #end

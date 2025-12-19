@@ -26,7 +26,7 @@
 #include "../../../../../Common_3/Graphics/ShaderUtilities.h.fsl"
 #include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/VisibilityBufferShadingUtilities.h.fsl"
 #include "ShaderDefs.h.fsl"
-#include "TriangleBinning.h.fsl"
+#include "../../../../../Common_3/Renderer/VisibilityBuffer2/Shaders/FSL/TriangleBinning.h.fsl"
 
 #include "VisibilityBufferResources.h.fsl"
 #include "TriangleFiltering.srt.h"
@@ -37,12 +37,7 @@
 #define BINDLESS_SET space4
 #endif
 
-#if defined(SHARED_SUB_BIN_RASTER)
-GroupShared(uint64_t, sharedSubBin[SUB_BIN_SIZE][SUB_BIN_SIZE]);
-#endif
-
 #define LoadVertex(I) float4(asfloat(LoadByte4(gVertexPositionBuffer, (I) * 12)).xyz, 1.0f)
-
 
 /* -- idea --
 * loop over chunks of 256 (16x16) triangles
@@ -55,6 +50,29 @@ GroupShared(uint64_t, sharedSubBin[SUB_BIN_SIZE][SUB_BIN_SIZE]);
 *   - repeat until no triangles left in tile
 */
 
+bool WaveAllEqual(uint x, bool fallback)
+{
+#ifdef DIRECT3D12
+    return WaveActiveAllEqual(x);
+#else
+    return fallback;
+#endif
+}
+
+bool ValidTriangle(uint triangleData)
+{
+#if defined(SEPARATE_ALPHA_TEST)
+
+#if defined(ALPHA_TESTING)
+    return INVALID_TRIANGLE_DATA != triangleData && GetGeomSetFromTriData(triangleData) == 1;
+#else
+    return INVALID_TRIANGLE_DATA != triangleData && GetGeomSetFromTriData(triangleData) != 1;
+#endif
+
+#else
+    return INVALID_TRIANGLE_DATA != triangleData;
+#endif
+}
 
 // each thread responsible for 1 triangle +  (4x4 pixels)
 ROOT_SIGNATURE(ComputeRootSignature)
@@ -63,40 +81,30 @@ void CS_MAIN(SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId)
 {
     INIT_MAIN;
 
-    // load and raster triangle
-    uint2 binIndex          = groupId.xy;
-    uint  subBinLinearIndex = groupId.z % 4;
-    uint2 subBinIndex       = uint2(subBinLinearIndex / 2, subBinLinearIndex % 2);
-    uint2 binCoord          = BIN_SIZE * binIndex + SUB_BIN_SIZE * subBinIndex;
+    float2 viewportSize       = float2(gRenderTargetInfo.width, gRenderTargetInfo.height);
+    uint3  dispatchDimensions = uint3((uint2(uint(gRenderTargetInfo.width), uint(gRenderTargetInfo.height)) + BIN_SIZE - 1) / BIN_SIZE, 
+                                      gRenderTargetInfo.view == VIEW_SHADOW ? 8u : 64u);
 
-    uint   binGroupOffset = (groupId.z >> 2) * BIN_RASTER_GROUP_SIZE; // each tile shared by 4 groups
-    uint   binOffset      = binGroupOffset + (threadId.x * BIN_RASTER_THREADS_Y + threadId.y + threadId.z * BIN_RASTER_GROUP_STRIDE);
-    float2 viewportSize   = float2(gRenderTargetInfo.width, gRenderTargetInfo.height);
+    uint  globalGroupIdx    = groupId.x + groupId.y * dispatchDimensions.x + groupId.z * dispatchDimensions.x * dispatchDimensions.y;
+    uint  linearBinIndex    = globalGroupIdx % (dispatchDimensions.x * dispatchDimensions.y * SUB_BINS) / SUB_BINS;
+    uint2 binIndex          = uint2(linearBinIndex % dispatchDimensions.x, linearBinIndex / dispatchDimensions.x);
+    uint  subBinLinearIndex = globalGroupIdx % SUB_BINS;
+    uint2 subBinIndex       = uint2(subBinLinearIndex % SUB_BINS_X, subBinLinearIndex / SUB_BINS_X);
+    uint2 binCoord          = BIN_SIZE * binIndex + uint2(SUB_BIN_SIZE_X, SUB_BIN_SIZE_Y) * subBinIndex;
 
-    // distributed shared clear
-#if defined(SHARED_SUB_BIN_RASTER)
-    uint2 threadOrigin = threadId.xy * 4;
-    if(threadId.z == 0)
-    for (int pi = 0; pi < 4 * 4; ++pi)
-    {
-        uint2 pt = threadOrigin + uint2(pi / 4, pi % 4);
-        sharedSubBin[pt.x][pt.y] = 0;
-    }
-    GroupMemoryBarrier();
-#endif
-
+    uint binGroupOffset = (globalGroupIdx / (dispatchDimensions.x * dispatchDimensions.y * SUB_BINS)) * BIN_RASTER_GROUP_SIZE;
+    uint binOffset      = binGroupOffset + (threadId.x + threadId.y * BIN_RASTER_THREADS_X + threadId.z * BIN_RASTER_GROUP_STRIDE);
 
     // load triangle data
+#if defined(SEPARATE_ALPHA_TEST) && defined(ALPHA_TESTING)
+    uint triangleData = GetTriangleDataAt(gRenderTargetInfo.view + NUM_CULLING_VIEWPORTS, gBinBuffer, binIndex.x, binIndex.y, binOffset);
+#else
     uint triangleData = GetTriangleDataAt(gRenderTargetInfo.view, gBinBuffer, binIndex.x, binIndex.y, binOffset);
+#endif
 
-    if (INVALID_TRIANGLE_DATA != triangleData)
+    if (ValidTriangle(triangleData))
     {
         uint triangleIndex = GetTriIndexFromTriData(triangleData);
-        uint geomSet       = GetGeomSetFromTriData(triangleData);
-        uint batchID       = GetBatchIdFromTriData(triangleData);
-
-        float2 uvs[3];
-
 
         uint indices[3] = {
             LoadByte(gIndexDataBuffer, (triangleIndex * 3 + 0) << 2),
@@ -105,169 +113,94 @@ void CS_MAIN(SV_GroupThreadID(uint3) threadId, SV_GroupID(uint3) groupId)
         };
 
         float4 vertices[3] = { LoadVertex(indices[0]), LoadVertex(indices[1]), LoadVertex(indices[2]) };
-        float4x4 worldViewProjection = gComputeVBViewConstants.transform[gRenderTargetInfo.view].mvp;
-
-
-        int verticesInFrontOfNearPlane = 0;
-        int baseIndex = 0;
-        int baseIndex2 = 0;
-        for (int i = 0; i < 3; ++i)
-        {
-            vertices[i] = mul(worldViewProjection, vertices[i]);
-            if (vertices[i].w < 0)
-            {
-                baseIndex = i;
-                verticesInFrontOfNearPlane++;
-            }
-        }
-        float4 extraVertex = vertices[0] + vertices[1];
-
-        //Liang - Barsky for 2 vertices
-        if (verticesInFrontOfNearPlane > 0)
-        {
-            for (int i = 0; i < 3; ++i)
-            {
-                int j = (i+1) % 3;
-                float4 p0 = vertices[i], p1 = vertices[j];
-                // only handle crossing edges
-                if (p0.w <= 0 && p1.w <= 0) continue;
-                if (p0.w >= 0 && p1.w >= 0) continue;
-
-                if (verticesInFrontOfNearPlane == 1)
-                {
-                    baseIndex2 = (j + 1) % 3;
-                    float4 p2 = vertices[baseIndex2];
-                    float4 d = vertices[baseIndex] - p2;
-                    float q = p2.w - p2.z, p = -d.w + d.z;
-                    float t = q / p;
-                    extraVertex = p2 + t * d;
-                }
-
-                float4 d = p1 - p0;
-                float q = p0.w - p0.z, p = -d.w + d.z;
-                if (abs(p) < 0.0000001f && q < 0)
-                    continue;
-                float t = q / p;
-                if (p < 0)
-                {
-                    vertices[i] = p0 + t * d;
-                }
-                else
-                {
-                    vertices[j] = p0 + t * d;
-                    i++;
-                }
-
-                if (verticesInFrontOfNearPlane == 1)
-                    break;
-            }
-        }
-        if (verticesInFrontOfNearPlane == 1)
-        {
-            extraVertex.xyz = float3(round((float2(1, -1) * extraVertex.xy * (0.5f / extraVertex.w) + 0.5f) * viewportSize * 256.0f) / 256.0f - 0.5f,
-                extraVertex.z / extraVertex.w);
-        }
+        float4x4 mvp = gComputeVBViewConstants.transform[gRenderTargetInfo.view].mvp;
 
         for (int i = 0; i < 3; ++i)
         {
-            float4 position = vertices[i];
-            vertices[i].xyz = float3(round((float2(1, -1) * position.xy * (0.5f / position.w) + 0.5f) * viewportSize * 256.0f) / 256.0f - 0.5f,
-                position.z / position.w);
+            vertices[i] = mul(mvp, vertices[i]);
+            // To raster space (2DH)
+            vertices[i] = float4(
+                gRenderTargetInfo.width *  (vertices[i].x + vertices[i].w) / 2, 
+                gRenderTargetInfo.height * (vertices[i].w - vertices[i].y) / 2, 
+                vertices[i].z, 
+                vertices[i].w);
         }
 
-        //float2 uv10, uv20;
-        float4 uv1020;
-        if (geomSet == 1)
+        float3x3 M = make_f3x3_rows(vertices[0].xyw, vertices[1].xyw, vertices[2].xyw);
+        M = f3x3Inverse(M);
+
+        // Interpolate z/w
+        float3 zInterp = mul(M, float3(vertices[0].z, vertices[1].z, vertices[2].z));
+
+#if !defined(SEPARATE_ALPHA_TEST) || defined(ALPHA_TESTING)
+        uint3 uvInterp;
+        float lod;
+        if (GetGeomSetFromTriData(triangleData) == 1)
         {
+            float2 uvs[3];
             uvs[0] = unpack2Floats(LoadByte(gVertexTexCoordBuffer, indices[0] << 2));
             uvs[1] = unpack2Floats(LoadByte(gVertexTexCoordBuffer, indices[1] << 2));
             uvs[2] = unpack2Floats(LoadByte(gVertexTexCoordBuffer, indices[2] << 2));
-            uv1020 = float4(uvs[1] - uvs[0], uvs[2] - uvs[0]);
+            float3 uInterp = mul(M, float3(uvs[0].x, uvs[1].x, uvs[2].x));
+            float3 vInterp = mul(M, float3(uvs[0].y, uvs[1].y, uvs[2].y));
+
+            float d = max(dot(uInterp, uInterp), dot(vInterp, vInterp));
+            float lod = log2(d)*2;
+            uvInterp[0] = pack2Floats(uInterp.x, uInterp.y);
+            uvInterp[1] = pack2Floats(vInterp.x, vInterp.y);
+            uvInterp[2] = pack2Floats(uInterp.z, vInterp.z);
         }
 
-        // base triangle edges
-        float3 edge10 = vertices[(baseIndex + 1) % 3].xyz - vertices[baseIndex].xyz;
-        float3 edge20 = vertices[(baseIndex + 2) % 3].xyz - vertices[baseIndex].xyz;
+        // Interpolate 1/w = M * (1, 1, 1)
+        float3 wInterp = float3(f3Sum(getRow0(M)), f3Sum(getRow1(M)), f3Sum(getRow2(M)));
+#endif
 
-        float3 edge30 = extraVertex.xyz - vertices[baseIndex].xyz;
-        float3 edge40 = vertices[baseIndex2].xyz - vertices[baseIndex].xyz;
-
-        float determinant  = edge20.x * edge10.y - edge20.y * edge10.x;
-        float determinant2 = edge40.x * edge30.y - edge40.y * edge30.x;
-
-        float2 texCoordDeltaX = float2(-edge20.y, edge10.y) / determinant;
-        float2 texCoordDeltaY = float2(edge20.x, -edge10.x) / determinant;
-
-        float2 texCoordDeltaX2 = float2(-edge40.y, edge30.y) / determinant2;
-        float2 texCoordDeltaY2 = float2(edge40.x, -edge30.x) / determinant2;
-
-        float2 texCoordX = texCoordDeltaX * (binCoord.x - vertices[baseIndex].x);
-        float2 texCoordY = texCoordDeltaY * (binCoord.y - vertices[baseIndex].y);
-
-        float2 texCoordX2 = texCoordDeltaX2 * (binCoord.x - vertices[baseIndex].x);
-        float2 texCoordY2 = texCoordDeltaY2 * (binCoord.y - vertices[baseIndex].y);
-        for(uint y = 0; y < SUB_BIN_SIZE; ++y)
+        LOOP
+        for(uint y = 0; y < SUB_BIN_SIZE_Y && WaveAllEqual(y, true); ++y)
         {
-            float2 texCoord = texCoordX + texCoordY;
-            float2 texCoord2 = texCoordX2 + texCoordY2;
-            for (uint x = 0; x < SUB_BIN_SIZE; ++x)
+            LOOP
+            for (uint x = 0; x < SUB_BIN_SIZE_X && WaveAllEqual(x, true); ++x)
             {
-                bool insideTriangle = texCoord.x >= 0.0f && texCoord.y >= 0.0f && texCoord.x + texCoord.y <= 1.0f;
-                if (verticesInFrontOfNearPlane == 1)
-                    insideTriangle = insideTriangle || (texCoord2.x >= 0.0f && texCoord2.y >= 0.0f && texCoord2.x + texCoord2.y <= 1.0f);
+                float3 vbCoords = float3(float2(binCoord) + float2(x + 0.5f, y + 0.5f), 1.0f);
 
-                uint2 vbCoords = binCoord + uint2(x, y);
-                bool insideViewport = AllLessThan(vbCoords, uint2(viewportSize));
+                bool visible = AllLessThan(uint2(vbCoords.xy), uint2(viewportSize));
+                #ifdef DIRECT3D12
+                    // Slightly faster with D3D12 (RDNA3) but doesn't compile for Vulkan
+                    visible = visible & (dot(getCol0(M), vbCoords) >= 0.0f && dot(getCol1(M), vbCoords) >= 0.0f && dot(getCol2(M), vbCoords) >= 0.0f);
+                #else
+                    visible = visible && (dot(getCol0(M), vbCoords) >= 0.0f && dot(getCol1(M), vbCoords) >= 0.0f && dot(getCol2(M), vbCoords) >= 0.0f);
+                #endif
 
-                if (insideTriangle && insideViewport)
+#if !defined(SEPARATE_ALPHA_TEST) || defined(ALPHA_TESTING)
+                if (visible && GetGeomSetFromTriData(triangleData) == 1) // needs alpha testing
                 {
-                    float depth = max(0.0f, edge10.z * texCoord.x + edge20.z * texCoord.y + vertices[baseIndex].z);
-                    uint64_t packedDepthVBId = packDepthVBId(depth, triangleData);
-                    uint index = VisibilityBufferOffset(gRenderTargetInfo.view, viewportSize.x, vbCoords.x, vbCoords.y);
-                    bool visible = true;
-                    if (visible && geomSet == 1) // needs alpha testing
-                    {
-                        float4 diffuseColor;
-                        float  d = max(dot(texCoordDeltaX, texCoordDeltaX), dot(texCoordDeltaY, texCoordDeltaY));
-                        float  lod = log2(d)*2;// *0.5f;
+                    float4 diffuseColor;
 
-                        float2 uv = uv1020.xy * texCoord.x + uv1020.zw * texCoord.y + uvs[0];
-                        const uint diffuseID  = batchID * TEXTURES_PER_MESH;
-                        BeginNonUniformResourceIndex(diffuseID, MAX_TEXTURE_UNITS);
-                            diffuseColor = SampleLvlTex2D(gAllTextures[diffuseID], gSamplerTrilinearWrap, uv, lod);
-                        EndNonUniformResourceIndex();
-                        if (diffuseColor.a <= 0.5f)
-                            visible = false;
-                    }
-                    if (visible)
-                    {
-#if defined(SHARED_SUB_BIN_RASTER)
-                        AtomicMaxU64(sharedSubBin[y][x], packedDepthVBId);
-#else
-                        AtomicMaxU64(gVisibilityBufferRW[index], packedDepthVBId);
-#endif
-                    }
+                    float w = 1.0f / ((wInterp.x * vbCoords.x) + (wInterp.y * vbCoords.y) + wInterp.z);
+
+                    float uW = dot(unpack2Floats(uvInterp[0]), vbCoords.xy) + unpack2Floats(uvInterp[2]).x;
+                    float vW = dot(unpack2Floats(uvInterp[1]), vbCoords.xy) + unpack2Floats(uvInterp[2]).y;
+                    float2 uv = float2(uW, vW) * w;
+
+                    const uint diffuseID = GetBatchIdFromTriData(triangleData) * TEXTURES_PER_MESH;
+                    BeginNonUniformResourceIndex(diffuseID, MAX_TEXTURE_UNITS);
+                        diffuseColor = SampleLvlTex2D(gAllTextures[diffuseID], gSamplerTrilinearWrap, uv, lod);
+                    EndNonUniformResourceIndex();
+                    visible = diffuseColor.a > 0.5f;
                 }
-                texCoord += texCoordDeltaX;
-                texCoord2 += texCoordDeltaX2;
+#endif
+
+                if (visible)
+                {
+                    float depth = max((zInterp.x * vbCoords.x) + (zInterp.y * vbCoords.y) + zInterp.z, 0.0f);
+                    
+                    uint64_t packedDepthVBId = packDepthVBId(depth, triangleData);
+                    uint index = VisibilityBufferOffset(gRenderTargetInfo.view, viewportSize.x, int(vbCoords.x), int(vbCoords.y));
+                    AtomicMaxU64(gVisibilityBufferRW[index], packedDepthVBId);
+                }
             }
-            texCoordY += texCoordDeltaY;
-            texCoordY2 += texCoordDeltaY2;
         }
     }
-
-    // distributed flush of local vb to memory
-#if defined(SHARED_SUB_BIN_RASTER)
-    GroupMemoryBarrier();
-    if (threadId.z == 0)
-    for (int pi = 0; pi < 4 * 4; ++pi)
-    {
-        uint2 pt = threadOrigin + uint2(pi / 4, pi % 4);
-        uint2 c = binCoord + pt;
-        uint index = VisibilityBufferOffset(gRenderTargetInfo.view, viewportSize.x, c.x, c.y);
-        AtomicMaxU64(gVisibilityBufferRW[index], sharedSubBin[pt.y][pt.x]);
-    }
-#endif
 
     RETURN();
 }
