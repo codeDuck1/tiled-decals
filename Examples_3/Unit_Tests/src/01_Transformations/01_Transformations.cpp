@@ -803,7 +803,7 @@ public:
                 {
                     static float4 textColor = { 1.0f, 1.0f, 1.0f, 1.0f };
 
-                    uiLayoutAutoRows(1);
+                    uiLayoutAutoTextRows(1);
 
                     uiLabel("Pipeline Stats", ALIGN_LEFT);
 

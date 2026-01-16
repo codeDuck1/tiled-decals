@@ -1090,7 +1090,7 @@ public:
             // Gui for Showing the Text of the File
             if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiTextDataDesc)))
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiLabel((const char*)gText.data, ALIGN_LEFT);
             }
             uiEndWidgetWindow();
@@ -1099,7 +1099,7 @@ public:
             {
                 if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiOcclusionDataDesc)))
                 {
-                    uiLayoutAutoRows(1);
+                    uiLayoutAutoTextRows(1);
                     uiDynamicText(&gOcclusionbstr, gOcclusion1Color, TEXT_MODE_WRAPPED, ALIGN_WRAPPED);
                 }
                 uiEndWidgetWindow();

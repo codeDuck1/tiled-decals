@@ -2339,31 +2339,31 @@ public:
         if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gWindowDesc)))
         {
 #if defined(FORGE_DEBUG) && !defined(AUTOMATED_TESTING)
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiDynamicText(&gParticleStatsText, { 1.0f, 1.0f, 1.0f, 1.0f }, TEXT_MODE_WRAPPED, ALIGN_LEFT);
 #endif
-            uiLayoutAutoRows(3);
+            uiLayoutAutoTextRows(3);
 
             uiCheckbox("Show Interface (F2)", &gShowUI);
 
             uiCheckbox("Enable async compute", &gAsyncComputeEnabled);
 
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Enable day cycle", &gEnableDayNightCycle);
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Sun controls", true)))
             {
                 uiSliderFloat2(&gSunControl, float2(-PI), float2(PI), float2(0.001f));
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Day cycle speed", ALIGN_LEFT);
                 uiSliderFloat(&gDayNightCycleSpeed, 0.0f, 1.0f, 0.01f);
 
                 uiLabel("Exported Camera Script:", ALIGN_LEFT);
                 gSelectedCameraScript =
                     UI_WIDGET_GET_SELECTED(uiDropdown(gCameraScriptStr, TF_ARRAY_COUNT(gCameraScriptStr), gSelectedCameraScript));
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiCheckbox("Cinematic Camera walking", &gCameraWalking);
                 uiCheckbox("Run exported animation", &gRunExportedAnimation);
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Cinematic Camera walking: Speed", ALIGN_LEFT);
                 uiSliderFloat(&gCameraWalkingSpeed, 0.0f, 20.0f, 0.01f);
 
@@ -2372,7 +2372,7 @@ public:
 
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Volumetric fog", true)))
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiCheckbox("Enable Volumetric Fog", &gEnableVolumetricFog);
                 uiCheckbox("Separate Material Pass", &gSeparateGatherMaterialPass);
                 uiCheckbox("Temporal filtering", &gUseTemporalFiltering);
@@ -2380,11 +2380,11 @@ public:
 
                 if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Lighting", true)))
                 {
-                    uiLayoutAutoRows(1);
+                    uiLayoutAutoTextRows(1);
                     uiCheckbox("Turn Lighting", &gUseLighting);
                     uiCheckbox("Sample Light Cluster", &gSampleLightCluster);
                     uiCheckbox("Sample GI", &gSampleGI);
-                    uiLayoutAutoRows(2);
+                    uiLayoutAutoTextRows(2);
                     uiLabel("GI Strength", ALIGN_LEFT);
                     uiSliderFloat(&gVolumetricGiStrength, 0.0f, 10.0f, 0.01f);
                     uiLabel("Ambient Strength", ALIGN_LEFT);
@@ -2396,7 +2396,7 @@ public:
 
                 if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Noise generation", true)))
                 {
-                    uiLayoutAutoRows(2);
+                    uiLayoutAutoTextRows(2);
                     uiCheckbox("Use tileable noise", &gUseTileableNoise);
                     uiCheckbox("World Space Dither", &gUseWorldSpaceDither);
                     uiLabel("Sampling Mode", ALIGN_LEFT);
@@ -2420,16 +2420,16 @@ public:
 
                 if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("HeightFog fog", true)))
                 {
-                    uiLayoutAutoRows(2);
+                    uiLayoutAutoTextRows(2);
                     uiLabel("Height fog height", ALIGN_LEFT);
                     uiSliderFloat(&gHeightFogHeight, -10.0f, 30.0f, 0.01f);
 
-                    uiLayoutAutoRows(4);
+                    uiLayoutAutoTextRows(4);
                     uiLabel("Height fog color", ALIGN_LEFT);
                     uiSliderFloat3(&gHeightFogMaterial.scattering.getXYZ(), float3(0.0f, 0.0f, 0.0f), float3(1.0f, 1.0f, 1.0f),
                                    float3(0.01f, 0.01f, 0.01f));
 
-                    uiLayoutAutoRows(2);
+                    uiLayoutAutoTextRows(2);
                     uiLabel("Height fog extinction", ALIGN_LEFT);
                     uiSliderFloat(&gHeightFogMaterial.extinction, 0.0f, 1.0f, 0.01f);
 
@@ -2451,19 +2451,19 @@ public:
 
                 if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Lowlying Fog", true)))
                 {
-                    uiLayoutAutoRows(2);
+                    uiLayoutAutoTextRows(2);
                     uiLabel("Low lying fog height", ALIGN_LEFT);
                     uiSliderFloat(&gLowLyingHeight, -10.0f, 10.0f, 0.01f);
 
                     uiLabel("Low lying fallOff", ALIGN_LEFT);
                     uiSliderFloat(&gLowLyingHeightFallOff, 0.0f, 1.0f, 0.01f);
 
-                    uiLayoutAutoRows(4);
+                    uiLayoutAutoTextRows(4);
                     uiLabel("Low lying fog color", ALIGN_LEFT);
                     uiSliderFloat3(&gLowLyingFogMaterial.scattering.getXYZ(), float3(0.0f, 0.0f, 0.0f), float3(1.0f, 1.0f, 1.0f),
                                    float3(0.01f, 0.01f, 0.01f));
 
-                    uiLayoutAutoRows(2);
+                    uiLayoutAutoTextRows(2);
                     uiLabel("Low lying extinction", ALIGN_LEFT);
                     uiSliderFloat(&gLowLyingFogMaterial.extinction, 0.0f, 1.0f, 0.01f);
 
@@ -2496,36 +2496,36 @@ public:
 
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Wind controls", true)))
             {
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Wind Condition", ALIGN_LEFT);
                 uiSliderUint(&gWindCondition, 0, WIND_COUNT - 1, 1);
-                uiLayoutAutoRows(3);
+                uiLayoutAutoTextRows(3);
                 uiLabel("Wind Direction", ALIGN_LEFT);
                 uiSliderFloat2(&gWindDirection, float2(-1.0f), float2(1.0f), float2(0.1f));
-                uiLayoutAutoRows(3);
+                uiLayoutAutoTextRows(3);
                 uiLabel("Wind Gust Period", ALIGN_LEFT);
                 uiSliderFloat(&gWindGustPeriodMin, 0.0f, 120.0f, 0.1f);
                 uiSliderFloat(&gWindGustPeriodMax, 0.0f, 120.0f, 0.1f);
-                uiLayoutAutoRows(3);
+                uiLayoutAutoTextRows(3);
                 uiLabel("Wind Gust Duration", ALIGN_LEFT);
                 uiSliderFloat(&gWindGustDurationMin, 0.0f, 120.0f, 0.1f);
                 uiSliderFloat(&gWindGustDurationMax, 0.0f, 120.0f, 0.1f);
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Wind Gust Base Speed Increase", ALIGN_LEFT);
                 uiSliderFloat(&gWindGustBaseIncrease, 0.0f, 113.5f, 0.1f); // 113.5 m/s is the fastest recorded wind.
 
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiCheckbox("Turbulence(3D Simplex Noise)", &gSimplexNoiseTurbulence);
 
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiCheckbox("Randomize Wind Direction", &gRandomizeWind);
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Redirect Duration", ALIGN_LEFT);
                 uiSliderFloat(&gWindDirectionTimeToChange, 0.0f, 120.0f, 1.0f);
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Max Rotation Change", ALIGN_LEFT);
                 uiSliderFloat(&gWindDirectionMaxChangePerDurationDeg, 0.0f, 360.0f, 1.0f);
-                uiLayoutAutoRows(3);
+                uiLayoutAutoTextRows(3);
                 uiLabel("Wind Change Period", ALIGN_LEFT);
                 uiSliderFloat(&gWindDirectionDurationMin, 0.0f, 120.0f, 1.0f);
                 uiSliderFloat(&gWindDirectionDurationMax, 0.0f, 120.0f, 1.0f);
@@ -2533,14 +2533,14 @@ public:
                 uiCollapsingHeaderEnd();
             }
 
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiCheckbox("Use Environment Diffuse", &gUseEnvironmentDiffuse);
             uiCheckbox("Use Environment Specular", &gUseEnvironmentSpecular);
 
 #if defined(ENABLE_RTGI)
             if (gRayTracingSupported)
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiCheckbox("Enable GI", &gGIEnabled);
                 if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("GI controls", true)))
                 {
@@ -2549,7 +2549,7 @@ public:
                     uiCheckbox("Indirect Point Lights", &gIndirectPointLights);
                     {
                         static const char* traceSizeNames[] = { "Full", "Half", "Quarter" };
-                        uiLayoutAutoRows(2);
+                        uiLayoutAutoTextRows(2);
                         uiLabel("Trace size", ALIGN_LEFT);
                         uint32_t traceSize = UI_WIDGET_GET_SELECTED(uiDropdown(traceSizeNames, 3, gTraceSize));
                         if (traceSize != (uint32_t)gTraceSize)
@@ -2597,7 +2597,7 @@ public:
                 uiLayoutSpacePush(vec2(0, 0), texSize);
                 uiDebugTexture(pRenderTargetDebugGI->pTexture, texSize);
                 uiLayoutSpaceEnd();
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Texture Scale", ALIGN_LEFT);
                 uiSliderFloat(&gDebugTextureScale, 0.0f, 0.9f, 0.01f);
             }

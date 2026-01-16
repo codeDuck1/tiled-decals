@@ -1012,7 +1012,7 @@ void profileDrawPlotMode(Profile* S)
            lineColor);
 
     // Add some space after the graph drawing.
-    uiLayoutAutoRows(6);
+    uiLayoutAutoTextRows(6);
 
     // Draw Timer Infos.
     for (ptrdiff_t i = 0; i < arrlen(gPlotModeData); ++i)
@@ -1041,7 +1041,7 @@ void profileDrawPlotMode(Profile* S)
 void profileDrawTimerMode(Profile* S)
 {
 #ifdef ENABLE_FORGE_UI
-    uiLayoutAutoRows(1);
+    uiLayoutAutoTextRows(1);
     uiLabel(gFrameTimerTitle, ALIGN_LEFT);
     uiPlotLines(gFrameTimeData, FRAME_HISTORY_LEN, gMinPlotReferenceTime, S->fReferenceTime, false);
 
@@ -1059,7 +1059,7 @@ void profileDrawTimerMode(Profile* S)
                                                "Call Average", "Call Count", "Exclusive Time", "Exclusive Average", "Exclusive Max Time" };
     const float4 separatorColor = float4(1.0f);
 
-    uiLayoutAutoRows(gColumnsCount);
+    uiLayoutAutoTextRows(gColumnsCount);
     for (uint32_t i = 0; i < gColumnsCount; ++i)
     {
         uiColorLabel(headerNames[i], ALIGN_LEFT, gLilacColor);
@@ -1071,7 +1071,7 @@ void profileDrawTimerMode(Profile* S)
     // Add other coloumn data.
     for (uint32_t groupIndex = 0; groupIndex < S->nGroupCount; ++groupIndex)
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiColorLabel(S->GroupInfo[groupIndex].pName, ALIGN_LEFT, gFernGreenColor);
         uiVerticalSeparator(separatorColor, 1.0f);
 
@@ -1511,7 +1511,7 @@ void profileDrawMenuUI(Profile* S)
     UNREF_PARAM(S);
     const float4 separatorColor = { 1.0f, 1.0f, 1.0f, 1.0f };
 
-    uiLayoutAutoRows(9);
+    uiLayoutAutoTextRows(9);
     // Profile mode dropdown
     uiLabel("Select Profile Mode", ALIGN_LEFT);
     uiSeparator(separatorColor, 1.0f);
@@ -1690,7 +1690,7 @@ static void updateDriverMemoryTrackingUI()
 
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&driverMemTrackWindowDesc)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uint64_t totDriverMemory = GetDriverMemoryAmount();
         uint64_t totDriverAllocs = GetDriverAllocationsCount();
 
@@ -1740,7 +1740,7 @@ static void updateDriverMemoryTrackingUI()
 
                 if (UI_WIDGET_IS_VISIBLE(uiColumnBegin("DriverMemoryTrackingTable", false)))
                 {
-                    uiLayoutAutoRows(3);
+                    uiLayoutAutoTextRows(3);
                     for (uint32_t type = 0; type < GetTrackedObjectTypeCount(); ++type)
                     {
                         char  textBuf[MAX_TEMP_BUFFER_SIZE];
@@ -1801,7 +1801,7 @@ static void updateDeviceMemoryTrackingUI()
             };
 
             static bool memReportMemUsageShowKB = false;
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Memory Report EXT Memory Show In Kilobytes", &memReportMemUsageShowKB);
             const char*  memUnit = memReportMemUsageShowKB ? "KB" : "MB";
             const size_t memDivisor = memReportMemUsageShowKB ? TF_KB : TF_MB;
@@ -1883,7 +1883,7 @@ void updateProfilerUI()
 
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&mMenuWindowDesc)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiCheckbox("Toggle Profiler", &gProfilerWidgetUIEnabled);
 
 #if defined(GFX_DRIVER_MEMORY_TRACKING)
@@ -2170,7 +2170,7 @@ void loadProfilerUI(uint32_t widthUI, uint32_t heightUI)
     mMenuWindowDesc.pWindowTitle = "Micro Profiler";
     mMenuWindowDesc.mStartPos = vec2(widthUI - 300.0f * dpiScale, heightUI * 0.8f);
     mMenuWindowDesc.mStartSize = vec2(250.0f, 190.0f);
-    mMenuWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_BORDER;
+    mMenuWindowDesc.mFlags = UI_WINDOW_TITLE | UI_WINDOW_SCALABLE | UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_BORDER;
 
     registerLuaWidgets();
 #else

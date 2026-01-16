@@ -792,18 +792,18 @@ public:
 #if !defined(__APPLE__)
                 int testScriptCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
 
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Test Scripts", ALIGN_LEFT);
                 gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, testScriptCount, gCurrentScriptIndex));
 
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
                 {
                     RunScript(NULL);
                 }
 #endif // !defined(__APPLE__)
 #else
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
 #endif // FORGE_CODE_HOT_RELOAD
                 uiCheckbox("Threading", &gMultiThread);
 #if FORGE_CODE_HOT_RELOAD

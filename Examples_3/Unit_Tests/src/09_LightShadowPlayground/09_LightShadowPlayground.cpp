@@ -9396,7 +9396,7 @@ void GuiController::updateDynamicUI()
 
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gLoadingGuiDesc)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiLabel("               [ProgressBar]               ", ALIGN_LEFT);
         uiProgressBar(&sSDFProgressValue, sSDFProgressMaxValue, false);
     }
@@ -9404,7 +9404,7 @@ void GuiController::updateDynamicUI()
 
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
 #if TEST_GPU_BREADCRUMBS
         if (pRenderer->pGpu->mGpuMarkers)
         {
@@ -9420,7 +9420,7 @@ void GuiController::updateDynamicUI()
 
         uiCheckbox("Hold triangles", &gAppSettings.mHoldFilteredTriangles);
 
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         static const char* shadowTypeNames[] = { "ESM Exponential Shadow Mapping", "ASM Adaptive Shadow Map",
                                                  "SDF Signed Distance Field Mesh Shadow", "VSM Variance Shadow Mapping",
                                                  "MSM Moments Shadow Mapping" };
@@ -9430,7 +9430,7 @@ void GuiController::updateDynamicUI()
         gCameraUniformData.mShadowType =
             UI_WIDGET_GET_SELECTED(uiDropdown(shadowTypeNames, shadowTypeCount, gCameraUniformData.mShadowType));
 
-        uiLayoutAutoRows(3);
+        uiLayoutAutoTextRows(3);
         uiLabel("Sun Control", ALIGN_LEFT);
         bool sunControlChanged =
             UI_WIDGET_IS_CHANGED(uiSliderFloat2(&gLightCpuSettings.mSunControl, float2(-PI), float2(PI), float2(0.00001f)));
@@ -9442,24 +9442,24 @@ void GuiController::updateDynamicUI()
         // ESM
         if (gCameraUniformData.mShadowType == SHADOW_TYPE_ESM)
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("ESM Control", ALIGN_LEFT);
             uiSliderFloat(&gEsmCpuSettings.mEsmControl, 1.0f, 400.0f, 1.0f);
         }
         // VSM
         else if (gCameraUniformData.mShadowType == SHADOW_TYPE_VSM)
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Min Variance", ALIGN_LEFT);
             uiSliderFloat(&gCameraUniformData.mVSM.mMinVariance, 0.0f, 0.0002f, 0.00001f);
-            uiLayoutAutoRows(3);
+            uiLayoutAutoTextRows(3);
             uiLabel("VSM Bleeding Reduction", ALIGN_LEFT);
             uiSliderFloat2(&gCameraUniformData.mVSM.mBleedingReduction, float2(0.0f), float2(1.0f), float2(1.0f));
         }
         // MSM
         else if (gCameraUniformData.mShadowType == SHADOW_TYPE_MSM)
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Rounding Error Correction", ALIGN_LEFT);
             uiSliderFloat(&gCameraUniformData.mMSM.mRoundingErrorCorrection, 1.0e-6f, 6.0e-5f, 1.0e-7f);
             uiLabel("MSM Bleeding Reduction", ALIGN_LEFT);
@@ -9468,31 +9468,31 @@ void GuiController::updateDynamicUI()
         // ASM
         else if (gCameraUniformData.mShadowType == SHADOW_TYPE_ASM)
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             if (UI_WIDGET_IS_PRESSED(uiButton("Refresh Cache")))
             {
                 LightShadowPlayground::refreshASM(NULL);
             }
             uiCheckbox("Sun can move", &gASMCpuSettings.mSunCanMove);
             uiCheckbox("Parallax corrected", &gASMCpuSettings.mEnableParallax);
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Max tiles to render per frame", ALIGN_LEFT);
             uiSliderUint(&gASMMaxTilesPerPass, 1, ASM_MAX_TILES_PER_PASS, 1);
             uiLabel("Light Update Angle", ALIGN_LEFT);
             uiSliderFloat(&gLightDirUpdateAngle, 0.0f, 5.0f, 0.01f);
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             if (UI_WIDGET_IS_PRESSED(uiButton("Reset Light Dir")))
             {
                 LightShadowPlayground::resetLightDir(NULL);
             }
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Penumbra Size", ALIGN_LEFT);
             uiSliderFloat(&gASMCpuSettings.mPenumbraSize, 1.0f, 150.0f, 1.0f);
             uiLabel("Parallax Step Distance", ALIGN_LEFT);
             uiSliderFloat(&gASMCpuSettings.mParallaxStepDistance, 1.0f, 100.0f, 1.0f);
             uiLabel("Parallax Step Z Bias", ALIGN_LEFT);
             uiSliderFloat(&gASMCpuSettings.mParallaxStepBias, 1.0f, 200.0f, 1.0f);
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Display ASM Debug Textures", &gASMCpuSettings.mShowDebugTextures);
 
             if ((int)gCameraUniformData.mShadowType != GuiController::currentlyShadowType)
@@ -9504,23 +9504,23 @@ void GuiController::updateDynamicUI()
         // Baked SDF
         else if (gCameraUniformData.mShadowType == SHADOW_TYPE_MESH_BAKED_SDF)
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             if (UI_WIDGET_IS_PRESSED(uiButton("Generate Missing SDF")))
             {
                 LightShadowPlayground::checkForMissingSDFDataAsync(NULL);
             }
             uiCheckbox("Automatic Sun Movement", &gLightCpuSettings.mAutomaticSunMovement);
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Light Source Angle", ALIGN_LEFT);
             uiSliderFloat(&gLightCpuSettings.mSourceAngle, 0.001f, 4.0f, 0.001f);
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Display baked SDF mesh data on the screen", &gBakedSDFMeshSettings.mDrawSDFMeshVisualization);
         }
 
         // VSM and MSM blur
         if (gCameraUniformData.mShadowType == SHADOW_TYPE_VSM || gCameraUniformData.mShadowType == SHADOW_TYPE_MSM)
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Gaussian Blur Kernel Radius", ALIGN_LEFT);
             uiSliderUint(&gBlurConstantsData.mFilterRadius, 1, 16, 1);
             uiLabel("Gaussian Blur Sigma", ALIGN_LEFT);
@@ -9530,10 +9530,10 @@ void GuiController::updateDynamicUI()
         // Scripts
         {
             int testScriptCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Test Scripts", ALIGN_LEFT);
             gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, testScriptCount, gCurrentScriptIndex));
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
             {
                 RunScript(NULL);
@@ -9546,20 +9546,20 @@ void GuiController::updateDynamicUI()
 
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gSSSGuiDesc)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiCheckbox("Enable Screen Space Shadows", (bool*)&gCameraUniformData.mSSSEnabled);
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Surface Thickness", ALIGN_LEFT);
         uiSliderFloat(&gSSSUniformData.mSurfaceThickness, 0.0f, 0.3f, 0.0001f);
         uiLabel("Bilinear Threshold", ALIGN_LEFT);
         uiSliderFloat(&gSSSUniformData.mBilinearThreshold, 0.0f, 0.5f, 0.001f);
         uiLabel("Shadow Contrast", ALIGN_LEFT);
         uiSliderFloat(&gSSSUniformData.mShadowContrast, 0.0f, 16.0f, 0.1f);
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiCheckbox("Ignore Edge Pixels", (bool*)&gSSSUniformData.mIgnoreEdgePixels);
         uiCheckbox("Bilinear Sampling Offset Mode", (bool*)&gSSSUniformData.mBilinearSamplingOffsetMode);
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             static const char* debugOutputNames[] = { "None", "Edge Mask", "Thread Index", "Wave Index" };
             uiLabel("Debug Ouput Mode", ALIGN_LEFT);
             gSSSUniformData.mDebugOutputMode =
@@ -9581,7 +9581,7 @@ void GuiController::updateDynamicUI()
             textures[2] = pRenderTargetASMIndirection[0]->pTexture;
             int texturesCount = TF_ARRAY_COUNT(textures);
 
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiLabel("Debug RTs", ALIGN_CENTER);
             uiLayoutSpaceBegin(LAYOUT_STATIC, 0, texturesCount);
             float texPosX = 0.0f;

@@ -446,7 +446,7 @@ static void updatePlatformUI()
     // VSYNC CONTROL
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gVSyncWindowDesc)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiCheckbox(pVSyncCheckboxLabel, &pApp->mSettings.mVSyncEnabled);
 
         uiLabel(pRefreshRateDrpdwnLabel, ALIGN_LEFT);

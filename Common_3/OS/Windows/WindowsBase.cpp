@@ -363,7 +363,7 @@ static void updatePlatformUI()
     // VSYNC CONTROL
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gVSyncWindowDesc)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiCheckbox(pVSyncCheckboxLabel, &pApp->mSettings.mVSyncEnabled);
     }
     uiEndWidgetWindow();
@@ -371,7 +371,7 @@ static void updatePlatformUI()
     // GPU SWITCHING
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGPUSwitchingWindowDesc)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         static const char* gpuNames[] = { gGpuSelection.ppAvailableGpuNames[0], gGpuSelection.ppAvailableGpuNames[1],
                                           gGpuSelection.ppAvailableGpuNames[2], gGpuSelection.ppAvailableGpuNames[3] };
 

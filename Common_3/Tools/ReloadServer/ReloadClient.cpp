@@ -659,7 +659,7 @@ void platformUpdateReloadClientUI(void)
 
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gClient.mUiDesc)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         if (UI_WIDGET_IS_PRESSED(uiButton(gClient.pReloadShaderButtonLabel)))
         {
             platformRequestReloadUICallback(NULL);
