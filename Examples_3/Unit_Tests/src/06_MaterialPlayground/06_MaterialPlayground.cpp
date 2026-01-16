@@ -4445,21 +4445,21 @@ void GuiController::UpdateDynamicUI()
     // SCENE GUI
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowMainDesc)))
     {
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Material Type", ALIGN_LEFT);
         int itemCount = sizeof(gMaterialTypeNames) / sizeof(gMaterialTypeNames[0]);
         gMaterialType = UI_WIDGET_GET_SELECTED(uiDropdown(gMaterialTypeNames, itemCount, gMaterialType));
         gDiffuseReflectionModel = gMaterialLightingModelMap[gMaterialType];
 
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiCheckbox("Animate Camera", &gbAnimateCamera);
         uiCheckbox("Skybox", &gDrawSkybox);
 
         if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Lighting Options", true)))
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Environment Lighting", &gEnvironmentLighting);
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Environment Light Intensity", ALIGN_LEFT);
             uiSliderFloat(&gEnvironmentLightingIntensity, 0.0f, 1.0f, 0.005f);
             uiLabel("Ambient Light Intensity", ALIGN_LEFT);
@@ -4475,16 +4475,16 @@ void GuiController::UpdateDynamicUI()
         }
 
         // scripts
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         if (UI_WIDGET_IS_PRESSED(uiButton("Reload script")))
         {
             ReloadScriptButtonCallback(NULL);
         }
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Test Scripts", ALIGN_LEFT);
         itemCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
         gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, itemCount, gCurrentScriptIndex));
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         if (UI_WIDGET_IS_PRESSED(uiButton("Run")))
         {
             RunScript(NULL);
@@ -4495,7 +4495,7 @@ void GuiController::UpdateDynamicUI()
     // MATERIAL PROPERTIES GUI
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowMaterialDesc)))
     {
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         if (gMaterialType == MATERIAL_WOOD)
         {
             uiLabel("Diffuse Reflection Model", ALIGN_LEFT);
@@ -4506,20 +4506,20 @@ void GuiController::UpdateDynamicUI()
         uiLabel("Render Mode", ALIGN_LEFT);
         int itemCount = sizeof(gRenderModeNames) / sizeof(gRenderModeNames[0]);
         gRenderMode = UI_WIDGET_GET_SELECTED(uiDropdown(gRenderModeNames, itemCount, gRenderMode));
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiCheckbox("Override Roughness", &gOverrideRoughnessTextures);
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Roughness", ALIGN_LEFT);
         uiSliderFloat(&gRoughnessOverride, 0.04f, 1.0f, 0.01f);
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiCheckbox("Disable Normal Maps", &gDisableNormalMaps);
         uiCheckbox("Enable vMF filtered Normal Maps", &gEnableVMFMaps);
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Normal Map Intensity", ALIGN_LEFT);
         uiSliderFloat(&gNormalMapIntensity, 0.0f, 1.0f, 0.01f);
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiCheckbox("Disable AO Maps", &gDisableAOMaps);
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("AO Intensity", ALIGN_LEFT);
         uiSliderFloat(&gAOIntensity, 0.0f, 1.0f, 0.001f);
     }
@@ -4535,9 +4535,9 @@ void GuiController::UpdateDynamicUI()
 
         if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowHairSimDesc)))
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiLabel("Hair Shading", ALIGN_LEFT);
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Hair Color", ALIGN_LEFT);
             gHairColor = UI_WIDGET_GET_SELECTED(uiDropdown(gHairColorNames, HAIR_COLOR_COUNT, gHairColor));
 #if HAIR_DEV_UI
@@ -4556,7 +4556,7 @@ void GuiController::UpdateDynamicUI()
                     uint                    k = gHairTypeIndices[gHairType][j];
                     UniformDataHairShading* hair = &gHair[k].mUniformDataHairShading;
 
-                    uiLayoutAutoRows(2);
+                    uiLayoutAutoTextRows(2);
                     uiLabel("Root Color", ALIGN_LEFT);
                     uiColorSliderRGBA8(&hair->mRootColor);
                     uiLabel("Strand Color", ALIGN_LEFT);
@@ -4582,15 +4582,15 @@ void GuiController::UpdateDynamicUI()
                 }
             }
 #endif
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiLabel("Hair Simulation", ALIGN_LEFT);
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Gravity", ALIGN_LEFT);
             uiSliderFloat3((float3*)&gUniformDataHairGlobal.mGravity, float3(-10.0f), float3(10.0f), float3(1.0f));
             uiLabel("Wind", ALIGN_LEFT);
             uiSliderFloat3((float3*)&gUniformDataHairGlobal.mWind, float3(-1024.0f), float3(1024.0f), float3(1.0f));
 #if HAIR_MAX_CAPSULE_COUNT > 0
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Show Collision Capsules", &gShowCapsules);
 #endif
 
@@ -4603,10 +4603,10 @@ void GuiController::UpdateDynamicUI()
                     char       headerName[32];
                     snprintf(headerName, 32, "Transform %zu", i);
 
-                    uiLayoutAutoRows(1);
+                    uiLayoutAutoTextRows(1);
                     if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(headerName, true)))
                     {
-                        uiLayoutAutoRows(2);
+                        uiLayoutAutoTextRows(2);
                         uiLabel("Position", ALIGN_LEFT);
                         uiSliderFloat3((float3*)&transform->mPosition, float3(-10.0f), float3(10.0f), float3(0.1f));
                         uiLabel("Orientation", ALIGN_LEFT);
@@ -4629,10 +4629,10 @@ void GuiController::UpdateDynamicUI()
                     char     headerName[32];
                     snprintf(headerName, 32, "Capsule %zu", i);
 
-                    uiLayoutAutoRows(1);
+                    uiLayoutAutoTextRows(1);
                     if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(headerName, true)))
                     {
-                        uiLayoutAutoRows(2);
+                        uiLayoutAutoTextRows(2);
                         uiLabel("Center0", ALIGN_LEFT);
                         uiSliderFloat3(&capsule->mCenter0, float3(-10.0f), float3(10.0f), float3(0.1f));
                         uiLabel("Radius0", ALIGN_LEFT);
@@ -4658,10 +4658,10 @@ void GuiController::UpdateDynamicUI()
                     char                       headerLabel[32];
                     snprintf(headerLabel, sizeof(headerLabel), "Hair %u", k);
 
-                    uiLayoutAutoRows(1);
+                    uiLayoutAutoTextRows(1);
                     if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(headerLabel, true)))
                     {
-                        uiLayoutAutoRows(2);
+                        uiLayoutAutoTextRows(2);
                         uiLabel("Damping", ALIGN_LEFT);
                         uiSliderFloat(&hair->mDamping, 0.0f, 0.1f, 0.001f);
                         uiLabel("Global Constraint Stiffness", ALIGN_LEFT);

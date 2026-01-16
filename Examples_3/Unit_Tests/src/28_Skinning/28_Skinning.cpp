@@ -729,10 +729,10 @@ public:
         {
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Clip", true)))
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiCheckbox("Play", gUIData.mClip.mPlay);
                 uiCheckbox("Loop", gUIData.mClip.mLoop);
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Animation Time", ALIGN_LEFT);
                 if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mClip.mAnimationTime, 0.0f, gClipController.mDuration, 0.01f)))
                 {
@@ -746,7 +746,7 @@ public:
             uiVerticalSeparator({ 1.0f, 1.0f, 1.0f, 1.0f }, 1.0f);
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("General Settings", true)))
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiCheckbox("Show Bind Pose", &gUIData.mGeneralSettings.mShowBindPose);
                 uiCheckbox("Draw Bones", &gUIData.mGeneralSettings.mDrawBones);
                 uiCheckbox("Draw Plane", &gUIData.mGeneralSettings.mDrawPlane);

@@ -3314,35 +3314,35 @@ void UpdateUI()
         const int enumReflectionTypeNamesCount = sizeof(enumReflectionTypeNames) / sizeof(enumReflectionTypeNames[0]);
         const int testScriptsCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
 
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Render Mode", ALIGN_LEFT);
         gRenderMode = UI_WIDGET_GET_SELECTED(uiDropdown(enumRenderModeNames, enumRenderModeNamesCount, gRenderMode));
 
         uiLabel("Reflection Type", ALIGN_LEFT);
         gReflectionType = UI_WIDGET_GET_SELECTED(uiDropdown(enumReflectionTypeNames, enumReflectionTypeNamesCount, gReflectionType));
 
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiCheckbox("Override roughness metallic", &gOverrideRoughnessMetallic);
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Override roughness", ALIGN_LEFT);
         uiSliderFloat(&gUniformDataExtenedCamera.mOverrideRoughness, 0.0f, 1.0f, 0.01f);
         uiLabel("Override metallic", ALIGN_LEFT);
         uiSliderFloat(&gUniformDataExtenedCamera.mOverrideMetallic, 0.0f, 1.0f, 0.01f);
 
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         uiCheckbox("Use Env map", &gUseEnvMap);
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Env color", ALIGN_LEFT);
         uiColor3Button(&gUniformDataExtenedCamera.mEnvColor);
 
         if (gReflectionType == PP_REFLECTION)
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Use Holepatching", &gUseHolePatching);
             uiCheckbox("Use Expensive Holepatching", &gUseExpensiveHolePatching);
             uiCheckbox("Use Fade Effect", &gUseFadeEffect);
 
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Intensity of PPR", ALIGN_LEFT);
             uiSliderFloat(&gRRP_Intensity, 0.0f, 1.0f, 0.01f);
 
@@ -3353,18 +3353,18 @@ void UpdateUI()
             uiLabel("Rotation of Non-Main Planes", ALIGN_LEFT);
             uiSliderFloat(&gPlaneRotationOffset, -180.0f, 180.0f, 1.0f);
 
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Debug Non Projected Pixels", &gDebugNonProjectedPixels);
         }
         else if (gReflectionType == SSS_REFLECTION)
         {
             if (gSSSRSupported)
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiCheckbox("Use Singlepass Downsampler", &gUseSPD);
                 uiCheckbox("Skip Denoiser", &gSSSR_SkipDenoiser);
 
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Max Traversal Iterations", ALIGN_LEFT);
                 uiSliderUint(&gSSSR_MaxTravelsalIntersections, 0, 256, 1);
                 uiLabel("Min Traversal Occupancy", ALIGN_LEFT);
@@ -3379,7 +3379,7 @@ void UpdateUI()
                 uiLabel("Temporal Stability", ALIGN_LEFT);
                 uiSliderFloat(&pSSSR_TemporalStability, 0.0f, 1.0f, 0.01f);
 
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiCheckbox("Enable Variance Guided Tracing", &gSSSR_TemporalVarianceEnabled);
 
                 bool is1Sample = gSSSR_SamplesPerQuad == 1;
@@ -3411,12 +3411,12 @@ void UpdateUI()
             }
             else
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiLabel("Not supported by your GPU", ALIGN_LEFT);
             }
         }
 
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Test Scripts", ALIGN_LEFT);
         gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, testScriptsCount, gCurrentScriptIndex));
 

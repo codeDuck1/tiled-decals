@@ -416,14 +416,14 @@ public:
             if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
             {
                 {
-                    uiLayoutAutoRows(2);
+                    uiLayoutAutoTextRows(2);
                     uiLabel("Image Fill mode", ALIGN_LEFT);
                     gFillMode = (ImageFillMode)UI_WIDGET_GET_SELECTED(
                         uiDropdown(pFillModeStrings, sizeof(pFillModeStrings) / sizeof(char*), gFillMode));
                 }
 
                 {
-                    uiLayoutAutoRows(2);
+                    uiLayoutAutoTextRows(2);
                     uiLabel("Image Fill Pattern", ALIGN_LEFT);
                     gFillPattern = (ImageFillPattern)UI_WIDGET_GET_SELECTED(
                         uiDropdown(pFillPatternStrings, sizeof(pFillPatternStrings) / sizeof(char*), gFillPattern));

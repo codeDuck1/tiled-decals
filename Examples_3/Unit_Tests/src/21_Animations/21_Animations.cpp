@@ -1658,7 +1658,7 @@ void UpdateGuiClip(const char* pLabel, UIData::ClipData* pClip, ClipController* 
 {
     if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin(pLabel, true)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         if (UI_WIDGET_IS_CHANGED(uiCheckbox("Play", &pClip->mPlay)))
         {
             ppCallbacks[0](NULL);
@@ -1667,7 +1667,7 @@ void UpdateGuiClip(const char* pLabel, UIData::ClipData* pClip, ClipController* 
         {
             ppCallbacks[1](NULL);
         }
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Animation Time", ALIGN_LEFT);
         if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&pClip->mAnimationTime, 0.0f, pController->mDuration, 0.01f)))
         {
@@ -1689,18 +1689,18 @@ void UpdateGui()
     {
         if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("General Settings", true)))
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             if (UI_WIDGET_IS_PRESSED(uiButton("Randomize Clips Time")))
             {
                 RandomTimeCallback(NULL);
             }
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Number of Rigs", ALIGN_LEFT);
             if (UI_WIDGET_IS_CHANGED(uiSliderUint(gUIData.mGeneralSettings.mNumberOfRigs, 1, gGpuSettings.mMaxRigs, 1)))
             {
                 RunAnimation(NULL);
             }
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Show Bind Pose", &gUIData.mGeneralSettings.mShowBindPose);
             uiCheckbox("Draw Attached Object", &gUIData.mGeneralSettings.mDrawAttachedObject);
             uiCheckbox("Draw Plane", &gUIData.mGeneralSettings.mDrawPlane);
@@ -1714,10 +1714,10 @@ void UpdateGui()
         }
         if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Threading Control", true)))
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Enable Threading", gUIData.mThreadingControl.mEnableThreading);
             uiCheckbox("Automate Threading", gUIData.mThreadingControl.mAutomateThreading);
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Grain Size", ALIGN_LEFT);
             uiSliderUint(gUIData.mThreadingControl.mGrainSize, 1, gGpuSettings.mMaxRigs, 1);
 
@@ -1725,10 +1725,10 @@ void UpdateGui()
         }
         if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Inverse Kinematics", true)))
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Aim IK", &gUIData.mIKParams.mAim);
             uiCheckbox("Two Bone IK", &gUIData.mIKParams.mTwoBoneIK);
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Foot Two Bone IK", ALIGN_LEFT);
             uiSliderFloat(&gUIData.mIKParams.mFoot, 0.0f, 0.5f, 0.01f);
 
@@ -1736,29 +1736,29 @@ void UpdateGui()
         }
         if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Attachment", true)))
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Joint Index", ALIGN_LEFT);
             uiSliderUint(&gUIData.mAttachedObject.mJointIndex, 0, gStickFigureRig.mNumJoints - 1, 1);
-            uiLayoutAutoRows(4);
+            uiLayoutAutoTextRows(4);
             uiLabel("Offset", ALIGN_LEFT);
             uiSliderFloat3(&gUIData.mAttachedObject.mOffset, { -1.0f, -1.0f, -1.0f }, { 1.0f, 1.0f, 1.0f }, { 0.001f, 0.001f, 0.001f });
 
             uiCollapsingHeaderEnd();
         }
 
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Animation", ALIGN_LEFT);
         gCurrentAnimationIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gAnimationNames, ANIMATIONCOUNT, gCurrentAnimationIndex));
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         if (UI_WIDGET_IS_PRESSED(uiButton("Run Animation")))
         {
             RunAnimation(NULL);
         }
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Test Scripts", ALIGN_LEFT);
         gCurrentScriptIndex =
             UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, sizeof(gTestScripts) / sizeof(gTestScripts[0]), gCurrentScriptIndex));
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         if (UI_WIDGET_IS_PRESSED(uiButton("Run Script")))
         {
             RunAnimation(NULL);
@@ -1803,7 +1803,7 @@ void UpdateGui()
                 {
                     AutoSetBlendParamsCallback(NULL);
                 }
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Blend Ratio", ALIGN_LEFT);
                 if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mBlendingParams.mBlendRatio, 0.0f, 1.0f, 0.01f)))
                 {
@@ -1852,12 +1852,12 @@ void UpdateGui()
 
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Blend Parameters", true)))
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 if (UI_WIDGET_IS_CHANGED(uiCheckbox("Auto Set Blend Params", &gUIData.mPartialBlendingParams.mAutoSetBlendParams)))
                 {
                     AutoSetBlendParamsCallback(NULL);
                 }
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Upper Body Weight", ALIGN_LEFT);
                 if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mPartialBlendingParams.mUpperBodyWeight, 0.0f, 1.0f, 0.01f)))
                 {
@@ -1893,7 +1893,7 @@ void UpdateGui()
             }
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Upper Body Root", true)))
             {
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("UpperBody Joint Index", ALIGN_LEFT);
                 if (UI_WIDGET_IS_CHANGED(uiSliderUint(&gUIData.mUpperBodyJointIndex, 0, gStickFigureRig.mNumJoints - 1, 1)))
                 {
@@ -1922,7 +1922,7 @@ void UpdateGui()
 
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Blend Parameters", true)))
             {
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Clip Weight [Walk]", ALIGN_LEFT);
                 if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mAdditiveBlendingParams.mWalkClipWeight, 0.0f, 1.0f, 0.01f)))
                 {
@@ -1938,12 +1938,12 @@ void UpdateGui()
             }
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Upper Body Masking", true)))
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 if (UI_WIDGET_IS_CHANGED(uiCheckbox("Enable Mask", &gUIData.mUpperBodyMask.mEnableMask)))
                 {
                     EnableMaskCallback(NULL);
                 }
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Joints Weight [NeckCrack]", ALIGN_LEFT);
                 if (UI_WIDGET_IS_CHANGED(uiSliderFloat(&gUIData.mUpperBodyMask.mNeckCrackJointsWeight, 0.01f, 1.0f, 0.01f)))
                 {

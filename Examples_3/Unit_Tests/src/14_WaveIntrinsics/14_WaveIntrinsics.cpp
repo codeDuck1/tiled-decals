@@ -416,7 +416,7 @@ public:
         {
             if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiDesc)))
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 for (uint32_t i = 0; i < RenderModeCount; ++i)
                 {
                     if ((pRenderer->pGpu->mWaveOpsSupportFlags & gRequiredWaveFlags[i]) != gRequiredWaveFlags[i])

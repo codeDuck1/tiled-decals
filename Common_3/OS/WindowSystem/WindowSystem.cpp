@@ -77,9 +77,7 @@ static void registerLuaWidgets();
 #if !defined(TARGET_IOS) && !defined(TARGET_IOS_SIMULATOR)
 void getRecommendedResolution(RectDesc* rect)
 {
-    float    dpiScale[2];
     uint32_t monitorIdx = getActiveMonitorIdx();
-    getMonitorDpiScale(monitorIdx, dpiScale);
 
     MonitorDesc* pMonitor = getMonitor(monitorIdx);
 
@@ -354,12 +352,12 @@ void platformUpdateWindowSystemUI()
 {
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gWindowControlDesc)))
     {
-        uiLayoutAutoRows(2);
+        uiLayoutAutoTextRows(2);
         uiLabel("Platform Name:", ALIGN_LEFT);
         uiText(&gPlatformName, ALIGN_LEFT);
 
 #ifdef WINDOW_UI_ENABLED
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
 
         /// WINDOW MODE
         bool isWindowed = false;
@@ -409,7 +407,7 @@ void platformUpdateWindowSystemUI()
         /// CLIENT RECTANGLE
         if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Client Rectangle", true)))
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("X Offset", ALIGN_LEFT);
             uiSliderInt(&pWindowRef->mWndX, 0, gClientRectWidth, 1);
             uiLabel("Y Offset", ALIGN_LEFT);
@@ -419,7 +417,7 @@ void platformUpdateWindowSystemUI()
             uiLabel("Height", ALIGN_LEFT);
             uiSliderInt(&pWindowRef->mWndH, 144, getRectHeight(&pWindowRef->fullscreenRect), 1);
 
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             if (UI_WIDGET_IS_PRESSED(uiButton("Set client rectangle")))
             {
                 wndMoveWindow(NULL);
@@ -665,16 +663,9 @@ void platformSetupWindowSystemUI(IApp* pApp)
     bassignliteral(&gPlatformName, "Unsupported");
 #endif
 
-    float dpiScale;
-    {
-        float dpiScaleArray[2];
-        getMonitorDpiScale(pApp->mSettings.mMonitorIndex, dpiScaleArray);
-        dpiScale = dpiScaleArray[0];
-    }
-
     gWindowControlDesc.pWindowTitle = "Window and Resolution Controls";
     gWindowControlDesc.mStartPos = { pApp->mSettings.mWidth * 0.775f, pApp->mSettings.mHeight * 0.01f };
-    gWindowControlDesc.mStartSize = vec2(400.f, 750.f) / dpiScale;
+    gWindowControlDesc.mStartSize = vec2(400.f, 750.f);
     gWindowControlDesc.mFlags = UI_WINDOW_MINIMIZABLE | UI_WINDOW_MOVABLE | UI_WINDOW_SCALABLE | UI_WINDOW_BORDER |
                                 UI_WINDOW_INIT_HEIGHT_FIT | UI_WINDOW_INIT_MINIMIZED;
 

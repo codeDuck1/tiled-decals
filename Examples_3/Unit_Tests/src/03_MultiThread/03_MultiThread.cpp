@@ -669,7 +669,7 @@ public:
         {
             if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
 #if !defined(TARGET_IOS) && !defined(DURANGO) && !defined(ANDROID)
                 uiCheckbox("Show threads plot", &bShowThreadsPlot);
 #endif

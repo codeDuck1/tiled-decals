@@ -1325,14 +1325,14 @@ public:
             COMPILE_ASSERT(TF_ARRAY_COUNT(raytracingOptions) == RAYTRACING_TECHNIQUE_COUNT);
             if (RAYTRACING_TECHNIQUE_COUNT > 1)
             {
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Raytracing Technique", ALIGN_LEFT);
                 gRaytracingTechnique =
                     UI_WIDGET_GET_SELECTED(uiDropdown(raytracingOptions, TF_ARRAY_COUNT(raytracingOptions), gRaytracingTechnique));
             }
             else
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiLabel(raytracingOptions[0], ALIGN_LEFT);
             }
 
@@ -1342,7 +1342,7 @@ public:
             {
                 if (gRaytracingTechniqueSupported[RAY_QUERY])
                 {
-                    uiLayoutAutoRows(2);
+                    uiLayoutAutoTextRows(2);
                     uiLabel("Light Direction X", ALIGN_LEFT);
                     uiSliderFloat(&mLightDirection.x, -2.0f, 2.0f, 0.001f);
                     uiLabel("Light Direction Y", ALIGN_LEFT);
@@ -1353,7 +1353,7 @@ public:
             }
             else
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiLabel("Raytracing technique is not supported on this GPU", ALIGN_LEFT);
             }
         }

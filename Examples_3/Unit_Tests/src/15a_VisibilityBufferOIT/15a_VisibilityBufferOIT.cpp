@@ -4456,7 +4456,7 @@ public:
         {
             if (UI_WIDGET_IS_VISIBLE(uiCollapsingHeaderBegin("Transparent Alphas", true)))
             {
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Purple Flag", ALIGN_LEFT);
                 uiSliderFloat(&gFlagAlphaPurple, 0.0f, 1.0f, 0.01f);
                 uiLabel("Blue Flag", ALIGN_LEFT);
@@ -4470,15 +4470,15 @@ public:
 
 #ifdef ENABLE_STREAMING
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiCheckbox("Draw Debug Boxes", &gAppSettings.mDrawDebugBoxes);
                 uiCheckbox("Use Pixel Coverage", &gAppSettings.mUsePixelCoverage);
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Max live Textures", ALIGN_LEFT);
                 uiSliderUint(&gAppSettings.mLiveTexturesMaxCount, 0, (uint32_t)gTextureCount, 1);
             }
 #endif
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Update Simulation", &gAppSettings.mUpdateSimulation);
             uiCheckbox("Hold filtered results", &gAppSettings.mHoldFilteredResults);
             uiCheckbox("Async Compute", &gAppSettings.mAsyncCompute);
@@ -4497,14 +4497,14 @@ public:
                 static const int   outputModeNamesCount = sizeof(outputModeNames) / sizeof(outputModeNames[0]);
 
                 uiLabel(pGuiOutputSupportsHDRLabel, ALIGN_LEFT);
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Output Mode", ALIGN_LEFT);
                 int selected = gAppSettings.mOutputMode;
                 gAppSettings.mOutputMode = (OutputMode)UI_WIDGET_GET_SELECTED(uiDropdown(outputModeNames, outputModeNamesCount, selected));
             }
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Cinematic Camera walking", &gAppSettings.cameraWalking);
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Cinematic Camera walking: Speed", ALIGN_LEFT);
             uiSliderFloat(&gAppSettings.cameraWalkingSpeed, 0.0f, 3.0f, 0.01f);
 
@@ -4513,18 +4513,18 @@ public:
             // offset max angle for sun control so the light won't bleed with
             // small glancing angles, i.e., when lightDir is almost parallel to the plane
 
-            uiLayoutAutoRows(3);
+            uiLayoutAutoTextRows(3);
             uiLabel("Sun Control", ALIGN_LEFT);
             uiSliderFloat2(&gAppSettings.mSunControl, float2(-PI), float2(PI), float2(0.001f));
-            uiLayoutAutoRows(5);
+            uiLayoutAutoTextRows(5);
             uiLabel("Light Color & Intensity", ALIGN_LEFT);
             uiSliderFloat4(&gAppSettings.mLightColor, float4(0.0f), float4(30.0f), float4(0.01f));
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("ESM Control", ALIGN_LEFT);
             uiSliderFloat(&gAppSettings.mEsmControl, 0.0f, 400.0f, 0.01f);
             if (gAppSettings.mEnableGodray)
             {
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("God Ray : Scatter Factor", ALIGN_LEFT);
                 uiSliderFloat(&gGodRayConstant.mScatterFactor, 0.0f, 1.0f, 0.01f);
                 uiLabel("God Ray : Gaussian Blur Kernel Size", ALIGN_LEFT);
@@ -4532,7 +4532,7 @@ public:
                 uiLabel("God Ray : Gaussian Blur Sigma", ALIGN_LEFT);
                 uiSliderFloat(&gGaussianBlurSigma[0], 0.1f, 5.0f, 0.01f);
             }
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             uiCheckbox("Enable Random Point Lights", &gAppSettings.mRenderLocalLights);
 
             /************************************************************************/
@@ -4550,7 +4550,7 @@ public:
                 static const char* displayColorSpaceNames[] = { "ColorSpace Rec709", "ColorSpace Rec2020", "ColorSpace P3D65" };
                 static const int   displayColorSpaceNamesCount = sizeof(displayColorSpaceNames) / sizeof(displayColorSpaceNames[0]);
 
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 uiLabel("Display Color Range", ALIGN_LEFT);
                 int selected = gAppSettings.mDisplayColorRange;
                 gAppSettings.mDisplayColorRange =
@@ -4580,7 +4580,7 @@ public:
         {
             const uint32_t vtxPlotCount = gGeometryBufferVertexBufferCount;
 
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             if (UI_WIDGET_IS_CHANGED(uiCheckbox("Width relative to size", &gScaleGeometryPlots)))
             {
                 recreateGeometryBufferPlots(vtxPlotCount);
@@ -4671,7 +4671,7 @@ public:
                 }
                 ASSERT(textureCount <= TF_ARRAY_COUNT(VBRTs));
 
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 uiLabel("Debug RTs", ALIGN_LEFT);
                 uiLayoutSpaceBegin(LAYOUT_STATIC, 0, textureCount);
                 float startPosX = 0.0f;

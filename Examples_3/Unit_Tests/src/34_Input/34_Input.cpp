@@ -830,7 +830,7 @@ public:
 
         if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gWindowDesc)))
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Device Type: ", ALIGN_LEFT);
             uint32_t deviceTypeBefore = gChosenDeviceType;
             gChosenDeviceType = UI_WIDGET_GET_SELECTED(uiDropdown(gEnumNames, TF_ARRAY_COUNT(gEnumNames), gChosenDeviceType));
@@ -838,12 +838,12 @@ public:
             {
                 OnDeviceSwitch(NULL);
             }
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             if (UI_WIDGET_IS_CHANGED(uiCheckbox("Enable Rumble and Lights Test Sequence:", &gEnableRumbleAndLights)))
             {
                 OnLightsAndRumbleSwitch(NULL);
             }
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             uiLabel("Gamepad", ALIGN_LEFT);
             static const char* gamepadNames[MAX_GAMEPADS] = {};
             for (uint32_t i = 0; i < TF_ARRAY_COUNT(gamepadNames); ++i)

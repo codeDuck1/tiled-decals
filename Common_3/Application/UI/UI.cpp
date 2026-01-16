@@ -1139,7 +1139,8 @@ UIWidgetInteraction uiDropdown(const char* const* items, int count, int selected
     // TODO: determine how to define sizes of similar widgets
     struct nk_vec2 size = { 300, 300 };
     struct nk_rect bounds = nk_widget_bounds(getContext());
-    result.selected = nk_combo(getContext(), items, count, selected, 25, size);
+    int            itemHeight = (int)max(getContext()->style.font->height, DEFAULT_ROW_HEIGHT);
+    result.selected = nk_combo(getContext(), items, count, selected, itemHeight, size);
     // Draw arrow
     float           arrowSize = 12.0f;
     float           cx = bounds.x + bounds.w - arrowSize * 1.5f;
@@ -1217,7 +1218,7 @@ UIWidgetInteraction uiColorSliderRGBA8(uint32_t* color)
 
     if (nk_combo_begin_color(getContext(), newComboColor, nk_vec2(200, 400)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         struct nk_colorf comboColorf = nk_color_cf(newComboColor);
         changed |= (bool)nk_color_pick(getContext(), &comboColorf, NK_RGBA);
         nk_combo_end(getContext());
@@ -1268,7 +1269,7 @@ UIWidgetInteraction uiColorSliderRGBA32(float4* color)
 
     if (nk_combo_begin_color(getContext(), nk_rgba_cf(newComboColor), nk_vec2(200, 400)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         changed |= (bool)nk_color_pick(getContext(), &newComboColor, NK_RGBA);
         nk_combo_end(getContext());
     }
@@ -2599,7 +2600,7 @@ void uiUpdateContextMenu()
                     pItems = pItems[nextTab].mTabData.pMembers;
                 }
 
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
                 for (uint32_t i = 0; i < itemsCount; i++)
                 {
                     UIContextMenuItem item = pItems[i];
@@ -4550,9 +4551,6 @@ UIWindowInteraction uiBeginWidgetWindow(const UIWindowDesc* pDesc)
 
     UIWindowFlags     flags = pDesc->mFlags;
     struct nk_window* existingWindow = (struct nk_window*)uiFindWindowByTitle(pDesc->pWindowTitle);
-#if defined(TARGET_IOS) || defined(ANDROID)
-    flags |= UI_WINDOW_INIT_MINIMIZED;
-#endif
 
     flags |= pUserInterface->mCommonWindowFlags;
     if (!existingWindow)
@@ -5162,7 +5160,7 @@ void uiLayoutDynamicRows(float rowHeight, int colsPerRow) { nk_layout_row_dynami
 
 void uiLayoutDynamicTextRows(float rowHeight, int colsPerRow)
 {
-    uiLayoutDynamicRows(NK_MAX(pUserInterface->mFontHeight + 0.01f, rowHeight), colsPerRow);
+    uiLayoutDynamicRows(NK_MAX(pUserInterface->mFontHeight * pUserInterface->mFontDpiScale + 0.01f, rowHeight), colsPerRow);
 }
 
 void uiLayoutSetMinRowHeight(float minHeight) { nk_layout_set_min_row_height(getContext(), minHeight); }
@@ -6935,7 +6933,7 @@ void platformUpdateUserInterface(float deltaTime)
              pUserInterface->mHeight / 2 - pUserInterface->mGamepadWindowSelectionDesc.mStartSize.y / 2);
     if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&pUserInterface->mGamepadWindowSelectionDesc)))
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         int windowIndex = 0;
 
         nk_window* win = getContext()->end;
@@ -7205,6 +7203,8 @@ static void setDefaultStyle()
 
     // Spacing and padding
     struct nk_style* currStyle = &getContext()->style;
+    currStyle->window.scrollbar_size.x *= pUserInterface->mFontDpiScale;
+    currStyle->window.scrollbar_size.y *= pUserInterface->mFontDpiScale;
     currStyle->window.padding = nk_vec2(3, 3);
     currStyle->window.spacing = nk_vec2(3, 3);
     currStyle->window.group_padding = nk_vec2(2, 2);
@@ -7737,14 +7737,14 @@ void uiUpdateBasicWidget(WidgetData* pWidgetData, void* structData, bool* isWidg
 
         if (useLabel)
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             if (uiIsNextWidgetHovered())
                 *isWidgetHovered = true;
             uiLabel(labelBuf, ALIGN_LEFT);
         }
         else
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
         }
         *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat((float*)structData, min, max, pMember->mStepRate));
     }
@@ -7754,14 +7754,14 @@ void uiUpdateBasicWidget(WidgetData* pWidgetData, void* structData, bool* isWidg
 
         if (useLabel)
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             if (uiIsNextWidgetHovered())
                 *isWidgetHovered = true;
             uiLabel(labelBuf, ALIGN_LEFT);
         }
         else
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
         }
         int* v = (int*)structData;
         int  selected = *v;
@@ -7782,21 +7782,21 @@ void uiUpdateBasicWidget(WidgetData* pWidgetData, void* structData, bool* isWidg
 
             if (useLabel)
             {
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
                 if (uiIsNextWidgetHovered())
                     *isWidgetHovered = true;
                 uiLabel(labelBuf, ALIGN_LEFT);
             }
             else
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
             }
             *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderInt((int32_t*)structData, min, max, 1));
         }
     }
     else if (pWidgetData->mType == WIDGET_TYPE_CHECKBOX)
     {
-        uiLayoutAutoRows(1);
+        uiLayoutAutoTextRows(1);
         if (uiIsNextWidgetHovered())
             *isWidgetHovered = true;
         *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiCheckbox(labelBuf, (bool*)structData));
@@ -7808,14 +7808,14 @@ void uiUpdateBasicWidget(WidgetData* pWidgetData, void* structData, bool* isWidg
 
         if (useLabel)
         {
-            uiLayoutAutoRows(5);
+            uiLayoutAutoTextRows(5);
             if (uiIsNextWidgetHovered())
                 *isWidgetHovered = true;
             uiLabel(labelBuf, ALIGN_LEFT);
         }
         else
         {
-            uiLayoutAutoRows(4);
+            uiLayoutAutoTextRows(4);
         }
         float2* pMemberFloat2 = (float2*)structData;
         bool    changed = false;
@@ -7831,7 +7831,7 @@ void uiUpdateBasicWidget(WidgetData* pWidgetData, void* structData, bool* isWidg
         float3 min, max;
         getMemberMinMax(*pMember, &min, &max);
 
-        uiLayoutAutoRows(4);
+        uiLayoutAutoTextRows(4);
         if (uiIsNextWidgetHovered())
             *isWidgetHovered = true;
         uiLabel(labelBuf, ALIGN_LEFT);
@@ -7841,14 +7841,14 @@ void uiUpdateBasicWidget(WidgetData* pWidgetData, void* structData, bool* isWidg
     {
         if (useLabel)
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             if (uiIsNextWidgetHovered())
                 *isWidgetHovered = true;
             uiLabel(labelBuf, ALIGN_LEFT);
         }
         else
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
         }
         *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColor3Button((float3*)structData));
     }
@@ -7859,14 +7859,14 @@ void uiUpdateBasicWidget(WidgetData* pWidgetData, void* structData, bool* isWidg
 
         if (useLabel)
         {
-            uiLayoutAutoRows(5);
+            uiLayoutAutoTextRows(5);
             uiLabel(labelBuf, ALIGN_LEFT);
             if (uiIsNextWidgetHovered())
                 *isWidgetHovered = true;
         }
         else
         {
-            uiLayoutAutoRows(4);
+            uiLayoutAutoTextRows(4);
         }
         *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiSliderFloat4((float4*)structData, min, max, float4(pMember->mStepRate)));
     }
@@ -7874,14 +7874,14 @@ void uiUpdateBasicWidget(WidgetData* pWidgetData, void* structData, bool* isWidg
     {
         if (useLabel)
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             if (uiIsNextWidgetHovered())
                 *isWidgetHovered = true;
             uiLabel(labelBuf, ALIGN_LEFT);
         }
         else
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
         }
         *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiColorButton((float4*)structData));
     }
@@ -7901,14 +7901,14 @@ void uiUpdateBasicWidget(WidgetData* pWidgetData, void* structData, bool* isWidg
 
         if (useLabel)
         {
-            uiLayoutAutoRows(2);
+            uiLayoutAutoTextRows(2);
             if (uiIsNextWidgetHovered())
                 *isWidgetHovered = true;
             uiLabel(labelBuf, ALIGN_LEFT);
         }
         else
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
         }
         *isWidgetChanged = UI_WIDGET_IS_CHANGED(uiGradientColor4Button(&uiGradient));
     }
@@ -7939,7 +7939,7 @@ static void updateReflectedWidgetsImpl(WidgetData* widgetDatas, uint32_t startId
 
         if (!pMember->pType)
         {
-            uiLayoutAutoRows(1);
+            uiLayoutAutoTextRows(1);
             MAKE_TEXT_WIDGET("<Unreflected member type>", member.pName);
         }
         else

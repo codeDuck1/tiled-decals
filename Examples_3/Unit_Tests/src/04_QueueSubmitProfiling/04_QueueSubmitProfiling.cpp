@@ -881,7 +881,7 @@ public:
         {
             if (UI_WINDOW_IS_VISIBLE(uiBeginWidgetWindow(&gGuiWindowDesc)))
             {
-                uiLayoutAutoRows(1);
+                uiLayoutAutoTextRows(1);
 
                 const int scriptCount = sizeof(gTestScripts) / sizeof(gTestScripts[0]);
                 gCurrentScriptIndex = UI_WIDGET_GET_SELECTED(uiDropdown(gTestScripts, scriptCount, gCurrentScriptIndex));
@@ -891,7 +891,7 @@ public:
                     RunScript(NULL);
                 }
 
-                uiLayoutAutoRows(2);
+                uiLayoutAutoTextRows(2);
 
                 uiLabel("Vertex Layout", ALIGN_LEFT);
                 if (UI_WIDGET_IS_CHANGED(uiSliderUint(&gSphereLayoutType, 0, 1, 1)))
