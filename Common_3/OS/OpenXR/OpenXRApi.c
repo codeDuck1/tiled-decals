@@ -29,7 +29,9 @@
 
 #include <openxr/openxr_platform.h>
 #include <meta_openxr_preview/openxr_oculus_helpers.h>
-#include <android_native_app_glue.h>
+
+#include <game-activity/native_app_glue/android_native_app_glue.h>
+#include <game-activity/GameActivity.h>
 
 #define MAX_OPENXR_VIEWS 2
 #define LEFT_EYE_VIEW    0
@@ -56,7 +58,7 @@ typedef struct OpenXRApp
 
     XrFrameState mCurrentFrameState;
 #if defined(XR_USE_PLATFORM_ANDROID)
-    ANativeActivity* mAndroidActivity;
+    GameActivity* mAndroidActivity;
 #endif // XR_USE_PLATFORM_ANDROID
 
     XrSession mSession;
@@ -130,7 +132,7 @@ bool InitOpenXRLoader(struct android_app* pAndroidApp)
 
         XrLoaderInitInfoAndroidKHR loaderInitializeInfoAndroid = { XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR };
         loaderInitializeInfoAndroid.applicationVM = pOXR->mAndroidActivity->vm;
-        loaderInitializeInfoAndroid.applicationContext = pOXR->mAndroidActivity->clazz;
+        loaderInitializeInfoAndroid.applicationContext = pOXR->mAndroidActivity->javaGameActivity;
         result = xrInitializeLoaderKHR((XrLoaderInitInfoBaseHeaderKHR*)&loaderInitializeInfoAndroid);
     }
 
@@ -355,7 +357,7 @@ bool CreateOpenXRInstance(const char* appName)
 
     XrInstanceCreateInfoAndroidKHR instanceCreateInfoAndroid = { XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR };
     instanceCreateInfoAndroid.applicationVM = pOXR->mAndroidActivity->vm;
-    instanceCreateInfoAndroid.applicationActivity = pOXR->mAndroidActivity->clazz;
+    instanceCreateInfoAndroid.applicationActivity = pOXR->mAndroidActivity->javaGameActivity;
 
     XrInstanceCreateInfo instanceCreateInfo = { XR_TYPE_INSTANCE_CREATE_INFO };
     instanceCreateInfo.applicationInfo = appInfo;

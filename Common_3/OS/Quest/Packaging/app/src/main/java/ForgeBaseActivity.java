@@ -1,6 +1,6 @@
 package com.forge.unittest;
 
-import android.app.NativeActivity;
+import com.google.androidgamesdk.GameActivity;
 import android.os.Build;
 import android.content.Context;
 import android.util.Log;
@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.HashSet;
 import androidx.annotation.Keep;
 
-public class ForgeBaseActivity extends NativeActivity
+public class ForgeBaseActivity extends GameActivity
 {
     static { System.loadLibrary("ForgeGame"); }
 

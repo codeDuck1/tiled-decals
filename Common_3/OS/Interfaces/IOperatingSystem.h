@@ -53,7 +53,7 @@ typedef uint64_t uint64;
 
 #elif defined(__ANDROID__)
 #include <android/log.h>
-#include <android_native_app_glue.h>
+#include <game-activity/native_app_glue/android_native_app_glue.h>
 
 #elif defined(__linux__) && !defined(VK_USE_PLATFORM_GGP)
 #define VK_USE_PLATFORM_XLIB_KHR
@@ -145,9 +145,9 @@ typedef struct WindowHandle
 #if defined(_WIN32)
     HWND window;
 #elif defined(ANDROID)
-    ANativeWindow*   window;
-    ANativeActivity* activity;
-    AConfiguration*  configuration;
+    ANativeWindow*  window;
+    GameActivity*   activity;
+    AConfiguration* configuration;
 #elif defined(__APPLE__) || defined(NX64) || defined(ORBIS) || defined(PROSPERO)
     void*   window;
 #elif defined(VK_USE_PLATFORM_XCB_KHR)

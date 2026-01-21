@@ -41,8 +41,8 @@ extern "C"
     extern ResourceDirectoryInfo gResourceDirectories[RD_COUNT];
 }
 
-static ANativeActivity* pNativeActivity = NULL;
-static AAssetManager*   pAssetManager = NULL;
+static GameActivity*  pNativeActivity = NULL;
+static AAssetManager* pAssetManager = NULL;
 
 static bool gInitialized = false;
 
@@ -190,7 +190,7 @@ bool initFileSystem(FileSystemInitDesc* pDesc)
     }
     ASSERT(pDesc);
 
-    pNativeActivity = (ANativeActivity*)pDesc->pPlatformData;
+    pNativeActivity = (GameActivity*)pDesc->pPlatformData;
     ASSERT(pNativeActivity);
 
     pAssetManager = pNativeActivity->assetManager;

@@ -412,7 +412,7 @@ bool initWindowSystem(android_app* pAndroidApp, JNIEnv* pJavaEnv)
         return false;
     }
 
-    jobject windowManager = pJavaEnv->CallObjectMethod(pAndroidApp->activity->clazz, idNativeActivity_getWindowManager);
+    jobject windowManager = pJavaEnv->CallObjectMethod(pAndroidApp->activity->javaGameActivity, idNativeActivity_getWindowManager);
 
     if (!windowManager)
     {
