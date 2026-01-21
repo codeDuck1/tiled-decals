@@ -27,7 +27,8 @@
 #include "../../Utilities/Interfaces/IMath.h"
 #include "../Interfaces/IInput.h"
 
-#include <android_native_app_glue.h>
+#include <game-activity/native_app_glue/android_native_app_glue.h>
+#include <game-activity/GameActivity.h>
 #include <android/input.h>
 
 #if !defined(QUEST_VR)
@@ -325,10 +326,10 @@ static void GameControllerStatusCallback(const int32_t controllerIndex, const Pa
 /************************************************************************/
 // Keyboard
 /************************************************************************/
-static void ProcessKey(AInputEvent* event)
+static void ProcessKey(GameActivityKeyEvent* keyEvent)
 {
-    int32_t         keyCode = AKeyEvent_getKeyCode(event);
-    int32_t         action = AKeyEvent_getAction(event);
+    int32_t         keyCode = keyEvent->keyCode;
+    int32_t         action = keyEvent->action;
     const bool      pressed = AKEY_EVENT_ACTION_DOWN == action;
     const InputEnum key = (keyCode >= 0 && keyCode < TF_ARRAY_COUNT(gKeyCodeMap)) ? gKeyCodeMap[keyCode] : INPUT_NONE;
     if (key != INPUT_NONE)
@@ -390,6 +391,31 @@ void platformUpdateLastInputState(android_app* app)
     gInputValues[MOUSE_DY] = 0;
 }
 
+static uint64_t gActiveAxisIds = 0;
+
+static void CheckForNewAxis()
+{
+    // Tell GameActivity about any new axis ids so it reports
+    // their events
+    const uint64_t activeAxisIds = Paddleboat_getActiveAxisMask();
+    uint64_t       newAxisIds = activeAxisIds ^ gActiveAxisIds;
+
+    if (newAxisIds != 0)
+    {
+        gActiveAxisIds = activeAxisIds;
+        int32_t currentAxisId = 0;
+        while (newAxisIds != 0)
+        {
+            if ((newAxisIds & 1) != 0)
+            {
+                GameActivityPointerAxes_enableAxis(currentAxisId);
+            }
+            ++currentAxisId;
+            newAxisIds >>= 1;
+        }
+    }
+}
+
 void platformUpdateInput(android_app* app, JNIEnv* env, uint32_t width, uint32_t height, float dt)
 {
 #if defined(ENABLE_PADDLEBOAT)
@@ -436,145 +462,188 @@ void platformInputOnStop(JNIEnv* env)
 #endif
 }
 
-int32_t platformInputEvent(struct android_app* app, AInputEvent* event)
+static void ProcessKeyEvent(GameActivityKeyEvent* keyEvent)
 {
-#if defined(ENABLE_PADDLEBOAT)
-    if (Paddleboat_isInitialized())
-    {
-        if (Paddleboat_processInputEvent(event))
-        {
-            return 1;
-        }
-    }
-#endif
-
-    const int32_t type = AInputEvent_getType(event);
-    const int32_t source = AInputEvent_getSource(event);
+    const int32_t source = keyEvent->source;
     const bool    joystick = (source & AINPUT_SOURCE_JOYSTICK);
     const bool    gamepad = (source & AINPUT_SOURCE_GAMEPAD);
-    const bool    touchscreen = (source & (AINPUT_SOURCE_TOUCHSCREEN | AINPUT_SOURCE_STYLUS));
-    const bool    mouse = (source & AINPUT_SOURCE_MOUSE);
     const bool    keyboard = (source & AINPUT_SOURCE_KEYBOARD);
 
-    if (!joystick && !gamepad && !touchscreen && !keyboard && !mouse)
+    if (joystick || gamepad || keyboard)
     {
-        return 0;
+        ProcessKey(keyEvent);
     }
 
-    if (AINPUT_EVENT_TYPE_KEY == type)
+    if (AKEYCODE_BACK == keyEvent->keyCode && AKEY_EVENT_ACTION_UP == keyEvent->action)
     {
-        if (joystick || gamepad || keyboard)
+        extern void setBackKeyPressed(bool);
+        setBackKeyPressed(true);
+    }
+}
+
+static void ProcessMotionEvent(GameActivityMotionEvent* motionEvent)
+{
+    const int32_t source = motionEvent->source;
+    const int32_t action = motionEvent->action;
+    const int32_t motionAction = action & AMOTION_EVENT_ACTION_MASK;
+
+    const bool touchscreen = (source & (AINPUT_SOURCE_TOUCHSCREEN | AINPUT_SOURCE_STYLUS));
+    const bool mouse = (source & AINPUT_SOURCE_MOUSE);
+
+    // Treat tap as click
+    if (touchscreen || mouse)
+    {
+        int32_t pointerIndex = (action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
+
+        if (AMOTION_EVENT_ACTION_DOWN == motionAction || AMOTION_EVENT_ACTION_UP == motionAction)
         {
-            ProcessKey(event);
+            static int32_t previousButtonState = 0;
+            int32_t        buttonState = motionEvent->buttonState;
+
+            const bool pressed = (AMOTION_EVENT_ACTION_DOWN == motionAction);
+            if (!pressed)
+            {
+                buttonState = previousButtonState;
+            }
+            if (!buttonState || (buttonState & AMOTION_EVENT_BUTTON_PRIMARY))
+            {
+                gInputValues[MOUSE_1] = pressed;
+            }
+            if (buttonState & AMOTION_EVENT_BUTTON_SECONDARY)
+            {
+                gInputValues[MOUSE_2] = pressed;
+            }
+            if (buttonState & AMOTION_EVENT_BUTTON_TERTIARY)
+            {
+                gInputValues[MOUSE_3] = pressed;
+            }
+
+            previousButtonState = buttonState;
+        }
+        if (AMOTION_EVENT_ACTION_SCROLL == motionAction)
+        {
+            const GameActivityPointerAxes* pointer = &motionEvent->pointers[pointerIndex];
+            float                          scroll = GameActivityPointerAxes_getAxisValue(pointer, AMOTION_EVENT_AXIS_VSCROLL);
+
+            if (scroll > 0.0f)
+            {
+                gInputValues[MOUSE_WHEEL_UP] = true;
+            }
+            else
+            {
+                gInputValues[MOUSE_WHEEL_DOWN] = true;
+            }
         }
     }
-    else if (AINPUT_EVENT_TYPE_MOTION == type)
-    {
-        int32_t action = AMotionEvent_getAction(event);
-        int32_t motionAction = action & AMOTION_EVENT_ACTION_MASK;
-        // Treat tap as click
-        if (touchscreen || mouse)
-        {
-            int32_t pointerIndex = (action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
-
-            if (AMOTION_EVENT_ACTION_DOWN == motionAction || AMOTION_EVENT_ACTION_UP == motionAction)
-            {
-                static int32_t previousButtonState = 0;
-                int32_t        buttonState = AMotionEvent_getButtonState(event);
-
-                const bool pressed = (AMOTION_EVENT_ACTION_DOWN == motionAction);
-                if (!pressed)
-                {
-                    buttonState = previousButtonState;
-                }
-                if (!buttonState || (buttonState & AMOTION_EVENT_BUTTON_PRIMARY))
-                {
-                    gInputValues[MOUSE_1] = pressed;
-                }
-                if (buttonState & AMOTION_EVENT_BUTTON_SECONDARY)
-                {
-                    gInputValues[MOUSE_2] = pressed;
-                }
-                if (buttonState & AMOTION_EVENT_BUTTON_TERTIARY)
-                {
-                    gInputValues[MOUSE_3] = pressed;
-                }
-
-                previousButtonState = buttonState;
-            }
-            if (AMOTION_EVENT_ACTION_SCROLL == motionAction)
-            {
-                float scroll = AMotionEvent_getAxisValue(event, AMOTION_EVENT_AXIS_VSCROLL, pointerIndex);
-                if (scroll > 0.0f)
-                {
-                    gInputValues[MOUSE_WHEEL_UP] = true;
-                }
-                else
-                {
-                    gInputValues[MOUSE_WHEEL_DOWN] = true;
-                }
-            }
-        }
 
 #if defined(ENABLE_FORGE_TOUCH_INPUT)
-        if (touchscreen)
+    if (touchscreen)
+    {
+        const uint32_t maxPointerCount = 8;
+
+        int32_t    pointerIndex = INT32_MAX;
+        TouchPhase phase;
+
+        switch (motionAction)
         {
-            const uint32_t maxPointerCount = 8;
+        case AMOTION_EVENT_ACTION_DOWN:
+        case AMOTION_EVENT_ACTION_POINTER_DOWN:
+        {
+            pointerIndex = (action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
+            phase = TOUCH_BEGAN;
+            break;
+        }
+        case AMOTION_EVENT_ACTION_MOVE:
+        {
+            const uint32_t pointerCount = motionEvent->pointerCount;
+            for (uint32_t i = 0; (i < pointerCount) && (i < maxPointerCount); ++i)
+            {
+                const GameActivityPointerAxes* pointerAxes = &motionEvent->pointers[i];
+                int32_t                        x = (int32_t)GameActivityPointerAxes_getAxisValue(pointerAxes, AMOTION_EVENT_AXIS_X);
+                int32_t                        y = (int32_t)GameActivityPointerAxes_getAxisValue(pointerAxes, AMOTION_EVENT_AXIS_Y);
 
-            int32_t    pointerIndex = INT32_MAX;
-            TouchPhase phase;
-
-            switch (motionAction)
-            {
-            case AMOTION_EVENT_ACTION_DOWN:
-            case AMOTION_EVENT_ACTION_POINTER_DOWN:
-            {
-                pointerIndex = (action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
-                phase = TOUCH_BEGAN;
-                break;
-            }
-            case AMOTION_EVENT_ACTION_MOVE:
-            {
-                const uint32_t pointerCount = AMotionEvent_getPointerCount(event);
-                for (uint32_t i = 0; (i < pointerCount) && (i < maxPointerCount); ++i)
-                {
-                    int32_t    pointerId = AMotionEvent_getPointerId(event, i);
-                    int32_t    x = (int32_t)(AMotionEvent_getX(event, i));
-                    int32_t    y = (int32_t)(AMotionEvent_getY(event, i));
-                    TouchEvent touch = {};
-                    touch.mId = pointerId;
-                    touch.mPhase = TOUCH_MOVED;
-                    touch.mPos[0] = x;
-                    touch.mPos[1] = y;
-                    AddTouchEvent(touch);
-                }
-                break;
-            }
-            case AMOTION_EVENT_ACTION_CANCEL:
-            case AMOTION_EVENT_ACTION_UP:
-            case AMOTION_EVENT_ACTION_POINTER_UP:
-            {
-                pointerIndex = (action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
-                phase = TOUCH_ENDED;
-                break;
-            }
-            }
-
-            if (pointerIndex != INT32_MAX)
-            {
-                int32_t    pointerId = AMotionEvent_getPointerId(event, pointerIndex);
-                int32_t    x = (int32_t)(AMotionEvent_getX(event, pointerIndex));
-                int32_t    y = (int32_t)(AMotionEvent_getY(event, pointerIndex));
                 TouchEvent touch = {};
-                touch.mId = pointerId;
-                touch.mPhase = phase;
+                touch.mId = pointerAxes->id;
+                touch.mPhase = TOUCH_MOVED;
                 touch.mPos[0] = x;
                 touch.mPos[1] = y;
                 AddTouchEvent(touch);
             }
+            break;
         }
+        case AMOTION_EVENT_ACTION_CANCEL:
+        case AMOTION_EVENT_ACTION_UP:
+        case AMOTION_EVENT_ACTION_POINTER_UP:
+        {
+            pointerIndex = (action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
+            phase = TOUCH_ENDED;
+            break;
+        }
+        }
+
+        if (pointerIndex != INT32_MAX)
+        {
+            const GameActivityPointerAxes* pointerAxes = &motionEvent->pointers[pointerIndex];
+            int32_t                        x = (int32_t)GameActivityPointerAxes_getAxisValue(pointerAxes, AMOTION_EVENT_AXIS_X);
+            int32_t                        y = (int32_t)GameActivityPointerAxes_getAxisValue(pointerAxes, AMOTION_EVENT_AXIS_Y);
+
+            TouchEvent touch = {};
+            touch.mId = pointerAxes->id;
+            touch.mPhase = phase;
+            touch.mPos[0] = x;
+            touch.mPos[1] = y;
+            AddTouchEvent(touch);
+        }
+    }
 #endif
+}
+
+void platformHandleInputEvents(struct android_app* app)
+{
+    CheckForNewAxis();
+    android_input_buffer* ib = android_app_swap_input_buffers(app);
+    if (!ib)
+    {
+        return;
     }
 
-    return 0;
+#if defined(ENABLE_PADDLEBOAT)
+    const bool paddleboatReady = Paddleboat_isInitialized();
+#endif
+
+    // Key events (joystick, gamepad, keyboard)
+    if (ib->keyEventsCount > 0)
+    {
+        for (uint64_t i = 0; i < ib->keyEventsCount; ++i)
+        {
+            GameActivityKeyEvent* keyEvent = &ib->keyEvents[i];
+
+#if defined(ENABLE_PADDLEBOAT)
+            if (paddleboatReady && Paddleboat_processGameActivityKeyInputEvent(keyEvent, sizeof(GameActivityKeyEvent)))
+            {
+                continue;
+            }
+#endif
+            ProcessKeyEvent(keyEvent);
+        }
+        android_app_clear_key_events(ib);
+    }
+
+    // Motion events (mouse, touch)
+    if (ib->motionEventsCount > 0)
+    {
+        for (uint64_t i = 0; i < ib->motionEventsCount; ++i)
+        {
+            GameActivityMotionEvent* motionEvent = &ib->motionEvents[i];
+
+#if defined(ENABLE_PADDLEBOAT)
+            if (paddleboatReady && Paddleboat_processGameActivityMotionInputEvent(motionEvent, sizeof(GameActivityMotionEvent)))
+            {
+                continue;
+            }
+#endif
+            ProcessMotionEvent(motionEvent);
+        }
+        android_app_clear_motion_events(ib);
+    }
 }

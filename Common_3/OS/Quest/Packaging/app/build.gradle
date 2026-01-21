@@ -87,6 +87,8 @@ android {
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
     implementation 'androidx.appcompat:appcompat:1.0.2'
+	implementation 'androidx.core:core:1.5.0'
+	implementation "androidx.games:games-activity:4.0.0"
 }
 
 buildDir = MSBUILD_ANDROID_GRADLE_BUILD_OUTPUT_DIR

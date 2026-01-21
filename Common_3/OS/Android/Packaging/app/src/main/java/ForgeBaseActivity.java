@@ -2,7 +2,7 @@ package com.forge.unittest;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.NativeActivity;
+import com.google.androidgamesdk.GameActivity;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.pm.ActivityInfo;
@@ -24,7 +24,7 @@ import java.util.Timer;
 import java.util.TimerTask;
 import androidx.annotation.Keep;
 
-public class ForgeBaseActivity extends NativeActivity
+public class ForgeBaseActivity extends GameActivity
 {
     private Activity activity;
 

@@ -107,6 +107,8 @@ CpuInfo* getCpuInfo() { return &gCpu; }
 
 OSInfo* getOsInfo() { return &gOsInfo; }
 
+void setBackKeyPressed(bool pressed) { gBackKeyPressed = pressed; }
+
 extern "C"
 {
     JNIEXPORT void JNICALL TF_ANDROID_JAVA_NATIVE_EVENT(ForgeBaseActivity, nativeThermalEvent)(JNIEnv* env, jobject obj, jint status);
@@ -211,7 +213,7 @@ bool getBenchmarkArguments(android_app* pAndroidApp, JNIEnv* pJavaEnv, int& fram
     if (!pAndroidApp || !pAndroidApp->activity || !pAndroidApp->activity->vm || !pJavaEnv)
         return false;
 
-    jobject me = pAndroidApp->activity->clazz;
+    jobject me = pAndroidApp->activity->javaGameActivity;
 
     jclass    acl = pJavaEnv->GetObjectClass(me); // class pointer of NativeActivity
     jmethodID giid = pJavaEnv->GetMethodID(acl, "getIntent", "()Landroid/content/Intent;");
@@ -248,7 +250,7 @@ bool getBenchmarkArguments(android_app* pAndroidApp, JNIEnv* pJavaEnv, int& fram
     return argumentsPassed;
 }
 
-void onStart(ANativeActivity* activity) { printf("start\b"); }
+void onStart(GameActivity* activity) { printf("start\b"); }
 
 //------------------------------------------------------------------------
 // OPERATING SYSTEM INTERFACE FUNCTIONS
@@ -280,7 +282,7 @@ void errorMessagePopup(const char* title, const char* msg, WindowHandle* handle,
         return;
     }
 
-    jclass    clazz = jni->GetObjectClass(handle->activity->clazz);
+    jclass    clazz = jni->GetObjectClass(handle->activity->javaGameActivity);
 #if !defined(BROWSERSTACK_TESTING)
     jmethodID methodID = jni->GetMethodID(clazz, "showAlert", "(Ljava/lang/String;Ljava/lang/String;)V");
     if (!methodID)
@@ -302,7 +304,7 @@ void errorMessagePopup(const char* title, const char* msg, WindowHandle* handle,
     jstring jTitle = jni->NewStringUTF(title);
     jstring jMessage = jni->NewStringUTF(msg);
 
-    jni->CallVoidMethod(handle->activity->clazz, methodID, jTitle, jMessage);
+    jni->CallVoidMethod(handle->activity->javaGameActivity, methodID, jTitle, jMessage);
 
     jni->DeleteLocalRef(jTitle);
     jni->DeleteLocalRef(jMessage);
@@ -337,7 +339,7 @@ bool initBaseSubsystems(IApp* app)
     platformInitWindowSystem(gWindowDesc);
     pApp->pWindow = gWindowDesc;
 
-    platformInitInput(pMainJavaEnv, gWindowDesc->handle.activity->clazz);
+    platformInitInput(pMainJavaEnv, gWindowDesc->handle.activity->javaGameActivity);
 
 #ifdef ENABLE_FORGE_FONTS
     if (!platformInitFontSystem())
@@ -569,11 +571,11 @@ void queryAndSetRefreshRates(JNIEnv* pJNI, android_app* android_app)
 {
     ASSERT(pJNI != NULL);
 
-    ANativeActivity* activity = android_app->activity;
+    GameActivity* activity = android_app->activity;
 
-    jclass      cls = pJNI->GetObjectClass(activity->clazz);
+    jclass      cls = pJNI->GetObjectClass(activity->javaGameActivity);
     jmethodID   methodID = pJNI->GetMethodID(cls, "getSupportedRefreshRates", "()[F");
-    jfloatArray refreshRates = (jfloatArray)pJNI->CallObjectMethod(activity->clazz, methodID);
+    jfloatArray refreshRates = (jfloatArray)pJNI->CallObjectMethod(activity->javaGameActivity, methodID);
 
     if (refreshRates != NULL)
     {
@@ -601,12 +603,12 @@ void setRefreshRate(JNIEnv* pJNI, android_app* android_app, float refreshRateInM
 {
     ASSERT(pJNI != NULL);
 
-    ANativeActivity* activity = android_app->activity;
-    jobject          surfaceHandle = ANativeWindow_toSurface(pJNI, android_app->window);
+    GameActivity* activity = android_app->activity;
+    jobject       surfaceHandle = ANativeWindow_toSurface(pJNI, android_app->window);
 
-    jclass    cls = pJNI->GetObjectClass(activity->clazz);
+    jclass    cls = pJNI->GetObjectClass(activity->javaGameActivity);
     jmethodID methodID = pJNI->GetMethodID(cls, "setRefreshRate", "(Landroid/view/Surface;F)V");
-    pJNI->CallVoidMethod(activity->clazz, methodID, surfaceHandle, refreshRateInMs);
+    pJNI->CallVoidMethod(activity->javaGameActivity, methodID, surfaceHandle, refreshRateInMs);
 
     pJNI->DeleteLocalRef(surfaceHandle);
 }
@@ -629,42 +631,41 @@ static void OnBackKeyPressed(android_app* app)
         return;
     }
 
-    jclass    clazz = jni->GetObjectClass(app->activity->clazz);
+    jclass    clazz = jni->GetObjectClass(app->activity->javaGameActivity);
     jmethodID methodID = jni->GetMethodID(clazz, "onBackKeyPressed", "()V");
     if (!methodID)
     {
         LOGF(LogLevel::eERROR, "Could not find method \'onBackKeyPressed\' in activity class");
         return;
     }
-    jni->CallVoidMethod(app->activity->clazz, methodID);
+    jni->CallVoidMethod(app->activity->javaGameActivity, methodID);
     app->activity->vm->DetachCurrentThread();
 }
 
-static int32_t HandleInputEvent(struct android_app* app, AInputEvent* event)
+static void HandleInputEvent(struct android_app* app)
 {
-    const int32_t keyCode = AKeyEvent_getKeyCode(event);
-    const int32_t action = AKeyEvent_getAction(event);
-
     // Quest input is handled by OpenXR
 #ifndef QUEST_VR
-    extern int32_t platformInputEvent(struct android_app*, AInputEvent*);
-    if (platformInputEvent(app, event))
-    {
-        return 1;
-    }
+    extern void platformHandleInputEvents(struct android_app*);
+    platformHandleInputEvents(app);
 #endif
-
-    if (AKEYCODE_BACK == keyCode && AKEY_EVENT_ACTION_UP == action)
-    {
-        gBackKeyPressed = true;
-        return 0;
-    }
-
-    return 0;
 }
 
 int          IApp::argc;
 const char** IApp::argv;
+
+#if defined(QUEST_VR)
+static inline bool QuestKeyFilter(const GameActivityKeyEvent* event)
+{
+    // Return false to let the system handle volume buttons (filters them out of your buffer)
+    if (AKEYCODE_HOME == event->keyCode || AKEYCODE_VOLUME_UP == event->keyCode || AKEYCODE_VOLUME_DOWN == event->keyCode)
+    {
+        return false;
+    }
+    // Return true to receive all other keys (like Back, Gamepad buttons, etc.)
+    return true;
+}
+#endif
 
 int AndroidMain(void* param, IApp* app)
 {
@@ -676,6 +677,15 @@ int AndroidMain(void* param, IApp* app)
     }
 
     struct android_app* android_app = (struct android_app*)param;
+
+    // This is needed for controller events to be passed to paddleboat as motion events.
+    android_app_set_motion_event_filter(android_app, NULL);
+#if defined(QUEST_VR)
+    // Don't try to handle the Home, Volume Up and Volume Down buttons.
+    android_app_set_key_event_filter(android_app, QuestKeyFilter);
+#else
+    android_app_set_key_event_filter(android_app, NULL);
+#endif
 
     FileSystemInitDesc fsDesc = {};
     fsDesc.pPlatformData = android_app->activity;
@@ -708,7 +718,7 @@ int AndroidMain(void* param, IApp* app)
     pApp = app;
     pWindowAppRef = app;
 
-    MemoryAdvice_ErrorCode code = MemoryAdvice_init(pMainJavaEnv, gWindow.handle.activity->clazz);
+    MemoryAdvice_ErrorCode code = MemoryAdvice_init(pMainJavaEnv, gWindow.handle.activity->javaGameActivity);
     if (code == MEMORYADVICE_ERROR_OK)
     {
         code = MemoryAdvice_registerWatcher(1000.0f, memoryStateWatcherCallback, NULL);
@@ -758,7 +768,6 @@ int AndroidMain(void* param, IApp* app)
 #endif
 
     // Set the callback to process input events
-    android_app->onInputEvent = HandleInputEvent;
 
     if (!initBaseSubsystems(pApp))
     {
@@ -770,7 +779,6 @@ int AndroidMain(void* param, IApp* app)
         if (pApp->mUnsupported)
         {
             android_app->onAppCmd = NULL;
-            android_app->onInputEvent = NULL;
             static int popupClosed = 0;
             errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "", &pApp->pWindow->handle,
                               []() { popupClosed = 1; });
@@ -780,7 +788,7 @@ int AndroidMain(void* param, IApp* app)
             sleep(5); // logcat may "reorder" messages, this can break testing with apps that very quickly open and exit
 #endif
 
-            ANativeActivity_finish(android_app->activity);
+            GameActivity_finish(android_app->activity);
             processAllEvents(android_app, &windowReady, &android_app->destroyRequested);
 
             exitLog();
@@ -826,15 +834,11 @@ int AndroidMain(void* param, IApp* app)
         {
             if (source != NULL)
             {
-#if defined(QUEST_VR)
-                // Don't try to handle the Home, Volume Up and Volume Down buttons.
-                if (source->process != android_app->inputPollSource.process)
-                    source->process(android_app, source);
-#else
                 source->process(android_app, source);
-#endif
             }
         }
+
+        HandleInputEvent(android_app);
 
 #if defined(QUEST_VR)
         bool xrSessionStarted = PollOpenXREvent(&gShutdownRequested);
@@ -867,7 +871,7 @@ int AndroidMain(void* param, IApp* app)
 
         if (gShutdownRequested && !android_app->destroyRequested)
         {
-            ANativeActivity_finish(android_app->activity);
+            GameActivity_finish(android_app->activity);
             pApp->mSettings.mQuit = true;
             continue;
         }
@@ -906,7 +910,6 @@ int AndroidMain(void* param, IApp* app)
                     if (pApp->mUnsupported)
                     {
                         android_app->onAppCmd = NULL;
-                        android_app->onInputEvent = NULL;
                         static int popupClosed = 0;
                         errorMessagePopup("Application unsupported", pApp->pUnsupportedReason ? pApp->pUnsupportedReason : "",
                                           &pApp->pWindow->handle, []() { popupClosed = 1; });
@@ -916,7 +919,7 @@ int AndroidMain(void* param, IApp* app)
                         sleep(5); // logcat may "reorder" messages, this can break testing with apps that very quickly open and exit
 #endif
 
-                        ANativeActivity_finish(android_app->activity);
+                        GameActivity_finish(android_app->activity);
                         processAllEvents(android_app, &windowReady, &android_app->destroyRequested);
 
                         exitLog();
@@ -1012,7 +1015,7 @@ int AndroidMain(void* param, IApp* app)
         // wait for the automated testing if it hasn't managed to finish in time
         if (gAutomatedTestingScriptsFinished && testingFrameCount >= targetFrameCount)
         {
-            ANativeActivity_finish(android_app->activity);
+            GameActivity_finish(android_app->activity);
             pApp->mSettings.mQuit = true;
         }
         testingFrameCount++;

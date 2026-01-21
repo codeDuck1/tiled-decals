@@ -5,9 +5,6 @@
     <UseQuest>true</UseQuest>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(ConfigurationType)' == 'Application'">
-    <ClCompile Include="$(TheForgeRoot)Common_3\OS\Android\android_native_app_glue.c" />
-  </ItemGroup>
   <ItemDefinitionGroup>
     <ClCompile>
         <AdditionalIncludeDirectories>
@@ -18,7 +15,6 @@
         <PreprocessorDefinitions>ANDROID_ARM_NEON;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
-      <AdditionalOptions>-u ANativeActivity_onCreate %(AdditionalOptions)</AdditionalOptions>
       <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <LibraryDependencies>atomic;android;log;GLESv2;EGL</LibraryDependencies>
     </Link>
@@ -94,6 +90,7 @@
         $(TheForgeRoot)Common_3\OS\ThirdParty\OpenSource\agdk\libs\arm64-v8a_cpp_static_Release\libmemory_advice_static.a;
         $(TheForgeRoot)Common_3\OS\ThirdParty\OpenSource\agdk\libs\arm64-v8a_cpp_static_Release\libswappy_static.a;
         $(TheForgeRoot)Common_3\OS\ThirdParty\OpenSource\agdk\libs\arm64-v8a_cpp_static_Release\libpaddleboat_static.a;
+        $(TheForgeRoot)Common_3\OS\ThirdParty\OpenSource\agdk\libs\arm64-v8a_cpp_static_Release\libgame-activity_static.a;
         $(SolutionDir)$(Platform)\$(Configuration)\ozz_animation\$(PlatformTarget)\libozz_animation.a;
         $(SolutionDir)$(Platform)\$(Configuration)\ozz_base\$(PlatformTarget)\libozz_base.a;
         $(SolutionDir)$(Platform)\$(Configuration)\OS\$(PlatformTarget)\libOS.a;

@@ -5368,8 +5368,8 @@ void addSwapChain(Renderer* pRenderer, const SwapChainDesc* pDesc, SwapChain** p
         JNIEnv* pJavaEnv = NULL;
         AndroidAttachToCurrentThread(&gWindow, &pJavaEnv);
 
-        SwappyVk_initAndGetRefreshCycleDuration(pJavaEnv, gWindow.handle.activity->clazz, pRenderer->pGpu->mVk.pGpu, pRenderer->mVk.pDevice,
-                                                vkSwapchain, &refreshDuration);
+        SwappyVk_initAndGetRefreshCycleDuration(pJavaEnv, gWindow.handle.activity->javaGameActivity, pRenderer->pGpu->mVk.pGpu,
+                                                pRenderer->mVk.pDevice, vkSwapchain, &refreshDuration);
         SwappyVk_setAutoSwapInterval(false);
         // Don't swap faster than the monitor refresh rate
         SwappyVk_setSwapIntervalNS(pRenderer->mVk.pDevice, vkSwapchain, MAX(refreshDuration, gSwapIntervalNS));
