@@ -266,6 +266,12 @@ struct UniformDataSkybox
     vec3 mCamPos;
 };
 
+struct UniformDataDecal
+{
+    mat4 inverseWorld;
+    vec4 color;
+};
+
 int gGodrayScale = 2;
 
 // Define different geometry sets (opaque and alpha tested geometry)
@@ -281,6 +287,7 @@ struct PerFrameData
     PerFrameConstantsData gPerFrameUniformData = {};
     VBViewConstantsData   gVBViewUniformData = {};
     UniformDataSkybox     gUniformDataSky;
+    UniformDataDecal      gUniformDataDecal;
 
     // These are just used for statistical information
     uint32_t gTotalClusters = 0;
@@ -489,6 +496,10 @@ FontDrawDesc gFrameTimeDraw;
 uint32_t     gFontID = 0;
 
 Texture* gNullTextureResource = NULL;
+
+// for decals
+Texture* pDecalTexture1 = NULL;
+Buffer*  pUniformBufferDecal[gDataBufferCount] = { NULL };
 
 /************************************************************************/
 ICamera*  pCamera = NULL;
@@ -762,6 +773,15 @@ public:
         skyboxTriDesc.pFileName = "SanMiguel_3/daytime_cube.tex";
         skyboxTriDesc.ppTexture = &pSkybox;
         addResource(&skyboxTriDesc, NULL);
+
+        /************************************************************************/
+        // Load resources for decal
+        /************************************************************************/
+        TextureLoadDesc decalDesc = {};
+        decalDesc.pFileName = "TheForge.tex";
+        decalDesc.ppTexture = &pDecalTexture1;
+        addResource(&decalDesc, NULL);
+
         /************************************************************************/
         // Load the scene using the SceneLoader class
         /************************************************************************/
@@ -964,6 +984,7 @@ public:
         removeResource(gNullTextureResource);
 
         removeResource(pSkybox);
+        removeResource(pDecalTexture1);
         removeTriangleFilteringBuffers();
 
         exitProfiler();
@@ -1651,6 +1672,11 @@ public:
             memcpy(update.pMappedData, &gPerFrame[frameIdx].gUniformDataSky, sizeof(gPerFrame[frameIdx].gUniformDataSky));
             endUpdateResource(&update);
 
+            update = { pUniformBufferDecal[frameIdx] };
+            beginUpdateResource(&update);
+            memcpy(update.pMappedData, &gPerFrame[frameIdx].gUniformDataDecal, sizeof(gPerFrame[frameIdx].gUniformDataDecal));
+            endUpdateResource(&update);
+
             /************************************************************************/
             /************************************************************************/
             // Get command list to store rendering commands for this frame
@@ -1886,12 +1912,17 @@ public:
         persistentSetParams[15].ppTextures = &pIntermediateRenderTarget->pTexture;
         persistentSetParams[16].mIndex = SRT_RES_IDX(SrtData, Persistent, gGodRayTex);
         persistentSetParams[16].ppTextures = &pRenderTargetGodRay[0]->pTexture;
-        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 17, persistentSetParams);
+
+        // for decals
+        persistentSetParams[17].mIndex = SRT_RES_IDX(SrtData, Persistent, gDecalTex);
+        persistentSetParams[17].ppTextures = &pDecalTexture1;
+
+        updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 18, persistentSetParams);
 
         // per frame set
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            const uint32_t perFrameParameterCount = 7;
+            const uint32_t perFrameParameterCount = 8;
             DescriptorData perFrameSetParams[perFrameParameterCount] = {};
             perFrameSetParams[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gPerFrameConstants);
             perFrameSetParams[0].ppBuffers = &pPerFrameUniformBuffers[i];
@@ -1907,6 +1938,11 @@ public:
             perFrameSetParams[5].ppBuffers = &pVBDepthBuffer[i];
             perFrameSetParams[6].mIndex = SRT_RES_IDX(SrtData, PerFrame, gUniformCameraSky);
             perFrameSetParams[6].ppBuffers = &pUniformBufferSky[i];
+
+            // for decals
+            perFrameSetParams[7].mIndex = SRT_RES_IDX(SrtData, PerFrame, gDecalParams);
+            perFrameSetParams[7].ppBuffers = &pUniformBufferDecal[i];
+            
             updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, perFrameParameterCount, perFrameSetParams);
         }
 
@@ -2731,6 +2767,21 @@ public:
             skyDataBufferDesc.ppBuffer = &pUniformBufferSky[frameIdx];
             addResource(&skyDataBufferDesc, NULL);
         }
+
+        // for decals
+        BufferLoadDesc decalDataBufferDesc = {};
+        decalDataBufferDesc.mDesc.mSize = sizeof(UniformDecalData);
+        decalDataBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        decalDataBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
+        decalDataBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+        decalDataBufferDesc.pData = NULL;
+        decalDataBufferDesc.mDesc.pName = "Decal Uniforms";
+        for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
+        {
+            decalDataBufferDesc.ppBuffer = &pUniformBufferDecal[frameIdx];
+            addResource(&decalDataBufferDesc, nullptr);
+        }
+
         waitForAllResourceLoads();
 
         tf_free(alphaTestMaterials);
@@ -2771,6 +2822,9 @@ public:
             removeResource(pLightClustersCount[frameIdx]);
             removeResource(pLightClusters[frameIdx]);
             removeResource(pUniformBufferSky[frameIdx]);
+
+            // for decals
+            removeResource(pUniformBufferDecal[frameIdx]);
         }
         /************************************************************************/
         /************************************************************************/
@@ -2788,7 +2842,7 @@ public:
         const float    aspectRatioInv = (float)height / width;
         const uint32_t frameIdx = currentFrameIdx;
         PerFrameData*  currentFrame = &gPerFrame[frameIdx];
-
+        
         mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
         // mat4 cameraModel = mat4::scale(vec3(SCENE_SCALE));
         mat4 cameraView = pCamera->getViewMatrix().mMatrices[MONO_CAMERA_VIEW_INDEX];
@@ -2870,6 +2924,13 @@ public:
         cameraView.setTranslation(vec3(0));
         currentFrame->gUniformDataSky.mCamPos = pCamera->getViewPosition();
         currentFrame->gUniformDataSky.mProjectView = cameraProj * cameraView;
+        /************************************************************************/
+        // Decals
+        /************************************************************************/
+        currentFrame->gUniformDataDecal.inverseWorld = mat4::identity();
+        currentFrame->gUniformDataDecal.color = vec4(0.0f, 0.0f, 1.0f, 1.0f);
+
+
         /************************************************************************/
         // Tonemap
         /************************************************************************/

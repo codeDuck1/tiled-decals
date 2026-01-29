@@ -296,5 +296,21 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	);
 #endif
 
-	RETURN(float4(FinalColor, 1.0));
+
+// debug
+    float2 uvScreen = saturate(In.screenPos * 0.5f + 0.5f);
+    bool inCenter =
+        uvScreen.x > 0.33f && uvScreen.x < 0.66f &&
+        uvScreen.y > 0.33f && uvScreen.y < 0.66f;
+    if (inCenter)
+    {
+        float2 decalUV = uvScreen;
+        float4 decalSample = gDecalTex.Sample(gSamplerPointClamp, decalUV);
+        FinalColor = decalSample * gDecalParams.color;
+    }
+
+    RETURN(float4(FinalColor, 1.0));
+// debug end
+
+	// RETURN(float4(FinalColor, 1.0));
 }

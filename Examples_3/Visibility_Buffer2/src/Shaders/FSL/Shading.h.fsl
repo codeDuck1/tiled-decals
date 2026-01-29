@@ -58,6 +58,35 @@ float3 reconstructPositionCS(
 	return pos;
 }
 
+// for decals
+float3 reconstructPositionWS(
+	float2 screenCoord,
+	float farPlane,
+	float nearPlane,
+	float2 frustumPlaneSizeNormalized,
+	float2 depthTexSize,
+#if(SAMPLE_COUNT > 1)
+		Tex2DMS(float, SAMPLE_COUNT) pDepthTex,
+#else
+		Tex2D(float) pDepthTex,
+	#endif
+	SamplerState depthSampler,
+	float4x4 inverseView)
+{
+	// convert pixel coords to texture coords range 0-1
+	float2 texCoord = screenCoord * (1.0f / depthTexSize);
+
+	float depth = sampleDepth(depthTexSize, texCoord, pDepthTex, depthSampler);
+
+	// obtain camera space pos
+	float3 posCS = reconstructPositionCS(texCoord, depth, farPlane, nearPlane,
+	frustumPlaneSizeNormalized);
+
+	// convert camera space to world space
+	float4 pos = mul(inverseView, float4(posCS, 1.0f));
+	return pos.xyz;
+}
+
 // Camera space normal reconstruction from depth
 // Based on:
 // https://www.shadertoy.com/view/fsVczR
@@ -252,3 +281,4 @@ float calculateAoContrib(
 
 	return fOcclusion;
 }
+

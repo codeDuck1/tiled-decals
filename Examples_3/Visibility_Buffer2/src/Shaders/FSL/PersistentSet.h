@@ -44,5 +44,6 @@ BEGIN_SRT_SET(Persistent)
 	DECL_TEXTURE(Persistent, Tex2D(float4), gGodRayTex)
 	DECL_TEXTURE(Persistent, Tex2D(float), gShadowMap)
     DECL_ARRAY_TEXTURES(Persistent, Tex2D(float4), gAllTextures, MAX_TEXTURE_UNITS)
+    DECL_TEXTURE(Persistent, Tex2D(float4), gDecalTex)
     END_SRT_SET(Persistent)
 

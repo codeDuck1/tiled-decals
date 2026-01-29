@@ -45,6 +45,13 @@ STRUCT(PsInVBAlphaTested)
 	DATA(FLAT(uint), batchData, TEXCOORD2);
 };
 
+// for decals
+STRUCT(UniformDecalData)
+{
+    DATA(float4x4, inverseWorld, None);
+    DATA(float4, color, None);
+};
+
 // for Godray blur comp
 STRUCT(BlurRootConstantData)
 {
