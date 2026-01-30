@@ -268,7 +268,7 @@ struct UniformDataSkybox
 
 struct UniformDataDecal
 {
-    mat4 inverseWorld;
+    mat4 inverseModel;
     vec4 color;
 };
 
@@ -2927,10 +2927,32 @@ public:
         /************************************************************************/
         // Decals
         /************************************************************************/
-        currentFrame->gUniformDataDecal.inverseWorld = mat4::identity();
+        // create decal box volume that follows in front of camera
+        vec3 camPos = pCamera->getViewPosition();
+        vec2 camRot = pCamera->getRotationXY();
+        float pitch = camRot.x;
+        float yaw = camRot.y;
+
+        // obtain forward vector from pitch and yaw
+        vec3 camForward;
+        camForward.x = sinf(yaw) * cosf(pitch);
+        camForward.y = -sinf(pitch); 
+        camForward.z = cosf(yaw) * cosf(pitch);
+        camForward = normalize(camForward);
+
+        float decalDistance = 100.0f;
+        vec3  decalPos = camPos + camForward * decalDistance;
+
+        // scales volume of testing cube, extends outwards from camera pos to decal pos
+        vec3  decalScale = vec3(25.0f, 25.0f, decalDistance); 
+
+        mat4 rotat = mat4::rotationYX(yaw, pitch);
+        mat4 trans = mat4::translation(decalPos);
+        mat4 scale = mat4::scale(decalScale);
+        mat4 decalModel = trans * rotat * scale;
+
+        currentFrame->gUniformDataDecal.inverseModel = inverse(decalModel);
         currentFrame->gUniformDataDecal.color = vec4(0.0f, 0.0f, 1.0f, 1.0f);
-
-
         /************************************************************************/
         // Tonemap
         /************************************************************************/

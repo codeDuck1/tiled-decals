@@ -48,7 +48,7 @@ STRUCT(PsInVBAlphaTested)
 // for decals
 STRUCT(UniformDecalData)
 {
-    DATA(float4x4, inverseWorld, None);
+    DATA(float4x4, inverseModel, None);
     DATA(float4, color, None);
 };
 

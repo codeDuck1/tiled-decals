@@ -296,21 +296,24 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 	);
 #endif
 
+	// decal testing
 
-// debug
-    float2 uvScreen = saturate(In.screenPos * 0.5f + 0.5f);
-    bool inCenter =
-        uvScreen.x > 0.33f && uvScreen.x < 0.66f &&
-        uvScreen.y > 0.33f && uvScreen.y < 0.66f;
-    if (inCenter)
-    {
-        float2 decalUV = uvScreen;
-        float4 decalSample = gDecalTex.Sample(gSamplerPointClamp, decalUV);
-        FinalColor = decalSample * gDecalParams.color;
-    }
+	// convert this pixel's world space to decal's local space
+	float4 posInDecalSpace = mul(gDecalParams.inverseModel, float4(position, 1.0f));
+	float3 posD = posInDecalSpace.xyz;
 
-    RETURN(float4(FinalColor, 1.0));
-// debug end
+	// test if 3d pos is within box centered around decal's local coord space origin
+	// (-1-1) in all directions
+	if (all(abs(posD) <= 1.0f)) 
+	{
+		// uvs obtained from pixel's decal local space coords, mapped to 0-1
+		float2 decalUV = float2(posD.x, -posD.y) * 0.5f + 0.5f;
+		float4 decalSample = gDecalTex.Sample(gSamplerBilinearClamp, decalUV);
+		float4 decalCol = decalSample * gDecalParams.color;
+		RETURN(decalCol);
+	}
 
-	// RETURN(float4(FinalColor, 1.0));
+	// end decal testing
+
+	RETURN(float4(FinalColor, 1.0f));
 }
