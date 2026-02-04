@@ -34,6 +34,17 @@
 #define LIGHT_CLUSTER_COUNT_POS(ix, iy) ( ((iy)*LIGHT_CLUSTER_WIDTH)+(ix) )
 #define LIGHT_CLUSTER_DATA_POS(il, ix, iy) ( LIGHT_CLUSTER_COUNT_POS(ix, iy)*LIGHT_COUNT + (il) )
 
+
+#define MAX_DECALS 512
+#define DECAL_CLUSTER_WIDTH 8
+#define DECAL_CLUSTER_HEIGHT 8
+#define MAX_DECALS_PER_CLUSTER 32
+
+// determines how many decals in a cluster given cluster coord
+#define DECAL_CLUSTER_COUNT_POS(ix, iy) (((iy) * DECAL_CLUSTER_WIDTH) + (ix))
+// gets index into actual decal params data given cluster coord and index into the cluster
+#define DECAL_CLUSTER_DATA_POS(i, ix, iy) (DECAL_CLUSTER_COUNT_POS(ix, iy) * MAX_DECALS_PER_CLUSTER + (i))
+
 //Override default VB geom sets
 #define NUM_GEOMETRY_SETS 2          // 1 - opaque, 2 - alpha cutout
 #define GEOMSET_OPAQUE 0

@@ -30,6 +30,14 @@
 #include "LightClusters.comp.fsl"
 #end
 
+#comp clear_decal_clusters.comp
+#include "DecalClustersClear.comp.fsl"
+#end
+
+#comp cluster_decals.comp
+#include "DecalClusters.comp.fsl"
+#end
+
 #vert display.vert
 #include "Display.vert.fsl"
 #end

@@ -46,10 +46,12 @@ STRUCT(PsInVBAlphaTested)
 };
 
 // for decals
-STRUCT(UniformDecalData)
+STRUCT(PerDecalData)
 {
     DATA(float4x4, inverseModel, None);
+    DATA(float4x4, model, None);
     DATA(float4, color, None);
+    DATA(uint, textureIndex, None);
 };
 
 // for Godray blur comp

@@ -124,4 +124,17 @@
       <Filter>Misc</Filter>
     </None>
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\src\Shaders\FSL\DecalClusters.srt.h">
+      <Filter>Headers</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <FSLShader Include="..\src\Shaders\FSL\DecalClusters.comp.fsl">
+      <Filter>FSLShaders</Filter>
+    </FSLShader>
+    <FSLShader Include="..\src\Shaders\FSL\DecalClustersClear.comp.fsl">
+      <Filter>FSLShaders</Filter>
+    </FSLShader>
+  </ItemGroup>
 </Project>

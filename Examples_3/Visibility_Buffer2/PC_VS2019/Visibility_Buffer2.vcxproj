@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\..\Common_3\Renderer\Interfaces\IVisibilityBuffer2.h" />
+    <ClInclude Include="..\src\Shaders\FSL\DecalClusters.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\Display.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\GodrayBlur.srt.h" />
     <ClInclude Include="..\src\Shaders\FSL\LightClusters.srt.h" />
@@ -34,6 +35,8 @@
     <FSLShader Include="..\src\Shaders\FSL\ClearRenderTarget.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\CurveConversion.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\DebugVisualize.h.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\DecalClusters.comp.fsl" />
+    <FSLShader Include="..\src\Shaders\FSL\DecalClustersClear.comp.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Display.frag.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Display.vert.fsl" />
     <FSLShader Include="..\src\Shaders\FSL\Godray.frag.fsl" />

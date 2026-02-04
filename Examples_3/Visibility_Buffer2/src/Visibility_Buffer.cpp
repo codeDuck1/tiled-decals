@@ -53,6 +53,7 @@
 #include "Shaders/FSL/LightClusters.srt.h"
 #include "Shaders/FSL/Structs.h"
 #include "Shaders/FSL/TriangleFiltering.srt.h"
+#include "Shaders/FSL/DecalClusters.srt.h"
 
 #if defined(XBOX)
 #include "../../../Xbox/Common_3/Graphics/Direct3D12/Direct3D12X.h"
@@ -260,17 +261,21 @@ const uint32_t gDataBufferCount = 2;
 // Constants
 const uint32_t gShadowMapSize = 1024;
 
+
 struct UniformDataSkybox
 {
     mat4 mProjectView;
     vec3 mCamPos;
 };
 
-struct UniformDataDecal
+struct DecalData
 {
     mat4 inverseModel;
+    mat4  model;
     vec4 color;
+    uint textureIndex; // for array of textures
 };
+
 
 int gGodrayScale = 2;
 
@@ -287,7 +292,8 @@ struct PerFrameData
     PerFrameConstantsData gPerFrameUniformData = {};
     VBViewConstantsData   gVBViewUniformData = {};
     UniformDataSkybox     gUniformDataSky;
-    UniformDataDecal      gUniformDataDecal;
+    // cpu side we will fill pDecalData buffer with
+    DecalData      gDataPerDecal[MAX_DECALS];
 
     // These are just used for statistical information
     uint32_t gTotalClusters = 0;
@@ -332,6 +338,7 @@ DescriptorSet* pDescriptorSetPerFrame = NULL;
 DescriptorSet* pDescriptorSetDisplayPerDraw = NULL;
 DescriptorSet* pDescriptorSetRenderTargetPerBatch = NULL;
 DescriptorSet* pDescriptorSetClusterLights = NULL;
+DescriptorSet* pDescriptorSetClusterDecals = NULL;
 /************************************************************************/
 // Swapchain
 /************************************************************************/
@@ -366,6 +373,16 @@ Pipeline*      pPipelineClearLightClusters = nullptr;
 /************************************************************************/
 Shader*        pShaderClusterLights = nullptr;
 Pipeline*      pPipelineClusterLights = nullptr;
+/************************************************************************/
+// Compute decal clusters pipeline
+/************************************************************************/
+Shader*        pShaderClearDecalClusters = nullptr;
+Pipeline*      pPipelineClearDecalClusters = nullptr;
+/************************************************************************/
+// Compute decal clusters pipeline
+/************************************************************************/
+Shader*        pShaderClusterDecals = nullptr;
+Pipeline*      pPipelineClusterDecals = nullptr;
 /************************************************************************/
 // Shadow pass pipeline
 /************************************************************************/
@@ -497,9 +514,17 @@ uint32_t     gFontID = 0;
 
 Texture* gNullTextureResource = NULL;
 
-// for decals
+
+// resources for decals
 Texture* pDecalTexture1 = NULL;
-Buffer*  pUniformBufferDecal[gDataBufferCount] = { NULL };
+Buffer*  pDecalDataBuffer[gDataBufferCount] = { NULL };
+// cluster counts
+Buffer*  pDecalClustersCount[gDataBufferCount] = { NULL }; 
+// cluster indices
+Buffer*  pDecalClusters[gDataBufferCount] = { NULL };      
+// total num of decals
+uint32_t gDecalCount = 0;
+
 
 /************************************************************************/
 ICamera*  pCamera = NULL;
@@ -1672,9 +1697,9 @@ public:
             memcpy(update.pMappedData, &gPerFrame[frameIdx].gUniformDataSky, sizeof(gPerFrame[frameIdx].gUniformDataSky));
             endUpdateResource(&update);
 
-            update = { pUniformBufferDecal[frameIdx] };
+            update = { pDecalDataBuffer[frameIdx] };
             beginUpdateResource(&update);
-            memcpy(update.pMappedData, &gPerFrame[frameIdx].gUniformDataDecal, sizeof(gPerFrame[frameIdx].gUniformDataDecal));
+            memcpy(update.pMappedData, &gPerFrame[frameIdx].gDataPerDecal, sizeof(gPerFrame[frameIdx].gDataPerDecal[0]) * gDecalCount);
             endUpdateResource(&update);
 
             /************************************************************************/
@@ -1736,6 +1761,27 @@ public:
                 cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
             }
 
+            // for decals
+            if (!gAppSettings.mAsyncCompute)
+            {
+                cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Clear Decal Clusters");
+                clearDecalClusters(graphicsCmd, frameIdx);
+                cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
+            }
+
+            if (!gAppSettings.mAsyncCompute && gDecalCount > 0)
+            {
+                cmdBeginGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken, "Compute Decal Clusters");
+                BufferBarrier barriers[] = { { pDecalClustersCount[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS,
+                                               RESOURCE_STATE_UNORDERED_ACCESS } };
+                // ensure count buffer clear is done before read/writing 
+                cmdResourceBarrier(graphicsCmd, 1, barriers, 0, NULL, 0, NULL);
+                computeDecalClusters(graphicsCmd, frameIdx);
+                barriers[0] = { pDecalClusters[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_UNORDERED_ACCESS };
+                // ensure write to count and cluster buffers are done before lighting pass reads from them
+                cmdResourceBarrier(graphicsCmd, 1, barriers, 0, NULL, 0, NULL);
+                cmdEndGpuTimestampQuery(graphicsCmd, gGraphicsProfileToken);
+            }
             // Transition swapchain buffer to be used as a render target
             uint32_t            rtBarriersCount = 1;
             RenderTargetBarrier rtBarriers[] = {
@@ -1748,6 +1794,11 @@ public:
             barriers2[barrierCount++] = { pLightClusters[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
             barriers2[barrierCount++] = { pLightClustersCount[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
 
+            barriers2[barrierCount++] = { pDecalClusters[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+            barriers2[barrierCount++] = { pDecalClustersCount[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS, RESOURCE_STATE_SHADER_RESOURCE };
+
+
+
             barriers2[barrierCount++] = { pVisibilityBuffer->ppBinBuffer[frameIdx], RESOURCE_STATE_UNORDERED_ACCESS,
                                           RESOURCE_STATE_SHADER_RESOURCE };
 
@@ -1759,6 +1810,9 @@ public:
             barrierCount = 0;
             barriers2[barrierCount++] = { pLightClusters[frameIdx], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
             barriers2[barrierCount++] = { pLightClustersCount[frameIdx], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+
+            barriers2[barrierCount++] = { pDecalClusters[frameIdx], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
+            barriers2[barrierCount++] = { pDecalClustersCount[frameIdx], RESOURCE_STATE_SHADER_RESOURCE, RESOURCE_STATE_UNORDERED_ACCESS };
 
             barriers2[barrierCount++] = { pVisibilityBuffer->ppBinBuffer[frameIdx], RESOURCE_STATE_SHADER_RESOURCE,
                                           RESOURCE_STATE_UNORDERED_ACCESS };
@@ -1844,6 +1898,10 @@ public:
         setDesc = SRT_SET_DESC(ClusterLightsSrtData, PerDraw, gDataBufferCount, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetClusterLights);
 
+        // cluster decals set
+        setDesc = SRT_SET_DESC(DecalClustersSrtData, PerDraw, gDataBufferCount, 0);
+        addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetClusterDecals);
+
         // display per draw : one with godray, another without
         setDesc = SRT_SET_DESC(DisplaySrtData, PerDraw, 2, 0);
         addDescriptorSet(pRenderer, &setDesc, &pDescriptorSetDisplayPerDraw);
@@ -1870,6 +1928,7 @@ public:
         removeDescriptorSet(pRenderer, pDescriptorSetTriangleFilteringPerBatch);
         removeDescriptorSet(pRenderer, pDescriptorSetPerFrame);
         removeDescriptorSet(pRenderer, pDescriptorSetPersistent);
+        removeDescriptorSet(pRenderer, pDescriptorSetClusterDecals);
     }
 
     void prepareDescriptorSets()
@@ -1922,7 +1981,7 @@ public:
         // per frame set
         for (uint32_t i = 0; i < gDataBufferCount; ++i)
         {
-            const uint32_t perFrameParameterCount = 8;
+            const uint32_t perFrameParameterCount = 10;
             DescriptorData perFrameSetParams[perFrameParameterCount] = {};
             perFrameSetParams[0].mIndex = SRT_RES_IDX(SrtData, PerFrame, gPerFrameConstants);
             perFrameSetParams[0].ppBuffers = &pPerFrameUniformBuffers[i];
@@ -1941,7 +2000,13 @@ public:
 
             // for decals
             perFrameSetParams[7].mIndex = SRT_RES_IDX(SrtData, PerFrame, gDecalParams);
-            perFrameSetParams[7].ppBuffers = &pUniformBufferDecal[i];
+            perFrameSetParams[7].ppBuffers = &pDecalDataBuffer[i];
+
+            perFrameSetParams[8].mIndex = SRT_RES_IDX(SrtData, PerFrame, gDecalClustersCount);
+            perFrameSetParams[8].ppBuffers = &pDecalClustersCount[i];
+
+            perFrameSetParams[9].mIndex = SRT_RES_IDX(SrtData, PerFrame, gDecalClusters);
+            perFrameSetParams[9].ppBuffers = &pDecalClusters[i];
             
             updateDescriptorSet(pRenderer, i, pDescriptorSetPerFrame, perFrameParameterCount, perFrameSetParams);
         }
@@ -1971,6 +2036,17 @@ public:
             clusterLightsParams[1].mIndex = SRT_RES_IDX(ClusterLightsSrtData, PerDraw, gLightClustersRW);
             clusterLightsParams[1].ppBuffers = &pLightClusters[i];
             updateDescriptorSet(pRenderer, i, pDescriptorSetClusterLights, 2, clusterLightsParams);
+        }
+
+        // decal clusters set
+        for (uint32_t i = 0; i < gDataBufferCount; ++i)
+        {
+            DescriptorData decalClusterParams[2] = {};
+            decalClusterParams[0].mIndex = SRT_RES_IDX(DecalClustersSrtData, PerDraw, gDecalClustersCountRW);
+            decalClusterParams[0].ppBuffers = &pDecalClustersCount[i];
+            decalClusterParams[1].mIndex = SRT_RES_IDX(DecalClustersSrtData, PerDraw, gDecalClustersRW);
+            decalClusterParams[1].ppBuffers = &pDecalClusters[i];
+            updateDescriptorSet(pRenderer, i, pDescriptorSetClusterDecals, 2, decalClusterParams);
         }
 
         // blit depth
@@ -2315,6 +2391,11 @@ public:
         skyboxShaderDesc.mVert.pFileName = "skybox.vert";
         skyboxShaderDesc.mFrag.pFileName = "skybox.frag";
 
+        ShaderLoadDesc clearDecals = {};
+        clearDecals.mComp.pFileName = "clear_decal_clusters.comp";
+        ShaderLoadDesc clusterDecals = {};
+        clusterDecals.mComp.pFileName = "cluster_decals.comp";
+
         addShader(pRenderer, &clearRenderTarget, &pShaderClearRenderTarget);
         addShader(pRenderer, &triangleCulling, &pShaderTriangleFiltering);
         addShader(pRenderer, &vbDepthRasterize, &pShaderVisibilityBufferDepthRaster);
@@ -2330,6 +2411,9 @@ public:
         addShader(pRenderer, &skyboxShaderDesc, &pShaderSkybox);
 
         addShader(pRenderer, &presentShaderDesc, &pShaderPresentPass);
+
+        addShader(pRenderer, &clearDecals, &pShaderClearDecalClusters);
+        addShader(pRenderer, &clusterDecals, &pShaderClusterDecals);
     }
 
     void removeShaders()
@@ -2353,6 +2437,9 @@ public:
         removeShader(pRenderer, pShaderSkybox);
         removeShader(pRenderer, pShaderCurveConversion);
         removeShader(pRenderer, pShaderPresentPass);
+
+        removeShader(pRenderer, pShaderClearDecalClusters);
+        removeShader(pRenderer, pShaderClusterDecals);
     }
 
     void addPipelines()
@@ -2404,6 +2491,19 @@ public:
         pipelineDesc.pName = "Cluster Lights";
         compPipelineSettings.pShaderProgram = pShaderClusterLights;
         addPipeline(pRenderer, &pipelineDesc, &pPipelineClusterLights);
+
+        PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(DecalClustersSrtData, Persistent),
+                             SRT_LAYOUT_DESC(DecalClustersSrtData, PerFrame), NULL, SRT_LAYOUT_DESC(DecalClustersSrtData, PerDraw));
+
+        // Setup the clearing decal clusters pipeline
+        pipelineDesc.pName = "Clear Decal Clusters";
+        compPipelineSettings.pShaderProgram = pShaderClearDecalClusters;
+        addPipeline(pRenderer, &pipelineDesc, &pPipelineClearDecalClusters);
+
+        // Setup the compute the decal clusters pipeline
+        pipelineDesc.pName = "Cluster Decals";
+        compPipelineSettings.pShaderProgram = pShaderClusterDecals;
+        addPipeline(pRenderer, &pipelineDesc, &pPipelineClusterDecals);
 
         // God Ray Blur Pass
         PIPELINE_LAYOUT_DESC(pipelineDesc, SRT_LAYOUT_DESC(GodrayBlurCompSrtData, Persistent),
@@ -2614,6 +2714,9 @@ public:
         removePipeline(pRenderer, pPipelineVisibilityBufferDepthRasterSeparateAlpha[1]);
         removePipeline(pRenderer, pPipelineBlitDepth);
         removePipeline(pRenderer, pPipelineClearRenderTarget);
+
+        removePipeline(pRenderer, pPipelineClearDecalClusters);
+        removePipeline(pRenderer, pPipelineClusterDecals);
     }
 
     // This method sets the contents of the buffers to indicate the rendering pass that
@@ -2768,18 +2871,59 @@ public:
             addResource(&skyDataBufferDesc, NULL);
         }
 
-        // for decals
+        // buffers for decals:
+
+        // buffer for actual decal data
         BufferLoadDesc decalDataBufferDesc = {};
-        decalDataBufferDesc.mDesc.mSize = sizeof(UniformDecalData);
-        decalDataBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        decalDataBufferDesc.mDesc.mSize = sizeof(DecalData) * MAX_DECALS;
+        decalDataBufferDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER;
         decalDataBufferDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_CPU_TO_GPU;
         decalDataBufferDesc.mDesc.mFlags = BUFFER_CREATION_FLAG_PERSISTENT_MAP_BIT;
+        decalDataBufferDesc.mDesc.mFirstElement = 0;
+        decalDataBufferDesc.mDesc.mElementCount = MAX_DECALS;
+        decalDataBufferDesc.mDesc.mStructStride = sizeof(DecalData);
         decalDataBufferDesc.pData = NULL;
-        decalDataBufferDesc.mDesc.pName = "Decal Uniforms";
+        decalDataBufferDesc.mDesc.pName = "Decal Buffer";
         for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
         {
-            decalDataBufferDesc.ppBuffer = &pUniformBufferDecal[frameIdx];
-            addResource(&decalDataBufferDesc, nullptr);
+            decalDataBufferDesc.ppBuffer = &pDecalDataBuffer[frameIdx];
+            addResource(&decalDataBufferDesc, NULL);
+        }
+
+        // decal cluster count buffer
+        uint32_t decalClustersInitData[DECAL_CLUSTER_WIDTH * DECAL_CLUSTER_HEIGHT] = {};
+        BufferLoadDesc decalClustersCountDesc = {};
+        // each cluster stores count
+        decalClustersCountDesc.mDesc.mSize = DECAL_CLUSTER_WIDTH * DECAL_CLUSTER_HEIGHT * sizeof(uint32_t);
+        decalClustersCountDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER;
+        decalClustersCountDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+        decalClustersCountDesc.mDesc.mFirstElement = 0;
+        decalClustersCountDesc.mDesc.mElementCount = DECAL_CLUSTER_WIDTH * DECAL_CLUSTER_HEIGHT;
+        decalClustersCountDesc.mDesc.mStructStride = sizeof(uint32_t);
+        decalClustersCountDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+        decalClustersCountDesc.pData = decalClustersInitData;
+        decalClustersCountDesc.mDesc.pName = "Decal Cluster Count Buffer";
+        for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
+        {
+            decalClustersCountDesc.ppBuffer = &pDecalClustersCount[frameIdx];
+            addResource(&decalClustersCountDesc, NULL);
+        }
+
+        // decal indices in each cluster
+        BufferLoadDesc decalClustersDataDesc = {};
+        decalClustersDataDesc.mDesc.mSize = MAX_DECALS_PER_CLUSTER * DECAL_CLUSTER_WIDTH * DECAL_CLUSTER_HEIGHT * sizeof(uint32_t);
+        decalClustersDataDesc.mDesc.mDescriptors = DESCRIPTOR_TYPE_BUFFER_RAW | DESCRIPTOR_TYPE_RW_BUFFER;
+        decalClustersDataDesc.mDesc.mMemoryUsage = RESOURCE_MEMORY_USAGE_GPU_ONLY;
+        decalClustersDataDesc.mDesc.mFirstElement = 0;
+        decalClustersDataDesc.mDesc.mElementCount = MAX_DECALS_PER_CLUSTER * DECAL_CLUSTER_WIDTH * DECAL_CLUSTER_HEIGHT;
+        decalClustersDataDesc.mDesc.mStructStride = sizeof(uint32_t);
+        decalClustersDataDesc.mDesc.mStartState = RESOURCE_STATE_UNORDERED_ACCESS;
+        decalClustersDataDesc.pData = NULL;
+        decalClustersDataDesc.mDesc.pName = "Decal Cluster Data Buffer";
+        for (uint32_t frameIdx = 0; frameIdx < gDataBufferCount; ++frameIdx)
+        {
+            decalClustersDataDesc.ppBuffer = &pDecalClusters[frameIdx];
+            addResource(&decalClustersDataDesc, NULL);
         }
 
         waitForAllResourceLoads();
@@ -2824,7 +2968,9 @@ public:
             removeResource(pUniformBufferSky[frameIdx]);
 
             // for decals
-            removeResource(pUniformBufferDecal[frameIdx]);
+            removeResource(pDecalDataBuffer[frameIdx]);
+            removeResource(pDecalClustersCount[frameIdx]);
+            removeResource(pDecalClusters[frameIdx]);
         }
         /************************************************************************/
         /************************************************************************/
@@ -2943,7 +3089,7 @@ public:
         float decalDistance = 100.0f;
         vec3  decalPos = camPos + camForward * decalDistance;
 
-        // scales volume of testing cube, extends outwards from camera pos to decal pos
+        // scales volume of testing box, extends outwards from camera pos to decal pos
         vec3  decalScale = vec3(25.0f, 25.0f, decalDistance); 
 
         mat4 rotat = mat4::rotationYX(yaw, pitch);
@@ -2951,8 +3097,12 @@ public:
         mat4 scale = mat4::scale(decalScale);
         mat4 decalModel = trans * rotat * scale;
 
-        currentFrame->gUniformDataDecal.inverseModel = inverse(decalModel);
-        currentFrame->gUniformDataDecal.color = vec4(0.0f, 0.0f, 1.0f, 1.0f);
+        currentFrame->gDataPerDecal[0].model = decalModel;
+        currentFrame->gDataPerDecal[0].inverseModel = inverse(decalModel);
+        currentFrame->gDataPerDecal[0].color = vec4(0.0f, 0.0f, 1.0f, 1.0f);
+        currentFrame->gDataPerDecal[0].textureIndex = 0;
+        gDecalCount = 1;
+
         /************************************************************************/
         // Tonemap
         /************************************************************************/
@@ -3147,6 +3297,23 @@ public:
         cmdBindPipeline(cmd, pPipelineClusterLights);
         cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetClusterLights);
         cmdDispatch(cmd, LIGHT_COUNT, 1, 1);
+    }
+
+    // Executes a compute shader to clear the decal clusters on the GPU
+    void clearDecalClusters(Cmd* cmd, uint32_t frameIdx)
+    {
+        cmdBindPipeline(cmd, pPipelineClearDecalClusters);
+        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetClusterDecals);
+        cmdDispatch(cmd, 1, 1, 1); 
+    }
+
+    // Executes a compute shader that computes the decal clusters on the GPU
+    void computeDecalClusters(Cmd* cmd, uint32_t frameIdx)
+    {
+        LOGF(LogLevel::eINFO, "computeDecalClusters is dispatching %d decals, frameIdx=%d", gDecalCount, frameIdx);
+        cmdBindPipeline(cmd, pPipelineClusterDecals);
+        cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetClusterDecals);
+        cmdDispatch(cmd, gDecalCount, 1, 1); 
     }
 
     // This is the main scene rendering function. It shows the different steps / rendering passes.
