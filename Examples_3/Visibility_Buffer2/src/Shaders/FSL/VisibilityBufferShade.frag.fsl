@@ -324,17 +324,18 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 			//  uvs obtained from pixel's decal local space coords, mapped to 0-1
 			float2 decalUV = (float2(posD.x, -posD.y) * 0.5f + 0.5f);
 			decalUV = (decalUV - 0.5f) * 2.0f + 0.5f;  // scale then move back to 0-1
-			float4 decalSample = gDecalTex.Sample(gSamplerBilinearClamp, decalUV);
+			float4 decalSample = gDecalTex[decal.textureIndex].Sample(gSamplerBilinearClamp, decalUV);
 			float4 decalColor = decalSample * decal.color;
 			FinalColor = lerp(FinalColor, decalColor.rgb, decalColor.a);
 		}
 	}
 
 
+	/*
 	// debug heatmap
 	{
 		float2 uv = In.screenPos * 0.5f + 0.5f;
-		float2 clusterUV = frac(uv * float2(DECAL_CLUSTER_WIDTH, DECAL_CLUSTER_HEIGHT));
+   		float2 clusterUV = frac(uv * float2(DECAL_CLUSTER_WIDTH, DECAL_CLUSTER_HEIGHT));
 		float border = (clusterUV.x < 0.01 || clusterUV.x > 0.99 || clusterUV.y < 0.01 || clusterUV.y > 0.99) ? 1.0 : 0.0;
 
 		float3 countColor;
@@ -354,6 +355,8 @@ float4 PS_MAIN( VSOutput In, SV_SampleIndex(uint) i )
 		float3 debugColor = lerp(countColor, float3(1, 1, 1), border);
 		FinalColor = lerp(FinalColor, debugColor, 0.6);
 	}
+	*/
+	
 	// end debug heatmap
 
 

@@ -39,6 +39,7 @@
 #define DECAL_CLUSTER_WIDTH 8
 #define DECAL_CLUSTER_HEIGHT 8
 #define MAX_DECALS_PER_CLUSTER 32
+#define DECAL_TEX_COUNT 4
 
 // determines how many decals in a cluster given cluster coord
 #define DECAL_CLUSTER_COUNT_POS(ix, iy) (((iy) * DECAL_CLUSTER_WIDTH) + (ix))

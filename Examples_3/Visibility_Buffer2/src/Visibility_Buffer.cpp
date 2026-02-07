@@ -250,7 +250,7 @@ typedef struct AppSettings
     int         mSelectedCameraPreset = 0;
 
     // Adjustable vars for placeable decals
-    float3 mPlaceableScale = float3(50.0f, 50.0f, 1.0f);
+    float3 mPlaceableScale = float3(24.0f, 24.0f, 1.0f);
     uint   mPlaceableTexIndex = 0;
     float4 mPlaceableColor = float4(0.0f, 1.0f, 0.0f, 1.0f);
 
@@ -522,7 +522,7 @@ Texture* gNullTextureResource = NULL;
 
 
 // resources for decals
-Texture* pDecalTexture1 = NULL;
+Texture* pDecalTextures[DECAL_TEX_COUNT] = { NULL };
 Buffer*  pDecalDataBuffer[gDataBufferCount] = { NULL };
 // cluster counts
 Buffer*  pDecalClustersCount[gDataBufferCount] = { NULL }; 
@@ -810,7 +810,19 @@ public:
         /************************************************************************/
         TextureLoadDesc decalDesc = {};
         decalDesc.pFileName = "TheForge.tex";
-        decalDesc.ppTexture = &pDecalTexture1;
+        decalDesc.ppTexture = &pDecalTextures[0];
+        addResource(&decalDesc, NULL);
+
+        decalDesc.pFileName = "TheForgePhrase.tex";
+        decalDesc.ppTexture = &pDecalTextures[1];
+        addResource(&decalDesc, NULL);
+
+        decalDesc.pFileName = "TheForgePhrase2.tex";
+        decalDesc.ppTexture = &pDecalTextures[2];
+        addResource(&decalDesc, NULL);
+
+        decalDesc.pFileName = "TheForgePhrase3.tex";
+        decalDesc.ppTexture = &pDecalTextures[3];
         addResource(&decalDesc, NULL);
 
         /************************************************************************/
@@ -1015,7 +1027,12 @@ public:
         removeResource(gNullTextureResource);
 
         removeResource(pSkybox);
-        removeResource(pDecalTexture1);
+
+        for (int i = 0; i < DECAL_TEX_COUNT; i++)
+        {
+            removeResource(pDecalTextures[i]);
+        }
+
         removeTriangleFilteringBuffers();
 
         exitProfiler();
@@ -1462,13 +1479,13 @@ public:
                 pCamera->setViewRotationXY(rotation);
             }
 
+            uiLayoutAutoRows(2);
+            uiLabel("Decal Texture Index", ALIGN_LEFT);
+            uiSliderUint(&gAppSettings.mPlaceableTexIndex, 0u, DECAL_TEX_COUNT - 1, 1u);
+
             uiLayoutAutoRows(4);
             uiLabel("Decal Scale", ALIGN_LEFT);
             uiSliderFloat3(&gAppSettings.mPlaceableScale, float3(1.0f), float3(50.0f), float3(0.5f));
-
-            uiLayoutAutoRows(2);
-            uiLabel("Decal Texture Index", ALIGN_LEFT);
-            uiSliderUint(&gAppSettings.mPlaceableTexIndex, 0u, 0u, 1u);
 
             uiLayoutAutoRows(5);
             uiLabel("Decal Color", ALIGN_LEFT);
@@ -1999,7 +2016,9 @@ public:
 
         // for decals
         persistentSetParams[17].mIndex = SRT_RES_IDX(SrtData, Persistent, gDecalTex);
-        persistentSetParams[17].ppTextures = &pDecalTexture1;
+        persistentSetParams[17].ppTextures = pDecalTextures;
+        persistentSetParams[17].mCount = DECAL_TEX_COUNT;
+
 
         updateDescriptorSet(pRenderer, 0, pDescriptorSetPersistent, 18, persistentSetParams);
 
@@ -3098,7 +3117,7 @@ public:
         /************************************************************************/
         // Decals
         /************************************************************************/
-        // copy all previously placed decals from last frame
+        // copy all previously placed decals from last/in flight frame to next
         uint32_t lastFrameIdx = 1 - currentFrameIdx; 
         for (uint32_t i = 1; i < gDecalCount; i++)
         {
@@ -3132,7 +3151,7 @@ public:
         currentFrame->gDataPerDecal[0].model = decalModel;
         currentFrame->gDataPerDecal[0].inverseModel = inverse(decalModel);
         currentFrame->gDataPerDecal[0].color = gAppSettings.mPlaceableColor;
-        currentFrame->gDataPerDecal[0].textureIndex = 0;
+        currentFrame->gDataPerDecal[0].textureIndex = gAppSettings.mPlaceableTexIndex;
 
         // user has placed a decal
         if (gPlaceDecal && gDecalCount < MAX_DECALS)
