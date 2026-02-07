@@ -1,0 +1,12 @@
+#include "VisibilityBufferResources.h.fsl"
+#include "DecalClusters.srt.h"
+
+ROOT_SIGNATURE(ComputeRootSignature)
+// no need for atomic since each thread clearing its own cluster
+NUM_THREADS(DECAL_CLUSTER_WIDTH, DECAL_CLUSTER_HEIGHT, 1)
+void CS_MAIN( SV_DispatchThreadID(uint3) threadID )
+{
+    INIT_MAIN;
+    gDecalClustersCountRW[DECAL_CLUSTER_COUNT_POS(threadID.x, threadID.y)] = 0u;
+    RETURN();
+}

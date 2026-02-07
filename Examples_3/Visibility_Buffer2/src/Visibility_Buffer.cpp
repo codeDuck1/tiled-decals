@@ -274,6 +274,7 @@ struct DecalData
     mat4  model;
     vec4 color;
     uint textureIndex; // for array of textures
+    uint  _pad[3];      // 12 bytes padding
 };
 
 
@@ -3090,7 +3091,7 @@ public:
         vec3  decalPos = camPos + camForward * decalDistance;
 
         // scales volume of testing box, extends outwards from camera pos to decal pos
-        vec3  decalScale = vec3(25.0f, 25.0f, decalDistance); 
+        vec3  decalScale = vec3(10.0f, 10.0f, decalDistance); 
 
         mat4 rotat = mat4::rotationYX(yaw, pitch);
         mat4 trans = mat4::translation(decalPos);
@@ -3099,9 +3100,37 @@ public:
 
         currentFrame->gDataPerDecal[0].model = decalModel;
         currentFrame->gDataPerDecal[0].inverseModel = inverse(decalModel);
-        currentFrame->gDataPerDecal[0].color = vec4(0.0f, 0.0f, 1.0f, 1.0f);
+        currentFrame->gDataPerDecal[0].color = vec4(0.0f, 0.0f, 1.0f, 1.0f); 
         currentFrame->gDataPerDecal[0].textureIndex = 0;
-        gDecalCount = 1;
+
+        // debug right and up vecs for placing decals surrounding center
+        vec3 camRight;
+        camRight.x = cosf(yaw);
+        camRight.y = 0.0f;
+        camRight.z = -sinf(yaw);
+        camRight = normalize(camRight);
+        vec3 camUp = cross(camRight, camForward);
+        camUp = normalize(camUp);
+
+        float space = 45.0f;
+        vec3 offsets[3] = {
+            camRight * -space,      
+            camRight * space,    
+            camUp * space      
+        };
+
+        for (int i = 0; i < 3; i++)
+        {
+            vec3 newDecalPos = decalPos + offsets[i];
+            mat4 newTrans = mat4::translation(newDecalPos);
+            mat4 newDecalModel = newTrans * rotat * scale;
+
+            currentFrame->gDataPerDecal[i + 1].model = newDecalModel;
+            currentFrame->gDataPerDecal[i + 1].inverseModel = inverse(newDecalModel);
+            currentFrame->gDataPerDecal[i + 1].color = vec4(0.0f, 0.0f, 1.0f, 1.0f); 
+            currentFrame->gDataPerDecal[i + 1].textureIndex = 0;
+        }
+        gDecalCount = 4;
 
         /************************************************************************/
         // Tonemap

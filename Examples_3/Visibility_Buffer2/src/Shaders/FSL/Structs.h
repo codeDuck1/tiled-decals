@@ -52,6 +52,7 @@ STRUCT(PerDecalData)
     DATA(float4x4, model, None);
     DATA(float4, color, None);
     DATA(uint, textureIndex, None);
+    DATA(uint3, _pad, None);
 };
 
 // for Godray blur comp

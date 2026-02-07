@@ -1,0 +1,113 @@
+#include "ShaderDefs.h.fsl"
+#include "Structs.h"
+#include "DecalClusters.srt.h"
+
+// This compute shader determines if a decal of index groupId.x overlaps
+// the cluster (threadInGroupId.x, threadInGroupId.y). Then the decal is added to the cluster.
+ROOT_SIGNATURE(ComputeRootSignature)
+// declare each group contains 64 threads, in dispatch launch numDecals thread groups.
+// therefore, each decal requires 1 thread group to evaluate for all 64 clusters.
+NUM_THREADS(DECAL_CLUSTER_WIDTH, DECAL_CLUSTER_HEIGHT, 1) 
+void CS_MAIN(SV_GroupThreadID(uint3) threadInGroupId, SV_GroupID(uint3) groupId)
+{
+    INIT_MAIN;
+    
+    // Each thread group processes one decal
+    uint decalIndex = groupId.x;
+
+    PerDecalData decal = gDecalParams[decalIndex];
+    float4x4 viewProj = gVBViewConstants.transform[VIEW_CAMERA].vp;
+    float2 windowSize = gVBViewConstants.cullingViewports[VIEW_CAMERA].windowSize;
+    
+    // convert decal's projection box to screen 0-1 rectangle:
+    // create corners to represent decal's unit projection box
+    // (use model matrix later to account for trs transforms)
+    float3 boxCorners[8];
+    boxCorners[0] = float3(-0.5, -0.5, -0.5);
+    boxCorners[1] = float3( 0.5, -0.5, -0.5);
+    boxCorners[2] = float3(-0.5,  0.5, -0.5);
+    boxCorners[3] = float3( 0.5,  0.5, -0.5);
+    boxCorners[4] = float3(-0.5, -0.5,  0.5);
+    boxCorners[5] = float3( 0.5, -0.5,  0.5);
+    boxCorners[6] = float3(-0.5,  0.5,  0.5);
+    boxCorners[7] = float3( 0.5,  0.5,  0.5);
+    // on gpu have 64 copies of boxcorners, bad
+    
+    // we will use these min/max x/y to create a rectangle.
+    // where min x and max x create l. 
+    // where min y and max y create w.
+
+    // if these vals never change, that means this
+    // box mustve been behind the camera.
+    float2 minXY = float2(1.0, 1.0); 
+    float2 maxXY = float2(0.0, 0.0); 
+    bool allBehind = true;
+    
+    // convert each local space corner of decal box to screen 0-1
+    // find the min and max corners to create aab
+    for (int i = 0; i < 8; i++)
+    {
+        float4 worldPos = mul(decal.model, float4(boxCorners[i], 1.0));
+        float4 clipPos = mul(viewProj, worldPos);
+        // only consider points in front of camera (w > 0)
+        if (clipPos.w > 0.001)
+        {
+            allBehind = false;
+            // perspective divide to get NDC (-1 to 1)
+            float2 ndc = clipPos.xy / clipPos.w;
+            // convert to 0-1
+            float2 uv = ndc * 0.5 + 0.5;
+
+            minXY.x = min(minXY.x, uv.x);  
+            minXY.y = min(minXY.y, uv.y); 
+
+            maxXY.x = max(maxXY.x, uv.x);
+            maxXY.y = max(maxXY.y, uv.y);
+        }
+    }
+    
+    // if entire box is behind camera, exit early
+    if (allBehind)
+    {
+        RETURN();
+    }
+    
+    // clamp to screen 0-1 incase any rect point
+    // goes outside
+    minXY = saturate(minXY);
+    maxXY = saturate(maxXY);
+    
+    // test if overlap with cluster
+    const float invClusterWidth = 1.0 / float(DECAL_CLUSTER_WIDTH);
+    const float invClusterHeight = 1.0 / float(DECAL_CLUSTER_HEIGHT);
+    
+    // cluster bounds to screen 0-1
+    float clusterLeft = float(threadInGroupId.x) * invClusterWidth;
+    float clusterRight = clusterLeft + invClusterWidth;
+    float clusterTop = float(threadInGroupId.y) * invClusterHeight;
+    float clusterBottom = clusterTop + invClusterHeight;
+    
+    // test if decal's rect intersects with cluster rect
+    bool overlaps = !(clusterRight < minXY.x || clusterLeft > maxXY.x ||
+                      clusterBottom < minXY.y || clusterTop > maxXY.y);
+    
+    if (overlaps)
+    {
+        // increment +1 decal count for cluster and get previous value
+        // this means we could exceed max decal per cluster and loop past available decals
+        // in shading, so do a check there.
+        uint prev_val = 0;
+        AtomicAdd(gDecalClustersCountRW[DECAL_CLUSTER_COUNT_POS(threadInGroupId.x, threadInGroupId.y)], 1, prev_val);
+        
+        if (prev_val < MAX_DECALS_PER_CLUSTER)
+        {
+            // store decal index in cluster's decal list
+            // x,y cluster we want to write into
+
+            // dont need atomic bc threads not writing to same spot in array
+            gDecalClustersRW[DECAL_CLUSTER_DATA_POS(prev_val, threadInGroupId.x, threadInGroupId.y)] = decalIndex;
+        }
+    }
+    
+    RETURN();
+}
