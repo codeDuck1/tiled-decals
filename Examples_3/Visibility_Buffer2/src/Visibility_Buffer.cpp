@@ -249,6 +249,11 @@ typedef struct AppSettings
     const char* mCameraPresetNames[4] = { "Default", "Bin Rasterizer Alpha Testing", "Large Triangles", "Top-Down" };
     int         mSelectedCameraPreset = 0;
 
+    // Adjustable vars for placeable decals
+    float3 mPlaceableScale = float3(50.0f, 50.0f, 1.0f);
+    uint   mPlaceableTexIndex = 0;
+    float4 mPlaceableColor = float4(0.0f, 1.0f, 0.0f, 1.0f);
+
 } AppSettings;
 
 /************************************************************************/
@@ -523,8 +528,8 @@ Buffer*  pDecalDataBuffer[gDataBufferCount] = { NULL };
 Buffer*  pDecalClustersCount[gDataBufferCount] = { NULL }; 
 // cluster indices
 Buffer*  pDecalClusters[gDataBufferCount] = { NULL };      
-// total num of decals
-uint32_t gDecalCount = 0;
+// total num of decals, starts at 1 for constant preview decal
+uint32_t gDecalCount = 1;
 
 
 /************************************************************************/
@@ -1456,10 +1461,25 @@ public:
                 pCamera->moveTo(position);
                 pCamera->setViewRotationXY(rotation);
             }
+
+            uiLayoutAutoRows(4);
+            uiLabel("Decal Scale", ALIGN_LEFT);
+            uiSliderFloat3(&gAppSettings.mPlaceableScale, float3(1.0f), float3(50.0f), float3(0.5f));
+
+            uiLayoutAutoRows(2);
+            uiLabel("Decal Texture Index", ALIGN_LEFT);
+            uiSliderUint(&gAppSettings.mPlaceableTexIndex, 0u, 0u, 1u);
+
+            uiLayoutAutoRows(5);
+            uiLabel("Decal Color", ALIGN_LEFT);
+            uiSliderFloat4(&gAppSettings.mPlaceableColor, float4(0.0f), float4(1.0f), float4(0.01f));
         }
         uiEndWidgetWindow();
     }
 
+    
+    bool gPlaceDecal = false;
+    bool inputLastFrame = false;
     void Update(float deltaTime)
     {
         UpdateGui();
@@ -1488,6 +1508,10 @@ public:
             if (inputGetValue(0, CUSTOM_EXIT))
             {
                 requestShutdown();
+            }
+            if (inputGetValue(0, CUSTOM_PLACE_DECAL))
+            {
+                gPlaceDecal = true;
             }
         }
 
@@ -3074,6 +3098,13 @@ public:
         /************************************************************************/
         // Decals
         /************************************************************************/
+        // copy all previously placed decals from last frame
+        uint32_t lastFrameIdx = 1 - currentFrameIdx; 
+        for (uint32_t i = 1; i < gDecalCount; i++)
+        {
+            currentFrame->gDataPerDecal[i] = gPerFrame[lastFrameIdx].gDataPerDecal[i];
+        }
+
         // create decal box volume that follows in front of camera
         vec3 camPos = pCamera->getViewPosition();
         vec2 camRot = pCamera->getRotationXY();
@@ -3091,7 +3122,7 @@ public:
         vec3  decalPos = camPos + camForward * decalDistance;
 
         // scales volume of testing box, extends outwards from camera pos to decal pos
-        vec3  decalScale = vec3(10.0f, 10.0f, decalDistance); 
+        vec3 decalScale = vec3(gAppSettings.mPlaceableScale.x, gAppSettings.mPlaceableScale.y, decalDistance); 
 
         mat4 rotat = mat4::rotationYX(yaw, pitch);
         mat4 trans = mat4::translation(decalPos);
@@ -3100,37 +3131,17 @@ public:
 
         currentFrame->gDataPerDecal[0].model = decalModel;
         currentFrame->gDataPerDecal[0].inverseModel = inverse(decalModel);
-        currentFrame->gDataPerDecal[0].color = vec4(0.0f, 0.0f, 1.0f, 1.0f); 
+        currentFrame->gDataPerDecal[0].color = gAppSettings.mPlaceableColor;
         currentFrame->gDataPerDecal[0].textureIndex = 0;
 
-        // debug right and up vecs for placing decals surrounding center
-        vec3 camRight;
-        camRight.x = cosf(yaw);
-        camRight.y = 0.0f;
-        camRight.z = -sinf(yaw);
-        camRight = normalize(camRight);
-        vec3 camUp = cross(camRight, camForward);
-        camUp = normalize(camUp);
-
-        float space = 45.0f;
-        vec3 offsets[3] = {
-            camRight * -space,      
-            camRight * space,    
-            camUp * space      
-        };
-
-        for (int i = 0; i < 3; i++)
+        // user has placed a decal
+        if (gPlaceDecal && gDecalCount < MAX_DECALS)
         {
-            vec3 newDecalPos = decalPos + offsets[i];
-            mat4 newTrans = mat4::translation(newDecalPos);
-            mat4 newDecalModel = newTrans * rotat * scale;
-
-            currentFrame->gDataPerDecal[i + 1].model = newDecalModel;
-            currentFrame->gDataPerDecal[i + 1].inverseModel = inverse(newDecalModel);
-            currentFrame->gDataPerDecal[i + 1].color = vec4(0.0f, 0.0f, 1.0f, 1.0f); 
-            currentFrame->gDataPerDecal[i + 1].textureIndex = 0;
+            // copy preview decal as new decal
+            currentFrame->gDataPerDecal[gDecalCount] = currentFrame->gDataPerDecal[0];
+            gDecalCount += 1;
+            gPlaceDecal = false;
         }
-        gDecalCount = 4;
 
         /************************************************************************/
         // Tonemap
@@ -3339,7 +3350,7 @@ public:
     // Executes a compute shader that computes the decal clusters on the GPU
     void computeDecalClusters(Cmd* cmd, uint32_t frameIdx)
     {
-        LOGF(LogLevel::eINFO, "computeDecalClusters is dispatching %d decals, frameIdx=%d", gDecalCount, frameIdx);
+       // LOGF(LogLevel::eINFO, "computeDecalClusters is dispatching %d decals, frameIdx=%d", gDecalCount, frameIdx);
         cmdBindPipeline(cmd, pPipelineClusterDecals);
         cmdBindDescriptorSet(cmd, frameIdx, pDescriptorSetClusterDecals);
         cmdDispatch(cmd, gDecalCount, 1, 1); 
